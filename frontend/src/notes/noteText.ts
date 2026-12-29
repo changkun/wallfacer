@@ -52,7 +52,7 @@ export function useNoteText(note: Ref<Note>, onSaved: (note: Note) => void) {
     onSaved(now);
   }
   const saving = useAction(send, { failed: 'The note was not saved.', inline: true });
-  const lastSaving = useAction(send, { failed: 'What you typed last in the note was not saved.' });
+  const lastSaving = useAction(send, { failed: 'Your last changes to the note were not saved.' });
 
   let going: Promise<void> | null = null;
   /** Saves what was typed, and then what was typed meanwhile. */
@@ -75,7 +75,7 @@ export function useNoteText(note: Ref<Note>, onSaved: (note: Note) => void) {
 
   // Before a person is asked whether they want to lose it, it is saved.
   const stop = useRouter().beforeEach(async (to, from) => { if (to.path !== from.path) await save(); });
-  useUnsaved(() => changed.value, 'What you typed last in the note is lost.');
+  useUnsaved(() => changed.value, 'Your last changes to the note will be lost.');
   onScopeDispose(() => {
     stop();
     clearTimeout(timer);

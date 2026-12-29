@@ -37,7 +37,7 @@ test('the page of a commit has its files, who accepted it and its checks', async
   expect(document.body.textContent).toContain('Kim Lee, 1h ago · v0.7.0 · 2 commits · 1 file, 2 lines added, 1 removed');
   expect(document.querySelector('strong')!.textContent).toBe('between');
   expect(wordsOf(document.querySelector('.diff-file')!)).toContain('retry()');
-  expect(control('Open the file').getAttribute('href')).toBe('/files?file=/code/tally/a.go');
+  expect(control('Open file').getAttribute('href')).toBe('/files?file=/code/tally/a.go');
   expect([...part('Record')!.querySelectorAll('dl > *')].map(wordsOf)).toEqual([
     'Task', 'Retries', 'Accepted', 'by Anna Berg', 'Tested', 'by an agent, make check', 'Reviewed', 'by agents, 2 findings',
     'Reviewed by a person', 'a.sql', 'Exception', 'not by a pull request (the site was down)',

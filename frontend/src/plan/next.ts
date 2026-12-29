@@ -21,20 +21,20 @@ export interface Next {
  */
 export function nextFor(spec: Spec, task: TaskRecord | null | undefined, waitsFor: string[]): Next | null {
   const { status, doc, dispatched_task_id: linked } = spec.spec;
-  if (doc) return { step: 'add-header', why: 'With a header it can be validated and dispatched' };
+  if (doc) return { step: 'add-header', why: 'Needed to validate and dispatch it' };
   switch (status) {
     case 'archived': case 'complete': return null;
-    case 'stale': return { step: 'reopen', why: 'The code has moved on. Update the spec and validate it again' };
-    case 'testing': return task ? { step: 'open-task', why: 'See whether the work is what the spec says' } : null;
-    case 'vague': return { step: null, why: 'Say what should happen and how to tell that it is done.' };
-    case 'drafted': return { step: 'validate', why: 'It says what should happen and how to tell that it is done' };
+    case 'stale': return { step: 'reopen', why: 'The code has changed. Update the spec' };
+    case 'testing': return task ? { step: 'open-task', why: 'Check the work against the spec' } : null;
+    case 'vague': return { step: null, why: 'Describe what to build and how to test it.' };
+    case 'drafted': return { step: 'validate', why: 'Mark it as ready to dispatch' };
     default:
   }
   // The link to a deleted task is cleared where the task is named.
-  if (linked) return task === null ? null : { step: 'open-task', why: 'Follow the work' };
+  if (linked) return task === null ? null : { step: 'open-task', why: 'See the progress' };
   if (!spec.dispatchable) return null;
   return {
-    step: 'dispatch', why: spec.is_leaf ? 'Make it a task on the board (D)' : 'Make the specs under it tasks on the board (D)',
-    doubt: waitsFor.length ? `${listed(waitsFor)} should come first, and ${waitsFor.length === 1 ? 'is' : 'are'} neither complete nor on the board.` : undefined,
+    step: 'dispatch', why: spec.is_leaf ? 'Create a task from it (D)' : 'Create tasks from its sub-specs (D)',
+    doubt: waitsFor.length ? `Depends on ${listed(waitsFor)}, not complete and not dispatched.` : undefined,
   };
 }

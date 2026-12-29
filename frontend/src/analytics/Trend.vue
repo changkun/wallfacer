@@ -11,7 +11,7 @@ const points = computed(() => props.costs.map((c, i) => [
   props.costs.length === 1 ? W / 2 : 2 + (i / (props.costs.length - 1)) * (W - 4),
   highest.value > 0 ? H - 2 - (c / highest.value) * (H - 4) : H - 2,
 ]));
-const says = computed(() => `Most in one round: ${cost(highest.value)}. Last round: ${cost(props.costs.at(-1))}.`);
+const says = computed(() => `Highest: ${cost(highest.value)}. Last: ${cost(props.costs.at(-1))}.`);
 </script>
 
 <template>

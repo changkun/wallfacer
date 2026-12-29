@@ -6,7 +6,7 @@
 
 ## Reading the graph
 
-Work goes from left to right. A square is a spec, a circle is a task, and the color is its state. The box **Shown** beside the graph names the colors.
+Work goes from left to right. A square is a spec, a circle is a task, and the color is its state. The box **Show** beside the graph names the colors.
 
 | Line | Meaning |
 |---|---|
@@ -33,8 +33,8 @@ Drag a node to put it somewhere else. **Reset layout** puts all of them back.
 
 ## Choosing what is shown
 
-- **Shown** has a box for every state. Done and cancelled are hidden at first. The choice is kept in this browser, and a line in the graph says what is hidden.
-- **Find by name** keeps the specs and tasks with that text in their name.
+- **Show** has a box for every state. Done and cancelled are hidden at first. The choice is kept in this browser, and a line in the graph says what is hidden.
+- **Find** keeps the specs and tasks with that text in their name.
 - **Show archived** adds archived specs and tasks. They are drawn as outlines without a filling.
 
 ## Acting

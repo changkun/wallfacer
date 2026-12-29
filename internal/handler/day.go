@@ -40,7 +40,7 @@ type DayItem struct {
 }
 
 var failDayNotRead = newFailure(http.StatusInternalServerError, "day_not_read",
-	"What waits for you could not be read. The server log has the reason.")
+	"Your open items could not be loaded. See the server log.")
 
 // GetDay answers with the day of the person.
 func (h *Handler) GetDay(w http.ResponseWriter, r *http.Request) {

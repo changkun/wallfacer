@@ -38,7 +38,7 @@ const lines = () => [...document.querySelectorAll('.cm-line')].map((l) => (l.tex
 
 async function choose(tool: string) {
   if (!/^(Text|Heading)/.test(tool)) return press(tool);
-  await press('Text or heading');
+  await press('Text style');
   await press(tool);
 }
 
@@ -179,9 +179,9 @@ describe('a field that is not in use', () => {
     useDictationStore().listen = async () => ({ text: async () => 'Shorter', drop: () => {} });
     await show(field, { pinia });
     await press('Use');
-    await press('Speak');
+    await press('Dictate');
     await press('Use');
-    await press('Stop and write it down');
+    await press('Stop dictation');
     expect(textIn(text())).toBe('Shorter');
     expect(beside()).toEqual(['Send']);
   });

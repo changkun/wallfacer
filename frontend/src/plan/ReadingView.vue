@@ -168,7 +168,7 @@ function send(text: string) {
         <div class="reading__tabs">
           <button v-if="hasContents" type="button" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
           <button v-if="at" type="button" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments{{ open ? ` ${open}` : '' }}</button>
-          <AppSwitch v-if="side === 'comments'" :on="resolvedToo" label="Resolved" title="Show resolved comments too" @change="resolvedToo = $event" />
+          <AppSwitch v-if="side === 'comments'" :on="resolvedToo" label="Resolved" title="Show resolved comments" @change="resolvedToo = $event" />
           <button type="button" class="icon-btn sm" title="Hide this column" aria-label="Hide this column" @click="beside('')"><AppIcon name="close" :size="12" /></button>
         </div>
         <SendComments v-if="side === 'comments'" :of="toSend" />

@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -33,14 +34,14 @@ func (r *Runner) repairWorktrees(ctx context.Context) {
 		for _, status := range []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting} {
 			tasks := h.store.ListTasksByStatus(ctx, status)
 			for _, task := range tasks {
-				if task.BranchName == "" || !brokenWorktree(task) {
+				if task.BranchName == "" || !brokenWorktree(ctx, task) {
 					continue
 				}
 				if _, _, err := r.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err != nil {
 					logger.Runner.Warn("worktree health: restore failed", "task", task.ID, "error", err)
 					continue
 				}
-				r.recordIn(h.store, task.ID).note("The working copy was damaged or missing and is restored.")
+				r.recordIn(h.store, task.ID).note("The working copy was damaged or missing and has been restored.")
 				if r.reg != nil {
 					r.reg.Counter("wallfacer_worktree_restorations_total",
 						"Total number of task worktrees restored by the health watcher.").Inc(nil)
@@ -52,7 +53,7 @@ func (r *Runner) repairWorktrees(ctx context.Context) {
 
 // brokenWorktree reports whether the files of a working copy of the task are gone or have lost
 // the link to their repository.
-func brokenWorktree(task store.Task) bool {
+func brokenWorktree(ctx context.Context, task store.Task) bool {
 	for _, dir := range task.WorktreePaths {
 		switch (workcopy.Copy{Dir: dir}).State() {
 		case workcopy.Here:
@@ -61,7 +62,7 @@ func brokenWorktree(task store.Task) bool {
 				return true
 			}
 		case workcopy.Lost: // that of a folder without a repository has none beside it
-			if !onDisk(dir) || !isWorktreeRoot(dir) {
+			if !onDisk(dir) || !gitfolder.IsTop(ctx, dir) {
 				return true
 			}
 		default:
@@ -210,7 +211,7 @@ func checkSaved(ctx context.Context, task store.Task, repo string) error {
 	c := workcopy.Copy{Folder: repo, Dir: task.WorktreePaths[repo]}
 	switch c.State() {
 	case workcopy.Here, workcopy.Unlinked:
-		if err := checkClean(repo, c.Dir); err != nil {
+		if err := checkClean(ctx, repo, c.Dir); err != nil {
 			return err
 		}
 	case workcopy.Away: // what was not committed is a commit then
@@ -219,7 +220,7 @@ func checkSaved(ctx context.Context, task store.Task, repo string) error {
 			return nil
 		}
 		if foldercopy.Is(c.Dir) {
-			return checkCopied(task, repo)
+			return checkCopied(ctx, task, repo)
 		}
 		return fmt.Errorf("the worktree of %s is of an earlier version and could not be taken over", repo)
 	}
@@ -239,11 +240,11 @@ func checkSaved(ctx context.Context, task store.Task, repo string) error {
 }
 
 // checkClean returns an error for a worktree with uncommitted changes.
-func checkClean(repo, worktree string) error {
-	if err := checkWorktree(repo, worktree); err != nil {
+func checkClean(ctx context.Context, repo, worktree string) error {
+	if err := checkWorktree(ctx, repo, worktree); err != nil {
 		return err
 	}
-	out, err := cmdexec.Git(worktree, "status", "--porcelain").Combined()
+	out, err := cmdexec.Git(worktree, "status", "--porcelain").WithContext(ctx).Combined()
 	if err != nil {
 		return gitFailure("git status", repo, err, out)
 	}
@@ -255,9 +256,9 @@ func checkClean(repo, worktree string) error {
 
 // checkCopied returns an error when the copy of a folder that is no repository
 // holds something that was not copied back.
-func checkCopied(task store.Task, repo string) error {
+func checkCopied(ctx context.Context, task store.Task, repo string) error {
 	worktree := task.WorktreePaths[repo]
-	if err := checkClean(repo, worktree); err != nil {
+	if err := checkClean(ctx, repo, worktree); err != nil {
 		return err
 	}
 	head, err := gitutil.GetCommitHash(worktree)

@@ -57,9 +57,9 @@ The names of files in an answer are links. When something should be changed, the
 2. Press **Start** on its card. Wallfacer makes a copy of the project for this task and starts the agent in it. Your own files do not change.
 3. Open the card to watch. **Activity** shows each step.
 4. When the agent has finished, the card moves to **Waiting**. Look at **Changes**. If something is not right, click the number of a line to comment on it, or write to the agent; it goes on where it stopped. **Test** lets a second agent check the result.
-5. Press **Done**. The changes are committed and merged into your branch. The board shows how many commits your branch is ahead of the remote, with a button to push them.
+5. Press **Accept**. The changes are committed and merged into your branch. The board shows how many commits your branch is ahead of the remote, with a button to push them.
 
-If a task fails, its card says why; **Resume** and **Run again** try it again.
+If a task fails, its card says why; **Resume** and **Retry** try it again.
 
 ## Signing in
 

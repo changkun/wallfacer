@@ -205,9 +205,9 @@ func (x *taskRun) keep(ctx context.Context, w *worker, turn int, res *agentResul
 func (x *taskRun) startOver(w *worker, why error) {
 	logger.Runner.Warn("the agent starts over without its session", "task", x.id, "session", w.talk.ID, "error", why)
 	if errors.Is(why, errSessionLost) {
-		x.note("The agent's earlier session no longer exists. It starts again in a new one.")
+		x.note("The agent’s session no longer exists. A new one was started.")
 	} else {
-		x.note("The agent gave no answer in its earlier session. It starts again in a new one.")
+		x.note("The agent did not answer in its session. A new one was started.")
 	}
 	w.talk.ID = ""
 }

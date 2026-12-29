@@ -16,7 +16,7 @@ To ask an agent about the open file, press the chat button in the bar. The [chat
 
 The open files have their tabs in the bar, and **Save** is at its right. A file that you only look at has a tab in italics, whose place the next one takes. A double click, or a change to the file, keeps the tab.
 
-**Save**, or `⌘S` (`Ctrl+S`), writes the file. In a git repository each save also makes a commit. When an agent has changed the file while you were writing, nothing is overwritten: **See the differences** compares both texts, **Reload** takes the one on disk, and **Overwrite** keeps yours. A file that you have not changed follows the disk.
+**Save**, or `⌘S` (`Ctrl+S`), writes the file. In a git repository each save also makes a commit. When an agent has changed the file while you were writing, nothing is overwritten: **Compare** shows the differences between both texts, **Reload** takes the one on disk, and **Overwrite** keeps yours. A file that you have not changed follows the disk.
 
 The editor takes text files up to 2 MiB. A picture is shown, up to 20 MiB, and is not changed here.
 
@@ -51,7 +51,7 @@ A page is shown as a browser shows it. **Source** shows its text, which you can 
 
 The address of the new tab is good for at least six hours, and until the server is started again. Whoever has the address and can reach the server can read the pages of the workspace for that time, but do nothing else with it. To send somebody a link that lasts, use the address of the page Files.
 
-When the file changes while you look at it, **Show the new version** loads it. Until then the page stays as it is, so that you do not lose your place.
+When the file changes while you look at it, **Reload** loads it. Until then the page stays as it is, so that you do not lose your place.
 
 ### Pages in a repository
 

@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -53,10 +54,10 @@ func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) e
 	}
 	err := l.r.commitWorktrees(ctx, task, worktrees, task.Landing.Message)
 	if errors.Is(err, errNoMessage) {
-		return forPerson(store.ProblemMessage, err, "The agent could not write a commit message. Write one, then accept the work again.")
+		return forPerson(store.ProblemMessage, err, "No commit message could be generated. Write one, then accept the work again.")
 	}
 	if refused, ok := errors.AsType[*commitRefused](err); ok {
-		return forPerson(store.ProblemCommit, refused.err, "Git does not take the commit in %s.", filepath.Base(refused.repo))
+		return forPerson(store.ProblemCommit, refused.err, "Git rejected the commit in %s.", filepath.Base(refused.repo))
 	}
 	if err != nil {
 		return err
@@ -181,7 +182,7 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 	repos := slices.Sorted(maps.Keys(worktrees))
 	var errs []error
 	for _, repo := range repos {
-		errs = append(errs, checkWorktree(repo, worktrees[repo]))
+		errs = append(errs, checkWorktree(ctx, repo, worktrees[repo]))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err
@@ -231,20 +232,14 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 // checkWorktree reports a worktree that is not there, or that is no checkout
 // of its own. Git answers for the nearest repository above a folder, so a
 // folder that lost its link must not be taken for one.
-func checkWorktree(repo, worktree string) error {
+func checkWorktree(ctx context.Context, repo, worktree string) error {
 	if _, err := os.Stat(worktree); err != nil {
 		return fmt.Errorf("the worktree of %s is missing: %w", repo, err)
 	}
-	if !isWorktreeRoot(worktree) {
+	if !gitfolder.IsTop(ctx, worktree) {
 		return fmt.Errorf("the worktree of %s is no longer linked to its repository: %s", repo, worktree)
 	}
 	return nil
-}
-
-// isWorktreeRoot reports whether dir is the top folder of a git checkout.
-func isWorktreeRoot(dir string) bool {
-	up, err := cmdexec.Git(dir, "rev-parse", "--show-cdup").Output()
-	return err == nil && up == ""
 }
 
 // stageWorktree stages everything in worktree. It returns nil when there is

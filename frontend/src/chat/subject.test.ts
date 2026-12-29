@@ -94,8 +94,8 @@ it('is the spec on Plan, which one press takes off as well', async () => {
   await useSpecStore().fetchTree();
   useSpecStore().focusSpec('specs/login.md');
   await press('Chat');
-  expect(control('What the message is about').textContent).toContain('Login');
-  await press('Remove the spec');
+  expect(control('Context of the message').textContent).toContain('Login');
+  await press('Remove spec');
   await fill(field('Message'), 'Hello');
   await press('Send');
   expect(chat.posted()[0].message).toBe('Hello');

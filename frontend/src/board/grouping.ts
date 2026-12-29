@@ -47,7 +47,7 @@ export function useGrouping() {
   const personHead = (id: string): Head => {
     const view = people.value;
     const person = view && personOf(view, id);
-    return person ? { id, name: id === view.you ? 'You' : titleOf(view, id), person } : { id, name: id ? 'Somebody' : 'Nobody' };
+    return person ? { id, name: id === view.you ? 'You' : titleOf(view, id), person } : { id, name: id ? 'Someone' : 'Nobody' };
   };
   function modelHead({ task }: Placed): Head {
     if (!task || task.kind === 'routine') return { id: '', name: 'No model' };

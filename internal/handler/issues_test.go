@@ -125,7 +125,7 @@ func TestIssues_OfAllRepositories(t *testing.T) {
 
 	// What can be read is shown, and it is said what is missing.
 	delete(f.open, "two")
-	if got := f.list(t); got.String() != "o/one#3 o/one#5" || got.missing() != "github issues_forbidden o/two" || !strings.Contains(got.Unread[0].Message, "may not read issues") {
+	if got := f.list(t); got.String() != "o/one#3 o/one#5" || got.missing() != "github issues_forbidden o/two" || !strings.Contains(got.Unread[0].Message, "cannot read issues") {
 		t.Errorf("with one that cannot be read there are %s, without %+v", got, got.Unread)
 	}
 	delete(f.open, "one")

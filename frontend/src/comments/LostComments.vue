@@ -29,14 +29,14 @@ watch(() => props.target, async (id) => {
 </script>
 
 <template>
-  <ul v-if="list.length" ref="root" class="lost" aria-label="Comments on lines that are not there any more">
+  <ul v-if="list.length" ref="root" class="lost" aria-label="Comments on removed lines">
     <li v-for="l in list" :key="l.id" :data-comment="l.id">
       <p v-if="l.path" class="path-line" :title="l.path">{{ l.path }}</p>
       <pre>{{ l.lines }}</pre>
       <slot :of="l" />
     </li>
   </ul>
-  <button v-if="resolved && !all" type="button" class="btn quiet lost__more" @click="all = true">Show {{ plural(resolved, 'resolved comment') }} on lines that are gone</button>
+  <button v-if="resolved && !all" type="button" class="btn quiet lost__more" @click="all = true">Show {{ plural(resolved, 'resolved comment') }} on removed lines</button>
 </template>
 
 <style scoped>

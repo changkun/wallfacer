@@ -22,9 +22,9 @@ describe('the history of a task', () => {
       to('in_progress', 'waiting', 'system'), to('waiting', 'in_progress', 'auto_test'), turn('test_3'), event('output', { result: 'All good. PASS' }),
       to('in_progress', 'waiting', 'system'), to('waiting', 'committing', 'auto_submit'), to('committing', 'done', 'system'),
     ])).toEqual([
-      'Created', 'Started by automation', 'The agent answered: Which port?', 'The agent stopped and the task waits for you', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
-      'Work went on with the message', 'The agent answered: Built it.', 'The agent stopped and the task waits for you', 'A test was started by automation',
-      'The test agent answered: All good. PASS', 'The agent stopped and the task waits for you', 'Accepted by automation', 'Done',
+      'Created', 'Started by automation', 'Agent answered: Which port?', 'Waiting for you', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
+      'Resumed with a message', 'Agent answered: Built it.', 'Waiting for you', 'Test started by automation',
+      'Test agent answered: All good. PASS', 'Waiting for you', 'Accepted by automation', 'Done',
     ]);
   });
 
@@ -43,7 +43,7 @@ describe('the history of a task', () => {
       event('error', { error: 'exit status 1' }), event('system', { kind: 'routine:fired', instance: 'x' }), event('prompt_round', { new_prompt: 'x' }),
       event('system', { source: 'agentgraph', agent: 'lead', result: 'delegated' }), event('system', { kind: 'something:new' }),
     ])).toEqual([
-      'A test was started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'A problem: exit status 1', 'The routine started a task', 'The prompt was changed in a chat',
+      'Test started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'Error: exit status 1', 'Task started', 'Prompt changed in a chat',
     ]);
   });
 
@@ -54,16 +54,16 @@ describe('the history of a task', () => {
       event('message', { id: 'm2', from: { kind: 'wallfacer' }, about: 'test', text: 'It does not start' }),
       event('message', { id: 'm3', from: { kind: 'wallfacer' }, about: 'conflict', text: 'a.go' }),
     ])).toEqual([
-      'Message to the agent: Port 80', 'The agent answered: Interrupted',
-      'The agent was told what the test found: It does not start', 'The agent was asked to resolve a conflict: a.go',
+      'Message to the agent: Port 80', 'Agent answered: Interrupted',
+      'Test report sent to the agent: It does not start', 'Agent asked to resolve a conflict: a.go',
     ]);
   });
 
   it('says that a test began, and not that the work went on', () => {
     const begun = event('system', { result: 'Test verification started', test_prompt: 'long' });
-    expect(said([to('waiting', 'in_progress'), begun])).toEqual(['A test was started']);
-    expect(said([to('waiting', 'in_progress', 'auto_test'), begun])).toEqual(['A test was started by automation']);
-    expect(said([to('waiting', 'in_progress')])).toEqual(['Work went on']);
+    expect(said([to('waiting', 'in_progress'), begun])).toEqual(['Test started']);
+    expect(said([to('waiting', 'in_progress', 'auto_test'), begun])).toEqual(['Test started by automation']);
+    expect(said([to('waiting', 'in_progress')])).toEqual(['Resumed']);
   });
 
   it('writes what is reported over and over once, with the time of the last', () => {

@@ -55,7 +55,7 @@ describe('the list of specs', () => {
   });
 
   it('says what is missing', () => {
-    expect(nothingFor({ ...all, status: 'testing' })).toBe('No specs that are testing here.');
+    expect(nothingFor({ ...all, status: 'testing' })).toBe('No testing specs.');
     expect(nothingFor({ ...all, text: ' rail ' })).toBe('No specs match “rail”.');
   });
 });

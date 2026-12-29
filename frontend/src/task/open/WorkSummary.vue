@@ -21,15 +21,15 @@ const parts = computed(() => summary.data.value?.phases ?? []);
 const says = computed(() => {
   if (parts.value.length) return '';
   switch (summary.data.value?.status) {
-    case 'generating': return 'The summary is being written.';
-    case 'failed': return 'The summary could not be written. The steps below are complete.';
+    case 'generating': return 'Writing summary…';
+    case 'failed': return 'The summary could not be written.';
     default: return '';
   }
 });
 </script>
 
 <template>
-  <OpenSection v-if="parts.length || says" :title="of === 'test' ? 'Summary of the test' : 'Summary of the work'">
+  <OpenSection v-if="parts.length || says" :title="of === 'test' ? 'Test summary' : 'Summary'">
     <p v-if="says" class="summary__quiet">{{ says }}</p>
     <div v-else class="card">
       <details v-for="(part, i) in parts" :key="i" class="summary">

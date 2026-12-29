@@ -53,11 +53,11 @@ The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, co
 
 ## What a message is about
 
-**About**, in the line below the text, says what goes with the message. It is there as soon as the workspace has a spec.
+**Context**, in the line below the text, is what the message is about. It is there as soon as the workspace has a spec.
 
-- **The whole workspace**: nothing in particular.
+- **Whole workspace**: nothing in particular.
 - **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. Choose another one from the list at any time.
-- **The prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
+- **Prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
 
 A chat about the prompt of a task cannot be about a spec as well.
 
@@ -67,7 +67,7 @@ When something should be changed, the agent can propose tasks. Each is a line be
 
 - A press on the line shows what the agent of the task will be told.
 - **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md).
-- **Add to the board** puts it into the backlog.
+- **Add to board** puts it into the backlog.
 
 After that the line shows the state of the task, and a press opens it. The side of the task names the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
 
@@ -111,7 +111,7 @@ These work on the spec that the message is about:
 | `/diff [commits]` | compares what was built with the spec |
 | `/wrapup` | writes into the spec what came of it, and makes it complete |
 
-Without a spec the message is not sent, and you are asked to choose one under **About**.
+Without a spec the message is not sent, and you are asked to choose one under **Context**.
 
 Wallfacer carries out `/validate`, `/status` and `/dispatch` itself, as the buttons under [Plan](plan.md) do. They cost nothing and need no model. The chat says in a line what was done, or why it was not possible, and the agent hears of it with your next message.
 
@@ -129,7 +129,7 @@ Each workspace has an agent of its own. An answer goes on while you look at anot
 
 ## Taking a change back
 
-An answer that has changed specs, or the prompt of a task, has the button **Undo the changes**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
+An answer that has changed specs, or the prompt of a task, has the button **Undo changes**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
 
 ## Costs
 

@@ -17,7 +17,7 @@ import (
 )
 
 var failTaskFromChat = newFailure(http.StatusBadRequest, "task_chat_invalid",
-	"The chat that proposed this task is not there. Reload the page.")
+	"The chat that proposed this task no longer exists. Reload the page.")
 
 // longestProposal limits the name of a proposal, which stands for a text and is short.
 const longestProposal = 100

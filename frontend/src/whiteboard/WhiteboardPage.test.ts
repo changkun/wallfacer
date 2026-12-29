@@ -121,7 +121,7 @@ describe('the drawings', () => {
 
     await more('Drawing 1');
     await press('Rename');
-    const name = field('Name of the drawing');
+    const name = field('Drawing name');
     await fill(name, 'Search');
     await key(name, 'Enter');
     await quiet();
@@ -131,7 +131,7 @@ describe('the drawings', () => {
     await more('Search');
     await press('Delete');
     expect(kept).toHaveLength(3);
-    await press('Delete the drawing');
+    await press('Delete');
     await quiet();
     expect(kept.map((d) => d.id)).toEqual(['b', 'a']);
     expect(opened()).toBe('b');
@@ -143,7 +143,7 @@ describe('the drawings', () => {
     board.draw('unsaved');
     await more('Drawing 1');
     await press('Delete');
-    await press('Delete the drawing');
+    await press('Delete');
     await quiet();
     expect(Board.last).not.toBe(board);
     expect(Board.last.ids()).toEqual([]);
@@ -181,13 +181,13 @@ describe('the drawings', () => {
 
     await choose('.excalidraw,', '{"type":"other"}', 'notes.json');
     expect(kept).toHaveLength(3);
-    expect(document.body.textContent).toContain('“notes.json” is not a file of Excalidraw.');
+    expect(document.body.textContent).toContain('“notes.json” is not an Excalidraw file.');
 
     const link = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     let saved: Blob | undefined;
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => { saved = blob; return 'blob:1'; }, revokeObjectURL: () => {} }));
     await more('Plan');
-    await press(/^Download as a file/);
+    await press(/^Download/);
     expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe('Plan.excalidraw');
     expect(await saved!.text()).toContain('from-file');
     link.mockRestore();
@@ -220,7 +220,7 @@ describe('the shapes', () => {
     expect(second.y).toBe(first.y);
 
     await fill(field('Find a shape'), 'zebra');
-    expect(panel().textContent).toContain('No shape is called “zebra”.');
+    expect(panel().textContent).toContain('No shapes match “zebra”.');
   });
 
   it('leave the page after one was put, where they cover the drawing', async () => {
@@ -243,24 +243,24 @@ describe('the shapes', () => {
 
   it('are kept from the drawing, in this browser, and removed again', async () => {
     const board = await openPanel();
-    await press('Your own shapes');
-    await press(/^Keep what is selected/);
-    expect(heads()).not.toContain('Your own'); // nothing is selected
+    await press('Custom shapes');
+    await press(/^Save selection as shape/);
+    expect(heads()).not.toContain('Custom'); // nothing is selected
     await key(document.body, 'Escape');
 
     board.draw('logo', { type: 'text', text: 'Our logo' });
     board.select('logo');
     await nextTick();
-    await press('Your own shapes');
-    await press(/^Keep what is selected/);
+    await press('Custom shapes');
+    await press(/^Save selection as shape/);
     await quiet();
-    expect(heads()[0]).toBe('Your own');
+    expect(heads()[0]).toBe('Custom');
     expect(names()[0]).toBe('Our logo');
     expect(localStorage.getItem('wallfacer-whiteboard-library')).toContain('Our logo');
 
     await press('Remove “Our logo”');
     await quiet();
-    expect(heads()).not.toContain('Your own');
+    expect(heads()).not.toContain('Custom');
     expect(localStorage.getItem('wallfacer-whiteboard-library')).toBe('[]');
   });
 
@@ -269,7 +269,7 @@ describe('the shapes', () => {
     await choose('.excalidrawlib', JSON.stringify({ libraryItems: [{ id: 'x', name: 'Lambda', elements: [shape('l')] }] }), 'aws.excalidrawlib');
     expect(names()[0]).toBe('Lambda');
     await choose('.excalidrawlib', 'no', 'wrong.txt');
-    expect(document.body.textContent).toContain('“wrong.txt” is not a library of Excalidraw.');
+    expect(document.body.textContent).toContain('“wrong.txt” is not an Excalidraw library.');
     expect(names()[0]).toBe('Lambda');
   });
 
@@ -279,7 +279,7 @@ describe('the shapes', () => {
     await start('/whiteboard?drawing=a');
     await quiet();
     expect(names()).toContain('Database');
-    await press('Close the shapes');
+    await press('Close shapes');
     expect(panel()).toBeNull();
   });
 });
@@ -354,8 +354,8 @@ describe('an agent', () => {
   it('writes a spec of it, with a message that the person sends', async () => {
     await start();
     await more();
-    expect(items()[0]).toBe('Write a spec About the whole drawing');
-    await press(/^Write a spec/);
+    expect(items()[0]).toBe('Create spec About the whole drawing');
+    await press(/^Create spec/);
     await quiet();
     expect(useChatWindowStore().open).toBe(true);
     expect(textIn(field('Message'))).toBe('Write a spec for what is in the drawing “Sign-in”. ');
@@ -369,7 +369,7 @@ describe('an agent', () => {
     board.select('box');
     await nextTick();
     await more();
-    expect(items()[0]).toBe('Write a spec About what is selected');
+    expect(items()[0]).toBe('Create spec About the selection');
     await press(/^Propose tasks/);
     await quiet();
     expect(wordsOf(attached()!)).toBe('Sign-in1 shape of it');
@@ -382,8 +382,8 @@ describe('an agent', () => {
   it('is not asked about an empty drawing', async () => {
     await start('/whiteboard?drawing=a');
     await more();
-    expect(items()[0]).toBe('Write a spec Draw something first');
-    await press(/^Write a spec/);
+    expect(items()[0]).toBe('Create spec Draw something first');
+    await press(/^Create spec/);
     expect(useChatWindowStore().open).toBe(false);
     await press('Chat');
     expect(attached()).toBeNull();

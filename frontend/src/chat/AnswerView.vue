@@ -64,7 +64,7 @@ const otherModel = computed(() => {
 /** For a tooltip. What the chat has used is in its header. */
 const used = computed(() => {
   const u = props.turn.usage;
-  return u ? [`${count(u.input)} new input tokens`, `${count(u.cacheRead)} input tokens from the cache`, `${count(u.cacheWrite)} written to the cache`,
+  return u ? [`${count(u.input)} input tokens`, `${count(u.cacheRead)} cached input tokens`, `${count(u.cacheWrite)} written to the cache`,
     `${count(u.output)} output tokens${u.thought ? `, ${count(u.thought)} of them for thinking` : ', thinking included'}`, cost(u.cost)].join('\n') : undefined;
 });
 
@@ -85,7 +85,7 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
       <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
     </template>
     <WorkLine v-if="live" :now="now" :folders="workspace.folders" />
-    <p v-if="!turn.answer && !live && !problem && !cut" class="answer__line">The agent ended without an answer.</p>
+    <p v-if="!turn.answer && !live && !problem && !cut" class="answer__line">No answer from the agent.</p>
 
     <div v-if="problem" class="answer__problem" role="alert">
       <AppIcon name="alert" />
@@ -100,7 +100,7 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
     <footer v-if="otherModel || undone || canUndo" class="answer__foot">
       <span v-if="otherModel" :title="turn.model">{{ otherModel }}</span>
       <span v-if="undone">Changes undone</span>
-      <button v-else-if="canUndo" type="button" class="btn quiet" title="Take back what this answer changed" :disabled="busy" @click="emit('undo')">Undo the changes</button>
+      <button v-else-if="canUndo" type="button" class="btn quiet" :disabled="busy" @click="emit('undo')">Undo changes</button>
     </footer>
   </article>
 </template>

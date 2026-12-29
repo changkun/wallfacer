@@ -23,9 +23,9 @@ import (
 
 var (
 	failFileChanged = newFailure(http.StatusConflict, "file_changed",
-		"This file was changed since you opened it. Reload it to see the change, or save again to replace it.")
+		"This file has changed since you opened it. Reload it, or save again to overwrite it.")
 	failFileNotText = newFailure(http.StatusConflict, "file_not_text",
-		"This file is not plain text. Saving it here would damage it, so it was left as it is.")
+		"This file is not plain text and cannot be saved here.")
 )
 
 var (

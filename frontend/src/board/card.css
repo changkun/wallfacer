@@ -188,6 +188,10 @@ button.task-card__tag:hover {
 .task-card__tag--warn {
   color: var(--warn-ink);
 }
+/* What is over is not urgent. */
+:is(.task-card--done, .task-card--cancelled) .task-card__tag {
+  color: inherit;
+}
 .task-card__step {
   position: relative;
   z-index: 1;

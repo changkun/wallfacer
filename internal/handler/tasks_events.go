@@ -17,15 +17,15 @@ import (
 
 var (
 	failTaskUsage = newFailure(http.StatusInternalServerError, "task_usage_unreadable",
-		"The usage of the task could not be read. The server log has the reason.")
+		"The usage of the task could not be loaded. See the server log.")
 	failTaskHistory = newFailure(http.StatusInternalServerError, "task_history_unreadable",
-		"The history of the task could not be read. The server log has the reason.")
+		"The history of the task could not be loaded. See the server log.")
 	failTaskHistoryQuery = newFailure(http.StatusBadRequest, "task_history_query_invalid",
-		"The history cannot be asked for like this: after and limit are whole numbers, and types names kinds of entries.")
+		"Invalid query: after and limit must be whole numbers, and types a list of event types.")
 	failTaskOutputName = newFailure(http.StatusBadRequest, "task_output_name_invalid",
-		"The name of an output has no slash and no two dots.")
+		"The name of an output cannot contain a slash or two dots.")
 	failTaskOutputNotFound = newFailure(http.StatusNotFound, "task_output_not_found",
-		"The task has no output with this name.")
+		"This output does not exist.")
 )
 
 // GetTurnUsage returns token usage for a specific task turn.

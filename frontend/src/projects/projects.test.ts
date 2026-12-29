@@ -146,18 +146,18 @@ describe('a new task', () => {
     const add = async () => {
       useUiStore().newTask = true;
       await settle();
-      await fill(field('What the agent should do'), 'Print it');
+      await fill(field('Prompt'), 'Print it');
     };
     await add();
     expect(control('Project').textContent).toContain('General');
-    await press('Add the task');
+    await press('Add task');
     await open('Reports');
     await add();
     expect(control('Project').textContent).toContain('Reports');
-    await press('Add the task');
+    await press('Add task');
     await add();
     await choose('Project', 'General');
-    await press('Add the task');
+    await press('Add task');
     expect(server.sent('POST /tasks').map((b) => (b as { project?: string }).project)).toEqual([undefined, 'p1', undefined]);
   });
 });

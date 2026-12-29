@@ -36,7 +36,7 @@ useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { 
 <template>
   <ProjectInBar v-if="!barIsTight" />
   <InBar place="beside">
-    <button v-if="canShow" type="button" class="icon-btn" aria-label="Show the chats" title="Show the chats" @click="shown = true"><AppIcon name="sidebar" /></button>
+    <button v-if="canShow" type="button" class="icon-btn" aria-label="Show chats" title="Show chats" @click="shown = true"><AppIcon name="sidebar" /></button>
     <!-- A new chat has no name yet, and nothing can be done with it. A tight bar would show no word at all. -->
     <ChatTitle v-if="!isNew(chats.open)" :chat="chats.open" />
     <span v-else-if="barIsTight" class="chat-page__new">New chat</span>

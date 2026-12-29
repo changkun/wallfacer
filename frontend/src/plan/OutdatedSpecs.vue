@@ -29,7 +29,7 @@ async function check() {
   try {
     await specs.findStale();
   } catch (e) {
-    if (mine === last) failed.value = `The specs were not compared with the code. ${reason(e)}`;
+    if (mine === last) failed.value = `The specs could not be compared with the code. ${reason(e)}`;
   }
 }
 onMounted(check);
@@ -40,18 +40,18 @@ onReturn(() => { if (failed.value) void check(); });
 const found = computed(() => specs.stale.length);
 watch(found, (n) => { if (!n) only.value = false; });
 const them = computed(() => (found.value === 1
-  ? { are: 'It is still right', their: 'Its', question: 'Is this spec still right?' }
-  : { are: 'They are still right', their: 'Their', question: `Are these ${found.value} specs still right?` }));
+  ? { their: 'Its', question: 'Mark this spec as up to date?' }
+  : { their: 'Their', question: `Mark ${found.value} specs as up to date?` }));
 
 const keepAll = useAction(async () => {
   await call('POST /specs/dismiss-stale-candidates');
   await Promise.all([specs.fetchTree(), specs.findStale()]);
-}, { failed: 'This was not saved.' });
+}, { failed: 'The specs were not updated.' });
 async function ask() {
   const ok = await dialog.confirm({
     title: them.value.question,
-    message: 'You confirm that they describe the code as it is now. Their date of change becomes today, and they stay complete.',
-    confirmLabel: them.value.are,
+    message: 'They stay complete, and today becomes their last change.',
+    confirmLabel: 'Mark as up to date',
   });
   if (ok) await keepAll.run();
 }
@@ -62,10 +62,10 @@ async function ask() {
   <div v-else-if="found" class="outdated">
     <button type="button" class="outdated__row" :aria-pressed="only" @click="only = !only">
       <span class="outdated__dot" aria-hidden="true" />
-      <span class="outdated__text"><strong>{{ plural(found, 'finished spec') }}</strong> <small>{{ them.their }} code has changed since</small></span>
+      <span class="outdated__text"><strong>{{ plural(found, 'outdated spec') }}</strong> <small>{{ them.their }} code has changed</small></span>
       <AppIcon :name="only ? 'close' : 'chevron-right'" :size="13" />
     </button>
-    <button v-if="only" type="button" class="btn quiet" :disabled="keepAll.busy()" @click="ask">{{ them.are }}</button>
+    <button v-if="only" type="button" class="btn quiet" :disabled="keepAll.busy()" @click="ask">Mark as up to date</button>
   </div>
 </template>
 

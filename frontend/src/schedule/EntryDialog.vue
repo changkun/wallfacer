@@ -49,7 +49,7 @@ const task = computed(() => form.value.kind === 'task');
 const over = computed(() => !task.value && isOver(form.value, Date.now()));
 
 const KINDS = [{ value: 'event', label: 'Event' }, { value: 'task', label: 'Task' }] as const;
-const OFTEN = [{ value: 0, label: 'Once' }, { value: 1, label: 'Again and again' }];
+const OFTEN = [{ value: 0, label: 'Does not repeat' }, { value: 1, label: 'Repeats' }];
 
 function setAllDay(on: boolean) {
   form.value.allDay = on;
@@ -67,7 +67,7 @@ const saving = useAction(async () => {
   const { calendar = OWN, uid = '', occurrence } = there.value = await saveEvent(event, name, there.value);
   if (over.value || (props.event && planned(form.value) === planned(before))) return;
   await call('PUT /api/schedule/plan', { body: { ...props.plan, ...planOf(form.value), calendar, uid, occurrence, workspace: workspace.id, all_day: form.value.allDay } });
-}, { failed: 'It was not saved.', inline: true });
+}, { failed: 'Not saved.', inline: true });
 
 async function save() {
   if (problem.value || saving.busy()) return;
@@ -76,10 +76,10 @@ async function save() {
   emit('saved', there.value);
   emit('close');
 }
-const lost = props.event ? 'The changes to this event are lost.' : 'The new entry is lost.';
+const lost = props.event ? 'Your changes to this event will be lost.' : 'This new entry will be lost.';
 useUnsaved(() => changed.value, lost);
 const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Leave without saving?', message: lost, confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
+  title: 'Discard changes?', message: lost, confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented) {
@@ -90,10 +90,10 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <AppDialog open :title="event ? 'Edit the event' : 'New entry'" size="wide" :before-close="mayLeave" @close="emit('close')">
+  <AppDialog open :title="event ? 'Edit event' : task ? 'New task' : 'New event'" size="wide" :before-close="mayLeave" @close="emit('close')">
     <div class="entry-form" @keydown="onKeydown">
-      <AppSegments v-if="!event" v-model="form.kind" class="entry-form__kind" label="What to add" :options="KINDS" compact />
-      <input v-model="form.title" type="text" class="field entry-form__title" aria-label="Title" placeholder="What is it?" autocomplete="off" @keydown.enter="save">
+      <AppSegments v-if="!event" v-model="form.kind" class="entry-form__kind" label="Type" :options="KINDS" compact />
+      <input v-model="form.title" type="text" class="field entry-form__title" aria-label="Title" placeholder="Title" autocomplete="off" @keydown.enter="save">
 
       <div class="entry-form__line">
         <input v-model="form.day" type="date" class="field" :aria-label="form.again ? 'First day' : 'Day'" :disabled="event?.other_repeat">
@@ -107,37 +107,37 @@ function onKeydown(e: KeyboardEvent) {
         <label v-if="!task" class="entry-form__check"><input type="checkbox" :checked="form.allDay" :disabled="event?.other_repeat" @change="setAllDay(($event.target as HTMLInputElement).checked)"> All day</label>
       </div>
 
-      <p v-if="event?.occurrence" class="entry-form__note">Only this one of the series is changed</p>
-      <p v-else-if="event?.other_repeat" class="entry-form__note">Its days can only be changed in its calendar</p>
+      <p v-if="event?.occurrence" class="entry-form__note">Changes this event only, not the series</p>
+      <p v-else-if="event?.other_repeat" class="entry-form__note">Change the date in the calendar it is from</p>
       <div v-else class="entry-form__line">
-        <AppSelect :model-value="Number(form.again)" :options="OFTEN" aria-label="How often" small @update:model-value="form.again = !!$event" />
+        <AppSelect :model-value="Number(form.again)" :options="OFTEN" aria-label="Repeat" small @update:model-value="form.again = !!$event" />
         <template v-if="form.again">
-          <DaysField v-model="form.days" label="The days on which it takes place" class="entry-form__days" />
+          <DaysField v-model="form.days" label="Days" class="entry-form__days" />
           <label v-if="!task" class="entry-form__until">until <input v-model="form.until" type="date" class="field" aria-label="Until" :min="form.day"></label>
         </template>
       </div>
 
       <template v-if="task">
-        <MarkdownField v-model="form.prompt" :rows="4" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]" />
+        <MarkdownField v-model="form.prompt" :rows="4" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" />
         <div class="entry-form__line"><span class="entry-form__label">Workflow</span><div class="entry-form__workflow"><WorkflowField v-model="form.workflow" /></div></div>
       </template>
       <template v-else>
-        <section v-if="!over" class="entry-form__then" aria-label="What should happen">
+        <section v-if="!over" class="entry-form__then" aria-label="Automations">
           <div class="entry-form__line">
-            <span class="entry-form__remind">Remind me</span>
-            <AppSelect v-model="form.remind" :options="reminders(form.allDay)" aria-label="When to be reminded" small />
+            <span class="entry-form__remind">Reminder</span>
+            <AppSelect v-model="form.remind" :options="reminders(form.allDay)" aria-label="Reminder" small />
           </div>
           <PlanSteps in-form :steps="form.steps" @change="Object.assign(form.steps, $event)" />
         </section>
         <CalendarField v-if="!event" v-model="form.calendar" :calendars="calendars ?? []" :day="form.day" />
-        <input v-model="form.place" type="text" class="field" aria-label="Place" placeholder="Place, or the address of a call" autocomplete="off">
+        <input v-model="form.place" type="text" class="field" aria-label="Location" placeholder="Location or meeting link" autocomplete="off">
         <textarea v-model="form.text" class="field" rows="3" aria-label="Notes" placeholder="Notes" />
       </template>
     </div>
     <template #foot>
       <p v-if="saving.error.value" class="entry-form__error" role="alert">{{ saving.error.value }}</p>
       <button type="button" class="btn" :disabled="!!problem || saving.busy() || (!!event && !changed)" :title="problem || hint('submit')" @click="save">
-        {{ saving.busy() ? 'Saving…' : event ? 'Save' : task ? (form.again ? 'Add the routine' : 'Add the task') : 'Add the event' }}
+        {{ saving.busy() ? 'Saving…' : event ? 'Save' : task ? (form.again ? 'Add routine' : 'Add task') : 'Add event' }}
       </button>
     </template>
   </AppDialog>

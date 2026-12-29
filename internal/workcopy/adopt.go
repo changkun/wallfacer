@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // Adopt makes a copy of a worktree of the person's repository, whose branch has work that
@@ -51,7 +53,7 @@ func (c Copy) adopt(ctx context.Context, branch, start string) error {
 		}
 	}
 	// From here on nothing needs what is in the person's repository, except for the commits.
-	if err := c.keep(ctx); err != nil {
+	if err := c.keepNow(ctx); err != nil {
 		return err
 	}
 	if entry != "" {
@@ -65,11 +67,11 @@ func (c Copy) adopt(ctx context.Context, branch, start string) error {
 // entry returns the folder in which git keeps what it knows about the worktree at c.Dir, or
 // "" when there is none.
 func (c Copy) entry(ctx context.Context) (string, error) {
-	common, err := output(ctx, c.Folder, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	place, err := gitfolder.Of(ctx, c.Folder)
 	if err != nil {
 		return "", err
 	}
-	entries, err := filepath.Glob(filepath.Join(common, "worktrees", "*", "gitdir"))
+	entries, err := filepath.Glob(filepath.Join(place.Common, "worktrees", "*", "gitdir"))
 	if err != nil {
 		return "", err
 	}

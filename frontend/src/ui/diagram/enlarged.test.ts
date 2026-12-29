@@ -26,7 +26,7 @@ async function finger(name: string, pointerId: number, clientX: number, clientY:
 /** Shows the text of a component beside what the layout has for an enlarged diagram. */
 async function read(text: () => VNode) {
   await show({ render: () => [h(EnlargedDiagram), text()] }, { pinia: stores() });
-  await vi.waitFor(() => control('Enlarge the diagram'));
+  await vi.waitFor(() => control('Enlarge diagram'));
 }
 beforeEach(() => {
   drawWith(() => Promise.resolve(drawn));
@@ -35,10 +35,10 @@ beforeEach(() => {
 
 it('opens from the keyboard, and Escape goes back to the diagram in the text', async () => {
   await read(() => h(MarkdownText, { text: TEXT }));
-  const opener = control('Enlarge the diagram');
+  const opener = control('Enlarge diagram');
   expect(opener.tagName).toBe('BUTTON'); // so Tab reaches it, and Enter presses it
   opener.focus();
-  await press('Enlarge the diagram');
+  await press('Enlarge diagram');
   expect(dialog()!.getAttribute('aria-modal')).toBe('true');
   expect(picture().srcdoc).toContain('A to B');
   expect(document.activeElement).toBe(area());
@@ -49,7 +49,7 @@ it('opens from the keyboard, and Escape goes back to the diagram in the text', a
 
 it('is moved by the arrow keys, and scaled by plus, minus and 0', async () => {
   await read(() => h(MarkdownText, { text: TEXT }));
-  await press('Enlarge the diagram');
+  await press('Enlarge diagram');
   await key(area(), '0');
   const whole = seen();
   expect(whole.width).toBe(600); // twice its size, and no more
@@ -64,8 +64,8 @@ it('is moved by the arrow keys, and scaled by plus, minus and 0', async () => {
 
 it('goes where a finger pulls it, and grows when two fingers part', async () => {
   await read(() => h(MarkdownText, { text: TEXT }));
-  await press('Enlarge the diagram');
-  await press('Show everything');
+  await press('Enlarge diagram');
+  await press('Zoom to fit');
   const whole = seen();
   await finger('pointerdown', 1, 100, 100);
   await finger('pointermove', 1, 160, 130);
@@ -82,17 +82,17 @@ it('goes where a finger pulls it, and grows when two fingers part', async () => 
 
 it('lists the links of a diagram, which its frame cannot open', async () => {
   await read(() => h(MarkdownText, { text: TEXT }));
-  await press('Enlarge the diagram');
+  await press('Enlarge diagram');
   const link = control('The plan', dialog()!) as HTMLAnchorElement;
   expect([link.href, link.target, link.rel]).toEqual(['https://plans.example/one', '_blank', 'noopener noreferrer']);
 });
 
 it('lies over the dialog that the diagram stands in, and leads back to it', async () => {
   await read(() => h(AppDialog, { open: true, title: 'A spec' }, () => h(MarkdownText, { text: TEXT })));
-  control('Enlarge the diagram').focus();
-  await press('Enlarge the diagram');
+  control('Enlarge diagram').focus();
+  await press('Enlarge diagram');
   expect(dialogs().map((d) => d.querySelector('h2')!.textContent)).toEqual(['A spec', 'Diagram']);
   await key(area(), 'Escape');
   expect(dialogs().map((d) => d.querySelector('h2')!.textContent)).toEqual(['A spec']);
-  expect(document.activeElement).toBe(control('Enlarge the diagram'));
+  expect(document.activeElement).toBe(control('Enlarge diagram'));
 });

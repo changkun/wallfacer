@@ -89,7 +89,7 @@ const TODAY = [
     review: {
       rounds: [text('csv-review-1'), text('csv-review-2'), text('csv-review-3')], end: 'max-turn', attacks: 2, byStatus: { unresolved: 1, withdrawn: 1 }, tokens: 38_400, cost: 0.42,
       task: { review_outcome: 'attacks', review_unresolved: 1, review_headline: 'The name of a project that begins with `=` runs as a formula when the file is opened in a spreadsheet.' },
-      says: 'The review found 1 problem. Reply to the agent, or finish the task as it is.',
+      says: 'The review found 1 problem. Message the agent, or accept the work as it is.',
     },
   },
   {

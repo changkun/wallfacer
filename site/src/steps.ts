@@ -2,17 +2,17 @@
 // page is built with it, and its script uses it when a switch is pressed.
 
 export type SwitchId = 'implement' | 'test' | 'review' | 'submit' | 'catchup' | 'repair' | 'revise';
-export type StepId = 'start' | 'write' | 'sync' | 'check' | 'accept' | 'repair' | 'revise';
-export type Doer = 'you' | 'wallfacer' | 'agent' | 'nobody';
+export type StepId = 'write' | 'start' | 'check' | 'sync' | 'accept' | 'repair' | 'revise' | 'failed';
+export type Doer = 'you' | 'wallfacer' | 'nobody';
 
-const TAKES_OVER: Record<Exclude<StepId, 'write'>, SwitchId[]> = {
-  start: ['implement'], sync: ['catchup'], check: ['test', 'review'], accept: ['submit'], repair: ['repair'], revise: ['revise'],
+/** Nothing takes over the steps that are missing here. */
+const TAKES_OVER: Partial<Record<StepId, SwitchId[]>> = {
+  start: ['implement'], check: ['test', 'review'], sync: ['catchup'], accept: ['submit'], repair: ['repair'], revise: ['revise'],
 };
 
 /** Who does a step when these switches are on. */
 export function doerOf(step: StepId, on: readonly string[]): Doer {
-  if (step === 'write') return 'agent';
-  if (TAKES_OVER[step].some((id) => on.includes(id))) return 'wallfacer';
+  if (TAKES_OVER[step]?.some((id) => on.includes(id))) return 'wallfacer';
   // Submit merges a finished task whether or not somebody has looked at it.
   return step === 'check' && on.includes('submit') ? 'nobody' : 'you';
 }

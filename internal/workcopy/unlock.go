@@ -9,16 +9,18 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // Unlock removes the locks that a killed git has left in the repository of dir, in which
 // nothing works any more. With one of them, git refuses until somebody deletes it by hand.
 func Unlock(ctx context.Context, dir string) error {
-	repo, err := output(ctx, dir, "rev-parse", "--absolute-git-dir")
+	at, err := gitfolder.Of(ctx, dir)
 	if err != nil {
 		return err
 	}
-	return unlock(repo)
+	return unlock(at.Own)
 }
 
 func unlock(repo string) error {

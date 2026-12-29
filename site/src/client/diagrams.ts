@@ -10,9 +10,9 @@ async function draw(): Promise<void> {
   mermaid.initialize({
     startOnLoad: false, theme: 'base', securityLevel: 'strict', fontFamily: 'Inter, sans-serif',
     themeVariables: {
-      fontSize: '14px', background: color('--card'), primaryColor: color('--sunk'), primaryTextColor: color('--ink'), primaryBorderColor: color('--ink-3'),
-      lineColor: color('--ink-3'), textColor: color('--ink'), secondaryColor: color('--sunk'), tertiaryColor: color('--card'), edgeLabelBackground: color('--card'),
-      noteBkgColor: color('--sunk'), noteTextColor: color('--ink'), noteBorderColor: color('--line'),
+      fontSize: '14px', background: color('--bg-card'), primaryColor: color('--bg-sunk'), primaryTextColor: color('--ink'), primaryBorderColor: color('--ink-3'),
+      lineColor: color('--ink-3'), textColor: color('--ink'), secondaryColor: color('--bg-sunk'), tertiaryColor: color('--bg-card'), edgeLabelBackground: color('--bg-card'),
+      noteBkgColor: color('--bg-sunk'), noteTextColor: color('--ink'), noteBorderColor: color('--rule-2'),
     },
   });
   for (const [i, { figure, source }] of figures.entries()) {

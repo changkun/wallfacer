@@ -116,14 +116,14 @@ type File struct {
 // folders and packages that were installed are left out.
 func (f Folder) List() ([]File, error) {
 	files := []File{}
-	err := filepath.WalkDir(f.dir, func(at string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(os.DirFS(f.dir), ".", func(at string, d fs.DirEntry, err error) error {
 		switch {
-		case err != nil && at == f.dir:
+		case err != nil && at == ".":
 			return err
 		case err != nil:
 			return nil //nolint:nilerr // the others are there all the same
 		case d.IsDir():
-			if at != f.dir && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules") {
+			if at != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -134,11 +134,7 @@ func (f Folder) List() ([]File, error) {
 		if err != nil {
 			return nil //nolint:nilerr // it was deleted since the folder was read
 		}
-		in, err := filepath.Rel(f.dir, at)
-		if err != nil {
-			return err
-		}
-		files = append(files, File{Path: filepath.ToSlash(in), Size: info.Size(), Modified: info.ModTime()})
+		files = append(files, File{Path: at, Size: info.Size(), Modified: info.ModTime()})
 		return nil
 	})
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

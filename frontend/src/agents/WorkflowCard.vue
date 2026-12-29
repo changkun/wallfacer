@@ -24,8 +24,8 @@ const name = computed(() => props.flow.name || props.flow.slug);
     </div>
     <div class="pick__foot">
       <template v-if="runs.length"><RunStrip :runs="runs" /><span>{{ plural(runs.length, 'run') }}</span></template>
-      <span v-if="usual" class="pick__usual" title="New tasks run it"><AppIcon name="check" :size="13" /> Default</span>
-      <button v-else type="button" class="btn ghost pick__use" :aria-label="`Use “${name}”`" title="Use it for new tasks" :disabled="busy" @click="emit('use')">Use</button>
+      <span v-if="usual" class="pick__usual" title="Used for new tasks"><AppIcon name="check" :size="13" /> Default</span>
+      <button v-else type="button" class="btn ghost pick__use" :aria-label="`Use “${name}”`" title="Use for new tasks" :disabled="busy" @click="emit('use')">Use</button>
     </div>
   </li>
 </template>

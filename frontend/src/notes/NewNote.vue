@@ -41,10 +41,10 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <section class="new-note" aria-label="New note">
-    <MarkdownField v-model="text" label="New note" placeholder="Write down a thought…" :rows="2" @keydown="onKeydown">
+    <MarkdownField v-model="text" label="New note" placeholder="Write a note…" :rows="2" @keydown="onKeydown">
       <RecordButton quiet :make="make" @begun="begun" />
-      <button type="button" class="btn quiet" title="The text that another program wrote of a meeting" @click="emit('transcript')"><AppIcon name="add" :size="14" /> Transcript</button>
-      <button type="button" class="btn sm new-note__save" :title="`Save the note (${hint('submit')})`" :disabled="!text.trim() || saving.busy()" @click="saving.run()">Save</button>
+      <button type="button" class="btn quiet" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="add" :size="14" /> Transcript</button>
+      <button type="button" class="btn sm new-note__save" :title="`Save (${hint('submit')})`" :disabled="!text.trim() || saving.busy()" @click="saving.run()">Save</button>
     </MarkdownField>
     <p v-if="saving.error.value" class="new-note__error" role="alert">{{ saving.error.value }}</p>
   </section>

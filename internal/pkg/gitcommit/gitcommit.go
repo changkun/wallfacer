@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/gitutil"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 )
 
@@ -55,7 +56,7 @@ type repo struct {
 
 // open reports false when dir is not inside a working tree.
 func open(ctx context.Context, dir string) (repo, bool) {
-	if dir == "" { // git would take the directory of this process
+	if dir == "" || gitfolder.InNone(dir) { // for an empty name, git would take the directory of this process
 		return repo{}, false
 	}
 	out, err := cmdexec.Git(dir, "rev-parse", "--show-toplevel", "--show-prefix", "--absolute-git-dir").WithContext(ctx).OutputBytes()

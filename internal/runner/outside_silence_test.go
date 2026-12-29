@@ -45,7 +45,7 @@ func TestEdge_AnAgentThatHangsIsEnded(t *testing.T) {
 			if task.Turns != 1 {
 				t.Errorf("%d agents ran, want one", task.Turns)
 			}
-			if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "The agent printed nothing for 50ms and was ended.") {
+			if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "The agent did not respond for 50ms and was stopped.") {
 				t.Errorf("events = %s, want the reason", got)
 			}
 			posted, err := b.store.Post(t.Context(), task.ID, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "go on"})

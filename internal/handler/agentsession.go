@@ -17,19 +17,19 @@ var (
 	failChatNotFound = newFailure(http.StatusNotFound, "chat_not_found",
 		"This chat does not exist or was deleted.")
 	failChatBusy = newFailure(http.StatusConflict, "chat_busy",
-		"The agent is still working on a reply. Wait for it or stop it, then try again.")
+		"The agent is still replying. Wait for it or stop it, then try again.")
 	failAgentElsewhere = newFailure(http.StatusConflict, "chat_agent_elsewhere",
-		"The agent is working for somebody else, so it was not stopped. Try again when it is done.")
+		"The agent is working for someone else and was not stopped. Try again when it is done.")
 	failChatNotRunning = newFailure(http.StatusConflict, "chat_not_running",
-		"The agent is not writing a reply in this chat.")
+		"The agent is not replying in this chat.")
 	failChatUnreadable = newFailure(http.StatusInternalServerError, "chat_unreadable",
-		"The messages of this chat could not be read. The server log has the reason.")
+		"The messages of this chat could not be loaded. See the server log.")
 	failChatsNotOpened = newFailure(http.StatusInternalServerError, "chats_not_opened",
-		"The chats of this workspace could not be opened. The server log has the reason.")
+		"The chats of this workspace could not be loaded. See the server log.")
 	failChatNotSaved = newFailure(http.StatusInternalServerError, "chat_not_saved",
-		"The chat could not be saved. Check the free space on the disk, then try again.")
+		"The chat could not be saved. Check the free disk space and try again.")
 	failChatTime = newFailure(http.StatusBadRequest, "chat_time_invalid",
-		"Messages cannot be looked up by this time. Reload the page and try again.")
+		"The messages could not be loaded. Reload the page.")
 )
 
 // requireChats returns the chats of the workspace. It answers the request when it

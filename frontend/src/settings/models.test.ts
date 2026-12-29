@@ -204,7 +204,7 @@ it('asks before the page is left with something unsaved', async () => {
   const leaving = router.push('/board');
   await settle();
   const dialog = useDialogStore();
-  expect(dialog.active?.title).toBe('Leave without saving?');
+  expect(dialog.active?.title).toBe('Discard changes?');
   dialog.dismiss();
   await leaving;
   expect(router.currentRoute.value.path).toBe('/settings');

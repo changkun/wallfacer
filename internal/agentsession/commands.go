@@ -96,24 +96,24 @@ func NewCommandRegistry() *CommandRegistry {
 
 	for _, d := range []commandDef{
 		{Command{"explain", "Explain this project", "Explain how the project works", "/explain [part]", false, false}, "explain.tmpl"},
-		{Command{"find-bug", "Find a bug", "Find a bug and prove that it is one", "/find-bug [part]", false, false}, "find-bug.tmpl"},
-		{Command{"next", "What should I do next?", "Find what is worth doing next", "/next [subject]", false, false}, "next.tmpl"},
-		{Command{"review", "Review my changes", "Check the changes that are not committed", "/review [what to look for]", false, false}, "review.tmpl"},
+		{Command{"find-bug", "Find a bug", "Find a bug and prove it", "/find-bug [part]", false, false}, "find-bug.tmpl"},
+		{Command{"next", "What should I do next?", "Suggest what to do next", "/next [subject]", false, false}, "next.tmpl"},
+		{Command{"review", "Review my changes", "Review uncommitted changes", "/review [what to look for]", false, false}, "review.tmpl"},
 		{Command{"begin", "Start a new project", "Start a new project in an empty folder", "/begin [idea]", false, false}, "begin.tmpl"},
-		{Command{"condense", "Condense the archived specs", "Keep the ideas of archived specs in one file and delete the rest", "/condense [which specs]", false, false}, "condense.tmpl"},
+		{Command{"condense", "Condense archived specs", "Keep the ideas of archived specs in one file and delete the rest", "/condense [which specs]", false, false}, "condense.tmpl"},
 
-		{Command{"create", "Draft a spec", "Write a new spec", "/create <title>", false, true}, "create.tmpl"},
-		{Command{"summarize", "Summarize it", "Summarize the spec", "/summarize [words]", true, false}, "summarize.tmpl"},
-		{Command{"refine", "Bring it in step with the code", "Bring the spec in step with the code", "/refine [feedback]", true, false}, "refine.tmpl"},
-		{Command{"validate", "Check its form", "Check the form of the spec", "/validate", true, false}, ""},
-		{Command{"impact", "What would it touch?", "Find the code and the specs that a change would touch", "/impact", true, false}, "impact.tmpl"},
-		{Command{"status", "Change its status", "Change the status of the spec", "/status <state>", true, true}, ""},
-		{Command{"break-down", "Break it down", "Divide the spec into smaller specs or tasks", "/break-down [design|tasks]", true, false}, "breakdown.tmpl"},
-		{Command{"review-breakdown", "Check how it was divided", "Check how the spec was divided", "/review-breakdown", true, false}, "review-breakdown.tmpl"},
-		{Command{"dispatch", "Make a task of it", "Make a task of the spec and put it on the board", "/dispatch", true, false}, ""},
-		{Command{"review-impl", "Check the finished work", "Check the finished work against the criteria of the spec", "/review-impl [commit-range]", true, false}, "review-impl.tmpl"},
-		{Command{"diff", "Compare the work with its text", "Compare the finished work with the text of the spec", "/diff [commit-range]", true, false}, "diff.tmpl"},
-		{Command{"wrapup", "Finish it", "Finish the spec: write what came of it and set its status", "/wrapup", true, false}, "wrapup.tmpl"},
+		{Command{"create", "Draft a spec", "Draft a new spec", "/create <title>", false, true}, "create.tmpl"},
+		{Command{"summarize", "Summarize", "Summarize the spec", "/summarize [words]", true, false}, "summarize.tmpl"},
+		{Command{"refine", "Update to match the code", "Update the spec to match the code", "/refine [feedback]", true, false}, "refine.tmpl"},
+		{Command{"validate", "Validate", "Check the format of the spec", "/validate", true, false}, ""},
+		{Command{"impact", "Analyze impact", "Find the code and specs that a change would affect", "/impact", true, false}, "impact.tmpl"},
+		{Command{"status", "Change status", "Change the status of the spec", "/status <state>", true, true}, ""},
+		{Command{"break-down", "Break down", "Split the spec into smaller specs or tasks", "/break-down [design|tasks]", true, false}, "breakdown.tmpl"},
+		{Command{"review-breakdown", "Review breakdown", "Check how the spec was split", "/review-breakdown", true, false}, "review-breakdown.tmpl"},
+		{Command{"dispatch", "Dispatch", "Create a task from the spec", "/dispatch", true, false}, ""},
+		{Command{"review-impl", "Review implementation", "Check the finished work against the acceptance criteria", "/review-impl [commit-range]", true, false}, "review-impl.tmpl"},
+		{Command{"diff", "Compare with the spec", "Compare the finished work with the spec", "/diff [commit-range]", true, false}, "diff.tmpl"},
+		{Command{"wrapup", "Finish spec", "Record the outcome and set the status", "/wrapup", true, false}, "wrapup.tmpl"},
 	} {
 		r.commands[d.Name] = d
 	}
@@ -138,14 +138,6 @@ func (r *CommandRegistry) In(message string) (c Command, words string, ok bool) 
 func (r *CommandRegistry) ByServer(message string) bool {
 	c, _, ok := r.In(message)
 	return ok && r.commands[c.Name].templateFile == ""
-}
-
-// Said returns what a message says to a person: a command without any words is its label.
-func (r *CommandRegistry) Said(message string) string {
-	if c, words, ok := r.In(message); ok && words == "" {
-		return c.Label
-	}
-	return message
 }
 
 // Commands returns all registered commands sorted by name.

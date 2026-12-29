@@ -19,10 +19,10 @@ const about = useAbout(() => props.chat);
 
 const waiting = computed(() => chats.waiting(props.chat));
 const messages = computed<QueuedMessage[]>(() => waiting.value.map(({ id, text, files, comments, focused_spec, refused }) => (
-  { id, text: commands.said(text), comments: comments?.length, files: filesOf(chatFiles(props.chat), files), refused, note: focused_spec && `About “${nameOf(focused_spec)}”` })));
+  { id, text: commands.said(text), comments: comments?.length, files: filesOf(chatFiles(props.chat), files), refused, note: focused_spec && `Context: ${nameOf(focused_spec)}` })));
 const why = computed(() => {
   if (waiting.value[0]?.refused) return 'Not sent.';
-  if (chats.busy === props.chat) return 'Sent when this answer is complete.';
+  if (chats.busy === props.chat) return 'Sent after this answer.';
   if (chats.busy) return `Waiting for “${chats.nameOf(chats.busy)}” to finish.`;
   return 'Sent when the agent is free.';
 });
@@ -34,7 +34,7 @@ const taking = useAction(async (id: string, edit: boolean) => {
   if (!edit) return;
   about.choose(item.focused_spec ?? '');
   emit('edit');
-}, { failed: 'The message was not taken back.', key: (id) => id });
+}, { failed: 'The message was not removed.', key: (id) => id });
 </script>
 
 <template>

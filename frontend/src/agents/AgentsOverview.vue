@@ -25,7 +25,7 @@ const own = computed(() => props.agents.filter((a) => !a.builtin));
 const known = computed(() => new Map(props.agents.map((a) => [a.slug, a])));
 const taken = computed(() => new Set(own.value.map((a) => a.title)));
 const usage = computed(() => usageOf(tasks.tasks));
-const choosing = useAction((slug: string) => workspaces.update(workspace.id, { workflow: slug }), { failed: 'Nothing was changed.' });
+const choosing = useAction((slug: string) => workspaces.update(workspace.id, { workflow: slug }), { failed: 'The default was not changed.' });
 </script>
 
 <template>
@@ -50,7 +50,7 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
       <ul v-if="own.length" class="picks__cards">
         <AgentCard v-for="a in own" :key="a.slug" :agent="a" :runs="usage.agents.get(a.slug) ?? []" />
       </ul>
-      <EmptyPage v-else line="No agents of your own yet"><RouterLink class="btn" :to="newLink('agent')">New agent</RouterLink></EmptyPage>
+      <EmptyPage v-else line="No agents yet"><RouterLink class="btn" :to="newLink('agent')">New agent</RouterLink></EmptyPage>
     </section>
     <TemplateCards :taken="taken" />
   </main>

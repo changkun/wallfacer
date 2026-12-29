@@ -180,8 +180,8 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   }
 
   const discard = (tab: FileTab) => dialog.confirm({
-    title: 'Discard your changes?',
-    message: `What you changed in ${basename(tab.path)} is not saved.`,
+    title: 'Discard changes?',
+    message: `Your changes to ${basename(tab.path)} are not saved.`,
     confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
   });
 

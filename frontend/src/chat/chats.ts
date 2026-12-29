@@ -169,7 +169,7 @@ export const useChatStore = defineStore('chats', () => {
       const done = await call('POST /agent/undo', { query: { thread: id } });
       const prompt = 'reverted_round' in done;
       taken(prompt ? done.reverted_round : done.round);
-      return prompt ? 'The task has its earlier prompt again.' : 'What this answer changed is as it was before.';
+      return prompt ? 'The earlier prompt was restored.' : 'Changes undone.';
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       if (code === 'chat_nothing_to_undo') taken(0);

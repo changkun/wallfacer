@@ -18,23 +18,23 @@ import (
 
 var (
 	failSpecAction = newFailure(http.StatusBadRequest, "spec_action_unknown",
-		"This action does not exist for a spec. Reload the page and try again.")
+		"This action is not available. Reload the page.")
 	failSpecPathMissing = newFailure(http.StatusBadRequest, "spec_path_missing",
-		"No spec was named. Choose a spec first.")
+		"Choose a spec first.")
 	failSpecNotFound = newFailure(http.StatusNotFound, "spec_not_found",
 		"This spec does not exist or was moved.")
 	failSpecUnreadable = newFailure(http.StatusUnprocessableEntity, "spec_unreadable",
-		"The header of a spec cannot be read. Correct it in the file, then try again.")
+		"The header of a spec is not valid. Fix it in the file.")
 	failSpecStatus = newFailure(http.StatusUnprocessableEntity, "spec_status_not_allowed",
-		"This is not possible from the status the spec has now. Look at its status and choose another action.")
+		"This is not possible with the current status of the spec.")
 	failSpecTaskOpen = newFailure(http.StatusConflict, "spec_task_open",
 		"A task of this spec is still open. Finish or cancel it first.")
 	failSpecOpenBelow = newFailure(http.StatusConflict, "spec_open_below",
 		"A spec below this one is not complete yet. Finish or archive it first.")
 	failSpecHasHeader = newFailure(http.StatusUnprocessableEntity, "spec_has_header",
-		"This document is a spec with a header already, so there is nothing to add.")
+		"This document is already a spec.")
 	failSpecNotSaved = newFailure(http.StatusInternalServerError, "spec_not_saved",
-		"The spec could not be written. Check that its folder can be written to, then try again.")
+		"The spec could not be saved. Check the permissions of its folder.")
 )
 
 // specTransitionRequest asks for one step in the life of specs. Dispatch and

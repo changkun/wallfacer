@@ -17,9 +17,9 @@ import (
 
 var (
 	failTaskBatchSize = newFailure(http.StatusBadRequest, "task_batch_size",
-		"A batch has to hold between 1 and 50 tasks.")
+		"A batch must have 1 to 50 tasks.")
 	failTaskBatchReference = newFailure(http.StatusBadRequest, "task_batch_reference_taken",
-		"Two tasks of the batch have the same reference. Give each its own.")
+		"Two tasks of the batch have the same reference.")
 )
 
 const maxBatchTasks = 50

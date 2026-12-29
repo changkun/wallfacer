@@ -20,22 +20,22 @@ const record = ref<HTMLElement | null>(null);
 </script>
 
 <template>
-  <AppDialog open title="Record this note" :initial-focus="() => record" @close="emit('close')">
-    <p v-if="!agreed" class="ask__agree">Everybody who can be heard has to agree. In some countries it is a crime without that.</p>
+  <AppDialog open title="Record" :initial-focus="() => record" @close="emit('close')">
+    <p v-if="!agreed" class="ask__agree">Get consent from everyone who will be recorded. Many countries require it by law.</p>
     <fieldset v-if="shares" class="ask__what">
-      <legend class="eyebrow">What is recorded</legend>
-      <label><input v-model="call" type="radio" name="record" :value="false"> <span>The microphone</span></label>
+      <legend class="eyebrow">Audio</legend>
+      <label><input v-model="call" type="radio" name="record" :value="false"> <span>Microphone</span></label>
       <label>
         <input v-model="call" type="radio" name="record" :value="true">
-        <span>The microphone and the sound of the call <small v-if="call">Next, choose the tab with the call or the whole screen, and switch on its sound.</small></span>
+        <span>Microphone and call audio <small v-if="call">Next, share the tab with the call and turn on its audio.</small></span>
       </label>
     </fieldset>
     <p v-if="!config.server?.speech" class="ask__then">
-      Nothing writes down what is said yet. <RouterLink class="link" :to="SETTINGS_RECORDING">Choose what does</RouterLink>
+      Transcription is not set up. <RouterLink class="link" :to="SETTINGS_RECORDING">Set up</RouterLink>
     </p>
     <p v-if="error" class="ask__error" role="alert">{{ error }}</p>
     <template #foot>
-      <button ref="record" type="button" class="btn" :disabled="busy" @click="emit('record', call)">{{ busy ? 'Waiting for the browser…' : agreed ? 'Record' : 'All agree, record' }}</button>
+      <button ref="record" type="button" class="btn" :disabled="busy" @click="emit('record', call)">{{ busy ? 'Waiting for the browser…' : 'Start recording' }}</button>
     </template>
   </AppDialog>
 </template>

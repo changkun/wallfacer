@@ -47,7 +47,7 @@ describe('a card', () => {
 
   it('says that a title is being found, with the prompt below', async () => {
     const { host } = await card({ title: '', title_generating: true, prompt: 'Greet\neveryone' });
-    expect(text(host, '.task-card__link')[0]).toMatch(/Finding a title/);
+    expect(text(host, '.task-card__link')[0]).toMatch(/Generating title/);
   });
 
   it('leads to its app while that runs', async () => {
@@ -105,8 +105,8 @@ describe('a card', () => {
     serve({});
     // A pull request is only brought up to date when its repository wants it so.
     await card({ ...onGitHub(7), worktree_paths: { '/r': '/w' } }, { behind: 3 });
-    expect(text(document, '.task-notes > li')).toEqual(['Waits for #7 to be merged']);
-    expect(() => control('Done')).toThrow();
+    expect(text(document, '.task-notes > li')).toEqual(['Waiting for #7 to be merged']);
+    expect(() => control('Accept')).toThrow();
   });
 
   it('says how far accepted work is, and lets it be taken out', async () => {
@@ -128,7 +128,7 @@ describe('a card', () => {
 
   it('has what is used up of a budget, without a question', async () => {
     const budgeted = { budget: { minutes: 45, cost_usd: 5 }, usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 5.4 } };
-    const parts = (host: ParentNode) => [...host.querySelectorAll('[title="Used of its budget"]')].map((p) => p.textContent);
+    const parts = (host: ParentNode) => [...host.querySelectorAll('[title="Over budget"]')].map((p) => p.textContent);
     const { host: works } = await card({ status: 'in_progress', worked_ms: 31.9 * 60_000, ...budgeted });
     expect(parts(works)).toEqual(['$5.40 of $5.00']);
     expect(works.querySelector('.task-notes')).toBeNull();
@@ -166,7 +166,7 @@ describe('a card', () => {
     const server = serve({ 'GET /tasks/b': aTask({ id: 'b', status: 'done', archived: true }) });
     await card({ depends_on: ['b'] });
     expect(server.calls).toHaveLength(1);
-    expect(text(document, '.task-notes > li')).toEqual(['What it waited for is done']);
+    expect(text(document, '.task-notes > li')).toEqual(['Unblocked']);
   });
 });
 
@@ -176,9 +176,9 @@ describe('the buttons of a card', () => {
   it('are the next step of a task, and a menu with the others', async () => {
     for (const [task, next, others] of [
       [{}, 'Start', ['Plan']],
-      [{ status: 'waiting', session_id: 's' }, 'Done', ['Resume', 'Test']],
-      [{ status: 'failed', session_id: 's' }, 'Resume', ['Run again']],
-      [{ status: 'done' }, '', ['Archive', 'Run again', 'Delete']],
+      [{ status: 'waiting', session_id: 's' }, 'Accept', ['Resume', 'Test']],
+      [{ status: 'failed', session_id: 's' }, 'Resume', ['Retry']],
+      [{ status: 'done' }, '', ['Archive', 'Retry', 'Delete']],
     ] as const) {
       const { host } = await card(task);
       expect([...host.querySelectorAll('.task-card__step')].map((b) => b.getAttribute('aria-label'))).toEqual(next ? [next] : []);

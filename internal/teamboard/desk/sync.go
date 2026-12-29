@@ -358,7 +358,7 @@ func (r *round) takeText(ctx context.Context, t *store.Task, detail teamboard.De
 // keepMine puts a text that was changed here, while somebody else has changed it too, into the
 // history of the task.
 func (r *round) keepMine(ctx context.Context, t *store.Task, mine teamboard.Text) {
-	said := "The text was changed here and on the board of the team at the same time. That of the board counts. This was the text here:\n\n" + mine.Text
+	said := "The task was edited here and on the team board at the same time. The version of the board is used. Your version was:\n\n" + mine.Text
 	if mine.Criteria != "" {
 		said += "\n\n" + mine.Criteria
 	}

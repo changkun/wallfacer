@@ -33,9 +33,9 @@ function added(note: Note) {
         </li>
       </ol>
     </template>
-    <template #empty><p class="said__none">This note has no transcript.</p></template>
+    <template #empty><p class="said__none">No transcript yet.</p></template>
   </LoadState>
-  <button v-if="note.write_up.state !== 'writing'" type="button" class="btn ghost said__add" @click="adding = true">{{ note.transcript ? 'Add another transcript' : 'Add a transcript' }}</button>
+  <button v-if="note.write_up.state !== 'writing'" type="button" class="btn ghost said__add" @click="adding = true">{{ note.transcript ? 'Add more' : 'Add transcript' }}</button>
   <TranscriptDialog v-if="adding" :to="note.id" @close="adding = false" @done="added" />
 </template>
 

@@ -2,7 +2,7 @@
 // clipboard, how the server keeps them, and where they are to be seen.
 import { request, withAuthToken } from '../api/client';
 import type { AttachedFile } from '../api/types';
-import { bytes, plural } from '../lib/format';
+import { bytes } from '../lib/format';
 import { inWorkspace } from '../stores/openWorkspace';
 import type { ListedFile } from '../ui/FileList.vue';
 
@@ -33,11 +33,11 @@ export async function keepFile(file: File, address = inWorkspace('/attachments')
  * cannot. The browser would report one that is too large as a lost connection.
  */
 export function fitting(files: File[], already: number): { fit: File[]; problem: string } {
-  if (already + files.length > MOST_FILES) return { fit: [], problem: `At most ${MOST_FILES} files can go with one text, and ${plural(already + files.length, 'file')} would.` };
+  if (already + files.length > MOST_FILES) return { fit: [], problem: `You can attach up to ${MOST_FILES} files.` };
   const large = files.filter((f) => f.size > MOST_BYTES);
   return {
     fit: files.filter((f) => f.size <= MOST_BYTES),
-    problem: large.map((f) => `“${f.name}” has ${bytes(f.size)}, and a file can have ${bytes(MOST_BYTES)} at most.`).join(' '),
+    problem: large.map((f) => `“${f.name}” is ${bytes(f.size)}. The limit is ${bytes(MOST_BYTES)} per file.`).join(' '),
   };
 }
 

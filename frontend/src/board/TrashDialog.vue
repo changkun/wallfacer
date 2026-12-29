@@ -26,7 +26,7 @@ const deleted = useResource(
 const restoring = useAction(async (task: TaskRecord) => {
   await tasks.send(task.id, call('PATCH /tasks/{id}', { id: task.id, body: { deleted: false } }));
   await deleted.reload();
-}, { failed: 'The task was not restored.', done: (_, task) => `“${taskName(task)}” is back on the board.`, key: (task) => task.id });
+}, { failed: 'The task was not restored.', done: (_, task) => `“${taskName(task)}” was restored.`, key: (task) => task.id });
 </script>
 
 <template>
@@ -37,7 +37,7 @@ const restoring = useAction(async (task: TaskRecord) => {
           <li v-for="task in value" :key="task.id" class="row">
             <div class="row-main">
               <span class="row-title" :title="taskName(task)">{{ taskName(task) }}</span>
-              <span class="row-meta" :title="`Deleted ${dateTime(task.deleted_at, now)}`">{{ task.purge_at ? `Gone for good ${until(task.purge_at, now)}` : `Deleted ${ago(task.deleted_at, now)}` }}</span>
+              <span class="row-meta" :title="`Deleted ${dateTime(task.deleted_at, now)}`">{{ task.purge_at ? `Permanently deleted ${until(task.purge_at, now)}` : `Deleted ${ago(task.deleted_at, now)}` }}</span>
             </div>
             <div class="row-end">
               <button type="button" class="btn quiet" :aria-label="`Restore “${taskName(task)}”`" :disabled="restoring.busy(task.id)" @click="restoring.run(task)">Restore</button>

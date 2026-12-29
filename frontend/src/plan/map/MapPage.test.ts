@@ -83,20 +83,20 @@ test('a search without a result says so', async () => {
   await open();
   await fill(field('Find a spec or task'), 'zebra');
   expect(drawn()).toEqual([]);
-  expect(document.body.textContent).toContain('Nothing that is shown has “zebra” in its name.');
+  expect(document.body.textContent).toContain('No matches for “zebra”.');
   await press('Clear');
   expect(drawn()).toHaveLength(4);
 });
 
 test('a graph that could not be loaded is not called empty', async () => {
   await open({ 'GET /graph': new Refusal(500, 'The specs could not be read.') });
-  expect(alerts()[0]).toContain('The graph could not be loaded. The specs could not be read.');
+  expect(alerts()[0]).toContain('The map could not be loaded. The specs could not be read.');
   expect(document.body.textContent).not.toContain('No specs');
 });
 
 test('a graph without specs and tasks says so', async () => {
   await open({ 'GET /graph': { nodes: [], edges: [], critical_path: [], blocked: [] } });
-  expect(document.body.textContent).toContain('No specs and no tasks yet.');
+  expect(document.body.textContent).toContain('No specs or tasks yet.');
 });
 
 test('a spec is validated under its own path, in its own folder, and the graph follows', async () => {
@@ -142,7 +142,7 @@ test('before a dispatch, the specs that should come first are named', async () =
   const { server } = await open({ 'GET /specs/tree': treeOf(treeNode('Login', {}, { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')) });
   await select('Login');
   await press('Dispatch', details());
-  expect(useDialogStore().active!.message).toContain('“Logout” has to come first');
+  expect(useDialogStore().active!.message).toContain('It depends on “Logout”');
   expect(server.sent('POST /specs/transition')).toEqual([]);
 });
 
@@ -153,7 +153,7 @@ test('undispatching says that a task which still runs is cancelled', async () =>
   });
   await select('Login');
   await press('Undispatch', details());
-  expect(useDialogStore().active!.message).toContain('Its task is cancelled');
+  expect(useDialogStore().active!.message).toContain('This cancels its task');
   useDialogStore().accept();
   await settle();
   expect(server.sent('POST /specs/transition')).toEqual([{ action: 'undispatch', paths: ['specs/Login.md'], workspace: '/repo' }]);
@@ -204,10 +204,10 @@ test('a routine can be run, and is not offered a start', async () => {
 test('the details lead to what a spec waits for', async () => {
   await open();
   await select('Logout');
-  expect(details().textContent).toContain('It waits for work that is not done.');
+  expect(details().textContent).toContain('Blocked by unfinished work.');
   await press(/^Login/, details());
   expect(mark('Login').getAttribute('aria-pressed')).toBe('true');
-  expect(details().textContent).toContain('Needed by');
+  expect(details().textContent).toContain('Blocks');
 });
 
 test('the keyboard walks through the graph and selects', async () => {

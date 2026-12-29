@@ -3,13 +3,12 @@ import { escapeHtml, rootOf } from './html.ts';
 import { accounts, icons } from './icons.ts';
 import { page } from './layout.ts';
 import { shot } from './markdown.ts';
-import { lowerFirst } from './words.ts';
-import { doerOf, type SwitchId } from './steps.ts';
+import { doerOf, type Doer, type SwitchId } from './steps.ts';
 import { FILES, INSTALL, REPOSITORY, type Text } from './text.ts';
 
 export function landing(text: Text, assets: Assets): string {
   const root = rootOf(text.path);
-  const body = [hero(text, root), way(text), film(text, root, assets), autonomy(text), screens(text, root, assets), planned(text), facts(text), install(text, root)].join('\n');
+  const body = [hero(text, root), film(text, root, assets), way(text), autonomy(text), screens(text, root, assets), facts(text), install(text, root)].join('\n');
   return page({ path: text.path, title: text.title, description: text.description, text, body, assets });
 }
 
@@ -20,13 +19,8 @@ function command(line: string, text: Text): string {
 function hero(text: Text, root: string): string {
   return `<section class="hero wide">
 <h1>${text.hero.title.map((sentence) => `<span>${sentence}</span>`).join(' ')}</h1>
-<div class="hero-row">
 <p class="lead">${text.hero.text}</p>
-<div class="hero-start">
-${command(INSTALL, text)}
-<p><a class="button" href="${root}docs/">${text.hero.guide}${text.english}</a> <a class="button" href="#install">${text.install.title}</a></p>
-</div>
-</div>
+<p class="hero-start"><a class="button button--main" href="#install">${text.install.title}</a> <a class="button" href="${root}docs/">${text.hero.guide}${text.english}</a></p>
 <p class="runs"><span>${text.hero.runs}</span> ${accounts.map((a) => `<span class="agent">${a.mark}${a.name}</span>`).join(' ')}</p>
 </section>`;
 }
@@ -34,7 +28,7 @@ ${command(INSTALL, text)}
 function way({ way: w }: Text): string {
   return `<section class="way wide" aria-labelledby="way-title">
 <div class="heading"><h2 id="way-title">${w.title}</h2><p>${w.text}</p></div>
-<ol>${w.steps.map((step) => `<li><b>${step.name}</b><span>${step.text}</span></li>`).join('')}</ol>
+<ol class="facts">${w.steps.map((step) => `<li><b>${step.name}</b><span>${step.text}</span></li>`).join('')}</ol>
 </section>`;
 }
 
@@ -72,14 +66,16 @@ const ON: SwitchId[] = ['implement', 'test'];
 
 function autonomy(text: Text): string {
   const { autonomy: a } = text;
-  const left = a.steps.filter((s) => doerOf(s.id, ON) === 'you').map((s) => s.name);
-  const doers = Object.entries(a.by).map(([who, name]) => `<span class="by-${who}">${name}</span>`).join('');
-  return `<section class="autonomy wide" aria-labelledby="autonomy-title" data-autonomy data-last="${escapeHtml(a.leftAtLast)}" data-between="${a.between}">
+  const steps = a.steps.map((step, at) => ({ doer: doerOf(step.id, ON), item: `<li data-step="${step.id}" data-at="${at}">${step.name}</li>` }));
+  const group = (doer: Doer, name: string) => {
+    const items = steps.filter((step) => step.doer === doer).map((step) => step.item).join('');
+    return `<div data-doer="${doer}"${items ? '' : ' hidden'}><h3>${name}</h3><ul>${items}</ul></div>`;
+  };
+  return `<section class="autonomy wide" aria-labelledby="autonomy-title" data-autonomy>
 <div class="heading"><h2 id="autonomy-title">${a.title}</h2><p>${a.text}</p></div>
-<ul class="switches">${a.switches.map((s) => `<li><label><input type="checkbox" role="switch" name="${s.id}"${ON.includes(s.id) ? ' checked' : ''}><span class="switch" aria-hidden="true"></span><span><b>${s.name}</b><small>${s.text}</small></span></label></li>`).join('')}</ul>
-<div class="wall">
-<ol class="bricks">${a.steps.map((s) => `<li data-step="${s.id}" data-by="${doerOf(s.id, ON)}"><b>${s.name}</b><span class="by">${doers}</span></li>`).join('')}</ol>
-<p class="left" aria-live="polite"><b>${a.left}</b> <span>${left.map((name) => lowerFirst(name)).join(a.between)}</span></p>
+<div class="autonomy-row">
+<ul class="switches">${a.switches.map((s) => `<li><label><input type="checkbox" role="switch" name="${s.id}"${ON.includes(s.id) ? ' checked' : ''}><span class="switch" aria-hidden="true"></span><span class="switch-text"><b>${s.name}</b><small>${s.text}</small></span></label></li>`).join('')}</ul>
+<div class="doers" aria-live="polite">${(['you', 'wallfacer', 'nobody'] as const).map((doer) => group(doer, a.by[doer])).join('')}</div>
 </div>
 </section>`;
 }
@@ -90,25 +86,17 @@ function screens(text: Text, root: string, assets: Assets): string {
   return `<section class="screens wide" aria-labelledby="screens-title">
 <h2 id="screens-title">${s.title}</h2>
 <ul data-screens>${s.list.map((screen, i) => `<li${i === 0 ? ' class="open"' : ''}>
-<h3><button type="button" aria-pressed="${i === 0}">${screen.name} <small>${screen.short}</small></button></h3>
+<h3><button type="button" aria-expanded="${i === 0}"><span>${screen.name} <small>${screen.short}</small></span>${icons.open}</button></h3>
 <div class="screen">${shot(screen.picture, screen.alt, picture, s.enlarge)}<p>${screen.text} <a href="${root}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a>${text.english}</p></div>
 </li>`).join('\n')}</ul>
 <p class="note">${s.more}</p>
 </section>`;
 }
 
-function planned(text: Text): string {
-  const { planned: p } = text;
-  return `<section class="facts wide" aria-labelledby="planned-title">
-<div class="heading"><h2 id="planned-title">${p.title}</h2><p>${p.text}</p></div>
-<dl>${p.rows.map((row) => `<div><dt><a href="${REPOSITORY}/blob/main/specs/${row.spec}.md">${row.name}</a>${text.english}</dt><dd>${row.text}</dd></div>`).join('')}</dl>
-</section>`;
-}
-
 function facts({ facts: f }: Text): string {
-  return `<section class="facts wide" aria-labelledby="facts-title">
+  return `<section class="wide" aria-labelledby="facts-title">
 <h2 id="facts-title">${f.title}</h2>
-<dl>${f.rows.map((row) => `<div><dt>${row.name}</dt><dd>${row.text}</dd></div>`).join('')}</dl>
+<dl class="facts">${f.rows.map((row) => `<div><dt>${row.name}</dt><dd>${row.text}</dd></div>`).join('')}</dl>
 </section>`;
 }
 

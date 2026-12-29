@@ -15,8 +15,8 @@ const subject = useSubjectStore();
   <div v-if="spec || subject.here" class="subject">
     <span v-if="spec" class="subject__chip" role="group" aria-label="Attached">
       <AppIcon name="plan" :size="14" />
-      <AppSelect small class="subject__spec" :model-value="spec" :options="choices" aria-label="What the message is about" @update:model-value="choose" />
-      <button type="button" class="icon-btn sm" aria-label="Remove the spec" title="Remove" @click="choose('')"><AppIcon name="close" :size="12" /></button>
+      <AppSelect small class="subject__spec" :model-value="spec" :options="choices" aria-label="Context of the message" @update:model-value="choose" />
+      <button type="button" class="icon-btn sm" aria-label="Remove spec" title="Remove" @click="choose('')"><AppIcon name="close" :size="12" /></button>
     </span>
     <span v-if="subject.attached" class="subject__chip" role="group" aria-label="Attached">
       <AppIcon :name="SUBJECT_ICON[subject.attached.kind]" :size="14" />

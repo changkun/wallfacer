@@ -102,7 +102,7 @@ describe('the steps', () => {
     const { rows, answer } = read(says('First I look.'), { kind: 'error', text: 'No credit left.' }, { kind: 'error', text: 'No credit left.' });
     expect(rows.map((r) => [r.kind, r.summary ?? r.error])).toEqual([['text', 'First I look.'], ['problem', 'No credit left.']]);
     expect(answer).toBe('');
-    expect(read({ kind: 'error' }).rows[0].error).toBe('The agent failed without saying why.');
+    expect(read({ kind: 'error' }).rows[0].error).toBe('The agent failed without an error message.');
   });
 });
 

@@ -59,9 +59,9 @@ function onKeydown(e: KeyboardEvent) {
       <span v-if="project" class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span>
       <span v-if="task.routine_daily" class="routine-card__times" :title="timesText(task)">{{ timesText(task) }}</span>
       <span class="routine-card__controls">
-        <RoutineInterval v-if="!task.routine_daily" :routine="task" label="How often it runs" :disabled="routine.busy(task)" @change="routine.schedule(task, $event)" />
+        <RoutineInterval v-if="!task.routine_daily" :routine="task" label="Interval" :disabled="routine.busy(task)" @change="routine.schedule(task, $event)" />
         <AppSwitch :on="!!task.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
-        <button type="button" class="btn quiet task-card__step task-card__step--icon" aria-label="Run now" title="Make a task of it now" :disabled="routine.busy(task)" @click="routine.runNow(task)"><AppIcon name="play" :size="13" /></button>
+        <button type="button" class="btn quiet task-card__step task-card__step--icon" aria-label="Run now" title="Run now" :disabled="routine.busy(task)" @click="routine.runNow(task)"><AppIcon name="play" :size="13" /></button>
       </span>
     </div>
   </article>

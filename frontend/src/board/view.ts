@@ -29,7 +29,7 @@ export const LAYOUTS: Layout<BoardView['layout']>[] = [{ value: 'list', label: '
 export const FINISHED: Choice<Finished>[] = [{ value: 'all', label: 'All' }, { value: 'week', label: 'Past week' }, { value: 'none', label: 'None' }];
 
 export const ORDERS: { value: OrderBy; label: string }[] = [
-  { value: 'hand', label: 'By hand' }, { value: 'newest', label: 'Newest first' }, { value: 'changed', label: 'Last changed' },
+  { value: 'hand', label: 'Manual' }, { value: 'newest', label: 'Newest first' }, { value: 'changed', label: 'Updated' },
   { value: 'cost', label: 'Cost' }, { value: 'impact', label: 'Impact' },
 ];
 

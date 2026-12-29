@@ -53,7 +53,7 @@ afterEach(() => vi.useRealTimers());
 
 it('has rows that add up to the total in each table of costs', async () => {
   await open();
-  for (const title of ['By kind of work', 'By status of the task', 'By folder']) {
+  for (const title of ['By activity', 'By task status', 'By folder']) {
     const rows = rowsOf(title);
     const cost = (row: string[]) => Number(row[1].slice(1));
     expect(rows.at(-1)![0]).toBe('Total');
@@ -63,8 +63,8 @@ it('has rows that add up to the total in each table of costs', async () => {
 
 it('names the rows in words and leaves out those without use', async () => {
   await open();
-  expect(rowsOf('By kind of work').map((r) => r[0])).toEqual(['Implementation', 'Test summary', 'Not recorded', 'Total']);
-  expect(rowsOf('By status of the task').map((r) => r[0])).toEqual(['Done', 'Chats', 'Total']);
+  expect(rowsOf('By activity').map((r) => r[0])).toEqual(['Implementation', 'Test summary', 'Not recorded', 'Total']);
+  expect(rowsOf('By task status').map((r) => r[0])).toEqual(['Done', 'Chats', 'Total']);
   expect(rowsOf('By folder').map((r) => r[0])).toEqual(['shop', 'No folder', 'Total']);
   expect(rowsOf('Why tasks failed')).toEqual([['The agent reported an error', '1', '$0.25']]);
   expect(rowsOf('Most expensive tasks')).toEqual([['Add a cart', 'Done', '$1.25']]);
@@ -133,9 +133,9 @@ it('says that loading failed, and tries again', async () => {
 it('writes times in one way, and names the steps in the order of a task', async () => {
   await open('/settings?tab=analytics&view=time');
   expect(rowsOf('Steps of a task').map((r) => r.slice(0, 5))).toEqual([
-    ['Run of the agent', '2', '1m 5s', '1m 5s', '1m 5s'], ['Commit', '2', '1.5s', '1.5s', '1.5s'], ['Another step', '2', '10ms', '10ms', '10ms'],
+    ['Agent process', '2', '1m 5s', '1m 5s', '1m 5s'], ['Commit', '2', '1.5s', '1.5s', '1.5s'], ['Other', '2', '10ms', '10ms', '10ms'],
   ]);
-  expect(tiles()).toMatchObject({ 'Done of all ended': '67%', 'Median time': '1m 5s', '95% within': 'Not known' });
+  expect(tiles()).toMatchObject({ 'Success rate': '67%', 'Median time': '1m 5s', '95th percentile': '–' });
 });
 
 it('takes the numbers of the last period away when those of the next cannot be loaded', async () => {
@@ -164,6 +164,6 @@ it('says what is missing while no workspace is open', async () => {
   const pinia = stores();
   useOpenWorkspaceStore().state = null;
   await show(AnalyticsTab, { pinia, at: '/settings?tab=analytics' });
-  expect(words()).toBe('Open a workspace to see what its agents cost.');
+  expect(words()).toBe('Open a workspace to see its costs.');
   expect(server.calls).toEqual([]);
 });

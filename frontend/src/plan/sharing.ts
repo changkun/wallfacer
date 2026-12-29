@@ -33,13 +33,13 @@ const TROUBLE: Record<ConnectionState, string> = {
   connected: '',
   off: '',
   connecting: 'Connecting to the comment server…',
-  'signed-out': 'Not connected: Wallfacer is not signed in to latere.ai.',
-  refused: 'Not connected: the comment server refuses your sign-in. Sign in again, or ask whoever runs the server.',
+  'signed-out': 'Not connected. Sign in to latere.ai.',
+  refused: 'Not connected: the comment server rejected your sign-in. Sign in again.',
 };
 const TROUBLE_JOINED: Record<ConnectionState, string> = {
   connected: '',
   off: '',
   connecting: 'Connecting to the server…',
-  'signed-out': 'Not connected: this computer cannot read what it needs to sign in. Join the organization again.',
-  refused: 'Not connected: the server no longer knows this computer. Join the organization again.',
+  'signed-out': 'Not connected: the sign-in data on this computer cannot be read. Join the organization again.',
+  refused: 'Not connected: this computer was removed. Join the organization again.',
 };

@@ -4,6 +4,7 @@
 package workcopy
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -12,6 +13,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // settingsFile is what the configuration of a copy includes: the settings of the person's
@@ -20,19 +23,17 @@ import (
 const settingsFile = "wallfacer-config"
 
 // settle writes the configuration of a new copy, once.
-func (t theirs) settle(ctx context.Context, repo string) error {
+func (t theirs) settle(repo string) error {
 	// What git asks before it knows which repository it is in, it reads from the configuration
 	// itself and not from one that is included. So of the person's repository neither the
 	// place of the files holds here nor how it keeps its refs. Where a partial clone gets
 	// the rest from has to be said again.
-	set := [][2]string{{"core.bare", "false"}}
+	set := []setting{{"core.bare", "false", true}}
 	if remote := t.config.value("extensions.partialClone"); remote != "" {
-		set = append(set, [2]string{"core.repositoryFormatVersion", "1"}, [2]string{"extensions.partialClone", remote})
+		set = append(set, setting{"core.repositoryformatversion", "1", true}, setting{"extensions.partialClone", remote, true})
 	}
-	for _, s := range set {
-		if err := run(ctx, repo, "config", s[0], s[1]); err != nil {
-			return err
-		}
+	isSet := func(name string) bool {
+		return slices.ContainsFunc(set, func(s setting) bool { return s.name == "core."+name })
 	}
 	path := filepath.Join(repo, "config")
 	own, err := os.ReadFile(path)
@@ -43,9 +44,12 @@ func (t theirs) settle(ctx context.Context, repo string) error {
 	setting{"include.path", settingsFile, true}.write(&file) // first, because of two the later counts
 	for line := range strings.Lines(string(own)) {
 		name, _, _ := strings.Cut(strings.TrimSpace(line), " = ")
-		if !slices.Contains(ofTheDisk, name) || t.config.last("core."+name).name == "" {
+		if !isSet(name) && (!slices.Contains(ofTheDisk, name) || t.config.last("core."+name).name == "") {
 			file.WriteString(line)
 		}
+	}
+	for _, s := range set {
+		s.write(&file)
 	}
 	return replace(path, []byte(file.String()))
 }
@@ -101,6 +105,9 @@ type setting struct {
 // onlyThere returns the settings of the person that hold in their folder and not in the copy:
 // a configuration can name the folders that a part of it is for.
 func (t theirs) onlyThere(ctx context.Context, repo string) ([]setting, error) {
+	if !t.config.hasConditions() {
+		return nil, nil
+	}
 	here, err := configured(ctx, repo)
 	if err != nil {
 		return nil, err
@@ -159,6 +166,12 @@ func (c configuration) personal() []setting {
 	return all
 }
 
+// hasConditions reports whether a part of the settings is only for some folders. Git lists the
+// condition also where it does not hold.
+func (c configuration) hasConditions() bool {
+	return slices.ContainsFunc(c, func(s scoped) bool { return strings.HasPrefix(s.name, "includeif.") })
+}
+
 // last returns the setting that counts of those with a name of two parts.
 func (c configuration) last(name string) setting {
 	for _, s := range slices.Backward(c) {
@@ -207,20 +220,35 @@ func (s setting) write(file *strings.Builder) {
 // that the person has in their folder, whatever an agent has set in the copy. Elsewhere there
 // are none, because git knows the person there.
 func Identity(ctx context.Context, dir string) []string {
-	repo, err := cmdexec.Git(dir, "rev-parse", "--absolute-git-dir").WithContext(ctx).Output()
-	settings := filepath.Join(repo, settingsFile)
+	at, err := gitfolder.Of(ctx, dir)
+	settings := filepath.Join(at.Own, settingsFile)
 	if err != nil || !there(settings) {
 		return nil
 	}
+	person := personIn(ctx, dir, "--file", settings)
+	if person["user.name"] == "" || person["user.email"] == "" { // it is not of the repository, but of the account
+		account := personIn(ctx, dir, "--global")
+		for name := range account {
+			person[name] = cmp.Or(person[name], account[name])
+		}
+	}
 	var options []string
 	for _, name := range []string{"user.name", "user.email"} {
-		value, _ := cmdexec.Git(dir, "config", "--file", settings, "--includes", name).WithContext(ctx).Output()
-		if value == "" { // it is not of the repository, but of the account
-			value, _ = cmdexec.Git(dir, "config", "--global", "--includes", name).WithContext(ctx).Output()
-		}
-		if value != "" {
+		if value := person[name]; value != "" {
 			options = append(options, "-c", name+"="+value)
 		}
 	}
 	return options
+}
+
+// personIn returns the name and the address that a file of settings has for the person.
+func personIn(ctx context.Context, dir string, file ...string) map[string]string {
+	args := slices.Concat([]string{"config"}, file, []string{"--includes", "-z", "--get-regexp", `^user\.(name|email)$`})
+	out, _ := cmdexec.Git(dir, args...).WithContext(ctx).Output() // it fails when there is neither
+	person := map[string]string{}
+	for entry := range strings.SplitSeq(out, "\x00") {
+		name, value, _ := strings.Cut(entry, "\n")
+		person[name] = strings.TrimSpace(value) // the last one counts
+	}
+	return person
 }

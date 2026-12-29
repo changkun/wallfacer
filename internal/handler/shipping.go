@@ -70,7 +70,7 @@ var (
 	failReleaseCommand = newFailure(http.StatusConflict, "release_command_failed",
 		"The command for the release failed. Look at what it did before you try again.")
 	failRelease = newFailure(http.StatusInternalServerError, "release_failed",
-		"The release could not be made. The server log has the reason.")
+		"The release could not be made. See the server log.")
 )
 
 // GetShipping answers with where the accepted work of the workspace is.

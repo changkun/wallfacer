@@ -14,9 +14,9 @@ const folders = computed(() => workspace.state?.unread_tasks ?? []);
 <template>
   <div v-if="folders.length" class="unread-tasks">
     <section class="unread-tasks__box" aria-label="Tasks that cannot be read">
-      <p><AppIcon name="warning" :size="14" /><span><strong>{{ plural(folders.length, 'task') }} cannot be read</strong> and {{ folders.length === 1 ? 'is' : 'are' }} missing here. The log of the server says why. A <RouterLink class="link" to="/settings?tab=backup">backup</RouterLink> may have {{ folders.length === 1 ? 'it' : 'them' }}.</span></p>
+      <p><AppIcon name="warning" :size="14" /><span><strong>{{ plural(folders.length, 'task') }} cannot be read</strong>. See the server log, or restore {{ folders.length === 1 ? 'it' : 'them' }} from a <RouterLink class="link" to="/settings?tab=backup">backup</RouterLink>.</span></p>
       <ul>
-        <li v-for="folder in folders" :key="folder"><code>{{ folder }}</code><CopyButton :text="folder" label="Copy the folder" /></li>
+        <li v-for="folder in folders" :key="folder"><code>{{ folder }}</code><CopyButton :text="folder" label="Copy the path" /></li>
       </ul>
     </section>
   </div>

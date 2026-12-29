@@ -45,10 +45,10 @@ export function useDispatch() {
       return on && !included.has(on) ? [nameOf(on)] : [];
     })))];
     const what = leaves.length === 1
-      ? 'It becomes a task in the backlog of the board.'
-      : `${chosen.length === 1 ? 'Each spec below it becomes a task' : 'Each becomes a task'}, ${leaves.length} in all, in the backlog of the board.`;
+      ? 'This adds a task to the backlog.'
+      : `This adds ${leaves.length} tasks to the backlog, one per spec.`;
     const wait = open.length
-      ? `\n\n${listed(open)} ${open.length === 1 ? 'has to come first, but is not done and has no task' : 'have to come first, but are not done and have no tasks'}. The new ${leaves.length === 1 ? 'task' : 'tasks'} will not wait for ${open.length === 1 ? 'it' : 'them'}.`
+      ? `\n\nIt depends on ${listed(open)}, which ${open.length === 1 ? 'is' : 'are'} not done and not dispatched. The new ${leaves.length === 1 ? 'task' : 'tasks'} will not wait for ${open.length === 1 ? 'it' : 'them'}.`
       : '';
     return {
       title: chosen.length === 1 ? `Dispatch “${nameOf(chosen[0])}”?` : `Dispatch ${chosen.length} specs?`,

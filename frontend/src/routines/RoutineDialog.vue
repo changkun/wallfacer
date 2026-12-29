@@ -40,7 +40,7 @@ const rewriting = useAction((body: BodyOf<'PATCH /routines/{id}'>) => call('PATC
   failed: 'The routine was not changed.', inline: true,
 });
 const timing = useAction((times: RoutineTimes) => call('PATCH /routines/{id}/schedule', { id: props.routine!.id, body: times }), {
-  failed: 'When it runs was not changed.', inline: true,
+  failed: 'The schedule was not changed.', inline: true,
 });
 const moving = useAction((to: string) => projects.take(to, { tasks: [props.routine!.id] }), { failed: 'The routine was not moved.', inline: true });
 const steps = [making, rewriting, timing, moving];
@@ -57,11 +57,11 @@ async function save() {
   if (problem.value || busy.value) return;
   if (props.routine ? await change() : await making.run()) emit('close');
 }
-const lost = props.routine ? 'The changes to this routine are lost.' : 'The new routine is lost.';
+const lost = props.routine ? 'Your changes to this routine will be lost.' : 'This new routine will be lost.';
 useUnsaved(() => changed.value, lost);
 const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Leave without saving?', message: lost,
-  confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
+  title: 'Discard changes?', message: lost,
+  confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 function useExample() {
   form.value.task.prompt = EXAMPLE;
@@ -71,12 +71,12 @@ function useExample() {
 
 <template>
   <AppDialog
-    open :title="routine ? 'Edit the routine' : 'New routine'" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
+    open :title="routine ? 'Edit routine' : 'New routine'" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
     @close="emit('close')"
   >
     <label class="routine-dialog__name">
       <span>Name</span>
-      <input v-model="form.title" type="text" class="field" placeholder="The first line of the prompt" autocomplete="off" @keydown.enter="save">
+      <input v-model="form.title" type="text" class="field" placeholder="First line of the prompt" autocomplete="off" @keydown.enter="save">
     </label>
     <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" @submit="save" />
     <p v-if="routine" class="routine-dialog__fixed">
@@ -86,7 +86,7 @@ function useExample() {
       <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>
       <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
       <button type="button" class="btn" :disabled="!!problem || busy || (!!routine && !changed)" :title="problem || hint('submit')" @click="save">
-        {{ busy ? 'Saving…' : routine ? 'Save' : 'Add the routine' }}
+        {{ busy ? 'Saving…' : routine ? 'Save' : 'Add routine' }}
       </button>
     </template>
   </AppDialog>

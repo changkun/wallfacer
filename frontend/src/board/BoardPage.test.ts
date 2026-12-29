@@ -47,12 +47,12 @@ describe('the board', () => {
     expect(missing()).toBeNull();
     openWorkspace('one', ['/repo'], { unread_tasks: ['/data/one/7f3'] });
     await settle();
-    expect(missing()!.textContent).toContain('1 task cannot be read and is missing here.');
+    expect(missing()!.textContent).toContain('1 task cannot be read. See the server log, or restore it from a backup.');
     expect(missing()!.textContent).toContain('/data/one/7f3');
     expect(cards('Backlog')).toEqual(['a']);
     openWorkspace('one', ['/repo'], { unread_tasks: ['/data/one/7f3', '/data/one/8a1'] });
     await settle();
-    expect(missing()!.textContent).toContain('2 tasks cannot be read and are missing here.');
+    expect(missing()!.textContent).toContain('2 tasks cannot be read. See the server log, or restore them from a backup.');
     expect([...missing()!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['/data/one/7f3', '/data/one/8a1']);
   });
 
@@ -93,8 +93,8 @@ describe('the board', () => {
     expect(column('Backlog').querySelector('header')!.textContent).toContain('1 of 2');
     useBoardStore().filter = 'nowhere';
     await settle();
-    expect(says()).toContain('No task on the board matches “nowhere”.');
-    await press('Clear the filter');
+    expect(says()).toContain('No tasks match “nowhere”.');
+    await press('Clear filter');
     expect(cards('Backlog')).toEqual(['a', 'b']);
   });
 
@@ -103,7 +103,7 @@ describe('the board', () => {
     await board([{ id: 'a', status: 'done', tags: ['ui'] }, { id: 'b', status: 'done' }]);
     useBoardStore().filter = '#ui';
     await settle();
-    await press('Archive these');
+    await press('Archive shown');
     expect(server.sent('POST /tasks/archive-done')).toEqual([{ ids: ['a'] }]);
     await press('Undo');
     expect(server.sent('POST /tasks/unarchive')).toEqual([{ ids: ['a'] }]);
@@ -120,13 +120,13 @@ describe('the order of the backlog', () => {
     const server = serve({ [place('c')]: aTask({ id: 'c', title: 'Task c', position: 0 }), [place('r')]: aTask({ id: 'r', title: 'Task r', kind: 'routine', position: 0 }) });
     await board(at('a', 'b', 'r', 'c'));
     await press('More for “Task a”');
-    expect(says()).not.toContain('Move to the top');
+    expect(says()).not.toContain('Move to top');
     await press('More for “Task a”');
     await press('More for “Task c”');
-    await press('Move to the top');
+    await press('Move to top');
     expect(cards('Backlog')).toEqual(['c', 'a', 'b', 'r']);
     await press('More for “Task r”');
-    await press('Move to the top');
+    await press('Move to top');
     expect(cards('Backlog')).toEqual(['r', 'c', 'a', 'b']);
     expect([server.sent(place('c')), server.sent(place('r'))]).toEqual([[{ after: null }], [{ after: null }]]);
   });
@@ -138,10 +138,10 @@ describe('the order of the backlog', () => {
     await settle();
     expect(cards('Backlog')).toEqual(['c']);
     await press('More for “Task c”');
-    await press('Move to the top');
+    await press('Move to top');
     expect(server.sent(place('c'))).toEqual([{ after: null }]);
     await press('More for “Task c”');
-    expect(says()).not.toContain('Move to the top');
+    expect(says()).not.toContain('Move to top');
     useBoardStore().showAll();
     await settle();
     expect(cards('Backlog')).toEqual(['c', 'a', 'b']);
@@ -185,7 +185,7 @@ describe('the order of the backlog', () => {
     useBoardStore().change({ order: 'impact' });
     await settle();
     await press('More for “Task b”');
-    expect(says()).not.toContain('Move to the top');
+    expect(says()).not.toContain('Move to top');
     await press('More for “Task b”');
     link('b').focus();
     await arrow('ArrowUp');
@@ -304,7 +304,7 @@ describe('the open task', () => {
   it('says that there is none with that address', async () => {
     serve({ 'GET /tasks/x': new Refusal(404, 'Not found.', 'task_not_found') });
     const { router } = await board([{ id: 'a' }], '/board?task=x');
-    expect(says()).toContain('There is no such task in this workspace.');
+    expect(says()).toContain('This task is not in this workspace.');
     expect(router.currentRoute.value.query.task).toBeUndefined();
   });
 

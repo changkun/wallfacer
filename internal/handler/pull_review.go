@@ -27,13 +27,13 @@ import (
 
 var (
 	failReviewEmpty = newFailure(http.StatusBadRequest, "pull_review_empty",
-		"The review is empty. Write something first.")
+		"Enter a comment for the review.")
 	failReviewVerdict = newFailure(http.StatusBadRequest, "pull_review_verdict_unknown",
-		"Choose whether the review comments, approves or asks for changes.")
+		"Choose Comment, Approve or Request changes.")
 	failReviewPost = newFailure(http.StatusConflict, "pull_review_not_posted",
-		"GitHub did not take the review.")
+		"GitHub rejected the review.")
 	failPullChange = newFailure(http.StatusConflict, "pull_request_not_readable",
-		"The changes of this pull request cannot be read.")
+		"The changes of this pull request could not be loaded.")
 )
 
 // shelf returns what agents found in the pull requests of the workspace.

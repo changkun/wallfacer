@@ -29,8 +29,9 @@ var (
 	errNotConfirmed           = errors.New("the server did not confirm the comment")
 )
 
-// confirmsWithin is how long the server may take to say that it has a comment.
-const confirmsWithin = 5 * time.Second
+// confirmsWithin is how long the server may take to say that it has a comment. It is long, because
+// a person who is told that nothing came back has to look whether the comment is there.
+const confirmsWithin = 15 * time.Second
 
 // CommentRelay has the comments on specs that the server of a team has sent to this computer,
 // and sends it those of the person. The server decides: it gives out the IDs and says who wrote

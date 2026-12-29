@@ -17,7 +17,7 @@ const dialog = useDialogStore();
 const team = useTeamStore();
 
 const items = computed(() => [
-  ...(team.board && !props.note.shared ? [{ id: 'share', label: 'Share with the team', icon: 'team', hint: props.note.transcript || props.note.sound?.state ? 'Without its recording and transcript' : undefined } as const] : []),
+  ...(team.board && !props.note.shared ? [{ id: 'share', label: 'Share with team', icon: 'team', hint: props.note.transcript || props.note.sound?.state ? 'Without its recording and transcript' : undefined } as const] : []),
   ...(canTakeBack(props.note, team) ? [{ id: 'takeBack', label: 'Stop sharing', icon: 'team' } as const] : []),
   ...(isCopy(props.note) ? [] : [{ id: 'delete', label: 'Delete note', icon: 'trash', danger: true } as const]),
 ] satisfies MenuItem[]);
@@ -29,23 +29,23 @@ async function leave() {
 const sharing = useAction(async () => {
   await props.save();
   emit('change', await shareNote(props.note.id));
-}, { failed: 'The note is not shared.', done: 'The note is shared with the team.' });
+}, { failed: 'The note was not shared.', done: 'Note shared with the team.' });
 const takingBack = useAction(async () => {
   await props.save();
   await takeNoteBack(props.note.id);
   const { you } = team.board!.view;
   if (props.note.shared?.from && props.note.shared.from !== you) await leave();
   else emit('change', await readNote(props.note.id));
-}, { failed: 'The note is still shared.', done: 'The note is not shared any more.' });
+}, { failed: 'The note is still shared.', done: 'Note no longer shared.' });
 const deleting = useAction(async () => {
   await deleteNote(props.note.id);
   await leave();
-}, { failed: 'The note was not deleted.', done: 'The note was deleted.' });
+}, { failed: 'The note was not deleted.', done: 'Note deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
     title: `Delete “${props.note.name}”?`,
-    message: `Its text, its transcript and its recording are deleted for good${props.note.shared ? ', and the team loses it, too' : ''}. Tasks and specs that came of it stay.`,
-    confirmLabel: 'Delete the note', danger: true,
+    message: `Its text, transcript and recording will be permanently deleted${props.note.shared ? ', also for the team' : ''}. Its tasks and specs are kept.`,
+    confirmLabel: 'Delete', danger: true,
   });
   if (sure) void deleting.run();
 }
@@ -54,5 +54,5 @@ const does = { share: () => sharing.run(), takeBack: () => takingBack.run(), del
 </script>
 
 <template>
-  <AppMenu v-if="items.length" :items="items" label="More for this note" button-class="icon-btn" :disabled="busy" @select="does[$event]()" />
+  <AppMenu v-if="items.length" :items="items" label="More actions" button-class="icon-btn" :disabled="busy" @select="does[$event]()" />
 </template>

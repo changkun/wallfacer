@@ -18,7 +18,7 @@ export const deleteDrawing = (id: string) => call('DELETE /whiteboards/{id}', { 
 /** Makes a drawing of a file that Excalidraw has written. */
 export async function openFile(file: File): Promise<Drawing> {
   const text = await file.text();
-  if (!isDrawing(text)) throw new Error(`“${file.name}” is not a file of Excalidraw.`);
+  if (!isDrawing(text)) throw new Error(`“${file.name}” is not an Excalidraw file.`);
   const made = await createDrawing(file.name.replace(/(\.excalidraw)?(\.json)?$/, '').slice(0, 100));
   await request('PUT', addressOf(made.id), { headers: { 'Content-Type': 'application/json' }, body: text });
   return made;

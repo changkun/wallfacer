@@ -20,11 +20,11 @@ import (
 
 var (
 	failTaskNotLanding = newFailure(http.StatusConflict, "task_not_in_line",
-		"The task is not in the line any more. Look at its present state.")
+		"This task is no longer in the queue.")
 	failTaskPublished = newFailure(http.StatusConflict, "task_being_published",
-		"It is too late to take this task out: its work is on its way.")
+		"This task is already being merged and cannot be removed from the queue.")
 	failGitInTheWay = newFailure(http.StatusConflict, "git_changes_in_the_way",
-		"Uncommitted changes in this folder are in the way, so nothing was changed. Commit them or put them aside first.")
+		"This folder has uncommitted changes. Commit or stash them first.")
 )
 
 // CompleteTask accepts the work of a waiting task, with the commit message of the

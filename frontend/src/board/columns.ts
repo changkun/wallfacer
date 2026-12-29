@@ -18,7 +18,7 @@ export const COLUMN_OF: Record<TaskStatus, ColumnId> = {
 };
 
 /** What has happened at the time that a card shows. */
-export const SINCE: Record<ColumnId, string> = { backlog: 'Created', progress: 'Started', waiting: 'Last changed', done: 'Last changed' };
+export const SINCE: Record<ColumnId, string> = { backlog: 'Created', progress: 'Started', waiting: 'Updated', done: 'Updated' };
 
 const GLYPH_OF: Record<ColumnId, Glyph> = { backlog: 'todo', progress: 'run', waiting: 'wait', done: 'done' };
 export const statusHead = (id: ColumnId): Head => ({ id, name: COLUMNS[id], glyph: GLYPH_OF[id] });

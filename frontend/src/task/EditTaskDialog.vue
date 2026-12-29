@@ -51,7 +51,7 @@ async function send(): Promise<boolean> {
     return false;
   }
 }
-const saving = useAction(async () => { if (await send()) emit('close'); }, { failed: 'The task was not changed.', inline: true });
+const saving = useAction(async () => { if (await send()) emit('close'); }, { failed: 'The task was not saved.', inline: true });
 function save() {
   if (problem.value || other.value) return;
   if (changed.value) void saving.run();
@@ -65,17 +65,17 @@ function choose(theirs: boolean) {
   if (!theirs) save();
 }
 const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Leave without saving?', message: 'The changes to this task are lost.', confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
+  title: 'Discard changes?', message: 'Your changes to this task are not saved.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 </script>
 
 <template>
-  <AppDialog open title="Edit the task" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
+  <AppDialog open title="Edit task" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
     <ChangedElsewhere v-if="other" ref="choice" of="task" class="edit-task__other" @mine="choose(false)" @other="choose(true)">
       <MarkdownText v-if="other.prompt !== undefined" :text="other.prompt" />
       <template v-if="other.criteria !== undefined">
-        <h3>What a test should check</h3>
-        <MarkdownText :text="other.criteria || 'Nothing in particular'" />
+        <h3>Acceptance criteria</h3>
+        <MarkdownText :text="other.criteria || 'None'" />
       </template>
     </ChangedElsewhere>
     <TaskForm ref="fields" v-model="form" :task-id="task.id" @submit="save" />
