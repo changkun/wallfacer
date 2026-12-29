@@ -14,6 +14,7 @@
 package workcopy
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -25,6 +26,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Repositories is the name of the folder that has the repositories of the copies beside it.
@@ -93,7 +95,7 @@ func there(path string) bool {
 func linkTo(repo string) string { return "gitdir: " + filepath.ToSlash(repo) + "\n" }
 
 func linked(dir, repo string) bool {
-	link, err := os.ReadFile(filepath.Join(dir, ".git"))
+	link, err := wholefile.Read(filepath.Join(dir, ".git"))
 	return err == nil && string(link) == linkTo(repo)
 }
 
@@ -113,13 +115,13 @@ func (c Copy) link() error {
 	return replace(at, []byte(linkTo(repo)))
 }
 
-// replace writes a file as a whole or not at all.
+// replace writes a file as a whole or not at all, and leaves one that has the content already: a
+// git can be reading it, and Windows replaces no file that is open.
 func replace(path string, content []byte) error {
-	next := path + ".wallfacer"
-	if err := os.WriteFile(next, content, 0o644); err != nil {
-		return err
+	if has, err := wholefile.Read(path); err == nil && bytes.Equal(has, content) {
+		return nil
 	}
-	return os.Rename(next, path)
+	return wholefile.Write(path, content, 0o644)
 }
 
 // At returns the folder in which git reads the commits of the copy at dir: its files, or its
