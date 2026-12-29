@@ -43,8 +43,8 @@ function onKeydown(e: KeyboardEvent) {
       <input v-model="text.title" type="text" class="field" placeholder="First line of the description" autocomplete="off">
     </label>
     <div class="team-fields__cell">
-      <span>Acceptance criteria</span>
-      <MarkdownField v-model="text.criteria" :rows="2" small label="Acceptance criteria" placeholder="All unit tests pass" />
+      <span>Requirements</span>
+      <MarkdownField v-model="text.criteria" :rows="2" small label="Requirements" placeholder="One per line" />
     </div>
     <div class="team-fields__grid">
       <div v-if="board.projects.length > 1" class="team-fields__cell"><span>Project</span><AppSelect v-model="text.project" :options="choicesOf(board.projects, text.project)" aria-label="Project" block /></div>

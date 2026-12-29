@@ -1,0 +1,157 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package hooks_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+)
+
+// run runs a hook in a repository of its own, with script as its command.
+func run(t *testing.T, ctx context.Context, hook hooks.Hook, script string) (hooks.Outcome, string, error) {
+	t.Helper()
+	repo := testrepo.New(t, "app/src/a.txt", "a\n")
+	hook.Run = testrepo.Command(t, repo, script)
+	var out hooks.Output
+	how, err := hook.Exec(ctx, hooks.Work{
+		Task: "t-1", Moment: hooks.Landing, Folder: "/of/the/person", Copy: repo, Base: "b1", Commit: "c1",
+	}, &out)
+	return how, out.String(), err
+}
+
+func TestExec_WhatACommandIsGiven(t *testing.T) {
+	t.Setenv("WALLFACER_SERVER_API_KEY", "ours")
+	t.Setenv("OF_THE_PERSON", "theirs")
+	how, said, err := run(t, t.Context(), hooks.Hook{}, `echo "$WALLFACER_MOMENT|$WALLFACER_TASK|$WALLFACER_FOLDER|$WALLFACER_BASE|$WALLFACER_COMMIT"; `+
+		`echo "[$WALLFACER_SERVER_API_KEY] $OF_THE_PERSON $NO_COLOR $GIT_TERMINAL_PROMPT"; printf '\033[31mred\033[0m\n'`)
+	if want := "landing|t-1|/of/the/person|b1|c1\n[] theirs 1 0\nred"; how != hooks.Passed || err != nil || said != want {
+		t.Errorf("%s, %v:\n%s\nwant\n%s", how, err, said, want)
+	}
+}
+
+func TestExec_RunsBelowTheRepository(t *testing.T) {
+	repo := testrepo.New(t, "app/src/a.txt", "a\n")
+	var out hooks.Output
+	how, err := hooks.Hook{Run: "git rev-parse --show-prefix", Within: "app/src"}.Exec(t.Context(), hooks.Work{Copy: repo}, &out)
+	if how != hooks.Passed || out.String() != "app/src/" {
+		t.Errorf("%s, %v in %q", how, err, out.String())
+	}
+	how, err = hooks.Hook{Run: "git status", Within: "gone"}.Exec(t.Context(), hooks.Work{Copy: repo}, &out)
+	if how != hooks.Impossible || !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), "gone") {
+		t.Errorf("in a folder that is not there: %s, %v", how, err)
+	}
+}
+
+func TestExec_HowARunEnds(t *testing.T) {
+	late, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	stopped, stop := context.WithCancelCause(t.Context())
+	stop(errors.New("taken out"))
+	for name, c := range map[string]struct {
+		ctx    context.Context
+		script string
+		want   hooks.Outcome
+		says   string
+	}{
+		"passes":           {t.Context(), "echo fine", hooks.Passed, ""},
+		"fails":            {t.Context(), "echo wrong; exit 3", hooks.Failed, "3"},
+		"has no program":   {t.Context(), "exit 127", hooks.Impossible, "127"},
+		"may not run it":   {t.Context(), "exit 126", hooks.Impossible, "126"},
+		"takes too long":   {late, "sleep 60", hooks.Impossible, "deadline"},
+		"is ended by hand": {stopped, "echo fine", hooks.Stopped, "taken out"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			how, said, err := run(t, c.ctx, hooks.Hook{}, c.script)
+			if how != c.want {
+				t.Errorf("%s, want %s (%v, %s)", how, c.want, err, said)
+			}
+			if (err == nil) != (c.says == "") || err != nil && !strings.Contains(err.Error(), c.says) {
+				t.Errorf("error %v, want one with %q", err, c.says)
+			}
+		})
+	}
+}
+
+func TestOutput_KeepsTheBeginningAndTheEnd(t *testing.T) {
+	var out hooks.Output
+	write := func(text string) {
+		if n, err := out.Write([]byte(text)); err != nil || n != len(text) {
+			t.Fatalf("wrote %d of %d: %v", n, len(text), err)
+		}
+	}
+	write("\nfirst\n")
+	write(strings.Repeat("日本語\n", 1000))
+	if got := out.String(); strings.Contains(got, "left out") || !strings.HasPrefix(got, "first\n日本語") {
+		t.Errorf("a short output is %d bytes that begin with %q", len(got), got[:20])
+	}
+	for range 400 {
+		write(strings.Repeat("日本語\n", 1000))
+	}
+	write("last\n")
+	got := out.String()
+	if len(got) > hooks.OutputLimit+100 || !strings.HasPrefix(got, "first\n") || !strings.HasSuffix(got, "\nlast") {
+		t.Errorf("kept %d bytes from %q to %q", len(got), got[:20], got[len(got)-20:])
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if line != "" && line != "日本語" && line != "first" && line != "last" && !strings.HasSuffix(line, " bytes left out]") {
+			t.Errorf("a line is cut: %q", line)
+		}
+	}
+}
+
+func TestTidy(t *testing.T) {
+	got, err := hooks.Hooks{hooks.Landing: {{Run: " make check ", Name: " All ", Within: " ./app/ ", Windows: " nmake ", Minutes: 5}, {Run: "a", Within: "."}}}.Tidy()
+	want := hooks.Hooks{hooks.Landing: {{Run: "make check", Name: "All", Within: "app", Windows: "nmake", Minutes: 5}, {Run: "a"}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v, %v, want %+v", got, err, want)
+	}
+	// Nothing is something that a person can choose for a moment.
+	if got, err := (hooks.Hooks{hooks.Landing: nil}).Tidy(); err != nil || got[hooks.Landing] == nil {
+		t.Errorf("an empty list became %+v, %v", got, err)
+	}
+
+	for _, c := range []struct {
+		hooks hooks.Hooks
+		want  error
+		code  string
+	}{
+		{hooks.Hooks{"someday": {{Run: "a"}}}, hooks.ErrMoment, "hook_moment_unknown"},
+		{hooks.Hooks{hooks.Landing: {{Run: "a"}, {Run: "  ", Windows: "b"}}}, hooks.ErrRun, "hook_without_command"},
+		{hooks.Hooks{hooks.Landing: {{Run: "a", Within: "../other"}}}, hooks.ErrWithin, "hook_outside_repository"},
+		{hooks.Hooks{hooks.Landing: {{Run: "a", Within: filepath.ToSlash(t.TempDir())}}}, hooks.ErrWithin, "hook_outside_repository"},
+		{hooks.Hooks{hooks.Landing: {{Run: "a", Minutes: 241}}}, hooks.ErrMinutes, "hook_minutes_invalid"},
+		{hooks.Hooks{hooks.Landing: make([]hooks.Hook, hooks.MostHooks+1)}, hooks.ErrMany, "hooks_too_many"},
+	} {
+		_, err := c.hooks.Tidy()
+		answer, known := hooks.Failure(err)
+		if !errors.Is(err, c.want) || !known || answer.Code() != c.code {
+			t.Errorf("%+v: %v, answered with %q, want %q", c.hooks, err, answer.Code(), c.code)
+		}
+	}
+	if _, known := hooks.Failure(errors.New("of another kind")); known {
+		t.Error("an error of another kind has an answer")
+	}
+}
+
+func TestHook_IsKnownByWhatItDoes(t *testing.T) {
+	check := hooks.Hook{Run: "make check"}
+	if named := (hooks.Hook{Run: "make check", Name: "All", Minutes: 5}); named.Of() != check.Of() {
+		t.Error("a name or a limit makes another hook of it")
+	}
+	if below := (hooks.Hook{Run: "make check", Within: "app"}); below.Of() == check.Of() {
+		t.Error("the same command in another folder counts as the same")
+	}
+	if check.Limit() != 30*time.Minute || (hooks.Hook{Minutes: 5}).Limit() != 5*time.Minute {
+		t.Errorf("limits %s, %s", check.Limit(), hooks.Hook{Minutes: 5}.Limit())
+	}
+}

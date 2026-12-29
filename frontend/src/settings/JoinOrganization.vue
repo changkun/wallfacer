@@ -31,7 +31,7 @@ const stopping = useAction(async () => {
     <div v-if="joining && !joining.failure" class="row row-stacks">
       <span class="row-main">
         <CodeToEnter :code="joining.code" />
-        <span class="row-help" role="status">Sign in at {{ shortAddress(joining.server) }} and confirm this code. Valid until {{ time(joining.until) }}.</span>
+        <span class="row-help" role="status">Sign in at {{ shortAddress(joining.server) }} and confirm this code for {{ computer }}. Valid until {{ time(joining.until) }}.</span>
         <span v-if="joining.exposed" class="row-help join__warning">Not encrypted: others on the network can read the traffic. Use an https address if there is one.</span>
       </span>
       <span class="row-end">
@@ -43,7 +43,6 @@ const stopping = useAction(async () => {
       <span class="row-main">
         <span class="row-title">Server URL</span>
         <span v-if="asking.error.value || joining?.failure" class="row-help join__problem" role="alert">{{ asking.error.value || joining?.failure }}</span>
-        <span v-else class="row-help">For shared boards, rules and comments. This computer appears there as {{ computer }}.</span>
       </span>
       <input v-model="address" class="row-end field" type="url" aria-label="Server URL" placeholder="https://wallfacer.example.com" autocomplete="off" spellcheck="false">
       <button type="submit" class="btn sm" :disabled="asking.busy() || !address.trim()">{{ asking.busy() ? 'Joining…' : 'Join' }}</button>

@@ -179,8 +179,8 @@ func TestPull_HoldsUpNobody(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
 			h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
-			dir := shipsFrom(t, shipchoice.Shipping{Land: shipchoice.LandPull, Check: "git log -1"}, repo)
-			b := serverIn(t, dir, nil, h.serve)
+			dir := shipsFrom(t, shipchoice.Shipping{Land: shipchoice.LandPull}, repo)
+			b := serverIn(t, dir, nil, h.serve).checked("git log -1")
 			first, second := b.addWork("first.txt", "work"), b.addWork("second.txt", "work")
 			commit(t, first.WorktreePaths[repo], "more.txt", "work")
 			if err := b.store.UpdateTaskCommitMessage(t.Context(), first.ID, "Count signs\n\nThe parser needs them."); err != nil {
@@ -575,8 +575,8 @@ func TestPull_Wanted(t *testing.T) {
 func TestPull_WantedOutlivesAStop(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b, h := onHost(t, shipchoice.Shipping{Land: shipchoice.LandPush, Check: testrepo.Command(t, repo, "test ! -e broken.txt")},
-		taskRules(says("no idea"), says("no idea"), says("no idea"), says("I see")), repo)
+	b, h := onHost(t, push, taskRules(says("no idea"), says("no idea"), says("no idea"), says("I see")), repo)
+	b.checked(testrepo.Command(t, repo, "test ! -e broken.txt"))
 	before := git(t, h.origins[repo], "rev-parse", "main")
 	task := b.addWork("work.txt", "work")
 	copied := task.WorktreePaths[repo]

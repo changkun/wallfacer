@@ -225,9 +225,23 @@ const opens = (change) => async (page) => {
   for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
   await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
-const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', check: 'make check', release: 'tag', command: '' } } }));
+const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
+/** The workspace has two repositories, and what runs before work is merged. */
+const hooked = (own) => async (page) => {
+  const change = (workspace) => {
+    const [folder] = workspace.folders;
+    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+  };
+  await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
+  await page.route('**/api/workspaces', async (route) => {
+    const answer = await route.fetch();
+    const all = await answer.json();
+    await route.fulfill({ response: answer, json: { ...all, workspaces: all.workspaces.map(change) } });
+  });
+};
+const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
   ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
@@ -478,6 +492,8 @@ export const SCENES = {
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-verification': { at: task(TASK.signIn, 'verification') },
+  'task-requirements': { at: task(TASK.csv, 'verification'), open: (page) => page.getByText('Names with commas').first().click() },
+  'task-requirements-picture': { at: task(TASK.running, 'verification'), open: (page) => page.getByText('The page says which project').first().click() },
   'task-history': { at: task(TASK.signIn, 'events') },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
@@ -704,6 +720,8 @@ export const SCENES = {
   },
   'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
+  'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
+  'workspace-hooks-own': { at: '/board', before: hooked(true), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),
@@ -753,11 +771,25 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   // A browser without a window refuses notifications whatever it is told, which most people's does not.
   await context.addInitScript((is) => Object.defineProperty(Notification, 'permission', { get: () => is }), scene.notifications ?? 'granted');
   const page = await context.newPage();
+  const close = async () => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
+    await context.close();
+  };
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (r) => { if (r.status() >= 400 && r.status() !== scene.refused) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
   page.on('console', (m) => { if (m.type() === 'error' && !NO_FAULT.test(m.text())) errors.push(m.text()); });
+  try {
+    await comesUp(page, scene, base, errors);
+  } catch (e) {
+    await close(); // nobody else can: the caller gets no page
+    throw e;
+  }
+  return { page, errors, close };
+}
+
+async function comesUp(page, scene, base, errors) {
   await scene.before?.(page);
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
@@ -767,11 +799,6 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   await page.waitForTimeout(400);
   await scene.open?.(page);
   await page.waitForTimeout(scene.settle ?? 300);
-  const close = async () => {
-    await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
-    await context.close();
-  };
-  return { page, errors, close };
 }
 
 /** Runs work(item) over all items, a few at a time. */

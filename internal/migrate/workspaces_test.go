@@ -13,8 +13,10 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -135,4 +137,79 @@ func TestADamagedListEndsTheStart(t *testing.T) {
 	if err := migrate.Run(h.Place); err == nil {
 		t.Error("the server starts without its workspaces")
 	}
+}
+
+// checkedWorkspaces are those of version 0.8 and of the first form, where a command that had
+// to pass before work landed was a part of how a workspace ships.
+const checkedWorkspaces = `[
+	{"id":"w1","folders":["/a","/b","/c","/d"],"data_key":"k1","name":"Shop","shipping":{"land":"push","check":"make check","release":"tag","command":"make release V={version}"},
+		"shipping_of":{
+			"/b":{"land":"here","check":"npm test","release":"none","command":""},
+			"/c":{"land":"pull","check":"","release":"none","command":""},
+			"/d":{"land":"pull","check":"make check","release":"none","command":""}}},
+	{"id":"w2","folders":["/a","/b"],"data_key":"k2","shipping":{"land":"here","check":"","release":"none","command":""},
+		"shipping_of":{"/b":{"land":"push","check":"go test ./...","release":"none","command":""}}},
+	{"id":"w3","folders":["/a"],"data_key":"k3","later":{"field":1}}]`
+
+// Every folder has what it had before: the command of its workspace, one of its own, or none.
+func TestACheckBecomesAHook(t *testing.T) {
+	for from, files := range map[string]map[string]string{
+		"version 0.8":    {"workspaces.json": checkedWorkspaces},
+		"the first form": {"workspaces.json": checkedWorkspaces, "format.json": `{"format":1}`, "data/format.json": `{"format":1}`},
+	} {
+		t.Run(from, func(t *testing.T) {
+			h := homeWith(t, files).migrated()
+			all := h.workspaces()
+			type folder struct{ workspace, path string }
+			for f, want := range map[folder]string{
+				{"w1", "/a"}: "make check", {"w1", "/b"}: "npm test", {"w1", "/c"}: "", {"w1", "/d"}: "make check",
+				{"w2", "/a"}: "", {"w2", "/b"}: "go test ./...", {"w3", "/a"}: "",
+			} {
+				ws := all[slices.IndexFunc(all, func(ws workspace.Workspace) bool { return ws.ID == f.workspace })]
+				var runs []string
+				for _, hook := range ws.HooksAt(f.path, hooks.Landing) {
+					runs = append(runs, hook.Run)
+				}
+				if is := strings.Join(runs, ", "); is != want {
+					t.Errorf("before work lands in %s of %s runs %q, want %q", f.path, f.workspace, is, want)
+				}
+			}
+			if ws := all[0]; ws.Name != "Shop" || ws.Shipping != (shipchoice.Shipping{Land: "push", Release: "tag", Command: "make release V={version}"}) ||
+				ws.ShippingOf["/b"].Land != "here" || ws.ShippingOf["/c"].Land != "pull" {
+				t.Errorf("the rest of the workspace became %+v", ws)
+			}
+			if len(all[0].HooksOf) != 2 || all[1].Hooks != nil || all[2].HooksOf != nil {
+				t.Errorf("lists that nobody has chosen: %+v", all)
+			}
+			is := h.read("workspaces.json")
+			if strings.Contains(is, `"check"`) || !strings.Contains(is, `"later"`) {
+				t.Errorf("the workspaces are\n%s\nwant no check, and what is not known as it was", is)
+			}
+			if h.read(h.before()+"/workspaces.json") != checkedWorkspaces {
+				t.Error("the workspaces from before were not kept as they were")
+			}
+
+			// A start that ended before it could say that it is done, and the next one.
+			h.write(map[string]string{"format.json": `{"format":1}`})
+			if h.migrated(); h.read("workspaces.json") != is {
+				t.Errorf("a second time has made\n%s\nof\n%s", h.read("workspaces.json"), is)
+			}
+		})
+	}
+}
+
+// What has the first form already is not converted into it again.
+func TestOnlyWhatChangedSinceTheFirstForm(t *testing.T) {
+	const task, workspaces = `{"id":"` + aTask + `","prompt":"As it is","sandbox":"claude"}`, `[{"id":"w1","folders":["/a"],"shown_to":"o1"}]`
+	h := homeWith(t, map[string]string{
+		"format.json": `{"format":1}`, "data/format.json": `{"format":1}`,
+		"workspaces.json": workspaces, taskPath + "task.json": task, "github/token.json": "{}",
+	}).migrated()
+	if h.read("workspaces.json") != workspaces || h.read(taskPath+"task.json") != task || !h.has("github/token.json") {
+		t.Errorf("the workspaces are now %s, and the task %s", h.read("workspaces.json"), h.read(taskPath+"task.json"))
+	}
+	if due, err := migrate.Due(h.Place); err != nil || due {
+		t.Errorf("due = %v, %v after everything was converted", due, err)
+	}
+	homeWith(t, map[string]string{"format.json": `{"format":1}`}).migrated() // without any workspace
 }

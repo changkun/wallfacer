@@ -24,11 +24,10 @@ const dialog = useDialogStore();
 const { leave, busy: leaving } = useLeavingBoard();
 
 const organization = computed(() => organizations.of(props.workspace.organization));
-const owners = computed(() => [...organizations.list, ONLY_YOU].map((o) => ({ value: o.id, label: o.name })));
-const consequence = computed(() => {
-  if (props.workspace.team_board) return 'Cannot be changed while a team board is open.';
-  return organization.value ? 'Its rules apply here, and its members see comments on specs.' : 'Only you can see this workspace.';
-});
+const owners = computed(() => [
+  ...organizations.list.map((o) => ({ value: o.id, label: o.name, hint: 'Its rules apply, and its members see comments on specs' })),
+  { value: ONLY_YOU.id, label: ONLY_YOU.name },
+]);
 const board = computed(() => (props.open && props.workspace.team_board ? team.board : null));
 
 const sharing = useAction(async () => { await workspaces.put(await call('POST /team', { body: {} })); }, { failed: 'The board is not shared.', inline: true });
@@ -51,7 +50,7 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
       <div v-if="organizations.list.length" class="row">
         <span class="row-main">
           <span class="row-title">Owner</span>
-          <span class="row-help">{{ consequence }}</span>
+          <span v-if="workspace.team_board" class="row-help">Cannot be changed while a team board is open.</span>
         </span>
         <span class="row-end">
           <AppSelect
@@ -65,7 +64,7 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
         <div class="row">
           <span class="row-main">
             <span class="row-title">{{ board ? 'Leave team board' : 'Team board' }}</span>
-            <span class="row-help">{{ !open ? 'Open the workspace to leave the board.' : board ? 'Your open tasks become unassigned on the board.' : 'The board is not available.' }}</span>
+            <span v-if="!open || !board" class="row-help">{{ open ? 'The board is not available.' : 'Open the workspace to leave the board.' }}</span>
           </span>
           <span v-if="open" class="row-end"><button type="button" class="btn ghost" :disabled="leaving()" @click="leave(!!board)">Leave{{ board ? '…' : '' }}</button></span>
         </div>
@@ -74,16 +73,12 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
         <div v-if="organization" class="row">
           <span class="row-main">
             <span class="row-title">Share this board with {{ organization.name }}</span>
-            <span class="row-help">Everyone who can read its repositories can add and take tasks. Agents run on each member's own computer.</span>
             <span v-if="sharing.error.value" class="row-help team-settings__problem" role="alert">{{ sharing.error.value }}</span>
           </span>
           <span class="row-end"><button type="button" class="btn ghost" :disabled="!open || sharing.busy()" :title="open ? undefined : 'Open the workspace first'" @click="share(organization)">{{ sharing.busy() ? 'Sharing…' : 'Share…' }}</button></span>
         </div>
         <div v-if="organization && workspace.shown" class="row">
-          <span class="row-main">
-            <span class="row-title">Visible to {{ organization.name }}</span>
-            <span class="row-help">Members who can read its repositories can see task titles and states.</span>
-          </span>
+          <span class="row-main"><span class="row-title">Task titles and states are visible to {{ organization.name }}</span></span>
           <span class="row-end"><button type="button" class="btn ghost" :disabled="busy('shown')" @click="emit('save', { shown: false })">Hide</button></span>
         </div>
       </LoadState>

@@ -10,6 +10,7 @@ depends_on:
   - specs/local/stored-format.md
 affects:
   - internal/hooks/
+  - internal/evidence/
   - internal/runner/
   - internal/store/
   - internal/handler/
@@ -69,12 +70,14 @@ type Hook struct {
 ```
 
 `Workspace` gets `Hooks` and `HooksOf map[folder]Hooks`, in place of `Shipping.Check` and `Program.Prepare`. A
-repository can have `.wallfacer/hooks.yaml` with the same names:
+repository can have the file `neutron.yaml` at its root with the same names. It is one file and no folder, and other
+things that a team shares about a repository can get a key beside `hooks` later:
 
 ```yaml
-made:    [{run: npm ci, within: frontend, again: [frontend/package-lock.json]}]
-done:    [{run: make lint test}]
-landing: [{run: make check}, {review: true}]
+hooks:
+  made:    [{run: npm ci, within: frontend, again: [frontend/package-lock.json]}]
+  done:    [{run: make lint test}]
+  landing: [{run: make check}, {review: one}]   # or consensus, debate
 ```
 
 **Whose list counts** is decided for each moment: the person's exception for the repository, else its file, else
@@ -173,8 +176,9 @@ Whether the [evidence](#evidence) is complete is looked at before. That is alway
 
 **Asked for** by a new template, `evidence.tmpl`, for every agent that changes files: test your work yourself,
 list what the task asks for, show each one, say openly what you did not check. It names the start commands of
-the workspace's programs, so that the agent can make a picture. A later turn has one line: bring it up to date.
-It is no setting, and a task that changes no files needs none.
+the workspace's programs, so that the agent can make a picture. A conversation has it once, and again when the
+requirements or the programs have changed. A later turn has one line: bring it up to date. It is no setting, and
+a task that changes no files needs none.
 
 **Handed in** as `$WALLFACER_TASK_DIR/evidence/evidence.json`, with the pictures beside it. That folder lies
 beside the copies, so nothing in it can be committed.
@@ -189,32 +193,50 @@ beside the copies, so nothing in it can be committed.
 
 `{"question": "…"}` in its place says that the agent waits for an answer. Then no hook runs. Claude, OpenCode,
 Pi and Topos can write to the folder; Codex gets it with `--add-dir`, as for messages. The sandbox of Cursor
-writes only in the copy: there the answer ends with the line `--- evidence` and the same JSON, and Wallfacer
-takes the pictures out of the copy before anything is committed.
+writes only in the copy: there the answer ends with the line `--- evidence` and the same JSON, the pictures are
+in `.wallfacer-evidence` of the copy, which its git ignores, and Wallfacer takes them out after each turn, before
+anything is committed. Every agent is told both ways, so no code knows the programs apart.
 
-**What a requirement is.** The lines of *What has to be true* in the form of the task (`Task.Criteria`, today
+**What a requirement is.** The lines of *Requirements* in the form of the task (`Task.Criteria`, before
 "What a test should check") and the acceptance list of its spec are given, with numbers, and none may be
 missing. The rest the agent lists from the prompt and the messages, at the end, when it knows what was asked. No
 other agent splits the task before: that costs a call for each task, and guesses. Whether the list leaves
 something out is a question for Review.
 
 **Complete** means that each given requirement has an entry and each entry what its kind needs. If not, the
-agent is asked once. What is still missing is shown as not checked.
+agent is asked once in a run, at its end. The answer to that is not the result of the task, unless the agent has
+changed files again. What is still missing is shown as not checked.
 
 **Kept short**: at most 12 requirements of 200 characters and 2 KB for each output. Only the last evidence is
-kept, in the data of the task, with the tree that it is about; an entry that was not renewed says "before the
-last change". The task has the numbers only (`Evidence{Shown, NotChecked}`). It stays on this computer, because
+kept, in the data of the task. An entry that a turn has left as it was although it has changed files says "before
+the last change". The task has the numbers only (`Evidence{Shown, NotChecked}`). It stays on this computer, because
 a picture can show anything.
 
 It is the word of the agent, and the screen does not call it more. Wallfacer vouches for its hook runs.
 
 ## Review
 
-One switch, off at first. An agent that did not write the change, with a new conversation, rights to read only,
-and the model of *Review* in the settings, gets the requirements, the evidence and the change. It looks at the
-change itself, says of each requirement whether it is met, names faults and what the list leaves out, and ends
-with PASS or FAIL. A FAIL goes to the implementing agent, as any failure at `landing`. Reading only
-is [no wall](agents-and-workflows.md), so the files are compared afterwards and what it changed is dropped.
+Off at first. It has a method, which is a choice of the workspace with an exception for each repository, and can be
+another one when a person presses *Review* on a task:
+
+| Method | What happens | Passed when | What can be set |
+|---|---|---|---|
+| **One reviewer** (the usual one) | An agent that did not write the change looks at it once | it says PASS | model |
+| **Consensus** | Several look at the same time. None knows of the others, and each has another provider as far as accounts are connected | more than half say PASS, or all, if that is set | number (3), majority or all, models |
+| **Debate** | Critics look for faults and the implementing agent answers, in rounds, until nothing is left open. Not on Windows | no fault is left open | critics, most rounds, token limit |
+
+A method is one function from the work to a verdict: PASS or FAIL, each requirement with whether it is met, the faults
+with file and line, and the vote of every reviewer. What starts a review, what follows from its verdict, how it is
+stored and how it is shown is the same for all of them, and knows no method by name.
+
+- **A reviewer** has a new conversation, rights to read only, the requirements, the evidence and the change. It says
+  of each requirement whether it is met, names faults and what the list leaves out, and ends with PASS or FAIL.
+  Reading only is [no wall](agents-and-workflows.md), so the files are compared afterwards and what it changed is
+  dropped.
+- **A FAIL** goes to the implementing agent, as any failure at `landing`, with the faults of all who said FAIL.
+- **A vote that was lost is shown**, never dropped: "Passed, 2 of 3" opens the faults of the third.
+- **A reviewer that gives no answer** does not count as a PASS. If too few are left to decide, the review could not be
+  done, and the task waits.
 
 It can also be pressed on a task that waits. The result counts at the landing while the tree is the same. It is
 not repeated after a rebase, and then says "before 3 other changes came in".
@@ -278,7 +300,7 @@ type HookRun struct { // in Task.Hooks: the last run of each hook in each folder
 | `GET …/hooks`, `GET …/hooks/proposals` | For each repository the list that counts, where it is from, whether it is confirmed; what its files suggest |
 | `PUT …/hooks/trust` | `{folder, hash, answer}`; 409 when the file is another one by now |
 | `POST …/tasks/{id}/hooks` | `{moment}` or `{review: true}`: run it now. In place of `…/test` and `…/review` |
-| `GET …/tasks/{id}/hooks/{run}/output` | The output; follows while it runs |
+| `GET …/tasks/{id}/hooks/{run}/output` | The output, once the run has ended; from step 3 on it follows while it runs |
 | `GET …/tasks/{id}/evidence`, `…/evidence/{file}` | The list, and a picture |
 
 Runs of `released` belong to no task. The workspace keeps the last 50, and Shipping shows them at the release.
@@ -367,10 +389,10 @@ request.
 
 | Step | What | Needs |
 |---|---|---|
-| 1. The base | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
+| 1. The base (done) | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
 | 2. `made` | In place of `Prepare`; `Again`; copies that were put away; proposals | 1 |
 | 3. `done` | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card | 1 |
-| 4. Evidence | Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
+| 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |
 | 6. Repositories | The file, confirmation, waiting in automation and in the line, the proposal of an organization | 1 |
 | 7. Afterwards | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |
@@ -388,17 +410,15 @@ Through a request or a command, with the stand-in for agents and real git.
 - A program that is not there never reaches the agent. *Cancel* ends a command and what it started.
 - A formatter at `done` is in the diff; a file changed at `landing` is not in the commit.
 - While Review looks at one task, another one lands.
-- The branch of a task changes `hooks.yaml`: the version of the target runs. After the landing nothing runs, and
+- The branch of a task changes `neutron.yaml`: the version of the target runs. After the landing nothing runs, and
   automation starts nothing, until the person has confirmed.
 - A second workspace on screen does not change which hooks run. A value of `Variables` is in no stored output.
 - Evidence arrives by the folder and by the answer. No picture is in the commit. What is missing is asked for
   once.
 - Data of the earlier format with each row of the table above opens as described.
 
-## Open questions
+## Decided by the owner
 
-1. **May *Submit* accept work that has something not checked?** Recommended: no, the task waits for the person.
-   Otherwise "not checked" is said to nobody. Some tasks then no longer land alone overnight.
-2. **Does the debate of several critics go?** Today's review (`internal/adversarial`) lets critics argue over
-   rounds and does not work on Windows. One agent answers the same question. Recommended: remove it in step 5
-   with its three settings. It is a feature, so it needs a yes; without one it stays in the menu of Review.
+1. **Automation never accepts work that has something not checked.** The task waits for the person.
+2. **There are several methods of review**, because each is right for some work: one reviewer, a consensus of several
+   that look at the same time, and a debate. The three settings of the debate go to its method.

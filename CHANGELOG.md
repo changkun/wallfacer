@@ -120,7 +120,7 @@ Before you update:
   first opens when you press its name. On a phone, **What comes next** above the list leads there.
 
 - **Finished specs whose code has changed since** are one row above the list. Press it to see
-  only them. **They are still right** confirms all of them at once; it was called **Dismiss
+  only them. **Mark as up to date** confirms all of them at once; it was called **Dismiss
   all**.
 
 - **An empty board shows its four columns**, and **New task** in the backlog. It no longer
@@ -206,7 +206,8 @@ Before you update:
 ### Agents and workflows
 
 - **A workflow is built on its drawing.** Until now it was called a fleet. **+** puts an agent in
-  where you press it, and a press on an agent shows what you can set. **Try it** starts a task
+  where you press it, and a press on an agent shows what you can set, such as whether it also gets
+  the answers of the agents before it. **Try** starts a task
   with the workflow and shows on the drawing how each agent does, with its time and cost. Below
   are the tasks that it has worked on. Most tasks from before the update are not among them.
 
@@ -220,7 +221,7 @@ Before you update:
 - **One agent can work on a task alone.** The field **Workflow** of tasks, routines and entries of
   the schedule offers the workflows and, below them, each agent.
 
-- **A workspace has a workflow for its new tasks.** Choose **Use as the default** in the menu of a
+- **A workspace has a workflow for its new tasks.** Choose **Use as default** in the menu of a
   workflow. A task in the backlog can be given another one with **Edit**.
 
 - **A task with several agents shows the drawing on its page**, and its timeline names the agent of
@@ -243,7 +244,7 @@ Before you update:
 - **An agent that only reads the files is started so that it does not change them.** Until now it
   could. This is no lock: on Claude it can still change a file with a command. Agents that you
   made in the console of v0.7.0 or v0.8.0 change files as before. If an older one is meant to
-  write, choose **Changes files** under **Files of the task**.
+  write, choose **Read and write** under **File access**.
 
 - Title, Oversight and Commit message are no longer steps of a workflow. In a fixed order they did
   nothing. Where agents share out the work, they no longer take part. Your files stay as they
@@ -483,14 +484,15 @@ Before you update:
 
 ### Reviews of other people's pull requests
 
-- **A pull request that no task made opens in Wallfacer.** On the Shipping page, open **On the
-  way** and choose it under **By others**. You see its description and its changes, comment on lines, and post one review in your
-  name: a comment, an approval, or a request for changes.
+- **A pull request that no task made opens in Wallfacer.** On the Shipping page, open
+  **Unreleased** (or **Commits**) and choose it under **By others**. You see its description and
+  its changes, comment on lines, and post one review in your name: a comment, an approval, or a
+  request for changes.
 
 - An agent that reads a pull request goes by the rules of the repository, whichever program they
   were written for. It read only `AGENTS.md` and `CLAUDE.md`.
 
-- **Have agents read it** has one agent look for faults and another one check them. What holds
+- **Review with agents** has one agent look for faults and another one check them. What holds
   up is put into your review, where you change or remove it. Nothing reaches GitHub before you
   post. The agents run none of its code.
 
@@ -518,8 +520,8 @@ Before you update:
 
 ### Issues
 
-- A new task can begin with an issue on GitHub or in Linear. **From an issue** below the text
-  lists the open ones of both, yours first, and finds any other by its number, its name such
+- A new task can begin with an issue on GitHub or in Linear. The issue button below the
+  text lists the open ones of both, yours first, and finds any other by its number, its name such
   as `ENG-123`, or its address. You read the text of the issue and change it before an agent
   gets it.
 
@@ -600,7 +602,7 @@ Before you update:
 - **The projects of a shared board are the same for all.** A project in which somebody has open
   work cannot be closed by anybody.
 
-- **A note can be shared**: choose **Share with the team** in its menu. Everybody on the board can
+- **A note can be shared**: choose **Share with team** in its menu. Everybody on the board can
   then read it and write in it, and their agents are told of it. Its recording and transcript
   stay with you. A note that you do not share is on your computer alone.
 
@@ -658,8 +660,8 @@ Before you update:
 - **A computer can join several organizations**, also at different servers, and you work for all of
   them at the same time. Until now, joining a second one ended the first.
 
-- **Each workspace belongs to one organization, or only to you.** **Belongs to**, under **Team** in
-  the settings of a workspace, says to which. What you have stays with the first one that you
+- **Each workspace belongs to one organization, or only to you.** **Owner**, under **Team** in the
+  settings of a workspace, says to which. What you have stays with the first one that you
   join. With two or more, Wallfacer asks when you open a new folder, and the menu of
   workspaces has a group for each.
 
@@ -745,8 +747,14 @@ Before you update:
 - **A press anywhere on a row opens it.** A routine opens like this too, and **Run now** and
   **Delete** are in its menu.
 
-- **Buttons, settings and error messages use the usual words**: Merge, Revert, Blocked by, Assignee,
-  Default model. An error says what happened and what to do.
+- **Buttons, settings and error messages use the usual words**: Merge, Revert, Accept, Sync, Retry,
+  Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
+  and what to do.
+
+- **A setting is a name and its value**, without a line that explains it. The switches of the
+  automation are named after what they do: **Implement** is **Start tasks from the backlog**,
+  **Submit** is **Merge finished work**, and **Catch up** is **Sync waiting tasks with the base
+  branch**.
 
 - What a chat has cost stands in its heading, and no longer below each answer.
 
@@ -773,7 +781,7 @@ Before you update:
 - **The board is a list or has columns**, as you like. **Display** in the bar groups the tasks by
   status, project, person, tag or model, orders them, and chooses what a card shows.
 
-- **The backlog has an order without dragging.** **Move to the top** in the menu of a task puts
+- **The backlog has an order without dragging.** **Move to top** in the menu of a task puts
   it before all others, also those that the filter hides. With the focus on a card, **Alt** and
   the up or down arrow move it by one place. Neither is there while the backlog is sorted by
   impact.
@@ -949,16 +957,15 @@ Before you update:
 
 - **The computer stays awake while Wallfacer runs**, so that agents work on while you are
   away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
-  off under **Keep it awake** in **Settings › Execution**, or with
+  off under **Prevent sleep** in **Settings › Execution**, or with
   `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
 
 - **Wallfacer says when there is a newer version.** **Settings › About** names it, with a link
   to what is new and, on macOS and Linux, the command that installs it. The menu at the bottom
   of the navigation has a dot. For this, Wallfacer asks GitHub when it starts and then once a
   day which version is the newest. It sends nothing about you, your computer or your version.
-  Switch it off under **Look for new
-  versions** on the same page, or with `WALLFACER_LOOK_FOR_UPDATES=false` in
-  `~/.wallfacer/.env`.
+  Switch it off under **Check for updates daily** on the same page, or with
+  `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
 
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
   `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
@@ -1057,8 +1064,8 @@ Before you update:
 - A repair that begins by itself keeps to `WALLFACER_MAX_AGENTS` and waits while agents cannot be
   started. The history of its task says that automation has started it.
 
-- With **Implement** on, a repair that you had asked for could be reported as not started, although
-  an agent worked on it.
+- With **Start tasks from the backlog** on, a repair that you had asked for could be reported as
+  not started, although an agent worked on it.
 
 - Chats about a task go to the archive whenever it is cancelled, also by its spec, by an undo or
   by its routine, and come back when it begins again.
@@ -1080,8 +1087,8 @@ Before you update:
 - A computer on a slow line stays connected to the server of its team while it gets many comments.
   It lost the connection in the middle, connected again, and got all of them from the beginning.
 
-- When a task has used up what its model can read at once, Wallfacer switches **Implement** off for
-  the workspace. A restart no longer switches it on again.
+- When a task has used up what its model can read at once, Wallfacer switches **Start tasks
+  from the backlog** off for the workspace. A restart no longer switches it on again.
 
 - A page that is open follows when somebody edits, adds or removes the file of an agent or a
   workflow, as it did when that was changed in Wallfacer.
@@ -1104,7 +1111,7 @@ Before you update:
 
 - **Long tasks and long chats stay quick.** The page asks only for what is new, where it loaded
   everything again after each turn and each message. The steps of an answer in a chat are drawn
-  when you open them. In a task, **Show 200 earlier steps** adds so many at a time and stays
+  when you open them. In a task, a button shows 200 earlier ones at a time, and the page stays
   where you read; it added all at once.
 
 - API: with `format=events`, `…/tasks/{id}/logs` has a line of the kind `turn` before each turn.

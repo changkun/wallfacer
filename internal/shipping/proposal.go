@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -39,14 +40,19 @@ type Proposal struct {
 	Folder   string              `json:"folder"`
 	Name     string              `json:"name"`
 	Shipping shipchoice.Shipping `json:"shipping"`
-	Reasons  []Reason            `json:"reasons"`
+	// Check is a command to run before work lands, in addition to the hooks that are there.
+	Check   string   `json:"check,omitempty"`
+	Reasons []Reason `json:"reasons"`
 }
 
-// ProposeOfOrganization compares what is chosen for a workspace with how its organization
-// ships.
-func ProposeOfOrganization(chosen, way shipchoice.Shipping) (Proposal, bool) {
+// ProposeOfOrganization compares what is chosen for a workspace, and what runs in it before
+// work lands, with how its organization ships.
+func ProposeOfOrganization(chosen shipchoice.Shipping, landing []hooks.Hook, way shipchoice.Suggested) (Proposal, bool) {
 	p := Proposal{Shipping: way.Over(chosen), Reasons: []Reason{BecauseOrganization}}
-	return p, p.Shipping != chosen
+	if !slices.ContainsFunc(landing, func(h hooks.Hook) bool { return h.Run == way.Check }) {
+		p.Check = way.Check
+	}
+	return p, p.Shipping != chosen || p.Check != ""
 }
 
 // Propose compares what is chosen for the repository with what is found in it.

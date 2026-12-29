@@ -221,7 +221,7 @@ describe('the text', () => {
     files[`${WS}/specs/gone.md`] = new Refusal(404, 'This file or folder no longer exists. Reload the list.', 'file_not_found');
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/gone.md');
     expect(alerts()[0]).toContain('The spec could not be opened. File not found.');
-    expect(alerts()[0]).not.toContain('list of files');
+    expect(alerts()[0]).not.toContain('Reload the list');
   });
 
   it('a file that is no text says so', async () => {

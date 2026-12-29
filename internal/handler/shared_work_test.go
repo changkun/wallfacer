@@ -35,7 +35,7 @@ type team struct {
 	connected chan struct{}
 	leave     func()
 	// ships answers how the organization ships.
-	ships func(context.Context) (shipchoice.Shipping, bool, error)
+	ships func(context.Context) (shipchoice.Suggested, bool, error)
 }
 
 // chessClub is another organization, of which nothing is known here.
@@ -58,7 +58,7 @@ func (a *api) joins(t *testing.T) *team {
 			return nil
 		},
 		Connected: others.connected,
-		Shipping:  func(ctx context.Context) (shipchoice.Shipping, bool, error) { return others.ships(ctx) },
+		Shipping:  func(ctx context.Context) (shipchoice.Suggested, bool, error) { return others.ships(ctx) },
 		// These tests are not about comments.
 		SharesComments: func() bool { return false },
 	}
@@ -377,32 +377,38 @@ func TestShippingProposals_OfTheOrganization(t *testing.T) {
 			t.Helper()
 			wantReply(t, a.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, want)
 		}
-		chooses := func(s string) {
+		chooses := func(what, s string) {
 			t.Helper()
-			wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"shipping":`+s+`}`), http.StatusOK, `"shipping":`+s)
+			wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"`+what+`":`+s+`}`), http.StatusOK, `"`+what+`":`+s)
 		}
 		const none = `{"proposals":[]}`
-		way := shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
-		others.ships = func(context.Context) (shipchoice.Shipping, bool, error) { return way, true, nil }
+		way := shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}}
+		others.ships = func(context.Context) (shipchoice.Suggested, bool, error) { return way, true, nil }
 		proposals(`{"proposals":[],"undecided":true}`) // the organization does not see this workspace
 		a.show(t, "true")
 
-		const own = `{"land":"push","check":"make check","release":"none","command":""}`
-		chooses(own)
-		// The organization names no check, so the one of the workspace stays.
-		const taken = `{"land":"pull","check":"make check","release":"tag","command":"make release V={version}"}`
+		const own = `{"land":"push","release":"none","command":""}`
+		chooses("shipping", own)
+		const taken = `{"land":"pull","release":"tag","command":"make release V={version}"}`
 		proposals(`{"proposals":[{"folder":"","name":"","shipping":` + taken + `,"reasons":["organization"]}]}`)
 		wantReply(t, a.do(http.MethodGet, "", ""), http.StatusOK, `"shipping":`+own)
-		chooses(taken)
+		chooses("shipping", taken)
 		proposals(none)
 
-		way.Land = shipchoice.LandPush
-		proposals(`"land":"push","check":"make check"`)
-		others.ships = func(context.Context) (shipchoice.Shipping, bool, error) { return shipchoice.Shipping{}, false, nil }
+		// A command that has to pass before work lands is one more hook, until it is there.
+		way.Check = "make check"
+		chooses("hooks", `{"landing":[{"run":"make lint"}]}`)
+		proposals(`{"proposals":[{"folder":"","name":"","shipping":` + taken + `,"check":"make check","reasons":["organization"]}]}`)
+		chooses("hooks", `{"landing":[{"run":"make lint"},{"run":"make check"}]}`)
 		proposals(none)
-		others.ships = func(ctx context.Context) (shipchoice.Shipping, bool, error) {
+
+		way.Land, way.Check = shipchoice.LandPush, ""
+		proposals(`"shipping":{"land":"push","release":"tag","command":"make release V={version}"},"reasons"`)
+		others.ships = func(context.Context) (shipchoice.Suggested, bool, error) { return shipchoice.Suggested{}, false, nil }
+		proposals(none)
+		others.ships = func(ctx context.Context) (shipchoice.Suggested, bool, error) {
 			<-ctx.Done()
-			return shipchoice.Shipping{}, false, ctx.Err()
+			return shipchoice.Suggested{}, false, ctx.Err()
 		}
 		asked := time.Now()
 		proposals(none)

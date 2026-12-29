@@ -51,7 +51,7 @@ function waitsFor(dependencies: Dependency[]): Note | null {
   return { text: `Blocked by ${plural(open.length, 'task')}`, tone: 'warn', title: open.join(', ') };
 }
 
-/** How long the server still starts a task after its date while “Implement” is off (`dateLasts`). */
+/** How long the server still starts a task after its date while the board starts nothing by itself (`dateLasts`). */
 const DATE_LASTS = 12 * 3600_000;
 
 function starts(at: string | undefined, now: number, implement: boolean, idleBy: string): Note | null {
@@ -83,6 +83,12 @@ function reviewed(task: Task): Note | null {
     case 'unfinished': return { text: 'Review incomplete', tone: 'warn', title: task.review_reason };
     default: return null;
   }
+}
+
+/** The requirements for which its agent shows nothing. */
+function unchecked({ evidence }: Task): Note | null {
+  const n = evidence?.not_checked ?? 0;
+  return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
 }
 
 /** Whether the task waits because its agent was ended in the middle of the work. */
@@ -131,7 +137,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: `Need your review before the merge: ${look.map((f) => f.path).join(', ')}` });
-      notes.push(awaits(task), paused(task, turnsAlone));
+      notes.push(unchecked(task), awaits(task), paused(task, turnsAlone));
       break;
     case 'done':
       if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Reverted', tone: 'pub' } : { text: 'Reverting', tone: 'run' });

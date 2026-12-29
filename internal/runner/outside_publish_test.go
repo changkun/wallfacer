@@ -98,9 +98,9 @@ func TestPublish_TheRemoteMoves(t *testing.T) {
 			repo := runner.NewRepo(t)
 			origin := publish(t, repo)
 			other := filepath.ToSlash(clone(t, origin))
-			// The check runs in between.
-			check := testrepo.Command(t, repo, `cd '`+other+`' && [ $(git rev-list --count HEAD) -gt `+times+` ] || { git commit -q --allow-empty -m theirs && git push -q; }`)
-			b := ships(t, shipchoice.Shipping{Land: shipchoice.LandPush, Check: check}, nil, repo)
+			// The check runs in between, and again because there are other files each time.
+			check := testrepo.Command(t, repo, `cd '`+other+`' && [ $(git rev-list --count HEAD) -gt `+times+` ] || { git rev-list --count HEAD > theirs.txt && git add theirs.txt && git commit -q -m theirs && git push -q; }`)
+			b := ships(t, push, nil, repo).checked(check)
 			got := b.land(b.addWork("work.txt", "edit"))
 			if name == "once" {
 				wantDone(t, got)

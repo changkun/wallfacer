@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The way from finished work to its release, as the steps that it takes: check, merge,
-// release. A press on a step shows what can be chosen for it. What is typed is saved when the
-// person leaves the field.
+// The way from finished work to its release, as the steps that it takes: merge and release,
+// and before them the check that a suggestion can have. A press on a step shows what can be
+// chosen for it. What is typed is saved when the person leaves the field.
 import { computed, ref, watch } from 'vue';
 import type { Shipping } from '../api/types.gen';
 import AppIcon from '../ui/AppIcon.vue';
@@ -10,6 +10,8 @@ import { MERGE, RELEASE, type Choice } from './choices';
 
 const props = defineProps<{
   shipping: Shipping;
+  /** The command that a suggestion runs before a merge. Undefined where the hooks of a workspace say it. */
+  check?: string;
   /** What it is about, for those who do not see the page. */
   of: string;
   /** It is only shown. */
@@ -17,25 +19,24 @@ const props = defineProps<{
   /** It is a proposal for others, whose own commands stay where it names none. */
   proposed?: boolean;
 }>();
-const emit = defineEmits<{ change: [Shipping] }>();
+const emit = defineEmits<{ change: [Shipping]; check: [string] }>();
 
 type Step = 'check' | 'merge' | 'release';
 const open = ref<Step | null>(null);
 
 interface Shown { id: Step; name: string; icon: IconName; hue: string; value: string; code?: boolean; /** Nothing happens here. */ off?: boolean }
+const unchecked = computed(() => (props.proposed ? 'Set by each workspace' : 'No check'));
 const steps = computed<Shown[]>(() => {
-  const { land, check, release, command } = props.shipping;
+  const { shipping: { land, release, command }, check } = props;
   return [
-    { id: 'check', name: 'Check', icon: 'test', hue: 'var(--hue-2)', value: check || (props.proposed ? 'Set by each workspace' : 'No check'), code: !!check, off: !check },
+    ...(check === undefined ? [] : [{ id: 'check', name: 'Check', icon: 'test', hue: 'var(--hue-2)', value: check || unchecked.value, code: !!check, off: !check } as const]),
     { id: 'merge', name: 'Merge', icon: MERGE[land].icon, hue: 'var(--hue-1)', value: MERGE[land].name },
     { id: 'release', name: 'Release', icon: RELEASE[release].icon, hue: 'var(--hue-5)', value: release === 'tag' && command ? command : RELEASE[release].name, code: release === 'tag' && !!command, off: release === 'none' },
   ];
 });
 
-const check = ref('');
 const command = ref('');
-// By what they say: the server tells the choices again whenever anything of the workspace has changed.
-watch(() => props.shipping.check, (now) => { check.value = now; }, { immediate: true });
+// By what it says: the server tells the choices again whenever anything of the workspace has changed.
 watch(() => props.shipping.command, (now) => { command.value = now; }, { immediate: true });
 function change(part: Partial<Shipping>) {
   const next = { ...props.shipping, ...part };
@@ -52,7 +53,7 @@ const cards = computed(() => {
 
 <template>
   <div class="flow" role="group" :aria-label="`From a finished task to a release, in ${of}`">
-    <div class="flow__steps">
+    <div class="flow__steps" :class="{ 'flow__steps--checked': check !== undefined }">
       <template v-for="(step, i) in steps" :key="step.id">
         <AppIcon v-if="i" class="flow__arrow" name="forward" :size="16" />
         <component
@@ -66,7 +67,7 @@ const cards = computed(() => {
         <div v-if="open === step.id && !fixed" class="flow__open" :style="{ '--of-step': step.hue }">
           <label v-if="step.id === 'check'" class="flow__field">
             <span>Command that must pass before a merge</span>
-            <input v-model="check" class="field flow__command" type="text" :placeholder="proposed ? 'Set by each workspace' : 'No check'" autocomplete="off" spellcheck="false" @change="change({ check: check.trim() })">
+            <input :value="check" class="field flow__command" type="text" :placeholder="unchecked" autocomplete="off" spellcheck="false" @change="emit('check', ($event.target as HTMLInputElement).value.trim())">
           </label>
           <div v-else class="flow__cards">
             <button v-for="card in cards" :key="card.value" type="button" class="flow__card" :aria-pressed="card.on" @click="card.choose()">
@@ -93,9 +94,12 @@ const cards = computed(() => {
 /* The steps are one line, and what is open of one is below all of them. */
 .flow__steps {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
+}
+.flow__steps--checked {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
 }
 .flow__arrow {
   color: var(--ink-4);

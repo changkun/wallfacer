@@ -51,6 +51,7 @@ import type {
   DrawingList,
   EditableEvent,
   EnvConfig,
+  Evidence,
   FileEntry,
   FileSaved,
   FilesFound,
@@ -65,6 +66,7 @@ import type {
   Graph,
   HarnessID,
   HealthResponse,
+  Hooks,
   Invitation,
   IssueList,
   IssueText,
@@ -148,6 +150,7 @@ import type {
   StatsResponse,
   StatusAnswer,
   Storage,
+  SuggestedShipping,
   SummariesStarted,
   SystemPrompt,
   Task,
@@ -256,9 +259,12 @@ export interface Routes {
       max_parallel?: unknown;
       max_test_parallel?: unknown;
       max_turns_alone?: unknown;
-      /** ShippingOf replaces the choices of all repositories that differ. */
+      /** ShippingOf replaces the choices of all repositories that differ, and so does HooksOf. */
       shipping?: Shipping | null;
       shipping_of?: Record<string, Shipping>;
+      /** of all moments */
+      hooks?: Hooks;
+      hooks_of?: Record<string, Hooks>;
       recorded?: boolean | null;
       /** all of them */
       look_at?: Paths;
@@ -1459,6 +1465,10 @@ export interface Routes {
   'DELETE /tasks/{id}/messages/{message}': {
     answer: StatusAnswer;
   };
+  /** The requirements of a task and what its agents have shown for each: the name of a picture, or a command with what it has printed. One that was not checked has by=none. old is set when files have changed since. */
+  'GET /tasks/{id}/evidence': {
+    answer: Evidence;
+  };
   /** The comments on what a task has changed, with where their lines are now. */
   'GET /tasks/{id}/comments': {
     answer: CommentList;
@@ -2243,7 +2253,7 @@ export interface Routes {
   'PUT /api/o/{org}/shipping': {
     body: {
       /** null while no owner has said it */
-      shipping?: Shipping | null;
+      shipping?: SuggestedShipping | null;
     };
     answer: null;
   };
@@ -2276,8 +2286,10 @@ export type OtherRoute = never
   | 'GET /previews/{of}/output'
   | 'GET /git/stream'
   | 'GET /tasks/stream'
+  | 'GET /tasks/{id}/evidence/{file}'
   | 'GET /tasks/{id}/logs'
   | 'GET /tasks/{id}/outputs/{filename}'
+  | 'GET /tasks/{id}/hooks/{run}/output'
   | 'GET /explorer/stream'
   | 'GET /explorer/file/stream'
   | 'GET /login'

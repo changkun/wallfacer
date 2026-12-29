@@ -122,7 +122,7 @@ func TestTheStorageGoesAway(t *testing.T) {
 		"RemoveMember":       func(ctx context.Context, s *scene) error { return s.RemoveMember(ctx, s.ada.ID, s.org, s.bob.ID) },
 		"Shipping":           func(ctx context.Context, s *scene) error { _, _, err := s.Shipping(ctx, s.bob.ID, s.org); return err },
 		"SetShipping": func(ctx context.Context, s *scene) error {
-			return s.SetShipping(ctx, s.ada.ID, s.org, &shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone})
+			return s.SetShipping(ctx, s.ada.ID, s.org, &shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone}})
 		},
 		"Rules": func(ctx context.Context, s *scene) error { _, err := s.Rules(ctx, s.bob.ID, s.org); return err },
 		"SetRules": func(ctx context.Context, s *scene) error {
