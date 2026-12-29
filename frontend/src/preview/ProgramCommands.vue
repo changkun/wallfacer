@@ -17,13 +17,11 @@ const placed = (p: AppProgram) => workspace.folders.length > 1 || props.programs
 <template>
   <ul class="programs">
     <li v-for="(p, i) in programs" :key="p.name">
-      <p v-if="placed(p) || files || p.variables" class="programs__where">
-        <strong v-if="programs.length > 1">{{ p.name }}</strong>
-        <span v-if="placed(p)">in {{ placeOf(p) }}</span>
-        <span v-if="files">from {{ files[i] }}</span>
-        <span v-if="p.variables">with {{ p.variables }}</span>
-      </p>
-      <p><code>{{ p.start }}</code></p>
+      <strong v-if="programs.length > 1">{{ p.name }}</strong>
+      <code>{{ p.start }}</code>
+      <span v-if="placed(p)">in {{ placeOf(p) }}</span>
+      <span v-if="files">from {{ files[i] }}</span>
+      <span v-if="p.variables">with {{ p.variables }}</span>
     </li>
   </ul>
 </template>
@@ -32,28 +30,27 @@ const placed = (p: AppProgram) => workspace.folders.length > 1 || props.programs
 .programs {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   font-size: var(--fs-base);
+  line-height: 1.6;
   list-style: none;
 }
-.programs p {
-  margin: 0;
-  line-height: 1.6;
-}
-.programs__where {
+.programs li {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 0 6px;
-  color: var(--ink-3);
 }
-.programs__where > strong {
-  color: var(--ink);
+.programs strong {
   font-weight: var(--fw-medium);
 }
 .programs code {
   overflow-wrap: anywhere;
   font: var(--fs-sm) / 1.6 var(--font-mono);
+}
+.programs span {
+  color: var(--ink-3);
 }
 </style>

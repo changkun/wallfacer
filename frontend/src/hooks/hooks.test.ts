@@ -138,11 +138,11 @@ it('has the hooks of a new working copy, with the files that make them run again
 it('suggests what the files call for, taken with one press', async () => {
   const install: FoundHook = { moment: 'made', folder: '/srv/api', hook: { run: 'npm ci', within: 'web', again: ['web/package-lock.json'] }, file: 'web/package-lock.json' };
   const { saved } = await settings(['/srv/api'], { made: [{ run: 'make deps' }] }, {}, { found: [install] });
-  expect(control('Add npm ci web').title).toBe('Suggested by web/package-lock.json');
-  await press('Add npm ci web');
+  expect(control('Add npm ci in web').title).toBe('Suggested by web/package-lock.json');
+  await press('Add npm ci in web');
   expect(saved()).toEqual([{ hooks: { made: [{ run: 'make deps' }, install.hook] } }]);
-  expect(hooks('After checkout')).toEqual(['make deps', 'npm ci web']);
-  expect(() => control('Add npm ci web')).toThrow();
+  expect(hooks('After checkout')).toEqual(['make deps', 'npm ci in web']);
+  expect(() => control('Add npm ci in web')).toThrow();
   expect(row().textContent).not.toContain('npm ci');
 });
 
