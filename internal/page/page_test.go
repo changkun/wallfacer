@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -136,6 +137,36 @@ func TestNoFolder(t *testing.T) {
 	}
 	if err := f.Delete("plan.html"); err == nil || !strings.Contains(err.Error(), what) {
 		t.Errorf("delete a page: %v, want that %s", err, what)
+	}
+}
+
+// TestLockedFolder holds that a folder which cannot be read hides only its own pages, and that a
+// page which cannot be deleted is an error and stays.
+func TestLockedFolder(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("nothing is locked for this user")
+	}
+	f := page.Of(t.TempDir())
+	write(t, f, "plan.html", "month/index.html", "secret/index.html")
+	lock := func(name string, mode os.FileMode) {
+		at := filepath.Join(f.Dir(), name)
+		if err := os.Chmod(at, mode); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(at, 0o755) }) // the temporary folder would stay otherwise
+	}
+	lock("secret", 0)
+	lock("month", 0o555)
+	want := []string{"month/index.html", "plan.html"}
+	if got := listed(t, f); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if err := f.Delete("month/index.html"); err == nil {
+		t.Error("no error when the page cannot be deleted")
+	}
+	if got := listed(t, f); !slices.Equal(got, want) {
+		t.Errorf("after that got %v, want %v", got, want)
 	}
 }
 

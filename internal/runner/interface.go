@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -33,6 +34,9 @@ type Interface interface {
 	HooksBackground(taskID uuid.UUID, again string)
 	ReviewBackground(taskID uuid.UUID, method hooks.Method)
 	HookReader(run string) *livelog.Reader
+	HookFiles(ctx context.Context, key, folder string) ([]*hookfile.File, error)
+	HooksHold(ctx context.Context, task *store.Task) (bool, error)
+	NewWorkHeld(ctx context.Context, key string) (*hookfile.File, error)
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
 
 	// Previews are the apps that run in the working copies and in the folders. Those of

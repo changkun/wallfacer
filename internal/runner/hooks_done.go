@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
@@ -33,16 +34,20 @@ func (d due) mayChange() bool { return d.Kind() == hooks.Instruction && d.Change
 // hooksOf returns what runs at a moment on the work of a task, for the folders that it has
 // changed. Agents that change files come first and those that read come last, so that commands
 // and readers see the files as they stay. A review is the last of them. It also runs when a rule
-// asks for one, and not when the person has made an exception for the task.
-func (r *Runner) hooksOf(ctx context.Context, task *store.Task, at hooks.Moment) []due {
-	set := r.choicesOf(r.homeOf(task.ID))
+// asks for one, and not when the person has made an exception for the task. The error is a
+// [*hookfile.Held] while the person has to answer to the file of one of the repositories.
+func (r *Runner) hooksOf(ctx context.Context, task *store.Task, at hooks.Moment) ([]due, error) {
+	h := r.homeOf(task.ID)
 	var change, run, read, review []due
 	asked := map[string]bool{string(hooks.Review): task.HasException(rules.RuleReview)} // several folders can have the same instruction
 	changed := false
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		of := set.HooksAt(folder, at)
-		if len(of) == 0 && at != hooks.Landing || !r.hasWork(ctx, task, folder) {
+		of, err := r.hooksFor(ctx, h, task, folder, at)
+		if err == nil && len(of) == 0 && at != hooks.Landing || !r.hasWork(ctx, task, folder) {
 			continue
+		}
+		if err != nil {
+			return nil, err
 		}
 		changed = true
 		for _, hook := range of {
@@ -61,19 +66,10 @@ func (r *Runner) hooksOf(ctx context.Context, task *store.Task, at hooks.Moment)
 		}
 	}
 	if at == hooks.Landing && changed && len(review) == 0 && task.WantsReview(r.rulesOf(task)) {
-		review = append(review, due{Hook: reviewIn(set.Hooks[at])})
+		hook, _ := hooks.ReviewIn(r.choicesOf(h).Hooks[at])
+		review = append(review, due{Hook: hook})
 	}
-	return slices.Concat(change, run, read, review)
-}
-
-// reviewIn returns the review among the hooks of a workspace, or the usual one when it has none.
-func reviewIn(all []hooks.Hook) hooks.Hook {
-	for _, hook := range all {
-		if hook.Kind() == hooks.Review {
-			return hook
-		}
-	}
-	return hooks.Hook{Review: hooks.OneReviewer}
+	return slices.Concat(change, run, read, review), nil
 }
 
 // hasWork reports whether a task has changed something in a folder. Where git cannot tell, it
@@ -124,24 +120,28 @@ func (x *taskRun) haveReviewed(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	d := due{Hook: x.r.reviewBy(task, x.review)}
-	ctx, cancel := context.WithTimeout(ctx, d.Limit(hooks.Landing))
+	hook, err := x.r.reviewBy(ctx, task, x.review)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, hook.Limit(hooks.Landing))
 	defer cancel()
-	end, err := x.r.review(ctx, x.taskRecord, task, d.Hook, x.turns+1, x.meter)
+	end, err := x.r.review(ctx, x.taskRecord, task, hook, x.turns+1, x.meter)
 	switch {
 	case x.staysAsItIs():
 		return errStopped
 	case err != nil:
 		return fmt.Errorf("review the work: %w", err)
 	case end.Outcome == hooks.Failed:
-		return &verdict{failures: []string{x.sayFailure(d, end)}}
+		return &verdict{failures: []string{x.sayFailure(due{Hook: hook}, end)}}
 	case end.Outcome != hooks.Passed:
 		return &verdict{open: true}
 	}
 	return nil
 }
 
-// lookOver runs the hooks. The error is a [*verdict] unless all have passed.
+// lookOver runs the hooks. The error is a [*verdict] unless all have passed, or a
+// [*hookfile.Held].
 func (x *taskRun) lookOver(ctx context.Context) error {
 	if x.r.isStopped(x.id) {
 		return nil
@@ -150,7 +150,10 @@ func (x *taskRun) lookOver(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	all := x.r.hooksOf(ctx, task, hooks.Done)
+	all, err := x.r.hooksOf(ctx, task, hooks.Done)
+	if err != nil {
+		return err
+	}
 	x.forgetOthers(task, all)
 	if len(all) > 0 {
 		v, err := x.getReady(ctx)
@@ -190,7 +193,10 @@ func (x *taskRun) getReady(ctx context.Context) (*verdict, error) {
 		return nil, errStopped
 	}
 	failed, ok := errors.AsType[*notReady](err)
+	_, held := errors.AsType[*hookfile.Held](err)
 	switch {
+	case held:
+		return nil, err
 	case err == nil:
 		return &verdict{}, nil
 	case ok && failed.Outcome == hooks.Failed:
@@ -367,6 +373,13 @@ func (x *taskRun) sayFailure(d due, end hookEnd) string {
 		in = " in " + x.worktrees[d.folder]
 	}
 	return fmt.Sprintf("`%s` fails%s (%v). %s", d.Line(), in, end.err, folder.howToRepeat(d.Hook, end.output()))
+}
+
+// holdFor has the task wait at a moment until its person has answered to the hooks of a
+// repository.
+func (x *taskRun) holdFor(held *hookfile.Held, at hooks.Moment) {
+	x.note(held.Error())
+	x.goOnWith(x.store.HoldForHooks(x.ctx, x.id, store.HeldHooks{Moment: at, Folder: held.File.Folder}))
 }
 
 // hooksFailed has the agent go on with what the hooks have against its work, or hands the work to

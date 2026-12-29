@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
@@ -326,7 +327,8 @@ func (x *taskRun) settle(answer string, err error) {
 // end ends the run, and stores what the task does next.
 func (x *taskRun) end(answer string, err error) {
 	notPassed, sentBack := errors.AsType[*flow.NotPassedError](err)
-	held, isHeld := errors.AsType[*verdict](err)
+	judged, isJudged := errors.AsType[*verdict](err)
+	held, isHeld := errors.AsType[*hookfile.Held](err)
 	switch {
 	case x.history != nil:
 		x.r.failTask(x.taskRecord, commitHistoryFailure(x.history))
@@ -334,8 +336,10 @@ func (x *taskRun) end(answer string, err error) {
 		x.breakOff()
 	case sentBack:
 		x.notPassed(flow.Answer{Agent: notPassed.Agent, Text: answer})
+	case isJudged:
+		x.hooksFailed(judged)
 	case isHeld:
-		x.hooksFailed(held)
+		x.holdFor(held, hooks.Done)
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns, stop: x.stop})
 	default:

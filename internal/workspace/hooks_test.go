@@ -5,13 +5,13 @@ package workspace
 
 import (
 	"errors"
-	"slices"
+	"reflect"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/hooks"
 )
 
-func TestHooksAt_AFolderFollowsTheWorkspaceUnlessItHasAListOfItsOwn(t *testing.T) {
+func TestHooks_OfTheWorkspaceAndOfAFolderWithAListOfItsOwn(t *testing.T) {
 	m, _, _ := newCountingManager(t)
 	api, web := t.TempDir(), t.TempDir()
 	ws, err := m.Create("two", []string{api, web}, nil)
@@ -26,15 +26,15 @@ func TestHooksAt_AFolderFollowsTheWorkspaceUnlessItHasAListOfItsOwn(t *testing.T
 		})
 		return err
 	}
-	same := func(a, b hooks.Hook) bool { return a.Of() == b.Of() }
-	want := func(when string, wantAPI, wantWeb []hooks.Hook) {
+	// own is nil for a folder that follows the workspace.
+	want := func(when string, all, own []hooks.Hook) {
 		t.Helper()
 		now := stored(t, m, ws.ID)
-		if got := now.HooksAt(api, hooks.Landing); !slices.EqualFunc(got, wantAPI, same) {
-			t.Errorf("%s: api: got %+v, want %+v", when, got, wantAPI)
+		if got := now.Hooks[hooks.Landing]; !reflect.DeepEqual(got, all) {
+			t.Errorf("%s: got %+v, want %+v", when, got, all)
 		}
-		if got := now.HooksAt(web, hooks.Landing); !slices.EqualFunc(got, wantWeb, same) {
-			t.Errorf("%s: web: got %+v, want %+v", when, got, wantWeb)
+		if got := now.HooksOf[web][hooks.Landing]; !reflect.DeepEqual(got, own) || len(now.HooksOf) > 1 {
+			t.Errorf("%s: web: got %+v, want %+v", when, got, own)
 		}
 	}
 	want("before a choice", nil, nil)
@@ -43,17 +43,17 @@ func TestHooksAt_AFolderFollowsTheWorkspaceUnlessItHasAListOfItsOwn(t *testing.T
 	for _, c := range []struct {
 		when string
 		of   map[string]hooks.Hooks
-		web  []hooks.Hook
+		own  []hooks.Hook
 	}{
-		{"for all", nil, all},
+		{"for all", nil, nil},
 		{"with a list of its own", map[string]hooks.Hooks{web: {hooks.Landing: {lint}}}, []hooks.Hook{lint}},
-		{"with an empty list", map[string]hooks.Hooks{web: {hooks.Landing: {}}}, nil},
-		{"with nothing chosen", map[string]hooks.Hooks{web: {}}, all},
+		{"with an empty list", map[string]hooks.Hooks{web: {hooks.Landing: {}}}, []hooks.Hook{}},
+		{"with nothing chosen", map[string]hooks.Hooks{web: {}}, nil},
 	} {
 		if err := set(all, c.of); err != nil {
 			t.Fatal(err)
 		}
-		want(c.when, all, c.web)
+		want(c.when, all, c.own)
 	}
 
 	if err := set(all, map[string]hooks.Hooks{web: {hooks.Landing: {}}}); err != nil {
@@ -64,7 +64,7 @@ func TestHooksAt_AFolderFollowsTheWorkspaceUnlessItHasAListOfItsOwn(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	want("after web left and came back", all, all)
+	want("after web left and came back", all, nil)
 
 	for folder, wrong := range map[string]struct {
 		own  hooks.Hook
@@ -78,5 +78,5 @@ func TestHooksAt_AFolderFollowsTheWorkspaceUnlessItHasAListOfItsOwn(t *testing.T
 	if err := set([]hooks.Hook{{Run: " "}}, nil); !errors.Is(err, hooks.ErrRun) {
 		t.Errorf("a hook without a command: %v", err)
 	}
-	want("after what was refused", all, all)
+	want("after what was refused", all, nil)
 }

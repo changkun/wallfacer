@@ -1627,6 +1627,17 @@ export interface HealthResponse {
 }
 
 /**
+ * HeldHooks are hooks that a repository brings and that the person has not allowed yet, so that
+ * a task can go no further.
+ */
+export interface HeldHooks {
+  /** at which the task stands */
+  moment: HookMoment;
+  /** whose repository has them */
+  folder: string;
+}
+
+/**
  * Hook is what happens at a moment: a command runs, an agent follows an instruction, or other
  * agents review the work.
  */
@@ -1687,6 +1698,30 @@ export interface HookAnswer {
   outcome?: HookOutcome;
 }
 
+/**
+ * hookFile is the file with hooks of a repository, in the version that the person is asked
+ * about, or in the one that counts for new work.
+ */
+export interface HookFile {
+  folder: string;
+  /** of the version, for the answer */
+  hash: string;
+  state: HookFileState;
+  /** why it cannot be used, in a sentence */
+  fault?: string;
+  hooks: Hooks;
+  /** Before are the hooks of the version that was allowed last. It is missing when none was. */
+  before?: Hooks;
+}
+
+/** State is what the person has answered to a version of a file. */
+export type HookFileState = 'allowed' | 'asks' | 'never';
+
+/** hookFiles has the files with hooks of the repositories of a workspace. */
+export interface HookFiles {
+  files: HookFile[];
+}
+
 /** Kind is what a hook is, and so who does it. */
 export type HookKind = 'command' | 'instruction' | 'review';
 
@@ -1719,6 +1754,8 @@ export interface HookRun {
    * has reviewed the two together.
    */
   since?: number;
+  /** Problems is what stands against reviewed work, see [review.Verdict.Problems]. */
+  problems?: number;
   /**
    * Answers are those of the agents that work in the run, which a command has none of. The
    * output of each is its answer.
@@ -1884,7 +1921,7 @@ export interface LandingIn {
 }
 
 /** LandingProblem tells the reasons apart why work does not land. */
-export type LandingProblem = 'changed' | 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'review';
+export type LandingProblem = 'changed' | 'check' | 'closed' | 'commit' | 'conflict' | 'hooks' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'review';
 
 /** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
@@ -4274,6 +4311,8 @@ export interface Task {
    * without a word from the person.
    */
   hook_rounds?: number;
+  /** HeldHooks is set while the task waits for its person to allow the hooks of a repository. */
+  held_hooks?: HeldHooks;
   /**
    * Conversations are, by the short name of an agent, where it goes on. SessionID is the one
    * of the agent that has changed the files last.

@@ -47,10 +47,10 @@ func (b *Board) readyToSubmit(t *store.Task) bool {
 }
 
 // isLeftToPerson reports whether nothing follows by itself on the work of a waiting task,
-// because its agent was cut off or a hook has not passed the work.
+// because its agent was cut off, a hook has not passed the work or its hooks are not allowed.
 func isLeftToPerson(t *store.Task) bool {
 	_, held := t.NotPassed()
-	return held || t.IsCutOff()
+	return held || t.HeldHooks != nil || t.IsCutOff()
 }
 
 // mergesCleanly reports whether no file of a task is in conflict, and whether

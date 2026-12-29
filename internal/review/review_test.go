@@ -185,3 +185,20 @@ func TestAgainst(t *testing.T) {
 		t.Errorf("%s\nwant\n%s", got, want)
 	}
 }
+
+// A problem counts once, whoever has named it, also when the work has passed by a majority.
+func TestProblems(t *testing.T) {
+	cut, comma := review.Fault{File: "a.go", Line: 3, Says: "The sum is wrong."}, "Names keep their commas"
+	v := review.Verdict{Outcome: hooks.Passed, Votes: []review.Vote{
+		{Outcome: hooks.Passed, Requirements: []review.Requirement{{Says: comma, Met: true}}},
+		{Outcome: hooks.Failed, Says: "It is not good.", Requirements: []review.Requirement{{Says: comma, Why: "They are cut."}}, Faults: []review.Fault{
+			cut, {File: "a.go", Line: 9, Says: cut.Says}, {Says: "Nobody hears of this.", State: review.Withdrawn},
+		}},
+		{Outcome: hooks.Failed, Requirements: []review.Requirement{{Says: comma, Why: "They are lost."}}, Faults: []review.Fault{
+			{File: cut.File, Line: cut.Line, Says: cut.Says, Answer: "It is right.", State: review.Disputed},
+		}},
+	}}
+	if got := v.Problems(); got != 3 {
+		t.Errorf("%d problems, want the requirement and the fault in two lines", got)
+	}
+}

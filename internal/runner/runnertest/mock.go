@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -97,6 +98,12 @@ type MockRunner struct {
 	// Questions has what Question answers, by folder.
 	Questions map[string]*runner.Question
 
+	// Files has what HookFiles answers, by folder, HeldTasks the tasks for which HooksHold is
+	// true, and HeldNew what NewWorkHeld answers.
+	Files     map[string][]*hookfile.File
+	HeldTasks map[uuid.UUID]bool
+	HeldNew   *hookfile.File
+
 	// Looks has what ToLookAt answers, by task, and LooksErr what it fails with.
 	Looks    map[uuid.UUID][]look.File
 	LooksErr error
@@ -144,6 +151,34 @@ func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackgrou
 
 // ReviewBackground records the review as a run, too.
 func (m *MockRunner) ReviewBackground(taskID uuid.UUID, _ hooks.Method) { m.RunBackground(taskID) }
+
+// HookFiles returns the Files of a folder.
+func (m *MockRunner) HookFiles(_ context.Context, _, folder string) ([]*hookfile.File, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.Files[folder], nil
+}
+
+// HooksHold looks in HeldTasks.
+func (m *MockRunner) HooksHold(_ context.Context, task *store.Task) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.HeldTasks[task.ID], nil
+}
+
+// NewWorkHeld returns HeldNew.
+func (m *MockRunner) NewWorkHeld(context.Context, string) (*hookfile.File, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.HeldNew, nil
+}
+
+// HoldHooks sets HeldTasks and HeldNew while the server works.
+func (m *MockRunner) HoldHooks(tasks map[uuid.UUID]bool, starts *hookfile.File) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.HeldTasks, m.HeldNew = tasks, starts
+}
 
 // HookReader reads HookLive, whichever run is asked for.
 func (m *MockRunner) HookReader(string) *livelog.Reader {

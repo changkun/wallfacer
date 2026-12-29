@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
@@ -72,7 +73,8 @@ func (r *Runner) MakeReady(ctx context.Context, taskID uuid.UUID, repeat bool, b
 }
 
 // run runs the hooks that a copy has not had since its files were written, and those whose
-// files of Again have changed. The first that does not pass ends it, with a [*notReady].
+// files of Again have changed. The first that does not pass ends it, with a [*notReady]. None
+// runs while the person has to answer to the file of a repository, which is a [*hookfile.Held].
 func (m making) run(ctx context.Context) error {
 	// Of a run and a preview that begin at the same time the second finds it done.
 	unlock, err := m.r.making.LockWithin(ctx, m.id)
@@ -88,9 +90,14 @@ func (m making) run(ctx context.Context) error {
 	if folders == nil {
 		folders = slices.Sorted(maps.Keys(task.WorktreePaths))
 	}
-	choices := m.r.choicesOf(m.r.homeOf(m.id))
+	h, of := m.r.homeOf(m.id), map[string][]hooks.Hook{}
 	for _, folder := range folders {
-		for _, hook := range choices.HooksAt(folder, hooks.Made) {
+		if of[folder], err = m.r.hooksFor(ctx, h, task, folder, hooks.Made); err != nil {
+			return err
+		}
+	}
+	for _, folder := range folders {
+		for _, hook := range of[folder] {
 			if err := m.have(ctx, task, folder, hook); err != nil {
 				return err
 			}
@@ -224,9 +231,12 @@ func (x *taskRun) makeReady(ctx context.Context) bool {
 	}
 	err := x.whileJoined(ctx, making{taskRecord: x.taskRecord, r: x.r, tidy: x.takeBack, beside: io.Discard}.run)
 	failed, ok := errors.AsType[*notReady](err)
+	held, isHeld := errors.AsType[*hookfile.Held](err)
 	switch {
 	case err == nil:
 		return true
+	case isHeld:
+		x.holdFor(held, hooks.Made)
 	case x.brokeOff(err):
 		x.broken = err
 		x.breakOff()

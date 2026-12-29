@@ -66,7 +66,8 @@ type Workspace struct {
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of,omitempty"`
 
 	// Hooks are what runs at the moments of a task in all repositories, and HooksOf has the
-	// lists of those that differ, by folder. HooksAt says which count.
+	// lists of those that differ, by folder. What counts is decided by [hookfile.Book.At],
+	// because a repository can bring its own.
 	Hooks   hooks.Hooks            `json:"hooks,omitempty"`
 	HooksOf map[string]hooks.Hooks `json:"hooks_of,omitempty"`
 

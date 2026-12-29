@@ -88,3 +88,22 @@ func (v Verdict) Against() string {
 	}
 	return strings.Join(said, "\n")
 }
+
+// Problems counts what the reviewers name that stands against the work: each fault, and each
+// requirement that is not met. What several name with the same words counts once.
+func (v Verdict) Problems() int {
+	named := map[Fault]bool{}
+	for _, vote := range v.Votes {
+		for _, r := range vote.Requirements {
+			if !r.Met {
+				named[Fault{Says: r.Says}] = true // whatever each of them gives as the reason
+			}
+		}
+		for _, f := range vote.Faults {
+			if f.Stands() {
+				named[Fault{File: f.File, Line: f.Line, Says: f.Says}] = true
+			}
+		}
+	}
+	return len(named)
+}

@@ -264,9 +264,18 @@ func (b *mailbox) reviewed(run store.HookRun, how hooks.Outcome) (id string) {
 	id, err := b.BeginHook(b.t.Context(), b.id, run)
 	must(b.t, err, b.EndHook(b.t.Context(), b.id, id, store.HookEnd{
 		Outcome: how, Outputs: []string{"I have looked."}, Answers: run.Answers,
-		Verdict: &review.Verdict{Outcome: how, Votes: []review.Vote{{Model: "opus", Outcome: how}}},
+		Verdict: verdictOf(how),
 	}))
 	return id
+}
+
+// verdictOf returns that of one reviewer, who names a fault unless the work passes.
+func verdictOf(how hooks.Outcome) *review.Verdict {
+	vote := review.Vote{Model: "opus", Outcome: how}
+	if how == hooks.Failed {
+		vote.Faults = []review.Fault{{File: "a.go", Says: "The sum is wrong."}}
+	}
+	return &review.Verdict{Outcome: how, Votes: []review.Vote{vote}}
 }
 
 func TestVerdict(t *testing.T) {
@@ -274,6 +283,9 @@ func TestVerdict(t *testing.T) {
 	command := b.ran(runOf("make check", "/repo", "one"), hooks.Failed, "broken")
 	first := b.reviewed(reviewOf(hooks.OneReviewer, 1, "one"), hooks.Failed)
 	b.restart()
+	if last, _ := b.task().Reviewed(); last.Problems != 1 {
+		t.Errorf("%d problems are stored, want 1", last.Problems)
+	}
 	if v, err := b.Verdict(t.Context(), b.id, first); err != nil || v.Outcome != hooks.Failed || len(v.Votes) != 1 || v.Votes[0].Model != "opus" {
 		t.Errorf("the verdict is %+v, %v", v, err)
 	}
@@ -377,5 +389,34 @@ func TestLacksReview(t *testing.T) {
 	back.SessionID = new("an agent helped")
 	if !back.WantsReview(wanted) {
 		t.Error("work that an agent has taken back needs none")
+	}
+}
+
+// Before the first turn nothing can be told to the agent, so what the person has written waits
+// with the task. Later it has the task go on.
+func TestHoldForHooks_AndWhatThePersonHasWritten(t *testing.T) {
+	for _, c := range []struct {
+		at    hooks.Moment
+		wrote bool
+		next  store.TaskStatus
+	}{
+		{hooks.Made, false, store.TaskStatusWaiting},
+		{hooks.Made, true, store.TaskStatusWaiting},
+		{hooks.Done, false, store.TaskStatusWaiting},
+		{hooks.Done, true, store.TaskStatusInProgress},
+	} {
+		b := newMailbox(t, store.TaskStatusInProgress)
+		if c.wrote {
+			b.post(fromPerson("try the other library"))
+		}
+		held := store.HeldHooks{Moment: c.at, Folder: "/srv/app"}
+		next, err := b.HoldForHooks(t.Context(), b.id, held)
+		task := b.task()
+		if err != nil || next != c.next || task.Status != c.next || (task.HeldHooks != nil) != (c.next == store.TaskStatusWaiting) {
+			t.Errorf("held at %q, written %t: the task is %q, %v, held by %+v, want it to be %q", c.at, c.wrote, next, err, task.HeldHooks, c.next)
+		}
+		if task.HeldHooks != nil && *task.HeldHooks != held {
+			t.Errorf("it is held by %+v", task.HeldHooks)
+		}
 	}
 }

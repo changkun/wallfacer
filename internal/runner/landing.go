@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
@@ -143,6 +144,7 @@ func (l *landing) run() {
 func (l *landing) settle(task *store.Task, err error) (after func()) {
 	agent, isAgent := errors.AsType[*toAgent](err)
 	person, isPerson := errors.AsType[*toPerson](err)
+	held, isHeld := errors.AsType[*hookfile.Held](err)
 	switch {
 	case errors.Is(err, errOnHost):
 		l.check("that the work waits for the host", l.store.WaitForHost(l.ctx, l.id))
@@ -177,6 +179,9 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 		l.stop(person.LandingStop)
 	case isPerson:
 		l.stop(person.LandingStop)
+	case isHeld:
+		l.note(held.Error())
+		l.check("why the work does not land", l.store.HoldLanding(l.taskRecord.ctx, l.id, held.File.Folder, held.Error()))
 	default:
 		l.stop(store.LandingStop{Problem: store.ProblemOther, Text: "The work could not be merged.", Detail: err.Error()})
 	}
@@ -226,6 +231,8 @@ type part struct {
 	// As it is when a try to bring the work begins.
 	way  shipchoice.Land // how the work gets to others
 	onto string          // the name of the target on the remote
+
+	made, hooks []hooks.Hook // the commands that get the copy ready, and those that run before it is published
 
 	base, tip string // what is published: the commit that the work is on, and its last one
 	empty     bool   // there is nothing to bring
@@ -371,7 +378,12 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		}
 		return nil
 	}
-	if err := each(store.StepBase, constants.LandingStepTimeout, l.findBase); err != nil {
+	if err := each(store.StepBase, constants.LandingStepTimeout, func(ctx context.Context, p *part) error {
+		if err := l.findBase(ctx, p); err != nil {
+			return err
+		}
+		return l.findHooks(ctx, p)
+	}); err != nil {
 		return err
 	}
 	if l.byMerge {
@@ -394,7 +406,7 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		if err := l.makeReady(p); err != nil {
 			return err
 		}
-		for _, hook := range l.hooks(p) {
+		for _, hook := range p.hooks {
 			if err := l.step(store.StepCheck, hook.Limit(hooks.Landing), func(ctx context.Context) error { return l.runHook(ctx, p, hook) }); err != nil {
 				return err
 			}
@@ -426,19 +438,35 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	return nil
 }
 
-// hooks returns the commands that run before the work of a part is published. For the
-// instructions see [landing.askAgents].
-func (l *landing) hooks(p *part) []hooks.Hook {
-	return slices.DeleteFunc(slices.Clone(l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)), func(h hooks.Hook) bool {
-		return h.Kind() != hooks.Command
-	})
+// findHooks finds the commands that run before the work of a part is published. The file of
+// the repository counts as it is in the base, and never as the work has it. For the
+// instructions see [landing.followInstructions].
+func (l *landing) findHooks(ctx context.Context, p *part) error {
+	p.made, p.hooks = nil, nil
+	if p.empty || p.published || p.merged {
+		return nil
+	}
+	file, err := hookfile.Read(ctx, p.folder, p.base) // a plain folder has no base
+	if err != nil {
+		return err
+	}
+	set := l.r.choicesOf(l.home)
+	all, err := l.r.hookFiles.At(set, p.folder, file, hooks.Landing)
+	if err != nil {
+		return err
+	}
+	p.hooks = slices.DeleteFunc(slices.Clone(all), func(h hooks.Hook) bool { return h.Kind() != hooks.Command })
+	if len(p.hooks) > 0 { // nothing else needs what they install
+		p.made, err = l.r.hookFiles.At(set, p.folder, file, hooks.Made)
+	}
+	return err
 }
 
 // commands returns the commands of the hooks of a part as they are typed. Nothing is published
 // before they have passed.
-func (l *landing) commands(p *part) []string {
+func (p *part) commands() []string {
 	var lines []string
-	for _, hook := range l.hooks(p) {
+	for _, hook := range p.hooks {
 		lines = append(lines, hook.Line())
 	}
 	return lines
@@ -693,10 +721,10 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 // The commits that came in can ask for other packages, and the files can have been away.
 func (l *landing) makeReady(p *part) error {
 	limit := time.Duration(0)
-	for _, hook := range l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Made) {
+	for _, hook := range p.made {
 		limit += hook.Limit(hooks.Made)
 	}
-	if limit == 0 || len(l.hooks(p)) == 0 {
+	if limit == 0 {
 		return nil
 	}
 	ready := making{

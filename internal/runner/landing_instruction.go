@@ -25,7 +25,11 @@ func (l *landing) askAgents() error {
 	if err != nil {
 		return err
 	}
-	all := slices.DeleteFunc(l.r.hooksOf(l.ctx, task, hooks.Landing), func(d due) bool { return d.Kind() == hooks.Command || d.Kind() == hooks.Review && l.onHost })
+	all, err := l.r.hooksOf(l.ctx, task, hooks.Landing)
+	if err != nil {
+		return err
+	}
+	all = slices.DeleteFunc(all, func(d due) bool { return d.Kind() == hooks.Command || d.Kind() == hooks.Review && l.onHost })
 	if len(all) == 0 {
 		return nil
 	}

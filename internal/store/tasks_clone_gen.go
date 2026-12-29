@@ -58,6 +58,10 @@ func deepCloneTask(t *Task) Task {
 		stopReason := *t.StopReason
 		cp.StopReason = &stopReason
 	}
+	if t.HeldHooks != nil {
+		heldHooks := *t.HeldHooks
+		cp.HeldHooks = &heldHooks
+	}
 	if t.Environment != nil {
 		environment := *t.Environment
 		cp.Environment = &environment

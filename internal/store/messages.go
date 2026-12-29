@@ -117,7 +117,7 @@ func (m *Message) starts(status TaskStatus) bool {
 func (t *Task) HasNews() bool { return t.hasNewsIn(t.Status) }
 
 func (t *Task) hasNewsIn(status TaskStatus) bool {
-	return !t.IsStopped() && slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
+	return !t.IsStopped() && t.HeldHooks == nil && slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
 }
 
 // IsAsked reports whether the task stands still while a question or an answer of
@@ -166,6 +166,7 @@ func (t *Task) dropWaiting(about MessageTopic) {
 // failed hooks and of turns without a person begin again.
 func (t *Task) goOn() {
 	t.enter(TaskStatusInProgress)
+	t.HeldHooks = nil
 	if t.hasWord() {
 		t.HookRounds, t.Alone = 0, 0
 		t.hearPerson()

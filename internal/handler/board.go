@@ -48,6 +48,7 @@ type Board struct {
 	automates sync.Once
 	watchers  sync.WaitGroup // what runs until the board closes
 
+	startsHeld    atomic.Pointer[startsHeld] // see [Board.holdsNewWork]
 	autoimplement atomic.Bool
 	autosubmit    atomic.Bool
 	autosync      atomic.Bool
@@ -193,6 +194,7 @@ func (b *Board) automate() {
 		b.boards.mu.Unlock()
 		context.AfterFunc(b.open, stop)
 		b.StartAutoPromoter(ctx)
+		b.startHookWatcher(ctx)
 		b.StartAutoRetrier(ctx)
 		b.StartRoutineEngine(ctx)
 		b.StartWaitingSyncWatcher(ctx)

@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -71,20 +72,27 @@ func (r *Runner) review(ctx context.Context, t taskRecord, task *store.Task, hoo
 	return end, errors.Join(err, was.putBack(t.ctx))
 }
 
-// reviewBy returns the review of a task by a method, as its workspace has it set.
-func (r *Runner) reviewBy(task *store.Task, method hooks.Method) hooks.Hook {
-	set := r.choicesOf(r.homeOf(task.ID))
+// reviewBy returns the review of a task by a method, as its repositories or its workspace have it
+// set. A file that the person has not answered to has no say in it.
+func (r *Runner) reviewBy(ctx context.Context, task *store.Task, method hooks.Method) (hooks.Hook, error) {
+	h := r.homeOf(task.ID)
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		if hook := reviewIn(set.HooksAt(folder, hooks.Landing)); hook.Review == method {
-			return hook
+		of, err := r.hooksFor(ctx, h, task, folder, hooks.Landing)
+		if _, held := errors.AsType[*hookfile.Held](err); held {
+			of = r.choicesOf(h).Hooks[hooks.Landing]
+		} else if err != nil {
+			return hooks.Hook{}, err
+		}
+		if hook, has := hooks.ReviewIn(of); has && hook.Review == method {
+			return hook, nil
 		}
 	}
-	return hooks.Hook{Review: method}
+	return hooks.Hook{Review: method}, nil
 }
 
 func (r *Runner) reviewersOf(t taskRecord, task *store.Task, hook hooks.Hook, first int, m *meter) *reviewers {
 	by := &reviewers{taskRecord: t, r: r, task: task}
-	role := AgentRole{Slug: "review", Title: hook.Label(), Capabilities: []string{agents.CapWorkspaceRead}}
+	role := AgentRole{Slug: "hook-" + hook.Of(), Title: hook.Label(), Capabilities: []string{agents.CapWorkspaceRead}}
 	picks := r.seats(task, hook, needOf(role))
 	for seat, on := range picks {
 		if len(picks) > 1 {
