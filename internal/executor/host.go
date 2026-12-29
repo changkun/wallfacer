@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
+	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/programlogin"
 )
 
@@ -237,6 +238,7 @@ func (b *HostBackend) buildChildEnv(ctx context.Context, spec Spec, bin string) 
 	for k, v := range spec.Env {
 		env = setEnv(env, k, v)
 	}
+	env = shell.WithoutCaches(env)
 	return setEnv(env, "WALLFACER_AGENT", string(spec.Harness)), nil
 }
 

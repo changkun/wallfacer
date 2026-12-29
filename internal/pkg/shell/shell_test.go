@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -173,5 +174,19 @@ func TestServeLeavesNothingRunning(t *testing.T) {
 	}
 	if _, err := io.ReadAll(read); err != nil {
 		t.Errorf("what the command started is still running: %v", err)
+	}
+}
+
+func TestEnvironmentLeavesNoCaches(t *testing.T) {
+	const variable = "PYTHONDONTWRITEBYTECODE"
+	t.Setenv(variable, "0")
+	if env := shell.Environment(); !slices.Contains(env, variable+"=0") || slices.Contains(env, variable+"=1") {
+		t.Error("what the person has set is not kept")
+	}
+	if err := os.Unsetenv(variable); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(shell.Environment(), variable+"=1") {
+		t.Error("Python would leave its compiled files in the repository")
 	}
 }

@@ -140,6 +140,9 @@ func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 	if echo["FAKEAGENT_C"] != "4" {
 		t.Errorf("C = %v; want 4", echo["FAKEAGENT_C"])
 	}
+	if got := echo["PYTHONDONTWRITEBYTECODE"]; got != "1" {
+		t.Errorf("Python would leave its compiled files in the repository: PYTHONDONTWRITEBYTECODE = %v, want 1", got)
+	}
 }
 
 func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {

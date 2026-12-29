@@ -82,7 +82,19 @@ func Serve(ctx context.Context, dir, line string, env []string, out io.Writer) e
 // the settings of Wallfacer, which are not for the command, and without colors.
 func Environment() []string {
 	env := slices.DeleteFunc(os.Environ(), func(variable string) bool { return strings.HasPrefix(variable, "WALLFACER_") })
-	return append(env, "NO_COLOR=1")
+	return WithoutCaches(append(env, "NO_COLOR=1"))
+}
+
+// WithoutCaches has Python write no compiled files beside the sources. In a repository that
+// does not ignore them they would become part of a change, and be in the way of the next merge.
+// The other usual tools keep their caches out of git by themselves. What the person has set
+// stays.
+func WithoutCaches(env []string) []string {
+	const variable = "PYTHONDONTWRITEBYTECODE="
+	if slices.ContainsFunc(env, func(v string) bool { return strings.HasPrefix(v, variable) }) {
+		return env
+	}
+	return append(env, variable+"1")
 }
 
 // farewell is how long a command keeps its output open after it has ended or was asked to.
