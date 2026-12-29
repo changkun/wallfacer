@@ -186,3 +186,24 @@ func TestAnalytics_Timing(t *testing.T) {
 		t.Errorf("another workspace shows the %d tasks of the first", got.Scanned)
 	}
 }
+
+// What the parts have cost is in the sum of the workspace once, and is that of the task.
+func TestAnalytics_OfATaskWithParts(t *testing.T) {
+	t.Parallel()
+	ws := t.TempDir()
+	a := newManagedAPI(t, ws)
+	lead := a.seedWith(t, store.TaskStatusWaiting, "", ws, t.TempDir())
+	part := a.seedPart(t, lead, "part", store.TaskStatusDone)
+	a.spend(t, lead, time.Now(), store.SandboxActivityImplementation, 1)
+	a.spend(t, part, time.Now(), store.SandboxActivityImplementation, 2)
+	for _, query := range []string{"?days=0", "?days=7"} {
+		stats := a.analytics(t, query)
+		if !same(stats.TotalCostUSD, 3) || stats.TaskCount != 1 || !same(sumOf(stats.ByStatus), 3) || !same(sumOf(stats.ByActivity), 3) {
+			t.Errorf("%s: %+v, want 3 dollars of one task", query, stats)
+		}
+	}
+	rec := a.do(http.MethodGet, "/stats?workspace="+ws, "")
+	if got := decode[statsReply](t, rec); !same(got.TotalCostUSD, 3) {
+		t.Errorf("the folder has cost %s", rec.Body)
+	}
+}

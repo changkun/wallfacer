@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/analytics"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
@@ -39,18 +41,28 @@ func analyticsDays(w http.ResponseWriter, r *http.Request, absent int) (days int
 // caller may see, archived ones included, and its chats. With a folder, only the tasks that
 // worked in it count, and no chats, which belong to no folder.
 func (b *Board) spent(w http.ResponseWriter, r *http.Request, p analytics.Period, folder string) (report analytics.Report, ok bool) {
-	s := b.store
-	var tasks []analytics.Task
-	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
-		if _, in := t.WorktreePaths[folder]; folder != "" && !in {
-			continue
-		}
-		turns, err := s.GetTurnUsages(t.ID)
+	withTurns := func(t store.Task) analytics.Task {
+		turns, err := b.store.GetTurnUsages(t.ID)
 		if err != nil {
 			// What was spent is still known from the task, only not when.
 			logger.Handler.WarnContext(r.Context(), "analytics: read the turns of a task", "task", t.ID, "error", err)
 		}
-		tasks = append(tasks, analytics.Task{Task: t, Turns: turns})
+		return analytics.Task{Task: t, Turns: turns}
+	}
+	parts := map[uuid.UUID][]analytics.Task{}
+	for _, t := range b.store.ListWork(r.Context()) {
+		if t.IsPart() {
+			parts[t.Part.Lead] = append(parts[t.Part.Lead], withTurns(t))
+		}
+	}
+	var tasks []analytics.Task
+	for _, t := range b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
+		if _, in := t.WorktreePaths[folder]; folder != "" && !in {
+			continue
+		}
+		task := withTurns(t)
+		task.Parts = parts[t.ID]
+		tasks = append(tasks, task)
 	}
 	if folder != "" && len(tasks) == 0 {
 		fail(w, r, failAnalyticsWorkspace, nil)
