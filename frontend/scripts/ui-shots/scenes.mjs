@@ -8,7 +8,7 @@ import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { mainFails, onItsWay, undecided } from './shipping.mjs';
+import { allReleased, fourRepositories, mainFails, onItsWay, undecided, withoutGitHub } from './shipping.mjs';
 import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -217,6 +217,7 @@ const opens = (change) => async (page) => {
   for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
   await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
+const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', check: 'make check', release: 'tag', command: '' } } }));
 // A workspace in which nobody has said how the app starts.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
 // The disk is full, so nothing that is ready is accepted by itself.
@@ -481,24 +482,28 @@ export const SCENES = {
 
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
-  'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release') },
+  'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
   'shipping-first': { at: '/shipping', before: undecided },
-  'shipping-folds': { at: '/shipping', before: onItsWay, open: steps(press(/^On the way/), press(/^Released/), press(/^How it ships/)) },
-  'shipping-record': { at: '/shipping?tab=record' },
-  'shipping-commit': { at: '/shipping?tab=record', open: steps((page) => page.locator('.ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
+  'shipping-released': { at: '/shipping', before: allReleased },
+  'shipping-several': { at: '/shipping', before: fourRepositories },
+  'shipping-without-github': { at: '/shipping', before: withoutGitHub },
+  'shipping-releases': { at: '/shipping?tab=releases', before: onItsWay, open: press('v0.4.0') },
+  'shipping-activity': { at: '/shipping?tab=activity', before: withoutGitHub },
+  'shipping-setup': { at: '/shipping?tab=setup', before: steps(withoutGitHub, releasesByTag), open: press(/^Merge/) },
+  'shipping-commit': { at: '/shipping?tab=activity', open: steps((page) => page.locator('.ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead, open: press(/^The choice has no effect/) },
   'review-comment': { at: REVIEW, before: toReview, open: press('Comment on line 22') },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
-  'production-older': { at: '/shipping', before: errorsInProduction, open: steps(press(/^In production/), press('2 older')) },
+  'production-older': { at: '/shipping?tab=errors', before: errorsInProduction, open: press('2 older') },
   'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix it') },
   'production-down': { at: '/shipping', before: addressDown },
-  'production-silent': { at: '/shipping', before: allIsWell, open: press(/^In production/) },
-  'production-sources': { at: '/shipping', before: allIsWell, open: steps(press(/^In production/), press('Sources…')) },
-  'production-connect': { at: '/shipping', open: steps(press('Show errors of the released app…'), press('Sentry')) },
+  'production-silent': { at: '/shipping?tab=errors', before: allIsWell },
+  'production-sources': { at: '/shipping?tab=errors', before: allIsWell, open: press('Sources…') },
+  'production-connect': { at: '/shipping?tab=setup', open: steps(press('Set up…'), press('Sentry')) },
 
   chat: { at: '/chat' },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
