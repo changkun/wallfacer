@@ -175,9 +175,10 @@ step whose parts an agent makes up during the run
 not in the workflow. A press on a row opens its settings in it, one row at a time
 (`StepSettings.vue`): which answers it gets, whether it works beside the one before, to whom it
 sends work back and how often, whether the run goes on when it fails, one place earlier or later,
-and out. The step *Implementation* begins with what it works with (`WorkSource.vue`): **Model**, which is
-that of the task and leads to the default in the settings, and **Instructions**, which are the
-`AGENTS.md` or `CLAUDE.md` of the folders and lead there. The page of Implement has this open. **Save** is there once something has changed; its place is kept.
+and out. The step *Implementation* begins with what it works with (`WorkSource.vue`): **Model**,
+which is that of the task and leads to the default in the settings, and **Instructions**, which are
+the `AGENTS.md` or `CLAUDE.md` of the folders and lead there. The page of Implement has this open.
+**Save** is there once something has changed; its place is kept.
 
 **An agent** has what it does, its instructions, its model and its files, the workflows that
 use it, and **Try**, which works as above. **New agent** first asks what the agent should be

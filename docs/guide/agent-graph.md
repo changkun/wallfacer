@@ -107,7 +107,7 @@ To have an agent written for you, write under **Purpose** what the agent should 
 
 If a workflow of yours had the agent **Testing** of an earlier version, it goes on with an agent of that name, which is yours now.
 
-Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves. Which model they use is a [setting](configuration.md#models).
+Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves and are not in your list. Their [model](configuration.md#models) and their [prompts](configuration.md#system-prompt-templates) are settings.
 
 ## Choosing who works on a task
 
