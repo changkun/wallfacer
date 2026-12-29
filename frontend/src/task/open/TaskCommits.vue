@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // The commits that the task has made, each with its changes.
 import { computed } from 'vue';
-import { api } from '../../api/client';
-import type { Task, TaskCommit } from '../../api/types';
+import type { Task } from '../../api/types';
 import { ago, dateTime, plural } from '../../lib/format';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
@@ -12,12 +11,12 @@ import { useResource } from '../../ui/resource';
 import { parseDiff } from './diff';
 import DiffFileView from './DiffFileView.vue';
 import OpenSection from './OpenSection.vue';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 
 const props = defineProps<{ task: Task }>();
 const now = useNow();
 const commits = useResource(
-  async (signal) => (await api<TaskCommit[] | null>('GET', inWorkspace(`/tasks/${props.task.id}/commits`), undefined, signal)) ?? [],
+  (signal) => call('GET /tasks/{id}/commits', { id: props.task.id, signal }),
   { reloadOn: [() => props.task.updated_at] },
 );
 const several = computed(() => new Set(commits.data.value?.map((c) => c.repository)).size > 1);

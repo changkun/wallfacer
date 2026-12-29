@@ -3,12 +3,12 @@
 // says which ones they were shown, and the server asks again for one that has
 // become another in the meantime.
 import { computed, ref } from 'vue';
-import { api, ApiError } from '../api/client';
-import type { Task, TaskDiff } from '../api/types';
+import { ApiError } from '../api/client';
+import type { Task } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { basename } from '../lib/paths';
 import { orAnyway, type Excused } from '../rules/anyway';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -20,7 +20,7 @@ const props = defineProps<{ task: Task; files: LookFile[]; /** What they have sa
 const emit = defineEmits<{ close: [] }>();
 
 const files = ref(props.files);
-const diff = useResource((signal) => api<TaskDiff>('GET', inWorkspace(`/tasks/${props.task.id}/diff`), undefined, signal), { reloadOn: [() => props.task.updated_at] });
+const diff = useResource((signal) => call('GET /tasks/{id}/diff', { id: props.task.id, signal }), { reloadOn: [() => props.task.updated_at] });
 const changes = computed(() => {
   const all = parseDiff(diff.data.value?.diff ?? '');
   const several = new Set(all.map((f) => f.repository)).size > 1;
@@ -29,7 +29,7 @@ const changes = computed(() => {
 
 const accepting = useAction(async () => {
   try {
-    await orAnyway((body) => api('POST', inWorkspace(`/tasks/${props.task.id}/done`), body), { ...props.body, looked_at: files.value });
+    await orAnyway((body) => call('POST /tasks/{id}/done', { id: props.task.id, body }), { ...props.body, looked_at: files.value });
   } catch (e) {
     if (e instanceof ApiError && e.code === 'task_look_first') {
       const others = e.details.files as LookFile[];

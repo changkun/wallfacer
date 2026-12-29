@@ -2,11 +2,12 @@
 // come of it. The same form makes a task, several at once or a routine, and
 // changes a task that is still in the backlog.
 import type { AttachedFile, Daily, Task } from '../api/types';
-import type { TaskAbout } from '../api/types.gen';
+import type { BatchTaskInput, HarnessID, TaskAbout } from '../api/types.gen';
 import { USUAL } from '../agents/definitions';
 import { idsOf } from '../attachments/files';
 import { momentField, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
+import { call, type BodyOf } from '../stores/call';
 
 /** By a press on Start, not before a moment, or again and again as a routine. */
 export type Beginning = 'manual' | 'at' | 'repeat';
@@ -34,7 +35,7 @@ export interface TaskForm {
   daily: Daily | null;
   model: string;
   /** The program that a request has bound the task to, until another model is chosen. */
-  harness: string;
+  harness: HarnessID;
   /** The budget. A number field gives '' while it is empty. */
   minutes: number | '';
   cost: number | '';
@@ -85,7 +86,9 @@ export function problemOf(form: TaskForm): string {
 }
 
 const says = (value: unknown) => !(value === null || value === '' || value === 0 || (typeof value === 'object' && !Object.keys(value).length));
-const given = (all: object) => Object.fromEntries(Object.entries(all).filter(([, value]) => says(value)));
+const filtered = <T extends object>(all: T, stays: (key: keyof T) => boolean) =>
+  Object.fromEntries(Object.entries(all).filter(([key]) => stays(key as keyof T))) as Partial<T>;
+const given = <T extends object>(all: T) => filtered(all, (key) => says(all[key])) as { [K in keyof T]?: NonNullable<T[K]> };
 
 /** Every value that a task in the backlog can be given, in the words of the API. */
 function values(form: TaskForm) {
@@ -107,23 +110,32 @@ function values(form: TaskForm) {
 /** When a routine runs, in the words of the API. */
 export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => (daily ? { daily } : { interval_minutes: every });
 
-/** The request that makes what the form describes. What was left empty is not in it. */
-export function creationOf(form: TaskForm): { path: string; body: Record<string, unknown> } {
-  const { depends_on, scheduled_at, about, flow, ...rest } = values(form);
-  const common = { project: form.project, ...rest };
-  if (form.begin === 'repeat') {
-    return { path: '/routines', body: { ...given({ ...common, spawn_flow: flow }), ...timesOf(form) } };
-  }
+/** What makes a routine. What was left empty is not in it. */
+export function routineOf(form: TaskForm, title = ''): BodyOf<'POST /routines'> {
+  const { prompt, flow, files, criteria, tags, model, sandbox, budget } = values(form);
+  return { prompt, ...given({ title: title.trim(), project: form.project, files, criteria, tags, model, sandbox, budget, spawn_flow: flow }), ...timesOf(form) };
+}
+
+function taskOf(form: TaskForm): BodyOf<'POST /tasks'> & BatchTaskInput {
+  const { prompt, about, ...rest } = values(form);
   // An issue has a title that people know. Any other task is named by what it says.
-  const title = about?.kind === 'issue' ? about.title : '';
-  const task = given({ ...common, title, about, depends_on, scheduled_at, flow });
+  return { prompt, ...given({ ...rest, project: form.project, about, title: about?.kind === 'issue' ? about.title : '' }) };
+}
+
+/** Makes what the form describes: a routine, a task, or one for each paragraph. */
+export async function create(form: TaskForm): Promise<void> {
+  if (form.begin === 'repeat') {
+    await call('POST /routines', { body: routineOf(form) });
+    return;
+  }
+  const task = taskOf(form);
   const prompts = form.split ? paragraphs(form.prompt) : [];
-  if (prompts.length < 2) return { path: '/tasks', body: task };
-  return { path: '/tasks/batch', body: { tasks: prompts.map((prompt) => ({ ...task, prompt })) } };
+  if (prompts.length < 2) await call('POST /tasks', { body: task });
+  else await call('POST /tasks/batch', { body: { tasks: prompts.map((prompt) => ({ ...task, prompt })) } });
 }
 
 /** What the person has changed since the form was filled, for the server to change. */
-export function changesOf(before: TaskForm, now: TaskForm): Record<string, unknown> {
+export function changesOf(before: TaskForm, now: TaskForm): Partial<ReturnType<typeof values>> {
   const [was, is] = [values(before), values(now)];
-  return Object.fromEntries(Object.entries(is).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(was[key as keyof typeof was])));
+  return filtered(is, (key) => JSON.stringify(is[key]) !== JSON.stringify(was[key]));
 }

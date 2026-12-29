@@ -3,15 +3,15 @@
 // names. What is written in it goes into the prompt, where they read it before an agent does.
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api } from '../api/client';
-import type { IssueList, IssueText, TaskAbout } from '../api/types.gen';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import type { IssueList, TaskAbout } from '../api/types.gen';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import SearchList from '../ui/SearchList.vue';
-import { addressIn, byAddress, choices, isClosable, missing, notConnected, placesOf } from './issues';
+import { addressIn, choices, isClosable, issueQuery, missing, notConnected, placesOf } from './issues';
 
 const about = defineModel<TaskAbout | null>('about', { required: true });
 const prompt = defineModel<string>('prompt', { required: true });
@@ -29,7 +29,7 @@ const connected = ref(true);
 const issues = useResource(async (signal) => {
   if (!open.value) return last;
   try {
-    last = await api<IssueList>('GET', inWorkspace('/issues'), undefined, signal);
+    last = await call('GET /issues', { signal });
     connected.value = true;
   } catch (e) {
     connected.value = !notConnected(e);
@@ -42,7 +42,7 @@ const list = issues.data;
 const found = computed(() => (connected.value ? choices(list.value?.issues ?? [], words.value, places.value) : []));
 
 const taking = useAction(async (which: string) => {
-  const issue = await api<IssueText>('GET', `${inWorkspace('/issues/text')}?${which}`);
+  const issue = await call('GET /issues/text', { query: issueQuery(which) });
   // The address alone was only there to be replaced.
   const written = addressIn(prompt.value, places.value) ? '' : prompt.value.trim();
   prompt.value = [written, issue.prompt].filter(Boolean).join('\n\n');
@@ -56,7 +56,7 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
 
 <template>
   <span ref="anchor" class="issue-picker">
-    <button v-if="pasted" type="button" class="btn quiet" :disabled="taking.busy()" @click="taking.run(byAddress(pasted))">{{ taking.busy() ? 'Reading…' : 'Take the text of this issue' }}</button>
+    <button v-if="pasted" type="button" class="btn quiet" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Reading…' : 'Take the text of this issue' }}</button>
     <button v-else type="button" class="btn quiet" aria-haspopup="listbox" :aria-expanded="open" @click="taking.clearError(); open = !open"><AppIcon name="issue" :size="14" /> From an issue</button>
   </span>
   <p v-if="taking.error.value && !open" class="issue-picker__error" role="alert">{{ taking.error.value }}</p>

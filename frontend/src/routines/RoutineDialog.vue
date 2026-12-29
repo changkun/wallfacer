@@ -2,20 +2,19 @@
 // Makes a routine or changes one, with the form of a task. Mounted for one
 // routine at a time.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
 import type { Task } from '../api/types';
 import { useProjectsStore } from '../projects/projects';
 import { useUnsaved } from '../settings/unsaved';
-import { problemOf } from '../task/taskForm';
+import { problemOf, routineOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
 import type { RoutineTimes } from './schedule';
-import { emptyRoutine, newRoutine, routineChanges, routineFormOf } from './routineForm';
+import { emptyRoutine, routineChanges, routineFormOf } from './routineForm';
 import { useWorkflowOf } from './workflow';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call, type BodyOf } from '../stores/call';
 
 const props = defineProps<{
   /** The routine that is changed; without one, the dialog makes a new one. */
@@ -36,14 +35,11 @@ const fields = ref<InstanceType<typeof TaskForm> | null>(null);
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before.value));
 const problem = computed(() => problemOf(form.value.task) || fields.value?.problem || '');
 
-const making = useAction(() => {
-  const { path, body } = newRoutine(form.value);
-  return api('POST', inWorkspace(path), body);
-}, { failed: 'The routine was not added.', inline: true });
-const rewriting = useAction((text: object) => api('PATCH', inWorkspace(`/routines/${props.routine!.id}`), text), {
+const making = useAction(() => call('POST /routines', { body: routineOf(form.value.task, form.value.title) }), { failed: 'The routine was not added.', inline: true });
+const rewriting = useAction((body: BodyOf<'PATCH /routines/{id}'>) => call('PATCH /routines/{id}', { id: props.routine!.id, body }), {
   failed: 'The routine was not changed.', inline: true,
 });
-const timing = useAction((times: RoutineTimes) => api('PATCH', inWorkspace(`/routines/${props.routine!.id}/schedule`), times), {
+const timing = useAction((times: RoutineTimes) => call('PATCH /routines/{id}/schedule', { id: props.routine!.id, body: times }), {
   failed: 'When it runs was not changed.', inline: true,
 });
 const moving = useAction((to: string) => projects.take(to, { tasks: [props.routine!.id] }), { failed: 'The routine was not moved.', inline: true });

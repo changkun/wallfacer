@@ -2,7 +2,7 @@
 // task and the search offer the same, ask the same questions and report the
 // same way, from here.
 import { useRouter } from 'vue-router';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { useBoardStore } from '../board/board';
@@ -12,7 +12,7 @@ import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRulesStore } from '../rules/rules';
 import { allows, LANDS } from '../rules/words';
 import { useConfigStore } from '../stores/config';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call, type BodyOf } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { Dropped, useAction } from '../ui/action';
@@ -26,6 +26,9 @@ import { landedIn, takenBackBy } from './takeBack';
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
   | 'restore' | 'take-out' | 'take-back' | 'hand-over' | 'top';
+
+/** What the person has said about an action before it is done. */
+type Said = Excused<{ message?: string; criteria?: string }>;
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
@@ -127,7 +130,7 @@ export function useTaskActions() {
   };
 
   /** What the server needs to know, or null when the person changes their mind. */
-  async function ask(task: Task, what: TaskAction): Promise<object | null> {
+  async function ask(task: Task, what: TaskAction): Promise<Said | null> {
     const agreed = async (question: Parameters<typeof dialog.confirm>[0]) => (await dialog.confirm(question) ? {} : null);
     switch (what) {
       case 'start': {
@@ -191,7 +194,7 @@ export function useTaskActions() {
   async function accept(task: Task, body: Excused<{ message?: string }>): Promise<void> {
     await orAnyway(async (b) => {
       try {
-        await api('POST', inWorkspace(`/tasks/${task.id}/done`), b);
+        await call('POST /tasks/{id}/done', { id: task.id, body: b });
       } catch (e) {
         if (!(e instanceof ApiError && e.code === 'task_look_first')) throw e;
         ui.lookFirst = { task: task.id, files: e.details.files as LookFile[], body: b };
@@ -199,8 +202,8 @@ export function useTaskActions() {
     }, body);
   }
 
-  const shown = (task: Task, patch: object) => tasks.send(task.id, api<Task>('PATCH', inWorkspace(`/tasks/${task.id}`), patch));
-  const perform = async (task: Task, what: TaskAction, body: object): Promise<unknown> => {
+  const shown = (task: Task, body: BodyOf<'PATCH /tasks/{id}'>) => tasks.send(task.id, call('PATCH /tasks/{id}', { id: task.id, body }));
+  const perform = async (task: Task, what: TaskAction, said: Said): Promise<unknown> => {
     switch (what) {
       case 'plan': return router.push({ path: '/plan', query: { task: task.id } });
       case 'edit':
@@ -216,19 +219,20 @@ export function useTaskActions() {
       case 'archive': return shown(task, { archived: true });
       case 'unarchive': return shown(task, { archived: false });
       case 'delete':
-        await api('DELETE', inWorkspace(`/tasks/${task.id}`));
+        await call('DELETE /tasks/{id}', { id: task.id });
         return tasks.remove(task.id);
       case 'top':
         // The board says itself why it was not moved.
         if (!await board.moveToTop(task.id)) throw new Dropped();
         return undefined;
-      case 'done': case 'land': return accept(task, body);
+      case 'done': case 'land': return accept(task, said);
       case 'take-back': {
-        const made = await api<Task>('POST', inWorkspace(`/tasks/${task.id}/take-back`));
+        const made = await call('POST /tasks/{id}/take-back', { id: task.id });
         tasks.put(made);
         return made;
       }
-      default: return api('POST', inWorkspace(`/tasks/${task.id}/${what}`), body);
+      case 'test': return call('POST /tasks/{id}/test', { id: task.id, body: said });
+      default: return call(`POST /tasks/{id}/${what}`, { id: task.id });
     }
   };
   const options = { failed: 'Nothing was changed.', key: (task: Task) => task.id };
@@ -259,9 +263,9 @@ export function useTaskActions() {
   /** Answers whether it was done. */
   async function run(task: Task, what: TaskAction): Promise<boolean> {
     if (busy(task)) return false;
-    const body = await ask(task, what);
-    if (body === null) return false;
-    return (what === 'archive' || what === 'delete' ? away : here).run(task, what, body);
+    const said = await ask(task, what);
+    if (said === null) return false;
+    return (what === 'archive' || what === 'delete' ? away : here).run(task, what, said);
   }
 
   return { run, busy, offered };

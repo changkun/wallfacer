@@ -2,9 +2,9 @@
 // What others say about a task, of an organization to which it is shown or of a team that
 // shares its board, and what the person answers. They pass on what the agent should know.
 import { computed } from 'vue';
-import { api } from '../../api/client';
 import type { Task } from '../../api/types';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
+import { here } from '../../stores/openWorkspace';
 import { takesMessages } from '../messages';
 import { passedOn, useFresh, type Said } from '../remarks';
 import RemarkThread from '../RemarkThread.vue';
@@ -15,12 +15,12 @@ const props = defineProps<{ task: Task }>();
 /** A message is in the field for the agent. */
 const emit = defineEmits<{ pass: [] }>();
 
-const at = inWorkspace(`/tasks/${props.task.id}/remarks`);
+const at = { within: here(), id: props.task.id };
 const remarks = computed(() => props.task.remarks ?? []);
 
 // They are read from the moment on that the person can see them, and still marked as new.
 const fresh = useFresh(() => remarks.value.filter((r) => r.unread).map((r) => r.id), () => {
-  api('POST', `${at}/read`).catch(() => { /* They stay unread, and are said to be read when the task is opened again. */ });
+  call('POST /tasks/{id}/remarks/read', at).catch(() => { /* They stay unread, and are said to be read when the task is opened again. */ });
 });
 
 const nameOf = (r: { person?: string; name?: string }) => (r.person ? r.name || 'Somebody' : 'You');
@@ -42,7 +42,7 @@ function pass(s: Said) {
 <template>
   <OpenSection :title="task.shared ? 'Team' : 'What others say'">
     <RemarkThread
-      v-bind="words" :task="task.id" :said="said" :send="(text) => api('POST', at, { text })"
+      v-bind="words" :task="task.id" :said="said" :send="(text) => call('POST /tasks/{id}/remarks', { ...at, body: { text } })"
     >
       <template #default="{ of }">
         <button

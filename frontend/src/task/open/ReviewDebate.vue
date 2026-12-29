@@ -2,8 +2,7 @@
 // The review of the task's work: critics look for problems, its author defends
 // it, and what still stands at the end is the outcome.
 import { computed } from 'vue';
-import { api } from '../../api/client';
-import type { ReviewTranscript, Task } from '../../api/types';
+import type { Task } from '../../api/types';
 import { cost, duration, plural, time } from '../../lib/format';
 import { modelName } from '../../models/models';
 import { useConfigStore } from '../../stores/config';
@@ -14,13 +13,13 @@ import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 
 const props = defineProps<{ task: Task }>();
 const settings = useConfigStore();
 
 const debate = keepFresh(useResource(
-  (signal) => api<ReviewTranscript>('GET', inWorkspace(`/tasks/${props.task.id}/review/transcript`), undefined, signal),
+  (signal) => call('GET /tasks/{id}/review/transcript', { id: props.task.id, signal }),
   { reloadOn: [() => props.task.updated_at] },
 ), () => !isWorking(props.task) && props.task.status === 'waiting');
 

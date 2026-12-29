@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // What the task changed, with the comments on its lines and what the agent answers.
 import { computed, ref } from 'vue';
-import { api } from '../../api/client';
-import type { Task, TaskDiff } from '../../api/types';
+import type { Task } from '../../api/types';
 import CommentCard from '../../comments/CommentCard.vue';
 import LostComments from '../../comments/LostComments.vue';
 import { unsent, useThreadStore, type Thread } from '../../comments/threads';
@@ -21,7 +20,7 @@ import OpenSection from './OpenSection.vue';
 import { aboutTask, useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import TaskCommits from './TaskCommits.vue';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 
 const props = defineProps<{ task: Task; /** The comment to show. */ target?: string }>();
 const emit = defineEmits<{ goto: [comment: string] }>();
@@ -33,7 +32,7 @@ const about = aboutTask(props.task.id);
 // A comment is where its lines are, so both are loaded together.
 const diff = keepFresh(
   useResource(async (signal) => {
-    const [changes] = await Promise.all([api<TaskDiff>('GET', inWorkspace(`/tasks/${props.task.id}/diff`), undefined, signal), threads.load(about)]);
+    const [changes] = await Promise.all([call('GET /tasks/{id}/diff', { id: props.task.id, signal }), threads.load(about)]);
     return changes;
   }, { reloadOn: [() => props.task.updated_at] }),
   () => isWorking(props.task),

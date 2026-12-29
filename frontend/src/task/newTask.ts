@@ -2,7 +2,6 @@
 // closing the dialog loses nothing, and the prompt, its files and its issue outlive the page.
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, toRef, watch } from 'vue';
-import { api } from '../api/client';
 import type { AttachedFile } from '../api/types';
 import type { TaskAbout } from '../api/types.gen';
 import { ME, writeTask } from '../team/form';
@@ -10,8 +9,8 @@ import { useTeamStore } from '../team/team';
 import { useProjectsStore } from '../projects/projects';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { creationOf, emptyForm, paragraphs, problemOf, type TaskForm } from './taskForm';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { create, emptyForm, paragraphs, problemOf, type TaskForm } from './taskForm';
 
 const DRAFT_KEY = 'wallfacer-new-task-draft';
 // Each with the workspace after it, which has the files and the repository of the issue.
@@ -76,12 +75,8 @@ export const useNewTaskStore = defineStore('newTask', () => {
   }
 
   const adding = useAction(async () => {
-    if (who.value === ME) {
-      const { path, body } = creationOf(form);
-      await api('POST', inWorkspace(path), body);
-    } else {
-      await writeTask(team.board!, forOthers, who.value);
-    }
+    if (who.value === ME) await create(form);
+    else await writeTask(team.board!, forOthers, who.value);
     clear();
   }, { failed: 'Nothing was added.', inline: true });
 

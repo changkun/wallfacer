@@ -2,12 +2,11 @@
 // How far the accepted work of the task is, in each of its repositories. Before
 // that, a pull request can be opened by hand.
 import { computed } from 'vue';
-import { api } from '../../api/client';
 import type { TaskRecord } from '../../api/types';
 import type { TaskShipping } from '../../api/types.gen';
 import WorkWay from '../../shipping/WorkWay.vue';
 import { useWhileSeen } from '../../ui/whileSeen';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
 import { taskName } from '../dependencies';
@@ -18,7 +17,7 @@ const props = defineProps<{ task: TaskRecord }>();
 const EVERY_MS = 30_000;
 const shipping = useResource<TaskShipping>(async (signal) => {
   if (!props.task.branch_name) return { ways: [] };
-  return api('GET', inWorkspace(`/tasks/${props.task.id}/shipping`), undefined, signal);
+  return call('GET /tasks/{id}/shipping', { id: props.task.id, signal });
 }, { reloadOn: [() => props.task.branch_name, () => props.task.status] });
 const ways = computed(() => shipping.data.value?.ways ?? []);
 useWhileSeen(() => { if (ways.value.some((w) => w.pull || w.stages.some((s) => s.state === 'runs'))) void shipping.reload(); }, EVERY_MS);

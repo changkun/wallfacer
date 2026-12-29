@@ -5,8 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { ProductionErrorDetails, TaskAbout } from '../api/types.gen';
 import { useProjectsStore } from '../projects/projects';
-import { inWorkspace } from '../stores/openWorkspace';
-import { creationOf, emptyForm, problemOf } from '../task/taskForm';
+import { create, emptyForm, problemOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -35,10 +34,7 @@ watch(details.data, (value) => {
 }, { flush: 'sync' });
 
 const problem = computed(() => problemOf(form.value) || fields.value?.problem);
-const adding = useAction(async () => {
-  const { path, body } = creationOf(form.value);
-  await api('POST', inWorkspace(path), body);
-}, { failed: 'The task was not added.', inline: true });
+const adding = useAction(() => create(form.value), { failed: 'The task was not added.', inline: true });
 async function add() {
   if (!problem.value && await adding.run()) emit('added');
 }

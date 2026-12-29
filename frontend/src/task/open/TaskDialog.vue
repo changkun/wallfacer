@@ -2,8 +2,7 @@
 // An open task: its state, what can be done with it, and all there is to know
 // about it, in tabs. Mounted for one task at a time.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { api } from '../../api/client';
-import type { SpanResult, TaskRecord, TurnUsageRecord } from '../../api/types';
+import type { TaskRecord } from '../../api/types';
 import { useThreadStore } from '../../comments/threads';
 import { waitsForHost } from '../../landing/line';
 import { ago, dateTime, duration } from '../../lib/format';
@@ -11,7 +10,8 @@ import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import { usePreviews } from '../../preview/previews';
 import { useRulesStore } from '../../rules/rules';
-import { inWorkspace, useOpenWorkspaceStore } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
+import { here, useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
 import { teamNotes } from '../../team/here';
 import { useTeamStore } from '../../team/team';
@@ -97,12 +97,12 @@ function goto(comment: string) {
 }
 
 const working = () => isWorking(props.task);
-const at = inWorkspace(`/tasks/${props.task.id}`);
+const at = { within: here(), id: props.task.id };
 const changed = [() => props.task.updated_at];
-const events = keepFresh(useHistory(at, changed), working);
+const events = keepFresh(useHistory(props.task.id, changed), working);
 // The times are those of entries in the history.
-const spans = useResource(async (signal) => (await api<{ spans: SpanResult[] | null }>('GET', `${at}/spans`, undefined, signal)).spans ?? [], { reloadOn: [() => events.data.value?.length] });
-const usage = useResource(async (signal) => (await api<TurnUsageRecord[] | null>('GET', `${at}/turn-usage`, undefined, signal)) ?? [], { reloadOn: changed });
+const spans = useResource(async (signal) => (await call('GET /tasks/{id}/spans', { ...at, signal })).spans, { reloadOn: [() => events.data.value?.length] });
+const usage = useResource((signal) => call('GET /tasks/{id}/turn-usage', { ...at, signal }), { reloadOn: changed });
 
 // The comments that go with the next message are said beside its field, on several tabs.
 const threads = useThreadStore();

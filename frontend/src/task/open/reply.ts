@@ -3,13 +3,12 @@
 // again. From then on the message is on the task until the agent reads it, and a comment is
 // with the others on the changes.
 import { defineStore } from 'pinia';
-import { api } from '../../api/client';
 import type { AttachedFile, Task } from '../../api/types';
 import { idsOf } from '../../attachments/files';
 import { unsent, useThreadStore } from '../../comments/threads';
 import { keptDrafts } from '../../lib/drafts';
 import type { LineComment } from './diff';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 
 export interface Reply {
   text: string;
@@ -42,20 +41,20 @@ export const useReplyStore = defineStore('replies', () => {
 
   /** Takes a message back before the agent reads it; with `edit` into the field. */
   async function takeBack({ id, inbox }: Pick<Task, 'id' | 'inbox'>, message: string, edit: boolean) {
-    await api('DELETE', inWorkspace(`/tasks/${id}/messages/${message}`));
+    await call('DELETE /tasks/{id}/messages/{message}', { id, message });
     const taken = edit && inbox?.find((m) => m.id === message);
     if (!taken) return;
     const { text, files } = of(id);
     keep(id, { text: [taken.text, text].filter(Boolean).join('\n\n'), files: [...taken.files ?? [], ...files] });
   }
-  const stopTurn = (taskId: string) => api('POST', inWorkspace(`/tasks/${taskId}/stop`));
+  const stopTurn = (taskId: string) => call('POST /tasks/{id}/stop', { id: taskId });
 
   /** Sends it with all comments that the agent does not have. What fails is kept, and what was written meanwhile too. */
   async function send(taskId: string) {
     const { text, files } = of(taskId);
     for (const c of written(taskId)) await post(taskId, c);
     const comments = unsent(threads.of(aboutTask(taskId))).map((t) => t.id);
-    await api('POST', inWorkspace(`/tasks/${taskId}/feedback`), { message: text.trim(), ...(files.length && { files: idsOf(files) }), ...(comments.length && { comments }) });
+    await call('POST /tasks/{id}/feedback', { id: taskId, body: { message: text.trim(), ...(files.length && { files: idsOf(files) }), ...(comments.length && { comments }) } });
     const now = of(taskId);
     keep(taskId, { comments: written(taskId), ...(now.text === text && { text: '' }), ...(now.files === files && { files: [] }) });
     if (comments.length) await threads.load(aboutTask(taskId));

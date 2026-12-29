@@ -1,6 +1,4 @@
 // The pull request of a task's branch.
-import { api } from '../api/client';
-import type { TaskPullRequest } from '../api/types.gen';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 
-export const loadPull = (taskId: string, signal?: AbortSignal) => api<TaskPullRequest>('GET', inWorkspace(`/tasks/${taskId}/pr`), undefined, signal);
+export const loadPull = (id: string, signal?: AbortSignal) => call('GET /tasks/{id}/pr', { id, signal });

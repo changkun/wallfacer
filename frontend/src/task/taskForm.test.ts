@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { aKept } from '../../tests/files';
+import { openWorkspace, serve, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import { changesOf, creationOf, emptyForm, formOf, paragraphs, problemOf, type TaskForm } from './taskForm';
+import { changesOf, create, emptyForm, formOf, paragraphs, problemOf, type TaskForm } from './taskForm';
 
 const form = (over: Partial<TaskForm> = {}): TaskForm => ({ ...emptyForm(), prompt: 'Greet', ...over });
 const full: Partial<TaskForm> = {
@@ -12,35 +13,42 @@ const settings = {
 };
 
 describe('making', () => {
-  it('a task sends everything in one request, and nothing that was left empty', () => {
-    expect(creationOf(form())).toEqual({ path: '/tasks', body: { prompt: 'Greet' } });
-    expect(creationOf(form(full))).toEqual({ path: '/tasks', body: { ...settings, depends_on: ['b'] } });
+  /** What is sent for a form, and where. */
+  async function sent(from: TaskForm) {
+    stores();
+    openWorkspace();
+    const { calls } = serve({ 'POST /tasks': null, 'POST /tasks/batch': null, 'POST /routines': null });
+    await create(from);
+    return { calls: calls.map((c) => c.call), body: calls[0].body as Record<string, unknown> };
+  }
+
+  it('a task sends what was filled, and nothing that was not', async () => {
+    expect(await sent(form())).toEqual({ calls: ['POST /tasks'], body: { prompt: 'Greet' } });
+    expect(await sent(form(full))).toEqual({ calls: ['POST /tasks'], body: { ...settings, depends_on: ['b'] } });
   });
 
-  it('a task that may start later sends the moment', () => {
+  it('a task that may start later sends the moment', async () => {
     const at = '2026-12-31T09:30';
-    expect(creationOf(form({ begin: 'at', at })).body.scheduled_at).toBe(new Date(at).toISOString());
-    expect(creationOf(form({ begin: 'manual', at })).body).not.toHaveProperty('scheduled_at');
+    expect((await sent(form({ begin: 'at', at }))).body.scheduled_at).toBe(new Date(at).toISOString());
+    expect((await sent(form({ begin: 'manual', at }))).body).not.toHaveProperty('scheduled_at');
   });
 
-  it('several tasks gives each paragraph the same settings', () => {
-    const { path, body } = creationOf(form({ prompt: 'One\nmore\n\n \nTwo\n', split: true, tags: ['ui'] }));
-    expect(path).toBe('/tasks/batch');
-    expect(body.tasks).toEqual([
-      { prompt: 'One\nmore', tags: ['ui'] }, { prompt: 'Two', tags: ['ui'] },
-    ]);
+  it('several tasks gives each paragraph the same settings', async () => {
+    expect(await sent(form({ prompt: 'One\nmore\n\n \nTwo\n', split: true, tags: ['ui'] }))).toEqual({
+      calls: ['POST /tasks/batch'], body: { tasks: [{ prompt: 'One\nmore', tags: ['ui'] }, { prompt: 'Two', tags: ['ui'] }] },
+    });
   });
 
-  it('a prompt with one paragraph is one task, also when several were wanted', () => {
-    expect(creationOf(form({ prompt: 'One\nmore\n', split: true }))).toMatchObject({ path: '/tasks', body: { prompt: 'One\nmore' } });
+  it('a prompt with one paragraph is one task, also when several were wanted', async () => {
+    expect(await sent(form({ prompt: 'One\nmore\n', split: true }))).toEqual({ calls: ['POST /tasks'], body: { prompt: 'One\nmore' } });
   });
 
-  it('a routine keeps every setting that a routine can have', () => {
-    expect(creationOf(form({ ...full, begin: 'repeat', daily: null, every: 30, split: true }))).toEqual({
-      path: '/routines', body: { ...settings, interval_minutes: 30 },
+  it('a routine keeps every setting that a routine can have', async () => {
+    expect(await sent(form({ ...full, begin: 'repeat', daily: null, every: 30, split: true }))).toEqual({
+      calls: ['POST /routines'], body: { ...settings, interval_minutes: 30 },
     });
     const daily = { at: '08:30', days: [1, 5], zone: 'Europe/Berlin' };
-    expect(creationOf(form({ begin: 'repeat', daily, files: [aKept('f1', 'list.txt')] })).body).toEqual({ prompt: 'Greet', files: ['f1'], daily });
+    expect((await sent(form({ begin: 'repeat', daily, files: [aKept('f1', 'list.txt')] }))).body).toEqual({ prompt: 'Greet', files: ['f1'], daily });
   });
 });
 

@@ -3,7 +3,6 @@
 // on GitHub shows nothing.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api } from '../../api/client';
 import type { Task } from '../../api/types';
 import type { TaskPullRequest } from '../../api/types.gen';
 import { useAction } from '../../ui/action';
@@ -13,7 +12,7 @@ import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
 import { notConnected } from '../issues';
 import { loadPull } from '../pull';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 
 const props = defineProps<{ task: Task }>();
 const emit = defineEmits<{ opened: [] }>();
@@ -34,7 +33,7 @@ const state = computed(() => (pull.data.value === 'not connected' ? null : pull.
 const offered = computed(() => !!state.value?.repository && !state.value.pull_request && ['waiting', 'failed'].includes(props.task.status));
 const shown = computed(() => pull.data.value === 'not connected' || offered.value || !!pull.error.value);
 
-const creating = useAction(() => api('POST', inWorkspace(`/tasks/${props.task.id}/pr`), {}), { failed: 'No pull request was opened.', inline: true });
+const creating = useAction(() => call('POST /tasks/{id}/pr', { id: props.task.id, body: {} }), { failed: 'No pull request was opened.', inline: true });
 async function create() {
   if (await creating.run()) emit('opened');
 }

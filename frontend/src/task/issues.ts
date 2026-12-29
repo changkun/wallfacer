@@ -39,7 +39,7 @@ export function addressIn(text: string, { pages, linear }: Places): string {
 
 /** One that can be chosen. */
 export interface Choice {
-  /** How the server is asked for its text. */
+  /** Its address, or its name when it is in Linear. */
   key: string;
   name: string;
   title: string;
@@ -47,15 +47,15 @@ export interface Choice {
   note?: IssueNote;
 }
 
-export const byAddress = (url: string) => `url=${encodeURIComponent(url)}`;
-const byName = (name: string) => `name=${encodeURIComponent(name)}`;
+/** What the server is asked for the issue at an address, or of a name such as ENG-123. */
+export const issueQuery = (key: string) => (key.includes('://') ? { url: key } : { name: key });
 
 /** The issue on the page at an address. */
 function choiceAt(address: string, title: string, places: Places): Choice {
   const parts = address.split('/');
   const id = parts.at(-1)!;
   const issue = { tracker: IN_LINEAR.test(address) ? 'linear' as const : 'github' as const, source: parts.slice(-4, -2).join('/'), id, url: address };
-  return { key: byAddress(address), name: issueName(issue, places), title };
+  return { key: address, name: issueName(issue, places), title };
 }
 
 /** The issues that a word names by a number, which can be one in each repository, or by a name such as ENG-123. */
@@ -63,13 +63,13 @@ function choicesNamed(word: string, places: Places): Choice[] {
   const number = /^#?([1-9]\d*)$/.exec(word)?.[1];
   if (number) return places.pages.map((page) => choiceAt(`${page}/issues/${number}`, 'By its number', places));
   const name = word.toUpperCase();
-  return places.linear && /^\w*[A-Z]\w*-[1-9]\d*$/.test(name) ? [{ key: byName(name), name, title: 'By its name' }] : [];
+  return places.linear && /^\w*[A-Z]\w*-[1-9]\d*$/.test(name) ? [{ key: name, name, title: 'By its name' }] : [];
 }
 
 /** The issues that the words are about, and those that they name by an address, a number or a name. */
 export function choices(issues: IssueNote[], words: string, places: Places): Choice[] {
   // Linear adds words to the address of a page, so its issues are asked for by their names.
-  const listed = issues.map((note) => ({ key: note.tracker === 'linear' ? byName(note.id) : byAddress(note.url), name: issueName(note, places), title: note.title, note }));
+  const listed = issues.map((note) => ({ key: note.tracker === 'linear' ? note.id : note.url, name: issueName(note, places), title: note.title, note }));
   const address = addressIn(words, places);
   if (address) return [listed.find((c) => `${c.note.url}/`.toLowerCase().startsWith(`${address}/`.toLowerCase())) ?? choiceAt(address, 'By its address', places)];
 

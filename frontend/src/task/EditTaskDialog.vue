@@ -3,9 +3,9 @@
 // what the server brings meanwhile does not overwrite what is being written, and
 // what is written does not overwrite a text that the person has not seen.
 import { computed, nextTick, ref, shallowRef } from 'vue';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
 import type { Task } from '../api/types';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -40,7 +40,7 @@ async function send(): Promise<boolean> {
   const parts = (['prompt', 'criteria'] as const).filter((part) => part in changes.value);
   const was = parts.length ? { was: Object.fromEntries(parts.map((part) => [part, before.value[part]])) } : {};
   try {
-    await tasks.send(props.task.id, api<Task>('PATCH', inWorkspace(`/tasks/${props.task.id}`), { ...changes.value, ...was }));
+    await tasks.send(props.task.id, call('PATCH /tasks/{id}', { id: props.task.id, body: { ...changes.value, ...was } }));
     return true;
   } catch (e) {
     if (!(e instanceof ApiError && e.code === 'task_text_changed')) throw e;

@@ -1,20 +1,19 @@
 <script setup lang="ts">
 // What the agents did in a few parts, as another agent has written it down.
 import { computed } from 'vue';
-import { api } from '../../api/client';
-import type { Task, TaskOversight } from '../../api/types';
+import type { Task } from '../../api/types';
 import { plural, time } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
 import OpenSection from './OpenSection.vue';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
 
 const props = defineProps<{ task: Task; of: 'impl' | 'test' }>();
 
 const summary = keepFresh(useResource(
-  (signal) => api<TaskOversight>('GET', inWorkspace(`/tasks/${props.task.id}/oversight${props.of === 'test' ? '?phase=test' : ''}`), undefined, signal),
+  (signal) => call('GET /tasks/{id}/oversight', { id: props.task.id, query: { phase: props.of === 'test' ? 'test' : undefined }, signal }),
   { reloadOn: [() => props.task.updated_at] },
 ), (shown) => ['pending', 'generating'].includes(shown?.status ?? ''));
 
