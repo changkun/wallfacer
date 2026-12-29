@@ -140,7 +140,6 @@ func TestSummary_WrittenOnDoneTransition(t *testing.T) {
 	_ = s.UpdateTaskTitle(bg(), task.ID, "Summary Test")
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation,
 		TaskUsage{InputTokens: 100, OutputTokens: 50, CostUSD: 0.42})
-	_ = s.UpdateTaskTestRun(bg(), task.ID, false, "pass")
 	_ = s.UpdateTaskTurns(bg(), task.ID, 3)
 
 	transitionToDone(t, s, task.ID)
@@ -168,9 +167,6 @@ func TestSummary_WrittenOnDoneTransition(t *testing.T) {
 	if math.Abs(summary.TotalCostUSD-0.42) > 1e-9 {
 		t.Errorf("TotalCostUSD = %v, want 0.42", summary.TotalCostUSD)
 	}
-	if summary.TestResult != "pass" {
-		t.Errorf("TestResult = %q, want 'pass'", summary.TestResult)
-	}
 	implUsage, ok := summary.ByActivity[SandboxActivityImplementation]
 	if !ok {
 		t.Error("ByActivity missing 'implementation'")
@@ -193,7 +189,6 @@ func TestSummary_WrittenOnForceDoneTransition(t *testing.T) {
 	_ = s.UpdateTaskTitle(bg(), task.ID, "Force Done Task")
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation,
 		TaskUsage{InputTokens: 50, OutputTokens: 25, CostUSD: 0.21})
-	_ = s.UpdateTaskTestRun(bg(), task.ID, false, "pass")
 	_ = s.UpdateTaskTurns(bg(), task.ID, 2)
 
 	// Skip straight to done via ForceUpdateTaskStatus (no state machine check).
@@ -216,9 +211,6 @@ func TestSummary_WrittenOnForceDoneTransition(t *testing.T) {
 	}
 	if summary.TotalTurns != 2 {
 		t.Errorf("TotalTurns = %d, want 2", summary.TotalTurns)
-	}
-	if summary.TestResult != "pass" {
-		t.Errorf("TestResult = %q, want 'pass'", summary.TestResult)
 	}
 }
 
@@ -466,25 +458,6 @@ func TestStatusIndex_SortedByPositionThenCreatedAt(t *testing.T) {
 	}
 	if tasks[2].ID != ids[0] {
 		t.Errorf("tasks[2].ID = %v, want %v (position 10)", tasks[2].ID, ids[0])
-	}
-}
-
-// TestCountRegularInProgress verifies that CountRegularInProgress excludes
-// tasks flagged as test runs.
-func TestCountRegularInProgress(t *testing.T) {
-	s := newTestStore(t)
-
-	// One regular in-progress task.
-	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "regular"})
-	_ = s.UpdateTaskStatus(bg(), t1.ID, TaskStatusInProgress)
-
-	// One test-run in-progress task.
-	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test run"})
-	_ = s.UpdateTaskStatus(bg(), t2.ID, TaskStatusInProgress)
-	_ = s.UpdateTaskTestRun(bg(), t2.ID, true, "")
-
-	if got := s.CountRegularInProgress(); got != 1 {
-		t.Errorf("CountRegularInProgress() = %d, want 1", got)
 	}
 }
 

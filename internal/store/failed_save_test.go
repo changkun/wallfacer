@@ -99,7 +99,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		}},
 		{name: "EditTask", update: func(s *store.Store, id uuid.UUID) error {
 			return s.EditTask(ctx, id, store.TaskEdit{
-				Prompt: &text, Criteria: &text, Model: &text, FreshStart: &yes, CustomPassPatterns: []string{text},
+				Prompt: &text, Criteria: &text, Model: &text, FreshStart: &yes,
 				Schedule: &store.Schedule{At: &soon}, Budget: &store.Budget{CostUSD: cost, Tokens: number},
 			})
 		}},
@@ -133,13 +133,6 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		}},
 		{name: "UpdateTaskBaseCommitHashes", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskBaseCommitHashes(ctx, id, map[string]string{"/repo": text})
-		}},
-		{name: "UpdateTaskTestRun", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskTestRun(ctx, id, true, "fail")
-		}},
-		{name: "EndTest", status: store.TaskStatusInProgress, update: func(s *store.Store, id uuid.UUID) error {
-			_, err := s.EndTest(ctx, id, "fail", text)
-			return err
 		}},
 		{name: "SetTaskFailureCategory", update: func(s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategoryTimeout)

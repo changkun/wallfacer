@@ -114,18 +114,16 @@ func TestCreateTaskWithOptions_WithAllOptionalFields(t *testing.T) {
 	s := newTestStore(t)
 	scheduled := time.Now().Add(time.Hour)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
-		Prompt:             "full opts",
-		MountWorktrees:     true,
-		Kind:               TaskKindRoutine,
-		Tags:               []string{"tag1", "tag2"},
-		Sandbox:            harness.Claude,
-		SandboxByActivity:  map[SandboxActivity]harness.ID{SandboxActivityImplementation: harness.Claude},
-		Budget:             Budget{CostUSD: 10, Tokens: 50000},
-		ScheduledAt:        &scheduled,
-		DependsOn:          []string{uuid.New().String()},
-		ModelOverride:      "  claude-opus-4-5  ",
-		CustomPassPatterns: []string{"PASS"},
-		CustomFailPatterns: []string{"FAIL"},
+		Prompt:            "full opts",
+		MountWorktrees:    true,
+		Kind:              TaskKindRoutine,
+		Tags:              []string{"tag1", "tag2"},
+		Sandbox:           harness.Claude,
+		SandboxByActivity: map[SandboxActivity]harness.ID{SandboxActivityImplementation: harness.Claude},
+		Budget:            Budget{CostUSD: 10, Tokens: 50000},
+		ScheduledAt:       &scheduled,
+		DependsOn:         []string{uuid.New().String()},
+		ModelOverride:     "  claude-opus-4-5  ",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -135,12 +133,6 @@ func TestCreateTaskWithOptions_WithAllOptionalFields(t *testing.T) {
 	}
 	if task.ModelOverride == nil || *task.ModelOverride != "claude-opus-4-5" {
 		t.Errorf("ModelOverride = %v, want claude-opus-4-5", task.ModelOverride)
-	}
-	if len(task.CustomPassPatterns) != 1 {
-		t.Errorf("CustomPassPatterns = %v, want [PASS]", task.CustomPassPatterns)
-	}
-	if len(task.CustomFailPatterns) != 1 {
-		t.Errorf("CustomFailPatterns = %v, want [FAIL]", task.CustomFailPatterns)
 	}
 	if task.ScheduledAt == nil {
 		t.Error("ScheduledAt should be set")
@@ -598,36 +590,6 @@ func TestAccumulateTaskUsage(t *testing.T) {
 	}
 	if got.Usage.CostUSD < 0.019 || got.Usage.CostUSD > 0.021 {
 		t.Errorf("CostUSD = %f, want ~0.02", got.Usage.CostUSD)
-	}
-}
-
-func TestUpdateTaskTestRun(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	if err := s.UpdateTaskTurns(bg(), task.ID, 4); err != nil {
-		t.Fatalf("seed turns: %v", err)
-	}
-
-	if err := s.UpdateTaskTestRun(bg(), task.ID, true, ""); err != nil {
-		t.Fatalf("start test run: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if !got.IsTestRun {
-		t.Fatal("expected IsTestRun=true while running test")
-	}
-	if got.TestRunStartTurn != 4 {
-		t.Fatalf("expected TestRunStartTurn 4, got %d", got.TestRunStartTurn)
-	}
-
-	if err := s.UpdateTaskTestRun(bg(), task.ID, false, "pass"); err != nil {
-		t.Fatalf("finish test run: %v", err)
-	}
-	got, _ = s.GetTask(bg(), task.ID)
-	if got.IsTestRun {
-		t.Fatal("expected IsTestRun=false after test completion")
-	}
-	if got.LastTestResult != "pass" {
-		t.Fatalf("expected LastTestResult 'pass', got %q", got.LastTestResult)
 	}
 }
 

@@ -4,6 +4,7 @@
 package store
 
 import (
+	"encoding/json/v2"
 	"strings"
 	"testing"
 	"time"
@@ -96,8 +97,12 @@ func TestSaveAndGetTestOversight(t *testing.T) {
 		},
 	}
 
-	if err := s.SaveTestOversight(task.ID, oversight); err != nil {
-		t.Fatalf("SaveTestOversight: %v", err)
+	content, err := json.Marshal(oversight)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.backend.SaveBlob(task.ID, "oversight-test.json", content); err != nil {
+		t.Fatalf("SaveBlob: %v", err)
 	}
 
 	got, err := s.GetTestOversight(task.ID)

@@ -221,24 +221,6 @@ func TestIsAsked_NotForever(t *testing.T) {
 	}
 }
 
-// What another task asks says nothing against the work, so its test and its review
-// stand until the files change.
-func TestGoOn_AsideKeepsTheVerdicts(t *testing.T) {
-	n := newNeighbours(t, store.TaskStatusInProgress, store.TaskStatusInProgress)
-	_, err := n.EndTest(t.Context(), n.id, "pass", "")
-	must(t, err, n.Send(t.Context(), n.other, n.id, store.Message{ID: uuid.New(), Text: "Which port?", Asks: true}))
-	if goesOn, err := n.Wake(t.Context(), n.id, func(t *store.Task) bool { return t.IsAsked(0) }); !goesOn || err != nil {
-		t.Fatalf("Wake = %v, %v", goesOn, err)
-	}
-	if got := n.task(); got.LastTestResult != "pass" {
-		t.Errorf("test %q, want it to stand", got.LastTestResult)
-	}
-	must(t, n.WorkChanged(t.Context(), n.id))
-	if got := n.task(); got.LastTestResult != "" {
-		t.Errorf("test %q, want none after a change", got.LastTestResult)
-	}
-}
-
 // A question that an agent was given and could not answer waits again.
 func TestCutOff(t *testing.T) {
 	n := newNeighbours(t, store.TaskStatusInProgress, store.TaskStatusInProgress)

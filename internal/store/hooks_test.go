@@ -11,7 +11,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/review"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -243,5 +247,135 @@ func TestEndHooksFailed_TheWorkDoesNotLand(t *testing.T) {
 	}
 	if next, err := b.EndHooksFailed(t.Context(), b.id, "two is wrong", 2); err != nil || next != store.TaskStatusWaiting || b.task().Landing != nil {
 		t.Errorf("after the last time the task is %q, %v, accepted: %t", next, err, b.task().Landing != nil)
+	}
+}
+
+func reviewOf(method hooks.Method, turn int, tree string) store.HookRun {
+	hook := hooks.Hook{Review: method}
+	return store.HookRun{
+		Name: hook.Label(), Kind: hook.Kind(), Moment: hooks.Landing, Of: hook.Of(), Method: method,
+		Trees: map[string]string{"/repo": tree, "/other": "one"}, Answers: []store.HookAnswer{{Turn: turn}},
+	}
+}
+
+// reviewed stores a review that has ended with one vote.
+func (b *mailbox) reviewed(run store.HookRun, how hooks.Outcome) (id string) {
+	b.t.Helper()
+	id, err := b.BeginHook(b.t.Context(), b.id, run)
+	must(b.t, err, b.EndHook(b.t.Context(), b.id, id, store.HookEnd{
+		Outcome: how, Outputs: []string{"I have looked."}, Answers: run.Answers,
+		Verdict: &review.Verdict{Outcome: how, Votes: []review.Vote{{Model: "opus", Outcome: how}}},
+	}))
+	return id
+}
+
+func TestVerdict(t *testing.T) {
+	b := newMailbox(t, store.TaskStatusWaiting)
+	command := b.ran(runOf("make check", "/repo", "one"), hooks.Failed, "broken")
+	first := b.reviewed(reviewOf(hooks.OneReviewer, 1, "one"), hooks.Failed)
+	b.restart()
+	if v, err := b.Verdict(t.Context(), b.id, first); err != nil || v.Outcome != hooks.Failed || len(v.Votes) != 1 || v.Votes[0].Model != "opus" {
+		t.Errorf("the verdict is %+v, %v", v, err)
+	}
+	for _, other := range []string{command, "../task", ""} {
+		if _, err := b.Verdict(t.Context(), b.id, other); !errors.Is(err, store.ErrHookRunNotFound) {
+			t.Errorf("the verdict of the run %q: %v", other, err)
+		}
+	}
+	// A review takes the place of the one before, whatever its method is.
+	second := b.reviewed(reviewOf(hooks.Debate, 2, "two"), hooks.Passed)
+	if _, err := b.Verdict(t.Context(), b.id, first); !errors.Is(err, store.ErrHookRunNotFound) || b.outputs() != 3 {
+		t.Errorf("the verdict of the review before: %v, %d files", err, b.outputs())
+	}
+	if last, ran := b.task().Reviewed(); !ran || last.ID != second || last.Method != hooks.Debate {
+		t.Errorf("the last review is %+v, %t", last, ran)
+	}
+	run, err := b.BeginHook(t.Context(), b.id, reviewOf(hooks.Consensus, 3, "two"))
+	must(t, err)
+	if _, err := b.Verdict(t.Context(), b.id, run); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a review that has not ended has a verdict: %v", err)
+	}
+	if last, ran := b.task().Reviewed(); ran {
+		t.Errorf("a review that has not ended is %+v", last)
+	}
+}
+
+// Work that was put on commits of others is the same work, so its review counts. How many came
+// in is stored, because nobody has reviewed the two together.
+func TestReviewMoved(t *testing.T) {
+	b := newMailbox(t, store.TaskStatusWaiting)
+	b.ran(runOf("make check", "/repo", "one"), hooks.Passed, "")
+	b.reviewed(reviewOf(hooks.OneReviewer, 1, "one"), hooks.Passed)
+	moved := func(folder, from, to string, commits int) {
+		t.Helper()
+		must(t, b.ReviewMoved(t.Context(), b.id, folder, from, to, commits))
+	}
+	moved("/repo", "one", "two", 3)
+	moved("/other", "another", "two", 5) // the review was not of these files
+	moved("/repo", "two", "three", 1)
+	b.restart()
+	task := b.task()
+	if got := task.Hooks[1]; got.Since != 4 || got.Trees["/repo"] != "three" || got.Trees["/other"] != "one" || !task.HasPassed(reviewOf(hooks.Consensus, 9, "three")) {
+		t.Errorf("the review is %+v", got)
+	}
+	if got := task.Hooks[0]; got.Since != 0 || got.Trees["/repo"] != "one" {
+		t.Errorf("a command says nothing about other files: %+v", got)
+	}
+}
+
+// A review counts against the work until an agent has worked on it again, and so does what has
+// not passed when the work was done.
+func TestNotPassed(t *testing.T) {
+	b := newMailbox(t, store.TaskStatusWaiting)
+	against := func(want string) {
+		t.Helper()
+		if run, found := b.task().NotPassed(); found != (want != "") || run.Name != want {
+			t.Errorf("against the work is %q, want %q", run.Name, want)
+		}
+	}
+	b.ran(runOf("make check", "/repo", "one"), hooks.Failed, "") // the merge has said so itself
+	against("")
+	must(t, b.UpdateTaskTurns(t.Context(), b.id, 2))
+	b.reviewed(reviewOf(hooks.OneReviewer, 2, "one"), hooks.Impossible)
+	against("Review")
+	must(t, b.UpdateTaskTurns(t.Context(), b.id, 3))
+	against("")
+	b.reviewed(reviewOf(hooks.OneReviewer, 3, "two"), hooks.Passed)
+	against("")
+	run := runOf("make lint", "/repo", "one")
+	run.Moment = hooks.Done
+	b.ran(run, hooks.Failed, "")
+	against("make lint")
+}
+
+func TestLacksReview(t *testing.T) {
+	wanted := rules.Rules{Review: rules.ByAgent}
+	b := newMailbox(t, store.TaskStatusWaiting)
+	want := func(when string, byPerson, bySwitch bool) {
+		t.Helper()
+		task := b.task()
+		if got := [2]bool{task.LacksReview(wanted, true), task.LacksReview(wanted, false)}; got != [2]bool{byPerson, bySwitch} {
+			t.Errorf("%s: a person needs a review: %t, the automation: %t", when, got[0], got[1])
+		}
+		if task.LacksReview(rules.Rules{}, false) {
+			t.Errorf("%s: a review is wanted without a rule", when)
+		}
+	}
+	want("before a review", true, true)
+	for outcome, needs := range map[hooks.Outcome][2]bool{
+		hooks.Impossible: {true, true}, hooks.Stopped: {true, true}, hooks.Failed: {false, true}, hooks.Passed: {false, false},
+	} {
+		b.reviewed(reviewOf(hooks.OneReviewer, 1, "one"), outcome)
+		want("after one that ended as "+string(outcome), needs[0], needs[1])
+	}
+	back, err := b.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "undo it"})
+	must(t, err)
+	back.TakesBack = new(uuid.New())
+	if back.WantsReview(wanted) {
+		t.Error("work that git has taken back needs a review")
+	}
+	back.SessionID = new("an agent helped")
+	if !back.WantsReview(wanted) {
+		t.Error("work that an agent has taken back needs none")
 	}
 }

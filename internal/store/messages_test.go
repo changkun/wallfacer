@@ -140,20 +140,6 @@ func TestPost(t *testing.T) {
 	}
 }
 
-// What was found out about the work says nothing about what the agent does next.
-func TestPost_StartsWithoutTheOldVerdicts(t *testing.T) {
-	b := newMailbox(t, store.TaskStatusInProgress)
-	if _, err := b.EndTest(t.Context(), b.id, "fail", "signs are not read"); err != nil {
-		t.Fatal(err)
-	}
-	b.post(fromPerson("use a map"))
-	task := b.task()
-	if task.LastTestResult != "" || task.TestFailCount != 0 {
-		t.Errorf("test %q, failed tests %d; want none of them", task.LastTestResult, task.TestFailCount)
-	}
-	b.wantWaiting("signs are not read", "use a map")
-}
-
 // A task that a limit had stopped, before a budget was only information, goes on like any
 // other, however much it has used.
 func TestPost_ForgetsWhyTheTaskStopped(t *testing.T) {
@@ -227,8 +213,11 @@ func TestEndTurn(t *testing.T) {
 func TestStopTurn(t *testing.T) {
 	ends := map[string]func(*mailbox) (store.TaskStatus, error){
 		"a turn": func(b *mailbox) (store.TaskStatus, error) { return b.EndTurn(b.t.Context(), b.id, 5) },
-		"a test": func(b *mailbox) (store.TaskStatus, error) { return b.EndTest(b.t.Context(), b.id, "unknown", "") },
+		"a check": func(b *mailbox) (store.TaskStatus, error) {
+			return b.EndHooksFailed(b.t.Context(), b.id, "it does not build", 3)
+		},
 	}
+	waits := map[string]int{"a turn": 2, "a check": 3} // with what the hooks have found
 	for name, end := range ends {
 		t.Run(name, func(t *testing.T) {
 			b := newMailbox(t, store.TaskStatusWaiting)
@@ -246,61 +235,31 @@ func TestStopTurn(t *testing.T) {
 			if next, err := end(b); next != store.TaskStatusWaiting || err != nil {
 				t.Fatalf("the task is %q after the stop, %v, want it to wait", next, err)
 			}
-			if stopped := b.task(); stopped.HasNews() || stopped.IsAsked(0) || len(stopped.WaitingMessages()) != 2 {
-				t.Errorf("news %t, asked %t, %d messages, want both messages to wait for the person", stopped.HasNews(), stopped.IsAsked(0), len(stopped.WaitingMessages()))
+			if stopped := b.task(); stopped.HasNews() || stopped.IsAsked(0) || len(stopped.WaitingMessages()) != waits[name] {
+				t.Errorf("news %t, asked %t, %d messages, want all messages to wait for the person", stopped.HasNews(), stopped.IsAsked(0), len(stopped.WaitingMessages()))
 			}
 			b.post(fromPerson("go on"))
-			if went := b.task(); went.Status != store.TaskStatusInProgress || went.IsStopped() || len(went.WaitingMessages()) != 3 {
+			if went := b.task(); went.Status != store.TaskStatusInProgress || went.IsStopped() || len(went.WaitingMessages()) != waits[name]+1 {
 				t.Errorf("the task is %q, stopped %t, with %d messages", went.Status, went.IsStopped(), len(went.WaitingMessages()))
 			}
 		})
 	}
 }
 
-// A failed test does not make the task go on. A person who wrote meanwhile does,
-// and then the agent hears of both.
-func TestEndTest(t *testing.T) {
-	b := newMailbox(t, store.TaskStatusInProgress)
-	for i, want := range []string{"signs are not read", "signs are read twice"} {
-		if _, err := b.EndTest(t.Context(), b.id, "fail", want); err != nil {
-			t.Fatal(err)
-		}
-		task := b.task()
-		if task.Status != store.TaskStatusWaiting || task.LastTestResult != "fail" || task.TestFailCount != i+1 {
-			t.Errorf("status %q, verdict %q, failed tests %d", task.Status, task.LastTestResult, task.TestFailCount)
-		}
-		b.wantWaiting(want)
-		// The next test starts from nothing.
-		if err := errors.Join(b.UpdateTaskTestRun(t.Context(), b.id, true, ""), b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusInProgress)); err != nil {
-			t.Fatal(err)
-		}
-		b.wantWaiting()
-	}
-	b.post(fromPerson("use a map"))
-	if next, err := b.EndTest(t.Context(), b.id, "fail", "signs are lost"); next != store.TaskStatusInProgress || err != nil {
-		t.Fatalf("EndTest = %q, %v, want the task to go on", next, err)
-	}
-	task := b.task()
-	if task.Status != store.TaskStatusInProgress || task.IsTestRun || task.LastTestResult != "" || task.TestFailCount != 0 {
-		t.Errorf("status %q, tests %v, verdict %q, failed tests %d", task.Status, task.IsTestRun, task.LastTestResult, task.TestFailCount)
-	}
-	b.wantWaiting("use a map", "signs are lost")
-}
-
 func TestWake(t *testing.T) {
 	always := func(*store.Task) bool { return true }
 	b := newMailbox(t, store.TaskStatusInProgress)
-	if _, err := b.EndTest(t.Context(), b.id, "fail", "signs are not read"); err != nil {
+	if _, err := b.EndHooksFailed(t.Context(), b.id, "signs are not read", 1); err != nil {
 		t.Fatal(err)
 	}
 	if woke, err := b.Wake(t.Context(), b.id, (*store.Task).HasNews); woke || err != nil {
-		t.Errorf("Wake by a failed test = %v, %v, want the task to wait for its person", woke, err)
+		t.Errorf("Wake by a hook that failed too often = %v, %v, want the task to wait for its person", woke, err)
 	}
 	if woke, err := b.Wake(t.Context(), b.id, always); !woke || err != nil {
 		t.Fatalf("Wake = %v, %v", woke, err)
 	}
-	if task := b.task(); task.Status != store.TaskStatusInProgress || task.TestFailCount != 1 {
-		t.Errorf("status %q, failed tests %d; want in progress and 1, because no person spoke", task.Status, task.TestFailCount)
+	if task := b.task(); task.Status != store.TaskStatusInProgress || task.HookRounds != 1 {
+		t.Errorf("status %q, %d times failed; want in progress and 1, because no person spoke", task.Status, task.HookRounds)
 	}
 	if woke, err := b.Wake(t.Context(), b.id, always); woke || err != nil {
 		t.Errorf("Wake of a task in progress = %v, %v", woke, err)

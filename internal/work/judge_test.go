@@ -13,72 +13,12 @@ import (
 	"latere.ai/x/wallfacer/internal/work"
 )
 
-func (b *bench) test(seen *store.Task, by store.Trigger) error {
-	return b.Test(b.t.Context(), seen, by, "Judge it.", "A test was started.")
-}
-
 func (b *bench) sync(seen *store.Task) error {
 	return b.Sync(b.t.Context(), seen, store.TriggerSync, func() { b.agents.note("ended") })
 }
 
 func (b *bench) accept(seen *store.Task) error {
-	return b.Accept(b.t.Context(), seen, store.Acceptance{By: store.TriggerUser}, "It is good.")
-}
-
-func TestTest_HasTheWorkJudged(t *testing.T) {
-	t.Parallel()
-	b := newBench(t)
-	id := b.task(store.TaskStatusWaiting)
-	must(t, b.test(b.now(id), store.TriggerUser))
-	if task := b.now(id); task.Status != store.TaskStatusInProgress || !task.IsTestRun {
-		t.Errorf("the task is %s, tested: %t", task.Status, task.IsTestRun)
-	}
-	b.heard("waiting to in_progress by user", "tests: Judge it.")
-	b.wantHistory(id, "span_end feedback_waiting", "waiting to in_progress by user", "A test was started.")
-}
-
-func TestTest_ByItselfNeedsRoom(t *testing.T) {
-	t.Parallel()
-	for name, tc := range map[string]struct {
-		tests, server int
-		by            store.Trigger
-		full          bool
-	}{
-		"as many tests as may run":           {tests: 1, by: store.TriggerAutoTest, full: true},
-		"as many agents as the server bears": {tests: 5, server: 1, by: store.TriggerAutoTest, full: true},
-		"room":                               {tests: 5, server: 2, by: store.TriggerAutoTest},
-		"a person who wants it":              {tests: 1, server: 1, by: store.TriggerUser},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			b := newBench(t)
-			b.most, b.mostTests, b.agents.most = 0, tc.tests, tc.server
-			running, id := b.task(store.TaskStatusWaiting), b.task(store.TaskStatusWaiting)
-			must(t, b.test(b.now(running), store.TriggerUser))
-			b.agents.heard()
-			err := b.test(b.now(id), tc.by)
-			if tc.full {
-				b.refused(err, &work.NoRoomError{Limit: 1})
-				return
-			}
-			must(t, err)
-		})
-	}
-}
-
-// A task that waits and is marked as being tested would never be tested.
-func TestTest_ThatCannotBeginLeavesNoMark(t *testing.T) {
-	t.Parallel()
-	for saves := range 2 {
-		b := newBench(t)
-		id := b.task(store.TaskStatusWaiting)
-		seen := b.now(id)
-		b.disk.fullOnceAfter(saves)
-		b.refused(b.test(seen, store.TriggerUser), errFull)
-		if task := b.now(id); task.Status != store.TaskStatusWaiting || task.IsTestRun {
-			t.Errorf("after %d saves the task is %s, tested: %t", saves, task.Status, task.IsTestRun)
-		}
-	}
+	return b.Accept(b.t.Context(), seen, store.Acceptance{By: store.TriggerUser})
 }
 
 func TestSync_OfATaskThatHasStopped(t *testing.T) {
@@ -102,7 +42,7 @@ func TestAccept_PutsTheWorkIntoTheLine(t *testing.T) {
 	id := b.task(store.TaskStatusWaiting)
 	must(t, b.accept(b.now(id)))
 	b.heard("waiting to committing by user", "lands")
-	b.wantHistory(id, "It is good.", "span_end feedback_waiting", "waiting to committing by user")
+	b.wantHistory(id, "span_end feedback_waiting", "waiting to committing by user")
 	id = b.task(store.TaskStatusWaiting)
 	seen := b.now(id)
 	b.disk.fullAfter(0)
@@ -123,10 +63,8 @@ func TestHostHasDecided_PutsTheWorkIntoTheLineAgain(t *testing.T) {
 func TestSeen_IsNotAnotherTaskByNow(t *testing.T) {
 	t.Parallel()
 	for name, act := range map[string]func(*bench, *store.Task) error{
-		"test":           func(b *bench, seen *store.Task) error { return b.test(seen, store.TriggerUser) },
-		"test by itself": func(b *bench, seen *store.Task) error { return b.test(seen, store.TriggerAutoTest) },
-		"sync":           (*bench).sync,
-		"accept":         (*bench).accept,
+		"sync":   (*bench).sync,
+		"accept": (*bench).accept,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
