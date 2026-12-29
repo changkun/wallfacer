@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
@@ -57,28 +58,32 @@ func TestListAgentSessions_DefaultChat1(t *testing.T) {
 	}
 }
 
-func TestListAgentSessions_BusyThreadID(t *testing.T) {
+func TestListAgentSessions_BusyThreadIDs(t *testing.T) {
 	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	id := h.agentSession.Sessions().List(false)[0].ID
 
 	get := func() string {
+		t.Helper()
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/api/agent/sessions", nil)
 		h.ListAgentSessions(rec, req)
 		var resp struct {
-			BusyThreadID string `json:"busy_thread_id"`
+			Busy jsontext.Value `json:"busy_thread_ids"`
 		}
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
-		return resp.BusyThreadID
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+			t.Fatal(err)
+		}
+		return string(resp.Busy)
 	}
 
-	if got := get(); got != "" {
-		t.Errorf("idle busy_thread_id = %q, want empty", got)
+	if got := get(); got != "[]" {
+		t.Errorf("busy_thread_ids without an answer = %s, want an empty list", got)
 	}
 	defer beginTurn(t, h.agentSession, id).End()
-	if got := get(); got != id {
-		t.Errorf("busy_thread_id = %q, want %q", got, id)
+	defer beginTurn(t, h.agentSession, "another").End()
+	if got, want := get(), `["`+id+`","another"]`; got != want {
+		t.Errorf("busy_thread_ids = %s, want %s", got, want)
 	}
 }
 

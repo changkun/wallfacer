@@ -464,7 +464,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/agent/messages", Name: "SendAgentMessage",
-		Description: "Send a message to the agent of a chat. It is answered at once or, while the agent answers another, after that.",
+		Description: "Send a message to the agent of a chat. It is answered at once or, while the agent answers another one in the chat, after that.",
 		Tags:        []string{"agent"},
 	},
 	{

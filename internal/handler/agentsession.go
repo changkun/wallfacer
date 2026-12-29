@@ -61,7 +61,7 @@ type chatOutcome string
 
 const (
 	chatAccepted    chatOutcome = "accepted" // the agent answers it now
-	chatWaits       chatOutcome = "waits"    // until the agent has answered others
+	chatWaits       chatOutcome = "waits"    // until the agent has answered the others of the chat
 	chatTakenBack   chatOutcome = "taken_back"
 	chatCleared     chatOutcome = "cleared"
 	chatInterrupted chatOutcome = "interrupted"
@@ -120,17 +120,13 @@ func timeIn(r *http.Request, name string) (time.Time, error) {
 }
 
 // StreamAgentMessages streams what the agent does, one event a line like the
-// steps of a task. The answer is 204 when no reply is being written in the chat that
-// ?thread= names, or in any chat without it.
+// steps of a task. ?thread= names the chat, else it is the active one. The answer is 204
+// when no reply is being written there.
 func (b *Board) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
-	id, ok := b.runningChat(r)
-	if !ok {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
+	id := b.threadIDFromRequest(r)
 	// The output exists from the moment that the message is accepted.
 	output := b.agentSession.LogReader(id)
-	if output == nil {
+	if output == nil || b.chatHidden(r, id) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -163,10 +159,10 @@ func (b *Board) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, chatOutcomeResponse{Status: chatCleared})
 }
 
-// InterruptAgentMessage stops the reply that is being written, in the chat that
-// ?thread= names or in any chat without it.
+// InterruptAgentMessage stops the reply that is being written in a chat. ?thread= names the
+// chat, else it is the active one.
 func (b *Board) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) {
-	if id, ok := b.runningChat(r); !ok || !b.agentSession.Interrupt(id) {
+	if id := b.threadIDFromRequest(r); b.chatHidden(r, id) || !b.agentSession.Interrupt(id) {
 		fail(w, r, failChatNotRunning, nil)
 		return
 	}

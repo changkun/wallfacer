@@ -185,7 +185,7 @@ func (b *Board) freeComments(ctx context.Context) {
 			return err != nil || task.Status == store.TaskStatusCancelled
 		}
 		chats := b.agentSession.Sessions()
-		return chats == nil || b.agentSession.BusyThreadID() != t.Chat && !slices.ContainsFunc(chats.Waiting(t.Chat), func(o agentsession.Outgoing) bool {
+		return chats == nil || !b.agentSession.IsBusy(t.Chat) && !slices.ContainsFunc(chats.Waiting(t.Chat), func(o agentsession.Outgoing) bool {
 			return slices.ContainsFunc(o.Comments, func(a comments.Asked) bool { return a.Thread == t.ID })
 		})
 	})

@@ -182,13 +182,13 @@ func (h *Handler) holdChats(repository string) (resume func(), err error) {
 		if err != nil || !b.hasFolder(repository) {
 			return
 		}
-		turn, free := b.agentSession.Begin("")
+		release, free := b.agentSession.Hold()
 		if !free {
 			err = errChatRuns
 			return
 		}
 		resumes = append(resumes, func() {
-			turn.End()
+			release()
 			b.answerNext()
 		})
 	})

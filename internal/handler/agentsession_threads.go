@@ -4,10 +4,10 @@
 package handler
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +51,9 @@ func (b *Board) cascadeUnarchiveThreadsForTask(taskID string) {
 	if err := tm.CascadeUnarchiveForTask(taskID); err != nil {
 		logger.Handler.Warn("cascade unarchive threads failed", "task", taskID, "err", err)
 	}
+	if len(tm.Due()) > 0 {
+		b.goBackground("waiting-messages", b.answerNext) // what waits in a chat goes on when it is back
+	}
 }
 
 // threadIDFromRequest returns the thread ID from the `?thread=` query
@@ -85,13 +88,6 @@ func (b *Board) chatHiddenFrom(ctx context.Context, id string) bool {
 	// The chat of a task that is gone stays with everyone, as before.
 	task, exists := b.store.FindTask(ctx, nil, taskID)
 	return exists && !p.Sees(&task.Task)
-}
-
-// runningChat returns the chat that ?thread= names, or without it the one the
-// agent answers in. It is false when the caller may not see that chat.
-func (b *Board) runningChat(r *http.Request) (string, bool) {
-	id := cmp.Or(strings.TrimSpace(r.URL.Query().Get("thread")), b.agentSession.BusyThreadID())
-	return id, !b.chatHidden(r, id)
 }
 
 // lookupThreadStore resolves a thread ID to its ConversationStore.
@@ -167,7 +163,7 @@ type threadSummary struct {
 	Waiting []waitingMessage `json:"waiting,omitempty"` // the first sent first
 }
 
-// waitingMessage is one that was sent while the agent answered another.
+// waitingMessage is one that was sent while the agent answered another in the chat.
 //
 //ts:export WaitingChatMessage
 type waitingMessage struct {
@@ -183,9 +179,9 @@ type waitingMessage struct {
 
 //ts:export ChatSessionList
 type threadList struct {
-	Threads      []threadSummary `json:"threads"`
-	ActiveID     string          `json:"active_id"`
-	BusyThreadID string          `json:"busy_thread_id"` // the one the agent answers in
+	Threads       []threadSummary `json:"threads"`
+	ActiveID      string          `json:"active_id"`
+	BusyThreadIDs []string        `json:"busy_thread_ids"` // those that the agent answers in, the first begun first
 }
 
 func (b *Board) summarizeThread(ctx context.Context, m agentsession.SessionMeta) threadSummary {
@@ -245,9 +241,7 @@ func (b *Board) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 	if active := chats.ActiveID(); !b.chatHidden(r, active) {
 		list.ActiveID = active
 	}
-	if busy := b.agentSession.BusyThreadID(); !b.chatHidden(r, busy) {
-		list.BusyThreadID = busy
-	}
+	list.BusyThreadIDs = slices.DeleteFunc(b.agentSession.Answering(), func(id string) bool { return b.chatHidden(r, id) })
 	reply.JSON(w, http.StatusOK, list)
 }
 
@@ -310,7 +304,7 @@ func (b *Board) PatchAgentSession(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case req.Name != nil:
 		err = chats.Rename(id, *req.Name)
-	case req.State == "archived" && b.agentSession.BusyThreadID() == id:
+	case req.State == "archived" && b.agentSession.IsBusy(id):
 		fail(w, r, failChatBusy, nil)
 		return
 	case req.State == "archived":
@@ -346,7 +340,7 @@ func (b *Board) DeleteAgentSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatNotFound, nil)
 		return
 	}
-	if b.agentSession.BusyThreadID() == id {
+	if b.agentSession.IsBusy(id) {
 		fail(w, r, failChatBusy, nil)
 		return
 	}

@@ -5,6 +5,7 @@ package handler
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,11 +32,8 @@ func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	turn, free := session.Begin(hidden.ID)
-	if !free {
-		t.Fatal("the agent is busy")
-	}
-	t.Cleanup(turn.End)
+	t.Cleanup(beginTurn(t, session, hidden.ID).End)
+	t.Cleanup(beginTurn(t, session, open.ID).End)
 
 	send := `{"message":"x","thread":"` + open.ID + `"}`
 	for _, ask := range []struct {
@@ -43,18 +41,30 @@ func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 		method, target, body, want string
 	}{
 		{h.SendAgentMessage, http.MethodPost, "/api/agent/messages", send, `"waits"`},
-		{h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "", `"busy_thread_id":""`},
+		{h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "", `"busy_thread_ids":["` + open.ID + `"]`},
 	} {
 		got := askAs("bob", ask.fn, ask.method, ask.target, ask.body).Body.String()
 		if !strings.Contains(got, ask.want) || strings.Contains(got, hidden.ID) || strings.Contains(got, task.ID.String()) || strings.Contains(got, "secret") {
 			t.Errorf("%s %s answers %s, want %s", ask.method, ask.target, got, ask.want)
 		}
 	}
-	if session.BusyThreadID() != hidden.ID {
+	for _, ask := range []struct {
+		fn             http.HandlerFunc
+		method, target string
+		want           int
+	}{
+		{h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=", http.StatusConflict},
+		{h.StreamAgentMessages, http.MethodGet, "/api/agent/messages/stream?thread=", http.StatusNoContent},
+	} {
+		if got := askAs("bob", ask.fn, ask.method, ask.target+hidden.ID, "").Code; got != ask.want {
+			t.Errorf("%s %s of the hidden chat answers %d, want %d", ask.method, ask.target, got, ask.want)
+		}
+	}
+	if !slices.Contains(session.Answering(), hidden.ID) {
 		t.Error("the reply was stopped")
 	}
 
-	if got := askAs("alice", h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "").Body.String(); !strings.Contains(got, `"busy_thread_id":"`+hidden.ID) {
+	if got := askAs("alice", h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "").Body.String(); !strings.Contains(got, `"busy_thread_ids":["`+hidden.ID) {
 		t.Errorf("the owner is not told which chat is busy: %s", got)
 	}
 }

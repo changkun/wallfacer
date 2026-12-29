@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -18,44 +19,55 @@ import (
 // ErrNotStarted is returned by [Turn.Run] when there is no agent process.
 var ErrNotStarted = errors.New("agentsession: the agent did not start")
 
-// Turn is the agent's answer to one message. A runtime has one turn at a time:
-// [Runtime.Begin] gives it out and End frees the runtime for the next one. A
-// turn that was interrupted can go on to its end without touching the one that
-// began after it.
+// Turn is the agent's answer to one message. A chat has one turn at a time:
+// [Runtime.Begin] gives it out and End frees the chat for the next one. That holds for one
+// that was interrupted too, which still has to put away what its agent has left behind.
 type Turn struct {
 	runtime  *Runtime
 	threadID string
 
 	// The runtime's mutex guards these.
-	log    *livelog.Log    // output of the current run
-	ran    bool            // log belongs to a run
-	handle executor.Handle // process of the current run, nil before it started
+	log    *livelog.Log       // output of the current run
+	ran    bool               // log belongs to a run
+	handle executor.Handle    // process of the current run, nil before it started
+	giveUp context.CancelFunc // ends the current run before it has a process
 	// stopped is set by whoever ended the turn before the agent did.
 	stopped bool
 }
 
-// Begin claims the runtime for a turn in the given thread. It reports false,
-// and changes nothing, while another turn has it.
+// Begin claims a chat for a turn. It reports false, and changes nothing, while the chat has
+// one or the chats are held.
 func (p *Runtime) Begin(threadID string) (*Turn, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.turn != nil {
+	if p.held || p.turnOf(threadID) != nil {
 		return nil, false
 	}
-	p.turn = &Turn{runtime: p, threadID: threadID, log: livelog.New()}
-	return p.turn, true
+	t := &Turn{runtime: p, threadID: threadID, log: livelog.New()}
+	p.turns = append(p.turns, t)
+	return t, true
 }
 
-// End frees the runtime and ends the live output. The runtime is free before
-// the output ends, because a client sends its next message when it sees the end.
+// End frees the chat and ends the live output. The chat is free before the output ends,
+// because a client sends its next message when it sees the end.
 func (t *Turn) End() {
-	t.runtime.mu.Lock()
-	if t.runtime.turn == t {
-		t.runtime.turn = nil
-	}
+	p := t.runtime
+	p.mu.Lock()
+	p.turns = slices.DeleteFunc(p.turns, func(other *Turn) bool { return other == t })
 	log := t.log
-	t.runtime.mu.Unlock()
+	p.mu.Unlock()
 	log.Close()
+}
+
+// stop ends the agent. The caller holds the mutex of the runtime.
+func (t *Turn) stop() {
+	t.stopped = true
+	switch {
+	case t.handle != nil:
+		_ = t.handle.Kill() // it fails when the process has already exited
+	case t.giveUp != nil:
+		t.giveUp() // it waits for others to end when too many agents run
+	}
 }
 
 // Stopped reports whether the turn was interrupted, or its session stopped,
@@ -99,7 +111,9 @@ func (r *Reply) Fail(code, sentence, detail string) {
 func (t *Turn) Run(ctx context.Context, sb harness.ID, asked harness.Request) (*Reply, error) {
 	reply := &Reply{}
 	reply.Listener = harness.Follow(sb, io.MultiWriter(&reply.events, t))
-	handle, err := t.launch(ctx, sb, asked)
+	ctx, giveUp := context.WithCancel(ctx)
+	defer giveUp()
+	handle, err := t.launch(ctx, giveUp, sb, asked)
 	if err != nil {
 		return reply, err
 	}
@@ -117,12 +131,12 @@ func (t *Turn) Run(ctx context.Context, sb harness.ID, asked harness.Request) (*
 	return reply, errors.Join(readErr, waitErr)
 }
 
-func (t *Turn) launch(ctx context.Context, sb harness.ID, asked harness.Request) (executor.Handle, error) {
+func (t *Turn) launch(ctx context.Context, giveUp context.CancelFunc, sb harness.ID, asked harness.Request) (executor.Handle, error) {
 	p := t.runtime
 	p.mu.Lock()
 	var refused string
 	switch {
-	case p.turn != t:
+	case t.stopped:
 		refused = "the turn was interrupted"
 	case !p.active:
 		refused = "the session is stopped"
@@ -137,8 +151,8 @@ func (t *Turn) launch(ctx context.Context, sb harness.ID, asked harness.Request)
 		t.log.Close()
 		t.log = livelog.New()
 	}
-	t.ran = true
-	spec := p.buildSpec("wallfacer-agent-"+truncFingerprint(p.fingerprint), sb.OrDefault(), asked)
+	t.ran, t.handle, t.giveUp = true, nil, giveUp
+	spec := p.buildSpec("wallfacer-agent-"+truncFingerprint(p.fingerprint)+"-"+t.threadID, sb.OrDefault(), asked)
 	p.mu.Unlock()
 
 	handle, err := p.backend.Launch(ctx, spec)
@@ -146,11 +160,10 @@ func (t *Turn) launch(ctx context.Context, sb harness.ID, asked harness.Request)
 		return nil, fmt.Errorf("%w: %w", ErrNotStarted, err)
 	}
 	p.mu.Lock()
-	stopped := p.turn != t || !p.active
+	defer p.mu.Unlock()
 	t.handle = handle
-	p.mu.Unlock()
-	if stopped { // while it was starting
-		_ = handle.Kill() // it fails when the process has already exited
+	if t.stopped { // while it was starting
+		t.stop()
 	}
 	return handle, nil
 }

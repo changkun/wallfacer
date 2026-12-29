@@ -86,7 +86,7 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("agent did not launch")
 			}
-			reader := h.agentSession.LogReader("")
+			reader := h.agentSession.LogReader(h.agentSession.Sessions().ActiveID())
 			if reader == nil {
 				t.Fatal("live stream not initialized")
 			}

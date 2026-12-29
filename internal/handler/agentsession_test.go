@@ -286,7 +286,8 @@ func TestInterruptAgentMessage_Busy(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
-	defer beginTurn(t, p, "").End()
+	chat := p.Sessions().ActiveID()
+	defer beginTurn(t, p, chat).End()
 	h.agentSession = p
 
 	rec := httptest.NewRecorder()
@@ -297,10 +298,10 @@ func TestInterruptAgentMessage_Busy(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 
-	if p.BusyThreadID() != "" {
-		t.Error("agent session should not be busy after interrupt")
+	if len(p.Answering()) > 0 {
+		t.Error("the agent answers after the interrupt")
 	}
-	if p.LogReader("") != nil {
+	if p.LogReader(chat) != nil {
 		t.Error("live log should be nil after interrupt")
 	}
 }
@@ -408,7 +409,8 @@ func TestIsTaskLocked_TrueDuringTurn(t *testing.T) {
 		t.Error("isTaskLockedByAgent: want false when not busy")
 	}
 
-	// Mark the agent session busy on this thread.
+	// The agent answers in this chat, and has begun in another one before.
+	defer beginTurn(t, h.agentSession, "about nothing").End()
 	turn := beginTurn(t, h.agentSession, threadID)
 
 	locked, gotThreadID := h.isTaskLockedByAgent(taskID)

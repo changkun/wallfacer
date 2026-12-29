@@ -136,7 +136,13 @@ func (c *waitingChats) listed() string {
 // free waits until the agent has nothing left to answer.
 func (c *waitingChats) free() {
 	c.t.Helper()
-	waittest.For(c.t, testwait.Limit, func() bool { return c.session.BusyThreadID() == "" })
+	waittest.For(c.t, testwait.Limit, func() bool { return isFree(c.session) })
+}
+
+// busy returns the chats in which the agent answers, as the list of chats has them.
+func (c *waitingChats) busy() []string {
+	c.t.Helper()
+	return decodeResponse[threadList](c.t, callRoute(c.t, c.h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "")).BusyThreadIDs
 }
 
 func (c *waitingChats) chat(name string, about agentsession.ResumeInfo) string {
@@ -152,6 +158,23 @@ func (c *waitingChats) send(chat, text, want string) {
 	c.t.Helper()
 	rec := callRoute(c.t, c.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"`+text+`","thread":"`+chat+`"}`)
 	wantResponse(c.t, rec, http.StatusAccepted, `"`+want+`"`)
+}
+
+// asked waits until the agent is asked for something, whatever else it is asked meanwhile, and
+// returns the answer for the test to end.
+func (c *waitingChats) asked(text string) *slowAnswer {
+	c.t.Helper()
+	var got *slowAnswer
+	waittest.For(c.t, testwait.Limit, func() bool {
+		c.agent.mu.Lock()
+		defer c.agent.mu.Unlock()
+		i := slices.IndexFunc(c.agent.asked, func(a *slowAnswer) bool { return strings.Contains(a.prompt, text) })
+		if i >= 0 {
+			got = c.agent.asked[i]
+		}
+		return i >= 0
+	})
+	return got
 }
 
 // answers waits until the agent is asked for the nth time, checks what it is
@@ -225,57 +248,85 @@ func (c *waitingChats) takeBack(chat, id string) int {
 	return callRoute(c.t, c.h.TakeChatMessageBack, http.MethodDelete, "/x", "", "id", chat, "message", id).Code
 }
 
-// What is sent while the agent answers is answered after it, in the order in
-// which it was sent, whichever chat it is in.
-func TestWaiting_InTheOrderOfAllChats(t *testing.T) {
+// TestWaiting_OnlyForItsOwnChat has the agent answer in two chats at the same time. In each, what
+// is sent meanwhile is answered after that, in the order in which it was sent.
+func TestWaiting_OnlyForItsOwnChat(t *testing.T) {
 	t.Parallel()
 	c := newWaitingChats(t)
 	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
 	c.send(a, "first", "accepted")
-	c.send(b, "second", "waits")
+	c.answers(1, "first")
+	c.send(b, "other", "accepted")
+	other := c.answers(2, "other")
+	c.send(a, "second", "waits")
 	c.send(a, "third", "waits")
-	if got := c.texts(a); !slices.Equal(got, []string{"third"}) {
-		t.Errorf("%q wait in A, want the third", got)
+	if got := c.busy(); !slices.Equal(got, []string{a, b}) {
+		t.Errorf("the agent answers in %q, want A and B", got)
 	}
-	if got := c.said(b); got != nil {
-		t.Errorf("the chat has %q before the agent was asked", got)
+	if got := c.texts(a); !slices.Equal(got, []string{"second", "third"}) {
+		t.Errorf("%q wait in A", got)
+	}
+	if got := c.said(a); !slices.Equal(got, []string{"first"}) {
+		t.Errorf("A has %q before the agent was asked for more", got)
 	}
 
-	c.answers(1, "first").end()
-	second := c.answers(2, "second")
-	if got := c.waiting(b); got != nil {
-		t.Errorf("%+v waits although the agent has it", got)
+	c.answers(1, "first").say("One.")
+	second := c.answers(3, "second")
+	if got := c.texts(a); !slices.Equal(got, []string{"third"}) {
+		t.Errorf("%q wait in A although the agent has the second", got)
 	}
-	second.end()
-	c.answers(3, "third").end()
+	second.say("Two.")
+	c.answers(4, "third").say("Three.")
+	waittest.For(t, testwait.Limit, func() bool { return slices.Equal(c.busy(), []string{b}) })
+	other.say("Another.")
 	c.free()
-	if got := c.said(a); !slices.Equal(got, []string{"first", "third"}) {
-		t.Errorf("A has %q", got)
+	for chat, want := range map[string][2][]string{
+		a: {{"first", "second", "third"}, {"One.", "Two.", "Three."}},
+		b: {{"other"}, {"Another."}},
+	} {
+		if asked, said := c.said(chat), c.by("assistant", chat); !slices.Equal(asked, want[0]) || !slices.Equal(said, want[1]) {
+			t.Errorf("the chat has %q and %q, want %q", asked, said, want)
+		}
 	}
 }
 
-// A person who stops an answer gets the next one.
-func TestWaiting_GoesOnAfterAStoppedAnswer(t *testing.T) {
+// TestWaiting_StoppedAnswer has a person who stops an answer get the next one of that chat. The
+// answer in another chat goes on.
+func TestWaiting_StoppedAnswer(t *testing.T) {
 	t.Parallel()
 	c := newWaitingChats(t)
-	a := c.chat("A", agentsession.ResumeInfo{})
+	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
 	c.send(a, "first", "accepted")
 	c.answers(1, "first")
+	c.send(b, "other", "accepted")
+	other := c.answers(2, "other")
 	c.send(a, "second", "waits")
 	rec := callRoute(t, c.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread="+a, "")
 	wantResponse(t, rec, http.StatusOK, "interrupted")
-	c.answers(2, "second").end()
+	c.answers(3, "second").say("Two.")
+	waittest.For(t, testwait.Limit, func() bool { return slices.Equal(c.busy(), []string{b}) })
+	other.say("Another.")
+	c.free()
+	if got := c.by("assistant", b); !slices.Equal(got, []string{"Another."}) || c.by("system", b) != nil {
+		t.Errorf("the other chat has the answers %q and says %q", got, c.by("system", b))
+	}
+	if got := c.by("system", a); len(got) != 1 {
+		t.Errorf("the chat says %q, want that the first reply was stopped", got)
+	}
 }
 
-// The messages that wait are there after a restart and are answered then, each
-// one once: also the one that the agent got just before the server ended, which
-// it may still have listed.
+// The messages that wait are there after a restart and are answered then, in all chats at once
+// and each one once: also the one that the agent got just before the server ended, which it may
+// still have listed.
 func TestWaiting_OverARestart(t *testing.T) {
 	t.Parallel()
 	c := newWaitingChats(t)
-	a := c.chat("A", agentsession.ResumeInfo{})
+	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
 	c.send(a, "first", "accepted")
 	first := c.answers(1, "first")
+	c.send(b, "other", "accepted")
+	c.answers(2, "other")
+	c.send(b, "last", "waits")
 	c.send(a, "second", "waits")
 	c.send(a, "third", "waits")
 	listed := c.listed()
@@ -284,22 +335,26 @@ func TestWaiting_OverARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	first.end()
-	c.answers(2, "second")
+	c.answers(3, "second")
 	c.stop()
 	if err := os.WriteFile(listed, before, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	c.start()
-	c.answers(1, "third").end()
+	third, last := c.asked("third"), c.asked("last")
+	third.end()
+	last.end()
 	c.free()
-	if got := c.said(a); !slices.Equal(got, []string{"first", "second", "third"}) {
-		t.Errorf("the chat has %q, want each message once", got)
+	for chat, want := range map[string][]string{a: {"first", "second", "third"}, b: {"other", "last"}} {
+		if got := c.said(chat); !slices.Equal(got, want) {
+			t.Errorf("the chat has %q, want each message of %q once", got, want)
+		}
 	}
 }
 
-// A chat whose question was with the agent when the server died says that no reply comes, as
-// after a stop by a person: once, however often the server starts. The message that waited
+// Every chat whose question was with the agent when the server died says that no reply comes,
+// as after a stop by a person: once, however often the server starts. The message that waited
 // behind it is answered.
 func TestWaiting_OverACrash(t *testing.T) {
 	t.Parallel()
@@ -311,13 +366,17 @@ func TestWaiting_OverACrash(t *testing.T) {
 	c.free()
 	c.send(a, "why is the build red?", "accepted")
 	c.answers(2, "why is the build red?")
+	c.send(b, "what is new?", "accepted")
+	c.answers(3, "what is new?")
 	c.send(b, "and the tests?", "waits")
 	c.crash()
 
 	c.start()
 	c.answers(1, "and the tests?")
-	if got := c.by("system", a); !slices.Equal(got, stopped) || c.waiting(a) != nil {
-		t.Errorf("the chat says %q and has %+v waiting, want that the reply was stopped", got, c.waiting(a))
+	for _, chat := range []string{a, b} {
+		if got := c.by("system", chat); !slices.Equal(got, stopped) || c.waiting(chat) != nil {
+			t.Errorf("the chat says %q and has %+v waiting, want that the reply was stopped", got, c.waiting(chat))
+		}
 	}
 	c.crash() // here a message that had waited is with the agent
 
@@ -325,8 +384,8 @@ func TestWaiting_OverACrash(t *testing.T) {
 		c.start()
 		c.stop()
 	}
-	for _, chat := range []string{a, b} {
-		if got := c.by("system", chat); !slices.Equal(got, stopped) || len(c.said(chat)) != 1 {
+	for chat, asked := range map[string]int{a: 1, b: 2} {
+		if got := c.by("system", chat); len(got) != asked || len(c.said(chat)) != asked {
 			t.Errorf("the chat says %q to %q", got, c.said(chat))
 		}
 	}
@@ -351,30 +410,30 @@ func TestWaiting_ClearedBeforeACrash(t *testing.T) {
 	}
 }
 
-// A message that cannot be answered when its turn comes says why, and holds back
-// what was sent after it in the same chat but not the other chats. When it is
-// taken back, the chat goes on.
+// A message that cannot be answered when its turn comes says why, and holds back what was sent
+// after it in the same chat. When it is taken back, the chat goes on.
 func TestWaiting_RefusedWhenItsTurnComes(t *testing.T) {
 	t.Parallel()
 	c := newWaitingChats(t)
-	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
+	a := c.chat("A", agentsession.ResumeInfo{})
 	c.send(a, "first", "accepted")
-	c.send(b, "/spec-new", "waits") // without a title
-	c.send(b, "after it", "waits")
-	c.send(a, "good", "waits")
+	c.send(a, "/spec-new", "waits") // without a title
+	c.send(a, "after it", "waits")
 
 	c.answers(1, "first").end()
-	good := c.answers(2, "good")
-	waiting := c.waiting(b)
-	if len(waiting) != 2 || waiting[0].Refused == "" || waiting[1].Refused != "" {
-		t.Fatalf("%+v wait in B, want the first with the reason", waiting)
-	}
-	good.end()
 	c.free()
-	if code := c.takeBack(b, waiting[0].ID); code != http.StatusOK {
+	var waiting []waitingMessage
+	waittest.For(t, testwait.Limit, func() bool {
+		waiting = c.waiting(a)
+		return waiting[0].Refused != ""
+	})
+	if len(waiting) != 2 || waiting[1].Refused != "" {
+		t.Fatalf("%+v wait, want the first with the reason", waiting)
+	}
+	if code := c.takeBack(a, waiting[0].ID); code != http.StatusOK {
 		t.Fatalf("take back: %d", code)
 	}
-	c.answers(3, "after it").end()
+	c.answers(2, "after it").end()
 }
 
 // A message can be taken back until the agent has it, and from its own chat only.
@@ -405,34 +464,66 @@ func TestWaiting_TakenBack(t *testing.T) {
 func TestWaiting_ClearedWithTheChat(t *testing.T) {
 	t.Parallel()
 	c := newWaitingChats(t)
-	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
+	a := c.chat("A", agentsession.ResumeInfo{})
 	c.send(a, "first", "accepted")
-	c.send(b, "second", "waits")
-	wantResponse(t, callRoute(t, c.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages?thread="+b, ""), http.StatusOK, "cleared")
-	if got := c.waiting(b); got != nil {
+	c.send(a, "second", "waits")
+	wantResponse(t, callRoute(t, c.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages?thread="+a, ""), http.StatusOK, "cleared")
+	if got := c.waiting(a); got != nil {
 		t.Errorf("%+v still waits", got)
 	}
 }
 
-// What waits in an archived chat stays there, and is answered when the chat is
-// brought back.
+// TestWaiting_InTheArchive has what waits in an archived chat stay there. It is answered when the
+// person brings the chat back.
 func TestWaiting_InTheArchive(t *testing.T) {
 	t.Parallel()
 	c := newWaitingChats(t)
-	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
-	c.send(a, "first", "accepted")
-	c.send(b, "second", "waits")
+	a := c.chat("A", agentsession.ResumeInfo{})
 	move := func(to string) {
 		t.Helper()
-		wantResponse(t, callRoute(t, c.h.PatchAgentSession, http.MethodPatch, "/x", `{"state":"`+to+`"}`, "id", b), http.StatusOK, b)
+		wantResponse(t, callRoute(t, c.h.PatchAgentSession, http.MethodPatch, "/x", `{"state":"`+to+`"}`, "id", a), http.StatusOK, a)
 	}
-	move("archived")
+	c.send(a, "first", "accepted")
+	c.send(a, "/spec-new", "waits") // without a title, so it holds back the next one
+	c.send(a, "second", "waits")
 	c.answers(1, "first").end()
-	c.free()
-	if got := c.texts(b); !slices.Equal(got, []string{"second"}) {
+	waittest.For(t, testwait.Limit, func() bool { return c.waiting(a)[0].Refused != "" && isFree(c.session) })
+	move("archived")
+	if code := c.takeBack(a, c.waiting(a)[0].ID); code != http.StatusOK {
+		t.Fatalf("take back: %d", code)
+	}
+	if got := c.texts(a); !slices.Equal(got, []string{"second"}) {
 		t.Fatalf("%q wait in the archived chat", got)
 	}
 	move("visible")
+	c.answers(2, "second").end()
+}
+
+// TestWaiting_InTheArchiveWithItsTask has a chat put away with its task while the agent answers
+// there. What waits is answered when both are back.
+func TestWaiting_InTheArchiveWithItsTask(t *testing.T) {
+	t.Parallel()
+	c := newWaitingChats(t)
+	task, err := c.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "Audit the log"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	move := func(to store.TaskStatus) {
+		t.Helper()
+		change := func(w http.ResponseWriter, r *http.Request) { c.h.UpdateTask(w, r, task.ID) }
+		wantResponse(t, callRoute(t, change, http.MethodPatch, "/x", `{"status":"`+string(to)+`"}`), http.StatusOK, "")
+	}
+	a := c.chat("A", agentsession.ResumeInfo{FocusedTask: task.ID.String()})
+	c.send(a, "first", "accepted")
+	first := c.answers(1, "first")
+	c.send(a, "second", "waits")
+	move(store.TaskStatusCancelled)
+	first.end()
+	c.free()
+	if got := c.texts(a); !slices.Equal(got, []string{"second"}) {
+		t.Fatalf("%q wait in the archived chat", got)
+	}
+	move(store.TaskStatusBacklog)
 	c.answers(2, "second").end()
 }
 
@@ -446,22 +537,22 @@ func TestWaiting_KeepsWhoSentIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
+	a := c.chat("A", agentsession.ResumeInfo{})
 	c.send(a, "first", "accepted")
 	c.answers(1, "first")
-	hers := `{"message":"shorten it","thread":"` + b + `","focused_task":"` + task.ID.String() + `"}`
+	hers := `{"message":"shorten it","thread":"` + a + `","focused_task":"` + task.ID.String() + `"}`
 	wantResponse(t, askAs("alice", c.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", hers), http.StatusAccepted, `"waits"`)
-	his := `{"message":"what is it about?","thread":"` + b + `"}`
+	his := `{"message":"what is it about?","thread":"` + a + `"}`
 	wantResponse(t, askAs("bob", c.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", his), http.StatusAccepted, `"waits"`)
 	c.stop()
 	c.start()
 
 	c.answers(1, "shorten it").end()
 	waittest.For(t, testwait.Limit, func() bool {
-		waiting := c.waiting(b)
+		waiting := c.waiting(a)
 		return len(waiting) == 1 && waiting[0].Refused != ""
 	})
-	if got := c.said(b); !slices.Equal(got, []string{"shorten it"}) {
+	if got := c.said(a); !slices.Equal(got, []string{"first", "shorten it"}) {
 		t.Errorf("the chat has %q", got)
 	}
 }

@@ -38,7 +38,8 @@ type Config struct {
 	ConfigDir   string           // base config directory (~/.wallfacer/) for conversation persistence
 }
 
-// Runtime manages the singleton agent process for a workspace.
+// Runtime runs the agents of the chats of a workspace. Each chat has one [Turn] at a time,
+// and all chats can have one at once.
 type Runtime struct {
 	backend     executor.Backend
 	folders     func() []string
@@ -48,8 +49,9 @@ type Runtime struct {
 	threadsErr  error    // why the chats of the workspace could not be opened
 
 	mu     sync.Mutex
-	active bool  // true after Start, false after Stop
-	turn   *Turn // the running turn, nil when idle
+	active bool    // true after Start, false after Stop
+	held   bool    // no turn begins, see Hold
+	turns  []*Turn // that have not ended, the first begun first; no two are of one chat
 }
 
 // New creates a Runtime from the given configuration. With a ConfigDir and a Fingerprint
@@ -82,24 +84,19 @@ func (p *Runtime) Sessions() *Manager { return p.threads }
 // nil when they were, and without a workspace.
 func (p *Runtime) SessionsError() error { return p.threadsErr }
 
-// Start marks the runtime as active. The agent process is spawned lazily
-// by [Turn.Run].
+// Start marks the runtime as active. The agents are started by [Turn.Run].
 func (p *Runtime) Start() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.active = true
 }
 
-// Stop kills the agent process and marks the runtime as inactive.
+// Stop ends the agents of all chats and marks the runtime as inactive.
 func (p *Runtime) Stop() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-
-	if p.turn != nil {
-		p.turn.stopped = true
-		if p.turn.handle != nil {
-			_ = p.turn.handle.Kill() // it fails when the process has already exited
-		}
+	for _, t := range p.turns {
+		t.stop()
 	}
 	p.active = false
 }
@@ -111,69 +108,105 @@ func (p *Runtime) IsRunning() bool {
 	return p.active
 }
 
-// IsTaskLocked reports whether any task-mode thread currently has an
-// in-flight turn pinned to taskID. Returns (true, threadID) when locked,
-// (false, "") otherwise.
-func (p *Runtime) IsTaskLocked(taskID string) (bool, string) {
-	threadID := p.BusyThreadID()
-	threads := p.Sessions()
-	if threadID == "" || threads == nil {
-		return false, ""
-	}
-	cs, err := threads.Store(threadID)
-	if err != nil {
-		return false, ""
-	}
-	sess, err := cs.LoadSession()
-	if err != nil || sess.FocusedTask != taskID {
-		return false, ""
-	}
-	return true, threadID
-}
-
-// BusyThreadID returns the thread of the running turn, or the empty string if
-// nothing is running.
-func (p *Runtime) BusyThreadID() string {
+// Hold keeps every chat from being answered until release is called. It reports false, and
+// holds nothing, while one has a turn or somebody else holds them.
+func (p *Runtime) Hold() (release func(), ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.turn == nil {
-		return ""
+	if p.held || len(p.turns) > 0 {
+		return nil, false
 	}
-	return p.turn.threadID
+	p.held = true
+	return func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.held = false
+	}, true
 }
 
-// LogReader returns a reader of the running turn's live output. It returns nil
-// when nothing is running, or when threadID is given and another thread's turn
-// is running.
+// IsTaskLocked reports whether a chat about a task has a turn, and which chat that is.
+func (p *Runtime) IsTaskLocked(taskID string) (bool, string) {
+	threads := p.Sessions()
+	if threads == nil {
+		return false, ""
+	}
+	for _, threadID := range p.busy() {
+		cs, err := threads.Store(threadID)
+		if err != nil {
+			continue
+		}
+		if sess, err := cs.LoadSession(); err == nil && sess.FocusedTask == taskID {
+			return true, threadID
+		}
+	}
+	return false, ""
+}
+
+// busy returns the chats that have a turn.
+func (p *Runtime) busy() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	threads := make([]string, len(p.turns))
+	for i, t := range p.turns {
+		threads[i] = t.threadID
+	}
+	return threads
+}
+
+// IsBusy reports whether a chat has a turn, also one that was interrupted and is about to end.
+func (p *Runtime) IsBusy(threadID string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.turnOf(threadID) != nil
+}
+
+// Answering returns the chats in which a reply is being written, the first begun first.
+func (p *Runtime) Answering() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	threads := []string{}
+	for _, t := range p.turns {
+		if !t.stopped {
+			threads = append(threads, t.threadID)
+		}
+	}
+	return threads
+}
+
+// turnOf returns the turn of a chat, or nil. The caller holds the mutex.
+func (p *Runtime) turnOf(threadID string) *Turn {
+	for _, t := range p.turns {
+		if t.threadID == threadID {
+			return t
+		}
+	}
+	return nil
+}
+
+// LogReader returns a reader of what the agent writes in a chat now. It returns nil when no
+// reply is being written there.
 func (p *Runtime) LogReader(threadID string) *livelog.Reader {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.turn == nil || (threadID != "" && p.turn.threadID != "" && threadID != p.turn.threadID) {
+	t := p.turnOf(threadID)
+	if t == nil || t.stopped {
 		return nil
 	}
-	return p.turn.log.NewReader()
+	return t.log.NewReader()
 }
 
-// Interrupt kills the agent of the running turn, frees the runtime for the next
-// one and ends the live output. The stored session ID stays, so the next
-// message resumes the conversation. It reports false when nothing is running, or
-// when threadID is given and another thread's turn is running.
+// Interrupt ends the agent of a chat and its live output. The chat has its turn until that
+// has put away what the agent leaves behind. The stored session ID stays, so the next message
+// resumes the conversation. It reports false when no reply is being written in the chat.
 func (p *Runtime) Interrupt(threadID string) bool {
 	p.mu.Lock()
-	t := p.turn
-	if t == nil || (threadID != "" && t.threadID != "" && threadID != t.threadID) {
-		p.mu.Unlock()
+	defer p.mu.Unlock()
+	t := p.turnOf(threadID)
+	if t == nil || t.stopped {
 		return false
 	}
-	p.turn = nil
-	t.stopped = true
-	h, log := t.handle, t.log
-	p.mu.Unlock()
-
-	if h != nil {
-		_ = h.Kill() // it fails when the process has already exited
-	}
-	log.Close()
+	t.stop()
+	t.log.Close()
 	return true
 }
 

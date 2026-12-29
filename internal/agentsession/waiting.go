@@ -22,9 +22,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// Outgoing is a message on its way to the agent. The agent answers one at a
-// time in a workspace, so what is sent meanwhile waits: in the order in which it
-// was sent, whichever chat it is in.
+// Outgoing is a message on its way to the agent. The agent answers one at a time in a chat,
+// so what is sent there meanwhile waits, in the order in which it was sent.
 type Outgoing struct {
 	ID             string `json:"id"`
 	Thread         string `json:"thread"`
@@ -139,21 +138,39 @@ func (m *Manager) Waiting(thread string) []Outgoing {
 	return slices.DeleteFunc(slices.Clone(m.waiting), func(o Outgoing) bool { return o.Thread != thread })
 }
 
-// Next returns the message whose turn it is. A chat that is archived, or whose
-// first message was refused, lets the others go before it.
-func (m *Manager) Next() (Outgoing, bool) {
+// Due returns the chats in which a message can be answered as soon as the agent is free
+// there, the one that has waited longest first.
+func (m *Manager) Due() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	seen := map[string]bool{}
+	var due []string
 	for _, o := range m.waiting {
-		first := !seen[o.Thread]
-		seen[o.Thread] = true
-		i := m.indexOf(o.Thread)
-		if first && o.Refused == "" && i >= 0 && !m.manifest.Threads[i].Archived {
-			return o, true
+		if _, waits := m.next(o.Thread); waits && !slices.Contains(due, o.Thread) {
+			due = append(due, o.Thread)
 		}
 	}
-	return Outgoing{}, false
+	return due
+}
+
+// Next returns the message of a chat whose turn it is. There is none while the chat is
+// archived, or when its first message was refused.
+func (m *Manager) Next(thread string) (Outgoing, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.next(thread)
+}
+
+// next is Next for who holds the mutex.
+func (m *Manager) next(thread string) (Outgoing, bool) {
+	at := m.indexOf(thread)
+	if at < 0 || m.manifest.Threads[at].Archived {
+		return Outgoing{}, false
+	}
+	i := slices.IndexFunc(m.waiting, func(o Outgoing) bool { return o.Thread == thread })
+	if i < 0 || m.waiting[i].Refused != "" {
+		return Outgoing{}, false
+	}
+	return m.waiting[i], true
 }
 
 // Give begins to hand a message that waits to the agent, so that nobody can take
@@ -164,7 +181,7 @@ func (m *Manager) Give(id string) bool {
 	if m.waitingIndex(id) < 0 {
 		return false
 	}
-	m.giving = id
+	m.giving[id] = true
 	return true
 }
 
@@ -174,7 +191,7 @@ func (m *Manager) Give(id string) bool {
 func (m *Manager) Given(o Outgoing) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.giving = ""
+	delete(m.giving, o.ID)
 	waiting := slices.DeleteFunc(slices.Clone(m.waiting), func(w Outgoing) bool { return w.ID == o.ID })
 	return m.saveWaiting(append(slices.Clone(m.given), o), waiting)
 }
@@ -190,7 +207,7 @@ func (m *Manager) Answered(id string) error {
 func (m *Manager) Refuse(id, why string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.giving = ""
+	delete(m.giving, id)
 	i := m.waitingIndex(id)
 	if i < 0 {
 		return ErrNotWaiting
@@ -205,7 +222,7 @@ func (m *Manager) TakeBack(thread, id string) (Outgoing, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	i := m.waitingIndex(id)
-	if i < 0 || m.waiting[i].Thread != thread || m.giving == id {
+	if i < 0 || m.waiting[i].Thread != thread || m.giving[id] {
 		return Outgoing{}, ErrNotWaiting
 	}
 	taken := m.waiting[i]

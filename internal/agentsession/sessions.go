@@ -68,9 +68,9 @@ type Manager struct {
 	manifest threadManifest
 	active   string
 	stores   map[string]*ConversationStore
-	waiting  []Outgoing // the first sent first
-	giving   string     // the one that is being handed to the agent
-	given    []Outgoing // those in their chats that have no reply yet
+	waiting  []Outgoing      // the first sent first
+	giving   map[string]bool // the IDs of those that are being handed to an agent
+	given    []Outgoing      // those in their chats that have no reply yet
 }
 
 // NewThreadManager opens the chats in root. Where there are none yet it makes the first one.
@@ -78,7 +78,7 @@ func NewThreadManager(root string) (*Manager, error) {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return nil, err
 	}
-	tm := &Manager{root: root, stores: map[string]*ConversationStore{}}
+	tm := &Manager{root: root, stores: map[string]*ConversationStore{}, giving: map[string]bool{}}
 	if err := tm.load(); err != nil {
 		return nil, err
 	}

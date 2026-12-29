@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -72,7 +73,7 @@ func begin(t *testing.T, p *Runtime, thread string) *Turn {
 	t.Helper()
 	turn, ok := p.Begin(thread)
 	if !ok {
-		t.Fatal("the runtime is busy")
+		t.Fatalf("the chat %q has a turn", thread)
 	}
 	return turn
 }
@@ -94,9 +95,9 @@ func readLog(t *testing.T, r *livelog.Reader) (string, bool) {
 	return read, true
 }
 
-func TestBeginGivesOutOneTurn(t *testing.T) {
+func TestBeginGivesOutOneTurnForEachChat(t *testing.T) {
 	p := New(Config{})
-	if p.BusyThreadID() != "" || p.LogReader("") != nil {
+	if len(p.Answering()) > 0 || p.LogReader("t1") != nil {
 		t.Error("a new runtime has a turn")
 	}
 	const n = 32
@@ -113,14 +114,38 @@ func TestBeginGivesOutOneTurn(t *testing.T) {
 	if len(turns) != 1 {
 		t.Fatalf("%d turns were given out at the same time", len(turns))
 	}
-	if p.BusyThreadID() != "t1" {
-		t.Errorf("busy thread = %q", p.BusyThreadID())
+	second := begin(t, p, "t2")
+	if got := p.Answering(); !slices.Equal(got, []string{"t1", "t2"}) {
+		t.Errorf("the agent answers in %q", got)
 	}
 	(<-turns).End()
-	if p.BusyThreadID() != "" || p.LogReader("") != nil {
-		t.Error("the runtime is busy after the turn ended")
+	if got := p.Answering(); !slices.Equal(got, []string{"t2"}) || p.IsBusy("t1") || p.LogReader("t1") != nil || p.LogReader("t2") == nil {
+		t.Errorf("the agent answers in %q after the end of the turn of t1", got)
 	}
-	begin(t, p, "t2").End()
+	begin(t, p, "t1").End()
+	second.End()
+}
+
+// TestHold has no chat answered while they are held, which needs that none is.
+func TestHold(t *testing.T) {
+	p := New(Config{})
+	turn := begin(t, p, "t1")
+	if _, ok := p.Hold(); ok {
+		t.Error("the chats are held while one is answered")
+	}
+	turn.End()
+	release, ok := p.Hold()
+	if !ok {
+		t.Fatal("the chats are not held")
+	}
+	if _, ok := p.Hold(); ok {
+		t.Error("two hold the chats")
+	}
+	if _, ok := p.Begin("t1"); ok {
+		t.Error("a chat is answered while it is held")
+	}
+	release()
+	begin(t, p, "t1").End()
 }
 
 // says is a line of an agent's program, and told what is passed on of its first one.
@@ -168,7 +193,7 @@ func TestSecondRunHasItsOwnOutput(t *testing.T) {
 	p := newStarted(t, &backend{processes: []*process{first, second}})
 	turn := begin(t, p, "t1")
 	defer turn.End()
-	live := p.LogReader("")
+	live := p.LogReader("t1")
 	for i, agent := range []*process{first, second} {
 		go func() {
 			_, _ = io.WriteString(agent.stdout, says([]string{"one", "two"}[i]))
@@ -184,7 +209,7 @@ func TestSecondRunHasItsOwnOutput(t *testing.T) {
 	if got, more := readLog(t, live); more {
 		t.Errorf("the first output goes on with %q", got)
 	}
-	if got, _ := readLog(t, p.LogReader("")); untimed(got) != told("two") {
+	if got, _ := readLog(t, p.LogReader("t1")); untimed(got) != told("two") {
 		t.Errorf("the second output = %q", got)
 	}
 }
@@ -207,14 +232,14 @@ func TestRunThatDoesNotStart(t *testing.T) {
 }
 
 func TestInterrupt(t *testing.T) {
-	first, second := newProcess(), newProcess()
-	p := newStarted(t, &backend{processes: []*process{first, second}})
-	if p.Interrupt("") {
-		t.Error("an idle runtime was interrupted")
+	first := newProcess()
+	p := newStarted(t, &backend{processes: []*process{first}})
+	if p.Interrupt("t1") {
+		t.Error("a chat without a turn was interrupted")
 	}
 
 	turn := begin(t, p, "t1")
-	live := p.LogReader("")
+	live := p.LogReader("t1")
 	ran := make(chan struct{})
 	go func() {
 		defer close(ran)
@@ -227,8 +252,10 @@ func TestInterrupt(t *testing.T) {
 		t.Errorf("live output = %q", got)
 	}
 	if p.Interrupt("t2") {
-		t.Error("a turn was interrupted by another thread")
+		t.Error("a turn was interrupted by another chat")
 	}
+	other := begin(t, p, "t2")
+	defer other.End()
 	if !p.Interrupt("t1") {
 		t.Fatal("the running turn was not interrupted")
 	}
@@ -237,23 +264,54 @@ func TestInterrupt(t *testing.T) {
 	}
 	<-ran // the process was killed
 
-	// The next turn begins before the interrupted one has cleaned up.
-	next := begin(t, p, "t2")
-	turn.End()
-	if p.BusyThreadID() != "t2" || p.LogReader("t2") == nil {
-		t.Error("the end of the interrupted turn ended the next one")
-	}
 	if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); !errors.Is(err, ErrNotStarted) {
 		t.Errorf("the interrupted turn ran again: %v", err)
 	}
-	next.End()
+	if got := p.Answering(); !slices.Equal(got, []string{"t2"}) || other.Stopped() || p.LogReader("t2") == nil {
+		t.Errorf("the agent answers in %q after the turn of t1 was interrupted", got)
+	}
+
+	// The chat is taken until the turn has put away what the agent left behind.
+	if _, free := p.Begin("t1"); free || !p.IsBusy("t1") || p.LogReader("t1") != nil || p.Interrupt("t1") {
+		t.Error("the chat is free before the interrupted turn has ended")
+	}
+	turn.End()
+	begin(t, p, "t1").End()
+}
+
+// queue is a backend on which an agent waits for others to end.
+type queue struct {
+	executor.Backend
+	waits chan struct{}
+}
+
+func (q *queue) Launch(ctx context.Context, _ executor.Spec) (executor.Handle, error) {
+	close(q.waits)
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// TestInterruptAnAgentThatWaits holds that a turn ends when it is interrupted although its agent
+// has no process yet, because too many others run.
+func TestInterruptAnAgentThatWaits(t *testing.T) {
+	q := &queue{waits: make(chan struct{})}
+	p := newStarted(t, q)
+	turn := begin(t, p, "t1")
+	defer turn.End()
+	go func() {
+		<-q.waits
+		p.Interrupt("t1")
+	}()
+	if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); !errors.Is(err, ErrNotStarted) || !turn.Stopped() {
+		t.Errorf("the turn ended with %v", err)
+	}
 }
 
 // An agent that was launching when the turn was interrupted, or the session
 // stopped, does not go on working.
 func TestStopWhileTheAgentStarts(t *testing.T) {
 	for name, stop := range map[string]func(p *Runtime){
-		"interrupt": func(p *Runtime) { p.Interrupt("") },
+		"interrupt": func(p *Runtime) { p.Interrupt("t1") },
 		"stop":      (*Runtime).Stop,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -270,18 +328,24 @@ func TestStopWhileTheAgentStarts(t *testing.T) {
 	}
 }
 
-func TestStopKillsTheAgent(t *testing.T) {
-	agent := newProcess()
-	p := newStarted(t, &backend{processes: []*process{agent}})
-	turn := begin(t, p, "t1")
-	defer turn.End()
-	go func() {
-		_, _ = io.WriteString(agent.stdout, "working")
-		p.Stop()
-	}()
-	if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); err != nil {
-		t.Error(err)
+func TestStopKillsTheAgentsOfAllChats(t *testing.T) {
+	agents := []*process{newProcess(), newProcess()}
+	p := newStarted(t, &backend{processes: slices.Clone(agents)})
+	var turns sync.WaitGroup
+	for _, chat := range []string{"t1", "t2"} {
+		turn := begin(t, p, chat)
+		turns.Go(func() {
+			defer turn.End()
+			if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); err != nil || !turn.Stopped() {
+				t.Errorf("the turn of %s ended with %v", chat, err)
+			}
+		})
 	}
+	for _, agent := range agents {
+		_, _ = io.WriteString(agent.stdout, "working")
+	}
+	p.Stop()
+	turns.Wait()
 	if p.IsRunning() {
 		t.Error("the runtime is running after Stop")
 	}

@@ -766,8 +766,8 @@ export interface ChatSession {
 export interface ChatSessionList {
   threads: ChatSession[];
   active_id: string;
-  /** the one the agent answers in */
-  busy_thread_id: string;
+  /** those that the agent answers in, the first begun first */
+  busy_thread_ids: string[];
 }
 
 /** Start is a command that an empty chat offers, because it fits what is there. */
@@ -4865,7 +4865,7 @@ export interface UsageStat {
   count: number;
 }
 
-/** waitingMessage is one that was sent while the agent answered another. */
+/** waitingMessage is one that was sent while the agent answered another in the chat. */
 export interface WaitingChatMessage {
   id: string;
   text: string;

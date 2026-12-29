@@ -118,7 +118,7 @@ func beginTurn(t *testing.T, p *agentsession.Runtime, threadID string) *agentses
 	t.Helper()
 	turn, ok := p.Begin(threadID)
 	if !ok {
-		t.Fatal("the session is busy")
+		t.Fatalf("the chat %q has a turn", threadID)
 	}
 	return turn
 }
@@ -174,10 +174,14 @@ func (f *turnFixture) send(t *testing.T, body map[string]any) *httptest.Response
 		t.Fatal(err)
 	}
 	rec := callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", string(raw))
-	waittest.For(t, testwait.Limit, func() bool {
-		return f.session.BusyThreadID() == "" && f.session.LogReader("") == nil
-	})
+	waittest.For(t, testwait.Limit, func() bool { return isFree(f.session) })
 	return rec
+}
+
+// isFree reports whether no chat has a turn, also none that was interrupted.
+func isFree(p *agentsession.Runtime) bool {
+	chats := p.Sessions()
+	return chats == nil || !slices.ContainsFunc(chats.List(true), func(m agentsession.SessionMeta) bool { return p.IsBusy(m.ID) })
 }
 
 // sendAccepted is send for a message the server must accept.
@@ -1442,8 +1446,8 @@ func TestAgentTurn_FailureThatCannotBeStored(t *testing.T) {
 		onLaunch:  func() { replaceWithDir(t, log) },
 	}}
 	f.sendAccepted(t, map[string]any{"message": "hi"})
-	if f.session.BusyThreadID() != "" {
-		t.Error("the session is still busy")
+	if !isFree(f.session) {
+		t.Error("the chat still has its turn")
 	}
 }
 
@@ -1464,7 +1468,7 @@ func TestAgentTurn_StoppedReply(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
 	for name, stop := range map[string]func(){
-		"by an interrupt":        func() { f.session.Interrupt("") },
+		"by an interrupt":        func() { f.session.Interrupt(f.session.Sessions().ActiveID()) },
 		"with the whole session": f.session.Stop,
 	} {
 		for _, said := range []string{"First I read the", ""} {
@@ -1493,22 +1497,22 @@ func TestAgentTurn_StoppedReply(t *testing.T) {
 	}
 }
 
-// TestAgentTurn_InterruptIsScopedToTheThread refuses to stop another thread's
-// turn and stops the named thread's own.
+// TestAgentTurn_InterruptIsScopedToTheThread stops the turn of the named thread and no other.
 func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
 	defer beginTurn(t, f.session, "t1").End()
+	defer beginTurn(t, f.session, "t3").End()
 
 	rec := callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t2", "")
 	wantResponse(t, rec, http.StatusConflict, "chat_not_running")
-	if f.session.BusyThreadID() == "" {
-		t.Fatal("the other thread's turn was stopped")
+	if got := f.session.Answering(); !slices.Equal(got, []string{"t1", "t3"}) {
+		t.Fatalf("the agent answers in %q", got)
 	}
 	rec = callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t1", "")
 	wantResponse(t, rec, http.StatusOK, "interrupted")
-	if f.session.BusyThreadID() != "" {
-		t.Error("the thread's own turn still runs")
+	if got := f.session.Answering(); !slices.Equal(got, []string{"t3"}) {
+		t.Errorf("the agent answers in %q, want only the other thread", got)
 	}
 }
 
@@ -1526,7 +1530,7 @@ func TestAgentTurn_StreamWithoutATurn(t *testing.T) {
 		t.Errorf("wrote %q with headers %v to a client that left", rec.Body.String(), rec.Header())
 	}
 
-	defer beginTurn(t, f.session, "").End()
+	defer beginTurn(t, f.session, f.session.Sessions().ActiveID()).End()
 	w := newNonFlushingWriter()
 	f.h.StreamAgentMessages(w, httptest.NewRequest(http.MethodGet, "/api/agent/messages/stream", nil))
 	if w.code != http.StatusInternalServerError || !strings.Contains(w.Body(), "streaming_unsupported") {

@@ -715,7 +715,7 @@ export interface Routes {
   'GET /agent/messages': {
     answer: ChatMessage[];
   };
-  /** Send a message to the agent of a chat. It is answered at once or, while the agent answers another, after that. */
+  /** Send a message to the agent of a chat. It is answered at once or, while the agent answers another one in the chat, after that. */
   'POST /agent/messages': {
     body: {
       message: string;
