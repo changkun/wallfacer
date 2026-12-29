@@ -2,7 +2,7 @@
 import { ref as shared } from 'vue';
 import { getStored, setStored } from '../../lib/storage';
 
-// One choice for every large field of the console, and one for those that begin without tools.
+// One choice for the texts that are a page of their own, and one for the fields, which begin without tools.
 const TOOLS = 'wallfacer-text-tools';
 const QUIET = `${TOOLS}-quiet`;
 const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(QUIET)) };
@@ -10,25 +10,29 @@ const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(Q
 
 <script setup lang="ts">
 // A field for Markdown. It looks as it reads while it is written, and what it holds
-// is the text as typed. The row of tools above it can be put away, and a small field
-// has it only when it is asked for. A text that is a page of its own has everything above it,
-// as its end can be far away.
+// is the text as typed.
 //
-// At the foot of a phone (AtFoot) it is one line while nobody writes: what can be added at its
-// left, and at its right what speaks or sends. It grows with the text.
+// It has one shape wherever somebody writes to somebody: a line with one button for all that can
+// be added at its left, and at its right what speaks and sends. It grows with the text. In a
+// narrow place, such as the foot of a phone (AtFoot), the text takes the whole width while
+// somebody writes, and the buttons are below it. The tools for the text come when it is selected,
+// and stay once they are asked for. A text that is a page of its own has everything above it, as
+// its end can be far away.
 import { Transaction } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, nextTick } from 'vue';
-import { useMedia } from '../../lib/useSize';
-import AppIcon from '../AppIcon.vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
+import { useMedia, useSize } from '../../lib/useSize';
 import AppMenu, { type MenuItem } from '../AppMenu.vue';
 import { useDictationStore } from '../dictation';
 import { useIsAtFoot } from '../foot';
 import { usePlace } from '../place';
+import { useUsed } from '../used';
 import { stateOf } from './editor';
 import { setParts, type Part } from './parts';
 import FormatBar from './FormatBar.vue';
 import { formatsAt, toggle, type Format } from './formats';
+import { selectedIn, type Selected } from './selected';
+import SelectionTools from './SelectionTools.vue';
 import SpeakButton from './SpeakButton.vue';
 import SuggestionList from './SuggestionList.vue';
 import ToolsButton from './ToolsButton.vue';
@@ -38,17 +42,17 @@ const props = withDefaults(defineProps<{
   modelValue: string;
   label: string;
   placeholder?: string;
-  /** How many lines it shows at least. It grows with the text. */
+  /** How many lines it shows at least. It grows with the text. With more than one, the buttons are below it. */
   rows?: number;
   /** What a word can become while it is typed, such as a file after "@". */
   sources?: Source[];
-  /** One field of several, or a short text: smaller type and a plain frame. */
+  /** One field of several in a form: as low as those. */
   small?: boolean;
-  /** A large field whose tools are there only once somebody wants them. */
+  /** For a text without a frame that is not a page of its own: what belongs to it is below it. */
   quiet?: boolean;
-  /** One line with what is in the slot beside it, for a field that is not in use. */
-  line?: boolean;
-  /** What else can be added at the foot of a phone, in one menu with the sources. */
+  /** Something that belongs to it and stands outside of it is used. */
+  used?: boolean;
+  /** What else can be added, in one menu with the sources. */
   adds?: MenuItem[];
   /** Without a frame: the text is what the window around it is for, and takes the room in it. */
   bare?: boolean;
@@ -56,7 +60,7 @@ const props = withDefaults(defineProps<{
   parts?: Part[];
   /** The heading below which one stands whose entry is not in the text. */
   partsUnder?: string;
-}>(), { placeholder: undefined, rows: 3, sources: () => [], adds: () => [], parts: () => [], partsUnder: '' });
+}>(), { placeholder: undefined, rows: 1, sources: () => [], adds: () => [], parts: () => [], partsUnder: '' });
 const emit = defineEmits<{
   'update:modelValue': [string];
   /** Before the field uses the key. It does not when the default is prevented. */
@@ -80,6 +84,7 @@ const list = computed(() => suggestions.value?.$el as HTMLElement | undefined ??
 const speaker = ref<InstanceType<typeof SpeakButton> | null>(null);
 const dictation = useDictationStore();
 const listId = useId();
+const size = useSize(box);
 const formats = shallowRef<Format[]>([]);
 let view: EditorView;
 
@@ -100,7 +105,10 @@ watch(open, (now) => {
 function onUpdate(update: ViewUpdate) {
   if (update.docChanged) emit('update:modelValue', textOf());
   if (update.docChanged || (update.selectionSet && open.value)) void menu.look(textOf(), update.state.selection.main.head);
-  if (update.docChanged || update.selectionSet) formats.value = formatsAt(update.state);
+  if (update.docChanged || update.selectionSet) {
+    formats.value = formatsAt(update.state);
+    selected.value = selectedIn(update.view);
+  }
 }
 function onKeydown(e: KeyboardEvent): boolean {
   if (menu.onKeydown(e)) return true;
@@ -168,40 +176,54 @@ function giveUpSpeaking(e: KeyboardEvent) {
   e.preventDefault();
   e.stopPropagation();
 }
-// ---- at the foot of a phone ----
+// ---- its shape ----
 const atFoot = useIsAtFoot();
-const focused = ref(false);
-/** Until the focus is elsewhere for good: a menu or a list of the field gives it back. */
-async function onFocusout(e: FocusEvent) {
-  if (box.value?.contains(e.relatedTarget as Node | null)) return;
-  await nextTick();
-  if (!box.value?.querySelector('[aria-expanded="true"]')) focused.value = false;
-}
+const { used: focused, onFocusout } = useUsed(() => [box.value, over.value?.$el as HTMLElement | undefined]);
 /** In Safari a press on a button takes the focus from the text, and the button would be gone before the finger is up. */
 function keepWriting(e: MouseEvent) {
   if (atFoot.value && focused.value && (e.target as Element).closest('button')) e.preventDefault();
 }
 // A window that is there for the text does not become smaller while something else in it is used.
-const resting = computed(() => atFoot.value && !props.bare && !focused.value && !props.modelValue && !speaker.value?.busy);
-const more = computed<MenuItem[]>(() => [...props.adds, ...props.sources.map((s) => ({ id: s.sign, label: s.name, icon: s.icon }))]);
-function add(id: string) {
-  const source = props.sources.find((s) => s.sign === id);
-  if (source) type(source);
-  else emit('add', id);
-}
-
-const asked = ref(false);
-// On a phone the text has the room, until somebody wants the tools.
-const onPhone = useMedia('(max-width: 768px)');
-const kept = props.quiet ? QUIET : TOOLS;
-const chosen = choices[kept];
-const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : !props.quiet && !onPhone.value));
-// Whoever is speaking has to see it, and how to stop.
-const oneLine = computed(() => props.line && !atFoot.value && !speaker.value?.busy);
+const inUse = computed(() => props.bare || focused.value || props.used || !!props.modelValue || !!speaker.value?.busy);
+const resting = computed(() => atFoot.value && !inUse.value);
+/** Beside the buttons a text would have less than this left for its lines. */
+const NARROW = 440;
+const isNarrow = computed(() => atFoot.value || (size.width > 0 && size.width < NARROW));
+const stacked = computed(() => (isNarrow.value && inUse.value) || (props.rows > 1 && !atFoot.value));
 /** A text that is a page of its own. */
 const onTop = computed(() => props.bare && !props.quiet && !atFoot.value);
 const isSmall = computed(() => props.small && !atFoot.value);
-const tools = computed(() => !oneLine.value && !resting.value && (isSmall.value ? asked.value : wanted.value));
+
+const FORMATTING = 'formatting';
+const more = computed<MenuItem[]>(() => [
+  ...props.adds, ...props.sources.map((s) => ({ id: s.sign, label: s.name, icon: s.icon })),
+  ...(onTop.value ? [] : [{ id: FORMATTING, label: 'Formatting', icon: 'text-style' as const, checked: tools.value || undefined, separated: true }]),
+]);
+function add(id: string) {
+  const source = props.sources.find((s) => s.sign === id);
+  if (source) type(source);
+  else if (id === FORMATTING) showTools();
+  else emit('add', id);
+}
+
+// ---- the tools for the text ----
+const asked = ref(false);
+// On a phone the text has the room, until somebody wants the tools.
+const onPhone = useMedia('(max-width: 768px)');
+const kept = props.bare && !props.quiet ? TOOLS : QUIET;
+const chosen = choices[kept];
+const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : onTop.value && !onPhone.value));
+const selected = shallowRef<Selected | null>(null);
+/** The pointer is still choosing what is selected. */
+const choosing = ref(false);
+function onPress() {
+  choosing.value = true;
+  window.addEventListener('pointerup', () => { choosing.value = false; }, { once: true });
+}
+const selecting = computed(() => !!selected.value && focused.value && !choosing.value);
+/** At the foot of a phone the field grows upwards and leaves the text where it is, and the system has its own menu over what is selected. */
+const tools = computed(() => !resting.value && ((isSmall.value ? asked.value : wanted.value) || (atFoot.value && selecting.value)));
+const over = ref<InstanceType<typeof SelectionTools> | null>(null);
 function showTools() {
   if (isSmall.value) {
     asked.value = !asked.value;
@@ -209,15 +231,21 @@ function showTools() {
   }
   chosen.value = wanted.value ? 'off' : 'on';
   setStored(kept, chosen.value);
+  if (!onTop.value) view.focus();
 }
 
-defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
+defineExpose({
+  focus: () => view.focus(),
+  element: () => view.contentDOM,
+  /** Whether it is one line at the foot of a phone, because nobody writes. */
+  resting,
+});
 </script>
 
 <template>
   <div
     ref="box" class="prompt-box md-field"
-    :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': bare && !atFoot, 'md-field--foot': atFoot, 'md-field--tall': bare && atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
+    :class="{ 'md-field--small': isSmall, 'md-field--bare': bare && !atFoot, 'md-field--tall': bare && atFoot, 'md-field--stacked': stacked, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
     @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout" @mousedown="keepWriting"
   >
     <div v-if="onTop" class="md-field__top">
@@ -226,38 +254,26 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
       <ToolsButton :on="tools" @press="showTools" />
     </div>
     <FormatBar v-else-if="tools" class="md-field__tools" :on="formats" @use="use" />
-    <AppMenu v-if="atFoot && more.length" :items="more" label="Add" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
-    <div ref="host" class="md-field__text" :style="{ '--rows': rows }" @focusin="focused = true" />
+    <AppMenu v-if="!bare || atFoot" :items="more" label="Insert" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
+    <div ref="host" class="md-field__text" :style="{ '--rows': rows }" @focusin="focused = true" @pointerdown="onPress" />
     <div class="md-field__under"><slot name="under" /></div>
-    <div v-if="!onTop || sources.length || $slots.default" class="prompt-box__bar">
-      <template v-if="!oneLine">
-        <ToolsButton v-if="!resting && !onTop" class="md-field__format" :on="tools" @press="showTools" />
-        <template v-if="!atFoot"><button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button></template>
-        <slot v-if="resting && $slots.rest" name="rest" />
-        <span v-else-if="dictation.listen && !onTop" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
-      </template>
+    <div v-if="!onTop || more.length || $slots.default" class="prompt-box__bar">
+      <AppMenu v-if="bare && !atFoot && more.length" :items="more" label="Insert" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
+      <slot v-if="resting && $slots.rest" name="rest" />
+      <span v-else-if="dictation.listen && !onTop" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
       <slot :resting="resting" />
     </div>
     <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>
     <Teleport to="body">
       <SuggestionList v-if="open" :id="listId" ref="suggestions" v-model:at="activeIndex" :items="items" :error="error" :style="place" @choose="menu.choose" />
+      <SelectionTools v-if="selecting && !tools" ref="over" :of="selected" :on="formats" @use="use" @focusout="onFocusout" />
     </Teleport>
   </div>
 </template>
 
 <style scoped>
 .md-field {
-  --md-side: 16px;
   font-family: var(--font-sans);
-}
-.md-field--small {
-  --md-size: var(--fs-base);
-  --md-side: 12px;
-  border-radius: var(--r-lg);
-  box-shadow: none;
-}
-.md-field__tools {
-  padding: 8px 8px 0;
 }
 .md-field__top {
   display: flex;
@@ -270,9 +286,6 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 .md-field__top > :deep(.format-bar) {
   flex: 1;
   min-width: 0;
-}
-.md-field--small > .md-field__tools {
-  padding: 5px 5px 0;
 }
 .md-field__text {
   min-width: 0;
@@ -290,38 +303,12 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 }
 .md-field__text :deep(.cm-editor .cm-content) {
   min-width: 0;
-  min-height: calc(var(--rows) * 1.5em + 20px);
-  padding: 12px 0 8px;
   color: var(--ink);
   caret-color: var(--ink);
   font-size: var(--md-size, var(--fs-base));
 }
 .md-field__text :deep(.cm-editor .cm-placeholder) {
   color: var(--ink-3);
-}
-.md-field--small .md-field__text :deep(.cm-editor .cm-content) {
-  min-height: calc(var(--rows) * 1.5em + 14px);
-  padding: 8px 0 6px;
-}
-.md-field__under {
-  display: contents;
-}
-.md-field--small > .prompt-box__bar {
-  padding: 0 5px 5px;
-}
-.md-field--line {
-  flex-direction: row;
-  align-items: center;
-}
-.md-field--line > .md-field__text {
-  flex: 1;
-}
-.md-field--line > .md-field__text :deep(.cm-editor .cm-content) {
-  min-height: 0;
-  padding: 9px 0;
-}
-.md-field--line > .prompt-box__bar {
-  padding: 0 6px 0 0;
 }
 /* The text and the marks of the tools begin where everything else in the window does. */
 .md-field--bare {
@@ -330,15 +317,15 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   border: none;
   border-radius: 0;
   background: none;
-  box-shadow: none;
 }
 .md-field--bare > .md-field__tools {
-  padding: 0;
   margin-left: -5px;
 }
+.md-field--bare > .md-field__under {
+  display: contents;
+}
 .md-field--bare > .prompt-box__bar {
-  padding: 0;
-  margin-left: -4px;
+  margin-left: -6px;
 }
 .md-field--bare > .md-field__text {
   flex: 1;
@@ -349,7 +336,8 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   min-width: 0;
 }
 .md-field--bare > .md-field__text :deep(.cm-editor .cm-content) {
-  padding-top: 4px;
+  min-height: calc(var(--rows) * 1.5em + 20px);
+  padding: 4px 0 8px;
 }
 /* A phone enlarges the page for smaller type when the field gets the focus. */
 @media (max-width: 720px) {
@@ -362,4 +350,4 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   }
 }
 </style>
-<style scoped src="./foot-field.css"></style>
+<style scoped src="./field-shape.css"></style>

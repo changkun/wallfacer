@@ -25,8 +25,8 @@ dispatched_task_id: null
 ## Overview
 
 What a person writes to an agent or to another person is Markdown. While it is
-written it looks the way it reads: `**bold**` is bold and `- ` is a bullet. A row of
-tools above the text does the same for somebody who does not know the marks.
+written it looks the way it reads: `**bold**` is bold and `- ` is a bullet. Tools do the
+same for somebody who does not know the marks.
 
 One part does this for every such field: `MarkdownField` in `ui/markdown/`.
 
@@ -54,6 +54,34 @@ line gets an indent. The text is never written from what is shown.
 | `contenteditable` with own code | Input methods, undo and selection differ in every browser. |
 | A preview beside the text | It was there as a button. The person has to leave the text to see it. |
 
+## The shape
+
+A field with a frame is one line until there is more to see (`field-shape.css`):
+
+```
+[ +  Message the agent…                              mic  send ]
+  logo  Sign in with a device code ×
+```
+
+- **One button for all that can be added**, **+** at its left (`Insert`): files, what the
+  screen adds to them, the sources of `@` and `/`, and **Formatting**. No row of icons
+  stands in the field for what most messages do without. Everything in the menu has a
+  second way: a file is dropped, a sign is typed, a tool has a key.
+- **At its right it speaks and sends.** `SendButton` is an arrow everywhere, with what a press
+  does as its label. It is a grey mark until there is something to send, so a field at rest has
+  no dark button. While an agent answers and nothing is written, Stop has its place.
+- **It grows with the text**, and the buttons stay on the last line. A field narrower than 440px,
+  and one at the foot of a phone, gives the text the whole width while somebody writes and puts
+  the buttons below it. Files stand above the text.
+- **What a message goes with is outside of it** (`UnderField.vue`), in grey words without a
+  frame, on the line of the text: the model as its logo alone, the spec, what was attached, the
+  comments, who reads it. A field that is about nothing has no such line.
+- A button lies in the corner of the field with the corners of the field less the room between
+  them. `small` is the same shape in a form, as low as its other fields.
+
+The shape is the same for a chat, its window, a message to a task, a comment, an answer, a note
+and what an agent should do. A screen gives the field its words and its menu, and no size.
+
 ## How it looks and works
 
 | Markdown | In the field |
@@ -78,14 +106,16 @@ line gets an indent. The text is never written from what is shown.
   headings), link, numbered list, bullets, quote, code, code block and divider. A tool
   is pressed while the cursor is in what it makes, and pressing it again undoes it.
   Underline is not among them: Markdown has no mark for it.
+- The tools come when they are of use: over a text that is selected, once the pointer has let go
+  (`SelectionTools.vue`). On a phone the system has its own menu there, so they are above the
+  text in the field, which grows upwards. **Formatting** in the menu of the field keeps the row
+  in every field, and is remembered.
 - The row is one stop for Tab; the arrow keys move in it. In a narrow field the last
-  four tools are in a menu.
-- **Aa** in the bar below the text hides the row, in every field, and is remembered. In the
-  field of the chat and in the form of a task the row is hidden until it is asked for,
-  with a choice of its own.
+  four tools are in a menu, and on a phone all of it fits into 390px.
 - **Without a frame** (`bare`) the field is the content of its window, as in the form of a
   task. Where the text is the page itself, as an open note, all its tools are above it,
-  dictation and **Aa** too, so that nothing stands under the last line.
+  dictation and **Aa** too, so that nothing stands under the last line. The row is there from the
+  beginning, and **Aa** hides it, with a choice of its own.
 - **A screen can draw an entry of a list itself** (`parts`). A note does that with what there
   is to do, which has a button and a state. The text keeps the entry as it is written.
 - **Preview** is gone from the prompt of a task and from the system prompts. The field
@@ -109,7 +139,10 @@ waits, and a comment on a line.
 | File in `ui/markdown/` | Job |
 |---|---|
 | `MarkdownField.vue` | The box: tools, text, menu for `@` and `/`, bar |
+| `field-shape.css` | The shape of a field with a frame |
+| `UnderField.vue` | The line under a field |
 | `FormatBar.vue` | The row of tools |
+| `SelectionTools.vue`, `selected.ts` | The same tools over a selected text |
 | `formats.ts` | What a tool does to the text, and which ones the cursor is in |
 | `live.ts` | What lies over the text |
 | `keys.ts` | What Enter, Backspace and Tab do in a list, a quote and a code block |

@@ -47,8 +47,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <AtFoot v-slot="{ there }" :about="label" :leave="undo" @leave="emit('undo')">
     <form class="comment-form" @submit.prevent="submit" @keydown="onKeydown">
-      <MarkdownField ref="field" v-model="text" :rows="2" small :sources="[fileSource]" :label="label" :placeholder="placeholder ?? label">
-        <span class="comment-form__gap" />
+      <MarkdownField ref="field" v-model="text" :sources="[fileSource]" :label="label" :placeholder="placeholder ?? label">
         <slot />
         <button v-if="undo && !there" type="button" class="btn quiet" @click="emit('undo')">{{ undo }}</button>
         <SendButton type="submit" :label="verb" :disabled="!text.trim()" :busy="action.busy()" />
@@ -68,8 +67,5 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--err-ink);
-}
-.comment-form__gap {
-  flex: 1;
 }
 </style>

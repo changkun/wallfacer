@@ -1,22 +1,14 @@
 <script setup lang="ts">
-// The button that sends what is in a field: its words, and at the foot of a phone the round one
-// that every other app has there. A press on that one leaves the keyboard where it is.
+// The button that sends what is in a field. Its label says what a press does, where the field does
+// not say it. It is a grey mark until there is something to send, so that a field at rest is one
+// calm line. A press leaves the keyboard of a phone where it is.
 import AppIcon from './AppIcon.vue';
-import { useIsAtFoot } from './foot';
 
-defineProps<{ label: string; busy?: boolean; disabled?: boolean; type?: 'button' | 'submit'; /** Everywhere without its words. */ icon?: boolean }>();
-const atFoot = useIsAtFoot();
+withDefaults(defineProps<{ label: string; /** Why it cannot be pressed, or its keys. */ title?: string; busy?: boolean; disabled?: boolean; type?: 'button' | 'submit' }>(), { title: undefined, type: 'button' });
 </script>
 
 <template>
-  <button v-if="atFoot || icon" :type="type ?? 'button'" class="icon-btn solid" :class="{ 'send-button': atFoot }" :aria-label="label" :disabled="disabled || busy" @mousedown.prevent>
-    <AppIcon :name="busy ? 'spinner' : 'send'" :size="atFoot ? 18 : 15" />
+  <button :type="type" class="icon-btn send-button" :class="{ solid: !disabled }" :aria-label="label" :title="title ?? label" :disabled="disabled || busy" @mousedown.prevent>
+    <AppIcon :name="busy ? 'spinner' : 'send'" :size="17" />
   </button>
-  <button v-else :type="type ?? 'button'" class="btn sm" :disabled="disabled || busy"><slot>{{ label }}</slot></button>
 </template>
-
-<style scoped>
-.send-button {
-  border-radius: 50%;
-}
-</style>

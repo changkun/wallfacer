@@ -428,13 +428,13 @@ describe('a new task', () => {
       await open();
       expect(dialog().classList.contains('is-sheet')).toBe(true);
       const parts = () => [...atFoot()[0].querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
-      expect(parts()).toEqual(['Add', 'Formatting', 'Add task']);
+      expect(parts()).toEqual(['Insert', 'Add task']);
       await press(/^Schedule/);
       prompt().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       await settle();
-      expect(parts()).toEqual(['Add', 'Formatting', 'Add task']);
+      expect(parts()).toEqual(['Insert', 'Add task']);
       await press('Now');
-      expect(parts()).toEqual(['Add', 'Formatting', 'Start']);
+      expect(parts()).toEqual(['Insert', 'Start']);
       await fill(prompt(), 'Fix the rail');
       await press('Start');
       expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Fix the rail', start: true }]);

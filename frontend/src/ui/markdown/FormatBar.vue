@@ -106,7 +106,7 @@ function onKeydown(e: KeyboardEvent) {
 .format-bar :deep(.format-bar__narrow) {
   display: none;
 }
-/* The whole row takes this much on a phone, and less elsewhere. */
+/* The whole row takes this much with a pointer. */
 @container (max-width: 340px) {
   .format-bar__wide {
     display: none;
@@ -115,17 +115,30 @@ function onKeydown(e: KeyboardEvent) {
     display: inline-flex;
   }
 }
-/* On a phone the buttons are larger and stand side by side. */
-@media (max-width: 720px) {
+/* On a phone each is as large as a finger needs, and shares the line with the others where
+   that is too narrow for all of them. */
+@media (max-width: 860px) {
   .format-bar {
     gap: 0;
   }
   .format-bar__line {
-    margin: 0 2px;
+    margin: 0 1px;
   }
   .format-bar :deep(.icon-btn) {
-    width: 30px;
-    height: 30px;
+    flex: 0 1 40px;
+    min-width: 0;
+    height: 40px;
+    margin-block: 0;
+  }
+}
+@media (max-width: 860px) {
+  @container (max-width: 460px) {
+    .format-bar__wide {
+      display: none;
+    }
+    .format-bar :deep(.format-bar__narrow) {
+      display: inline-flex;
+    }
   }
 }
 </style>

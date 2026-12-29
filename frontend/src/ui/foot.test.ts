@@ -60,13 +60,13 @@ it('is one line until somebody writes, with what can be added behind one button'
   windowIs(390);
   await show(withFoot(Page), { pinia: stores() });
   const names = () => [...atFoot()[0].querySelectorAll<HTMLElement>('button')].filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.getAttribute('aria-label'));
-  expect(names()).toEqual(['Add']);
-  await press('Add');
+  expect(names()).toEqual(['Insert']);
+  await press('Insert');
   await press('Files…');
   expect(added.value).toBe('files');
   await fill(field('Reply'), 'More of it');
   await settle();
-  expect(names()).toEqual(['Add', 'Formatting', 'Send']);
+  expect(names()).toEqual(['Insert', 'Send']);
   await press('Send');
   expect(sent.value).toBe('More of it');
 });
