@@ -24,7 +24,7 @@ async function remove() {
   <section class="sound" aria-label="Recording">
     <audio :key="note.sound!.since" class="sound__player" controls preload="none" :src="soundOf(note)" />
     <p class="sound__until">{{ playTime(note.sound!.seconds ?? 0) }}{{ note.sound!.until ? ` · deleted on ${dateTime(note.sound!.until, now)}` : '' }}</p>
-    <button type="button" class="btn quiet danger" :disabled="deleting.busy()" @click="remove">Delete</button>
+    <button type="button" class="btn quiet danger at-end" :disabled="deleting.busy()" @click="remove">Delete</button>
   </section>
 </template>
 
