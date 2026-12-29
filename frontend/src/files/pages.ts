@@ -3,10 +3,10 @@
 // which a page runs without any rights of the console.
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
-import { api } from '../api/client';
-import type { ArtifactInfo, ArtifactList } from '../api/types';
+import type { ArtifactInfo } from '../api/types';
 import { pathIn, within } from '../lib/paths';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
 
 export const FOLDER = 'artifacts';
@@ -22,7 +22,7 @@ export const usePagesStore = defineStore('pages', () => {
   const list = useResource<ArtifactInfo[]>(
     async (signal) => {
       if (!home.value.length) return [];
-      const { artifacts } = await api<ArtifactList>('GET', inWorkspace('/artifacts'), undefined, signal);
+      const { artifacts } = await call('GET /artifacts', { signal });
       return artifacts.filter((a) => isPage(a.name) || PICTURE.test(a.name));
     },
     { forgetOn: [() => workspace.id, () => workspace.foldersKey] },

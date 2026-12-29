@@ -1,11 +1,10 @@
 // All files of the workspace by name, for finding one by a few letters of it.
-import { api } from '../api/client';
 import { basename, pathIn } from '../lib/paths';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 
 /** Each begins with the name of the folder of the workspace that it is in. */
 export async function loadFileNames(signal?: AbortSignal): Promise<string[]> {
-  return (await api<{ files: string[] | null }>('GET', inWorkspace('/files'), undefined, signal)).files ?? [];
+  return (await call('GET /files', { signal })).files;
 }
 
 /**

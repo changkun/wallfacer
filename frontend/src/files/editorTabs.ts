@@ -2,12 +2,12 @@
 // here and not in the editor, so that nothing is lost when another page is opened.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { api } from '../api/client';
 import { basename, parentOf } from '../lib/paths';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useDialogStore } from '../ui/dialog';
 import { hasChanged, isGone, readFile, saveFile, whyNot } from './file';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 // Browsers keep ⌘W for themselves, so a page can only bring the tabs back.
 const STORAGE_KEY = 'wallfacer-editor-tabs';
@@ -69,7 +69,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   watch(() => tabs.value.length > 0 && workspace.foldersKey, async (needed) => {
     if (!needed) return;
     try {
-      const folders = await api<{ path: string; is_git_repo: boolean }[]>('GET', inWorkspace('/git/status'));
+      const folders = await call('GET /git/status');
       repositories.value = folders.filter((f) => f.is_git_repo).map((f) => f.path);
     } catch { /* Then the editor says nothing about commits. */ }
   });

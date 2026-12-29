@@ -4,10 +4,10 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import type { FileEntry } from '../api/types';
-import { api } from '../api/client';
 import { basename, folderNames, pathIn } from '../lib/paths';
 import { reason } from '../ui/action';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export interface FileRow {
   /** The path, after the folder of the workspace: one of these may lie in another. */
@@ -46,7 +46,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     const turn = (asked.get(folder) ?? 0) + 1;
     asked.set(folder, turn);
     try {
-      const list = await api<FileEntry[]>('GET', inWorkspace(`/explorer/tree?${new URLSearchParams({ workspace: root, path: folder })}`));
+      const list = await call('GET /explorer/tree', { query: { workspace: root, path: folder } });
       if (asked.get(folder) !== turn) return;
       entries.set(folder, list.filter(shown));
       problems.delete(folder);
