@@ -475,7 +475,7 @@ export const SCENES = {
   'task-history': { at: task(TASK.signIn, 'events') },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
-  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Your changes are in the way').first().waitFor() },
+  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Blocked by uncommitted changes').first().waitFor() },
   'board-others': { at: '/board', before: asked, open: (page) => page.getByText('Chen wrote about it').first().waitFor({ state: 'attached' }) },
   'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByText('Which weeks does it export?').waitFor() },
   'task-asks': { at: task(TASK.csv), before: letters, open: hasAsked },

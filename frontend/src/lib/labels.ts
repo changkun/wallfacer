@@ -63,7 +63,7 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   commit: 'Git rejected the commit',
   conflict: 'The conflict was not resolved',
   check: 'The check failed',
-  in_the_way: 'Your changes are in the way',
+  in_the_way: 'Blocked by uncommitted changes',
   refused: 'The remote rejected the push',
   host: 'The pull request could not be opened',
   closed: 'The pull request was closed',
