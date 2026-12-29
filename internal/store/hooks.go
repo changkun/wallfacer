@@ -99,6 +99,15 @@ func (t *Task) HookOn(run HookRun) (HookRun, bool) {
 	return t.Hooks[at], true
 }
 
+// NotPassed returns the first hook that ran when the work was done and has not passed it.
+func (t *Task) NotPassed() (HookRun, bool) {
+	at := slices.IndexFunc(t.Hooks, func(r HookRun) bool { return r.Moment == hooks.Done && r.Outcome != hooks.Passed })
+	if at < 0 {
+		return HookRun{}, false
+	}
+	return t.Hooks[at], true
+}
+
 // BeginHook stores that a hook runs, in place of its last run in the same folder, and
 // returns the ID of the run.
 func (s *Store) BeginHook(_ context.Context, id uuid.UUID, run HookRun) (string, error) {
