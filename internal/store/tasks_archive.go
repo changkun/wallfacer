@@ -140,6 +140,33 @@ func (s *Store) FindTask(_ context.Context, p *Principal, id uuid.UUID) (TaskRec
 	return rec, true
 }
 
+// shortID is how many characters of an ID the agents and the links in a text name a task by.
+const shortID = 8
+
+// IsShortID reports whether a name of a task is the beginning of its ID, see [Store.FindShortID].
+func IsShortID(named string) bool { return len(named) == shortID }
+
+// FindShortID returns the task that p may see whose ID begins with these 8 characters. It is
+// false when there is none, or several, and a deleted task is not found by it.
+func (s *Store) FindShortID(_ context.Context, p *Principal, short string) (TaskRecord, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var found *Task
+	for id, t := range s.tasks {
+		if !IsShortID(short) || !strings.HasPrefix(id.String(), short) || !p.Sees(t) {
+			continue
+		}
+		if found != nil {
+			return TaskRecord{}, false
+		}
+		found = t
+	}
+	if found == nil {
+		return TaskRecord{}, false
+	}
+	return TaskRecord{Task: deepCloneTask(found)}, true
+}
+
 // DeletedTasks returns the deleted tasks that p may see and that can still be
 // restored, the last deleted first.
 func (s *Store) DeletedTasks(_ context.Context, p *Principal) []TaskRecord {

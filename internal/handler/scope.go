@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -100,6 +101,14 @@ func WithTaskOrPart(serve func(*Board, http.ResponseWriter, *http.Request, uuid.
 // taskOf returns the id of the task, or of the part if that will do, which the address of a
 // request names. It has answered the request when there is none.
 func (b *Board) taskOf(w http.ResponseWriter, r *http.Request, orPart bool) (id uuid.UUID, ok bool) {
+	// A text names a task by the beginning of its ID. That is enough to look at it, and not to change it.
+	if short := r.PathValue("id"); r.Method == http.MethodGet && store.IsShortID(short) {
+		task, found := b.store.FindShortID(r.Context(), principalFromRequest(r), short)
+		if !found {
+			fail(w, r, failTaskNotFound, nil)
+		}
+		return task.ID, found
+	}
 	id, ok = PathID(w, r)
 	if !ok {
 		return id, false

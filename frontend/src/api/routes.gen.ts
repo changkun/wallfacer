@@ -1398,7 +1398,7 @@ export interface Routes {
   'GET /tasks/deleted': {
     answer: TaskRecord[];
   };
-  /** Read one task, whether it is live, archived or deleted. */
+  /** Read one task, whether it is live, archived or deleted. The first 8 characters of an ID find one that is not deleted. */
   'GET /tasks/{id}': {
     answer: TaskRecord;
   };

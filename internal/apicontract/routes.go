@@ -1094,7 +1094,7 @@ var Routes = []Route{
 
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}", Name: "GetTask",
-		Description: "Read one task, whether it is live, archived or deleted.",
+		Description: "Read one task, whether it is live, archived or deleted. The first 8 characters of an ID find one that is not deleted.",
 		Tags:        []string{"tasks"},
 	},
 	{
