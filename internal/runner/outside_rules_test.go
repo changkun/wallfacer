@@ -10,6 +10,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -212,12 +213,9 @@ func TestRules_WhoseModelsReadTheCode(t *testing.T) {
 		t.Errorf("the timeline does not say once who works:\n%s", notes)
 	}
 
-	launched := len(b.launches())
-	if _, err := b.Review(t.Context(), runner.ReviewTurn{On: harness.Claude, Session: "s", Dir: repo, Folders: []string{repo}, Prompt: "look"}); err == nil || !strings.Contains(err.Error(), "Claude may not be used") {
-		t.Errorf("a session of Claude goes on in a review: %v", err)
-	}
-	if n := len(b.launches()); n != launched {
-		t.Error("an agent was started that may not read the code")
+	b.follow(always(codexSays(passes)))
+	if task = b.review(task, hooks.OneReviewer); outcomes(task) != "Review: passed" || !strings.HasSuffix(b.ranOn(), ", codex") {
+		t.Errorf("the review ended as %s, and the agents ran on %q", outcomes(task), b.ranOn())
 	}
 	if on, err := b.Computer(repo).For(harness.Choice{Model: "sonnet"}, harness.Need{}); err != nil || on.Harness != harness.Codex {
 		t.Errorf("work in the repository runs on %+v: %v", on, err)

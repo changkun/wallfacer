@@ -130,11 +130,6 @@ func TestEdge_SummaryOfALongTask(t *testing.T) {
 	if _, err := os.Stat(l.Dir); !os.IsNotExist(err) {
 		t.Errorf("what the agent had to read stays: %v", err)
 	}
-
-	b.GenerateTestOversight(task.ID, 1)
-	if l := b.launches()[1]; strings.Contains(l.Input, "Turn 1") || !strings.Contains(l.Input, "The login works now.") {
-		t.Errorf("the summary of a test that began after turn 1 is told %q", recordIn(l.Input))
-	}
 }
 
 // TestEdge_SummaryByATemplateOfOnesOwn checks a template that somebody wrote while the whole

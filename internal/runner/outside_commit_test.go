@@ -185,8 +185,7 @@ func TestEdge_SyncBringsInMain(t *testing.T) {
 
 // TestEdge_SyncHandsAConflictToTheAgent checks that a conflict becomes a message
 // for the task's own agent, in its conversation, and that the worktree is on its
-// branch with all of its commits. The test and the review of the work before do
-// not count any more.
+// branch with all of its commits.
 func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
@@ -196,8 +195,6 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	commit(t, repo, "README.md", "main side\n")
 	if err := errors.Join(
 		b.store.UpdateTaskResult(t.Context(), task.ID, "changed it", "s0", "end_turn", 0),
-		b.store.UpdateTaskTestRun(t.Context(), task.ID, false, "pass"),
-		b.store.UpdateTaskReview(t.Context(), task, 0, "", "/sessions/1"),
 		b.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress),
 	); err != nil {
 		t.Fatal(err)
@@ -207,9 +204,6 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	got := b.task(task)
 	if got.Status != store.TaskStatusWaiting || text(got.Result) != "merged by hand" {
 		t.Errorf("status %s, result %q, want the agent's turn", got.Status, text(got.Result))
-	}
-	if got.LastTestResult != "" || got.ReviewOutcome != "" {
-		t.Errorf("test %q, review %q, want both gone", got.LastTestResult, got.ReviewOutcome)
 	}
 	if told := strings.Join(b.taskLaunches()[0].Args, " "); !strings.Contains(told, conflictPrompt) || !strings.Contains(told, "README.md") || !strings.Contains(told, "--resume s0") {
 		t.Errorf("the agent was told %q, want the conflict in its conversation", told)

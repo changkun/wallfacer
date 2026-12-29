@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -330,58 +331,28 @@ func TestEdge_StopAWorkflowSideBySide(t *testing.T) {
 	}
 }
 
-// TestEdge_TestOfAWorkflow checks that a test of a task that waits after a
-// workflow has one agent, the tester, and stores its verdict.
-func TestEdge_TestOfAWorkflow(t *testing.T) {
-	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("wrote it"), says("it is good"), says("all done"), says("**PASS**")), crewOf(t, inSequence))
-	task := b.run(b.addCrewTask(store.TaskCreateOptions{}))
-	ctx := context.Background()
-	if err := b.store.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := b.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	task = b.test(task, "check the work")
-	if task.Status != store.TaskStatusWaiting || task.LastTestResult != "pass" || text(task.Result) != "all done" {
-		t.Errorf("status %s, verdict %q, result %q, want a pass beside the workflow's answer", task.Status, task.LastTestResult, text(task.Result))
-	}
-	ran := b.taskLaunches()
-	if b.crew() != "writer checker thinker other" || !sameFile(ran[3].Dir, task.WorktreePaths[b.cfg.Workspaces[0]]) {
-		t.Errorf("launched %q, the last in %s, want one tester in the worktree", b.crew(), ran[len(ran)-1].Dir)
-	}
-}
-
-// TestEdge_WorkflowLikeImplement checks a copy of the built-in workflow: the tester
-// is asked to verify the work, and the title, the summary and the commit
-// message come when they do for every task, not from agents in the sequence.
+// TestEdge_WorkflowLikeImplement checks a copy of the built-in workflow: the title, the summary
+// and the commit message come when they do for every task, not from agents in the sequence.
 func TestEdge_WorkflowLikeImplement(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("wrote it"), says("**PASS**")),
-		crewOf(t, "  - agent_slug: impl\n  - agent_slug: test\n"+
+	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("wrote it"), says("it is good")),
+		crewOf(t, "  - agent_slug: impl\n  - agent_slug: checker\n"+
 			"  - agent_slug: commit-msg\n    run_in_parallel_with: [title, oversight]\n"+
 			"  - agent_slug: title\n    run_in_parallel_with: [commit-msg, oversight]\n"+
 			"  - agent_slug: oversight\n    run_in_parallel_with: [commit-msg, title]\n"))
-	task := b.addCrewTask(store.TaskCreateOptions{Criteria: "it compiles"})
+	task := b.addCrewTask(store.TaskCreateOptions{})
 	task = b.run(task)
-	if task.Status != store.TaskStatusWaiting || text(task.Result) != "**PASS**" || task.Turns != 2 {
+	if task.Status != store.TaskStatusWaiting || text(task.Result) != "it is good" || task.Turns != 2 {
 		t.Fatalf("status %s, result %q, %d turns, want it to wait after two", task.Status, text(task.Result), task.Turns)
-	}
-	got := strings.Join(b.taskLaunches()[1].Args, " ")
-	for _, want := range []string{testPrompt, task.Prompt, "it compiles", "wrote it"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the tester was not told %q: %q", want, got)
-		}
 	}
 	if o, err := b.store.GetOversight(task.ID); err != nil || o.Status != store.OversightStatusReady {
 		t.Errorf("summary %+v, error %v, want it ready", o, err)
 	}
 }
 
-// TestEdge_ATesterSeesTheWholeWork checks that a tester is told commands that show all that the
-// agent before it has changed, whatever its length, and that the change is not in the prompt.
-func TestEdge_ATesterSeesTheWholeWork(t *testing.T) {
+// TestReview_SeesTheWholeWork checks that a reviewer is told commands that show all that the
+// agent of the task has changed, whatever its length, and that the change is not in the prompt.
+func TestReview_SeesTheWholeWork(t *testing.T) {
 	t.Parallel()
 	for name, folders := range map[string]int{"one folder": 1, "two folders": 2} {
 		t.Run(name, func(t *testing.T) {
@@ -392,10 +363,10 @@ func TestEdge_ATesterSeesTheWholeWork(t *testing.T) {
 			}
 			wrote := says("wrote it")
 			wrote.Files = map[string]string{"README.md": strings.Repeat("a line of the change\n", 2000), "new.txt": "x"}
-			b := newBench(t, repos, crewRules(wrote, says("**PASS**")), crewOf(t, "  - agent_slug: impl\n  - agent_slug: test\n"))
-			b.run(b.addCrewTask(store.TaskCreateOptions{}))
-			tester := b.taskLaunches()[1]
-			prompt := strings.Join(tester.Args, " ")
+			b := newBench(t, repos, taskRules(wrote, says(passes)))
+			b.review(b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})), hooks.OneReviewer)
+			reviewer := b.taskLaunches()[1]
+			prompt := strings.Join(reviewer.Args, " ")
 			if strings.Contains(prompt, "a line of the change") {
 				t.Error("the change stands in the prompt")
 			}
@@ -403,7 +374,7 @@ func TestEdge_ATesterSeesTheWholeWork(t *testing.T) {
 			commands := regexp.MustCompile("`(git [^`]+)`").FindAllStringSubmatch(prompt, -1)
 			for _, command := range commands {
 				line := strings.Replace(command[1], "<file>", "README.md", 1)
-				out, err := exec.Command("sh", "-c", "cd '"+tester.Dir+"' && "+line).CombinedOutput()
+				out, err := exec.Command("sh", "-c", "cd '"+reviewer.Dir+"' && "+line).CombinedOutput()
 				if err != nil {
 					t.Errorf("%s: %v: %s", line, err, out)
 				}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -40,8 +41,8 @@ func (b *bench) withSettings(lines ...string) {
 	writeFile(b.t, b.cfg.EnvFile, strings.Join(kept, "")+strings.Join(lines, "\n")+"\n")
 }
 
-// TestEdge_WhatATaskRunsOn checks who decides about the agent of a task and that of its
-// test: the task and the settings.
+// TestEdge_WhatATaskRunsOn checks who decides about the agent of a task and the one that
+// reviews its work: the task about the first, and the settings about both.
 func TestEdge_WhatATaskRunsOn(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -49,13 +50,12 @@ func TestEdge_WhatATaskRunsOn(t *testing.T) {
 		task     store.TaskCreateOptions
 		want     string
 	}{
-		"nothing is chosen":                   {want: "claude, claude"},
-		"a model of the settings":             {settings: []string{"WALLFACER_MODEL=gpt-5"}, want: "codex gpt-5, codex gpt-5"},
-		"a model of the task":                 {settings: []string{"WALLFACER_MODEL=gpt-5"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, claude sonnet"},
-		"a model for tests":                   {settings: []string{"WALLFACER_REVIEW_MODEL=openai"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, codex"},
-		"a program of the task":               {task: store.TaskCreateOptions{Sandbox: harness.Codex}, want: "codex, codex"},
-		"one with another agent for its test": {task: store.TaskCreateOptions{Sandbox: harness.Codex, SandboxByActivity: map[store.SandboxActivity]harness.ID{store.SandboxActivityTesting: harness.Claude}}, want: "codex, claude"},
-		"an account of the settings":          {settings: []string{"WALLFACER_MODEL=openai", "CODEX_DEFAULT_MODEL=gpt-5-mini"}, want: "codex gpt-5-mini, codex gpt-5-mini"},
+		"nothing is chosen":          {want: "claude, claude"},
+		"a model of the settings":    {settings: []string{"WALLFACER_MODEL=gpt-5"}, want: "codex gpt-5, codex gpt-5"},
+		"a model of the task":        {settings: []string{"WALLFACER_MODEL=gpt-5"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, codex gpt-5"},
+		"a model for reviews":        {settings: []string{"WALLFACER_REVIEW_MODEL=openai"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, codex"},
+		"a program of the task":      {task: store.TaskCreateOptions{Sandbox: harness.Codex}, want: "codex, claude"},
+		"an account of the settings": {settings: []string{"WALLFACER_MODEL=openai", "CODEX_DEFAULT_MODEL=gpt-5-mini"}, want: "codex gpt-5-mini, codex gpt-5-mini"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -64,12 +64,9 @@ func TestEdge_WhatATaskRunsOn(t *testing.T) {
 			b.follow(taskRules(b.replyOf(tc.want, 0)))
 			task = b.run(task)
 			b.follow(always(b.replyOf(tc.want, 1)))
-			if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""); err != nil {
-				t.Fatal(err)
-			}
-			b.test(task, "judge it")
+			b.review(task, hooks.OneReviewer)
 			if got := b.ranOn(); got != tc.want {
-				t.Errorf("the task and its test ran on %q, want %q", got, tc.want)
+				t.Errorf("the task and its review ran on %q, want %q", got, tc.want)
 			}
 		})
 	}
