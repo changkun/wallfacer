@@ -450,13 +450,44 @@ async function comment(page) {
   await page.getByRole('textbox', { name: 'Comment on line 28' }).fill('`tally help` has to name this command too.');
 }
 const showSource = tool('Source');
-const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
+/** A narrow window has no tree: a folder is a page there, with what is in it. */
+const isNarrow = (page) => page.viewportSize().width <= 900;
+const row = (name) => (page) => (isNarrow(page)
+  ? page.locator('.entry-row').filter({ has: page.getByText(name, { exact: true }) }).last()
+  : page.getByRole('treeitem', { name, exact: true }).first()).click();
 const openFile = steps(row('docs'), row('usage.md'));
-/** The menu of a row is there for the pointer, or on a screen for fingers. */
+/** What can be done with a row is in its menu, which is there for the pointer, or in that of its page. */
 const inRow = (name, command) => async (page) => {
-  await page.getByRole('treeitem', { name, exact: true }).first().hover();
-  await press(`More for “${name}”`)(page);
+  if (isNarrow(page)) {
+    await row(name)(page);
+    await more(`More for “${name}”`)(page);
+  } else {
+    await page.getByRole('treeitem', { name, exact: true }).first().hover();
+    await press(`More for “${name}”`)(page);
+  }
   if (command) await item(command)(page);
+};
+/** Begins a new file in the folder. */
+const newIn = (name) => async (page) => {
+  await row(name)(page);
+  await press('New')(page);
+  await item('File')(page);
+};
+/** The files that tasks changed last. */
+const withTouched = (page) => page.route('**/files/touched', async (route) => {
+  const { workspaces: [{ folders: [folder] }] } = await (await page.request.get(new URL('/api/workspaces', route.request().url()).href, { headers: route.request().headers() })).json();
+  const by = (id, title, minutes, ...paths) => paths.map((path) => ({ folder, path, at: new Date(Date.now() - minutes * 60_000).toISOString(), task: { id, title } }));
+  await route.fulfill({ json: [
+    ...by(TASK.csv, 'Export the hours as CSV', 12, 'internal/report/csv.go', 'internal/cli/cli.go', 'docs/usage.md', 'README.md'),
+    ...by(TASK.month, 'Report of the month', 190, 'internal/report/report.go'),
+  ] });
+});
+/** Begins a comment on a line: beside it, or from the menu where nothing is beside the lines. */
+const commentOnLine = (line) => async (page) => {
+  if (!isNarrow(page)) return press(`Comment on line ${line}`)(page);
+  await page.locator('.code-editor .cm-line').nth(line - 1).click();
+  await more(/^More for/)(page);
+  await item('Comment')(page);
 };
 /** Writes into the open file, and into the same file on disk. */
 async function changeBoth(page) {
@@ -470,7 +501,7 @@ async function changeBoth(page) {
     const text = await (await fetch(`${address}?${new URLSearchParams(file)}`, { headers })).text();
     await fetch(address, { method: 'PUT', headers, body: JSON.stringify({ ...file, content: `${text}\n${Math.random()}\n` }) });
   });
-  await page.getByText('This file was changed on disk').waitFor();
+  await button(page, 'Compare').waitFor();
 }
 const openNote = (name) => (page) => page.getByRole('link', { name }).first().click();
 /** Writes into the open note while its file is changed by somebody else. */
@@ -537,10 +568,10 @@ const writeIn = async (page) => {
   await page.locator('.cm-content:visible').click();
   await page.keyboard.type('mine ');
 };
-/** The list gives its place to the open file in a narrow window. */
+/** Goes back to where the page begins, from folder to folder in a narrow window. */
 const allFiles = async (page) => {
-  const back = page.getByLabel('All files', { exact: true });
-  if (await back.isVisible()) await back.click();
+  if (!isNarrow(page)) return;
+  for (const name of ['docs', 'All files']) await page.getByLabel(name, { exact: true }).click();
 };
 
 // A page of several files gets each of them, whatever way the browser asks for
@@ -571,20 +602,23 @@ export const SCENES = {
   'board-rows': { at: '/board', before: steps(inProjects(), shownAs({ rows: 'project' })) },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
   'board-letters': { at: '/board', before: steps(shownAs({ shown: ['notes'] }), talking), open: hasAsked },
-  files: { at: '/files' },
+  files: { at: '/files', before: withTouched },
+  'files-folder': { at: '/files', open: row('docs') },
   'files-picture': { at: '/files?file=web/logo.png', before: asPicture },
-  'files-found': { at: '/files', open: (page) => page.getByRole('textbox', { name: 'Find a file' }).fill('back') },
+  'files-found': { at: '/files', open: look('Find a file', 'back') },
   'file-open': { at: '/files', open: openFile },
   'file-readme': { at: '/files', open: row('README.md') },
   'file-source': { at: '/files', open: steps(openFile, showSource) },
   'file-menu': { at: '/files', open: inRow('docs') },
-  'file-new': { at: '/files', open: steps(inRow('docs', 'New file'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')), refused: 409 },
+  'file-new': { at: '/files', open: steps(newIn('docs'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')), refused: 409 },
   'file-delete': { at: '/files', open: inRow('docs', 'Delete') },
   'files-edited': { at: '/files', open: steps(openFile, showSource, writeIn, allFiles, openBackup, writeIn) },
-  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 2 comments on line 24')) },
-  'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
+  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, pressIfShown('Show 2 comments on line 24')) },
+  'file-comment': { at: '/files', before: withComments, open: steps(openBackup, commentOnLine(12), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
+  'file-changed-by-task': { at: '/files', before: withTouched, open: steps(openFile, showSource, changeBoth) },
+  'file-compare': { at: '/files', open: steps(openFile, showSource, changeBoth, press('Compare')) },
   'new-task': { at: '/board', open: keys('n') },
   'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
   'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Once')) },
@@ -738,7 +772,7 @@ export const SCENES = {
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, showSource) },
   'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
-  'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
+  'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
   'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
