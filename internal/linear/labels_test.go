@@ -39,7 +39,7 @@ func TestIssuesWithALabel(t *testing.T) {
 func TestWhoStandsForAnIssue(t *testing.T) {
 	const all = "bob: It has the wrong week., anna: Same here."
 	label := func(by string, day int) lineartest.Label {
-		return lineartest.Label{Name: "Agent", Edit: lineartest.Edit{By: by, At: on(day)}}
+		return lineartest.Label{Name: "Agent", By: by, At: on(day)}
 	}
 	for name, test := range map[string]struct {
 		change func(i *lineartest.Issue)
