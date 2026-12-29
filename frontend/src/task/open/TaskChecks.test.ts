@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { Requirement, TaskRecord } from '../../api/types';
-import type { Evidence } from '../../api/types.gen';
+import type { Evidence, HookRun } from '../../api/types.gen';
 import { alerts, press, Refusal, serve, settle, show, stores, textsIn, wordsOf } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import { GLYPH_COLOR } from '../../lib/labels';
@@ -15,6 +15,9 @@ const PICTURE: Requirement = { given: 1, says: 'The theme stays after a reload',
 const TEST: Requirement = { says: '`export` keeps names with commas', by: 'test', run: 'go test ./csv', before: '--- FAIL: TestCommas', after: 'ok csv' };
 const OUTPUT: Requirement = { says: 'One line for each week', by: 'output', run: 'tally month', after: 'week,hours', old: true };
 const NONE: Requirement = { given: 2, says: 'It works with a bank account', by: 'none', why: 'There is no test account.' };
+const aRun = (name: string, outcome?: HookRun['outcome']): HookRun => ({
+  id: name, name, kind: 'command', moment: 'done', of: name, folder: '/srv/app', trees: {}, started: '2026-12-29T10:00:00Z', ended: outcome && '2026-12-29T10:01:00Z', outcome,
+});
 interface With { requirements?: Requirement[] | (() => Evidence) | Refusal }
 async function open({ requirements = [] }: With, over: Partial<TaskRecord> = {}) {
   const store = useTaskStore();
@@ -33,10 +36,9 @@ const shown = () => [...document.querySelectorAll('details[open] > :not(summary)
 test('a line for each requirement ends with what the agent shows for it, which is never called passed', async () => {
   await open({ requirements: [PICTURE, TEST, OUTPUT, NONE] });
   expect(rows()).toEqual([
-    'The theme stays after a reload Screenshot', 'export keeps names with commas Test', 'One line for each week Outdated',
-    'It works with a bank account There is no test account. Not checked',
+    'One line for each week Outdated', 'It works with a bank account There is no test account. Not checked',
+    'The theme stays after a reload Screenshot', 'export keeps names with commas Test',
   ]);
-  expect(document.querySelectorAll('[aria-label="Failed before the change, passes now"]')).toHaveLength(1);
   expect(wordsOf(document.body)).not.toMatch(/passed/i);
 });
 
@@ -76,10 +78,39 @@ test('the lines have their room before they are there', async () => {
   expect(document.querySelector('.loading-lines')).toBeNull();
 });
 
-test('a fault that was fixed before the last change is not shown as fixed', async () => {
-  await open({ requirements: [{ ...TEST, old: true }] });
-  expect(rows()).toEqual(['export keeps names with commas Outdated']);
-  expect(document.querySelector('[aria-label="Failed before the change, passes now"]')).toBeNull();
+test('a line that is there does not move when the others are loaded', async () => {
+  let answer = (_: Evidence) => {};
+  const hooks = [aRun('make slow')];
+  await open({ requirements: (() => new Promise<Evidence>((done) => { answer = done; })) as unknown as () => Evidence }, { hooks, evidence: { shown: 0, not_checked: 1 } });
+  expect([rows(), document.querySelectorAll('.loading-lines > i').length]).toEqual([[], 2]);
+  answer({ requirements: [NONE] });
+  await expect.poll(rows).toEqual(['It works with a bank account There is no test account. Not checked', 'make slow Running']);
+});
+
+test('what has run is there when the others could not be loaded', async () => {
+  await open({ requirements: new Refusal(500, 'The file is damaged.') }, { hooks: [aRun('make test', 'failed')], evidence: { shown: 0, not_checked: 1 } });
+  expect(alerts()).toHaveLength(1);
+  expect(rows()).toEqual(['make test Failed']);
+});
+
+test('what needs the person comes first, and what has passed is one line that opens', async () => {
+  const hooks = [aRun('make lint', 'passed'), aRun('make slow'), aRun('mypy', 'impossible'), aRun('make docs', 'passed'), aRun('make test', 'failed')];
+  const { store } = await open({ requirements: [PICTURE, NONE] }, { hooks });
+  expect(rows()).toEqual([
+    'make test Failed', 'It works with a bank account There is no test account. Not checked', 'mypy Error', 'make slow Running',
+    'The theme stays after a reload Screenshot', '2 passed',
+  ]);
+  await press('2 passed');
+  expect(rows().slice(-3)).toEqual(['2 passed', 'make lint Passed', 'make docs Passed']);
+  // It stays open when there is one more.
+  store.put(aTask({ id: 't1', status: 'waiting', hooks: hooks.map((h) => (h.name === 'make slow' ? aRun('make slow', 'passed') : h)) }));
+  await settle();
+  expect(rows().slice(-4)).toEqual(['3 passed', 'make lint Passed', 'make slow Passed', 'make docs Passed']);
+});
+
+test('one that has passed alone has its name', async () => {
+  await open({}, { hooks: [aRun('make test', 'passed')] });
+  expect(rows()).toEqual(['make test Passed']);
 });
 
 test('what could not be loaded is not called unchecked', async () => {

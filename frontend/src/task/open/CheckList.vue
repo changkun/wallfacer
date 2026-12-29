@@ -30,8 +30,7 @@ const opened = reactive(new Set<string>());
           <img v-if="c.picture" class="check__picture" :src="c.picture" alt="" loading="lazy">
           <span v-if="c.by" class="check__by"><LogoMark v-for="b in c.by" :key="b.name" :name="b.logo" :label="b.name" :size="14" /></span>
           <span v-if="c.word" class="check__word">{{ c.word }}</span>
-          <span v-if="c.fixed" class="check__fixed" role="img" aria-label="Failed before the change, passes now"><AppIcon name="close" :size="12" /><AppIcon name="forward" :size="10" /><AppIcon name="check" :size="14" /></span>
-          <span v-else-if="c.standing" class="check__mark"><AppIcon v-if="c.standing === 'shown'" name="check" :size="14" /><StateGlyph v-else :glyph="GLYPH[c.standing]" label="" :size="14" /></span>
+          <span v-if="c.standing" class="check__mark"><AppIcon v-if="c.standing === 'shown'" name="check" :size="14" /><StateGlyph v-else :glyph="GLYPH[c.standing]" label="" :size="14" /></span>
           </template>
         </component>
         <div v-if="c.opens && opened.has(c.key)" class="check__shown"><component :is="c.opens.is" v-bind="c.opens.props" /></div>
@@ -125,12 +124,10 @@ details[open] > .check .check__note {
   color: var(--ink-3);
   text-align: right;
 }
-.check__mark,
-.check__fixed {
+.check__mark {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 2px;
   color: var(--ink-3);
 }
 /* It ends where the marks of the other lines do. */

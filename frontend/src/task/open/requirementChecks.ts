@@ -33,7 +33,6 @@ export function useRequirementChecks(task: () => TaskRecord): CheckSource {
       note: r.why && plainText(r.why),
       standing: r.by === 'none' || r.old ? unchecked() : 'shown',
       word: r.old ? OUTDATED : EVIDENCE[r.by],
-      fixed: !!r.before && !r.old,
       picture,
       opens: r.by === 'none' ? undefined : { is: shown, props: { requirement: r, name, picture } },
     };

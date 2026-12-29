@@ -29,8 +29,6 @@ export interface Check {
   by?: { logo: LogoName; name: string }[];
   /** What stands before the mark: "Passed", "2 problems", "Screenshot". */
   word: string;
-  /** It failed before the change, and does not any more. */
-  fixed?: boolean;
   /** A small picture before the word. */
   picture?: string;
   /** What a press on the line opens below it. Without it the line does not open. */

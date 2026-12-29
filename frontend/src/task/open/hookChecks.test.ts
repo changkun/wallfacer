@@ -37,20 +37,22 @@ const rows = () => [...document.querySelectorAll('.check')].map(textsIn);
 const shown = () => [...document.querySelectorAll('details[open] > :not(summary)')].map(textsIn);
 const outputOf = (id: string, answer = '') => FakeStream.of(`/tasks/t1/hooks/${id}/output${answer}`);
 
-test('each run is a line with how it has ended, in the order of the task', async () => {
+test('each run is a line with how it has ended, those that are alike in the order of the task', async () => {
   await open([
     run('make check', { moment: 'landing', outcome: 'stopped' }), run('npm ci', { moment: 'made' }), run('npm run gen', { moment: 'made', outcome: 'failed' }),
     run('make test', { outcome: 'failed' }), run('make lint'), run('golangci-lint', { outcome: 'impossible' }), under('make slow'),
   ]);
   expect(rows()).toEqual([
-    'npm run gen Failed', 'make test Failed', 'make lint Passed', 'golangci-lint Error', 'make slow Running', 'make check Stopped',
+    'npm run gen Failed', 'make test Failed', 'golangci-lint Error', 'make check Stopped', 'make slow Running', 'make lint Passed',
   ]);
 });
 
 test('a line names its repository when there are several, and its moment when the same ran at two', async () => {
   openWorkspace('one', ['/srv/app', '/srv/web']);
   await open([run('make test'), run('make test', { folder: '/srv/web' }), run('make test', { id: 'landed', moment: 'landing' }), run('Look for leaks', { kind: 'instruction', folder: '' })]);
-  expect(rows()).toEqual(['app make test When the agent is done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before the merge Passed']);
+  expect(rows()).toEqual(['4 passed']);
+  await press('4 passed');
+  expect(rows().slice(1)).toEqual(['app make test When the agent is done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before the merge Passed']);
 });
 
 test('what an agent has worked on since is not called passed', async () => {
@@ -97,8 +99,9 @@ test('it can run again once the task waits, and what is open follows', async () 
 
 test('what cannot run again has no button, and one that was refused says why', async () => {
   await open([run('make test'), run('make check', { moment: 'landing' })], {}, { 'GET /tasks/{id}/hooks/{run}/output': new Response(''), [AGAIN]: new Refusal(409, 'The task is not waiting.') });
+  await press('2 passed');
   await press(/^make check/);
-  await expect.poll(shown).toEqual(['No output.']);
+  await expect.poll(() => shown().at(-1)).toBe('No output.');
   expect(() => control('Rerun')).toThrow();
   await press(/^make test/);
   await press('Rerun');

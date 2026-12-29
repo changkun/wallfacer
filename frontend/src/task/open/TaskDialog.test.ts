@@ -738,7 +738,7 @@ describe('the overview', () => {
     useTaskStore().put(aTask({ status: 'waiting', turns: 1, hooks: [REVIEW] }));
     await settle();
     expect(parts()).toEqual(['Result', 'Checks', 'Prompt']);
-    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Review 1 problem']);
+    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['Review 1 problem', 'It greets Not checked']);
     expect(document.querySelector('.overview__result')!.textContent).toContain('The work');
   });
 
@@ -757,7 +757,7 @@ describe('the overview', () => {
   it('has what a check found, and the line above the title only what needs the person', async () => {
     await open({ hooks: [REVIEW], evidence: { shown: 0, not_checked: 1 }, failure_category: 'silent', inbox: [toTask('m1', 'More')] }, REQUIREMENT);
     expect([...document.querySelectorAll('.open-task__notes > li')].map(wordsOf)).toEqual(['The agent did not respond']);
-    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['It greets Not checked', 'Review 1 problem']);
+    expect([...document.querySelectorAll('.check')].map(textsIn)).toEqual(['Review 1 problem', 'It greets Not checked']);
   });
 
   it('has the words of a failure, whose reason stands above the title', async () => {
