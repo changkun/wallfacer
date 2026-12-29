@@ -36,6 +36,8 @@ const has = (line: DiffLine) => !!props.below?.size && line.kind !== 'hunk' && l
 const count = computed(() => props.file.lines.filter(has).length);
 
 const what = computed(() => ({ added: 'New', deleted: 'Deleted', moved: `Moved from ${props.file.from}`, changed: '' }[props.file.change]));
+/** Every line is new, or every line is gone: a color behind all of them would tell nothing apart. */
+const oneSide = computed(() => ['add', 'del'].some((side) => props.file.lines.every(({ kind }) => kind === side || kind === 'hunk' || kind === 'note')));
 const why = computed(() => (props.file.binary ? 'Binary file not shown.' : 'No changed lines.'));
 
 watch(() => props.target, async (at) => {
@@ -61,7 +63,7 @@ watch(() => props.target, async (at) => {
     </header>
     <p v-if="!open && file.lines.length > LONG" class="diff-file__quiet diff-file__long">{{ plural(file.lines.length, 'line') }}</p>
     <p v-else-if="open && !file.lines.length" class="diff-file__quiet diff-file__long">{{ why }}</p>
-    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': commentable }">
+    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': commentable, 'diff-lines--one-side': oneSide }">
       <template v-for="(line, i) in file.lines" :key="i">
         <div v-if="line.kind === 'hunk'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
         <div v-else-if="line.kind === 'note'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
@@ -150,9 +152,13 @@ watch(() => props.target, async (at) => {
 }
 .diff-lines {
   --margin: 0px;
+  --fill: 9%;
   padding: 4px 0;
   font: 11.5px / 1.6 var(--font-mono);
   letter-spacing: 0;
+}
+.diff-lines--one-side {
+  --fill: 0%;
 }
 /* Where comments can be written, their marks have a strip of their own. */
 .diff-lines--open {
@@ -166,7 +172,7 @@ watch(() => props.target, async (at) => {
 }
 .diff-line.is-add,
 .diff-line.is-del {
-  background: color-mix(in srgb, var(--side) 9%, transparent);
+  background: color-mix(in srgb, var(--side) var(--fill), transparent);
 }
 .diff-line.is-hunk {
   grid-template-columns: 1fr;
