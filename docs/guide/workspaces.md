@@ -30,10 +30,7 @@ The settings of a workspace are pages of **Settings**, in a group with its name.
 |---|---|---|
 | **General** | **Name** | What the workspace is called. |
 | | **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
-| | **Parallel** › **Tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
-| | **Parallel** › **Tests** | The same for tests. |
-| | **Agents** › **Unattended turns** | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
-| | **Agents** › **Read notes** | Whether agents in tasks and chats can read its [notes](notes.md). |
+| | **Parallel tasks** | How many tasks can run at the same time. If empty, the number under Settings › Execution applies. |
 | | **Folders** | **+** adds a folder, with the folder window or by its path. **×** removes one. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
 | | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
 | **Hooks** | | What runs in every task, such as the installation of packages, your tests, or an agent that looks at the result. See [Hooks](#hooks). |
@@ -45,6 +42,18 @@ The settings of a workspace are pages of **Settings**, in a group with its name.
 | **Analytics** | | What the workspace [has spent](oversight.md#the-workspace). The page is there for the workspace that you have open. |
 
 A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Select it in the menu and add the folder to use it again.
+
+### In the file
+
+Three settings that nearly nobody changes are only in `~/.wallfacer/workspaces.json`, in the entry of the workspace. Change the file while Wallfacer is stopped.
+
+| Name | What it does |
+|---|---|
+| `max_test_parallel` | How many tests can run at the same time. `0` means no limit. Without it, the number of all workspaces applies, which is 2. |
+| `max_turns_alone` | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. `0` means no limit. Without it, it is 5. See [Messages between tasks](board.md#messages-between-tasks). |
+| `notes_hidden` | `true` keeps the [notes](notes.md) from the agents in tasks and chats. |
+
+One that is set is shown under **General**, with **Reset**.
 
 ## Hooks
 

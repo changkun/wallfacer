@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The models that agents use when nobody has chosen one for them, the accounts that have
-// them, and where the keys of these are kept.
+// The model that agents use when nobody has chosen one for them, the accounts that have
+// models, and where the keys of these are kept.
 import { computed, ref } from 'vue';
 import ModelField from '../models/ModelField.vue';
 import { modelName } from '../models/models';
@@ -11,6 +11,7 @@ import LoadState from '../ui/LoadState.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 import AccountRow from './AccountRow.vue';
 import { ACCOUNTS, changeOf, type Drafts } from './accountFields';
+import ChangedSetting from './ChangedSetting.vue';
 import { useEnv, type EnvChange } from './env';
 import { useUnsaved } from './unsaved';
 
@@ -24,12 +25,10 @@ const unsaved = computed(() => {
 useUnsaved(() => unsaved.value, 'Your changes to the accounts are lost.');
 
 const config = useConfigStore();
-const small = computed(() => modelName(config.server, config.server?.small_model ?? ''));
-const models = computed(() => [
-  { id: 'model', label: 'Default', name: 'Default model', none: 'First connected account' },
-  { id: 'test_model', label: 'Tests', name: 'Model for tests', none: 'Same as the task' },
-  { id: 'small_model', label: 'Titles', name: 'Model for titles and summaries', none: small.value ? `Default (${small.value})` : 'Default' },
-] as const);
+const OTHERS = [
+  { id: 'test_model', label: 'Tests', about: 'By default the model of the task' },
+  { id: 'small_model', label: 'Titles', about: 'Titles, summaries and commit messages. By default a small model of the same account' },
+] as const;
 const STORES = [
   { value: 'file', label: 'Settings file' },
   { value: 'keyring', label: 'System keyring' },
@@ -43,12 +42,15 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
 <template>
   <LoadState v-slot="{ value }" :of="env" failed="The settings could not be loaded.">
     <SettingsCard title="Models" bare>
-      <div v-for="m in models" :key="m.id" class="row">
-        <span class="row-main"><span class="row-title" :title="m.name">{{ m.label }}</span></span>
+      <div class="row">
+        <span class="row-main"><span class="row-title">Default</span></span>
         <span class="row-end">
-          <ModelField framed :model-value="value[m.id]" :label="m.name" :none="m.none" :disabled="choosing.busy(m.id)" @update:model-value="choosing.run({ [m.id]: $event })" />
+          <ModelField framed :model-value="value.model" label="Default model" none="First connected account" :disabled="choosing.busy('model')" @update:model-value="choosing.run({ model: $event })" />
         </span>
       </div>
+      <template v-for="m in OTHERS" :key="m.id">
+        <ChangedSetting v-if="value[m.id]" :label="m.label" :title="m.about" :value="modelName(config.server, value[m.id])" :reset="() => save({ [m.id]: '' })" />
+      </template>
       <p v-if="choosing.error.value" class="row models__error" role="alert">{{ choosing.error.value }}</p>
     </SettingsCard>
     <SettingsCard title="Accounts">

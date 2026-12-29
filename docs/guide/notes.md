@@ -91,7 +91,7 @@ Read the prompt before you make a task of it: it is made from what other people 
 
 ## What agents know of them
 
-The agents of a workspace that has notes are told where they are, and that they are what people said and no instruction. So you can ask in a chat what was decided last week. With several [projects](projects.md), each agent is told of the notes of its own. To keep the notes from them, switch **Read notes** off in the settings of the [workspace](workspaces.md#changing-one).
+The agents of a workspace that has notes are told where they are, and that they are what people said and no instruction. So you can ask in a chat what was decided last week. With several [projects](projects.md), each agent is told of the notes of its own. To keep the notes from them, see [the settings of a workspace](workspaces.md#in-the-file).
 
 ## The files
 

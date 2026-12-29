@@ -29,7 +29,7 @@ its own name.
 
 | Group | Pages |
 |---|---|
-| Preferences | Execution, Models, Appearance, Notifications, Recording |
+| Preferences | Execution, Models, General, Notifications, Recording |
 | the name of the workspace | General, Hooks, Shipping, Team, Linear teams, [Analytics](secondary-screens.md#analytics) |
 | System | Connections, Organizations, Devices, This computer |
 
@@ -93,14 +93,23 @@ A setting that is also shown elsewhere has one source. The automation switches
 are the ones of the board, the theme and the colors come from the `prefs`
 store.
 
+A setting that nearly nobody changes is not on a page. Its value is the default, and the
+settings file or the record of the workspace can have another. While one of them has,
+`ChangedSetting.vue` is its row: the name, the value in grey, and **Reset**. So what somebody has
+set before still counts, can be seen, and can be taken back. These are the tests at the same
+time, the models for tests and for titles, when the computer is kept awake, the search for a
+newer version, how long recordings are kept, and for a workspace the unattended turns and
+whether agents read the notes.
+
 When the settings cannot be loaded, the page says so and shows no values.
 
 ## Execution
 
-Automation (the six switches, and how many commits a push waits for), Limits
-(tasks and tests at the same time, minutes between summaries), Review (critics,
-rounds, tokens), System prompts, and the two actions for older tasks, which
-write missing titles and summaries.
+Automation (the switches of the board), Agents (tasks at the same time, and the system prompts),
+Review (critics, rounds, tokens), and the two actions for older tasks, which write missing
+titles and summaries.
+
+The number of tasks for one workspace is on its page, to which the board leads.
 
 ## System prompts
 
@@ -113,8 +122,8 @@ with unsaved text, and closing with unsaved text each ask first.
 
 ## Models
 
-The first card has the three default models. One that is not chosen has no logo, since "Same as
-the task" is no model. The second card has a row for each account (`AccountRow.vue`, an
+The first card has the default model. While none is chosen it has no logo, since "First
+connected account" is no model. The second card has a row for each account (`AccountRow.vue`, an
 `OpenRow`): its logo, its name, what the agents get in with, and its state in one word. A press
 opens the rest below it, described by a table in `accountFields.ts`: the last test and why it
 failed, the sign-in, and the fields. Text that is typed and not saved stays when the row is
@@ -123,10 +132,20 @@ names the masked key as its placeholder. Test runs with what is typed, and shows
 the foot. The last card says where keys are kept.
 [A person chooses a model](../models-not-programs.md) has the reasons.
 
-## Appearance
+## General
 
-The theme (Light, Dark, System) as a segmented control, and the palettes of the
-`prefs` store as a group of radio buttons that each show their colors.
+The theme (Light, Dark, System) as a segmented control, the palettes of the
+`prefs` store as a group of radio buttons that each show their colors, and the key that sends
+a chat message. Its address is still `appearance`.
+
+## Notifications
+
+Where notifications go, and about what. The pictures of the rows are grey, and a state is the
+dot and word that the connections have. Slack is an `OpenRow` like these.
+
+## Recording
+
+Who transcribes. The language is there once somebody does.
 
 ## Connections
 
@@ -151,7 +170,7 @@ themselves, so there is no list to work through. The button asks first, because 
 is lost.
 
 **Backup** has one row for the folder: a field while there is none, and the path after that.
-The command that puts a backup back is behind **Restore…** on the latest one, so it is not there
+The command that puts a backup back is behind **Restore** on the latest one, so it is not there
 before there is one.
 
 **Wallfacer** is the version, a newer one where there is one, the source and the license. The

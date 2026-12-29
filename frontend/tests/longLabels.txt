@@ -2,8 +2,6 @@
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
 # Two states of a summary, of which a row shows one.
 notes/NoteRow.vue: Summarizing Not summarized
-# A tooltip: what "Unattended turns" counts.
-settings/workspace/WorkspaceAgents.vue: Turns in a row before a task waits for you
 # "Plan" alone could be another page: it is the prompt, edited in a chat.
 task/actions.ts: Edit in chat
 # Beside Cancel, which discards them.

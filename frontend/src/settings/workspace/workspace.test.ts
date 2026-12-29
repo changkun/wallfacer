@@ -32,7 +32,7 @@ describe('the pages', () => {
   it('are in a group with the name of the workspace, and those without anything on them are not there', async () => {
     const { router } = await settings('workspace', {}, '');
     expect(pagesOf('app')).toEqual(['General', 'Hooks', 'Shipping', 'Analytics']);
-    expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'Connections', 'This computer']);
+    expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'System']);
     await press('Shipping');
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=shipping');
     expect([heading(), openPage()]).toEqual(['Shipping', ['app', 'Shipping']]);
@@ -61,7 +61,7 @@ describe('the pages', () => {
     openWorkspace('');
     useWorkspacesStore().workspaces = [];
     const { router } = await settings('workspace', {}, '');
-    expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'Connections', 'This computer']);
+    expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'System']);
     expect(document.querySelector('main')!.textContent).toContain('No workspace open');
     await router.push('/settings?tab=analytics');
     expect(document.querySelector('main')!.textContent).toContain('No workspace open');
@@ -142,16 +142,18 @@ it('saves the name for the workspace that the page is about', async () => {
   expect(pagesOf('shop')).toBeTruthy();
 });
 
+const agents = () => [...document.querySelectorAll('section[aria-label="Agents"] .row')].map(textsIn);
+
 it('saves a limit, and shows the one of the settings while there is none', async () => {
   const { server } = await settings('workspace', {
-    'GET /api/env': { max_parallel_tasks: 3, max_test_parallel_tasks: 2 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
+    'GET /api/env': { max_parallel_tasks: 3 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
   });
-  const rows = () => [...document.querySelectorAll('main section:not([aria-label="General"]) label.row')].map((row) => `${textsIn(row)} (${row.querySelector('input')!.placeholder})`);
-  expect(rows()).toEqual(['Tasks (3)', 'Tests (2)', 'Unattended turns (5)']);
-  await fill(field('Tasks'), '0');
-  expect(rows()[0]).toBe('Tasks Saved No limit (3)');
-  await fill(field('Tasks'), '');
-  expect(rows()[0]).toBe('Tasks Saved (3)');
+  expect(agents()).toEqual(['Parallel tasks']);
+  expect((field('Parallel tasks') as HTMLInputElement).placeholder).toBe('3');
+  await fill(field('Parallel tasks'), '0');
+  expect(agents()).toEqual(['Parallel tasks Saved No limit']);
+  await fill(field('Parallel tasks'), '');
+  expect(agents()).toEqual(['Parallel tasks Saved']);
   expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_parallel: 0 }, { max_parallel: null }]);
 });
 
@@ -165,22 +167,24 @@ it('sets and edits the start command', async () => {
   expect(control('Edit start command')).toBeTruthy();
 });
 
-it('saves how long tasks talk without a person', async () => {
-  const { server } = await settings('workspace', { 'PUT /api/workspaces/two': two });
-  await fill(field('Unattended turns'), '8');
-  expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_turns_alone: 8 }]);
-});
-
-it('keeps from the agents that there are notes', async () => {
-  const { server } = await settings('workspace', { 'PUT /api/workspaces/two': () => ({ ...two, notes_hidden: true }) });
-  await press('Read notes');
-  expect(server.sent('PUT /api/workspaces/two')).toEqual([{ notes_hidden: true }]);
-  expect(control('Read notes').getAttribute('aria-checked')).toBe('false');
+it('has what nearly nobody changes only where somebody has, with the way back', async () => {
+  let now: Workspace = { ...two, max_test_parallel: 1, max_turns_alone: 0, notes_hidden: true };
+  useWorkspacesStore().workspaces = [{ ...one }, now];
+  const { server } = await settings('workspace', {
+    'PUT /api/workspaces/two': (body: Record<string, unknown>) => {
+      const all = Object.entries({ ...now, ...body }).filter(([, value]) => value !== null);
+      return now = Object.fromEntries(all) as unknown as Workspace;
+    },
+  });
+  expect(agents()).toEqual(['Parallel tasks', 'Parallel tests 1 Reset', 'Unattended turns No limit Reset', 'Read notes Off Reset']);
+  for (const name of ['Parallel tests', 'Unattended turns', 'Read notes']) await press(`Reset ${name}`);
+  expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_test_parallel: null }, { max_turns_alone: null }, { notes_hidden: false }]);
+  expect(agents()).toEqual(['Parallel tasks']);
 });
 
 it('keeps what was typed and says so when it is no number', async () => {
   const { server } = await settings('workspace');
-  const tasks = field('Tasks') as HTMLInputElement;
+  const tasks = field('Parallel tasks') as HTMLInputElement;
   await fill(tasks, 'two');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([]);
   expect(tasks.value).toBe('two');
