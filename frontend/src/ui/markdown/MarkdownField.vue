@@ -311,8 +311,8 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 }
 .md-field--foot > .md-field__text {
   flex: 1 1 0;
+  --md-side: 4px;
   order: 2;
-  padding-left: 4px;
 }
 .md-field--foot > :deep(.md-field__add) {
   order: 1;
@@ -340,8 +340,9 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 }
 .md-field--writing > .md-field__text {
   flex-basis: 100%;
+  --md-side: 12px; /* where the icon below begins */
   order: 1;
-  padding: 0 4px 0 8px;
+  padding: 0;
 }
 .md-field--writing > :deep(.md-field__add) {
   order: 3;

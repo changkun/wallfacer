@@ -12,6 +12,7 @@ import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
+import AtFoot from '../ui/AtFoot.vue';
 import { barIsTight } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
 import LoadingLines from '../ui/LoadingLines.vue';
@@ -121,7 +122,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <template #below="{ line }">
         <CommentCard v-for="t in comments.shownAt(line)" :key="t.id" about="" :thread="t" />
         <CommentForm
-          v-if="comments.writing.value?.to === line" v-model="comments.text.value" :label="`Comment on line ${line}`" placeholder="Add a comment" verb="Comment" undo="Cancel"
+          v-if="onTop && comments.writing.value?.to === line" v-model="comments.text.value" :label="`Comment on line ${line}`" placeholder="Add a comment" verb="Comment" undo="Cancel"
           :send="comments.write" @undo="comments.stop"
         />
       </template>
@@ -138,7 +139,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
     </div>
     <LoadingLines v-else class="file-editor__loading" :lines="8" />
 
-    <SendComments class="file-editor__send" :of="comments.toSend.value" />
+    <AtFoot v-if="onTop && comments.toSend.value.length" v-slot="{ there }" as="step"><SendComments :class="{ 'file-editor__send': !there }" :of="comments.toSend.value" /></AtFoot>
 
     <AppDialog :open="comparing" size="wide" :title="name" description="Green: on disk. Red: your version." @close="comparing = false">
       <DiffFileView v-if="changes" :file="changes" />

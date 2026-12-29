@@ -6,6 +6,7 @@ import { computed, onBeforeUpdate, onScopeDispose, onUpdated, ref, watch } from 
 import { PHONE, useMedia } from '../lib/useSize';
 import AppIcon from './AppIcon.vue';
 import { fieldOf, provideAtFoot, useFoot, type AtFootAs } from './foot';
+import { bringIntoView } from './motion';
 
 const props = withDefaults(defineProps<{
   as?: AtFootAs;
@@ -38,10 +39,18 @@ const box = ref<HTMLElement | null>(null);
 let had: HTMLElement | null = null;
 onBeforeUpdate(() => { had = box.value?.contains(document.activeElement) ? document.activeElement as HTMLElement : null; });
 onUpdated(() => { if (had?.isConnected && document.activeElement !== had) had.focus(); });
+// A field with a way out is for one place of the page, which the person sees above it while they write.
+const spot = ref<HTMLElement | null>(null);
+watch(spot, (el) => {
+  if (!el) return;
+  const { top } = el.getBoundingClientRect();
+  if (top < innerHeight / 6 || top > innerHeight / 3) bringIntoView(el, { block: 'start' });
+}, { flush: 'post' });
 const shown = computed(() => !to.value || props.as !== 'field' || fieldOf(foot!) === id);
 </script>
 
 <template>
+  <span v-if="to && leave" ref="spot" class="at-foot__spot" />
   <Teleport :to="to ?? 'body'" :disabled="!to">
     <div v-show="shown" ref="box" class="at-foot" :class="to && ['at-foot--there', `at-foot--${as}`]">
       <div v-if="to && about" class="at-foot__about">
@@ -54,6 +63,10 @@ const shown = computed(() => !to.value || props.as !== 'field' || fieldOf(foot!)
 </template>
 
 <style scoped>
+.at-foot__spot {
+  display: block;
+  scroll-margin-top: 20vh;
+}
 /* Who reads it matters to somebody who writes. */
 .at-foot:has(.md-field--resting) > .at-foot__about:not(:has(button)) {
   display: none;
