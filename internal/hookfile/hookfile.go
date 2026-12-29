@@ -63,9 +63,8 @@ func (f *File) In(folder string) *File {
 }
 
 func sum(folder string, content []byte) string {
-	all := sha256.New()
-	fmt.Fprintf(all, "%s\n%s", folder, content)
-	return hex.EncodeToString(all.Sum(nil))
+	all := sha256.Sum256(append([]byte(folder+"\n"), content...))
+	return hex.EncodeToString(all[:])
 }
 
 // fault is why a file cannot be used, in a sentence for the person.
