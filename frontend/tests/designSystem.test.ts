@@ -432,7 +432,7 @@ describe('what a component may set by itself', () => {
       'CodeToEnter.vue .code-to-enter',
       'ConnectPage.vue h1',
       'ConversationView.vue .talk__title',
-      'FirstRunPage.vue .first-run h1, .first-run h2',
+      'FirstRunPage.vue .first-run h1',
       'NameFields.vue .name-fields .name-fields__name',
       'NarrowPage.vue h1',
       'NextSteps.vue h1',
