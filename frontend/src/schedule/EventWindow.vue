@@ -94,7 +94,7 @@ useLayer(panel, () => !phone.value, { modal: false, anchor: keeps, close: () => 
 }
 .event-window__title {
   margin: 1px 0 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
 }

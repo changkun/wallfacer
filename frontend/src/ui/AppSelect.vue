@@ -1,9 +1,8 @@
 <script setup lang="ts" generic="T extends string | number">
 // Chooses one value from a list. The value keeps its type, so a number stays a
 // number. For a list of commands, use AppMenu.
-import { computed, nextTick, ref, useId, watch, type ComponentPublicInstance } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
-import type { IconName } from './icons';
 import { useLayer } from './layers';
 import { usePlace } from './place';
 import SelectButton from './SelectButton.vue';
@@ -34,16 +33,14 @@ const props = withDefaults(defineProps<{
   block?: boolean;
   /** Without a frame, for the content of a page: words and an arrow. */
   small?: boolean;
-  /** One of several in a line, with its mark; grey while the value is the usual one. See SelectButton. */
-  inline?: boolean;
-  icon?: IconName;
-  usual?: boolean;
-}>(), { ariaLabel: 'Select', placeholder: 'Select…', title: undefined, text: undefined, icon: undefined, block: false });
+  /** A row of a sheet, with the name of what is chosen. See SelectButton. */
+  row?: boolean;
+}>(), { ariaLabel: 'Select', placeholder: 'Select…', title: undefined, text: undefined, block: false });
 const emit = defineEmits<{ 'update:modelValue': [T] }>();
 
-const open = ref(false);
-const trigger = ref<ComponentPublicInstance | null>(null);
-const button = computed(() => trigger.value?.$el as HTMLElement | undefined ?? null);
+const open = defineModel<boolean>('open', { default: false });
+const trigger = ref<InstanceType<typeof SelectButton> | null>(null);
+const button = computed(() => trigger.value?.anchor ?? null);
 const list = ref<HTMLElement | null>(null);
 const at = ref(0);
 const id = useId();
@@ -54,10 +51,8 @@ useLayer(list, () => open.value, { modal: false, anchor: button, close, initialF
 
 function close() { open.value = false; }
 
-function toggle() {
-  if (!open.value) at.value = Math.max(0, selected.value);
-  open.value = !open.value;
-}
+watch(open, (now) => { if (now) at.value = Math.max(0, selected.value); }, { immediate: true, flush: 'sync' });
+function toggle() { open.value = !open.value; }
 
 function choose(option: Option<T> | undefined) {
   if (!option || option.disabled) return;
@@ -106,10 +101,10 @@ watch([open, at], async () => {
 </script>
 
 <template>
-  <span class="app-select" :class="{ 'app-select--block': block, 'app-select--inline': inline }">
+  <span class="app-select" :class="{ 'app-select--block': block || row }">
     <SelectButton
       ref="trigger" :text="text ?? options[selected]?.label" :placeholder="placeholder" :aria-label="ariaLabel" :title="title" :open="open" :list="id"
-      :disabled="disabled" :small="small" :inline="inline" :icon="icon" :usual="usual" @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"
+      :disabled="disabled" :small="small" :row="row ? ariaLabel : undefined" @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"
     />
     <!-- Outside the page's boxes, so that no card or dialog cuts the list off,
          and outside a <label> around the control, which would press the button
@@ -145,11 +140,6 @@ watch([open, at], async () => {
 }
 .app-select--block {
   display: block;
-}
-/* Without the line of text that a block would put its button on. */
-.app-select--inline {
-  display: inline-flex;
-  max-width: 100%;
 }
 .app-select__menu {
   z-index: var(--z-layer);

@@ -32,7 +32,7 @@ defineProps<{ task: TaskRecord; stop: LandingStop }>();
   overflow: auto;
   border-radius: var(--r-sm);
   background: var(--tint-neutral);
-  font: var(--fs-10) / 1.55 var(--font-mono);
+  font: var(--fs-xs) / 1.55 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

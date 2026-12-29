@@ -1,5 +1,5 @@
 /* --- Topbar ---
-   One 46px row at the top of the main card, over the page that scrolls beneath
+   One row at the top of the page, over the page that scrolls beneath
    it: the name of the page, what is open in it, its tools, and what is at hand
    everywhere. It is never two rows: what is open gives way first, and in a tight
    bar the controls are icons without their words. */
@@ -9,10 +9,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 0 16px;
+  padding: 0 14px 0 20px;
   position: relative;
-  border-radius: calc(var(--r-xl) - 1px) calc(var(--r-xl) - 1px) 0 0;
-  border-bottom: 1px solid var(--rule);
 }
 .topbar__name {
   flex: none;
@@ -67,11 +65,6 @@
   align-items: center;
   gap: 4px;
 }
-/* A hairline after what belongs to the page. */
-.topbar:has(> :is(.topbar__beside, .topbar__tools):not(:empty)) > .topbar__always {
-  padding-left: 9px;
-  border-left: 1px solid var(--rule);
-}
 /* Controls in the bar have one height. */
 .topbar .btn:not(.sm) {
   height: var(--h-button);
@@ -100,9 +93,8 @@
 
 @media (max-width: 860px) {
   .topbar {
-    padding: 0 4px 0 14px;
+    padding: 0 4px 0 16px;
     gap: 6px;
-    border-radius: 0;
   }
 }
 /* A command that needs the person is in the menu, which has its dot. */

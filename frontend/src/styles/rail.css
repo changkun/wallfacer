@@ -1,7 +1,7 @@
 /* --- Rail ---
-   The console rail lies on the deep ground with no border; the main card beside
-   it has the hairline. Its rows are 28px high, a plain icon and a name in medium
-   weight and the second grey; the page that is open has a fill and the full ink.
+   The rail lies on the deep ground, which alone tells it from the page. Its rows are
+   32px high, a plain icon and a name in medium weight and the second grey; the page
+   that is open has a fill and the full ink.
    See specs/shared/console-redesign/shell.md. */
 .app-rail {
   position: relative;
@@ -58,15 +58,15 @@
 .rail-group {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .nav-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: var(--h-control);
+  padding: 0 10px;
   border: none;
   border-radius: var(--r-sm);
   background: transparent;
@@ -108,7 +108,7 @@
 }
 .nav-key {
   flex: none;
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   color: var(--ink-3);
 }
 .app-rail--fold .nav-btn {

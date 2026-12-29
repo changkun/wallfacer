@@ -1,6 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
 import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, type Answers } from '../../tests/page';
-import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import { zoneHere } from '../lib/days';
@@ -182,14 +181,13 @@ test('without routines there are examples, which leave the draft of a task as it
   expect(useNewTaskStore().form.prompt).toBe('A task that was begun');
 });
 
-test('a new routine is written at the foot of a phone', async () => {
+test('a new routine is a sheet on a phone', async () => {
   const { server } = await open([]);
   windowIs(390);
   await press('New routine');
   expect(document.querySelector('[role="dialog"]')!.classList.contains('is-sheet')).toBe(true);
-  expect(fieldAtFoot()).toBe(field('Prompt'));
   await fill(field('Prompt'), 'Look for three ideas.');
-  await press('Add routine', atFoot()[0]);
+  await press('Add', dialog()!);
   expect(server.sent('POST /routines')).toHaveLength(1);
 });
 
@@ -197,7 +195,8 @@ test('the prompt of a routine can be changed, and only what changed is sent', as
   const { server } = await open([aRoutine({ tags: ['chore'] })]);
   await press('Weekly cleanup');
   // It keeps these, which the server does not change.
-  expect(['Workflow', 'Tags: chore'].map((name) => control(name) as HTMLButtonElement).map((c) => [c.textContent, c.disabled])).toEqual([['Careful work', true], ['chore', true]]);
+  const kept = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Options"] button')];
+  expect(kept.map((row) => [row.textContent, row.disabled])).toEqual([['WorkflowCareful work', true], ['Tagschore', true]]);
   await fill(field('Prompt'), 'Remove what nobody used for a year.');
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);

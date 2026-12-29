@@ -152,7 +152,7 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
   padding: 6px 0 2px 21px;
 }
 .answer__text {
-  font-size: var(--talk-size, var(--fs-md));
+  font-size: var(--talk-size, var(--fs-base));
   line-height: 1.6;
 }
 .answer__problem {

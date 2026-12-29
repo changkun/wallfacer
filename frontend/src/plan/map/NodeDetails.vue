@@ -127,7 +127,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 }
 .node__name {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   line-height: 1.35;
   overflow-wrap: anywhere;

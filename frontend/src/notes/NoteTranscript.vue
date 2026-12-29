@@ -44,7 +44,7 @@ function added(note: Note) {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   line-height: 1.55;
 }
 .said li {

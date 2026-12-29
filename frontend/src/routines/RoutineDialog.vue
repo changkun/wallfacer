@@ -11,7 +11,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
-import { hint } from '../ui/shortcuts';
+import SubmitButton from '../ui/SubmitButton.vue';
 import TitleField from '../ui/TitleField.vue';
 import { runsOf, type RoutineTimes } from './schedule';
 import { routineChanges, routineFormOf } from './routineForm';
@@ -58,37 +58,22 @@ const mayLeave = () => !changed.value || dialog.discard(lost);
 
 <template>
   <AppDialog
-    open title="Edit routine" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
+    open title="Edit routine" size="wide" sheet paper :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
     @close="emit('close')"
   >
-    <div class="routine-dialog">
-      <TitleField v-model="form.title" label="Name" @keydown.enter="save" />
-      <TaskForm ref="fields" v-model="form.task" routine :task-id="routine.id" @submit="save" />
-    </div>
-    <TaskRuns :runs="runsOf(tasks.tasks, routine)" :first="5" title="Runs" />
-    <template #foot>
-      <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>
-      <button type="button" class="btn" :disabled="!!problem || busy || !changed" :title="problem || hint('submit')" @click="save">
-        {{ busy ? 'Saving…' : 'Save' }}
-      </button>
-    </template>
+    <TitleField v-model="form.title" label="Name" @keydown.enter="save" />
+    <TaskForm ref="fields" v-model="form.task" routine :task-id="routine.id" @submit="save">
+      <template #error>
+        <TaskRuns class="routine-dialog__runs" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Runs" />
+        <p v-if="error" class="sheet-error" role="alert">{{ error }}</p>
+      </template>
+      <template #send><SubmitButton :problem="problem" :disabled="busy || !changed" @click="save">{{ busy ? 'Saving…' : 'Save' }}</SubmitButton></template>
+    </TaskForm>
   </AppDialog>
 </template>
 
 <style scoped>
-.routine-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 100%;
-}
-.routine-dialog > .task-form {
-  flex: 1;
-  min-height: 0;
-}
-.routine-dialog__error {
-  flex: 1 1 200px;
-  margin: 0;
-  color: var(--err-ink);
+.routine-dialog__runs {
+  margin-top: 20px;
 }
 </style>

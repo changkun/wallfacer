@@ -2,7 +2,7 @@
    dialog. A page that is read in full sets larger sizes on top. */
 .prose-content {
   color: var(--ink);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   line-height: 1.65;
 }
 
@@ -30,7 +30,7 @@
   margin: 22px 0 8px;
 }
 .prose-content h3 {
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-strong);
   margin: 18px 0 6px;
 }

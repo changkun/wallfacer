@@ -172,7 +172,7 @@ function keepFocus(e: MouseEvent) {
   outline: none;
   background: none;
   color: var(--ink);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
 }
 .palette-field::placeholder {
   color: var(--ink-3);

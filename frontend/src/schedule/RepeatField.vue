@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Whether an entry takes place once or on the same days of each week.
+// Whether an event takes place once or on the same days of each week.
 import { computed } from 'vue';
 import { onDays } from '../lib/format';
 import AppIcon from '../ui/AppIcon.vue';
@@ -10,14 +10,14 @@ const again = defineModel<boolean>('again', { required: true });
 const days = defineModel<number[]>('days', { required: true });
 /** The last day on which it takes place, or ''. */
 const until = defineModel<string>('until', { required: true });
-defineProps<{ /** The first day. Without one it has no last day either. */ from?: string }>();
+defineProps<{ /** The first day. */ from: string }>();
 
 const WAYS = [{ again: false, label: 'Once' }, { again: true, label: 'Daily' }];
 const text = computed(() => (again.value ? onDays(days.value) : ''));
 </script>
 
 <template>
-  <ValuePanel label="Repeat" icon="refresh" :text="text">
+  <ValuePanel label="Repeat" :text="text">
     <div class="repeat-field">
       <div class="repeat-field__ways" role="group" aria-label="Repeat">
         <button v-for="way in WAYS" :key="way.label" type="button" :aria-pressed="again === way.again" @click="again = way.again">
@@ -26,7 +26,7 @@ const text = computed(() => (again.value ? onDays(days.value) : ''));
       </div>
       <div v-if="again" class="repeat-field__times">
         <DaysField v-model="days" label="Days" />
-        <label v-if="from !== undefined"><span>Until</span> <input v-model="until" type="date" class="field" :min="from"></label>
+        <label><span>Until</span> <input v-model="until" type="date" class="field" :min="from"></label>
       </div>
     </div>
   </ValuePanel>

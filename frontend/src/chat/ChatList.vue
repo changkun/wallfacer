@@ -114,10 +114,9 @@ async function remove(chat: ChatSession) {
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  background: var(--bg-sunk);
 }
 .chats__head {
-  --frost-on: var(--bg-sunk);
+  --frost-on: var(--bg);
   position: sticky;
   top: 0;
   display: flex;

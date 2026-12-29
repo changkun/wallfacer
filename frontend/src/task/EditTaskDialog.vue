@@ -5,7 +5,6 @@
 import { computed, nextTick, ref, shallowRef } from 'vue';
 import { ApiError } from '../api/client';
 import type { Task } from '../api/types';
-import { PHONE, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
@@ -23,7 +22,6 @@ const emit = defineEmits<{ close: [] }>();
 
 const tasks = useTaskStore();
 const dialog = useDialogStore();
-const phone = useMedia(PHONE);
 
 type Text = Pick<Form, 'prompt' | 'criteria'>;
 const before = ref(formOf(props.task));
@@ -71,7 +69,7 @@ const mayLeave = () => !changed.value || dialog.discard('Your changes to this ta
 </script>
 
 <template>
-  <AppDialog open title="Edit task" size="wide" sheet :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
+  <AppDialog open title="Edit task" size="wide" sheet paper :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
     <ChangedElsewhere v-if="other" ref="choice" of="task" class="edit-task__other" @mine="choose(false)" @other="choose(true)">
       <MarkdownText v-if="other.prompt !== undefined" :text="other.prompt" />
       <template v-if="other.criteria !== undefined">
@@ -79,14 +77,10 @@ const mayLeave = () => !changed.value || dialog.discard('Your changes to this ta
         <MarkdownText :text="other.criteria || 'None'" />
       </template>
     </ChangedElsewhere>
-    <TaskForm ref="fields" v-model="form" :task-id="task.id" at-foot @submit="save">
-      <template #error><p class="edit-task__error" role="alert">{{ saving.error.value }}</p></template>
+    <TaskForm ref="fields" v-model="form" :task-id="task.id" @submit="save">
+      <template #error><p class="sheet-error" role="alert">{{ saving.error.value }}</p></template>
       <template #send><SubmitButton :problem="problem" :disabled="idle" @click="save">{{ saving.busy() ? 'Saving…' : 'Save' }}</SubmitButton></template>
     </TaskForm>
-    <template v-if="!phone" #foot>
-      <p v-if="saving.error.value" class="edit-task__error" role="alert">{{ saving.error.value }}</p>
-      <SubmitButton :problem="problem" :disabled="idle" @click="save">{{ saving.busy() ? 'Saving…' : 'Save' }}</SubmitButton>
-    </template>
   </AppDialog>
 </template>
 
@@ -100,10 +94,5 @@ h3 {
 }
 h3:first-child {
   margin-top: 0;
-}
-.edit-task__error {
-  flex: 1;
-  margin: 0;
-  color: var(--err-ink);
 }
 </style>

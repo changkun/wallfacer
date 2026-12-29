@@ -31,7 +31,7 @@ defineProps<{ icon: IconName; label: string; to?: string; current?: boolean; sig
   min-width: 0;
   border-radius: calc(var(--r-float) - 5px);
   color: var(--ink-3);
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   line-height: 1.2;
   text-decoration: none;

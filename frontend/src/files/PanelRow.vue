@@ -40,7 +40,7 @@ defineProps<{ name: string; facts: string; /** Said when the pointer rests on th
   white-space: nowrap;
 }
 .panel-row__facts {
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   color: var(--ink-3);
 }
 </style>

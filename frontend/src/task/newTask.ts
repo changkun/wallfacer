@@ -13,7 +13,7 @@ import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
-import { create, newForm, problemOf, startsNow, type TaskForm } from './taskForm';
+import { create, newForm, problemOf, startsNow, type Beginning, type TaskForm } from './taskForm';
 
 const DRAFT_KEY = 'wallfacer-new-task-draft';
 // Each with the workspace after it, which has the files and the repository of the issue.
@@ -64,7 +64,10 @@ export const useNewTaskStore = defineStore('newTask', () => {
   watch(() => form.about, (about) => store(ABOUT_KEY + workspace.id, about, !about), { flush: 'sync' });
 
   const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Describe the task.'));
-  const untouched = computed(() => JSON.stringify(form) === JSON.stringify(newForm(projects.forNew)) && !forOthers.title && !forOthers.needs.length);
+  /** How it begins in the window that is open: that of a routine repeats before anything is set. */
+  const beginsWith = ref<Beginning | null>(null);
+  const empty = () => { const form = newForm(projects.forNew); return beginsWith.value ? { ...form, begin: beginsWith.value } : form; };
+  const untouched = computed(() => JSON.stringify(form) === JSON.stringify(empty()) && !forOthers.title && !forOthers.needs.length);
   const tasks = useTaskStore();
   /** Whether an agent begins with it as soon as it is added. Of a task for somebody else, that is up to them. */
   const starts = computed(() => who.value === ME && startsNow(form, tasks.find));
@@ -72,7 +75,7 @@ export const useNewTaskStore = defineStore('newTask', () => {
   const routine = computed(() => who.value === ME && form.begin === 'repeat');
 
   function clear() {
-    Object.assign(form, newForm(projects.forNew));
+    Object.assign(form, empty());
     forgetOthers();
   }
 
@@ -89,10 +92,20 @@ export const useNewTaskStore = defineStore('newTask', () => {
     done: (made) => (made === 'routine' ? 'Routine added.' : ''), next: () => ({ label: 'Open', run: () => void router.push(ROUTINES) }),
   });
 
+  /** For a window in which it begins in one way. Answers what takes that back. */
+  function beginAs(way: Beginning): () => void {
+    const before = form.begin;
+    beginsWith.value = form.begin = way;
+    return () => {
+      beginsWith.value = null;
+      if (form.begin === way) form.begin = before;
+    };
+  }
+
   /** Answers whether it was added. */
   async function add(): Promise<boolean> {
     return !problem.value && adding.run();
   }
 
-  return { form, who, forOthers, problem, untouched, routine, starts, clear, add, busy: computed(() => adding.busy()), error: adding.error };
+  return { form, who, forOthers, problem, untouched, routine, starts, clear, beginAs, add, busy: computed(() => adding.busy()), error: adding.error };
 });

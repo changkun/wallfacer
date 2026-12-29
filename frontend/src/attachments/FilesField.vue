@@ -22,10 +22,8 @@ const props = withDefaults(defineProps<{
   sources?: Source[];
   /** One line with what is in the slot beside it, for a field that is not in use. Files can be dropped on it all the same. */
   line?: boolean;
-  /** Its tools for the text are there only once somebody wants them. */
-  quiet?: boolean;
-  /** Without a frame, as the content of its window. */
-  bare?: boolean;
+  /** The text of a sheet. See MarkdownField. */
+  sheet?: boolean;
   /** What can be attached beside files. */
   more?: MenuItem[];
   /** What the text is for. A file that arrives after this has changed stays away from the new one. */
@@ -76,8 +74,9 @@ function forget() {
 }
 watch(() => props.of, forget);
 
-// There the field has one button for all that can be added.
+// The field has one button for all that can be added.
 const atFoot = useIsAtFoot();
+const oneMenu = computed(() => atFoot.value || props.sheet);
 const FILES = 'files';
 const kinds = computed<MenuItem[]>(() => [{ id: FILES, label: 'Files…', icon: 'folder' }, ...props.more]);
 function attach(what: string) {
@@ -136,15 +135,16 @@ defineExpose({
 </script>
 
 <template>
-  <div class="files-field" :class="{ 'files-field--over': over, 'files-field--bare': bare }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
-    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" :quiet="quiet" :bare="bare" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
+  <div class="files-field" :class="{ 'files-field--over': over, 'files-field--sheet': sheet }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
+    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" :sheet="sheet" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
       <template #under>
         <slot name="with" />
         <FileList class="files-field__list" label="Files to attach" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
+        <slot name="rows" />
       </template>
       <template #default="{ resting }">
-        <AppMenu v-if="more.length && !line && !atFoot" :items="kinds" label="Attach" icon="attach" align="start" button-class="icon-btn sm" @select="attach" />
-        <button v-else-if="!line && !atFoot" type="button" class="icon-btn sm" aria-label="Attach files" title="Attach files. You can also drop or paste them." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
+        <AppMenu v-if="more.length && !line && !oneMenu" :items="kinds" label="Attach" icon="attach" align="start" button-class="icon-btn sm" @select="attach" />
+        <button v-else-if="!line && !oneMenu" type="button" class="icon-btn sm" aria-label="Attach files" title="Attach files. You can also drop or paste them." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
         <input ref="chooser" type="file" multiple hidden aria-label="Files to add" @change="onChosen">
         <slot :resting="resting" />
       </template>
@@ -167,15 +167,15 @@ defineExpose({
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
-.files-field--bare {
+.files-field--sheet {
   flex: 1;
   display: flex;
   flex-direction: column;
 }
-.files-field--bare.files-field--over > :deep(.prompt-box) {
+.files-field--sheet.files-field--over > :deep(.prompt-box) {
   outline-offset: 6px;
 }
-.files-field--bare .files-field__list {
+.files-field--sheet .files-field__list {
   padding: 2px 0 10px;
 }
 .files-field__error {

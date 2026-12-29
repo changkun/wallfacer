@@ -23,7 +23,7 @@ defineProps<{ sign: PageSign }>();
   border-radius: var(--r-sm);
   background: var(--gold);
   color: var(--gold-fg);
-  font-size: var(--fs-9);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;
   line-height: 16px;

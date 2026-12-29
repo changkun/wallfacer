@@ -52,7 +52,7 @@ const glyphOf = ({ state }: Entry) => (state && ['waiting', 'done', 'failed', 'c
   padding: 8px 14px;
   border-radius: var(--r-xl);
   background: var(--bg-active);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   line-height: 1.5;
 }
 .message__files {

@@ -46,7 +46,7 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <ValuePanel :open="open" label="Tags" icon="tag" :text="tags.join(', ')" :disabled="disabled" :title="title" @update:open="show">
+  <ValuePanel :open="open" label="Tags" :text="tags.join(', ')" :disabled="disabled" :title="title" @update:open="show">
     <div class="tag-field">
       <span v-for="tag in tags" :key="tag" class="chip">
         <span class="chip__text">{{ tag }}</span>

@@ -42,7 +42,7 @@ const days = computed(() => Array.from({ length: 7 }, (_, i) => {
   padding: 2px 0 8px;
 }
 .day-strip__day > span {
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   color: var(--ink-3);
 }
 .day-strip__day > b {
@@ -51,7 +51,7 @@ const days = computed(() => Array.from({ length: 7 }, (_, i) => {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;
 }

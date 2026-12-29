@@ -96,7 +96,7 @@ const started = computed(() => worst(hooksFact(props.hooks), runsFact(props.runs
 }
 .release__tag {
   justify-self: start;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
 }
 .release__size {

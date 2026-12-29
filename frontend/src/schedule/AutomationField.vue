@@ -9,7 +9,7 @@ const text = computed(() => STEPS.filter(({ id }) => steps.value[id] !== undefin
 </script>
 
 <template>
-  <ValuePanel label="Automation" icon="automation" :text="text">
+  <ValuePanel label="Automation" :text="text">
     <PlanSteps class="automation-field" in-form :steps="steps" @change="steps = { ...steps, ...$event }" />
   </ValuePanel>
 </template>

@@ -216,7 +216,7 @@ function begin(e: MouseEvent, day: number) {
   position: absolute;
   right: 6px;
   transform: translateY(-50%);
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   line-height: 14px;
   white-space: nowrap;
@@ -273,7 +273,7 @@ function begin(e: MouseEvent, day: number) {
   white-space: nowrap;
 }
 .week__time {
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   line-height: 14px;
 }
 .week__mark {

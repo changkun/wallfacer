@@ -44,11 +44,11 @@ const emit = defineEmits<{ fold: [] }>();
   border-radius: var(--r-xl);
 }
 .board-column__tray {
-  --head: 36px;
+  --head: 40px;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   min-height: 0;
   padding: 0 4px calc(8px + var(--foot-room));
@@ -68,7 +68,7 @@ const emit = defineEmits<{ fold: [] }>();
   flex: none;
   height: var(--head);
   margin-bottom: -4px;
-  padding: 0 2px 0 13px; /* the mark stands over those of the cards */
+  padding: 0 2px 0 14px; /* the mark stands over those of the cards */
   white-space: nowrap;
 }
 .board-column__name {

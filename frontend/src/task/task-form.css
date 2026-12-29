@@ -1,20 +1,7 @@
-/* The window in which a task is written, for this computer and for a team: the text takes the
-   room, and what belongs to it is under it. */
+/* What is written fills the sheet, and its line is at the foot of that. */
 .task-form {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-height: 100%;
   font-size: var(--fs-base);
-}
-/* A title is nearer to its text than the parts are to each other. */
-.task-form > .title-field {
-  margin-bottom: -8px;
-}
-.task-form__split {
-  margin-left: auto;
-}
-/* What belongs to a text that is written at the foot stands right above it. */
-.task-form--foot {
-  justify-content: flex-end;
 }

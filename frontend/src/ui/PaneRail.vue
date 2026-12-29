@@ -20,7 +20,6 @@ defineProps<{ pane: PaneWidth }>();
   padding: calc(12px + var(--under-bar)) 0 12px;
   border: none;
   border-right: 1px solid var(--rule);
-  background: var(--bg-sunk);
   color: var(--ink-3);
   cursor: pointer;
 }

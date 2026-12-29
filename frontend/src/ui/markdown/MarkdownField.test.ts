@@ -169,13 +169,14 @@ describe('the row of tools', () => {
     expect(names()).toContain('Bold');
   });
 
-  it('waits in a quiet field until somebody wants it, there and at the next visit', async () => {
-    const quiet = () => show(MarkdownField, { pinia: stores(), props: { label: 'Message', modelValue: '', quiet: true } });
-    await quiet();
+  it('waits on a sheet until somebody wants it, there and at the next visit', async () => {
+    const sheet = () => show(MarkdownField, { pinia: stores(), props: { label: 'Message', modelValue: '', sheet: true } });
+    const ask = async () => { await press('Add option'); await press('Formatting'); };
+    await sheet();
     expect(names()).toEqual([]);
-    await press('Formatting');
+    await ask();
     expect(names()).toContain('Bold');
-    await quiet();
+    await sheet();
     expect(names()).toContain('Bold');
     await press('Formatting');
     // The other fields have a choice of their own.

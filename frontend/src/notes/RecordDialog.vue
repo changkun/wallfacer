@@ -47,7 +47,7 @@ p {
   line-height: 1.5;
 }
 .ask__agree {
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
 }
 .ask__what {
   display: grid;

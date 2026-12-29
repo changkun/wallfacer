@@ -31,11 +31,11 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
     <span v-if="naming" class="task-card__naming"><AppIcon name="spinner" :size="12" /> Generating title…</span>
     <MarkedText v-else :text="name" :words="board.asked.words" />
     <template #corner>
-      <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
       <AppMenu
         v-if="menu.length && !board.onPhone" :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)"
         @select="actions.run(task, $event)"
       />
+      <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
     </template>
     <template v-if="late || app" #notes>
       <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><component :is="row ? 'span' : RouterLink" :class="!row && 'reach task-card__inline task-card__inline--quiet'" :to="row ? undefined : taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</component></NoteLine>

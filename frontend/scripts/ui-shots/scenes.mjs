@@ -59,11 +59,7 @@ const look = (name, words) => async (page) => {
   await field.fill(words);
 };
 /** Adds something to a field, which has one button for all of it at the foot of a phone. */
-const adds = (name, inMenu) => async (page) => {
-  const phone = page.viewportSize().width <= 600;
-  await press(phone ? 'Add' : name)(page);
-  if (phone && inMenu) await item(inMenu)(page);
-};
+const adds = (name) => (page) => press(page.viewportSize().width <= 600 ? 'Add' : name)(page);
 /** Opens what else can be done with what the page shows. */
 const more = (name) => (page) => press(page.viewportSize().width > 600 ? name : 'More actions')(page);
 
@@ -697,10 +693,10 @@ export const SCENES = {
   'edit-task': { at: '/board', open: ofTask('Report of the month', 'Edit') },
   'new-task-team': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee) },
   'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a cent. Round each line first.')) },
-  'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
+  'new-task-workflow': { at: '/board', open: steps(keys('n'), press('Add option'), item('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
-  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
-  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
+  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('Add option'), item('Issue…'), (page) => page.getByRole('option').first().waitFor()) },
+  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('Add option'), item('Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: steps(inColumn('Done'), press('Trash')) },
   archive: { at: '/board', open: steps(inColumn('Done'), press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”'), wide: true },
@@ -895,7 +891,8 @@ export const SCENES = {
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
   'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
-  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), press('Repeat'), press('Daily')) },
+  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task')) },
+  'schedule-work-again': { at: '/schedule', open: steps(press('New event'), press('Task'), press(/^Schedule/), press('Repeat')) },
   routines: { at: '/schedule?tab=routines' },
   'routines-none': { at: '/schedule?tab=routines', before: withoutTasks },
   'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },

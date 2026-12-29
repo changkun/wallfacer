@@ -4,7 +4,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { useWaitingErrors } from './waiting';
 import type { ErrorNote, Source, State } from './production';
 import { alerts, control, field, fill, openWorkspace, press, Refusal, settle, textIn, together, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
-import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { joined } from '../../tests/organizations';
 import { showSettings } from '../../tests/settings';
 import { aPage, minutesAgo, openShipping, pressLine } from '../../tests/shipping';
@@ -127,15 +126,15 @@ test('a task that repairs an error is read before an agent gets it', async () =>
   expect(on('Errors')).toContain('Being fixed in “Total”');
 });
 
-test('a task that repairs an error is a sheet on a phone, with its text at the foot', async () => {
+test('a task that repairs an error is a sheet on a phone, which says why it was not added', async () => {
   windowIs(390);
   const server = await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' }, 'POST /tasks': new Refusal(400, 'The model is not known.') });
   await press('Fix');
   expect(document.querySelector('[role="dialog"]')!.classList.contains('is-sheet')).toBe(true);
-  expect(textIn(fieldAtFoot()!)).toBe('Repair it.');
-  await press('Add task');
+  expect(textIn(field('Prompt'))).toBe('Repair it.');
+  await press('Add');
   expect(server.sent('POST /tasks')).toMatchObject([{ prompt: 'Repair it.' }]);
-  expect(wordsOf(atFoot()[0])).toContain('The task was not added. The model is not known.');
+  expect(alerts()).toEqual(['The task was not added. The model is not known.']);
 });
 
 test('a task that repairs an error starts as the last task did', async () => {

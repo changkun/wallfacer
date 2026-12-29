@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EditableEvent } from '../api/types';
 import { withOffset, zoneHere } from '../lib/days';
-import { emptyEntry, entryFormOf, eventOf, problemOfEntry, routineOf, taskOf, type EntryForm } from './entryForm';
+import { emptyEntry, entryFormOf, eventOf, problemOfEntry, type EntryForm } from './entryForm';
 import { NO_REMINDER } from './reminders';
 
 const at = (day: number, hour = 0, minute = 0) => new Date(2027, 0, day, hour, minute).getTime();
@@ -56,25 +56,12 @@ describe('an event', () => {
   });
 });
 
-describe('work', () => {
-  it('that is done once is a task that starts then', () => {
-    expect(taskOf(form({ kind: 'task', prompt: ' Tidy up ' }))).toEqual({ title: 'Review', prompt: 'Tidy up', scheduled_at: withOffset(at(4, 10)) });
-  });
-
-  it('that is done again and again is a routine', () => {
-    expect(routineOf(form({ kind: 'task', prompt: 'Tidy up', again: true, days: [5], from: '16:00' }))).toEqual({
-      title: 'Review', prompt: 'Tidy up', daily: { at: '16:00', days: [5], zone: zoneHere() },
-    });
-  });
-});
-
 describe('what is missing is said', () => {
   const now = at(4, 9, 20);
   it.each<[Partial<EntryForm>, RegExp | '']>([
     [{}, ''], [{ title: ' ' }, /a title/], [{ day: '' }, /a date/], [{ to: '' }, /and time/], [{ allDay: true, from: '', to: '' }, ''],
     [{ allDay: true, lastDay: '2027-01-03' }, /end date/], [{ again: true, until: '2027-01-03' }, /before the start/],
-    [{ kind: 'task' }, /Describe the task/], [{ kind: 'task', prompt: 'x', to: '' }, ''], [{ kind: 'task', prompt: 'x', from: '08:00' }, /in the future/],
-    [{ kind: 'task', prompt: 'x', from: '08:00', again: true }, ''], [{ from: '08:00' }, ''],
+    [{ from: '08:00' }, ''],
     [{ steps: { task: ' ' } }, /Describe the task/], [{ steps: { task: ' ' }, from: '08:00', to: '09:00' }, ''], [{ steps: { task: ' ' }, from: '08:00', to: '09:00', again: true }, /Describe the task/],
   ])('%j', (over, want) => {
     if (want) expect(problemOfEntry(form(over), now)).toMatch(want);

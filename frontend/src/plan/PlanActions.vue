@@ -37,7 +37,7 @@ const onPage = computed(() => specs.none && props.layout === 'list' && !specs.fo
 
 <template>
   <InBar place="tools">
-    <BarSearch v-if="layout !== 'list' || listed" :label="find" :width="200" :text="words" @clear="words = ''"><SearchField v-model="words" :label="find" /></BarSearch>
+    <BarSearch v-if="layout !== 'list' || listed" :label="find" :text="words" @clear="words = ''"><SearchField v-model="words" :label="find" /></BarSearch>
     <StatusFilter v-if="listed" />
     <PlanViewMenu v-if="!nothing" :words="words" />
     <button v-if="!phone && !onPage" type="button" class="btn quiet" aria-label="New spec" @click="begin"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
