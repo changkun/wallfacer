@@ -53,7 +53,6 @@ type Interface interface {
 	PutFilesAway(ctx context.Context, taskID uuid.UUID) error
 	DiskUse(ctx context.Context) (known []TaskFiles, others int64, err error)
 	CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string)
-	CollectWorktrees()
 
 	// The agents that run.
 	ListProcesses() ([]executor.Process, error)
@@ -106,9 +105,6 @@ type Interface interface {
 	// Computer returns what decides which models agents can use, as the settings are now. For
 	// work in some folders it has only the accounts that the organization lets read them.
 	Computer(folders ...string) harness.Computer
-
-	// Shutdown context.
-	ShutdownCtx() context.Context
 
 	// Configuration accessors.
 	EnvFile() string

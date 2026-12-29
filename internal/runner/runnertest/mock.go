@@ -276,9 +276,6 @@ func (m *MockRunner) CleanupWorktrees(taskID uuid.UUID, _ map[string]string, _ s
 	m.mu.Unlock()
 }
 
-// CollectWorktrees is a no-op mock.
-func (m *MockRunner) CollectWorktrees() {}
-
 // ListProcesses returns an empty list.
 func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, nil }
 
@@ -383,9 +380,6 @@ func (m *MockRunner) Reading() [][]string {
 	defer m.mu.Unlock()
 	return slices.Clone(m.ReadBy)
 }
-
-// ShutdownCtx returns a background context in the mock.
-func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }
 
 // EnvFile returns the configured env file path.
 func (m *MockRunner) EnvFile() string { return m.EnvFilePath }
