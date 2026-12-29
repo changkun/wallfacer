@@ -136,7 +136,7 @@ async function above(more: () => void) {
         <StoryView v-model:all="all" :task="task" :story="story" :now="isWorking(task) ? now : undefined" :above="above" />
         <p v-if="writing || unwritten" class="activity__quiet activity__summary">{{ writing ? 'Writing summary…' : 'The summary could not be written.' }}</p>
       </template>
-      <WorkLine v-if="isWorking(task) && !output.error.value" class="activity__now" :now="now" :folders="folders" />
+      <WorkLine v-if="isWorking(task) && !output.error.value" class="activity__now" :now="now" :used="output.used.value" :folders="folders" />
     </div>
   </div>
 </template>

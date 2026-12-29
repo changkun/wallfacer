@@ -84,7 +84,7 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
       <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" :folders="workspace.folders" />
       <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
     </template>
-    <WorkLine v-if="live" :now="now" :folders="workspace.folders" />
+    <WorkLine v-if="live" :now="now" :used="turn.used" :folders="workspace.folders" />
     <p v-if="!turn.answer && !live && !problem && !cut" class="answer__line">No answer from the agent.</p>
 
     <div v-if="problem" class="answer__problem" role="alert">

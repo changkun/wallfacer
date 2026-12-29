@@ -146,7 +146,7 @@ export interface AgentEvent {
   text?: string;
   /** of a tool that starts or ends */
   tool?: AgentToolCall;
-  /** of a run that ends, and of one request to a model on a line that is [KindUnknown] */
+  /** of a run that ends, of it so far for [KindUsed], and of one request to a model on a line that is [KindUnknown] */
   usage?: AgentUsage;
   /** the program's own name for how a run ended */
   subtype?: string;
@@ -181,7 +181,7 @@ export interface AgentEvent {
 }
 
 /** EventKind says what an event is. */
-export type AgentEventKind = '' | 'assistant' | 'error' | 'result' | 'system_init' | 'thinking' | 'tool_end' | 'tool_start' | 'turn';
+export type AgentEventKind = '' | 'assistant' | 'error' | 'result' | 'system_init' | 'thinking' | 'tool_end' | 'tool_start' | 'turn' | 'used';
 
 /** AgentSessionGroupStat is what the chats of one workspace have cost. */
 export interface AgentSessionGroupStat {
