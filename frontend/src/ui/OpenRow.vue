@@ -1,0 +1,61 @@
+<script setup lang="ts">
+// A row of a card with more behind it: what it is and how it stands in one line, and the rest
+// of it below once it is pressed.
+import AppIcon from './AppIcon.vue';
+
+defineProps<{ name: string; /** Which one it is, in grey behind the name. */ note?: string }>();
+const open = defineModel<boolean>('open', { default: false });
+</script>
+
+<template>
+  <section class="open-row" :aria-label="name">
+    <div class="row clickable open-row__head">
+      <slot name="icon" />
+      <button type="button" class="row-title open-row__name" :aria-expanded="open" @click="open = !open">{{ name }}</button>
+      <span class="row-help open-row__note" :title="note">{{ note }}</span>
+      <slot name="state" />
+      <AppIcon class="open-row__mark" :name="open ? 'chevron-down' : 'chevron-right'" :size="14" />
+    </div>
+    <div v-if="open" class="rows open-row__more"><slot /></div>
+  </section>
+</template>
+
+<style scoped>
+.open-row__head {
+  position: relative;
+}
+.open-row:first-child > .open-row__head {
+  border-top: none;
+}
+.open-row__name {
+  flex: none;
+  max-width: 60%;
+}
+/* The button covers the row, so it is pressed anywhere. */
+.open-row__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.open-row__name:focus-visible {
+  outline: none;
+}
+.open-row__head:has(.open-row__name:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.open-row__note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.open-row__mark {
+  flex: none;
+  color: var(--ink-3);
+}
+.open-row__more {
+  padding-bottom: 6px;
+}
+</style>

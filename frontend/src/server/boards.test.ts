@@ -66,6 +66,36 @@ describe('the columns', () => {
     expect(facts('rounding')).toEqual(['Chen', 'ui', 'from Bo', '1h ago']);
   });
 
+  it('are there before the first task, with the button for it in the backlog', async () => {
+    await openBoard(aView([]));
+    expect(['Backlog', 'In progress', 'Waiting', 'Done'].map((name) => titles(name))).toEqual([[], [], [], []]);
+    await press('New task', column('Backlog'));
+    expect(field('Description')).toBeTruthy();
+  });
+
+  it('are the parts of one page on a phone, what waits first, and what is done as one line', async () => {
+    windowIs(390);
+    const task = (title: string, status: BoardTask['status'], owner = 'bo') => aBoardTask(title, { status, owner });
+    await openBoard(aView([task('later', 'backlog'), task('parser', 'in_progress'), task('totals', 'waiting'), task('rounding', 'done', 'chen')]));
+    const parts = () => [...document.querySelectorAll('section[data-board-column]')].map((s) => s.getAttribute('aria-label'));
+    expect(parts()).toEqual(['Waiting', 'In progress', 'Backlog', 'Done']);
+    expect(titles('Done')).toEqual([]);
+    await press(/^Done/, column('Done'));
+    expect(titles('Done')).toEqual(['rounding']);
+    await choose('Assignee', 'Chen');
+    expect(parts()).toEqual(['Done']);
+    await choose('Assignee', 'Unassigned');
+    expect(words()).toContain('No matching tasks');
+    expect(words()).not.toContain('No tasks yet');
+  });
+
+  it('leave the button for a new task to the bar on a phone', async () => {
+    windowIs(390);
+    await openBoard(aView([aBoardTask('parser', { status: 'in_progress', owner: 'bo' })]));
+    await press('New task');
+    expect(field('Description')).toBeTruthy();
+  });
+
   it('say the project of a task, when there are several', async () => {
     const task = aBoardTask('totals', { project: 'p1' });
     const project = { id: 'p1', name: 'Reports', goal: '', lead: 'bo', specs: [], version: 1 };

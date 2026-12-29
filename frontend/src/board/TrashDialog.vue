@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The deleted tasks, which can come back until the server clears them away.
 import type { TaskRecord } from '../api/types.gen';
-import { ago, dateTime, until } from '../lib/format';
+import { ago, dateTime, instant, roughly } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -27,19 +27,20 @@ const restoring = useAction(async (task: TaskRecord) => {
   await tasks.send(task.id, call('PATCH /tasks/{id}', { id: task.id, body: { deleted: false } }));
   await deleted.reload();
 }, { failed: 'The task was not restored.', done: (_, task) => `“${taskName(task)}” was restored.`, key: (task) => task.id });
+/** How long it can still come back. The server may keep it for good. */
+const left = (task: TaskRecord) => (task.purge_at ? `${roughly(instant(task.purge_at) - now.value)} left` : ago(task.deleted_at, now.value));
+const dates = (task: TaskRecord) => [`Deleted ${dateTime(task.deleted_at, now.value)}`, task.purge_at && `Kept until ${dateTime(task.purge_at, now.value)}`].filter(Boolean).join('. ');
 </script>
 
 <template>
-  <AppDialog :open="open" title="Trash" size="wide" @close="emit('close')">
+  <AppDialog :open="open" title="Trash" @close="emit('close')">
     <LoadState :of="deleted" failed="The trash could not be loaded." :is-empty="(list) => !list.length">
       <template #default="{ value }">
-        <ul class="card rows trash">
+        <ul class="rows trash">
           <li v-for="task in value" :key="task.id" class="row">
-            <div class="row-main">
-              <span class="row-title" :title="taskName(task)">{{ taskName(task) }}</span>
-              <span class="row-meta" :title="`Deleted ${dateTime(task.deleted_at, now)}`">{{ task.purge_at ? `Permanently deleted ${until(task.purge_at, now)}` : `Deleted ${ago(task.deleted_at, now)}` }}</span>
-            </div>
+            <span class="row-title" :title="taskName(task)">{{ taskName(task) }}</span>
             <div class="row-end">
+              <span class="row-meta" :title="dates(task)">{{ left(task) }}</span>
               <button type="button" class="btn quiet" :aria-label="`Restore “${taskName(task)}”`" :disabled="restoring.busy(task.id)" @click="restoring.run(task)">Restore</button>
             </div>
           </li>
@@ -55,5 +56,8 @@ const restoring = useAction(async (task: TaskRecord) => {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.trash > .row {
+  padding-inline: 0;
 }
 </style>

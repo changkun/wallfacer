@@ -38,6 +38,8 @@ type DayItem struct {
 	Text      string    `json:"text"` // why it is here; empty for what has landed, and for a task that waits as usual
 	Path      string    `json:"path"` // the page of the console on which it is
 	At        time.Time `json:"at"`   // since when
+	// Task is the one that waits, with which the console says why as it does on the board.
+	Task *store.Task `json:"task,omitempty"`
 }
 
 var failDayNotRead = newFailure(http.StatusInternalServerError, "day_not_read",
@@ -86,7 +88,7 @@ func (b *Board) addTo(ctx context.Context, d *Day, now time.Time) error {
 		if now.Sub(n.from) < n.after {
 			continue
 		}
-		item := DayItem{Workspace: b.id, Title: n.about, Path: n.path, At: n.from}
+		item := DayItem{Workspace: b.id, Title: n.about, Path: n.path, At: n.from, Task: n.task}
 		if n.stop != answered {
 			item.Text = n.why
 		}
@@ -104,7 +106,7 @@ func (b *Board) addTo(ctx context.Context, d *Day, now time.Time) error {
 	}
 	for _, n := range list {
 		if n.Open > 0 {
-			d.ToDecide = append(d.ToDecide, DayItem{Workspace: b.id, Title: n.Name, Text: thingsToDecide(n.Open), Path: "/notes/" + n.ID, At: n.At})
+			d.ToDecide = append(d.ToDecide, DayItem{Workspace: b.id, Title: n.Name, Text: proposals(n.Open), Path: "/notes/" + n.ID, At: n.At})
 		}
 	}
 	return nil
@@ -133,11 +135,11 @@ func lastLanding(t *store.Task) time.Time {
 
 func pathOfTask(t *store.Task) string { return "/board?task=" + t.ID.String() }
 
-func thingsToDecide(n int) string {
+func proposals(n int) string {
 	if n == 1 {
-		return "1 thing to decide"
+		return "1 proposal"
 	}
-	return fmt.Sprintf("%d things to decide", n)
+	return fmt.Sprintf("%d proposals", n)
 }
 
 // DayWanted returns the last time at which the person wanted to be told of their day. It

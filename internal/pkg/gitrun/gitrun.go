@@ -25,10 +25,21 @@ const grace = 5 * time.Second
 // for people. What git said about a failure is in the error. The end of ctx asks the command to
 // end, and Run returns when it has.
 func Run(ctx context.Context, dir string, args ...string) (stdout, said string, err error) {
+	return run(ctx, dir, args)
+}
+
+// RunUnseen is [Run] for a command that nobody has asked for. The programs that show a window for a
+// password, or for a host that is not known yet, are not started either: one would come up out of
+// nowhere. A command that needs an answer fails.
+func RunUnseen(ctx context.Context, dir string, args ...string) (stdout, said string, err error) {
+	return run(ctx, dir, args, "GIT_ASKPASS=false", "SSH_ASKPASS=false", "SSH_ASKPASS_REQUIRE=force")
+}
+
+func run(ctx context.Context, dir string, args []string, env ...string) (stdout, said string, err error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	// There is nobody at a terminal who could type a password, and the answers of
 	// git are read by the callers.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "LC_ALL=C")
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "LC_ALL=C"), env...)
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	err = procgroup.RunAsked(cmd, grace)

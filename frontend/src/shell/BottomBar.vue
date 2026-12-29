@@ -11,6 +11,7 @@ import { PHONE, useMedia } from '../lib/useSize';
 import { useWaitingErrors } from '../production/waiting';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
+import { useBranchesStore } from './branches';
 import { PHONE_PAGES, pageOf } from './nav';
 import { useNewTasks } from './useNewTasks';
 
@@ -18,6 +19,7 @@ const route = useRoute();
 const ui = useUiStore();
 const tasks = useTaskStore();
 const errors = useWaitingErrors();
+const branches = useBranchesStore();
 const hasNewTasks = useNewTasks();
 
 const phone = useMedia(PHONE);
@@ -46,9 +48,13 @@ const says = computed<Record<string, { text: string; count?: number; wrong?: boo
       <span v-if="says[page.id]?.count" class="bottom-bar__count" aria-hidden="true">{{ says[page.id]!.count }}</span>
       <span v-else-if="says[page.id]" class="bottom-bar__dot" :class="{ 'bottom-bar__dot--wrong': says[page.id]!.wrong }" />
     </RouterLink>
-    <button type="button" class="bottom-bar__entry" :aria-expanded="ui.railOpen" :aria-current="current ? undefined : 'true'" @click="ui.railOpen = true">
+    <button
+      type="button" class="bottom-bar__entry" :aria-expanded="ui.railOpen" :aria-current="current ? undefined : 'true'"
+      :aria-label="branches.words ? `More, ${branches.words}` : undefined" @click="ui.railOpen = true"
+    >
       <AppIcon name="menu" :size="20" />
       <span>More</span>
+      <span v-if="branches.words" class="bottom-bar__dot bottom-bar__dot--waits" />
     </button>
   </nav>
 </template>
@@ -121,5 +127,9 @@ const says = computed<Record<string, { text: string; count?: number; wrong?: boo
 }
 .bottom-bar__dot--wrong {
   background: var(--err);
+}
+/* The color of the buttons that More leads to. */
+.bottom-bar__dot--waits {
+  background: var(--gold);
 }
 </style>

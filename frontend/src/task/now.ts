@@ -6,12 +6,16 @@ import { waitsForHost } from '../landing/line';
 import { TASK_STATUS } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
+import { notesOf, type Note } from './notes';
 
 /** Whether a task goes no further before the person has done something. One that waits for another task or for GitHub goes on by itself. */
-function needsPerson(task: Task): boolean {
+export function needsPerson(task: Task): boolean {
   if (task.shared?.left) return false;
   return task.status === 'failed' || (task.status === 'waiting' && !task.asked?.length && !waitsForHost(task));
 }
+/** Why it does, as its card says it. Where nothing speaks against the result, there is one to look at. */
+export const reasonOf = (task: Task, now: number): Note =>
+  notesOf(task, { now, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
 const oldestFirst = (a: Task, b: Task) => a.updated_at.localeCompare(b.updated_at);
 
 // A page can come before the one it replaces has gone, so they are counted.
@@ -26,9 +30,10 @@ export function listsWork(): void {
 
 /** What is done now for a task at work: the step or the hook that runs, by its name where it has one. */
 export function doing({ status, steps, hooks, is_test_run }: Pick<Task, 'status' | 'steps' | 'hooks' | 'is_test_run'>): string {
-  if (status === 'committing') return TASK_STATUS.committing.label;
+  const { label } = TASK_STATUS[status];
+  if (status === 'committing') return label;
   const step = hooks?.findLast((r) => !r.outcome) ?? steps?.findLast((s) => !s.outcome);
-  return step?.name || (is_test_run ? 'Testing' : 'Implementing');
+  return step?.name || (is_test_run ? 'Testing' : label);
 }
 
 export function useWorkNow() {

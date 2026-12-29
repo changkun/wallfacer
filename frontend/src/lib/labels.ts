@@ -20,9 +20,10 @@ export const GLYPH_COLOR: Record<Glyph, string> = {
   todo: 'var(--ink-4)', ready: 'var(--ink-3)', part: 'var(--run)', run: 'var(--run)', wait: 'var(--warn)', done: 'var(--ok)', failed: 'var(--err)', cancelled: 'var(--ink-4)',
 };
 
+/** The board calls its column "In progress": it has everything that is under way. A task there is running. */
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph: Glyph }> = {
   backlog: { label: 'Backlog', tone: 'neutral', glyph: 'todo' },
-  in_progress: { label: 'In progress', tone: 'run', glyph: 'run' },
+  in_progress: { label: GLYPH.run, tone: 'run', glyph: 'run' },
   committing: { label: 'Merging', tone: 'run', glyph: 'run' },
   waiting: { label: 'Waiting', tone: 'warn', glyph: 'wait' },
   done: { label: 'Done', tone: 'ok', glyph: 'done' },

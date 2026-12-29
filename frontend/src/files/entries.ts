@@ -3,11 +3,17 @@
 import { parentOf, pathIn } from '../lib/paths';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
+import type { MenuItem } from '../ui/AppMenu.vue';
 import { useDialogStore } from '../ui/dialog';
 import { useEditorTabsStore } from './editorTabs';
-import { useFileTreeStore, type FileRow } from './fileTree';
+import { useFileTreeStore, type Entry } from './fileTree';
 
 export type Made = 'file' | 'dir';
+
+/** What can be done with a file or a folder that is not one of the workspace itself. */
+export const CHANGE: readonly MenuItem<'rename' | 'delete'>[] = [
+  { id: 'rename', label: 'Rename', icon: 'edit', separated: true }, { id: 'delete', label: 'Delete', icon: 'trash', danger: true },
+];
 
 export function useEntries() {
   const tree = useFileTreeStore();
@@ -21,8 +27,8 @@ export function useEntries() {
     return pathIn(folder, name);
   }
 
-  /** Gives a row another name and returns its new path. */
-  async function rename(row: FileRow, name: string): Promise<string> {
+  /** Gives an entry another name and returns its new path. */
+  async function rename(row: Entry, name: string): Promise<string> {
     await call('PATCH /explorer/entry', { body: { workspace: row.root, path: row.path, name } });
     const folder = parentOf(row.path);
     const to = pathIn(folder, name);
@@ -32,14 +38,14 @@ export function useEntries() {
     return to;
   }
 
-  const deleting = useAction(async (row: FileRow, contents: boolean) => {
+  const deleting = useAction(async (row: Entry, contents: boolean) => {
     await call('DELETE /explorer/entry', { query: { workspace: row.root, path: row.path, ...(contents && { contents: 'true' }) } });
     tabs.forget(row.path);
     await tree.load(row.root, parentOf(row.path));
   }, { failed: 'The deletion failed.', key: (row) => row.id });
 
-  /** Deletes what a row stands for once the person knows what is lost, and tells whether it is gone. */
-  async function remove(row: FileRow): Promise<boolean> {
+  /** Deletes what an entry stands for once the person knows what is lost, and tells whether it is gone. */
+  async function remove(row: Entry): Promise<boolean> {
     const full = row.isFolder && await hasContent(row);
     const lost = `“${row.name}”${full ? ' and everything in it' : ''} will be permanently deleted${tabs.isEditedIn(row.path) ? ', with your unsaved changes' : ''}.`;
     const sure = await dialog.confirm({
@@ -48,7 +54,7 @@ export function useEntries() {
     return sure && deleting.run(row, full);
   }
   // Of a folder that cannot be read nobody knows that it is empty, and the server refuses then.
-  const hasContent = (row: FileRow) => call('GET /explorer/tree', { query: { workspace: row.root, path: row.path } }).then((list) => list.length > 0, () => false);
+  const hasContent = (row: Entry) => call('GET /explorer/tree', { query: { workspace: row.root, path: row.path } }).then((list) => list.length > 0, () => false);
 
   return { make, rename, remove, deleting };
 }

@@ -39,16 +39,22 @@ export function minutes(n: number): string {
   return duration(n * MINUTE);
 }
 
+/** The same without seconds, for what is on the screen while it grows: "<1m", "34m", "2h 5m". */
+export const wholeMinutes = (ms: number) => (ms < MINUTE ? '<1m' : duration(Math.floor(ms / MINUTE) * MINUTE));
+
+/** The same in one unit, for a glance: "<1m", "34m", "2h", "5d". */
+export function roughly(ms: number): string {
+  const unit = ([[DAY, 'd'], [HOUR, 'h'], [MINUTE, 'm']] as const).find(([size]) => ms >= size);
+  return unit ? `${Math.floor(ms / unit[0])}${unit[1]}` : '<1m';
+}
+
 /** How long ago, in one unit: "just now", "5m ago", "3h ago", "2d ago"; the date after a month. */
 export function ago(at: Instant, now: number): string {
   const ms = instant(at);
   if (Number.isNaN(ms)) return '';
   const past = now - ms;
   if (past < MINUTE) return 'just now';
-  if (past < HOUR) return `${Math.floor(past / MINUTE)}m ago`;
-  if (past < DAY) return `${Math.floor(past / HOUR)}h ago`;
-  if (past < 30 * DAY) return `${Math.floor(past / DAY)}d ago`;
-  return date(ms, now);
+  return past < 30 * DAY ? `${roughly(past)} ago` : date(ms, now);
 }
 
 /** The time left: "in 3h 20m", or "now" once it has come. Seconds count only at the end. */
@@ -142,14 +148,18 @@ export function nearTime(at: Instant, now: number = Date.now()): string {
   return `${near ? dayName(ms, now) : date(ms, now)}, ${time(ms)}`;
 }
 
+/** "Every day", "Weekdays", "Mon, Wed". No days at all are every day. */
+export function onDays(days: readonly number[]): string {
+  const chosen = [...new Set(days)].sort((a, b) => (a || 7) - (b || 7));
+  const known: Record<string, string> = { '': 'Every day', '1,2,3,4,5,6,0': 'Every day', '1,2,3,4,5': 'Weekdays', '6,0': 'Weekends' };
+  return known[chosen.join()] ?? chosen.map((d) => weekday(d)).join(', ');
+}
+
 /** "Every day at 09:00", "Weekdays at 09:00", "Mon, Wed at 09:00". Names the time zone when it is not that of here. */
 export function daily({ at, days, zone }: Daily): string {
-  const chosen = [...new Set(days ?? [])].sort((a, b) => (a || 7) - (b || 7));
-  const known: Record<string, string> = { '': 'Every day', '1,2,3,4,5,6,0': 'Every day', '1,2,3,4,5': 'Weekdays', '6,0': 'Weekends' };
-  const which = known[chosen.join()] ?? chosen.map((d) => weekday(d)).join(', ');
   const [hours, minutes] = at.split(':').map(Number);
   const where = zone === zoneHere() ? '' : `, ${zone.split('/').at(-1)!.replaceAll('_', ' ')} time`;
-  return `${which} at ${time(new Date(2026, 0, 1, hours, minutes).getTime())}${where}`;
+  return `${onDays(days ?? [])} at ${time(new Date(2026, 0, 1, hours, minutes).getTime())}${where}`;
 }
 
 /** "0:07", "12:05", "1:02:03": how far into a recording. */

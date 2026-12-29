@@ -79,7 +79,7 @@ wish is written, and `N` opens the form.
 
 ## Plan
 
-**List** and **Map**, in the menu Display, are two views of the same thing. The map is what
+**List**, **Columns** and **Map**, in the menu View, are three views of the same thing. The map is what
 was Mission Control, with all that it could do: the search, the filter by state,
 the archived ones, the longest chain of what waits for each other, the next
 steps. The view is in the address (`view=map`) and is kept for the browser.
@@ -143,6 +143,11 @@ writes it in a chat.
 of the workspace. A repository has no such folder, and a report for a person does
 not belong into its commits, so Wallfacer keeps them for each workspace now. The
 folder is still read.
+
+*Changed on 2026-12-29:* the page begins with the work of agents and not with an empty
+editor. The pages are small pictures there instead of rows above the tree, and below them are the files that tasks
+changed last, each below its task. **New** is one menu for a page, a file and a
+folder. On a phone each folder is a page.
 
 ## Whiteboard
 

@@ -11,7 +11,6 @@ import { instant } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
 import { barIsTight } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
-import EmptyPage from '../ui/EmptyPage.vue';
 import ShownCard from './ShownCard.vue';
 import type { Team } from './shownBoard';
 import type { ShownTask } from './shownTask';
@@ -50,8 +49,7 @@ const ORDER: Partial<Record<ColumnId, (a: ShownTask, b: ShownTask) => number>> =
   // The backlog of each stays in the order that its owner gave it.
   progress: lastFirst, waiting: (a, b) => lastFirst(b, a), done: lastFirst,
 };
-const { canFold, isFolded, turn } = useFolding('wallfacer-members-folded');
-const columns = computed(() => {
+const byState = computed(() => {
   const of: Record<ColumnId, ShownTask[]> = { backlog: [], progress: [], waiting: [], done: [] };
   for (const w of workspaces.value) {
     for (const task of w.tasks) of[COLUMN_OF[task.status]].push({ task, workspace: w, person: persons.value.get(w.person)! });
@@ -59,14 +57,15 @@ const columns = computed(() => {
   const passes = (s: ShownTask) => (!person.value || s.person.id === person.value) && (!workspace.value || s.workspace.id === workspace.value);
   return (Object.keys(COLUMNS) as ColumnId[]).map((id) => {
     const all = ORDER[id] ? of[id].sort(ORDER[id]) : of[id];
-    const column = { ...statusHead(id), all, shown: all.filter(passes) };
-    return { ...column, folded: isFolded(id) };
+    return { ...statusHead(id), all, shown: all.filter(passes) };
   });
 });
+const { onPhone, columns, turn } = useFolding('wallfacer-members-folded', () => byState.value);
+const nobody = computed(() => (!onPhone.value ? '' : person.value || workspace.value ? 'No matching tasks' : 'No tasks yet'));
 const order = computed(() => columns.value.map((c) => c.shown.map((s) => s.task.id).join()).join('|'));
 // The open task is in the address, which can be sent to somebody.
 const openId = computed(() => (typeof route.query.task === 'string' ? route.query.task : ''));
-const openTask = computed(() => columns.value.flatMap((c) => c.all).find((s) => s.task.id === openId.value));
+const openTask = computed(() => byState.value.flatMap((c) => c.all).find((s) => s.task.id === openId.value));
 const close = () => router.replace({ query: { board: SHOWN } });
 
 /** As many names as fit beside the choices. */
@@ -89,10 +88,9 @@ const away = computed(() => {
       </div>
     </InBar>
     <p v-if="away" class="team__away" title="Their tasks appear when one of their computers is connected">Not connected: {{ away }}</p>
-    <EmptyPage v-if="columns.every((c) => !c.all.length)" class="team__empty" line="No tasks yet" />
-    <BoardFrame v-else class="team__board" :columns="columns" :order="order">
-      <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="!!person || !!workspace" :folded="c.folded" :can-fold="canFold" @fold="turn(c.id)">
-        <ShownCard v-for="s in c.shown" :key="s.task.id" :of="s" />
+    <BoardFrame :columns="columns" :order="order" :empty="nobody">
+      <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="!!person || !!workspace" :folded="c.folded" :can-fold="c.canFold" :is-part="onPhone" @fold="turn(c.id)">
+        <ShownCard v-for="s in c.shown" :key="s.task.id" :of="s" :row="onPhone && (c.id === 'backlog' || c.id === 'done')" />
       </BoardColumn>
     </BoardFrame>
   </div>

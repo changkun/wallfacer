@@ -2,6 +2,7 @@
 // agents that work at the same time. The server calls it a flow and lists its
 // steps, each with the others it runs next to.
 import type { Agent, Flow, FlowStep } from '../api/types';
+import { plural } from '../lib/format';
 import type { BodyOf } from '../stores/call';
 
 /**
@@ -109,11 +110,32 @@ export function problemOf(draft: Workflow): string {
   return steps.every((s) => !s.backTo || whole(s.atMost, MOST_ROUNDS)) ? '' : `Enter 1 to ${MOST_ROUNDS} rounds.`;
 }
 
+/** What the agent of a step is called, or its short name when there is none any more. */
+export const agentOf = (step: Pick<Step, 'agent' | 'name'>): string => step.name || step.agent;
+
 /** Who works in it and how, in a few words, for a list. */
 export function inWords(flow: Flow): string {
-  const stages = stagesOf(flow.steps).map((stage) => stage.map((s) => s.name || s.agent).join(' and '));
+  const stages = stagesOf(flow.steps).map((stage) => stage.map(agentOf).join(' and '));
   if (coordinationOf(flow) === 'sequence') return stages.join(', then ');
   return `${stages[0]} and ${stages.length - 1} more`;
+}
+
+/** Who has the work at one time, on its way from the task to the person. */
+export interface Leg {
+  steps: Step[];
+  /** They get parts of it from the agent before them, who decides what each one does and gets their answers. */
+  handedOut: boolean;
+}
+export function legsOf(stages: Step[][], how: Coordination): Leg[] {
+  if (how === 'sequence') return stages.map((steps) => ({ steps, handedOut: false }));
+  const [first, ...others] = stages.flat();
+  return [...(first ? [{ steps: [first], handedOut: false }] : []), ...(others.length ? [{ steps: others, handedOut: true }] : [])];
+}
+
+/** Where work goes that does not pass an agent, and how often, or '' for one that does not judge it. */
+export function wayBack(step: Step, stages: Step[][], how: Coordination): string {
+  const to = how === 'sequence' ? sourcesFor(stages, step.agent).find((s) => s.agent === step.backTo) : undefined;
+  return to ? `Back to ${agentOf(to)}, at most ${plural(step.atMost, 'time')}` : '';
 }
 
 const stageOf = (stages: Step[][], agent: string) => stages.findIndex((stage) => stage.some((s) => s.agent === agent));

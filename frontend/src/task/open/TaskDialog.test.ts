@@ -83,7 +83,7 @@ describe('the open task', () => {
       return textsIn(document.querySelector('.open-task__state')!);
     };
     expect(await above({ status: 'waiting' }, 'in_progress')).toBe('Waiting for 3h');
-    expect(await above({ status: 'in_progress' }, 'waiting')).toBe('In progress for 3h');
+    expect(await above({ status: 'in_progress' }, 'waiting')).toBe('Running for 3h');
     expect(await above({ status: 'done' }, 'committing')).toBe('Done 3h ago');
     expect(await above({ status: 'done', archived: true }, 'committing')).toBe('Done 3h ago Archived');
     expect(await above({ status: 'backlog', turns: 0 }, '')).toBe('Backlog Created 9h ago');

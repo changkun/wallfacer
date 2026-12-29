@@ -5,6 +5,8 @@ package analytics_test
 
 import (
 	"math"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -98,17 +100,58 @@ func TestOf_APeriodCountsWhatWasSpentInIt(t *testing.T) {
 	}
 	checkRows(t, "status", r.ByStatus, r.Total, map[store.TaskStatus]float64{"waiting": 4, "done": 3, analytics.Unattributed: 0.5})
 	checkRows(t, "folder", r.ByFolder, r.Total, map[string]float64{"/a": 4, analytics.Unattributed: 3.5})
+	none := map[analytics.Outcome]float64{}
 	want := []analytics.Day{
-		{Date: "2026-03-04"}, {Date: "2026-03-05"}, {Date: "2026-03-06"}, {Date: "2026-03-07"},
-		{Date: "2026-03-08", TaskUsage: dollars(3)}, {Date: "2026-03-09", TaskUsage: dollars(4)}, {Date: "2026-03-10", TaskUsage: dollars(0.5)},
+		{Date: "2026-03-04", ByOutcome: none}, {Date: "2026-03-05", ByOutcome: none}, {Date: "2026-03-06", ByOutcome: none}, {Date: "2026-03-07", ByOutcome: none},
+		{Date: "2026-03-08", TaskUsage: dollars(3), ByOutcome: map[analytics.Outcome]float64{analytics.Merged: 3}},
+		{Date: "2026-03-09", TaskUsage: dollars(4), ByOutcome: map[analytics.Outcome]float64{analytics.Waiting: 4}},
+		{Date: "2026-03-10", TaskUsage: dollars(0.5), ByOutcome: map[analytics.Outcome]float64{analytics.Other: 0.5}},
 	}
-	if len(r.Days) != len(want) {
-		t.Fatalf("days = %+v", r.Days)
+	if !reflect.DeepEqual(r.Days, want) {
+		t.Errorf("days = %+v, want %+v", r.Days, want)
 	}
-	for i := range want {
-		if r.Days[i] != want[i] {
-			t.Errorf("day = %+v, want %+v", r.Days[i], want[i])
-		}
+}
+
+// What a task has spent counts for what has become of it.
+func TestOf_WhatTheMoneyBrought(t *testing.T) {
+	merged := []store.Merge{{At: now}}
+	var tasks []analytics.Task
+	spent := func(title string, usd float64, task store.Task) {
+		task.Title, task.CreatedAt, task.Usage = title, now, dollars(usd)
+		tasks = append(tasks, analytics.Task{Task: task})
+	}
+	spent("done", 1, store.Task{Status: store.TaskStatusDone})
+	spent("done, then failed", 2, store.Task{Status: store.TaskStatusFailed, Merges: merged})
+	spent("changed again without a change", 4, store.Task{Status: store.TaskStatusDone, Unchanged: true, Merges: merged})
+	spent("answers a question", 8, store.Task{Status: store.TaskStatusDone, Unchanged: true})
+	spent("has a title", 16, store.Task{Status: store.TaskStatusBacklog})
+	spent("waits", 32, store.Task{Status: store.TaskStatusWaiting})
+	spent("runs", 64, store.Task{Status: store.TaskStatusInProgress})
+	spent("lands", 128, store.Task{Status: store.TaskStatusCommitting})
+	spent("failed", 256, store.Task{Status: store.TaskStatusFailed})
+	spent("dropped", 512, store.Task{Status: store.TaskStatusCancelled})
+	for range 5 {
+		spent("dropped early", 0.5, store.Task{Status: store.TaskStatusCancelled})
+	}
+	spent("dropped at once", 0, store.Task{Status: store.TaskStatusCancelled})
+
+	r := analytics.Of(analytics.Last(0, now), nil, tasks, nil)
+	want := map[analytics.Outcome]float64{
+		analytics.Merged: 7, analytics.Other: 24, analytics.Waiting: 32, analytics.Working: 192, analytics.Failed: 256, analytics.Dropped: 514.5,
+	}
+	checkRows(t, "outcome", r.ByOutcome, r.Total, want)
+	if n := r.ByOutcome[analytics.Dropped].Count; n != 6 {
+		t.Errorf("%d tasks were dropped, want 6 that spent something", n)
+	}
+	if today := r.Days[len(r.Days)-1].ByOutcome; !reflect.DeepEqual(today, want) {
+		t.Errorf("today has %v, want %v", today, want)
+	}
+	var vain []string
+	for _, c := range r.InVain {
+		vain = append(vain, c.Task.Title)
+	}
+	if want := []string{"dropped", "failed", "dropped early", "dropped early", "dropped early"}; !slices.Equal(vain, want) {
+		t.Errorf("in vain were %q, want %q", vain, want)
 	}
 }
 

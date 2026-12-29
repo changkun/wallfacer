@@ -1,11 +1,10 @@
 <script setup lang="ts">
 // The map of the plan: every spec and task of the workspace, in the order in which they depend
 // on each other, and what the person can do next.
-import { computed, ref, shallowRef, toRef, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { GraphNode } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
-import { getStored, setStored } from '../../lib/storage';
 import { useSpecLink } from '../useSpecLink';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../../stores/specs';
@@ -18,13 +17,15 @@ import ProjectInBar from '../../projects/ProjectInBar.vue';
 import { useTaskActions } from '../../task/actions';
 import { drawnIn, narrowed, nextSteps, statesIn } from './graph';
 import GraphCanvas from './GraphCanvas.vue';
+import { hiddenStates, keepHidden } from './hiddenStates';
 import NodeDetails from './NodeDetails.vue';
 import NodeList from './NodeList.vue';
 import SpecDialog from './SpecDialog.vue';
 import StateFilter from './StateFilter.vue';
 import { useGraph } from './useGraph';
 
-const props = defineProps<{ /** Whether what is archived is there too. */ archived: boolean }>();
+/** Whether what is archived is there too. */
+const archived = defineModel<boolean>('archived', { required: true });
 /** Only what has them in its name is shown. */
 const words = defineModel<string>('words', { required: true });
 
@@ -36,15 +37,13 @@ const dialog = useDialogStore();
 const router = useRouter();
 const specLink = useSpecLink();
 
-const { answer, graph } = useGraph(toRef(props, 'archived'));
+const { answer, graph } = useGraph(archived);
 const states = computed(() => statesIn(graph.value));
 
-// What is finished is of no use for what comes next, so it is hidden at first.
-const HIDDEN = 'wallfacer-mission-hidden-states';
-const hidden = ref(new Set((getStored(HIDDEN) ?? 'done,cancelled').split(',').filter(Boolean)));
+const hidden = ref(hiddenStates());
 function hide(next: Set<string>) {
   hidden.value = next;
-  setStored(HIDDEN, [...next].join());
+  keepHidden(next);
 }
 const toggle = (status: string) => hide(new Set(hidden.value.has(status) ? [...hidden.value].filter((s) => s !== status) : [...hidden.value, status]));
 const showAllStates = () => hide(new Set());
@@ -117,7 +116,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
             v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
             @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
           />
-          <StateFilter :states="states" :hidden="hidden" :drawn="drawnIn(shown)" @toggle="toggle" />
+          <StateFilter v-model:archived="archived" :states="states" :hidden="hidden" :drawn="drawnIn(shown)" @toggle="toggle" />
           <NodeList v-if="critical.length" title="Critical path" about="The longest chain of open dependencies" :items="critical" :selected="selected" @select="selected = $event" />
           <NodeList v-if="next.length" title="Next steps" :items="next" :selected="selected" @select="selected = $event" />
         </aside>

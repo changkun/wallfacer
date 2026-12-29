@@ -6,9 +6,11 @@ import { useChatPrefs } from '../chat/prefs';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { useWorkspacesStore } from '../stores/workspaces';
+import { wayBack } from '../ui/bar';
 import { useToastStore } from '../ui/toast';
 import { useUiStore } from '../stores/ui';
-import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
+import { settingsWith } from '../../tests/models';
 import { pagesOf } from '../../tests/settings';
 import SettingsPage from './SettingsPage.vue';
 
@@ -167,7 +169,7 @@ it('has the numbers of the open workspace under its name, and asks for them agai
   let spent = 2;
   const { server } = await open('/settings?tab=models', { 'GET /stats': () => ({
     total_cost_usd: spent, total_input_tokens: 1, total_output_tokens: 1, total_cache_read_tokens: 0, total_cache_creation_tokens: 0, task_count: 1,
-    by_status: {}, by_activity: {}, by_workspace: {}, by_failure_category: {}, top_tasks: [], agent_sessions: {}, daily_usage: [],
+    by_status: {}, by_activity: {}, by_workspace: {}, by_outcome: { merged: { cost_usd: spent, input_tokens: 1, output_tokens: 1, cache_read_tokens: 0, cache_creation_tokens: 0, count: 1 } }, in_vain: [], by_failure_category: {}, top_tasks: [], agent_sessions: {}, daily_usage: [],
   }) });
   const head = () => document.querySelector('header')!.textContent;
   expect(head()).toBe('Models');
@@ -184,9 +186,30 @@ it('has the numbers of the open workspace under its name, and asks for them agai
 
 it('opens the page an earlier link names, and keeps what is typed while another is looked at', async () => {
   await open('/settings?tab=sandbox');
+  useConfigStore().server = settingsWith();
+  await settle();
+  await press('Claude');
   await fill(field('Token'), 'token-1');
   await press('Execution');
   await press('Models');
+  expect(field('Token').value).toBe('token-1');
+});
+
+it('begins with the list on a phone, and keeps what is typed on a page while the list is looked at', async () => {
+  windowIs(390);
+  const { router } = await open('/settings');
+  useConfigStore().server = settingsWith();
+  const list = () => document.querySelector<HTMLElement>('nav[aria-label="Settings"]');
+  expect(document.querySelector('main h1'), 'the bar has the name').toBeNull();
+  await press('Models', list()!);
+  expect(document.querySelector('h1')!.textContent).toBe('Models');
+  expect(list()).toBeNull();
+  await press('Claude');
+  await fill(field('Token'), 'token-1');
+  await router.push(wayBack.value!.to);
+  await settle();
+  expect(document.querySelector('h1')).toBeNull();
+  await press('Models', list()!);
   expect(field('Token').value).toBe('token-1');
 });
 

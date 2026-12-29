@@ -122,6 +122,7 @@ type Choice struct {
 	settings jsonfile.Kept[Settings]
 	service  Keeper
 	dir      string // for sound that whisper-cli reads
+	changed  func() // is nil when nobody wants to know
 }
 
 // New returns the choice that the file has. service keeps the service with its key, and
@@ -134,6 +135,16 @@ func New(file string, service Keeper, dir string) *Choice {
 	return &Choice{settings: jsonfile.Kept[Settings]{Path: file}, service: service, dir: dir}
 }
 
+// OnChange has fn called after each change. It is called before anybody else uses the choice.
+func (c *Choice) OnChange(fn func()) { c.changed = fn }
+
+func (c *Choice) tellChange(err error) error {
+	if err == nil && c.changed != nil {
+		c.changed()
+	}
+	return err
+}
+
 // Settings returns what is chosen.
 func (c *Choice) Settings() (Settings, error) {
 	s, err := c.settings.View()
@@ -142,11 +153,11 @@ func (c *Choice) Settings() (Settings, error) {
 
 // Change saves what fn makes of the settings.
 func (c *Choice) Change(fn func(*Settings)) error {
-	return c.settings.Change(func(s Settings) (Settings, error) {
+	return c.tellChange(c.settings.Change(func(s Settings) (Settings, error) {
 		s = s.withDefaults()
 		fn(&s)
 		return s, s.check()
-	})
+	}))
 }
 
 // Service returns the service that is saved, or one without an address.
@@ -189,7 +200,7 @@ func (c *Choice) SetService(address, model string, key *string) error {
 	if err != nil {
 		return fmt.Errorf("speech: save the service: %w", err)
 	}
-	return c.service.Save(string(raw))
+	return c.tellChange(c.service.Save(string(raw)))
 }
 
 // ForgetService removes the service with its key. Nobody writes down any more when it
