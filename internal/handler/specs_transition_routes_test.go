@@ -303,37 +303,53 @@ func TestSpecRoute_ArchiveAndRestoreWithoutGit(t *testing.T) {
 	}
 }
 
-// TestSpecRoute_UnarchiveAfterLaterEdits restores one spec when the archive
-// commit no longer reverts cleanly, and leaves no revert in progress.
+// TestSpecRoute_UnarchiveAfterLaterEdits brings a spec and the one below it back after both were
+// changed in the archive: each has the status and the date that it had, and the later text.
 func TestSpecRoute_UnarchiveAfterLaterEdits(t *testing.T) {
 	t.Parallel()
-	const path = "specs/local/p.md"
-	h, ws := newTestHandlerWithWorkspaces(t)
-	initGitRepo(t, ws)
-	writeTestSpec(t, ws, path, specInStatus(spec.StatusDrafted))
-	runGit(t, ws, "add", "specs/")
-	runGit(t, ws, "commit", "-m", "seed")
-	wantResponse(t, transitionSpec(t, h, "archive", path), http.StatusOK, "")
+	const path, below = "specs/local/p.md", "specs/local/p/below.md"
+	f := newSpecRepo(t)
+	writeTestSpec(t, f.ws, path, specInStatus(spec.StatusComplete))
+	writeTestSpec(t, f.ws, below, specInStatus(spec.StatusStale))
+	runGit(t, f.ws, "add", "specs/")
+	runGit(t, f.ws, "commit", "-qm", "seed", "--", "specs/")
+	wantResponse(t, transitionSpec(t, f.h, "archive", path), http.StatusOK, "")
 	edited := strings.Replace(specInStatus(spec.StatusArchived), "updated: 2026-01-01", "updated: 2020-02-02", 1)
-	writeTestSpec(t, ws, "specs/.archive/local/p.md", strings.Replace(edited, "Implement something useful.", "Edited in the archive.", 1))
-	runGit(t, ws, "commit", "-am", "edit the archived spec")
+	edited = strings.Replace(edited, "Implement something useful.", "Edited in the archive.", 1)
+	writeTestSpec(t, f.ws, spec.ArchivePath(path), edited)
+	writeTestSpec(t, f.ws, spec.ArchivePath(below), edited)
+	runGit(t, f.ws, "commit", "-qm", "edit the archived specs", "--", "specs/")
 
-	wantResponse(t, transitionSpec(t, h, "unarchive", path), http.StatusOK, string(spec.StatusDrafted))
-	s, err := spec.ParseFile(filepath.Join(ws, "specs", "local", "p.md"))
-	if err != nil {
-		t.Fatal(err)
+	wantResponse(t, transitionSpec(t, f.h, "unarchive", path), http.StatusOK, string(spec.StatusComplete))
+	f.wantCommit(t, path+": unarchive", path, below)
+	for path, status := range map[string]spec.Status{path: spec.StatusComplete, below: spec.StatusStale} {
+		want := strings.Replace(specInStatus(status), "Implement something useful.", "Edited in the archive.", 1)
+		if got := readTestFile(t, f.ws, path); got != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
 	}
-	if s.Status != spec.StatusDrafted || !strings.Contains(s.Body, "Edited in the archive.") {
-		t.Errorf("restored spec has status %q and body %q, want it drafted with the later edit", s.Status, s.Body)
+}
+
+// TestSpecRoute_UnarchiveWhatIsLeft brings a parent back after one spec below it came back alone
+// and another was deleted from the archive. Neither is touched again.
+func TestSpecRoute_UnarchiveWhatIsLeft(t *testing.T) {
+	t.Parallel()
+	const path, alone, deleted, last = "specs/local/p.md", "specs/local/p/alone.md", "specs/local/p/deleted.md", "specs/local/p/last.md"
+	f := newSpecRepo(t)
+	for _, each := range []string{path, alone, deleted, last} {
+		writeTestSpec(t, f.ws, each, specInStatus(spec.StatusComplete))
 	}
-	if got := lastCommitSubject(t, ws); got != path+": unarchive" {
-		t.Errorf("last commit = %q, want the single-spec restore", got)
-	}
-	if _, err := os.Stat(filepath.Join(ws, ".git", "REVERT_HEAD")); err == nil {
-		t.Error("a revert is still in progress")
-	}
-	if got := gitOutput(t, ws, "status", "--porcelain"); got != "" {
-		t.Errorf("working tree is not clean:\n%s", got)
+	runGit(t, f.ws, "add", "specs/")
+	runGit(t, f.ws, "commit", "-qm", "seed", "--", "specs/")
+	wantResponse(t, transitionSpec(t, f.h, "archive", path), http.StatusOK, "")
+	wantResponse(t, transitionSpec(t, f.h, "unarchive", alone), http.StatusOK, string(spec.StatusDrafted))
+	runGit(t, f.ws, "rm", "-q", spec.ArchivePath(deleted))
+	runGit(t, f.ws, "commit", "-qm", "condense", "--", "specs/")
+
+	wantResponse(t, transitionSpec(t, f.h, "unarchive", path), http.StatusOK, string(spec.StatusComplete))
+	f.wantCommit(t, path+": unarchive", path, last)
+	if _, err := os.Stat(filepath.Join(f.ws, "specs", ".archive")); err == nil {
+		t.Error("an empty archive is left")
 	}
 }
 

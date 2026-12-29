@@ -11,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -32,8 +31,6 @@ var (
 		"A task of this spec is still open. Finish or cancel the task before you archive the spec.")
 	failSpecHasHeader = newFailure(http.StatusUnprocessableEntity, "spec_has_header",
 		"This document is a spec with a header already, so there is nothing to add.")
-	failSpecEditsStashed = newFailure(http.StatusConflict, "spec_edits_stashed",
-		"The spec is back, but your uncommitted edits to it did not fit. They are kept in the git stash.")
 	failSpecNotSaved = newFailure(http.StatusInternalServerError, "spec_not_saved",
 		"The spec could not be written. Check that its folder can be written to, then try again.")
 )
@@ -203,7 +200,6 @@ func specRefusal(err error) *refusal {
 	}{
 		{spec.ErrNotFound, failSpecNotFound},
 		{spec.ErrAlreadyHasFrontmatter, failSpecHasHeader},
-		{gitcommit.ErrEditsStashed, failSpecEditsStashed},
 		{spec.ErrArchived, failSpecArchived},
 		{spec.ErrComplete, failSpecComplete},
 		{spec.ErrNotValidated, failSpecNotValidated},

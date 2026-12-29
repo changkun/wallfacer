@@ -213,7 +213,7 @@ A Markdown file under `specs/` without a header is shown as a document, without 
 
 Archiving takes a spec out of circulation without deleting it: the spec (and, cascading, all non-archived descendants) moves under `specs/.archive/` with statuses flipped, in a single commit. The cascade is rejected with a conflict error if any target still has a live dispatched task; cancel or finish the task first. The page names the specs that are archived along, and the message afterwards has an **Undo**. Archived specs can only be read, are left out of the list unless **Archived** is on, and are not checked. When every spec is archived, the list stays, so that they can be brought back.
 
-Unarchive prefers the lossless path: it locates the archive commit and runs `git revert`, restoring every descendant's prior status exactly. When the commit cannot be found or the revert conflicts, it falls back to moving the single spec back with status `drafted`.
+**Unarchive** brings the spec back with everything that was archived along. Each has the status that it had before, and a change that was made to its text in the archive stays. Without a commit that archived it, the spec comes back as `drafted`.
 
 ### Condensing the archive
 

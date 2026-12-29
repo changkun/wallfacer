@@ -124,9 +124,9 @@ The console can also ask for complete specs that are out of date without a task.
 
 ## Archive
 
-`File.Archive` moves a spec and everything below it to `specs/.archive/` in one commit. It is refused while a task of one of them is open. `Unarchive` looks for that commit and reverts it, which brings back the status that each had. If the commit is not found or the revert has a conflict, only the one spec comes back, as a draft.
+`File.Archive` moves a spec and everything below it to `specs/.archive/` in one commit. It is refused while a task of one of them is open. `Unarchive` looks for that commit. It moves back what the commit archived and is still in the archive, and reads the status and the date that each spec had from the commit before. It does not revert the commit: that would have a conflict as soon as one of its files changed, and only the draft of one spec could come back. If the commit is not found, the spec comes back as a draft.
 
-A revert keeps edits that the user has not committed. If they do not fit on top of it, the revert stays, the edits are kept in git's stash, and the answer is 409 with this information. The same holds for an undo in the chat.
+Both commit the files that they write as they are on disk, with edits to them that the user has not committed. An undo in the chat does revert a commit, and keeps such edits. If they do not fit on top of it, the revert stays, the edits are kept in git's stash, and the answer is 409 with this information.
 
 The archive is a place to wait, not the place where ideas are kept. `/condense` (`commands_templates/condense.tmpl`) has the agent of a chat write them into `specs/ideas.md` and delete the files, and the ready text `/condense` of a task has the same done by a routine. The server has no part in it, for three reasons: which idea is worth keeping is a judgment and a person should see it, a round of a chat is a commit that can be undone already, and git has the full text. So a condensed spec is not in the tree any more, and `depends_on` must not name it.
 
