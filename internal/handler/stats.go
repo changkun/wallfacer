@@ -19,8 +19,8 @@ import (
 )
 
 // StatsResponse is the JSON body returned by GET …/stats. The rows of
-// ByStatus, ByActivity and ByWorkspace each add up to the totals; "unattributed"
-// is the row for what no status, activity or folder accounts for.
+// ByStatus, ByActivity, ByWorkspace and ByOutcome each add up to the totals;
+// "unattributed" is the row for what no status, activity or folder accounts for.
 type StatsResponse struct {
 	TotalCostUSD             float64                             `json:"total_cost_usd"`
 	TotalInputTokens         int                                 `json:"total_input_tokens"`
@@ -33,9 +33,13 @@ type StatsResponse struct {
 	ByStatus                 map[store.TaskStatus]UsageStat      `json:"by_status"`
 	ByActivity               map[store.SandboxActivity]UsageStat `json:"by_activity"`
 	ByWorkspace              map[string]UsageStat                `json:"by_workspace"`
-	ByFailureCategory        map[store.FailureCategory]UsageStat `json:"by_failure_category"`
-	TopTasks                 []TaskCostEntry                     `json:"top_tasks"`
-	DailyUsage               []DayStat                           `json:"daily_usage"`
+	// ByOutcome has what became of the work. Its count has only tasks that spent something.
+	ByOutcome         map[analytics.Outcome]UsageStat     `json:"by_outcome"`
+	ByFailureCategory map[store.FailureCategory]UsageStat `json:"by_failure_category"`
+	TopTasks          []TaskCostEntry                     `json:"top_tasks"`
+	// InVain are the tasks that cost the most and failed or were dropped.
+	InVain     []TaskCostEntry `json:"in_vain"`
+	DailyUsage []DayStat       `json:"daily_usage"`
 	// AgentSessions are the chats of all workspaces that the caller may see, by
 	// data key. The tasks above are those of one workspace.
 	AgentSessions map[string]AgentSessionGroupStat `json:"agent_sessions"`
@@ -80,6 +84,17 @@ type DayStat struct {
 	CostUSD      float64 `json:"cost_usd"`
 	InputTokens  int     `json:"input_tokens"`
 	OutputTokens int     `json:"output_tokens"`
+	// ByOutcome is the cost by what has become of the work until now.
+	ByOutcome map[analytics.Outcome]float64 `json:"by_outcome"`
+}
+
+// taskCosts turns the tasks of a report into those of the answer.
+func taskCosts(tasks []analytics.TaskCost) []TaskCostEntry {
+	entries := make([]TaskCostEntry, 0, len(tasks))
+	for _, t := range tasks {
+		entries = append(entries, TaskCostEntry{ID: t.Task.ID.String(), Title: t.Task.Label(), Status: t.Task.Status, CostUSD: t.CostUSD})
+	}
+	return entries
 }
 
 // usageStats turns the rows of a report into those of the answer.
@@ -189,19 +204,16 @@ func (b *Board) GetStats(w http.ResponseWriter, r *http.Request) {
 		ByStatus:                 usageStats(report.ByStatus),
 		ByActivity:               usageStats(report.ByActivity),
 		ByWorkspace:              usageStats(report.ByFolder),
+		ByOutcome:                usageStats(report.ByOutcome),
 		ByFailureCategory:        usageStats(report.ByFailure),
-		TopTasks:                 make([]TaskCostEntry, 0, len(report.TopTasks)),
+		TopTasks:                 taskCosts(report.TopTasks),
+		InVain:                   taskCosts(report.InVain),
 		DailyUsage:               make([]DayStat, 0, len(report.Days)),
 		AgentSessions:            chats,
 	}
-	for _, top := range report.TopTasks {
-		resp.TopTasks = append(resp.TopTasks, TaskCostEntry{
-			ID: top.Task.ID.String(), Title: top.Task.Label(), Status: top.Task.Status, CostUSD: top.CostUSD,
-		})
-	}
 	for _, day := range report.Days {
 		resp.DailyUsage = append(resp.DailyUsage, DayStat{
-			Date: day.Date, CostUSD: day.CostUSD, InputTokens: day.InputTokens, OutputTokens: day.OutputTokens,
+			Date: day.Date, CostUSD: day.CostUSD, InputTokens: day.InputTokens, OutputTokens: day.OutputTokens, ByOutcome: day.ByOutcome,
 		})
 	}
 

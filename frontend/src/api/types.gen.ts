@@ -991,6 +991,8 @@ export interface DayStat {
   cost_usd: number;
   input_tokens: number;
   output_tokens: number;
+  /** ByOutcome is the cost by what has become of the work until now. */
+  by_outcome: Record<string, number>;
 }
 
 /**
@@ -3942,8 +3944,8 @@ export interface Spending {
 
 /**
  * StatsResponse is the JSON body returned by GET …/stats. The rows of
- * ByStatus, ByActivity and ByWorkspace each add up to the totals; "unattributed"
- * is the row for what no status, activity or folder accounts for.
+ * ByStatus, ByActivity, ByWorkspace and ByOutcome each add up to the totals;
+ * "unattributed" is the row for what no status, activity or folder accounts for.
  */
 export interface StatsResponse {
   total_cost_usd: number;
@@ -3958,8 +3960,12 @@ export interface StatsResponse {
   by_status: Record<string, UsageStat>;
   by_activity: Record<string, UsageStat>;
   by_workspace: Record<string, UsageStat>;
+  /** ByOutcome has what became of the work. Its count has only tasks that spent something. */
+  by_outcome: Record<string, UsageStat>;
   by_failure_category: Record<string, UsageStat>;
   top_tasks: TaskCostEntry[];
+  /** InVain are the tasks that cost the most and failed or were dropped. */
+  in_vain: TaskCostEntry[];
   daily_usage: DayStat[];
   /**
    * AgentSessions are the chats of all workspaces that the caller may see, by

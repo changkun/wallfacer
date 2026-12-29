@@ -82,6 +82,8 @@ type Row struct {
 type Day struct {
 	Date string
 	store.TaskUsage
+
+	ByOutcome map[Outcome]float64 // in dollars, and addss up to the cost of the day
 }
 
 // TaskCost is what one task spent.
@@ -99,16 +101,19 @@ type Report struct {
 	ByStatus   map[store.TaskStatus]Row
 	ByActivity map[store.SandboxActivity]Row
 	ByFolder   map[string]Row
+	ByOutcome  map[Outcome]Row
 
 	ByFailure map[store.FailureCategory]Row // only tasks that failed at some time
 	Days      []Day
 	TopTasks  []TaskCost
+	InVain    []TaskCost // those that spent the most and failed or were dropped
 }
 
 // spending is an amount that was spent at one time on one activity.
 type spending struct {
 	at       time.Time
 	activity store.SandboxActivity
+	outcome  Outcome
 	usage    store.TaskUsage
 }
 
@@ -121,22 +126,28 @@ func Of(p Period, folders []string, tasks []Task, chats []store.TurnUsageRecord)
 		ByStatus:   map[store.TaskStatus]Row{},
 		ByActivity: map[store.SandboxActivity]Row{},
 		ByFolder:   map[string]Row{},
+		ByOutcome:  map[Outcome]Row{},
 		ByFailure:  map[store.FailureCategory]Row{},
 	}
-	days := map[string]store.TaskUsage{}
+	days := map[string]*Day{}
+	for _, date := range p.Dates() {
+		days[date] = &Day{Date: date, ByOutcome: map[Outcome]float64{}}
+	}
 	spend := func(s spending) {
 		r.Total.Add(s.usage)
-		date := p.Date(s.at)
-		day := days[date]
-		day.Add(s.usage)
-		days[date] = day
+		if day := days[p.Date(s.at)]; day != nil {
+			day.Add(s.usage)
+			day.ByOutcome[s.outcome] += s.usage.CostUSD
+		}
 	}
+	var costs []TaskCost
 
 	for i := range tasks {
 		t := &tasks[i]
 		var total store.TaskUsage
 		byActivity := map[store.SandboxActivity]store.TaskUsage{}
-		all := spendings(t)
+		outcome := outcomeOf(&t.Task)
+		all := spendings(t, outcome)
 		for _, s := range all {
 			if !p.Includes(s.at) {
 				continue
@@ -153,6 +164,9 @@ func Of(p Period, folders []string, tasks []Task, chats []store.TurnUsageRecord)
 		}
 		r.Tasks++
 		add(r.ByStatus, t.Status, total, 1)
+		if len(byActivity) > 0 {
+			add(r.ByOutcome, outcome, total, 1)
+		}
 		add(r.ByFolder, folderOf(&t.Task, folders), total, 1)
 		for activity, u := range byActivity {
 			add(r.ByActivity, activity, u, 1)
@@ -160,7 +174,7 @@ func Of(p Period, folders []string, tasks []Task, chats []store.TurnUsageRecord)
 		if category := lastFailure(&t.Task); category != "" {
 			add(r.ByFailure, category, total, 1)
 		}
-		r.TopTasks = append(r.TopTasks, TaskCost{Task: &t.Task, CostUSD: total.CostUSD})
+		costs = append(costs, TaskCost{Task: &t.Task, CostUSD: total.CostUSD})
 	}
 
 	for _, round := range chats {
@@ -168,17 +182,17 @@ func Of(p Period, folders []string, tasks []Task, chats []store.TurnUsageRecord)
 			continue
 		}
 		u := round.Usage()
-		spend(spending{at: round.Timestamp, usage: u})
+		spend(spending{at: round.Timestamp, outcome: Other, usage: u})
 		add(r.ByActivity, round.SubAgent, u, 1)
 		add(r.ByStatus, Unattributed, u, 0)
 		add(r.ByFolder, Unattributed, u, 0)
+		add(r.ByOutcome, Other, u, 0)
 	}
 
 	for _, date := range p.Dates() {
-		r.Days = append(r.Days, Day{Date: date, TaskUsage: days[date]})
+		r.Days = append(r.Days, *days[date])
 	}
-	slices.SortStableFunc(r.TopTasks, func(a, b TaskCost) int { return cmp.Compare(b.CostUSD, a.CostUSD) })
-	r.TopTasks = r.TopTasks[:min(10, len(r.TopTasks))]
+	r.rank(costs)
 	return r
 }
 
@@ -192,7 +206,7 @@ func add[K ~string](rows map[K]Row, key K, u store.TaskUsage, count int) {
 // spendings splits what a task spent into the turns that spent it. What its
 // totals hold beyond the records of its turns, of which some can be missing, is
 // dated to when the task began.
-func spendings(t *Task) []spending {
+func spendings(t *Task, outcome Outcome) []spending {
 	var out []spending
 	recorded := map[store.SandboxActivity]store.TaskUsage{}
 	var sum store.TaskUsage
@@ -200,7 +214,7 @@ func spendings(t *Task) []spending {
 		if u == (store.TaskUsage{}) {
 			return
 		}
-		out = append(out, spending{at, activity, u})
+		out = append(out, spending{at, activity, outcome, u})
 		r := recorded[activity]
 		r.Add(u)
 		recorded[activity] = r

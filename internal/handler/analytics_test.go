@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,9 +36,15 @@ type statsReply struct {
 		Title   string  `json:"title"`
 		CostUSD float64 `json:"cost_usd"`
 	} `json:"top_tasks"`
+	ByOutcome map[string]spentRow `json:"by_outcome"`
+	InVain    []struct {
+		Title  string `json:"title"`
+		Status string `json:"status"`
+	} `json:"in_vain"`
 	Days []struct {
-		Date    string  `json:"date"`
-		CostUSD float64 `json:"cost_usd"`
+		Date      string             `json:"date"`
+		CostUSD   float64            `json:"cost_usd"`
+		ByOutcome map[string]float64 `json:"by_outcome"`
 	} `json:"daily_usage"`
 }
 
@@ -96,7 +103,7 @@ func TestAnalytics_RowsAddUp(t *testing.T) {
 			t.Errorf("%s: cache tokens %+v", tc.query, stats)
 		}
 		for name, rows := range map[string]map[string]spentRow{
-			"by status": stats.ByStatus, "by activity": stats.ByActivity, "by workspace": stats.ByWorkspace,
+			"by status": stats.ByStatus, "by activity": stats.ByActivity, "by workspace": stats.ByWorkspace, "by outcome": stats.ByOutcome,
 		} {
 			if !same(sumOf(rows), tc.total) {
 				t.Errorf("%s: %s adds up to %v, want %v: %+v", tc.query, name, sumOf(rows), tc.total, rows)
@@ -110,6 +117,30 @@ func TestAnalytics_RowsAddUp(t *testing.T) {
 		t.Errorf("stats of the folder = %s", rec.Body)
 	}
 	wantReply(t, a.do(http.MethodGet, "/stats?workspace=/elsewhere", ""), http.StatusBadRequest, `"code":"analytics_folder_without_tasks"`)
+}
+
+// Each day has what became of the work until now, and the tasks that cost something and
+// brought nothing are named.
+func TestAnalytics_WhatBecameOfIt(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	now := time.Now()
+	failed := a.seed(t, store.TaskStatusFailed, "")
+	a.spend(t, failed, now.AddDate(0, 0, -1), store.SandboxActivityImplementation, 2)
+	a.spend(t, a.seed(t, store.TaskStatusWaiting, ""), now, store.SandboxActivityImplementation, 1)
+	stats := a.analytics(t, "?days=2")
+	if len(stats.Days) != 2 || !same(stats.Days[0].ByOutcome["failed"], 2) || !same(stats.Days[1].ByOutcome["waiting"], 1) {
+		t.Errorf("the days are %+v", stats.Days)
+	}
+	if row := stats.ByOutcome["failed"]; row.Count != 1 || !same(row.CostUSD, 2) {
+		t.Errorf("by outcome: %+v", stats.ByOutcome)
+	}
+	if len(stats.InVain) != 1 || stats.InVain[0].Status != "failed" {
+		t.Errorf("in vain: %+v", stats.InVain)
+	}
+	if empty := a.do(http.MethodGet, "/stats?days=1", ""); !strings.Contains(empty.Body.String(), `"in_vain":[]`) {
+		t.Errorf("without such a task the answer is %s, want an empty list", empty.Body)
+	}
 }
 
 // The chats and the write-ups of notes of the viewed workspace are part of what it
