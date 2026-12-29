@@ -38,7 +38,10 @@ const emit = defineEmits<{ change: [boolean] }>();
   }
 }
 .app-switch:disabled {
+  color: var(--ink-3);
   cursor: default;
+}
+.app-switch:disabled .app-switch__track {
   opacity: 0.55;
 }
 .app-switch__label {

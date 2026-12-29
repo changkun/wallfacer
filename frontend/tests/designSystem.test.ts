@@ -231,6 +231,40 @@ describe('text can be read on every surface of every palette', () => {
     for (const s of surfaces.filter((s) => s === '--bg' || surfaces === WINDOW)) expect(contrast(t['--ink'], t[s])).toBeGreaterThanOrEqual(10);
   });
 
+  /** `ground` with a translucent token over it. */
+  function over(t: Record<string, string>, token: string, ground: string): string {
+    const rgba = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(t[token]);
+    if (rgba) return mix('#' + rgba.slice(1, 4).map((v) => Number(v).toString(16).padStart(2, '0')).join(''), ground, Number(rgba[4]));
+    return t[token].startsWith('color-mix') ? mix(t['--ink'], ground, share(t, token)) : t[token];
+  }
+
+  // Code, a quote or the output of a command lies on a card, on the page or in a message.
+  it.each(palettes)('%s, in a well, which is seen on a card and on the page', (name, t) => {
+    const poor: string[] = [];
+    for (const s of ['--bg', '--bg-card']) {
+      const well = over(t, '--tint-neutral', t[s]);
+      expect(Math.abs(lightness(well) - lightness(t[s])), `the well on ${s}`).toBeGreaterThanOrEqual(4);
+      if (name.includes('dark')) expect(lightness(well), 'no black patch').toBeGreaterThan(lightness(t[s]));
+      for (const ink of ['--ink', '--ink-2', '--ink-3']) if (contrast(t[ink], well) < 4.5) poor.push(`${ink} on ${s}`);
+      for (const state of ['accent', ...STATES]) {
+        const ratio = contrast(mix(t[`--${state}`], t['--ink'], share(t, `--${state}-ink`)), well);
+        if (ratio < 4.5) poor.push(`--${state}-ink on ${s}: ${ratio.toFixed(2)}`);
+      }
+    }
+    expect(poor).toEqual([]);
+    expect(contrast(t['--ink'], t['--diagram-box'])).toBeGreaterThanOrEqual(4.5);
+    expect(Math.abs(lightness(t['--diagram-box']) - lightness(over(t, '--tint-neutral', t['--bg-card'])))).toBeLessThan(1);
+  });
+
+  it.each(palettes)('%s, on the chosen one of a few, which is lighter than its track', (_name, t) => {
+    for (const s of ['--bg', '--bg-card', '--bg-sunk']) {
+      const track = over(t, '--bg-active', t[s]);
+      const chosen = over(t, '--bg-chosen', track);
+      expect(lightness(chosen) - lightness(track), s).toBeGreaterThanOrEqual(5);
+      expect(contrast(t['--ink'], chosen), s).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   // What lies beneath a frosted bar is blurred: lines of text become a ground
   // that is a quarter to a half as dark as their letters. Only something solid,
   // such as a picture, is as dark as it is, and the names on a bar are read there
@@ -272,6 +306,30 @@ describe('what a component may set by itself', () => {
     const styles = (file.endsWith('.vue') ? whole.split(/<style[^>]*>/).slice(1).join('\n') : whole).replace(/\/\*[\s\S]*?\*\//g, '');
     return [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , does]) => does.includes(`var(${token})`)).map(([, on]) => `${file.split('/').at(-1)} ${on.trim().replace(/\s+/g, ' ')}`);
   }).sort();
+
+  it('a side list has the ground beside the page, and nothing that lies on a card or in a text', () => {
+    const beside = [
+      /^(BoardColumn|ChatList|FilesList|PageList|PaneRail|SpecList)\.vue /, /^dock\.css /, /^tokens\.css /,
+      /^(excalidraw\.css|DisplayMenu\.vue|WeekView\.vue) /, // left as they were
+    ];
+    expect(where('--bg-sunk').filter((at) => !beside.some((b) => b.test(at)))).toEqual([]);
+  });
+
+  it('a placeholder and the name of what cannot be pressed are words to be read', () => {
+    const words = /placeholder|:disabled|is-disabled|\[aria-disabled/;
+    expect(where('--ink-4').filter((at) => words.test(at))).toEqual([]);
+  });
+
+  it('a button that cannot be pressed has one look, whatever its rank', () => {
+    const looks = rules.filter(({ on, does }) => /\.(btn|icon-btn|select-button)\b.*:disabled/.test(on) && !/:not\([^)]*:disabled/.test(on) && /background|color|opacity/.test(does));
+    expect(looks.map(({ at }) => at)).toEqual([
+      'SelectButton.vue .select-button:disabled',
+      'SelectButton.vue .select-button:is(.small, .inline):disabled',
+      'primitives.css :is(.btn, .icon-btn.solid):disabled',
+      'primitives.css .btn.quiet:not(.lead):disabled',
+    ]);
+    for (const { does } of looks) expect(does).toMatch(/background: (var\(--bg-active\)|none)/);
+  });
 
   it('the monospace font is for what is run, edited or compared, and for no part of the interface', () => {
     expect(where('--font-mono')).toEqual([

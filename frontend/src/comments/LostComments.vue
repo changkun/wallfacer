@@ -58,7 +58,7 @@ watch(() => props.target, async (id) => {
   padding: 6px 12px;
   overflow: auto;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font: 11.5px / 1.6 var(--font-mono);
 }
 .lost__more {
