@@ -162,6 +162,8 @@ func (c Command) fits(s *spec.Spec) bool {
 	archived := s.Status == spec.StatusArchived
 	built := s.Status == spec.StatusTesting || s.Status == spec.StatusComplete
 	switch c.Name {
+	case "begin":
+		return false // a project that has a spec has begun
 	case "dispatch":
 		return s.CheckDispatch(false) == nil
 	case "wrapup":
