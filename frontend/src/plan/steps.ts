@@ -14,10 +14,24 @@ export interface StepButton {
   run: (spec: Spec) => unknown;
 }
 
-export function useSpecSteps() {
-  const router = useRouter();
+/** Tells what comes next for a spec, with the names of what it depends on. */
+export function useNextOf() {
   const specs = useSpecStore();
   const tasks = useTaskStore();
+  return (spec: Spec): Next | null => {
+    const { dispatched_task_id: linked } = spec.spec;
+    return nextFor(spec, {
+      task: linked ? tasks.find(linked) : null,
+      waitsFor: (spec.blocked_by ?? []).map((path) => {
+        const other = specs.find(path, spec.workspace);
+        return other ? nameOf(other) : path;
+      }),
+    });
+  };
+}
+
+export function useSpecSteps() {
+  const router = useRouter();
   const actions = useSpecActions();
 
   const steps: Record<Step, StepButton> = {
@@ -30,16 +44,5 @@ export function useSpecSteps() {
     unlink: { label: 'Unlink', run: actions.clearLink },
     'add-header': { label: 'Add header', hint: 'Needed to validate and dispatch it', run: actions.addHeader },
   };
-  /** What comes next for a spec, with the names of what it depends on. */
-  function nextOf(spec: Spec): Next | null {
-    const { dispatched_task_id: linked } = spec.spec;
-    return nextFor(spec, {
-      task: linked ? tasks.find(linked) : null,
-      waitsFor: (spec.blocked_by ?? []).map((path) => {
-        const other = specs.find(path, spec.workspace);
-        return other ? nameOf(other) : path;
-      }),
-    });
-  }
-  return { actions, steps, nextOf };
+  return { actions, steps, nextOf: useNextOf() };
 }

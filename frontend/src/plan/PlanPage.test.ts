@@ -871,8 +871,8 @@ describe('the views', () => {
     expect(server.sent('GET /graph')).toHaveLength(asked + 1);
     const { part, done, wait } = GLYPH_COLOR;
     expect([tiles(), drawn('List'), drawn('Columns')]).toEqual([['List', 'Columns', 'Map'], [done, part].sort(), [done, part].sort()]);
-    // What the map hides at first is not in its drawing.
-    expect([drawn('Map'), control('Map').querySelectorAll('line').length]).toEqual([[done, part, wait].sort(), 1]);
+    // What is over is not in the drawing of the map, because the map hides it at first.
+    expect([drawn('Map'), control('Map').querySelectorAll('line').length]).toEqual([[part, wait].sort(), 1]);
     await press('View');
     await choose('Status', 'Validated');
     await press('View');

@@ -1,30 +1,31 @@
 <script setup lang="ts">
-// The map of the plan: every spec and task of the workspace, in the order in which they depend
-// on each other, and what the person can do next.
+// The map of the plan: every spec and task of the workspace, in the order in which they depend on
+// each other, with what the person can do next. A phone has the order as a list; a wider window
+// draws it, with the list beside it.
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import type { GraphNode } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
-import { useSpecLink } from '../useSpecLink';
+import { PHONE, useMedia } from '../../lib/useSize';
+import ProjectInBar from '../../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import TaskDialog from '../../task/open/TaskDialog.vue';
 import { reason } from '../../ui/action';
 import { useDialogStore } from '../../ui/dialog';
+import EmptyPage from '../../ui/EmptyPage.vue';
 import LoadState from '../../ui/LoadState.vue';
-import ProjectInBar from '../../projects/ProjectInBar.vue';
-import { useTaskActions } from '../../task/actions';
-import { drawnIn, narrowed, nextSteps, statesIn } from './graph';
+import { useSpecLink } from '../useSpecLink';
+import { narrowed, type Node, type Part } from './graph';
 import GraphCanvas from './GraphCanvas.vue';
-import { hiddenStates, keepHidden } from './hiddenStates';
 import NodeDetails from './NodeDetails.vue';
-import NodeList from './NodeList.vue';
+import { keepParts, shownParts } from './parts';
+import PartsFilter from './PartsFilter.vue';
 import SpecDialog from './SpecDialog.vue';
-import StateFilter from './StateFilter.vue';
 import { useGraph } from './useGraph';
+import WorkChain from './WorkChain.vue';
 
-/** Whether what is archived is there too. */
+/** Whether what is over is there from the archive too. */
 const archived = defineModel<boolean>('archived', { required: true });
 /** Only what has them in its name is shown. */
 const words = defineModel<string>('words', { required: true });
@@ -36,40 +37,27 @@ const chat = useChatWindowStore();
 const dialog = useDialogStore();
 const router = useRouter();
 const specLink = useSpecLink();
+const phone = useMedia(PHONE);
 
-const { answer, graph } = useGraph(archived);
-const states = computed(() => statesIn(graph.value));
-
-const hidden = ref(hiddenStates());
-function hide(next: Set<string>) {
-  hidden.value = next;
-  keepHidden(next);
+const parts = ref(shownParts());
+function choose(next: ReadonlySet<Part>) {
+  parts.value = next;
+  keepParts(next);
 }
-const toggle = (status: string) => hide(new Set(hidden.value.has(status) ? [...hidden.value].filter((s) => s !== status) : [...hidden.value, status]));
-const showAllStates = () => hide(new Set());
-
-const shown = computed(() => narrowed(graph.value, words.value, hidden.value));
-const hiddenNodes = computed(() => states.value.filter((s) => hidden.value.has(s.status)));
-
-const { named } = useTaskActions();
-const next = computed(() => nextSteps(graph.value, tasks.find, named));
-const ready = computed(() => new Set(next.value.map((n) => n.node.id)));
-const critical = computed(() => graph.value.critical.flatMap((id) => {
-  const node = graph.value.nodes.find((n) => n.id === id);
-  return node ? [{ node }] : [];
-}));
+const { answer, graph } = useGraph(computed(() => archived.value && parts.value.has('done')));
+const shown = computed(() => narrowed(graph.value, words.value, parts.value));
 
 const selected = ref<string | null>(null);
 const selectedNode = computed(() => graph.value.nodes.find((n) => n.id === selected.value) ?? null);
 // The chat is about the spec that has the focus.
 watch(selected, () => { if (selectedNode.value?.kind === 'spec') specs.focusSpec(selectedNode.value.ref, selectedNode.value.workspace); });
 
-const specOf = (node: GraphNode) => (node.kind === 'spec' ? specs.find(node.ref, node.workspace) : undefined);
+const specOf = (node: Node) => (node.kind === 'spec' ? specs.find(node.ref, node.workspace) : undefined);
 const openSpec = shallowRef<Spec | null>(null);
 const openTaskId = ref<string | null>(null);
 const openTask = computed(() => (openTaskId.value ? tasks.find(openTaskId.value) ?? null : null));
 const tab = ref('');
-async function open(node: GraphNode) {
+async function open(node: Node) {
   if (node.kind === 'spec') {
     openSpec.value = specOf(node) ?? null;
     if (!openSpec.value) await dialog.alert(specs.error || 'It no longer exists.', 'The spec could not be opened');
@@ -99,31 +87,24 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
     <ProjectInBar />
 
     <LoadState :of="answer" failed="The map could not be loaded." :is-empty="() => !graph.nodes.length">
-      <div class="map__parts">
-        <div class="card map__graph">
-          <GraphCanvas :graph="shown" :selected="selected" :ready="ready" @select="selected = $event" @open="openById">
-            <p v-if="!shown.nodes.length && words.trim()" class="map__note map__note--none">
-              No matches for “{{ words.trim() }}”. <button type="button" class="btn quiet" @click="words = ''">Clear</button>
-            </p>
-            <p v-if="hiddenNodes.length" class="map__note">
-              {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden
-              <button type="button" class="reach map__all" @click="showAllStates">Show</button>
-            </p>
-          </GraphCanvas>
+      <div class="map__parts" :class="{ 'map__parts--phone': phone }">
+        <div v-if="!phone" class="card map__graph">
+          <GraphCanvas :graph="shown" :selected="selected" @select="selected = $event" @open="openById" />
         </div>
-        <aside class="map__side" aria-label="Details">
+        <component :is="phone ? 'div' : 'aside'" class="map__side" :aria-label="phone ? undefined : 'Details'">
           <NodeDetails
-            v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
-            @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
+            v-if="selectedNode && !phone" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
+            @open="open(selectedNode)" @changed="answer.reload()"
           />
-          <StateFilter v-model:archived="archived" :states="states" :hidden="hidden" :drawn="drawnIn(shown)" @toggle="toggle" />
-          <NodeList v-if="critical.length" title="Critical path" about="The longest chain of open dependencies" :items="critical" :selected="selected" @select="selected = $event" />
-          <NodeList v-if="next.length" title="Next steps" :items="next" :selected="selected" @select="selected = $event" />
-        </aside>
+          <PartsFilter v-model:archived="archived" class="map__show" :parts="parts" :graph="graph" @update:parts="choose" />
+          <p v-if="!shown.nodes.length" class="map__none">
+            <template v-if="words.trim()">No matches for “{{ words.trim() }}”. <button type="button" class="btn quiet" @click="words = ''">Clear</button></template>
+            <template v-else>Nothing to show</template>
+          </p>
+          <WorkChain v-else :graph="graph" :shown="shown" :selected="phone ? undefined : selected" @select="selected = $event" />
+        </component>
       </div>
-      <template #empty>
-        <p class="map__hint">No specs or tasks yet.</p>
-      </template>
+      <template #empty><EmptyPage line="No specs or tasks yet" /></template>
     </LoadState>
 
     <SpecDialog v-if="openSpec" :spec="openSpec" @close="openSpec = null" @plan="plan(openSpec.path, openSpec.workspace)" @discuss="discuss(openSpec)" />
@@ -146,47 +127,27 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 .map__parts {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 10px;
   min-height: 0;
 }
 .map__side {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
   overflow-y: auto;
 }
 .map__side > * {
   flex: none;
 }
-.map__hint {
+.map__show {
+  padding: 0 10px;
+}
+.map__none {
   margin: 0;
-  font-size: var(--fs-base);
-  line-height: 1.5;
+  padding: 0 10px;
   color: var(--ink-3);
-}
-.map__note {
-  width: fit-content;
-  margin: 0 0 4px;
-  padding: 1px 6px;
-  border-radius: var(--r-xs);
-  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-.map__note--none {
-  font-size: var(--fs-base);
-}
-.map__all {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
 }
 @media (max-width: 1180px) {
   .map {

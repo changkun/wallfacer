@@ -1,7 +1,7 @@
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { h } from 'vue';
 import { theText } from '../../../tests/files';
-import { alerts, control, FakeStream, field, fill, key, press, Refusal, serve, settle, show, stores, type Answers } from '../../../tests/page';
+import { alerts, control, FakeStream, field, fill, key, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../../tests/page';
 import { aSpec, aTree } from '../../../tests/specs';
 import { aTask, historyOf } from '../../../tests/task';
 import type { Graph, GraphNode, SpecHeader, SpecNode, SpecStatus, Task } from '../../api/types';
@@ -33,7 +33,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
 async function open<Call extends string>(answers?: Answers<Call>, tasks = [backlog, finished, routine]) {
-  const server = serve({ 'GET /graph': GRAPH, 'GET /api/config': {}, 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /specs/transition': {} }, answers);
+  const server = serve({ 'GET /graph': GRAPH, 'GET /api/config': {}, 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout', { status: 'drafted' }, { dispatchable: false })), 'GET /specs/stale-candidates': { candidates: [] }, 'POST /specs/transition': {} }, answers);
   useTaskStore().replace(tasks);
   const page = await show({ render: () => h(PlanPage) }, { pinia, at: '/plan?view=map' });
   return { ...page, server };
@@ -44,65 +44,77 @@ async function select(name: string) {
   mark(name).dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await settle();
 }
-const details = () => document.querySelector('aside')!;
+const details = () => document.querySelector('aside .node')!;
+/** The specs and tasks in their order, each with what its row says. */
+const chain = () => [...document.querySelectorAll('.chain > li')].map(textsIn);
+const inChain = (name: string) => [...document.querySelectorAll('.chain > li')].find((li) => li.textContent!.includes(name))!;
 const box = (label: string) => [...document.querySelectorAll('label')].find((el) => el.textContent!.trim().startsWith(label))!.querySelector('input')!;
 
 test('every spec and task is drawn with its name and its state in words', async () => {
   await open();
-  expect(drawn()).toEqual(['Spec “Login”, validated', 'Spec “Logout”, drafted, blocked', 'Task “Add the page”, backlog', 'Routine “Audit the packages”, routine']);
+  expect(drawn()).toEqual(['Spec “Login”, validated, waiting for you', 'Spec “Logout”, drafted, blocked, waiting for you', 'Task “Add the page”, backlog', 'Routine “Audit the packages”, routine']);
 });
 
-test('what is finished is hidden, says so, and stays shown once it was asked for', async () => {
+test('what is over is hidden until it is asked for, and the choice is kept', async () => {
   await open();
-  expect(document.body.textContent).toMatch(/1 hidden\s*Show/);
-  await press('Show');
+  expect([box('Open').checked, box('Waiting').checked, box('Done').checked]).toEqual([true, true, false]);
+  box('Done').click();
+  await settle();
   expect(drawn()).toContain('Task “Old work”, done');
   await show(PlanPage, { pinia, at: '/plan?view=map' });
   expect(drawn().filter((n) => n.includes('Old work'))).toHaveLength(2);
 });
 
-test('a state is hidden and shown by its box', async () => {
-  await open();
-  box('Drafted').click();
+test('what waits for the person is a part of its own, and has the only ring', async () => {
+  const waits = aTask({ id: 't4', title: 'Sum the hours', status: 'waiting' });
+  await open({ 'GET /graph': { ...GRAPH, nodes: [...GRAPH.nodes!, node(waits)] } }, [backlog, finished, routine, waits]);
+  const ringed = () => [...document.querySelectorAll('.graph__ground--waiting')].map((el) => el.parentElement!.getAttribute('aria-label'));
+  expect(ringed()).toEqual(['Spec “Login”, validated, waiting for you', 'Spec “Logout”, drafted, blocked, waiting for you', 'Task “Sum the hours”, waiting']);
+  box('Open').click();
   await settle();
-  expect(drawn().join()).not.toContain('Logout');
-  expect(document.body.textContent).toMatch(/2 hidden\s*Show/);
+  expect(drawn()).toEqual(ringed());
+  box('Waiting').click();
+  await settle();
+  expect(document.querySelector('main')!.textContent).toContain('Nothing to show');
 });
 
-test('a state has the mark and the color that it has in the list', async () => {
-  // The list shows the state of its specs as soon as they have several.
-  await open({ 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout', { status: 'drafted' })) });
-  const colorOf = (el: Element | null) => (el as SVGElement).style.color;
-  expect(mark('Login').querySelector<SVGElement>('.graph__mark')!.style.getPropertyValue('--state')).toBe(colorOf(box('Validated').parentElement!.querySelector('svg')));
-  const next = [...document.querySelectorAll('section')].find((el) => el.textContent!.startsWith('Next steps'))!;
-  const inMap = colorOf(control(/Login/, next).querySelector('svg'));
+test('a state has the mark that it has in the list', async () => {
+  await open();
+  const markIn = (el: Element) => el.querySelector('.glyph')!.innerHTML;
+  expect(markIn(mark('Login'))).toBe(markIn(inChain('Login')).replace(/<title.*?<\/title>/, '<!--v-if-->'));
+  const colorOf = (el: Element) => el.querySelector<SVGElement>('.glyph')!.style.color;
+  const onMap = colorOf(mark('Login'));
   await press('View');
   await press('List');
   document.querySelector<HTMLElement>('[role="treeitem"]')!.click();
   await settle();
-  const inList = [...document.querySelectorAll('[role="treeitem"]')].find((el) => el.textContent!.includes('Login'))!;
-  expect(colorOf(inList.querySelector('.glyph'))).toBe(inMap);
+  expect(colorOf([...document.querySelectorAll('[role="treeitem"]')].find((el) => el.textContent!.includes('Login'))!)).toBe(onMap);
 });
 
-test('the key names only the lines that are drawn', async () => {
-  const signs = () => [...document.querySelectorAll('.key__signs > li')].map((el) => el.textContent!.trim());
-  await open({ 'GET /graph': { ...GRAPH, edges: [...GRAPH.edges, { from: 'spec:specs/Login.md', to: 'task:t1', kind: 'dispatch' }] } });
-  expect(signs()).toEqual(['spec', 'task', 'dispatched as', 'critical path']);
-  box('Drafted').click();
-  await settle();
-  expect(signs()).toEqual(['spec', 'task', 'dispatched as']);
+test('a spec whose code has changed is outdated here too, and its changes are one press away', async () => {
+  await open({
+    'GET /specs/tree': treeOf(treeNode('Login', { status: 'complete' }), treeNode('Logout', { status: 'drafted' })),
+    'GET /graph': { ...GRAPH, nodes: [spec('Login', 'complete'), spec('Logout', 'drafted')] },
+    'GET /specs/stale-candidates': { candidates: [{ path: 'specs/Login.md', files: ['src/login.ts'] }] }, 'GET /specs/changes': { patch: '', cut: false },
+  });
+  expect(drawn()).toContain('Spec “Login”, outdated');
+  expect(textsIn(inChain('Login'))).toBe('Outdated Login Outdated Reopen');
+  await select('Login');
+  await press('Code changed', details());
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('The files are as they were.');
 });
 
-test('the archived ones are shown by a box beside the states, and stay shown', async () => {
+test('the archived ones can be added to what is over, and stay there', async () => {
   const asked: string[] = [];
   await open({ 'GET /graph': (_: unknown, url: URL) => { asked.push(url.search); return url.search ? { ...GRAPH, nodes: [...GRAPH.nodes!, spec('Old', 'archived', { archived: true })] } : GRAPH; } });
-  expect(drawn().join()).not.toContain('Old');
+  expect(document.querySelector('[aria-label="Show"]')!.textContent).not.toContain('Archived');
+  box('Done').click();
+  await settle();
+  expect(drawn().join()).not.toContain('Old”, archived');
   box('Archived').click();
   await settle();
   expect(asked.at(-1)).toContain('archived');
   expect(drawn()).toContain('Spec “Old”, archived');
-  // One box is for all that is archived, whatever its state was.
-  expect([...document.querySelectorAll('label')].filter((l) => l.textContent!.includes('Archived'))).toHaveLength(1);
   await show({ render: () => h(PlanPage) }, { pinia, at: '/plan?view=map' });
   expect(asked.at(-1)).toContain('archived');
 });
@@ -124,7 +136,7 @@ test('a graph that could not be loaded is not called empty', async () => {
 
 test('a graph without specs and tasks says so', async () => {
   await open({ 'GET /graph': { nodes: [], edges: [], critical_path: [], blocked: [] } });
-  expect(document.body.textContent).toContain('No specs or tasks yet.');
+  expect(document.body.textContent).toContain('No specs or tasks yet');
 });
 
 test('a spec is validated under its own path, in its own folder, and the graph follows', async () => {
@@ -156,7 +168,7 @@ test('of two specs at the same path, the one that was selected is changed and op
   const at = (folder: string) => spec('Login', 'drafted', { id: `spec:${folder}/specs/Login.md`, label: `Login of ${folder}`, workspace: folder, available_actions: ['validate'] });
   const { server, router } = await open({
     'GET /graph': { nodes: [at('/api'), at('/web')], edges: [], critical_path: [], blocked: [] },
-    'GET /specs/tree': aTree({ '/api': [treeNode('Login')], '/web': [treeNode('Login')] }),
+    'GET /specs/tree': aTree({ '/api': [treeNode('Login', { status: 'drafted' })], '/web': [treeNode('Login', { status: 'drafted' })] }),
   });
   await select('Login of /web');
   await press('Validate', details());
@@ -180,7 +192,8 @@ test('undispatching says that a task which still runs is cancelled', async () =>
     'GET /specs/tree': treeOf(treeNode('Login', { dispatched_task_id: 't1' })), 'GET /tasks/t1': backlog,
   });
   await select('Login');
-  await press('Undispatch', details());
+  await press('More actions', details());
+  await press('Undispatch');
   expect(useDialogStore().active!.message).toContain('This cancels its task');
   useDialogStore().accept();
   await settle();
@@ -190,7 +203,7 @@ test('undispatching says that a task which still runs is cancelled', async () =>
 test('a spec that changes elsewhere changes in the graph', async () => {
   const { server } = await open();
   const before = server.sent('GET /graph').length;
-  FakeStream.of('/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { status: 'complete' })));
+  FakeStream.of('/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { status: 'validated' })));
   await settle();
   expect(server.sent('GET /graph')).toHaveLength(before + 1);
 });
@@ -294,13 +307,12 @@ test('a double click opens a task, also one that is not on the board', async () 
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Put away');
 });
 
-test('what is archived is an outline, and the details and the legend say so', async () => {
+test('what is archived says so', async () => {
   const old = aTask({ id: 't8', title: 'Put away', status: 'failed', archived: true });
   await open({ 'GET /graph': { ...GRAPH, nodes: [...GRAPH.nodes!, node(old, { archived: true })] } });
+  box('Done').click();
+  await settle();
   expect(mark('Put away').getAttribute('aria-label')).toMatch(/failed, archived/);
-  expect(mark('Put away').classList).toContain('graph__node--archived');
-  expect(mark('Login').classList).not.toContain('graph__node--archived');
-  expect(document.querySelector('.key__archived')).toBeTruthy();
   await select('Put away');
   expect(details().textContent).toMatch(/Failed, archived/);
 });
@@ -311,4 +323,69 @@ test('the graph follows a task that changes elsewhere', async () => {
   useTaskStore().put({ ...backlog, status: 'in_progress' });
   await settle();
   expect(server.sent('GET /graph')).toHaveLength(before + 1);
+});
+
+describe('the order of the work', () => {
+  const run = aTask({ id: 'r', title: 'Export', status: 'in_progress' });
+  const print = aTask({ id: 'p', title: 'Print', depends_on: ['r'] });
+  const sum = aTask({ id: 's', title: 'Sum', status: 'failed', failure_category: 'timeout' });
+  const WORK: Graph = {
+    nodes: [
+      spec('Later', 'validated'), spec('Idea', 'vague'), spec('Export spec', 'validated'), spec('Draft', 'drafted'), node(print), node(sum), node(run), node(finished),
+    ],
+    edges: [
+      { from: 'spec:specs/Export spec.md', to: 'task:r', kind: 'dispatch' }, { from: 'spec:specs/Export spec.md', to: 'spec:specs/Later.md', kind: 'spec_dep' },
+      { from: 'task:r', to: 'task:p', kind: 'task_dep' }, { from: 'task:t2', to: 'task:s', kind: 'task_dep' },
+    ],
+    critical_path: [], blocked: ['spec:specs/Later.md', 'task:p'],
+  };
+  const tree = treeOf(
+    treeNode('Later', {}, { blocked_by: ['specs/Export spec.md'] }), treeNode('Idea', { status: 'vague' }), treeNode('Export spec', { dispatched_task_id: 'r' }), treeNode('Draft', { status: 'drafted' }),
+  );
+  const start = (more: Answers<string> = {}) => open({ 'GET /graph': WORK, 'GET /specs/tree': tree, ...more }, [run, print, sum, finished]);
+  const leads = () => [...document.querySelectorAll('.chain > li')].map((li) => ['follows', 'leads'].filter((c) => li.classList.contains(`chain__row--${c}`)).join());
+
+  test('begins with what runs or waits, and below each is what comes after it, with what holds it up', async () => {
+    await start();
+    expect(chain()).toEqual([
+      'Running Export Running',
+      'Validated Later Blocked by Export',
+      'Backlog Print Blocked by Export',
+      'Drafted Draft Drafted Validate',
+      expect.stringMatching(/^Failed Sum .+ (Retry|Resume)$/),
+      'Vague Idea Describe what to build and how to test it.',
+    ]);
+    expect(leads()).toEqual(['leads', 'follows,leads', 'follows', '', '', '']);
+  });
+
+  test('has the button of each step in its row', async () => {
+    const { server } = await start();
+    await press('Validate', inChain('Draft'));
+    expect(server.sent('POST /specs/transition')).toEqual([{ action: 'validate', path: 'specs/Draft.md', workspace: '/repo' }]);
+  });
+
+  test('is all that a phone has, where a row leads to what it names', async () => {
+    windowIs(390);
+    const { router } = await start();
+    expect([document.querySelector('.graph'), chain().length]).toEqual([null, 6]);
+    await press('Draft', inChain('Draft'));
+    expect(router.currentRoute.value.query).toEqual({ spec: 'specs/Draft.md' });
+    await router.push('/plan?view=map');
+    await settle();
+    await press('Export', inChain('Export'));
+    expect(router.currentRoute.value.fullPath).toBe('/board?task=r');
+  });
+
+  test('selects in the graph beside it, and marks what is selected', async () => {
+    await start();
+    await press('Print', inChain('Print'));
+    expect(mark('Print').getAttribute('aria-pressed')).toBe('true');
+    expect(wordsOf(details())).toContain('Blocked by');
+  });
+
+  test('has those that wait for each other in a circle too', async () => {
+    const both = { ...WORK, nodes: [node(print), node(run)], edges: [...WORK.edges, { from: 'task:p', to: 'task:r', kind: 'task_dep' as const }] };
+    await start({ 'GET /graph': both });
+    expect(chain()).toHaveLength(2);
+  });
 });
