@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 var (
@@ -71,7 +73,7 @@ func Write(file string, fill func(to io.Writer) error) (bytes int64, err error) 
 
 // Try finds out whether a backup can be written into a folder.
 func Try(folder string) error {
-	try, err := beside(filepath.Join(folder, "wallfacer"))
+	try, err := beside(filepath.Join(folder, product.Command))
 	if err != nil {
 		return err
 	}
@@ -94,40 +96,52 @@ func beside(file string) (*os.File, error) {
 // Name returns the name of a backup that is made at a time. start says whose it is.
 func Name(start string, at time.Time) string { return start + at.Format("2006-01-02-150405") + ".zip" }
 
-// HasDay reports whether a folder has a backup whose name begins with start and that was
-// made on the day of a time.
-func HasDay(folder, start string, at time.Time) (bool, error) {
+// HasDay reports whether a folder has a backup whose name begins with one of starts and that
+// was made on the day of a time.
+func HasDay(folder string, at time.Time, starts ...string) (bool, error) {
 	entries, err := os.ReadDir(folder)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, fmt.Errorf("%w: %w", ErrNoFolder, err)
 	}
 	day := at.Format(time.DateOnly)
 	return slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
-		rest, ok := strings.CutPrefix(e.Name(), start)
-		return ok && strings.HasPrefix(rest, day) && timeInName.MatchString(rest)
+		return strings.HasPrefix(timeIn(e.Name(), starts), day)
 	}), err
+}
+
+// timeIn returns what is behind one of starts in the name of a backup, which is its time. It is
+// empty for every other file.
+func timeIn(name string, starts []string) string {
+	for _, start := range starts {
+		if rest, ok := strings.CutPrefix(name, start); ok && timeInName.MatchString(rest) {
+			return rest
+		}
+	}
+	return ""
 }
 
 var timeInName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-\d{6}\.zip$`)
 
-// DeleteOld deletes the daily backups whose names begin with start but the latest, and
+// DeleteOld deletes the daily backups whose names begin with one of starts but the latest, and
 // what is left of those that a crash has ended. It returns why some are still there.
-func DeleteOld(folder, start string, now time.Time) error {
+func DeleteOld(folder string, now time.Time, starts ...string) error {
 	entries, err := os.ReadDir(folder)
 	if err != nil {
 		return err
 	}
 	var daily, gone []string
-	for _, e := range entries { // in the order of their names, and so of their times
-		if rest, ok := strings.CutPrefix(e.Name(), start); ok && timeInName.MatchString(rest) {
+	for _, e := range entries {
+		if timeIn(e.Name(), starts) != "" {
 			daily = append(daily, e.Name())
 		}
-		if strings.HasPrefix(e.Name(), "."+start) && strings.HasSuffix(e.Name(), partEnding) {
+		ours := slices.ContainsFunc(starts, func(start string) bool { return strings.HasPrefix(e.Name(), "."+start) })
+		if ours && strings.HasSuffix(e.Name(), partEnding) {
 			if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > 24*time.Hour {
 				gone = append(gone, e.Name())
 			}
 		}
 	}
+	slices.SortFunc(daily, func(a, b string) int { return strings.Compare(timeIn(a, starts), timeIn(b, starts)) })
 	gone = append(gone, daily[:max(0, len(daily)-kept)]...)
 	var failed []error
 	for _, name := range gone {

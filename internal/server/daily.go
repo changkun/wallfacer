@@ -12,11 +12,15 @@ import (
 	"latere.ai/x/pkg/wait"
 
 	"latere.ai/x/wallfacer/internal/pkg/backupfile"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
-// dailyStart begins the names of the backups that are made each day. Only those are ever
-// deleted.
-const dailyStart = "wallfacer-server-daily-"
+// dailyStart begins the names of the backups that are made each day, and oldDailyStart those
+// of earlier versions. Only these are ever deleted.
+const (
+	dailyStart    = product.Command + "-server-daily-"
+	oldDailyStart = product.OldCommand + "-server-daily-"
+)
 
 // daily makes a backup each day in a folder. What is in the folder says whether a day has
 // one, so that it does not matter which process serves.
@@ -67,7 +71,7 @@ func (d daily) run(ctx context.Context) {
 
 // today makes the backup of a day that has none.
 func (d daily) today(ctx context.Context, now time.Time) error {
-	done, err := backupfile.HasDay(d.folder, dailyStart, now)
+	done, err := backupfile.HasDay(d.folder, now, dailyStart, oldDailyStart)
 	if done || err != nil {
 		return err
 	}
@@ -76,7 +80,7 @@ func (d daily) today(ctx context.Context, now time.Time) error {
 		return err
 	}
 	d.log.InfoContext(ctx, "the daily backup is saved", "file", file)
-	if err := backupfile.DeleteOld(d.folder, dailyStart, now); err != nil {
+	if err := backupfile.DeleteOld(d.folder, now, dailyStart, oldDailyStart); err != nil {
 		d.log.WarnContext(ctx, "old daily backups are not deleted", "folder", d.folder, "error", err)
 	}
 	return nil

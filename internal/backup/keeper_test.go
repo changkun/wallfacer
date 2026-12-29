@@ -106,6 +106,8 @@ func TestOneBackupADayOfWhichSevenStay(t *testing.T) {
 		if first.Last == nil || !strings.Contains(first.Last.File, "-daily-") || first.Last.Bytes == 0 || first.Fault != "" {
 			t.Errorf("after the first the settings are %+v", first)
 		}
+		// One of the program under its earlier name is among those that go.
+		write(t, folder, map[string]string{strings.Replace(backup.FileName(time.Now(), true), "neutron-", "wallfacer-", 1): "x"})
 		time.Sleep(20 * 24 * time.Hour)
 		synctest.Wait()
 		got := slices.DeleteFunc(names(t, folder), func(name string) bool { return slices.Contains(others, name) })

@@ -90,7 +90,7 @@ func TestAFolderThatCannotBeUsed(t *testing.T) {
 	if err := backupfile.Try(none); !errors.Is(err, backupfile.ErrNoFolder) {
 		t.Errorf("a missing folder: %v", err)
 	}
-	if err := backupfile.DeleteOld(none, "own-", time.Now()); !errors.Is(err, fs.ErrNotExist) {
+	if err := backupfile.DeleteOld(none, time.Now(), "own-"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the old ones of a missing folder: %v", err)
 	}
 	if runtime.GOOS == "windows" || os.Getuid() == 0 {
@@ -114,19 +114,20 @@ func TestADayHasItsBackup(t *testing.T) {
 		"own-2026-12-27.zip":                false,
 		"own-2026-12-27-100000.zip.sig":     false,
 		backupfile.Name("own-", now):        true,
+		backupfile.Name("old-", now):        true,
 	} {
 		file := filepath.Join(folder, name)
 		if err := os.WriteFile(file, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := backupfile.HasDay(folder, "own-", now); err != nil || got != want {
+		if got, err := backupfile.HasDay(folder, now, "own-", "old-"); err != nil || got != want {
 			t.Errorf("with %s: %v, %v", name, got, err)
 		}
 		if err := os.Remove(file); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := backupfile.HasDay(filepath.Join(folder, "none"), "own-", now); !errors.Is(err, backupfile.ErrNoFolder) {
+	if _, err := backupfile.HasDay(filepath.Join(folder, "none"), now, "own-"); !errors.Is(err, backupfile.ErrNoFolder) {
 		t.Errorf("a missing folder: %v", err)
 	}
 }
@@ -145,14 +146,19 @@ func TestTheLastSevenStay(t *testing.T) {
 		put(name, time.Hour)
 	}
 	put(".own-a.zip.1.part", 2*day)
+	put(".old-a.zip.1.part", 2*day)
 	for i := range 10 {
-		name := backupfile.Name("own-", now.Add(time.Duration(-i)*day))
+		start := "own-"
+		if i > 3 { // the program had another name then
+			start = "old-"
+		}
+		name := backupfile.Name(start, now.Add(time.Duration(-i)*day))
 		put(name, time.Duration(i)*day)
 		if i < 7 {
 			want = append(want, name)
 		}
 	}
-	if err := backupfile.DeleteOld(folder, "own-", now); err != nil {
+	if err := backupfile.DeleteOld(folder, now, "own-", "old-"); err != nil {
 		t.Fatal(err)
 	}
 	got := names(t, folder)
@@ -166,7 +172,7 @@ func TestTheLastSevenStay(t *testing.T) {
 		t.Fatal(err)
 	}
 	put("own-2020-01-02-000000.zip", day)
-	if err := backupfile.DeleteOld(folder, "own-", now); err == nil || !strings.Contains(fmt.Sprint(err), stuck) {
+	if err := backupfile.DeleteOld(folder, now, "own-", "old-"); err == nil || !strings.Contains(fmt.Sprint(err), stuck) {
 		t.Errorf("what stays is not named: %v", err)
 	}
 	if left := names(t, folder); slices.Contains(left, "own-2020-01-02-000000.zip") {

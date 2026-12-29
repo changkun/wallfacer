@@ -8,5 +8,11 @@
 // specs/shared/neutron.md.
 package product
 
-// Name is the name of the program for whoever reads it.
-const Name = "Neutron"
+const (
+	// Name is the name of the program for whoever reads it.
+	Name = "Neutron"
+	// Command is what a person types. The names of files that they see begin with it.
+	Command = "neutron"
+	// OldCommand is what it was up to v0.8.0.
+	OldCommand = "wallfacer"
+)

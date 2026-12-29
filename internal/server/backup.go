@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/backupfile"
+	"latere.ai/x/wallfacer/internal/product"
 	"latere.ai/x/wallfacer/internal/store/postgres"
 )
 
@@ -25,7 +26,7 @@ type Backup struct {
 }
 
 // BackupName returns the name of a file for a backup that is made at a time.
-func BackupName(at time.Time) string { return backupfile.Name("wallfacer-server-", at) }
+func BackupName(at time.Time) string { return backupfile.Name(product.Command+"-server-", at) }
 
 // SaveBackup writes the database of WALLFACER_DATABASE_URL into a file, which must not be
 // there. A server can use the database meanwhile. version is that of this program.

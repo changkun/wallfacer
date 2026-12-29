@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/backupfile"
 	"latere.ai/x/wallfacer/internal/pkg/diskfull"
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // A Fault is why there is no backup.
@@ -192,7 +193,7 @@ func (k *Keeper) makeOne(ctx context.Context, daily bool) {
 		}
 	case daily:
 		k.note(func(s *Settings) { s.Fault, s.Last, s.Day = "", &made, dayOf(now) })
-		if err := backupfile.DeleteOld(before.Folder, nameStart(true), now); err != nil {
+		if err := backupfile.DeleteOld(before.Folder, now, nameStart(product.Command, true), nameStart(product.OldCommand, true)); err != nil {
 			logger.Main.Warn("backup: old ones are not deleted", "folder", before.Folder, "error", err)
 		}
 	default:
@@ -214,19 +215,19 @@ func (k *Keeper) note(how func(*Settings)) {
 // FileName returns the name of a backup that is made at a time. The name of the computer
 // is in it for two computers that write into one folder.
 func FileName(at time.Time, daily bool) string {
-	return backupfile.Name(nameStart(daily), at)
+	return backupfile.Name(nameStart(product.Command, daily), at)
 }
 
-func nameStart(daily bool) string {
+func nameStart(command string, daily bool) string {
 	host, err := os.Hostname()
 	host, _, _ = strings.Cut(host, ".")
 	if host = notInNames.ReplaceAllString(host, "-"); err != nil || host == "" {
 		host = "computer"
 	}
 	if daily {
-		return "wallfacer-" + host + "-daily-"
+		return command + "-" + host + "-daily-"
 	}
-	return "wallfacer-" + host + "-"
+	return command + "-" + host + "-"
 }
 
 var notInNames = regexp.MustCompile(`[^A-Za-z0-9-]+`)

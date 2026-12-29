@@ -44,6 +44,18 @@ func TestDaily(t *testing.T) {
 			defer stop()
 			d.run(ctx)
 		}
+		// The day begins with a backup that the program made under its earlier name.
+		earlier := filepath.Join(folder, time.Now().Format("wallfacer-server-daily-2006-01-02-150405.zip"))
+		if err := os.WriteFile(earlier, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		serve(time.Hour)
+		if saved != 0 {
+			t.Error("a day that has a backup got another one")
+		}
+		if err := os.Remove(earlier); err != nil {
+			t.Fatal(err)
+		}
 		for range 10 {
 			serve(time.Hour)
 		}
@@ -51,7 +63,7 @@ func TestDaily(t *testing.T) {
 			t.Errorf("a day has %d backups", saved)
 		}
 		serve(9 * 24 * time.Hour)
-		if left := names(t, folder); saved != 10 || len(left) != 7 || !strings.HasPrefix(left[6], time.Now().Format("wallfacer-server-daily-2006-01-02-")) {
+		if left := names(t, folder); saved != 10 || len(left) != 7 || !strings.HasPrefix(left[6], time.Now().Format("neutron-server-daily-2006-01-02-")) {
 			t.Errorf("after ten days there were %d, and there are %v", saved, left)
 		}
 		if strings.Contains(log.String(), "level=ERROR") || strings.Contains(log.String(), "level=WARN") {
