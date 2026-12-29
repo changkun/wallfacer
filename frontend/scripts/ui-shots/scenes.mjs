@@ -86,6 +86,21 @@ const answers = (address, what) => (page) => page.route(address, async (route) =
   await route.fulfill({ response: answer, json: { ...await answer.json(), ...what } });
 });
 
+/** The accounts for models with nothing saved: with whom the programs are signed in, and what the last tests have found. */
+const accounts = (claude, openai, checked = {}) => async (page) => {
+  await answers('**/api/env', { oauth_token: '', api_key: '', openai_api_key: '' })(page);
+  for (const [account, is] of Object.entries({ claude, openai })) await answers(`**/api/auth/${account}/status`, { by: 'none', signed_in: false, email: '', plan: '', ...is })(page);
+  await page.route('**/api/config', async (route) => {
+    const answer = await route.fetch();
+    const config = await answer.json();
+    const at = new Date(Date.now() - 4 * 60_000).toISOString();
+    const models = config.models.map((m) => ({ ...m, ready: m.account !== 'openai' || !!openai, missing: undefined, install: undefined, checked: checked[m.account] && { at, ...checked[m.account] } }));
+    await route.fulfill({ response: answer, json: { ...config, models } });
+  });
+};
+const SIGNED_IN = { by: 'sign_in', signed_in: true };
+const MARA = { ...SIGNED_IN, email: 'mara@example.com', plan: 'max' };
+
 // Another device, and the three ways to this computer. The code is not one of the server.
 /** What the working copies of a few tasks take. */
 const storage = answers('**/api/storage', {
@@ -587,6 +602,13 @@ export const SCENES = {
   settings: { at: '/settings' },
   'settings-list': { at: '/settings', open: choose('Page of the settings'), narrow: true },
   'settings-models': { at: '/settings?tab=models' },
+  'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
+  'settings-models-failed': {
+    at: '/settings?tab=models',
+    before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent gave no answer within 3 min. Check its sign-in and the network, then try again.' } }),
+  },
+  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('Use an API key instead') },
+  'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }) },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Your day' }).click() },
   'settings-notifications-slack': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: false }) },

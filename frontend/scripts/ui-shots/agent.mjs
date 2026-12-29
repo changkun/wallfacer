@@ -14,7 +14,7 @@ if (args.includes('--help') || args.includes('--version')) {
 
 // Somebody is signed in to both programs.
 if (args.at(-1) === 'status') {
-  console.log(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }));
+  console.log(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'mara@example.com', subscriptionType: 'max' }));
   process.exit(0);
 }
 
