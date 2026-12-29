@@ -33,9 +33,6 @@ function decode(text: string): string {
 /** Whether a dependency is a file outside the folder, which cannot be opened here. */
 export const isOutside = (dependency: string): boolean => dependency.startsWith('/') || dependency.split('/').includes('..');
 
-/** Whether what a spec affects is a file. It can also be a folder. */
-export const isFile = (path: string): boolean => /[^/.][^/]*\.[^/.]+$/.test(path);
-
 /** A path that fits in a line: the first folder and the end, which tell it apart. */
 export function shortened(path: string, most = 44): string {
   if (path.length <= most) return path;

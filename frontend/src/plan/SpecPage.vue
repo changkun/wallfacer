@@ -7,7 +7,7 @@ import { useRouter } from 'vue-router';
 import { useChatStore } from '../chat/chats';
 import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
-import { useSpecStore } from '../stores/specs';
+import { useSpecStore, type Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import AtFoot from '../ui/AtFoot.vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -15,12 +15,12 @@ import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useShortcuts } from '../ui/shortcuts';
 import StateGlyph from '../ui/StateGlyph.vue';
+import ChangedCode from './ChangedCode.vue';
 import { nextFor, type Step } from './next';
 import ReadingView from './ReadingView.vue';
 import SpecFacts from './SpecFacts.vue';
 import SpecFile from './SpecFile.vue';
 import SpecMenu from './SpecMenu.vue';
-import SpecNotices from './SpecNotices.vue';
 import { canBreakDown, nameOf, statusOf } from './specStatus';
 import { specText } from './specText';
 import { useSpecActions } from './useSpecActions';
@@ -56,15 +56,18 @@ const next = computed(() => (spec.value ? nextFor(spec.value, { task: task.value
 const reason = computed(() => (next.value && !next.value.step && chats.busy ? undefined : next.value?.reason));
 const more = ref(false);
 
-const STEPS: Record<Step, { label: string; run: () => unknown }> = {
-  validate: { label: 'Validate', run: () => actions.validate(spec.value!) },
-  dispatch: { label: 'Dispatch', run: () => actions.dispatch(spec.value!) },
-  reopen: { label: 'Reopen', run: () => actions.reopen(spec.value!) },
+const STEPS: Record<Step, { label: string; /** What the button does, where its word does not say it. */ hint?: string; run: (spec: Spec) => unknown }> = {
+  validate: { label: 'Validate', hint: 'Mark it as ready to dispatch', run: actions.validate },
+  dispatch: { label: 'Dispatch', hint: 'Put it on the board (D)', run: actions.dispatch },
+  reopen: { label: 'Reopen', hint: 'Make it a draft again', run: actions.reopen },
+  dismiss: { label: 'Dismiss', hint: 'Mark as up to date', run: actions.keepAsIs },
   'open-task': { label: 'Open task', run: () => router.push(taskLink(linked.value)) },
-  unlink: { label: 'Unlink', run: () => actions.clearLink(spec.value!) },
-  'add-header': { label: 'Add header', run: () => actions.addHeader(spec.value!) },
+  complete: { label: 'Complete', hint: 'Without a check', run: actions.markComplete },
+  unlink: { label: 'Unlink', run: actions.clearLink },
+  'add-header': { label: 'Add header', hint: 'Needed to validate and dispatch it', run: actions.addHeader },
 };
 const main = computed(() => (next.value?.step ? STEPS[next.value.step] : null));
+const other = computed(() => (next.value?.other ? STEPS[next.value.other] : null));
 
 useShortcuts({
   dispatch: () => { if (spec.value?.dispatchable && !actions.busy()) void actions.dispatch(spec.value); },
@@ -83,11 +86,12 @@ useShortcuts({
             <template v-else><StateGlyph :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" label="" /> {{ statusOf(spec).label }}</template>
           </span>
           <span v-if="reason" class="spec-page__reason" role="status">{{ reason }}</span>
-          <AtFoot v-if="main" as="step"><button type="button" class="btn" :disabled="actions.busy()" :title="next?.hint" @click="main.run()">{{ main.label }}</button></AtFoot>
+          <ChangedCode v-if="stale" :spec="spec" :of="stale" />
+          <AtFoot v-if="main" as="step"><button type="button" class="btn" :disabled="actions.busy()" :title="main.hint" @click="main.run(spec)">{{ main.label }}</button></AtFoot>
+          <button v-if="other" type="button" class="btn quiet" :disabled="actions.busy()" :title="other.hint" @click="other.run(spec)">{{ other.label }}</button>
           <button type="button" class="btn quiet" :aria-expanded="more" @click="more = !more">More <AppIcon :name="more ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
         </div>
         <SpecFacts v-if="more" :spec="spec" :task="linked ? task : null" />
-        <SpecNotices :spec="spec" :stale="stale" :actions="actions" />
       </template>
       <p v-else class="spec-page__path"><SpecFile :path="path" :folder="folder" /></p>
       <p v-if="unreadable" class="spec-page__broken" role="alert">

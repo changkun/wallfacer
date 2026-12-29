@@ -429,16 +429,40 @@ describe('what comes next', () => {
     expect(server.sent(TRANSITION)).toEqual([]);
   });
 
-  it('a spec whose code has changed is outdated, with the files and both answers', async () => {
+  it('a spec whose code has changed is outdated, and has both answers', async () => {
     await open(one({ status: 'complete', affects: ['src/cart.ts'] }), at, {
       'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }, [TRANSITION]: {},
     });
-    expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
-    expect(line()).toBe('Outdated Reopen More');
+    expect(line()).toBe('Outdated Code changed Reopen Dismiss More');
     await press('More actions');
     expect(wordsOf(document.querySelector('[role="menu"]')!)).toBe('Archive');
     await press('Dismiss');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'dismiss-stale', workspace: WS, path: 'specs/a.md' }]);
+  });
+
+  it('what has changed in the code of a spec is one press away', async () => {
+    const patch = 'diff --git a/src/cart.ts b/src/cart.ts\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1 +1 @@\n-const most = 5;\n+const most = 50;\n';
+    await open(one({ status: 'complete', affects: ['src/cart.ts'] }), at, {
+      'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] },
+      'GET /specs/changes': { patch, cut: true },
+    });
+    expect(server.calls.some((c) => c.call === 'GET /specs/changes')).toBe(false);
+    await press('Code changed');
+    expect(server.calls.find((c) => c.call === 'GET /specs/changes')!.query).toEqual({ workspace: WS, path: 'specs/a.md' });
+    expect(textsIn(dialog())).toContain('Since Dec 2');
+    expect(dialog().textContent).toContain('const most = 50;');
+    expect(textsIn(dialog())).toContain('The rest is too large to show.');
+    expect([...dialog().querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([`/files?file=${WS}/src/cart.ts`]);
+    await press('Close');
+    expect(dialog()).toBeNull();
+  });
+
+  it('work that no agent could check is completed by the person', async () => {
+    await open(one({ status: 'testing', testing_pending: 'no model answered', dispatched_task_id: 't1' }), at, { 'GET /tasks/t1': aTask({ id: 't1', status: 'done' }), [TRANSITION]: {} });
+    expect(line()).toBe('Testing The work could not be checked against the spec: no model answered Open task Complete More');
+    await press('Complete');
+    await press('Complete', dialog());
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'force-complete', workspace: WS, path: 'specs/a.md' }]);
   });
 
   it('a spec that somebody has found outdated has the same word, and is a draft with one press', async () => {
@@ -468,7 +492,7 @@ describe('what comes next', () => {
     up = true;
     await connection('back');
     expect(rows()).toHaveLength(1);
-    expect(text()).toContain('src/cart.ts');
+    expect(line()).toContain('Code changed');
   });
 
   it('a document can get a spec header', async () => {

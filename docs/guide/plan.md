@@ -11,7 +11,7 @@ Plan is where work is written down before an agent does it. It is in the navigat
 On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. While nothing is open, the page shows [what comes next](#what-comes-next). The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
 
 - **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New** in the top bar begins one in the chat. Find a spec by its title or path. Which specs are listed, and how, is chosen in [Display](#showing-the-list-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
-- **A spec** starts with its title and what can be done with it. The filled button is the next step; point at it to read why. Below are its status, its task and pull request, the specs it depends on and the files it affects, and what speaks against the next step, if anything does. Then comes the text.
+- **A spec** starts with its title and one line: its status, what speaks against going on, if anything does, and the button for the next step. The text follows. **More** in the line shows its file, its task and pull request, the specs it depends on and the files it affects. The menu **⋯** in the top bar has the steps that are needed less often, such as **Break down** and **Archive**.
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, each is behind a button above the text. The one for comments is there once there are some.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
@@ -126,20 +126,21 @@ Specs move through seven states. Only the transitions below are legal.
 
 A spec becomes complete only through `testing`, where the work is compared with it. A validated spec can become stale when a spec it depends on changes.
 
-The page offers the steps that fit the status:
+On the page, `stale` is called **Outdated**. The page offers the steps that fit the status:
 
 | Status | Steps |
 |---|---|
-| Vague | Archive. The page says what is missing. When an agent has written the text in the chat, the spec becomes `drafted` |
+| Vague | Archive. When an agent has written the text in the chat, the spec becomes `drafted` |
 | Drafted | **Validate**, break down, archive |
 | Validated | **Dispatch**, break down |
 | Validated, with a task | **Open task**, undispatch, break down |
 | Testing | **Open task**; **Complete** when the comparison failed |
-| Complete | **Mark stale**, to build it again; archive |
-| Stale | **Reopen** as a draft, archive |
+| Complete | Reopen as a draft, to build it again; archive |
+| Complete, and its code [has changed](#finished-specs-whose-code-has-changed) | **Reopen**, **Dismiss**, archive |
+| Outdated | **Reopen** as a draft, archive |
 | Archived | Unarchive |
 
-The `/status <state>` command in the chat follows the same rules. When a change is not possible, the chat says which are.
+The `/status <state>` command in the chat follows the same rules, and `/status stale` marks a spec as outdated without reopening it. When a change is not possible, the chat says which are.
 
 ## Working a spec in chat
 
@@ -164,7 +165,7 @@ For each leaf, the server creates a task with the title of the spec and its text
 What happens when a dispatched task finishes depends on the drift tester gate:
 
 - **Default** (`WALLFACER_DRIFT_TESTER` unset): the spec's status is written to `complete` directly when its task reaches `done`.
-- **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. All of it is a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Mark as complete**.
+- **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. All of it is a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Complete**.
 
 Work that was done without a task has nothing that completes its spec. Send `/wrapup` in the chat. An agent checks that all of it is there, writes the section **Outcome**, and then the spec becomes `complete`. When something is missing, the agent says what, and the spec stays as it is. For a spec that is complete already, `/wrapup` only writes the outcome. While its task is open, or a spec under it is not complete, it is refused.
 
@@ -172,7 +173,7 @@ Work that was done without a task has nothing that completes its spec. Send `/wr
 
 A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and shows above the list how many there are, such as **3 outdated specs**. Press the row to see only them, and once more to see all again.
 
-The page of such a spec names the files, and a click opens one. **Mark stale** changes its status, and **Dismiss** confirms that it describes the code as it is now. While the list shows only them, the same button above the list confirms this for all.
+Such a spec is marked **Outdated**. Press **Code changed** on its page to see what is different in these files since the last update of the spec. **Reopen** makes the spec a draft again, and **Dismiss** confirms that it describes the code as it is now. While the list shows only them, **Dismiss** above the list confirms this for all.
 
 ## Comments
 

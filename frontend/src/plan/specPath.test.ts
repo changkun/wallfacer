@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFile, isOutside, shortened, specTarget } from './specPath';
-
-it.each([
-  ['src/cart.ts', true], ['.github/workflows/ci.yml', true], ['go.mod', true], ['src/cart/', false], ['src/cart', false], ['.github', false],
-])('%s is a file: %s', (path, is) => expect(isFile(path)).toBe(is));
+import { isOutside, shortened, specTarget } from './specPath';
 
 describe('a link in the text of a spec', () => {
   const from = 'specs/local/plan.md';
