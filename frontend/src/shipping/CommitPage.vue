@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// One change on the branch of a repository: what it does to the files, and beside it who
-// accepted it and what its checks say.
+// One change on the branch of a repository: the task that it is the work of, what it does to
+// the files, and beside it who accepted it and what its checks say.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { ago, plural } from '../lib/format';
@@ -16,6 +16,7 @@ import MarkdownText from '../ui/MarkdownText.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
 import CommitChecks from './CommitChecks.vue';
+import CommitTasks from './CommitTasks.vue';
 import RecordEntries from './RecordEntries.vue';
 import { useShippingStore } from './state';
 
@@ -33,13 +34,11 @@ const { page } = useShippingStore();
 const repository = computed(() => page.data.value?.repositories.find((r) => r.folder === folder.value));
 
 const files = computed(() => parseDiff(change.data.value?.patch ?? ''));
-const sum = (of: 'adds' | 'dels') => files.value.reduce((n, f) => n + f[of], 0);
 const about = computed(() => {
   const is = change.data.value;
   if (!is) return '';
   return [
-    `${is.author}, ${ago(is.at, now.value)}`, is.release || 'not released', is.commits > 1 && plural(is.commits, 'commit'),
-    `${plural(files.value.length, 'file')}, ${plural(sum('adds'), 'line')} added, ${sum('dels')} removed`,
+    `${is.author}, ${ago(is.at, now.value)}`, is.release || 'not released', is.commits > 1 && plural(is.commits, 'commit'), files.value.length > 1 && plural(files.value.length, 'file'),
   ].filter(Boolean).join(' · ');
 });
 </script>
@@ -52,19 +51,20 @@ const about = computed(() => {
     <LoadState :of="change" failed="The change could not be loaded.">
       <template #default="{ value }">
         <div class="change">
-          <aside v-if="value.entries.length || value.tasks.length || repository?.known_at" class="change__side">
-            <section v-if="value.entries.length || value.tasks.length" aria-label="Record"><RecordEntries :entries="value.entries" :tasks="value.tasks" /></section>
+          <div class="change__files">
+            <CommitTasks v-if="value.entries.length || value.tasks.length" :entries="value.entries" :tasks="value.tasks" />
+            <DiffFileView v-for="file in files" :key="fileKey(file)" :file="file" :several="files.length > 1" :folded="files.length > 1" :whole="file.change === 'deleted' ? undefined : fileLink(pathIn(folder, file.path))" />
+            <p v-if="!files.length" class="change__none">No files changed.</p>
+            <p v-else-if="value.cut" class="change__none">The rest is too large to show.</p>
+            <div v-if="value.text" class="change__text"><MarkdownText :text="value.text" /></div>
+          </div>
+          <aside v-if="value.entries.length || repository?.known_at" class="change__side">
+            <section v-if="value.entries.length" aria-label="Record"><RecordEntries :entries="value.entries" /></section>
             <section v-if="repository?.known_at" aria-label="Checks">
               <h2 class="eyebrow">Checks</h2>
               <CommitChecks :folder="folder" :commit="commit" />
             </section>
           </aside>
-          <div class="change__files">
-            <div v-if="value.text" class="change__text"><MarkdownText :text="value.text" /></div>
-            <DiffFileView v-for="file in files" :key="fileKey(file)" :file="file" :several="files.length > 1" :whole="file.change === 'deleted' ? undefined : fileLink(pathIn(folder, file.path))" />
-            <p v-if="!files.length" class="change__none">No files changed.</p>
-            <p v-else-if="value.cut" class="change__none">The rest is too large to show.</p>
-          </div>
         </div>
       </template>
     </LoadState>
@@ -80,7 +80,6 @@ const about = computed(() => {
 .change__side {
   position: sticky;
   top: 16px;
-  order: 1;
   flex: 0 1 300px;
   display: grid;
   gap: 18px;
@@ -102,7 +101,7 @@ const about = computed(() => {
   min-width: 0;
 }
 .change__text {
-  padding-bottom: 6px;
+  padding-top: 6px;
   font-size: var(--fs-base);
 }
 .change__none {
@@ -116,7 +115,6 @@ const about = computed(() => {
   }
   .change__side {
     position: static;
-    order: 0;
     flex: none;
   }
 }

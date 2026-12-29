@@ -32,7 +32,9 @@ A press on a commit opens what it changes. A press on a pull request that belong
 
 A dot beside **Shipping** in the navigation says that a branch fails, or that an error in production waits for you.
 
-A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who approved it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
+A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
+
+The page of a commit begins with its task and the files that it changed, each with the size of the change. Press a file to see its changes. Who approved the commit and its checks are beside them, or below on a phone.
 
 The open task shows the same for its own work under **Shipping**, from its pull request to its release.
 
