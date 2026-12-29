@@ -3,13 +3,13 @@ import type { EventPlan } from '../api/types';
 
 export type Steps = Pick<EventPlan, 'prepare' | 'notes' | 'write_up' | 'task'>;
 
-/** In the order of time. The first word names it in a line of options as well. */
+/** In the order of time. A switch names what is done, and a line of options only what comes of it. */
 export const STEPS = [
-  { id: 'prepare', label: 'Brief', note: 'Before' },
-  { id: 'notes', label: 'Note', note: 'At start' },
-  { id: 'task', label: 'Agent', note: 'At start' },
-  { id: 'write_up', label: 'Summary', note: 'After' },
-] as const satisfies { id: keyof Steps; label: string; note: string }[];
+  { id: 'prepare', label: 'Brief', does: 'Write brief', note: 'Before' },
+  { id: 'notes', label: 'Note', does: 'Create note', note: 'At start' },
+  { id: 'task', label: 'Task', does: 'Start task', note: 'At start' },
+  { id: 'write_up', label: 'Summary', does: 'Write summary', note: 'After' },
+] as const satisfies { id: keyof Steps; label: string; does: string; note: string }[];
 </script>
 
 <script setup lang="ts">
@@ -44,9 +44,9 @@ const text = computed(() => draft.value ?? props.steps.task);
 <template>
   <div class="plan-steps">
     <template v-for="s in STEPS" :key="s.id">
-      <AppSwitch v-if="s.id !== 'task'" :on="!!steps[s.id]" :busy="busy" :label="s.label" :note="s.note" @change="emit('change', { [s.id]: $event || undefined })" />
+      <AppSwitch v-if="s.id !== 'task'" :on="!!steps[s.id]" :busy="busy" :label="s.does" :note="s.note" @change="emit('change', { [s.id]: $event || undefined })" />
       <template v-else-if="!withoutTask">
-        <AppSwitch :on="text !== undefined" :busy="busy" :label="s.label" :note="s.note" @change="setTask" />
+        <AppSwitch :on="text !== undefined" :busy="busy" :label="s.does" :note="s.note" @change="setTask" />
         <template v-if="!inForm && text !== undefined">
           <MarkdownField :model-value="text" :rows="3" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="draft = $event" />
           <button v-if="draft !== undefined && draft !== steps.task" type="button" class="btn quiet lead plan-steps__save" :disabled="busy || !draft.trim()" @click="emit('change', { task: draft })">Save</button>
@@ -60,18 +60,12 @@ const text = computed(() => draft.value ?? props.steps.task);
 .plan-steps {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+.plan-steps > .app-switch {
+  min-height: var(--h-control);
 }
 .plan-steps__save {
   align-self: end;
-}
-/* A switch is 40px high there. */
-@media (max-width: 860px) {
-  .plan-steps {
-    gap: 0;
-  }
-  .plan-steps__save {
-    margin-block: 8px;
-  }
+  margin-block: 8px;
 }
 </style>

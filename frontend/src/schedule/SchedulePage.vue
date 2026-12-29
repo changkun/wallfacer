@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Everything that has a time: events, the runs of routines and tasks that start
-// later. As a list of the next days, with what the person should look at beside it, or as
+// later. As a list of the next days, with what the person should look at above it, or as
 // a week. An open event is beside its entry in both.
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -68,10 +68,10 @@ const schedule = useSchedule(range);
 const runs = useRuns(range);
 const forYou = useForYou();
 const phone = useMedia(PHONE);
-/** The schedule. On a phone what waits is above the agenda, which comes with it so that nothing moves. */
+/** The schedule. What waits is above the agenda, which comes with it so that nothing moves. */
 const listed = {
   ...schedule,
-  data: computed(() => (phone.value && !inWeek.value && !forYou.day.data.value && !forYou.day.error.value ? undefined : schedule.data.value)),
+  data: computed(() => (!inWeek.value && !forYou.day.data.value && !forYou.day.error.value ? undefined : schedule.data.value)),
   loading: computed(() => schedule.loading.value || forYou.day.loading.value),
 };
 // A routine of every day would hide the events of the agenda.
@@ -101,7 +101,7 @@ const chosen = computed(() => {
 /** One that could not be read has no calendars here, but is connected. */
 const connected = computed(() => schedule.data.value?.problems.length || schedule.data.value?.calendars.some((c) => c.id !== OWN));
 const chosenKey = computed(() => (chosen.value ? eventKey(chosen.value) : ''));
-const details = computed(() => ({ event: chosen.value!, calendar: schedule.data.value?.calendars.find((c) => c.id === chosen.value?.calendar), now: now.value }));
+const details = computed(() => ({ event: chosen.value!, calendar: schedule.data.value?.calendars.find((c) => c.id === chosen.value?.calendar), onlyCalendar: !connected.value, now: now.value }));
 const show = (query: { event?: string; at?: string }, from = shownFrom.value) =>
   router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query, day: inWeek.value ? dateField(from) : undefined } });
 
@@ -151,7 +151,7 @@ function saved(at: number, event?: EditableEvent) {
 </script>
 
 <template>
-  <PageFrame width="full" :fill="inWeek">
+  <PageFrame :width="inWeek ? 'full' : 'reading'" :fill="inWeek">
     <template #actions>
       <FootButton :label="adds.label" @press="adds.run">
         <button type="button" class="btn quiet" :aria-label="adds.label" @click="adds.run"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
@@ -169,6 +169,7 @@ function saved(at: number, event?: EditableEvent) {
               <button v-if="oneDay ? day !== today : week !== startOfWeek(today)" type="button" class="btn quiet" @click="toDay(today)">Today</button>
             </div>
           </InBar>
+          <ForYou v-if="tab === 'agenda'" :of="forYou" :now="now" :short="phone" />
           <LoadState v-if="runs.error.value" :of="runs" failed="The routines could not be loaded." />
           <LoadState :of="listed" failed="The events could not be loaded.">
             <p v-for="p in schedule.data.value?.problems" :key="p.account" class="schedule__problem" role="status">
@@ -184,12 +185,11 @@ function saved(at: number, event?: EditableEvent) {
               <p v-if="!entries.length && !connected" class="schedule__connect">
                 See your meetings here. <RouterLink class="btn quiet lead" :to="CALENDARS" aria-label="Connect calendar">Connect</RouterLink>
               </p>
-              <button v-if="Number.isFinite(next)" type="button" class="btn quiet" @click="showMore">More</button>
-              <p v-else class="schedule__end">No more events until {{ lastDay }}.</p>
+              <button v-if="Number.isFinite(next)" type="button" class="btn quiet at-edge" @click="showMore">More</button>
+              <p v-else class="list-none">No more events until {{ lastDay }}.</p>
             </template>
           </LoadState>
         </div>
-        <ForYou v-if="tab === 'agenda'" class="schedule__side" :of="forYou" :now="now" />
         <EventWindow v-if="chosen" :key="chosenKey" :title="eventTitle(chosen)" :when="eventWhen(chosen, now)" :within="calendar" :entries="entries" :pressed="pressed" :stays-within="inWeek" @close="show({})">
           <template #actions><EventActions :event="chosen" @edit="editing.run" @deleted="schedule.reload(); show({})" /></template>
           <EventDetails v-bind="details" @changed="schedule.reload()" />
@@ -203,24 +203,10 @@ function saved(at: number, event?: EditableEvent) {
 </template>
 
 <style scoped>
-.schedule {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
-}
-.schedule__list {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.schedule.agenda > .schedule__list {
-  max-width: 760px;
-}
 /* The week is as high as the window allows. */
-.schedule.week {
-  flex: 1 0 auto;
-  align-items: stretch;
-}
+.schedule.week,
 .schedule.week > .schedule__list {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
@@ -237,40 +223,17 @@ function saved(at: number, event?: EditableEvent) {
 .schedule__week > span {
   margin: 0 8px 0 4px;
 }
-.schedule__end {
-  margin: 0;
-  padding: 0 10px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
 .schedule__problem,
 .schedule__connect {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap-inline);
+  min-height: var(--h-control);
   margin: 0 0 12px;
-  padding: 0 10px;
-  font-size: var(--fs-sm);
-  line-height: 1.45;
   color: var(--ink-3);
 }
 .schedule__problem > svg {
   flex: none;
   color: var(--warn-ink);
-}
-.schedule__side {
-  flex: 0 0 320px;
-  box-sizing: border-box;
-}
-/* Where there is no room beside the list, what waits is above it. */
-@media (max-width: 860px) {
-  .schedule.agenda {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .schedule__side {
-    order: -1;
-    flex: none;
-  }
 }
 </style>

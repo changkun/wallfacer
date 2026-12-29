@@ -106,6 +106,9 @@ export function time(at: Instant, seconds = false): string {
   return Number.isNaN(ms) ? '' : clockFormat(seconds).format(ms).replaceAll('\u202f', ' ');
 }
 
+/** A full hour, as at the side of a day: "14:00", and "2 PM" where the hours have AM and PM. */
+export const hourOfDay = (at: Instant): string => time(at).replace(/:00(?= [AP]M$)/, '');
+
 /** "14:00 – 14:45", "2:00 – 2:45 PM", and one time alone where both are the same. */
 export function times(from: number, to: number): string {
   if (from === to) return time(from);

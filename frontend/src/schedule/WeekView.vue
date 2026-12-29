@@ -7,7 +7,7 @@
 // run of a routine, is a mark at the edge of its day.
 import { computed, ref } from 'vue';
 import { addDays, startOfDay } from '../lib/days';
-import { time, weekday } from '../lib/format';
+import { hourOfDay, time, weekday } from '../lib/format';
 import { useSize } from '../lib/useSize';
 import { clock, coversDay, hoursOf, marksOf, onDay, placed, type Entry } from './entries';
 import AppIcon from '../ui/AppIcon.vue';
@@ -46,7 +46,7 @@ const columns = computed(() => days.value.map(({ day, timed }) => ({
 /** How many lines of text an entry has room for. */
 const linesIn = (p: { from: number; to: number }) => Math.floor(((p.to - p.from) * hourHeight.value) / LINE);
 
-const label = (hour: number) => time(new Date(props.from).setHours(hour, 0, 0, 0));
+const label = (hour: number) => hourOfDay(new Date(props.from).setHours(hour, 0, 0, 0));
 const share = (n: number) => `${(n / count.value) * 100}%`;
 const at = (hour: number) => ({ top: share(hour - hours.value[0]) });
 
@@ -112,15 +112,11 @@ function begin(e: MouseEvent, day: number) {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  background: var(--bg-card);
 }
 .week__head,
 .week__hours {
   display: grid;
-  grid-template-columns: 62px repeat(var(--days), minmax(0, 1fr));
+  grid-template-columns: 52px repeat(var(--days), minmax(0, 1fr));
 }
 .week__head {
   border-bottom: 1px solid var(--rule);
@@ -133,7 +129,7 @@ function begin(e: MouseEvent, day: number) {
   padding: 6px 3px 4px;
 }
 .week--one :is(.week__head, .week__hours) {
-  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr);
 }
 .week__line {
   display: flex;
@@ -169,7 +165,7 @@ function begin(e: MouseEvent, day: number) {
   padding: 0 5px;
   border: none;
   border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--ink) 8%, var(--bg-card));
+  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-sm);
@@ -210,15 +206,15 @@ function begin(e: MouseEvent, day: number) {
 }
 .week__clock {
   position: relative;
-  background: var(--bg-card);
+  background: var(--bg);
 }
 .week__clock > span {
   position: absolute;
-  right: 6px;
+  left: 0;
   transform: translateY(-50%);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-  line-height: 14px;
+  line-height: 18px;
   white-space: nowrap;
   color: var(--ink-3);
 }
@@ -239,15 +235,15 @@ function begin(e: MouseEvent, day: number) {
   justify-content: center;
 }
 .week__entry.over {
-  background: color-mix(in srgb, var(--ink) 4%, var(--bg-card));
+  background: color-mix(in srgb, var(--ink) 4%, var(--bg));
   color: var(--ink-3);
 }
 :is(.week__entry, .week__whole):hover {
-  background: color-mix(in srgb, var(--ink) 13%, var(--bg-card));
+  background: color-mix(in srgb, var(--ink) 13%, var(--bg));
   color: var(--ink);
 }
 :is(.week__entry, .week__whole).chosen {
-  background: color-mix(in srgb, var(--ink) 18%, var(--bg-card));
+  background: color-mix(in srgb, var(--ink) 18%, var(--bg));
   color: var(--ink);
 }
 .week__whole,
@@ -271,10 +267,6 @@ function begin(e: MouseEvent, day: number) {
   display: block;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.week__time {
-  font-size: var(--fs-xs);
-  line-height: 14px;
 }
 .week__mark {
   position: absolute;

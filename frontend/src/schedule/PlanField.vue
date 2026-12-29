@@ -60,7 +60,7 @@ function setSteps(change: Steps) {
       <h3 class="plan-field__title">Automation</h3>
       <AppSegments v-if="event.occurrence" v-model="reach" label="Apply to" :options="REACH" compact />
     </div>
-    <PlanSteps class="plan-field__steps" :steps="plan ?? {}" :without-task="started && !(event.occurrence && reach === 'all')" :busy="saving.busy()" @change="setSteps" />
+    <PlanSteps :steps="plan ?? {}" :without-task="started && !(event.occurrence && reach === 'all')" :busy="saving.busy()" @change="setSteps" />
     <div class="plan-field__row">
       <span>Reminder</span>
       <AppSelect :model-value="remind" :options="choices" aria-label="Reminder" small :disabled="saving.busy()" @update:model-value="setReminder" />
@@ -73,30 +73,24 @@ function setSteps(change: Steps) {
 </template>
 
 <style scoped>
-.plan-field {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
 .plan-field__title {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  color: var(--ink-3);
 }
 .plan-field__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  align-self: stretch;
+  min-height: var(--h-control);
 }
-.plan-field__steps {
-  align-self: stretch;
+/* The arrow of the list ends where the switches do. */
+.plan-field__row > :deep(.app-select) {
+  margin-right: -6px;
 }
 .plan-field__note {
-  margin: 0;
+  margin: 4px 0 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }

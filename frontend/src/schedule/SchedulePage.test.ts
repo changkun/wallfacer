@@ -72,7 +72,8 @@ test('a task that is paused says so, by the limit of its own workspace', async (
   useWorkspacesStore().workspaces = [called('one', 'Parser'), { ...called('two', 'Website'), turns_alone: 3 }];
   const paused = aTask({ status: 'waiting', alone: 3, inbox: [toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2' }, asks: true })] });
   await open([], { 'GET /api/day': { ...NOTHING, waiting: [anItem({ title: 'In one', task: paused }), anItem({ workspace: 'two', title: 'In two', task: paused })] } satisfies Day });
-  expect(wordsOf(group('Waiting')!)).toMatch(/In one.*Ready to review · Parser.*In two.*Paused after 3 turns · Website/);
+  await press(/^Waiting/);
+  expect(wordsOf(group('Waiting')!)).toMatch(/In one ?Ready to review · Parser · 2h ago ?In two ?Paused after 3 turns · Website · 2h ago$/);
 });
 
 test('on a phone a row of the agenda has the start and the name', async () => {
@@ -99,7 +100,7 @@ test('a day of the agenda has no year, also when the next one begins', async () 
 const merged = (n: number) => Array.from({ length: n }, (_, i) => anItem({ title: `Change ${i + 1}`, text: '', path: `/board?task=l${i + 1}`, task: undefined }));
 const glyphs = (of: Element) => [...of.querySelectorAll<SVGElement>('.glyph')].map((g) => g.style.color);
 
-test('beside the agenda is what waits for the person in any workspace, with the state and the words of the board, and it opens there', async () => {
+test('above the agenda is what waits for the person in any workspace, with the state and the words of the board, and it opens there', async () => {
   useWorkspacesStore().workspaces = [called('one', 'Parser'), called('two', 'Website')];
   const { server, router } = await open([], {
     'POST /api/workspaces/two/open': aWorkspace('two', ['/srv/app']),
@@ -109,28 +110,31 @@ test('beside the agenda is what waits for the person in any workspace, with the 
       landed: merged(5),
     } satisfies Day,
   });
-  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting ?3 ?Add a search ?2h ago ?Agent error · Parser ?Fix the header ?2h ago ?Ready to review · Website ?shop.example is down ?2h ago ?No response · Parser$/);
-  expect(glyphs(group('Waiting')!)).toEqual(['var(--err)', 'var(--warn)', 'var(--warn)']);
+  expect([wordsOf(group('Waiting')!), wordsOf(group('Merged')!)]).toEqual([expect.stringMatching(/^Waiting ?3$/), expect.stringMatching(/^Merged ?5$/)]);
   expect(group('Proposals')).toBeNull();
-  expect(glyphs(group('Merged')!)).toEqual(['var(--ok)', 'var(--ok)', 'var(--ok)']);
-  await press('All');
-  expect(wordsOf(group('Merged')!)).toContain('Change 5');
+  await press(/^Waiting/);
+  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting ?3 ?Add a search ?Agent error · Parser · 2h ago ?Fix the header ?Ready to review · Website · 2h ago ?shop.example is down ?No response · Parser · 2h ago$/);
+  expect(glyphs(group('Waiting')!)).toEqual(['var(--warn)', 'var(--err)', 'var(--warn)', 'var(--warn)']);
+  await press(/^Merged/);
+  expect(glyphs(group('Merged')!)).toEqual(Array(6).fill('var(--ok)'));
   await press(/Fix the header/);
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t2');
   expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
 });
 
-test('one more than fits is there at once, as a button would take its place', async () => {
+test('what waits is put away by a second press', async () => {
   await open([], { 'GET /api/day': { ...NOTHING, landed: merged(4) } });
+  await press(/^Merged/);
   expect(wordsOf(group('Merged')!)).toContain('Change 4');
-  expect(document.body.textContent).not.toMatch(/All$/);
+  await press(/^Merged/);
+  expect(wordsOf(group('Merged')!)).toMatch(/^Merged ?4$/);
 });
 
 const DECIDE: Day = { ...NOTHING, to_decide: [anItem({ title: 'Planning', text: '2 proposals', task: undefined })] };
 test('the only workspace does not say its name', async () => {
   useWorkspacesStore().workspaces = [called('one', 'Parser')];
   await open([], { 'GET /api/day': DECIDE });
-  expect(wordsOf(group('Proposals')!)).toMatch(/^Proposals ?1 ?Planning ?2h ago ?2 proposals$/);
+  expect(wordsOf(group('Proposals')!)).toMatch(/^Planning ?2 proposals · 2h ago$/);
 });
 
 test('on a phone what waits is above the agenda with it, several of a kind in one row', async () => {
@@ -152,9 +156,9 @@ test('the week has the events alone', async () => {
   expect(group('Proposals')).toBeNull();
 });
 
-test('an event of the agenda opens beside its row, over what waits', async () => {
+test('an event of the agenda opens beside its words, and what waits stays', async () => {
   await open([anEvent(), anEvent({ uid: 'e2', id: 'e2', title: 'Dinner' })], { 'GET /api/day': DECIDE });
-  lies({ '.agenda-row': { left: 100, top: 60, width: 500, height: 40 }, '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
+  lies({ '.agenda-row__what': { left: 100, top: 60, width: 500, height: 40 }, '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
   await press(/Review/);
   expect(details().getAttribute('aria-label')).toBe('Review');
   expect([panel().left, panel().top]).toEqual(['604px', '60px']);
@@ -244,15 +248,15 @@ test('what happens at an event is switched on one by one, and its task is saved 
     'PUT /api/schedule/plan': (sent: EventPlan) => { plan = sent; return null; },
   });
   await press(/Review/);
-  await press('Brief');
-  await press('Note');
-  await press('Summary');
-  await press('Note');
-  expect(control('Note').getAttribute('aria-checked')).toBe('false');
+  await press('Write brief');
+  await press('Create note');
+  await press('Write summary');
+  await press('Create note');
+  expect(control('Create note').getAttribute('aria-checked')).toBe('false');
   expect(plan).toEqual({ calendar: 'own', uid: 'e1', workspace: 'one', prepare: true, write_up: true });
 
   const before = server.sent('PUT /api/schedule/plan').length;
-  await press('Agent');
+  await press('Start task');
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
   expect(server.sent('PUT /api/schedule/plan')).toHaveLength(before);
@@ -260,9 +264,21 @@ test('what happens at an event is switched on one by one, and its task is saved 
   expect(plan).toMatchObject({ prepare: true, task: 'Collect the open questions.' });
   expect(() => control('Save')).toThrow();
 
-  await press('Agent');
+  await press('Start task');
   expect(plan).not.toHaveProperty('task');
   expect(() => field('Prompt')).toThrow();
+});
+
+test('an event names its calendar only when there is another one', async () => {
+  const only = { calendars: CALENDARS.slice(0, 1), events: [anEvent({ place: 'Room 4' })], problems: [] } satisfies Schedule;
+  await open([], { 'GET /api/schedule': only });
+  await press(/Review/);
+  expect(wordsOf(details())).toMatch(/Room 4 ?Note/);
+});
+test('an event names its calendar beside others', async () => {
+  await open([anEvent({ calendar: 'work', place: 'Room 4' })]);
+  await press(/Review/);
+  expect(wordsOf(details())).toMatch(/Room 4 ?Work ?Note/);
 });
 
 const taskShown = () => details().querySelector<HTMLElement>('[aria-label="Task"]');
@@ -272,11 +288,11 @@ test('an event shows the task that was started at it, in place of what to start'
   const begun = anEvent({ plan, start: withOffset(Date.now() - 600_000), end: withOffset(Date.now() + 3_600_000) });
   const { router } = await open([begun, anEvent({ uid: 'e2', title: 'Other', plan: { ...plan, uid: 'e2' } })], {}, { tasks: [from(begun)] });
   await press(/Other/);
-  expect(control('Agent', details())).toBeTruthy();
+  expect(control('Start task', details())).toBeTruthy();
   expect(taskShown()).toBeNull();
   await press(/Review/);
-  expect(control('Note', details())).toBeTruthy();
-  expect(() => control('Agent', details())).toThrow();
+  expect(control('Create note', details())).toBeTruthy();
+  expect(() => control('Start task', details())).toThrow();
   expect(wordsOf(taskShown()!)).toBe('TaskRunningUpdate the numbers');
   await press(/Update the numbers/, details());
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
@@ -288,15 +304,15 @@ test('one of a series shows its task, and what to start at the others', async ()
   await open([event], {}, { tasks: [aTask({ id: 't1', title: 'Numbers of today', from_event: { ...event, title: 'Review' } })] });
   await press(/Review/);
   expect(wordsOf(details())).toContain('Numbers of today');
-  expect(control('Agent', details())).toBeTruthy();
+  expect(control('Start task', details())).toBeTruthy();
   await press('Event');
-  expect(() => control('Agent', details())).toThrow();
+  expect(() => control('Start task', details())).toThrow();
 });
 
 test('the text of a task is kept when it cannot be saved', async () => {
   await open([anEvent()], { 'PUT /api/schedule/plan': new Refusal(500, 'The disk is full.') });
   await press(/Review/);
-  await press('Agent');
+  await press('Start task');
   await fill(field('Prompt'), 'Collect the open questions.');
   await press('Save');
   expect(textIn(field('Prompt'))).toBe('Collect the open questions.');
@@ -309,13 +325,13 @@ test('nothing is offered to happen at an event that is over, except when it take
   await router.push(`/schedule?event=e1&at=${encodeURIComponent(over.start)}`);
   await settle();
   expect(details().getAttribute('aria-label')).toBe('Once');
-  expect(() => control('Brief')).toThrow();
+  expect(() => control('Write brief')).toThrow();
   await router.push(`/schedule?event=e2&at=${encodeURIComponent(over.start)}`);
   await settle();
-  expect(control('Brief')).toBeTruthy();
+  expect(control('Write brief')).toBeTruthy();
 });
 
-test('an event is a sheet at the foot of a phone, with the ways into it first and one place to scroll', async () => {
+test('an event is a sheet at the foot of a phone, with the ways into it before what is done at it and one place to scroll', async () => {
   windowIs(390);
   const call = 'https://meet.example/x';
   await open([anEvent({ call, place: call, people: [{ name: 'Ada' }] })]);
@@ -323,7 +339,7 @@ test('an event is a sheet at the foot of a phone, with the ways into it first an
   const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(sheet.querySelector('h2')!.textContent).toBe('Review');
   expect(sheet.contains(details())).toBe(true);
-  expect(wordsOf(details())).toMatch(/^Join ?Note ?Automation ?Brief ?Before ?Note ?At start ?Agent ?At start ?Summary ?After ?Reminder/);
+  expect(wordsOf(details())).toMatch(/^Tomorrow, .+ [AP]M ?Wallfacer ?Join ?Note ?Automation ?Write brief ?Before ?Create note ?At start ?Start task ?At start ?Write summary ?After ?Reminder/);
   // The address of its call is not its place as well.
   expect(details().textContent).not.toContain(call);
   await press('Close');
@@ -507,12 +523,12 @@ test('what happens at a new event is chosen with it', async () => {
   // Work of an agent alone is a task, and what one does at an event has another name.
   expect([...document.querySelectorAll('[role="dialog"] button')].map(wordsOf).filter((name) => name === 'Task')).toHaveLength(1);
   await press('Automation');
-  await press('Brief');
-  await press('Summary');
-  await press('Agent');
+  await press('Write brief');
+  await press('Write summary');
+  await press('Start task');
   expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
-  expect(control('Automation: Brief, Agent, Summary')).toBeTruthy();
+  expect(control('Automation: Brief, Task, Summary')).toBeTruthy();
   await press('Add');
   expect(server.sent('PUT /api/schedule/plan')).toEqual([
     { calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10, prepare: true, write_up: true, task: 'Collect the open questions.' },
@@ -524,7 +540,7 @@ test('nothing is planned for a new event that is over', async () => {
   await press('New event');
   await fill(field('Title'), 'Dentist');
   await press('Automation');
-  await press('Brief');
+  await press('Write brief');
   await fill(field('Day'), '2020-03-04');
   expect(() => control(/^Automation/)).toThrow();
   await press('Add');
@@ -538,10 +554,10 @@ test('what happens at an event is changed together with it', async () => {
   await press(/Review/);
   await press('Edit event');
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-  await press('Automation: Note, Agent', dialog);
+  await press('Automation: Note, Task', dialog);
   const panel = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Automation"]')!;
-  await press('Agent', panel);
-  await press('Brief', panel);
+  await press('Start task', panel);
+  await press('Write brief', panel);
   await press('Save', dialog);
   expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: 'own', uid: 'e1', workspace: 'one', all_day: false, remind: 5, notes: true, prepare: true }]);
 });
