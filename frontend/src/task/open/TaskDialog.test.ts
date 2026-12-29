@@ -72,6 +72,14 @@ describe('the open task', () => {
     }
   });
 
+  it('has the facts that a person needs at a glance beside the tabs, and the others one press away', async () => {
+    await open({ model: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
+    const names = (within: string) => [...document.querySelectorAll(`${within} dt`)].map((dt) => dt.textContent);
+    const [all, more] = [names('.side'), names('.side__facts')];
+    expect(all.filter((name) => !more.includes(name))).toEqual(['Model', 'Cost', 'Tags']);
+    expect(more).toEqual(['Turns', 'Tokens', 'Branch', 'Created', 'Created from', 'Updated', 'ID']);
+  });
+
   it('shows the files that came with its prompt', async () => {
     await open({ files: [aKept('f1', 'server.log')] }, {}, 'overview');
     expect(document.querySelector('[aria-label="Attachments"] a')!.getAttribute('href')).toBe('/api/o/local/w/one/tasks/t1/files/server.log');
