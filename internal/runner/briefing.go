@@ -91,7 +91,7 @@ func (x *taskRun) sayAlways(w *worker) (all, again string) {
 	if shows == "" {
 		return all, ""
 	}
-	return all, fmt.Sprintf("When you change files, test your work again and bring %s up to date.", x.evidenceFile())
+	return all, fmt.Sprintf("When you change files, test your work again, and then bring %s up to date, after your last change. Do not mention it in your answer.", x.evidenceFile())
 }
 
 const howToJudge = "Judge whether the work is good enough to stay as it is. When it is not, say what has to change. " +
