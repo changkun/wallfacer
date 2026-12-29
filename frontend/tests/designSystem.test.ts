@@ -312,6 +312,11 @@ describe('what a component may set by itself', () => {
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
 
+  it('a step and the file in it are as high as a finger on a phone', () => {
+    const css = read('src/steps/StepRow.vue');
+    for (const pressed of ['summary\\.step__line', '\\.step__file']) expect(css, pressed).toMatch(new RegExp(`\\n${pressed} \\{[^}]*min-height: [^;]*var\\(--touch\\)`));
+  });
+
   // The rules that name a token, as "file selector".
   const where = (token: string) => [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).flatMap((file) => {
     const whole = read(file);
