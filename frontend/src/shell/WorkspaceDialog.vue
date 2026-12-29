@@ -6,11 +6,13 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import { workspaceLabel } from '../lib/workspaceName';
+import type { Workspace } from '../api/types';
 import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceHooks from '../hooks/WorkspaceHooks.vue';
+import { plural } from '../lib/format';
 import WorkspaceSpecs from '../plan/WorkspaceSpecs.vue';
 import WorkspaceAccepting from './WorkspaceAccepting.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
@@ -53,15 +55,21 @@ async function addFolder(path: string) {
   if (after.folders.length === folders.length) throw new Error('This folder is already in the workspace.');
 }
 
+/** How many specs are in the app of folders that no other workspace has: they go with this one. */
+const lostSpecs = (w: Workspace) => w.folders
+  .filter((f) => !workspaces.workspaces.some((other) => other.id !== w.id && other.folders.includes(f)))
+  .reduce((sum, f) => sum + w.specs_at[f].kept, 0);
+
 const deletion = useAction((id: string) => workspaces.remove(id), {
   failed: 'The workspace was not deleted.', done: 'The workspace was deleted.',
 });
 async function remove() {
   const w = workspace.value;
   if (!w) return;
+  const specs = lostSpecs(w);
   const sure = await dialog.confirm({
     title: `Delete workspace ${workspaces.nameOf(w.id)}?`,
-    message: 'This permanently deletes its tasks, chats, notes and working copies. Changes that are not merged yet are lost. The folders themselves are not deleted.',
+    message: `This permanently deletes its tasks, chats, notes${specs ? `, working copies and ${plural(specs, 'spec')} in the app` : ' and working copies'}. Changes that are not merged yet are lost. The folders themselves are not deleted.`,
     confirmLabel: 'Delete workspace',
     danger: true,
   });
@@ -101,7 +109,7 @@ async function remove() {
 
       <h3 class="workspace-heading">Folders</h3>
       <WorkspaceFolders
-        :folders="workspace.folders" :busy="saving.busy('folders')" :add="addFolder"
+        :folders="workspace.folders" :busy="saving.busy('folders')" :add="addFolder" :specs="(folder) => workspace!.specs_at[folder]?.kept ?? 0"
         @remove="save({ folders: workspace.folders.filter((f) => f !== $event) })"
       />
 
