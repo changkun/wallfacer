@@ -44,6 +44,8 @@ const notice = async (page) => {
 const search = keys('ControlOrMeta+k');
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
 
+/** That of the form: the board behind it has a filter of the same name. */
+const chooseAssignee = (page) => page.getByRole('dialog').getByRole('combobox', { name: 'Assignee' }).click();
 const describe = (text) => (page) => page.getByRole('textbox', { name: 'Prompt' }).fill(text);
 /** A task with everything that a task can have. */
 const writeTask = async (page) => {
@@ -576,6 +578,8 @@ export const SCENES = {
   'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
   'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
+  'new-task-team': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee) },
+  'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a cent. Round each line first.')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option').first().waitFor()) },
