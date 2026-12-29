@@ -354,15 +354,15 @@ describe('the settings of a workspace', () => {
 
   it('saves how long tasks talk without a person', async () => {
     const { server } = await dialog({ 'PUT /api/workspaces/two': two });
-    await fill([...document.querySelectorAll('.app-dialog .rows label')].find((l) => l.textContent?.includes('Turns without you'))!.querySelector('input')!, '8');
+    await fill([...document.querySelectorAll('.app-dialog .rows label')].find((l) => l.textContent?.includes('Automatic turns'))!.querySelector('input')!, '8');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_turns_alone: 8 }]);
   });
 
   it('keeps from the agents that there are notes', async () => {
     const { server } = await dialog({ 'PUT /api/workspaces/two': () => ({ ...two, notes_hidden: true }) });
-    await press('Agents know the notes');
+    await press('Share notes with agents');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([{ notes_hidden: true }]);
-    expect(control('Agents know the notes').getAttribute('aria-checked')).toBe('false');
+    expect(control('Share notes with agents').getAttribute('aria-checked')).toBe('false');
   });
 
   it('keeps what was typed and says so when it is no number', async () => {
@@ -370,7 +370,7 @@ describe('the settings of a workspace', () => {
     await fill(tasks, 'two');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([]);
     expect(tasks.value).toBe('two');
-    expect(alerts()).toEqual(['Not saved: enter a whole number, or nothing.']);
+    expect(alerts()).toEqual(['Enter a whole number, or leave it empty.']);
   });
 
   it('says when a change was not saved', async () => {
@@ -392,7 +392,7 @@ describe('the settings of a workspace', () => {
     expect(alerts()).toEqual(['The folder was not added. There is no folder at this path.']);
     expect(path.value).toBe('~/none');
     await add('~/site');
-    expect(alerts()).toEqual(['The folder was not added. It is already in this workspace.']);
+    expect(alerts()).toEqual(['The folder was not added. This folder is already in the workspace.']);
     await add('~/lib');
     expect(alerts()).toEqual([]);
     expect(path.value).toBe('');
@@ -422,15 +422,15 @@ describe('the settings of a workspace', () => {
 
   it('names the files that a person looks at, and has commits say who accepted the work', async () => {
     const { server } = await dialog({ 'PUT /api/workspaces/two': (patch: Partial<Workspace>) => (patch.look_at?.includes('../else') ? new Refusal(422, 'One of the paths names nothing.') : { ...two, ...patch, look_at: ['db/'] }) });
-    const paths = field('A person always looks at changes in') as HTMLTextAreaElement;
+    const paths = field('Files a person must review') as HTMLTextAreaElement;
     await fill(paths, ' db/ \n\n');
     expect(paths.value).toBe('db/');
     await fill(paths, 'db/\n../else');
     expect(alerts().join()).toContain('One of the paths names nothing.');
     expect(paths.value).toBe('db/\n../else');
-    await press('Commits say who accepted the work');
+    await press('Record approval in commits');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([{ look_at: [' db/ ', '', ''] }, { look_at: ['db/', '../else'] }, { recorded: true }]);
-    expect(control('Commits say who accepted the work').getAttribute('aria-checked')).toBe('true');
+    expect(control('Record approval in commits').getAttribute('aria-checked')).toBe('true');
   });
 
   it('names the teams in Linear whose issues are offered', async () => {
@@ -449,11 +449,11 @@ describe('the settings of a workspace', () => {
     await press('Engineering');
     expect(isOn('Engineering')).toBe(true);
     // A team that the person is in no more can only be taken away.
-    await press('Not one of your teams');
+    await press('You are not in this team');
     expect(server.sent('PUT /api/workspaces/two').slice(1)).toEqual([{ linear_teams: ['OLD', 'ENG'] }, { linear_teams: ['ENG'] }]);
     expect(document.body.textContent).not.toContain('OLD');
     await press('Engineering');
-    expect(document.body.textContent).toContain('any of them');
+    expect(document.body.textContent).toContain('issues from all teams');
   });
 
   it('has no word about Linear where it is not connected, and says when the teams could not be read', async () => {

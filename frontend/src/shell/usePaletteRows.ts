@@ -72,7 +72,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
       command('new-task', 'New task', 'add', () => { ui.newTask = true; return router.push(BOARD); }, 'newTask'),
       command('new-chat', 'New chat', 'chat', () => chats.open(NEW)),
     ] : []),
-    { ...command('open-folder', 'Open a folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
+    { ...command('open-folder', 'Open folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
   ]);
   /** The work of a project, on this page if it can show it. */
   function showProject(id: string) {
@@ -81,15 +81,15 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   }
   const commands = computed<PaletteRow[]>(() => [
     ...beginnings.value,
-    ...(projects.several ? projects.all.filter((p) => p.id !== projects.view).map((p) => command(`project-${p.id}`, `Show the project ${p.name}`, 'board', () => showProject(p.id))) : []),
+    ...(projects.several ? projects.all.filter((p) => p.id !== projects.view).map((p) => command(`project-${p.id}`, `Show project ${p.name}`, 'board', () => showProject(p.id))) : []),
     ...(projects.shown ? [command('all-projects', 'Show all projects', 'board', () => showProject(ALL))] : []),
     ...(workspaces.activeId ? [command('new-project', 'New project…', 'add', () => { projects.editing = {}; })] : []),
     ...PAGES.map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
-    ...(workspaces.activeId ? [command('terminal', dock.terminalOpen ? 'Close the terminal' : 'Open the terminal', 'terminal', () => dock.toggleTerminal(), 'terminal')] : []),
-    ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close the chat window' : 'Open the chat window', 'chat', () => chatWindow.toggle(), 'chat')]),
+    ...(workspaces.activeId ? [command('terminal', dock.terminalOpen ? 'Close terminal' : 'Open terminal', 'terminal', () => dock.toggleTerminal(), 'terminal')] : []),
+    ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close chat window' : 'Open chat window', 'chat', () => chatWindow.toggle(), 'chat')]),
     ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
-      .map((w) => command(`workspace-${w.id}`, `Open the workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
-    ...(workspaces.activeId ? [command('workspace-settings', 'Settings of this workspace', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; })] : []),
+      .map((w) => command(`workspace-${w.id}`, `Open workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
+    ...(workspaces.activeId ? [command('workspace-settings', 'Workspace settings', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; })] : []),
     command('system-prompts', 'System prompts', 'edit', () => { ui.showSystemPrompts = true; }),
     command('shortcuts', 'Keyboard shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'),
   ]);
@@ -134,16 +134,16 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   });
   const answers = computed(() => [
     { ...server.tasks, what: 'archived tasks', of: [taskSource, routineSource] },
-    { ...server.notes, what: 'the notes', of: [noteSource] },
-    { ...server.events, what: 'the events', of: [eventSource] },
-    { ...server.docs, what: 'the text of the docs', of: [docSource] },
+    { ...server.notes, what: 'notes', of: [noteSource] },
+    { ...server.events, what: 'events', of: [eventSource] },
+    { ...server.docs, what: 'docs', of: [docSource] },
   ].filter((a) => a.of.some((s) => asked.value.includes(s))));
 
   const problems = computed(() => {
     const unsearched = query.value ? answers.value.filter((a) => a.state.value === 'failed').map((a) => a.what) : [];
     return [
       ...asked.value.filter((s) => s.error()).map((s) => `The ${s.label.toLowerCase()} could not be loaded. ${s.error()}`),
-      ...(unsearched.length ? [`The server did not answer: ${new Intl.ListFormat('en').format(unsearched)} were not searched.`] : []),
+      ...(unsearched.length ? [`Could not search ${new Intl.ListFormat('en').format(unsearched)}. The server did not respond.`] : []),
     ];
   });
 
@@ -152,7 +152,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   /** What stands in the place of the rows when there are none. */
   const nothing = computed(() => {
     if (groups.value.length || looking.value || problems.value.length) return '';
-    return query.value ? `Nothing was found for “${query.value}”.` : asked.value[0].none;
+    return query.value ? `No results for “${query.value}”.` : asked.value[0].none;
   });
 
   return { query, groups, problems, looking, nothing };

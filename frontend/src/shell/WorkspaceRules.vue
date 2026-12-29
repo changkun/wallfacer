@@ -15,7 +15,7 @@ const props = defineProps<{ of: BoardRules }>();
 const holders = useResource(async (signal) => (await call('GET /rules/holders', { signal })).holders, { reloadOn: [() => props.of] });
 
 const HOLDER: Record<RuleHolder, string> = {
-  host: 'GitHub holds it, too.', wallfacer: 'Only Wallfacer holds it. On GitHub people can do otherwise.', unknown: 'Whether GitHub holds it, too, is not known.',
+  host: 'Also enforced on GitHub.', wallfacer: 'Not enforced on GitHub.', unknown: 'GitHub settings unknown.',
 };
 const notes = computed(() => {
   const all: Partial<Record<RuleName, string>> = {};
@@ -29,6 +29,6 @@ const notes = computed(() => {
 <template>
   <div class="card">
     <RuleList :rules="of.rules" :notes="notes" />
-    <LoadState v-if="holders.error.value" :of="holders" failed="Whether GitHub holds them, too, could not be loaded." />
+    <LoadState v-if="holders.error.value" :of="holders" failed="The GitHub settings could not be loaded." />
   </div>
 </template>

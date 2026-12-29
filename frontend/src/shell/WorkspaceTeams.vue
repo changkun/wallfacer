@@ -13,14 +13,14 @@ const emit = defineEmits<{ save: [patch: { linear_teams: string[] }] }>();
 const teams = useResource((signal) => call('GET /api/linear/teams', { signal }));
 const chosen = computed(() => props.workspace.linear_teams);
 /** Those that were chosen and that the person is in no more, so that they can be taken away. */
-const others = computed(() => chosen.value.filter((key) => !teams.data.value?.teams.some((t) => t.key === key)).map((key) => ({ key, name: 'Not one of your teams' })));
+const others = computed(() => chosen.value.filter((key) => !teams.data.value?.teams.some((t) => t.key === key)).map((key) => ({ key, name: 'You are not in this team' })));
 
 const choose = (key: string, on: boolean) => emit('save', { linear_teams: on ? [...chosen.value, key] : chosen.value.filter((k) => k !== key) });
 </script>
 
 <template>
   <LoadState :of="teams" failed="The teams could not be loaded." :is-empty="(value) => !value.teams.length && !others.length">
-    <template #empty><p class="workspace-teams__none">You are in no team.</p></template>
+    <template #empty><p class="workspace-teams__none">You are not in a Linear team.</p></template>
     <template #default="{ value }">
       <div class="card">
         <div class="rows">
@@ -33,7 +33,7 @@ const choose = (key: string, on: boolean) => emit('save', { linear_teams: on ? [
           </div>
         </div>
       </div>
-      <p class="workspace-teams__none">{{ chosen.length ? 'A task can begin with an issue of these teams.' : 'While none is on, a task can begin with an issue of any of them.' }}</p>
+      <p v-if="!chosen.length" class="workspace-teams__none">None selected: new tasks offer issues from all teams.</p>
     </template>
   </LoadState>
 </template>

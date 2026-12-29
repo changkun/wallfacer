@@ -16,7 +16,7 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 |---|---|
 | **It lands on the main branch** | By a pull request, by a pull request that somebody merges, or by a push |
 | **Before it lands, it is looked at by** | An agent, which is the [review](automation.md#how-a-review-works), or another person, who approves the pull request on GitHub |
-| **A person always looks at changes in** | Files and folders, such as `migrations/` or `*.sql` |
+| **Files a person must review** | Files and folders, such as `migrations/` or `*.sql` |
 | **Only owners make releases** | On or off. It is about releases with a tag |
 | **Each commit says who accepted it** | On or off. See [Who accepted a change](shipping.md#who-accepted-a-change) |
 | **Without a person, Wallfacer may** | Nothing, start tasks, or do all but accept work |

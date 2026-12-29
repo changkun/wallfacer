@@ -48,7 +48,7 @@ A waiting task is accepted, so that it [lands](board.md#landing), when it passed
 
 #### Files that a person always looks at
 
-Some changes should never land without you, such as those to a database. Enter their files under **A person always looks at changes in**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
+Some changes should never land without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
 
 A task that changes one of them is tested and reviewed as usual, but not accepted by itself. Its card says how many files wait for you. When you press **Done**, you see these changes first and say that you have looked at them. If the work has to be changed before it lands, for example after a conflict, you are asked again.
 

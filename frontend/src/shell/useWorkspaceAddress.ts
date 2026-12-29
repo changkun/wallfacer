@@ -44,14 +44,14 @@ export function useWorkspaceAddress(): ComputedRef<boolean> {
   async function opened(id: string): Promise<boolean> {
     const linked = id === asked;
     if (!workspaces.workspaces.some((w) => w.id === id)) {
-      toasts.push('The workspace of this link does not exist here.', { kind: 'error' });
+      toasts.push('The workspace in this link was not found.', { kind: 'error' });
       return false;
     }
     try {
       await workspaces.activate(id);
       return true;
     } catch (e) {
-      toasts.push(`${linked ? 'The workspace of this link' : `The workspace ${workspaces.nameOf(id)}`} was not opened. ${reason(e)}`, { kind: 'error' });
+      toasts.push(`${linked ? 'The workspace in this link' : `Workspace ${workspaces.nameOf(id)}`} was not opened. ${reason(e)}`, { kind: 'error' });
       return false;
     }
   }

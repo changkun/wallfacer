@@ -15,7 +15,7 @@ Each folder of the workspace has to be a git repository with a remote at a host,
 
 ## Opening one
 
-When one of your workspaces has the repositories of a board, the empty board offers it: **Open it**. All boards that you see are also in the menu of the workspaces, under **Boards of your team**. If a repository is not on your computer yet, you are asked for its folder.
+When one of your workspaces has the repositories of a board, the empty board offers it: **Open it**. All boards that you see are also in the menu of the workspaces, under **Team boards**. If a repository is not on your computer yet, you are asked for its folder.
 
 The board gets a workspace of its own. A board that you had before with the same folders stays, and is yours alone.
 
@@ -140,7 +140,7 @@ A computer can join several [organizations](plan.md#connecting-to-a-server), als
 **Each workspace belongs to one organization, or only to you.** **Belongs to**, under **Team** in its settings, says to which. It decides who can share its board and who sees the comments on its specs.
 
 - What you have is of the first organization that you join. If you join a second one, that stays so.
-- With two or more, Wallfacer asks **Who is this workspace for?** when you open a new folder.
+- With two or more, Wallfacer asks **Choose an owner** when you open a new folder.
 - The menu of workspaces then has a group for each organization, and **Only you** for the rest.
 - While a workspace shows a board of the team, it cannot be given to another organization. Press **Show only mine…** first.
 

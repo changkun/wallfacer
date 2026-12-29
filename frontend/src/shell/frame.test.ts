@@ -85,7 +85,7 @@ describe('the live tasks', () => {
     await use(useLiveTasks);
     await settle();
     expect(useWorkspacesStore().activeId).toBe('two');
-    expect(toasts()).toEqual(['The workspace app was deleted.']);
+    expect(toasts()).toEqual(['Workspace app was deleted.']);
   });
 
   it('leave the tab without a workspace when there is no other', async () => {
@@ -219,13 +219,13 @@ describe('the address', () => {
 
   it('says when a link names a workspace that is not here, and opens the last one', async () => {
     await start('/board?ws=gone', opens);
-    expect(toasts()).toEqual(['The workspace of this link does not exist here.']);
+    expect(toasts()).toEqual(['The workspace in this link was not found.']);
     expect(useWorkspacesStore().activeId).toBe('one');
   });
 
   it('says when the workspace cannot be opened, and leaves the choice to the person', async () => {
     const { got } = await start('/board?ws=two', { ...opens, 'POST /api/workspaces/two/open': new Refusal(500, 'The disk is gone.') });
-    expect(toasts()).toEqual(['The workspace of this link was not opened. The disk is gone.']);
+    expect(toasts()).toEqual(['The workspace in this link was not opened. The disk is gone.']);
     expect([useWorkspacesStore().activeId, got.value]).toEqual(['one', true]);
   });
 

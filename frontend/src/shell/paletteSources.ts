@@ -146,7 +146,7 @@ export function useEventSource(answer: Answer<CalendarEvent>, query: () => strin
       snippet: beside(eventTitle(event), [event.place ?? '', ...people], text), run: () => router.push(eventLink(event)),
     };
   };
-  return { id: 'events', label: 'Events', none: 'No events from a year ago to a year ahead.', ...foundThere(answer, query, row) };
+  return { id: 'events', label: 'Events', none: 'No events.', ...foundThere(answer, query, row) };
 }
 
 export function useDocSource(foundByServer: Ref<DocSearchHit[]>): PaletteSource {

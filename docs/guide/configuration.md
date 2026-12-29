@@ -165,7 +165,7 @@ Wallfacer sees the issues that you see, and what it closes carries your name. Th
 
 **Disconnect** deletes the key from this computer. It stays valid in Linear until you remove it there.
 
-The issues of all your teams are offered at first. **Teams in Linear** in the [settings of a workspace](workspaces.md#changing-one) chooses some of them.
+The issues of all your teams are offered at first. **Linear teams** in the [settings of a workspace](workspaces.md#changing-one) chooses some of them.
 
 ### Calendars
 

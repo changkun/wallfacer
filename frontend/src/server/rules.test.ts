@@ -39,7 +39,7 @@ it('are written by an owner, and hold with a press', async () => {
   await choose('It lands on the main branch', 'By a pull request that somebody merges');
   await choose('Before it lands, it is looked at by', 'An agent');
   await choose('Without a person, Wallfacer may', 'Start tasks');
-  await fill(field('A person always looks at changes in'), 'migrations/');
+  await fill(field('Files a person must review'), 'migrations/');
   await press('Claude');
   await press('Other providers');
   await press('Only owners make releases');

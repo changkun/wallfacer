@@ -24,7 +24,7 @@ describe('the search before anything is typed', () => {
       'Needs attention': ['Sum the hours', 'Fix the rail'],
       Active: ['Columns', 'Sign out'],
       Recent: ['Ship the sheet', 'Names of the parts'],
-      Actions: ['New task', 'New chat', 'Open a folder…'],
+      Actions: ['New task', 'New chat', 'Open folder…'],
     });
   });
 
@@ -39,7 +39,7 @@ describe('the search before anything is typed', () => {
 
   it('shows no group without rows, and nothing that needs a workspace while none is open', async () => {
     await openSearch({ tasks: [], chats: [], workspace: '' });
-    expect(groups()).toEqual({ Actions: ['Open a folder…'] });
+    expect(groups()).toEqual({ Actions: ['Open folder…'] });
     await fill(field(), 'settings');
     expect(groups().Actions).toEqual(['Settings']);
   });
@@ -97,7 +97,7 @@ describe('a type without a text', () => {
     const said: unknown[] = [];
     for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines', 'Agents', 'Notes', 'Events']) { await choose(name); await later(); said.push(nothing()); }
     expect(said).toEqual([
-      'There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No files yet.', 'No routines yet.', 'No agents yet.', 'No notes yet.', 'No events from a year ago to a year ahead.',
+      'No tasks yet.', 'No chats yet.', 'No specs yet.', 'No files yet.', 'No routines yet.', 'No agents yet.', 'No notes yet.', 'No events.',
     ]);
   });
 
@@ -138,7 +138,7 @@ describe('the search for a text', () => {
     await look('alpha');
     expect(Object.entries(groups())).toEqual([
       ['Tasks', ['Alpha task']], ['Chats', ['Alpha chat']], ['Specs', ['Alpha']], ['Files', ['alpha.css']],
-      ['Routines', ['Alpha routine']], ['Docs', ['Board']], ['Actions', ['Open the workspace Alpha space']],
+      ['Routines', ['Alpha routine']], ['Docs', ['Board']], ['Actions', ['Open workspace Alpha space']],
     ]);
     await choose('Chats');
     expect(groups()).toEqual({ Chats: ['Alpha chat'] });
@@ -170,7 +170,7 @@ describe('the search for a text', () => {
   it('goes on to choosing a folder, also for the words "new workspace"', async () => {
     await openSearch();
     await fill(field(), 'new workspace');
-    expect(selected()).toBe('Open a folder…');
+    expect(selected()).toBe('Open folder…');
     await key(field(), 'Enter');
     expect(useUiStore().showWorkspaces).toBe(true);
     expect(useUiStore().folderWanted).toBe(true);
@@ -254,7 +254,7 @@ describe('the search for a text', () => {
     const broken = new Refusal(500, 'broken');
     await openSearch({ answers: { 'GET /tasks/search': broken, 'GET /notes': broken, 'GET /api/schedule/search': broken, 'GET /api/docs-search': broken } });
     await look('rail');
-    expect(alerts()).toEqual(['The server did not answer: archived tasks, the notes, the events, and the text of the docs were not searched.']);
+    expect(alerts()).toEqual(['Could not search archived tasks, notes, events, and docs. The server did not respond.']);
   });
 
   it('shows the tags of a task found by them as the board does', async () => {
@@ -268,7 +268,7 @@ describe('the search for a text', () => {
   it('says what was not searched when the server does not answer', async () => {
     await openSearch({ answers: { 'GET /tasks/search': new Refusal(500, 'broken') } });
     await look('rail');
-    expect(alerts()).toEqual(['The server did not answer: archived tasks were not searched.']);
+    expect(alerts()).toEqual(['Could not search archived tasks. The server did not respond.']);
     expect(groups().Tasks).toEqual(['Fix the rail']);
     await choose('Chats');
     expect(alerts()).toEqual([]);
@@ -279,7 +279,7 @@ describe('the search for a text', () => {
     await fill(field(), 'zebra');
     expect(said()?.getAttribute('aria-label')).toBe('Loading');
     await look('zebras');
-    expect(nothing()).toBe('Nothing was found for “zebras”.');
+    expect(nothing()).toBe('No results for “zebras”.');
   });
 
   it('tells an archived spec from the others', async () => {

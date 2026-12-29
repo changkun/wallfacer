@@ -32,7 +32,7 @@ const { typed, field, choose, enter, busy, error } = useFolderChoice(async (path
       <AppIcon name="folder" :size="14" /> {{ label }}
     </button>
     <label class="folder-chooser-path">
-      <span role="status">{{ workspaces.folderWindow ? 'Or enter its path' : 'The folder window of the system cannot be opened here. Enter the path of the folder.' }}</span>
+      <span role="status">{{ workspaces.folderWindow ? 'Or enter a path' : 'Enter the path of a folder' }}</span>
       <span class="folder-chooser-line">
         <input
           ref="field" v-model="typed" class="field" type="text" :placeholder="example" :aria-invalid="error !== ''"

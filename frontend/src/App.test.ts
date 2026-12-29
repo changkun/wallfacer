@@ -37,7 +37,7 @@ it('shows a page inside the frame', async () => {
 it('asks for a folder where a page needs a workspace and none is open', async () => {
   const { router } = await open('/dashboard');
   expect(router.currentRoute.value.path).toBe('/board');
-  expect(text()).toContain('Which folder should the agents work in?');
+  expect(text()).toContain('Open a folder to get started');
 });
 
 it('asks nothing about a workspace while there is none', async () => {

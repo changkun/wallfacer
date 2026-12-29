@@ -19,9 +19,9 @@ import WorkspaceShipping from '../shipping/WorkspaceShipping.vue';
 import TeamSettings from '../team/TeamSettings.vue';
 
 const LIMITS = [
-  { id: 'max_parallel', label: 'Tasks at the same time', help: 'Empty: as in the settings. 0: no limit.' },
-  { id: 'max_test_parallel', label: 'Tests at the same time', help: 'Empty: as in the settings. 0: no limit.' },
-  { id: 'max_turns_alone', label: 'Turns without you', help: 'How often in a row a task goes on because another one has written to it. Empty: 5. 0: no limit.' },
+  { id: 'max_parallel', label: 'Parallel tasks', help: 'Leave empty for the default. 0 means no limit.' },
+  { id: 'max_test_parallel', label: 'Parallel tests', help: 'Leave empty for the default. 0 means no limit.' },
+  { id: 'max_turns_alone', label: 'Automatic turns', help: 'How many times in a row tasks can message each other without you. Default: 5. 0 means no limit.' },
 ] as const;
 type Limit = typeof LIMITS[number]['id'];
 
@@ -65,7 +65,7 @@ function saveLimit(id: Limit) {
 async function addFolder(path: string) {
   const { id, folders } = workspace.value!;
   const after = await workspaces.update(id, { folders: [...folders, path] });
-  if (after.folders.length === folders.length) throw new Error('It is already in this workspace.');
+  if (after.folders.length === folders.length) throw new Error('This folder is already in the workspace.');
 }
 
 const deletion = useAction((id: string) => workspaces.remove(id), {
@@ -75,9 +75,9 @@ async function remove() {
   const w = workspace.value;
   if (!w) return;
   const sure = await dialog.confirm({
-    title: `Delete ${workspaces.nameOf(w.id)}?`,
-    message: 'This permanently deletes the tasks of this workspace with their history, transcripts, chats and working copies, and its notes. Changes that are not in a main branch yet are lost. The files in its folders stay as they are.',
-    confirmLabel: 'Delete the workspace',
+    title: `Delete workspace ${workspaces.nameOf(w.id)}?`,
+    message: 'This permanently deletes its tasks, chats, notes and working copies. Changes that are not merged yet are lost. The folders themselves are not deleted.',
+    confirmLabel: 'Delete workspace',
     danger: true,
   });
   if (sure && await deletion.run(w.id)) close();
@@ -100,7 +100,7 @@ async function remove() {
             <span class="row-main">
               <span class="row-title">{{ l.label }}</span>
               <span class="row-help" :class="{ 'workspace-error': wrong[l.id] }" :role="wrong[l.id] ? 'alert' : undefined">
-                {{ wrong[l.id] ? 'Not saved: enter a whole number, or nothing.' : l.help }}
+                {{ wrong[l.id] ? 'Enter a whole number, or leave it empty.' : l.help }}
               </span>
             </span>
             <span class="row-end workspace-limit-field">
@@ -109,11 +109,11 @@ async function remove() {
           </label>
           <div class="row">
             <span class="row-main">
-              <span class="row-title">Agents know the notes</span>
-              <span class="row-help">Each chat and each new task is told where the notes of this workspace are.</span>
+              <span class="row-title">Share notes with agents</span>
+              <span class="row-help">Agents can read the notes of this workspace.</span>
             </span>
             <span class="row-end">
-              <AppSwitch :on="!workspace.notes_hidden" label="Agents know the notes" hide-label :busy="saving.busy('notes_hidden')" @change="save({ notes_hidden: !$event })" />
+              <AppSwitch :on="!workspace.notes_hidden" label="Share notes with agents" hide-label :busy="saving.busy('notes_hidden')" @change="save({ notes_hidden: !$event })" />
             </span>
           </div>
         </div>
@@ -140,13 +140,13 @@ async function remove() {
         <h3 class="workspace-heading">Accepting work</h3>
         <WorkspaceAccepting :workspace="workspace" :busy="saving.busy" @save="save" />
         <template v-if="here.state?.linear">
-          <h3 class="workspace-heading">Teams in Linear</h3>
+          <h3 class="workspace-heading">Linear teams</h3>
           <WorkspaceTeams :workspace="workspace" :busy="saving.busy('linear_teams')" @save="save" />
         </template>
       </template>
     </template>
     <template #foot>
-      <button type="button" class="btn ghost danger workspace-delete" :disabled="deletion.busy()" @click="remove">Delete the workspace…</button>
+      <button type="button" class="btn ghost danger workspace-delete" :disabled="deletion.busy()" @click="remove">Delete workspace…</button>
       <button type="button" class="btn" @click="close">Done</button>
     </template>
   </AppDialog>

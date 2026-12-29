@@ -29,11 +29,11 @@ function open(id: string, folders: string[]) {
 
 <template>
   <main class="first-run">
-    <h1>Which folder should the agents work in?</h1>
+    <h1>Open a folder to get started</h1>
     <button v-if="here" type="button" class="btn lg first-run-here" :disabled="openingHere.busy()" :title="here" @click="openingHere.run()">
       <AppIcon name="folder" :size="16" /><span>Open{{ ' ' }}</span><span class="path-line">{{ shortPath(here) }}</span>
     </button>
-    <FolderChooser :primary="!here" :label="here ? 'Open another folder…' : 'Open a folder…'" verb="Open" failed="The folder was not opened." :use="openFolder" />
+    <FolderChooser :primary="!here" :label="here ? 'Open another folder…' : 'Open folder…'" verb="Open" failed="The folder was not opened." :use="openFolder" />
 
     <WorkspacesProblem />
     <template v-if="workspaces.workspaces.length">
@@ -47,7 +47,7 @@ function open(id: string, folders: string[]) {
             <span class="row-main">
               <span class="row-title">{{ workspaces.partsOf(w.id).label }}</span>
               <span v-for="path in w.folders" :key="path" class="row-help path-line">{{ shortPath(path) }}</span>
-              <span v-if="!w.folders.length" class="row-help">Needs a folder</span>
+              <span v-if="!w.folders.length" class="row-help">No folder</span>
             </span>
           </button>
         </div>

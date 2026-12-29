@@ -14,18 +14,18 @@ const emit = defineEmits<{ remove: [path: string] }>();
 
 <template>
   <div class="workspace-folders">
-    <ul v-if="folders.length" aria-label="Folders of the workspace">
+    <ul v-if="folders.length" aria-label="Folders">
       <li v-for="path in folders" :key="path">
         <AppIcon name="folder" :size="14" />
         <span class="path-line" :title="path">{{ shortPath(path) }}</span>
         <button
           type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" :disabled="busy || folders.length === 1"
-          :title="folders.length === 1 ? 'A workspace needs at least one folder' : 'Remove from the workspace'"
+          :title="folders.length === 1 ? 'A workspace needs at least one folder' : 'Remove from workspace'"
           @click="emit('remove', path)"
         ><AppIcon name="close" :size="13" /></button>
       </li>
     </ul>
-    <FolderChooser label="Add a folder…" verb="Add" failed="The folder was not added." :use="add" />
+    <FolderChooser label="Add folder…" verb="Add" failed="The folder was not added." :use="add" />
   </div>
 </template>
 

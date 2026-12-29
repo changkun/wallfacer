@@ -80,7 +80,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
   const loading = () => !store.loaded && !store.error;
   const error = () => (store.loaded ? '' : store.error);
   const taskSource: PaletteSource = {
-    id: 'tasks', label: 'Tasks', none: 'There are no tasks on the board.',
+    id: 'tasks', label: 'Tasks', none: 'No tasks yet.',
     rows: (query, limit) => rows(tasks.value, query, limit, (t) => !isRoutine(t)), total: () => tasks.value.length, loading, error,
   };
   const routineSource: PaletteSource = {

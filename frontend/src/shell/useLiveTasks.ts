@@ -56,7 +56,7 @@ export function useLiveTasks() {
     const name = workspaces.activeName;
     await workspaces.list();
     if (workspaces.error || !workspaces.isActive(id) || workspaces.workspaces.some((w) => w.id === id)) return;
-    toasts.push(`The workspace ${name} was deleted.`);
+    toasts.push(`Workspace ${name} was deleted.`);
     await workspaces.openNext();
   }
 

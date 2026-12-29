@@ -14,7 +14,7 @@ If a workspace is deleted while another tab shows it, that tab says so and goes 
 
 ## Setting one up
 
-**Open a folder…** in the menu opens the folder window of your system. The folder you choose is opened at once. If there is a workspace with this folder alone, you get that one, and otherwise a new one with the name of the folder. You can also type the path into the field of the menu, such as `~/projects/my-app`, and press Enter.
+**Open folder…** in the menu opens the folder window of your system. The folder you choose is opened at once. If there is a workspace with this folder alone, you get that one, and otherwise a new one with the name of the folder. You can also type the path into the field of the menu, such as `~/projects/my-app`, and press Enter.
 
 The folder window opens on the computer where Wallfacer runs. It is not available on Windows, on Linux without `zenity`, or when the console is open on another computer. The menu then asks for the path.
 
@@ -29,18 +29,18 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | Setting | What it does |
 |---|---|
 | **Name** | What the workspace is called. |
-| **Tasks at the same time** | How many tasks may run here. Without a number, the one under Settings › Execution holds. |
-| **Tests at the same time** | The same for tests. |
-| **Turns without you** | How often in a row a task goes on because another task has written to it. Then it waits for you. Without a number it is 5; 0 is no limit. See [Messages between tasks](board.md#messages-between-tasks). |
-| **Agents know the notes** | Whether the agents of its tasks and chats are told where its [notes](notes.md) are. |
+| **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
+| **Parallel tests** | The same for tests. |
+| **Automatic turns** | How many times in a row tasks can message each other without you. Then the task waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
+| **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
 | **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **Start command** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | How a finished task is checked, merged and released. See [Shipping](shipping.md#setup). |
-| **Teams in Linear** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear). |
-| **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |
+| **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear). |
+| **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |
 
-A workspace that says **needs a folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.
+A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.
 
 ## Branches
 

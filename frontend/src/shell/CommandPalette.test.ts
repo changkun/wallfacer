@@ -50,7 +50,7 @@ describe('the rows', () => {
     expect(selected()).toBe('Ship the sheet');
     await key(field(), 'ArrowUp');
     await key(field(), 'ArrowUp');
-    expect(selected()).toBe('Open a folder…');
+    expect(selected()).toBe('Open folder…');
     await key(field(), 'ArrowDown');
     expect(selected()).toBe('Fix the rail');
   });
@@ -86,7 +86,7 @@ describe('the rows', () => {
   it('do their work after the panel has given the focus back', async () => {
     await openSearch();
     await fill(field(), 'termin');
-    expect(selected()).toBe('Open the terminal');
+    expect(selected()).toBe('Open terminal');
     const dock = useDockStore();
     let at = '';
     vi.spyOn(dock, 'toggleTerminal').mockImplementation(() => { at = focused().id; });
@@ -225,9 +225,9 @@ describe('what else can be done', () => {
     const { router } = await openSearch();
     expect(footer().at(-1)).toMatch(/^Actions/);
     await key(field(), 'ArrowUp');
-    expect(selected()).toBe('Open a folder…');
+    expect(selected()).toBe('Open folder…');
     expect(footer().at(-1)).toMatch(/^Change type/);
-    expect(() => control('More for “Open a folder…”')).toThrow();
+    expect(() => control('More for “Open folder…”')).toThrow();
     await key(field(), 'Enter', { altKey: true });
     expect(menu()).toEqual([]);
     expect(isOpen()).toBe(true);

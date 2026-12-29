@@ -140,7 +140,7 @@ A release made by a command waits until nothing lands in the repository, and lan
 
 ## Who accepted a change
 
-Who accepted a change, and had anybody tested it? Switch on **Commits say who accepted the work**, in the settings of the workspace, and Wallfacer writes it at the end of each commit message:
+Who accepted a change, and had anybody tested it? Switch on **Record approval in commits**, in the settings of the workspace, and Wallfacer writes it at the end of each commit message:
 
 ```
 Task: 5b1c9a52 Report of the month

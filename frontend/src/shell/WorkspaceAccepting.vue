@@ -18,16 +18,16 @@ watch(() => props.workspace.look_at.join('\n'), () => { paths.value = props.work
   <div class="card">
     <div class="rows">
       <LinesField
-        v-model="paths" label="A person always looks at changes in" placeholder="migrations/&#10;*.sql"
-        help="One path in each line, as in a .gitignore file. No automation accepts work that changes one of these files." @written="emit('save', { look_at: paths })"
+        v-model="paths" label="Files a person must review" placeholder="migrations/&#10;*.sql"
+        help="Changes to these files are never accepted automatically. One path per line, as in .gitignore." @written="emit('save', { look_at: paths })"
       />
       <div class="row">
         <span class="row-main">
-          <span class="row-title">Commits say who accepted the work</span>
-          <span class="row-help">With the task, and what had tested and reviewed it. Everybody who can read the repository sees it.</span>
+          <span class="row-title">Record approval in commits</span>
+          <span class="row-help">Adds the task, who accepted it, and its tests and reviews to the commit message.</span>
         </span>
         <span class="row-end">
-          <AppSwitch :on="workspace.recorded" label="Commits say who accepted the work" hide-label :busy="busy('recorded')" @change="emit('save', { recorded: $event })" />
+          <AppSwitch :on="workspace.recorded" label="Record approval in commits" hide-label :busy="busy('recorded')" @change="emit('save', { recorded: $event })" />
         </span>
       </div>
     </div>

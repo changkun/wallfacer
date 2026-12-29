@@ -159,18 +159,18 @@ function activity(of: string): string {
               <span class="workspace-label">{{ workspaces.partsOf(w.id).label }}</span>
               <span v-if="workspaces.partsOf(w.id).place" class="workspace-quiet path-line">{{ workspaces.partsOf(w.id).place }}</span>
             </span>
-            <span class="workspace-note">{{ w.folders.length ? activity(w.id) : 'needs a folder' }}</span>
-            <span v-if="w.team_board" class="workspace-shared" role="img" aria-label="Board of the team" title="Board of the team"><AppIcon name="team" :size="13" /></span>
+            <span class="workspace-note">{{ w.folders.length ? activity(w.id) : 'No folder' }}</span>
+            <span v-if="w.team_board" class="workspace-shared" role="img" aria-label="Team board" title="Team board"><AppIcon name="team" :size="13" /></span>
             <AppIcon v-if="workspaces.isActive(w.id)" class="workspace-check" name="check" :size="14" />
           </div>
           <button
-            type="button" class="icon-btn sm" title="Settings of this workspace"
+            type="button" class="icon-btn sm" title="Workspace settings"
             :aria-label="`Settings of ${workspaces.nameOf(w.id)}`" @click="edit(w.id)"
           ><AppIcon name="settings" :size="14" /></button>
         </div>
       </div>
-      <div v-if="boards.length" role="group" aria-label="Boards of your team">
-        <div class="eyebrow workspace-group">Boards of your team</div>
+      <div v-if="boards.length" role="group" aria-label="Team boards">
+        <div class="eyebrow workspace-group">Team boards</div>
         <div
           v-for="b in boards" :id="`${id}-${b.id}`" :key="b.id" class="workspace-pick" role="option" :aria-selected="row === b.id" :title="b.repositories.join('\n')"
           @click="run(b.id)" @mousemove="selected = b.id"
@@ -180,10 +180,10 @@ function activity(of: string): string {
             <span class="workspace-label">{{ b.name }}</span>
             <span class="workspace-quiet">{{ whereIs(b) }}</span>
           </span>
-          <span v-if="b.missing.length" class="workspace-note">{{ b.missing.length === 1 ? 'needs a folder' : 'needs folders' }}</span>
+          <span v-if="b.missing.length" class="workspace-note">{{ b.missing.length === 1 ? 'No folder' : 'No folders' }}</span>
         </div>
       </div>
-      <p v-if="!found.length && !boards.length && text && rows[0] !== PATH" class="workspace-none">No workspace has this in its name or path.</p>
+      <p v-if="!found.length && !boards.length && text && rows[0] !== PATH" class="workspace-none">No matching workspaces.</p>
     </div>
     <div class="workspace-line" />
     <div
@@ -196,8 +196,8 @@ function activity(of: string): string {
     >
       <AppIcon name="add" :size="14" />
       <span class="workspace-text">
-        <span>Open a folder…</span>
-        <span v-if="!workspaces.folderWindow" class="workspace-quiet" role="status">Enter the path of the folder in the field above.</span>
+        <span>Open folder…</span>
+        <span v-if="!workspaces.folderWindow" class="workspace-quiet" role="status">Enter the folder's path above.</span>
       </span>
     </div>
   </div>

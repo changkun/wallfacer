@@ -24,6 +24,6 @@ export function usePageLoading() {
 
   onBeforeUnmount(router.onError((_error, to: RouteLocationNormalized) => {
     const page = pageOf(to)?.label ?? 'The page';
-    toasts.push(`${page} was not opened: Wallfacer does not answer.`, { kind: 'error' });
+    toasts.push(`${page} could not be opened. Wallfacer is not responding.`, { kind: 'error' });
   }));
 }

@@ -39,11 +39,11 @@ function stateOf(f: Repository) {
   return fact?.dot === 'err' || fact?.dot === 'run' ? fact : undefined;
 }
 
-interface Operation { label: string; doing: string; icon: IconName; route: 'POST /git/sync' | 'POST /git/push' | 'POST /git/rebase-on-main'; done: string; failed: string }
+interface Operation { label: string; doing: string; icon: IconName; route: 'POST /git/sync' | 'POST /git/push' | 'POST /git/rebase-on-main'; done: string }
 const OPERATIONS = {
-  sync: { label: 'Pull', doing: 'Pulling…', icon: 'down', route: 'POST /git/sync', done: 'is up to date with its remote', failed: 'was not pulled' },
-  push: { label: 'Push', doing: 'Pushing…', icon: 'up', route: 'POST /git/push', done: 'was pushed', failed: 'was not pushed' },
-  rebase: { label: 'Rebase', doing: 'Rebasing…', icon: 'branch', route: 'POST /git/rebase-on-main', done: 'was rebased', failed: 'was not rebased' },
+  sync: { label: 'Pull', doing: 'Pulling…', icon: 'down', route: 'POST /git/sync', done: 'is up to date with its remote' },
+  push: { label: 'Push', doing: 'Pushing…', icon: 'up', route: 'POST /git/push', done: 'was pushed' },
+  rebase: { label: 'Rebase', doing: 'Rebasing…', icon: 'branch', route: 'POST /git/rebase-on-main', done: 'was rebased' },
 } satisfies Record<string, Operation>;
 
 interface Offer { id: keyof typeof OPERATIONS; commits: number; title: string }
@@ -72,7 +72,7 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
     await folders.reload();
   }
 }, {
-  failed: 'Git changed nothing.',
+  failed: 'The branch was not changed.',
   done: (_, f, id) => `${f.branch} ${OPERATIONS[id].done}.`,
   key: (f) => f.path,
 });
