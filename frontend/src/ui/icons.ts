@@ -89,7 +89,6 @@ export const ICONS = {
   shipping: '<path d="M21 8.2L12 3 3 8.2v7.6L12 21l9-5.2zM3.3 8L12 13l8.7-5M12 13v8M7.5 5.6l9 5.2"/>',
   sidebar: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
   slash: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M14.5 7.5l-5 9"/>',
-  sliders: '<path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
   speed: '<path d="M4.5 19a9.5 9.5 0 1 1 15 0M12 14l4-5"/><circle cx="12" cy="14" r="1.5"/>',
   spinner: '<circle cx="12" cy="12" r="9" stroke-width="2.4" opacity="0.22"/><path d="M12 3a9 9 0 0 1 9 9" stroke-width="2.4"/>',
   star: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2l-5-4.9 6.9-1z"/>',

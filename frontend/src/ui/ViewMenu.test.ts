@@ -6,7 +6,7 @@ import { GLYPH_COLOR, type Glyph } from '../lib/labels';
 import ViewMenu from './ViewMenu.vue';
 
 interface Own extends View { cards: string }
-const view = ref<Own>({ layout: 'columns', group: 'status', order: 'hand', cards: 'small', shown: [] });
+const view = ref<Own>({ layout: 'columns', group: 'status', order: 'hand', cards: 'small' });
 const GROUPS: Glyph[][] = [['todo', 'todo'], ['run'], ['wait', 'failed'], []];
 const PICTURES: Record<string, Picture> = {
   Columns: { as: 'columns', groups: GROUPS },
@@ -19,7 +19,7 @@ const choices = (...values: string[]) => values.map((value) => ({ value, label: 
 const ROWS = [{ key: 'order', label: 'Order', options: choices('hand', 'cost') }, { key: 'cards', label: 'Cards', options: choices('small', 'large'), few: true }];
 
 beforeEach(async () => {
-  view.value = { layout: 'columns', group: 'status', order: 'hand', cards: 'small', shown: [] };
+  view.value = { layout: 'columns', group: 'status', order: 'hand', cards: 'small' };
   pictures.value = PICTURES;
   await show({
     components: { ViewMenu },
