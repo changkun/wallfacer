@@ -69,4 +69,15 @@ const about = computed(() => [projects.nameBeside(props.note.project), sharedBy(
 .note-row__about {
   grid-column: 1 / -1;
 }
+/* One line on a phone. */
+@media (max-width: 860px) {
+  .note-row {
+    align-items: center;
+    min-height: 40px;
+    padding-block: 0;
+  }
+  .note-row__about {
+    display: none;
+  }
+}
 </style>
