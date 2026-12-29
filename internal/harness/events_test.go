@@ -50,6 +50,9 @@ func tell(t *testing.T, program ID, output string) (Output, []string) {
 		if e.Text != "" {
 			line += ": " + e.Text
 		}
+		if e.Helper != "" {
+			line = "helper " + line
+		}
 		told = append(told, strings.TrimSpace(line))
 	}
 	if used != l.SoFar {
@@ -82,6 +85,21 @@ func TestPrograms(t *testing.T) {
 			SessionID: "5b0c7a52-9d0e-4c1b-8f0a-7f6f3a1f2c11", StopReason: "end_turn", Model: "claude-opus-4-6[1m]",
 			Usage: Usage{InputTokens: 100, OutputTokens: 50, CacheReadTokens: 5, CacheCreationTokens: 10, CostUSD: 0.05},
 			SoFar: Usage{InputTokens: 100, OutputTokens: 50, CacheReadTokens: 5, CacheCreationTokens: 10}, // the cost comes at the end
+		}}, {"helpers.ndjson", []string{ // one that works in the background, and whose end wakes the agent
+			"system_init",
+			`tool_start Agent {"description":"Write parse.py"`,
+			"helper assistant: I'll help you with a date parser.",
+			"assistant: I wait for the parser.",
+			`helper tool_start Write {"file_path":"dates/parse.py"}`,
+			"helper tool_end",
+			"tool_end",
+			"assistant: The parser is written.",
+			"result: I wait for the parser.",
+			"result: The parser is written.",
+		}, Output{
+			SessionID: "7f0c1f6e-6f0f-4f0e-9d3a-0a4c1d2b3e4f", StopReason: "end_turn", Model: "claude-haiku-4-5",
+			Usage: Usage{InputTokens: 40, OutputTokens: 20, CostUSD: 0.04},
+			SoFar: Usage{InputTokens: 40, OutputTokens: 20},
 		}}},
 		Codex: {{"headless-run.ndjson", []string{
 			"system_init",
@@ -286,6 +304,39 @@ func TestEventsOfTools(t *testing.T) {
 		if !slices.Equal(told, tc.want) {
 			t.Errorf("%s: %s\ntold %q\nwant %q", tc.program, tc.line, told, tc.want)
 		}
+	}
+}
+
+// TestEventsOfHelpers checks what is told about work that goes on beside the agent: what the
+// helper has come to, and in the end what the whole run has used.
+func TestEventsOfHelpers(t *testing.T) {
+	t.Parallel()
+	recorded, err := os.ReadFile(filepath.Join("testdata", string(Claude), "helpers.ndjson"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var written bytes.Buffer
+	_, _ = Listen(Claude, &written).Write(recorded)
+	var ended, last Event
+	for e := range ReadEvents(written.Bytes()) {
+		if e.Kind == KindToolCallEnd && e.Helper == "" {
+			ended = e
+		}
+		last = e
+	}
+	if ended.Tool == nil || ended.Tool.ID != "toolu_1" || ended.Tool.Output != "The parser reads ISO dates." {
+		t.Errorf("the helper ended with %+v", ended.Tool)
+	}
+	if want := (Usage{InputTokens: 40, OutputTokens: 20, CostUSD: 0.04}); last.Kind != KindResult || last.Usage == nil || *last.Usage != want {
+		t.Errorf("the run ended with %+v, want the use %+v", last, want)
+	}
+	if words := Read(Claude, `{"type":"assistant","message":{"content":[{"type":"text","text":"mine"}]}}`+"\n"+
+		`{"type":"assistant","parent_tool_use_id":"toolu_1","message":{"content":[{"type":"text","text":"not mine"}]}}`); words.Words() != "mine" {
+		t.Errorf("the agent said %q", words.Words())
+	}
+	_, told := tell(t, Claude, `{"type":"system","subtype":"task_notification","tool_use_id":"t","status":"failed","summary":"no such model"}`)
+	if want := []string{"system_init", "tool_end failed: no such model"}; !slices.Equal(told, want) {
+		t.Errorf("a helper that failed: %q, want %q", told, want)
 	}
 }
 

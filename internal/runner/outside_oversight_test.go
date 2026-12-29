@@ -82,6 +82,11 @@ func TestEdge_SummaryOfEveryProgram(t *testing.T) {
 			`{"type":"assistant","message":{"content":[{"type":"text","text":"I look."},{"type":"tool_use","id":"1","name":"Grep","input":{"pattern":"TODO","path":"src"}},{"type":"tool_use","id":"2","name":"Notes","input":{"n":1}}]}}`,
 			`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"2","content":"no such note","is_error":true},{"type":"tool_result","tool_use_id":"1","content":"src/a.go"}]}}`,
 		}, "1 TEXT: I look.\n2 TOOL: Grep(TODO)\n  with path: src\n  answered src/a.go\n3 TOOL: Notes\n  with n: 1\n  failed no such note"},
+		{"a helper of the agent", harness.Claude, []string{
+			`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Agent","input":{"prompt":"write it"}}]}}`,
+			`{"type":"assistant","parent_tool_use_id":"1","message":{"content":[{"type":"text","text":"I help you."},{"type":"tool_use","id":"2","name":"Bash","input":{"command":"go test"}}]}}`,
+			`{"type":"system","subtype":"task_notification","tool_use_id":"1","status":"completed","summary":"It is written."}`,
+		}, "1 TOOL: Agent(write it)\n  answered It is written.\n2 TOOL: Bash(go test)"},
 		{"a text that is not cut", harness.Claude, []string{spoke(long)}, "1 TEXT: " + long},
 		{"lines that cannot be read", harness.Claude, []string{
 			`{"type":"assistant","message":`, `{"type":"assistant","message":"no object"}`, `{"type":"assistant","message":{"content":[{"type":"tool_use"},{"type":"text","text":"kept"}]}}`,

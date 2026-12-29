@@ -105,7 +105,8 @@ func buildTurnTimestamps(events []store.TaskEvent) map[int]time.Time {
 	return result
 }
 
-// deedsIn returns what the events of a turn tell. A tool has one entry, where it was first heard
+// deedsIn returns what the events of a turn tell. What a helper of the agent did counts as its
+// work, and what the helper said comes with its end. A tool has one entry, where it was first heard
 // of: some programs tell only the start of a use, some only its end, and some both.
 func deedsIn(events []byte) []deed {
 	var did []deed
@@ -113,7 +114,7 @@ func deedsIn(events []byte) []deed {
 	for e := range harness.ReadEvents(events) {
 		switch e.Kind {
 		case harness.KindAssistantText:
-			if text := strings.TrimSpace(e.Text); text != "" {
+			if text := strings.TrimSpace(e.Text); text != "" && e.Helper == "" {
 				did = append(did, deed{at: e.At, kind: "TEXT", about: text})
 			}
 		case harness.KindError:

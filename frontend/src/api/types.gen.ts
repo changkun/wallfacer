@@ -158,6 +158,11 @@ export interface AgentEvent {
    */
   model?: string;
   /**
+   * Helper is set on what another agent did that the program has started itself: it names the
+   * use of the tool that started it. What a helper says is not what the agent says.
+   */
+  helper?: string;
+  /**
    * Code and Detail belong to an error that this server reports and not the program: a name
    * that does not change, and the cause in the words of the system.
    */

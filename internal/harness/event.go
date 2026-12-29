@@ -31,6 +31,9 @@ type Event struct {
 	// Model is the one that the run was started with, or that wrote the text. Not every program
 	// names it.
 	Model string `json:"model,omitempty"`
+	// Helper is set on what another agent did that the program has started itself: it names the
+	// use of the tool that started it. What a helper says is not what the agent says.
+	Helper string `json:"helper,omitempty"`
 	// Code and Detail belong to an error that this server reports and not the program: a name
 	// that does not change, and the cause in the words of the system.
 	Code   string `json:"code,omitempty"`
@@ -179,7 +182,7 @@ func (o *Output) add(e Event) {
 		o.count(e)
 		return
 	case KindAssistantText:
-		if e.Text != "" {
+		if e.Text != "" && e.Helper == "" {
 			o.Said, o.worked = append(o.Said, e.Text), true
 		}
 	case KindThinking, KindToolCallStart, KindToolCallEnd:
@@ -293,8 +296,14 @@ func (l *Listener) Tell(e Event) {
 	if l.live {
 		e.At = time.Now().UnixMilli()
 	}
-	before := l.SoFar
+	before, goesOn := l.SoFar, l.Read
 	l.add(e)
+	if e.Kind == KindSystemInit && goesOn {
+		return // a program begins like this again when one of its helpers has ended
+	}
+	if e.sinceLast {
+		e.Usage = new(l.Usage)
+	}
 	if e.Kind == KindUnknown {
 		if !l.Read || l.SoFar == before {
 			return

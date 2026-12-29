@@ -28,7 +28,7 @@ func (claudeHarness) ID() ID { return Claude }
 //	claude --dangerously-skip-permissions
 //	       -p <prompt> --verbose --output-format stream-json
 //	       [--model <model>] [--resume <session> [--fork-session]]
-//	       [--disallowedTools Write,Edit,…]   (Permission ReadOnly)
+//	       [--disallowedTools Write,Edit,…]   (Permission ReadOnly, NoHelpers)
 //	       --settings {"showThinkingSummaries":true}
 //
 // Without that setting a thought comes without a text. A version that does not know the
@@ -64,12 +64,19 @@ func (claudeHarness) Launch(req Request) (Command, error) {
 	if req.SessionID != "" {
 		argv = append(argv, "--resume", req.SessionID)
 	}
-	kept := "Write,Edit,MultiEdit,NotebookEdit"
+	files := "Write,Edit,MultiEdit,NotebookEdit"
 	if req.SessionID != "" && req.Fork {
-		argv, kept = append(argv, "--fork-session"), "Edit(//**),Bash(**)"
+		argv, files = append(argv, "--fork-session"), "Edit(//**),Bash(**)"
 	}
+	var without []string
 	if req.Permission == PermissionReadOnly {
-		argv = append(argv, "--disallowedTools", kept)
+		without = append(without, files)
+	}
+	if req.NoHelpers {
+		without = append(without, "Agent,Task,Workflow")
+	}
+	if len(without) > 0 {
+		argv = append(argv, "--disallowedTools", strings.Join(without, ","))
 	}
 	if req.Permission > PermissionLook { // nobody reads how a title was found
 		argv = append(argv, "--settings", `{"showThinkingSummaries":true}`)
@@ -85,6 +92,14 @@ type claudeLine struct {
 	SessionID string `json:"session_id"`
 	Model     string `json:"model"`            // of the run, on its first line
 	Estimated int    `json:"estimated_tokens"` // of a thought that is not over
+	// Parent is the use of a tool that started the helper which the line is of.
+	Parent string `json:"parent_tool_use_id"`
+	// Answer is what a tool has answered, in a form of the tool's own.
+	Answer jsontext.Value `json:"tool_use_result"`
+	// ToolUseID, Status and Summary tell how something ended that went on in the background.
+	ToolUseID string `json:"tool_use_id"`
+	Status    string `json:"status"`
+	Summary   string `json:"summary"`
 	Message   *struct {
 		ID      string         `json:"id"`    // the same on the lines with the parts of one message
 		Model   string         `json:"model"` // that wrote the message, which may be the one of a helper
@@ -161,14 +176,17 @@ func (claudeHarness) Events(raw []byte) []Event {
 			about.Kind, about.Model = KindSystemInit, line.Model
 		case "thinking_tokens":
 			about.Kind, about.Tokens = KindThinking, line.Estimated
+		case "task_notification":
+			about.Kind, about.Tool = KindToolCallEnd, line.ended()
 		case "compact_boundary":
 			about.shortened = true
 		}
 		return []Event{about}
 	case "assistant", "user":
-		if line.Message == nil {
+		if line.Message == nil || line.goesOn() {
 			return []Event{about}
 		}
+		about.Helper = line.Parent
 		if line.Message.Model != noModel {
 			about.Model = line.Message.Model
 		}
@@ -183,6 +201,26 @@ func (claudeHarness) Events(raw []byte) []Event {
 		// Another kind of line, such as rate_limit_event, must not pass for a result.
 		return []Event{about}
 	}
+}
+
+// goesOn reports whether the answer of a tool says only that a helper has started. The helper
+// works in the background, and a line of its own tells when it has ended.
+func (line claudeLine) goesOn() bool {
+	var answer struct {
+		Status string `json:"status"`
+	}
+	return json.Unmarshal(line.Answer, &answer, jsonopt.Read) == nil && answer.Status == "async_launched"
+}
+
+// ended returns the end of a tool that went on in the background.
+func (line claudeLine) ended() *ToolCall {
+	call := &ToolCall{ID: line.ToolUseID}
+	if line.Status == "failed" {
+		call.Error = cmp.Or(line.Summary, "failed")
+	} else {
+		call.Output = answered(line.Summary)
+	}
+	return call
 }
 
 // claudeMessage returns an event for each part of a message. Without any, it returns what is
