@@ -110,6 +110,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"StreamTasks":         "TestTaskStream_OfAnotherPersonIsHidden",
 		"OpenLive":            "TestLive_AsksAsTheOneWhoOpenedTheConnection",
 		"ListTasksBehind":     "TestTasksBehind",
+		"ListTaskSizes":       "TestTaskSizes",
 		"ListTasksToLookAt":   "TestLook_ListsTheTasksThatThePersonSees",
 		"GetDay":              "TestDay_OfAnotherPersonIsHidden",
 		"GetWall":             "TestWall_OfAnotherPersonIsHidden",

@@ -1058,6 +1058,11 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/sizes", Name: "ListTaskSizes",
+		Description: "How many files and lines each task has changed. Tasks without a change are left out.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/to-look-at", Name: "ListTasksToLookAt",
 		Description: "The changes of each waiting task that a person looks at before they land.",
 		Tags:        []string{"tasks"},

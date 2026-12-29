@@ -774,6 +774,14 @@ export interface CalendarSettings {
   google: GoogleAppSettings;
 }
 
+/** changeSize is how large the work of a task is, over all its folders. */
+export interface ChangeSize {
+  files: number;
+  /** lines */
+  added: number;
+  removed: number;
+}
+
 export interface ChatAcknowledgement {
   status: ChatOutcome;
 }
@@ -4493,6 +4501,11 @@ export interface TaskSearchResult extends Task {
  */
 export interface TaskShipping {
   ways: ShippingWay[];
+}
+
+/** taskSizes has the tasks that have changed something. */
+export interface TaskSizes {
+  sizes: Record<string, ChangeSize>;
 }
 
 /** taskSpans has the spans of a task by their start. */

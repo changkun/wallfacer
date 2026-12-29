@@ -73,6 +73,7 @@ type Handler struct {
 	releases releases
 
 	diffCache          *diffCache
+	sizeCache          *sizeCache
 	commitsBehindCache *commitsBehindCache
 	fileIndex          *fileIndex
 
@@ -116,6 +117,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		retentionDays:      constants.DefaultTombstoneRetentionDays,
 		envFile:            r.EnvFile(),
 		diffCache:          newDiffCache(),
+		sizeCache:          &sizeCache{},
 		commitsBehindCache: newCommitsBehindCache(constants.CommitsBehindCacheTTL),
 		fileIndex:          newFileIndex(),
 		shipped:            shipping.NewStates(nil),

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 293,
+  "route_count": 294,
   "routes": [
     {
       "method": "GET",
@@ -1692,6 +1692,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/tasks/wall",
       "name": "GetWall",
       "description": "The tasks that landed last, archived ones included, and how many landed in the last seven days.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/sizes",
+      "name": "ListTaskSizes",
+      "description": "How many files and lines each task has changed. Tasks without a change are left out.",
       "tags": [
         "tasks"
       ]

@@ -164,6 +164,7 @@ import type {
   TaskRecord,
   TaskSearchResult,
   TaskShipping,
+  TaskSizes,
   TaskSpans,
   TaskStatus,
   TaskSummary,
@@ -1358,6 +1359,10 @@ export interface Routes {
   /** The tasks that landed last, archived ones included, and how many landed in the last seven days. */
   'GET /tasks/wall': {
     answer: Wall;
+  };
+  /** How many files and lines each task has changed. Tasks without a change are left out. */
+  'GET /tasks/sizes': {
+    answer: TaskSizes;
   };
   /** The changes of each waiting task that a person looks at before they land. */
   'GET /tasks/to-look-at': {
