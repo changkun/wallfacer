@@ -21,7 +21,7 @@ const goesOn = (task: Landing, place = 0) => (task.landing?.step ? LANDING_STEP[
 export function standing(task: Landing): { text: string; tone: Tone } {
   const [held] = heldFolders(task);
   const branch = (folder: string, word: string) => (task.targets?.[folder] ? ` ${word} ${task.targets[folder]}` : '');
-  if (held) return { text: `Nothing lands${branch(held, 'on')} now`, tone: 'warn' };
+  if (held) return { text: `Merging${branch(held, 'into')} paused`, tone: 'warn' };
   const [folder, { place }] = placesOf(task).sort(([, a], [, b]) => (b.place ?? 0) - (a.place ?? 0))[0] ?? ['', {}];
   const text = goesOn(task, place);
   if (task.landing?.step || !place) return { text, tone: 'run' };

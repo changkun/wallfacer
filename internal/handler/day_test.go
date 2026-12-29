@@ -113,7 +113,7 @@ func TestDay_Line(t *testing.T) {
 		time.Sleep(time.Hour)
 		must(t, a.s.Accept(t.Context(), a.seed(t, store.TaskStatusWaiting, ""), store.Acceptance{By: store.TriggerUser}))
 		wantItems(t, "what waits after an hour", a.day(t).Waiting,
-			"Nothing lands in "+filepath.Base(folder)+": The remote does not answer /board "+a.ws+" 1 00:00")
+			"Merging is paused in "+filepath.Base(folder)+": The remote is unreachable /board "+a.ws+" 1 00:00")
 	})
 }
 

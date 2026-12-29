@@ -165,8 +165,8 @@ func TestNeeds_NothingLands(t *testing.T) {
 		why      string
 		after    time.Duration
 	}{
-		"both have gone on": {question: runner.Question{Branch: "main", Here: 1, Remote: 2}, why: "main has gone on here and on the remote. Rebase your commits"},
-		"no answer":         {question: runner.Question{Branch: "main", NoAnswer: "timeout"}, why: "The remote does not answer. See whether you can reach it", after: 10 * time.Minute},
+		"both have gone on": {question: runner.Question{Branch: "main", Here: 1, Remote: 2}, why: "Local and remote main have diverged. Rebase your commits"},
+		"no answer":         {question: runner.Question{Branch: "main", NoAnswer: "timeout"}, why: "The remote is unreachable. Check the network and your access", after: 10 * time.Minute},
 	} {
 		t.Run(name, func(t *testing.T) {
 			waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
@@ -179,7 +179,7 @@ func TestNeeds_NothingLands(t *testing.T) {
 					time.Sleep(3 * constants.NeedsInterval)
 				}
 				time.Sleep(aMoment)
-				wantTold(t, told(), notice.Notice{Title: "Nothing lands in lib", Text: test.why + " · parser", Path: "/board", Workspace: a.ws})
+				wantTold(t, told(), notice.Notice{Title: "Merging is paused in lib", Text: test.why + " · parser", Path: "/board", Workspace: a.ws})
 			})
 		})
 	}

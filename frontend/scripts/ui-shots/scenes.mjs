@@ -294,7 +294,7 @@ const standsStill = async (page) => {
 const didNotLand = changed({
   [TASK.csv]: () => ({ landing: { accepted_at: now(), stop: { problem: 'in_the_way', text: 'main of tally cannot move, because of your uncommitted changes in `internal/cli/cli.go`. Clear that, then accept the work again.' } } }),
 });
-const lands = (page) => page.getByText('Nothing lands on').first().waitFor({ state: 'attached' });
+const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'attached' });
 
 // Two tasks write to each other: one waits for an answer, the other has been asked
 // too often without a person.

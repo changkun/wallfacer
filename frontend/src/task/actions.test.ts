@@ -194,7 +194,7 @@ describe('doing it', () => {
       expect(land()).toBe(false);
       underRules({ land: 'pull' }, { lands: { '/code/tally': 'pull' } });
       expect(land()).toBe(true);
-      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Land it as the workspace has chosen? In Acme work lands by a pull request.'] });
+      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Bypass this rule? In Acme, changes are merged by pull request.'] });
       expect((await through(task, 'land', 'the site is down')).done).toBe(true);
       expect(server.sent('POST /tasks/a/done')).toEqual([{ anyway: [{ rule: 'land', reason: 'the site is down' }] }]);
     });
@@ -210,12 +210,12 @@ describe('doing it', () => {
     const landed = aTask({ id: 'a', title: 'Ship', status: 'done', commit_hashes: { '/code/tally': 'c1' } });
     tasks.replace([landed]);
     let status: Task['status'] = 'committing';
-    const server = serve({ 'POST /tasks/a/take-back': () => aTask({ id: 'b', title: 'Take back: Ship', takes_back: 'a', status }) });
-    expect((await run(landed, 'take-back', false)).question).toContain('A new task undoes what “Ship” has changed in tally');
+    const server = serve({ 'POST /tasks/a/take-back': () => aTask({ id: 'b', title: 'Revert: Ship', takes_back: 'a', status }) });
+    expect((await run(landed, 'take-back', false)).question).toContain('A new task reverts the changes of “Ship” in tally');
     expect(server.calls).toEqual([]);
     expect(actions.offered(landed)).toContain('take-back');
     expect((await run(landed, 'take-back', true)).done).toBe(true);
-    expect(toasts()).toEqual(['success: “Ship” is undone. That lands now.']);
+    expect(toasts()).toEqual(['success: Reverting “Ship”.']);
     expect(actions.offered(landed)).not.toContain('take-back');
     // It is back, once the other work was taken back in turn.
     tasks.put(aTask({ id: 'b', takes_back: 'a', status: 'done' }));
@@ -225,7 +225,7 @@ describe('doing it', () => {
 
     status = 'in_progress';
     await run(landed, 'take-back', true);
-    expect(toasts().at(-1)).toBe('success: Later work has changed the same files, so an agent takes “Ship” back.');
+    expect(toasts().at(-1)).toBe('success: Later work changed the same files, so an agent is reverting “Ship”.');
   });
 
   it('takes back what has landed after that again', async () => {
@@ -239,7 +239,7 @@ describe('doing it', () => {
     expect(actions.offered(again)).not.toContain('take-back');
     // Each repository is named once.
     const both = aTask({ ...again, commit_hashes: { '/code/web': 'w1' } });
-    expect((await run(both, 'take-back', false)).question).toContain('has changed in tally and web, and lands');
+    expect((await run(both, 'take-back', false)).question).toContain('in tally and web. Later changes are kept');
   });
 
   it('sends what to test only when it was written', async () => {

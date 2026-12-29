@@ -14,9 +14,9 @@ const taking = useAction(async () => {
   const task = await tasks.load(props.id);
   if (!task) throw new Error('This task was deleted.');
   if (await actions.run(task, 'take-back')) emit('done');
-}, { failed: 'The task was not taken back.' });
+}, { failed: 'The task was not reverted.' });
 </script>
 
 <template>
-  <button type="button" class="btn quiet" title="Undo what this task has changed" :disabled="taking.busy()" @click="taking.run()">Take back</button>
+  <button type="button" class="btn quiet" title="Undo the changes of this task" :disabled="taking.busy()" @click="taking.run()">Revert</button>
 </template>

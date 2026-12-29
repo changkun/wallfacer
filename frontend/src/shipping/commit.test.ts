@@ -8,7 +8,7 @@ const PATCH = ['diff --git a/a.go b/a.go', '--- a/a.go', '+++ b/a.go', '@@ -7,2 
 const TASK = '5b1c9a52-0000-4000-8000-000000000000';
 const aChange = (over: Partial<ShippedChange> = {}): ShippedChange => ({
   commit: commit(3), title: 'Retry in the queue', author: 'Kim Lee', at: minutesAgo(60), commits: 2, pull: 0, release: 'v0.7.0', text: 'It waits **between** the tries.', patch: PATCH, cut: false,
-  entries: [{ task: '5b1c9a52', title: 'Retries', by: 'Anna Berg', tested: 'by an agent, `make check`', reviewed: 'by agents, 2 findings', looked_at: 'a.sql', except: ['landed by a push (the site was down)'] }],
+  entries: [{ task: '5b1c9a52', title: 'Retries', by: 'Anna Berg', tested: 'by an agent, `make check`', reviewed: 'by agents, 2 findings', looked_at: 'a.sql', except: ['not by a pull request (the site was down)'] }],
   tasks: [{ id: TASK, title: 'Retries' }], ...over,
 });
 const answers = (change: Answer<'GET /shipping/commit'> = aChange(), page = aPage()) => together({
@@ -40,7 +40,7 @@ test('the page of a commit has its files, who accepted it and its checks', async
   expect(control('Open the file').getAttribute('href')).toBe('/files?file=/code/tally/a.go');
   expect([...part('Record')!.querySelectorAll('dl > *')].map(wordsOf)).toEqual([
     'Task', 'Retries', 'Accepted', 'by Anna Berg', 'Tested', 'by an agent, make check', 'Reviewed', 'by agents, 2 findings',
-    'Looked at', 'a.sql', 'Exception', 'landed by a push (the site was down)',
+    'Looked at', 'a.sql', 'Exception', 'not by a pull request (the site was down)',
   ]);
   expect(control('Retries').getAttribute('href')).toBe(`/board?task=${TASK}`);
   expect(wordsOf(part('Checks')!)).toContain('lint');

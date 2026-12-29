@@ -52,11 +52,11 @@ const excuse = (rule: RuleName, says: unknown) => (says ? {
   </SettingsCard>
 
   <SettingsCard title="Work">
-    <RuleRow title="Work lands" help="Replaces the setting of the workspace." v-bind="excuse('land', rules.review !== 'person' && rules.land)">
-      <AppSelect :model-value="rules.land ?? ''" :options="lands()" aria-label="Work lands" @update:model-value="change({ land: $event || undefined })" />
+    <RuleRow title="Merge" help="Replaces the setting of the workspace." v-bind="excuse('land', rules.review !== 'person' && rules.land)">
+      <AppSelect :model-value="rules.land ?? ''" :options="lands()" aria-label="Merge" @update:model-value="change({ land: $event || undefined })" />
     </RuleRow>
-    <RuleRow title="Review before landing" v-bind="excuse('review', rules.review === 'agent')" :help="rules.review === 'person' ? 'Approval happens on the pull request. Its host decides who can bypass it.' : undefined">
-      <AppSelect :model-value="rules.review ?? ''" :options="looks()" aria-label="Review before landing" @update:model-value="change({ review: $event || undefined })" />
+    <RuleRow title="Review before merge" v-bind="excuse('review', rules.review === 'agent')" :help="rules.review === 'person' ? 'Approval happens on the pull request. Its host decides who can bypass it.' : undefined">
+      <AppSelect :model-value="rules.review ?? ''" :options="looks()" aria-label="Review before merge" @update:model-value="change({ review: $event || undefined })" />
     </RuleRow>
     <LinesField
       :model-value="rules.look_at" label="Files a person must review" placeholder="migrations/&#10;*.sql"

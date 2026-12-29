@@ -121,10 +121,10 @@ describe('the open task', () => {
     });
     expect(says()).toContain('Accepted just now');
     expect(actions()).toEqual(['Take out']);
-    expect(says()).toContain('Nothing lands on main: it has 1 commit here that is not on the remote, which has 2 others.');
-    await press('Rebase my commits');
+    expect(says()).toContain('Merging into main is paused: local and remote have diverged (1 local commit, 2 remote commits).');
+    await press('Rebase local commits');
     expect(server.sent('POST /git/line-questions')).toEqual([{ folder: '/code/tally' }]);
-    expect(says()).not.toContain('Nothing lands on main');
+    expect(says()).not.toContain('Merging into main is paused');
   });
 
   it('leads to its spec, in the folder that the spec is in', async () => {
@@ -631,8 +631,8 @@ describe('a task that goes on after its work has landed', () => {
 
   it('lists each time, and tells old changes from new ones', async () => {
     await open({ status: 'waiting', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
-    expect(says()).toContain('Changed since it last landed');
-    expect(fact('Landed')).toMatch(/^Dec 24/);
+    expect(says()).toContain('Changes since last merge');
+    expect(fact('Merged')).toMatch(/^Dec 24/);
     useTaskStore().put(aTask({ status: 'done', merges }));
     await settle();
     expect(document.querySelectorAll('dd [title^="app: "]')).toHaveLength(2);
@@ -641,7 +641,7 @@ describe('a task that goes on after its work has landed', () => {
   it('says nothing more of a task that has landed once', async () => {
     await open({ status: 'done', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
     expect(says()).toContain('Changed files');
-    expect(fact('Landed')).toBeUndefined();
+    expect(fact('Merged')).toBeUndefined();
   });
 });
 
@@ -783,11 +783,11 @@ describe('the verification', () => {
 describe('beside the task', () => {
   it('stand the tasks that take its work back, and whose work it takes back', async () => {
     const other = useTaskStore();
-    other.put(aTask({ id: 't2', title: 'Take back: Greeting', status: 'committing', takes_back: 't1' }));
+    other.put(aTask({ id: 't2', title: 'Revert: Greeting', status: 'committing', takes_back: 't1' }));
     await open({ status: 'done', takes_back: 't0' }, { 'GET /tasks/t0': aTask({ id: 't0', title: 'Hello', status: 'done' }) });
     const list = (title: string) => wordsOf([...document.querySelectorAll('h3')].find((h) => h.textContent === title)!.closest('section')!);
-    expect(list('Taken back by')).toBe('Taken back byTake back: GreetingNot done');
-    expect(list('Takes back')).toBe('Takes backHelloDone');
+    expect(list('Reverted by')).toBe('Reverted byRevert: GreetingNot done');
+    expect(list('Reverts')).toBe('RevertsHelloDone');
   });
 
   it('stand its facts', async () => {

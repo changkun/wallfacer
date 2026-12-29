@@ -112,8 +112,8 @@ func TestDayInALine(t *testing.T) {
 		"3 events, the next at 10:00":   {events: []calendar.PlannedEvent{fair, at(-1), at(1)}},
 		"1 thing waits for you":         {work: handler.Day{Waiting: some(1)}},
 		"1 note to decide on":           {work: handler.Day{ToDecide: some(1)}},
-		"1 task landed since yesterday": {work: handler.Day{Landed: some(1)}},
-		"1 event · 2 things wait for you · 3 notes to decide on · 4 tasks landed since yesterday": {
+		"1 task merged since yesterday": {work: handler.Day{Landed: some(1)}},
+		"1 event · 2 things wait for you · 3 notes to decide on · 4 tasks merged since yesterday": {
 			events: []calendar.PlannedEvent{fair}, work: handler.Day{Waiting: some(2), ToDecide: some(3), Landed: some(4)},
 		},
 	} {

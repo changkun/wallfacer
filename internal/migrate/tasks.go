@@ -380,7 +380,7 @@ func (t *task) makeLanding() {
 		t.drop("failure_category")
 		landing["stop"] = map[string]string{
 			"problem": "other",
-			"text":    "The work could not land. The history of the task says why. Accept it again to try once more.",
+			"text":    "The work could not be merged. See the history of the task, then accept it again.",
 		}
 	default:
 		return

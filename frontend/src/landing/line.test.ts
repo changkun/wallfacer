@@ -20,7 +20,7 @@ describe('a task that lands', () => {
 
   it('says that nothing lands before anything else', () => {
     const task = landing({ step: 'base', in: { '/srv/app': { place: 1 }, '/srv/web': { place: 1, held: true } } });
-    expect(standing(task)).toEqual({ text: 'Nothing lands on trunk now', tone: 'warn' });
+    expect(standing(task)).toEqual({ text: 'Merging into trunk paused', tone: 'warn' });
     expect(heldFolders(task)).toEqual(['/srv/web']);
     expect(heldFolders({ ...task, status: 'waiting' })).toEqual([]);
   });
@@ -28,7 +28,7 @@ describe('a task that lands', () => {
   it('does without a branch where none is known', () => {
     const text = (at: object) => standing(aTask({ status: 'committing', landing: { accepted_at: '', in: { '/srv/notes': at } } })).text;
     expect(text({ place: 2 })).toBe('2nd in line');
-    expect(text({ place: 1, held: true })).toBe('Nothing lands now');
+    expect(text({ place: 1, held: true })).toBe('Merging paused');
   });
 
   it('can be taken out until its work is given to others', () => {

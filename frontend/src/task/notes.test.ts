@@ -20,8 +20,8 @@ describe('the notes on a card', () => {
   });
 
   it('say that work which has landed is taken back', () => {
-    expect(notes({ status: 'done' }, { takenBack: { status: 'committing' } })).toEqual(['run: Being taken back']);
-    expect(notes({ status: 'done' }, { takenBack: { status: 'done' } })).toEqual(['pub: Taken back']);
+    expect(notes({ status: 'done' }, { takenBack: { status: 'committing' } })).toEqual(['run: Reverting']);
+    expect(notes({ status: 'done' }, { takenBack: { status: 'done' } })).toEqual(['pub: Reverted']);
   });
 
   it('say what a task in the backlog waits for', () => {
@@ -44,7 +44,7 @@ describe('the notes on a card', () => {
 
   it('say what an agent does apart from the work itself', () => {
     expect(notes({ status: 'in_progress', is_test_run: true })).toEqual(['run: Being tested']);
-    expect(notes({ status: 'in_progress', landing: { accepted_at: '' } })).toEqual(['run: Accepted, and lands after this turn']);
+    expect(notes({ status: 'in_progress', landing: { accepted_at: '' } })).toEqual(['run: Accepted, merges after this turn']);
   });
 
   it('say how many messages the agent has not read', () => {

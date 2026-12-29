@@ -62,7 +62,7 @@ func TestLook_WorkWaitsUntilAPersonHasLooked(t *testing.T) {
 	commit(t, wt, "db/a.sql", "create table a;")
 	first := git(t, repo, "rev-parse", "main")
 
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "A person looks at the changes in db/a.sql before they land.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "db/a.sql must be reviewed by a person before the merge.")
 	seen := b.toLookAt(task)
 	if len(seen) != 1 || seen[0].Path != "db/a.sql" || seen[0].Folder != repo {
 		t.Fatalf("to be looked at is %+v", seen)
@@ -101,7 +101,7 @@ func TestLook_InAFolderWithoutGit(t *testing.T) {
 	b := looksAt(t, shipchoice.Shipping{Land: shipchoice.LandHere}, folder)
 	task := b.addWork("work.txt", "work")
 	commit(t, task.WorktreePaths[folder], "db/a.sql", "create table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "A person looks at the changes in db/a.sql before they land.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "db/a.sql must be reviewed by a person before the merge.")
 	wantDone(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: b.toLookAt(task)}))
 	if _, err := os.Stat(filepath.Join(folder, "db", "a.sql")); err != nil {
 		t.Error(err)

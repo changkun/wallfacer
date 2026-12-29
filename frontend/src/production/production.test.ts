@@ -74,7 +74,7 @@ test('names more than one task without a choice of one', async () => {
   await press('Details of TypeError: total is undefined: Since v0.8.0, with 2 tasks');
   expect(on('Needs you')).toContain('In this release: Weekly report, Smaller menus');
   // Nobody knows which of them would have to go.
-  expect(buttons()).not.toContain('Take back');
+  expect(buttons()).not.toContain('Revert');
   expect(buttons()).toContain('Ignore');
 });
 
@@ -148,7 +148,7 @@ test('an address that is down comes before everything else', async () => {
   const text = on('tally.example is down');
   expect(text).toContain('Returned 502 Bad Gateway');
   expect(text).toContain('possibly since v0.8.0');
-  expect(control('Take back')).toBeTruthy();
+  expect(control('Revert')).toBeTruthy();
   expect(control('Fix it')).toBeTruthy();
 });
 

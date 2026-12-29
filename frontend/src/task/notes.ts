@@ -125,7 +125,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       break;
     case 'in_progress':
       if (task.is_test_run) notes.push({ text: 'Being tested', tone: 'run' });
-      else if (task.landing) notes.push({ text: 'Accepted, and lands after this turn', tone: 'run' });
+      else if (task.landing) notes.push({ text: 'Accepted, merges after this turn', tone: 'run' });
       break;
     case 'failed':
       notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown) || 'Failed', tone: 'err' });
@@ -134,11 +134,11 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });
-      if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to look at`, tone: 'warn', title: `A person looks at them before the work lands: ${look.map((f) => f.path).join(', ')}` });
+      if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to look at`, tone: 'warn', title: `Need your review before the merge: ${look.map((f) => f.path).join(', ')}` });
       notes.push(awaits(task), paused(task, turnsAlone));
       break;
     case 'done':
-      if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Taken back', tone: 'pub' } : { text: 'Being taken back', tone: 'run' });
+      if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Reverted', tone: 'pub' } : { text: 'Reverting', tone: 'run' });
       break;
     case 'cancelled':
       notes.push({ text: 'Cancelled', tone: 'pub' });

@@ -118,7 +118,7 @@ describe('the settings of a workspace', () => {
     const dialog = await settings('one');
     expect(dialog.textContent).toContain('Rules of Acme');
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
-      expect.stringMatching(/^Work lands by a pull request \(no exceptions\) ?In app, work lands by a pull request, overriding the Shipping setting\.$/), 'Commits record who accepted the work',
+      expect.stringMatching(/^Changes are merged by pull request \(no exceptions\) ?In app, changes are merged by pull request, overriding the Shipping setting\.$/), 'Commits record who accepted the work',
     ]);
   });
 
@@ -133,7 +133,7 @@ describe('the settings of a workspace', () => {
   it('say so when that cannot be loaded, and still have the rules', async () => {
     underRules({ land: 'pull' });
     const dialog = await settings('one', new Refusal(500, 'The server is busy.'));
-    expect(dialog.textContent).toContain('Work lands by a pull request');
+    expect(dialog.textContent).toContain('Changes are merged by pull request');
     expect(alerts().join()).toContain('The GitHub settings could not be loaded. The server is busy.');
   });
 

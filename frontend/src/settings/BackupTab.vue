@@ -90,7 +90,7 @@ const restore = computed(() => {
         <div class="row">
           <span class="row-main">
             <span class="row-title">Not included</span>
-            <span class="row-help">Keys and sign-ins, repositories, and task changes that have not landed</span>
+            <span class="row-help">Keys and sign-ins, repositories, and task changes that are not merged</span>
           </span>
         </div>
         <div class="row">

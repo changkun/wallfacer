@@ -111,8 +111,8 @@ const reporter = computed(() => {
 
     <div class="side__rest">
       <RelatedTasks title="Waits for" :tasks="waitsFor(task)" :asked="task.asked" />
-      <RelatedTasks title="Taken back by" :tasks="takenBack" />
-      <RelatedTasks title="Takes back" :tasks="related(takesBack)" />
+      <RelatedTasks title="Reverted by" :tasks="takenBack" />
+      <RelatedTasks title="Reverts" :tasks="related(takesBack)" />
       <TaskShipping :task="task" />
 
       <section>
@@ -125,7 +125,7 @@ const reporter = computed(() => {
           <template v-if="usage.cost && !budgeted('cost')"><dt>Cost</dt><dd>{{ cost(usage.cost) }}</dd></template>
           <template v-if="budget.length"><dt>Budget</dt><dd title="What is used of it"><span v-for="p in budget" :key="p.of" class="side__line" :class="{ 'side__over': p.over }">{{ p.text }}</span></dd></template>
           <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
-          <template v-if="landings.length"><dt>Landed</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
+          <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
           <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
           <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
           <template v-if="task.about?.url"><dt>{{ issue ? 'Issue' : 'Repairs' }}</dt><dd>

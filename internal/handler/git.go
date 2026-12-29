@@ -45,7 +45,7 @@ var (
 	failGitUnfinished = newFailure(http.StatusConflict, "git_operation_in_progress",
 		"A rebase, merge, cherry-pick or revert is in progress in this folder. Finish or abort it first.")
 	failGitLanding = newFailure(http.StatusConflict, "git_work_lands",
-		"Work is landing in this repository. Try again in a moment.")
+		"A task is being merged in this repository. Try again in a moment.")
 	failGitConflict = newFailure(http.StatusConflict, "git_rebase_conflict",
 		"The local commits conflict with the remote ones. Nothing was changed. Rebase by hand to resolve the conflict.")
 	failGitRebase = newFailure(http.StatusInternalServerError, "git_rebase_failed",

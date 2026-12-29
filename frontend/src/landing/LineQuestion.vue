@@ -20,11 +20,11 @@ useWhileSeen(() => { if (question.value) void questions.answer.reload(); }, EVER
 const said = computed(() => {
   if (!question.value) return null;
   const { no_answer: silent, branch, here, remote } = question.value;
-  if (silent) return { branch, why: 'the remote does not answer', button: 'Ask again', title: silent };
+  if (silent) return { branch, why: 'the remote is unreachable', button: 'Retry', title: silent };
   return {
-    branch, button: 'Rebase my commits',
-    why: `it has ${plural(here, 'commit')} here that ${here === 1 ? 'is' : 'are'} not on the remote, which has ${remote} ${remote === 1 ? 'other' : 'others'}`,
-    title: `Put your ${plural(here, 'commit')} on top of the remote’s ${branch}. You can also do that yourself; the line goes on then.`,
+    branch, button: 'Rebase local commits',
+    why: `local and remote have diverged (${plural(here, 'local commit')}, ${plural(remote, 'remote commit')})`,
+    title: `Rebase your ${plural(here, 'commit')} onto the remote ${branch}`,
   };
 });
 /** The error with the names of the files in the way, which the server sends beside its sentence. */
@@ -40,12 +40,12 @@ const settle = useAction(async () => {
   } finally {
     await questions.answer.reload();
   }
-}, { failed: 'Nothing lands yet.' });
+}, { failed: 'Merging is still paused.' });
 </script>
 
 <template>
   <div v-if="said" class="line-question">
-    <p>Nothing lands on <strong>{{ said.branch }}</strong>: {{ said.why }}.</p>
+    <p>Merging into <strong>{{ said.branch }}</strong> is paused: {{ said.why }}.</p>
     <button type="button" class="btn quiet at-edge" :title="said.title" :disabled="settle.busy()" @click="settle.run()">{{ said.button }}</button>
   </div>
 </template>

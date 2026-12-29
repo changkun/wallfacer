@@ -19,7 +19,7 @@ import (
 
 var (
 	failLookFirst = newFailure(http.StatusConflict, "task_look_first",
-		"A person looks at some of these changes before they land. Look at them, and accept the work then.")
+		"Some of these changes need your review. Review them, then accept the work.")
 	failLookPath = newFailure(http.StatusUnprocessableEntity, "look_path_invalid",
 		"One of the patterns is not valid. Use the format of .gitignore, such as migrations/ or *.sql, without .. or !.")
 )

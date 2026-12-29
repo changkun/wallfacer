@@ -16,7 +16,7 @@ beforeEach(() => { pinia = stores(); });
 const file = (path: string, print = 'p1', folder = '/code/tally'): LookFile => ({ folder, path, print });
 const patch = (path: string, line: string) => `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\n@@ -0,0 +1 @@\n+${line}\n`;
 const task = aTask({ id: 'a', status: 'waiting' });
-const lookFirst = (...files: LookFile[]) => new Refusal(409, 'A person looks at some of these changes before they land.', 'task_look_first', { files });
+const lookFirst = (...files: LookFile[]) => new Refusal(409, 'Some of these changes need your review. Review them, then accept the work.', 'task_look_first', { files });
 
 /** What the server says when it has taken the work. */
 const DONE = { status: 'ok' };
@@ -114,6 +114,6 @@ test('the card says that there is something to look at, where the workspace asks
   useOpenWorkspaceStore().state!.workspace.look_at = ['db/'];
   await settle();
   const note = (look?: LookFile[]) => notesOf(task, { now: 0, dependencies: [], look }).map((n) => `${n.tone}: ${n.text} (${n.title})`);
-  expect(note(facts('a').look)).toEqual(['warn: 2 files to look at (A person looks at them before the work lands: db/1.sql, db/2.sql)']);
+  expect(note(facts('a').look)).toEqual(['warn: 2 files to look at (Need your review before the merge: db/1.sql, db/2.sql)']);
   expect(note(facts('b').look)).toEqual([]);
 });

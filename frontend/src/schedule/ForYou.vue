@@ -25,7 +25,7 @@ useWhileSeen(day.reload, EVERY_MS);
 const groups = computed(() => ([
   { name: 'Waits for you', icon: 'alert', items: day.data.value?.waiting ?? [] },
   { name: 'To decide', icon: 'notes', items: day.data.value?.to_decide ?? [] },
-  { name: 'Landed since yesterday', icon: 'check', items: day.data.value?.landed ?? [] },
+  { name: 'Merged since yesterday', icon: 'check', items: day.data.value?.landed ?? [] },
 ] as const).filter(({ items }) => items.length));
 /** The groups that are there as a whole. */
 const whole = ref<string[]>([]);

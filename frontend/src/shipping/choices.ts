@@ -6,9 +6,9 @@ import type { IconName } from '../ui/icons';
 
 export type Proposal = ShippingProposal;
 
-/** What follows "Work lands", where a rule of an organization is told of. */
+/** What follows "Changes are merged", where a rule of an organization is told of. */
 export const LANDS: Record<ShippingLand, string> = {
-  here: 'on this computer', push: 'by a push', pull: 'by a pull request', pull_auto: 'by a pull request that merges itself',
+  here: 'on this computer', push: 'by push', pull: 'by pull request', pull_auto: 'by pull request with auto-merge',
 };
 
 export interface Choice { icon: IconName; name: string; does: string }

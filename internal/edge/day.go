@@ -86,7 +86,7 @@ func dayText(events []calendar.PlannedEvent, work handler.Day, now time.Time) st
 		parts = append(parts, counted(n, "note", "notes")+" to decide on")
 	}
 	if n := len(work.Landed); n > 0 {
-		parts = append(parts, counted(n, "task", "tasks")+" landed since yesterday")
+		parts = append(parts, counted(n, "task", "tasks")+" merged since yesterday")
 	}
 	return strings.Join(parts, " · ")
 }

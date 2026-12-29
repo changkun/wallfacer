@@ -18,7 +18,7 @@ export const GLYPH: Record<Glyph, string> = {
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph: Glyph }> = {
   backlog: { label: 'Backlog', tone: 'neutral', glyph: 'todo' },
   in_progress: { label: 'In progress', tone: 'run', glyph: 'run' },
-  committing: { label: 'Landing', tone: 'run', glyph: 'run' },
+  committing: { label: 'Merging', tone: 'run', glyph: 'run' },
   waiting: { label: 'Waiting', tone: 'warn', glyph: 'wait' },
   done: { label: 'Done', tone: 'ok', glyph: 'done' },
   failed: { label: 'Failed', tone: 'err', glyph: 'failed' },
@@ -71,7 +71,7 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   look: 'Needs your review',
   review: 'Needs an agent review',
   lost: 'The branch or the working copy is gone',
-  other: 'Did not land',
+  other: 'Not merged',
 };
 
 /** How far a program of a preview is. */

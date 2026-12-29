@@ -42,7 +42,7 @@ func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) e
 		return nil
 	}
 	if _, _, err := l.r.EnsureTaskWorktrees(l.id, worktrees, task.BranchName); errors.Is(err, errWorkLost) {
-		return forPerson(store.ProblemLost, err, "The working copy of the task is gone, so there is nothing that could land. Retry the task to do the work again.")
+		return forPerson(store.ProblemLost, err, "The working copy of this task no longer exists. Retry the task to redo the work.")
 	} else if err != nil {
 		return err
 	}

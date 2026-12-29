@@ -24,7 +24,7 @@ const closes = computed({
   <div v-if="about" class="issue-line">
     <AppIcon name="issue" :size="14" />
     <a class="issue-line__issue" :href="about.url" target="_blank" rel="noopener" :title="about.title"><span>{{ issueName(about, places) }}</span> {{ about.title }}</a>
-    <label v-if="closing" class="issue-line__closes" :title="closing"><input v-model="closes" type="checkbox"> Close it when the work lands</label>
+    <label v-if="closing" class="issue-line__closes" :title="closing"><input v-model="closes" type="checkbox"> Close when the work is merged</label>
     <button type="button" class="icon-btn sm" aria-label="The task is not for this issue" title="The task is not for this issue" @click="about = null"><AppIcon name="close" :size="12" /></button>
   </div>
 </template>

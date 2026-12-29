@@ -129,7 +129,7 @@ var (
 	failValue = failure.New(http.StatusUnprocessableEntity, "rule_invalid",
 		"A rule has an unknown value. Choose one from the list.")
 	failApart = failure.New(http.StatusUnprocessableEntity, "rules_exclude_each_other",
-		"Review by another person needs a pull request, so work cannot land by a direct push.")
+		"Review by another person needs a pull request, so changes cannot be merged by direct push.")
 	failPath = failure.New(http.StatusUnprocessableEntity, "rule_path_invalid",
 		"One of the patterns is not valid. Use the format of .gitignore, such as migrations/ or *.sql, without .. or !.")
 )

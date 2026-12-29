@@ -58,7 +58,7 @@ var (
 	failHandOverNested = newFailure(http.StatusConflict, "task_work_nested",
 		"The working copy contains another Git repository, whose files would be lost. Ask the agent to remove its .git folder, then hand over the task.")
 	failHandOverLanded = newFailure(http.StatusConflict, "task_work_landed",
-		"This work is landing or has landed, so the task cannot be handed over.")
+		"This work is merged or about to be, so the task cannot be handed over.")
 )
 
 // failTeam answers a request for which the server of the team was asked. What that has

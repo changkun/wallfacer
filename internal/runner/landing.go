@@ -176,7 +176,7 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 	case isPerson:
 		l.stop(person.LandingStop)
 	default:
-		l.stop(store.LandingStop{Problem: store.ProblemOther, Text: "The work could not land.", Detail: err.Error()})
+		l.stop(store.LandingStop{Problem: store.ProblemOther, Text: "The work could not be merged.", Detail: err.Error()})
 	}
 	return func() {
 		if l.r.wake(l.taskRecord) { // the person has written meanwhile
@@ -505,7 +505,7 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 		return &toAgent{
 			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
 			Text: fmt.Sprintf("Your work was accepted, but %s is not on the branch %s, and that branch has commits which your working copy does not have. "+
-				"Only this branch lands. Bring all of your work onto it and check it out.", p.worktree, task.BranchName),
+				"Only this branch is merged. Bring all of your work onto it and check it out.", p.worktree, task.BranchName),
 			note: fmt.Sprintf("The agent has left the branch of the task in %s.", p.name()),
 		}
 	} else if err != nil {

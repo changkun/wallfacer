@@ -37,8 +37,8 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   resume: { label: 'Resume', icon: 'play', title: 'Go on in the same session' },
   test: { label: 'Test', icon: 'test', title: 'Let an agent test the result' },
   review: { label: 'Review', icon: 'review', title: 'Let agents argue about the result; takes minutes' },
-  done: { label: 'Done', icon: 'check', title: 'Accept the work, so that it lands and the task is done' },
-  land: { label: 'Land as chosen…', icon: 'shipping', title: 'Accept it, and land it as the workspace has chosen and not by the rule, this once' },
+  done: { label: 'Done', icon: 'check', title: 'Accept the work and merge it' },
+  land: { label: 'Bypass rule…', icon: 'shipping', title: 'Accept, and merge by the workspace’s setting instead of the organization’s rule' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Bring the working copy up to date with the base branch' },
   retry: { label: 'Run again', icon: 'restore', title: 'Put it back in the backlog' },
   archive: { label: 'Archive', icon: 'archive', title: 'Take it off the board' },
@@ -46,7 +46,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   restore: { label: 'Restore', icon: 'restore', title: 'Take it out of the trash' },
   top: { label: 'Move to the top', icon: 'up', title: 'Put it first in the backlog' },
   'take-out': { label: 'Take out', icon: 'back', title: 'Take it out of the line. It waits for you again' },
-  'take-back': { label: 'Take back', icon: 'back', title: 'Undo what it has changed. That lands like other work' },
+  'take-back': { label: 'Revert', icon: 'back', title: 'Undo its changes with a new task' },
   'hand-over': { label: 'Hand over…', icon: 'team', title: 'Leave it to somebody else on the team' },
   cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and throw its changes away', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
@@ -162,14 +162,13 @@ export function useTaskActions() {
       }
       case 'land': {
         const { organization, rules: { land } } = rules.here!;
-        const said = await excuse('land', 'Land it as the workspace has chosen?', `In ${organization} work lands ${LANDS[land!]}.`);
+        const said = await excuse('land', 'Bypass this rule?', `In ${organization}, changes are merged ${LANDS[land!]}.`);
         return said && { anyway: [said] };
       }
       case 'take-back': return agreed({
-        title: 'Take this work back?',
-        message: `A new task undoes what “${taskName(task)}” has changed in ${landedIn(task).map(basename).join(' and ')}, and lands like other work. `
-          + 'What came later stays. Only files are taken back, not what the changes did while they were in use.',
-        confirmLabel: 'Take back',
+        title: 'Revert this task?',
+        message: `A new task reverts the changes of “${taskName(task)}” in ${landedIn(task).map(basename).join(' and ')}. Later changes are kept.`,
+        confirmLabel: 'Revert',
       });
       case 'cancel': return agreed({
         title: 'Cancel this task?',
@@ -247,7 +246,7 @@ export function useTaskActions() {
     done: (answer, task, what) => {
       if (what === 'review') return 'The review has started. It takes some minutes.';
       if (what !== 'take-back') return '';
-      return (answer as Task).status === 'committing' ? `“${taskName(task)}” is undone. That lands now.` : `Later work has changed the same files, so an agent takes “${taskName(task)}” back.`;
+      return (answer as Task).status === 'committing' ? `Reverting “${taskName(task)}”.` : `Later work changed the same files, so an agent is reverting “${taskName(task)}”.`;
     },
   });
 

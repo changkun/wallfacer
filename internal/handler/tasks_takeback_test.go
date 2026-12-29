@@ -60,7 +60,7 @@ func TestTakeBack_LandsAtOnce(t *testing.T) {
 	if made.Status != store.TaskStatusCommitting || !slices.Contains(f.r.LandCalls, made.ID) || len(f.r.RunBackgroundCalls) != 0 {
 		t.Errorf("the task is %s, landing %v, agents %v", made.Status, f.r.LandCalls, f.r.RunBackgroundCalls)
 	}
-	if made.Title != "Take back: add a parser" || *made.TakesBack != id || made.BranchName != "task/back" || made.Targets[f.repo] != "main" {
+	if made.Title != "Revert: add a parser" || *made.TakesBack != id || made.BranchName != "task/back" || made.Targets[f.repo] != "main" {
 		t.Errorf("the task is %+v", made)
 	}
 	f.takeBack(t, id, http.StatusConflict, "task_taken_back")

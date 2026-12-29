@@ -97,7 +97,7 @@ func TestRules_WherePullRequestsCannotBe(t *testing.T) {
 	team.says(rules.Rules{Land: rules.ByPull})
 	repo, _ := ofAcme(t, "tally")
 	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
-	wantStop(t, b.land(b.addWork("work.txt", "work")), store.ProblemHost, "An owner of Acme can leave it out")
+	wantStop(t, b.land(b.addWork("work.txt", "work")), store.ProblemHost, "An owner of Acme can exclude it")
 }
 
 // TestRules_OnlyTheMainBranch leaves work alone that belongs on another branch, work that
@@ -153,7 +153,7 @@ func TestRules_WhoLooksBefore(t *testing.T) {
 		}
 	}
 	automation := store.Acceptance{By: store.TriggerAutoSubmit}
-	const text = "In Acme agents look at work before it lands. Have it reviewed, and accept it again."
+	const text = "Acme requires a review by an agent before the merge. Start a review, then accept the work again."
 
 	team.says(rules.Rules{Review: rules.ByAgent})
 	wantStop(t, b.land(task), store.ProblemReview, text)

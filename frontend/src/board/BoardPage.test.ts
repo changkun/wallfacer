@@ -214,7 +214,7 @@ describe('a card of a board with many', () => {
       { id: 'b', depends_on: ['w'], ...old }, { id: 'new', created_at: '2026-12-25T09:59:30Z' },
       { id: 'r', kind: 'routine', routine_enabled: true, routine_next_run: '2026-12-25T12:00:45Z', ...old },
     ]);
-    expect(column('Done').textContent).toContain('Being taken back');
+    expect(column('Done').textContent).toContain('Reverting');
     expect(column('Waiting').textContent).toContain('#7');
     drawn();
     vi.advanceTimersByTime(1000);

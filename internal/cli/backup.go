@@ -118,7 +118,7 @@ func saveBackup(ctx context.Context, p backup.Place, file string, secrets bool, 
 	if !secrets {
 		say.WriteString("- keys, tokens and sign-ins; --with-secrets adds them\n")
 	}
-	say.WriteString("- your repositories, and the changes of tasks that have not landed\n")
+	say.WriteString("- your repositories, and the changes of tasks that are not merged\n")
 	if secrets {
 		say.WriteString("\nYour keys, tokens and sign-ins are in it. Keep it like a password.\n")
 	}

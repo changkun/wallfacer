@@ -59,7 +59,7 @@ it('shows what everybody works on, whose it is, and what waits for whom', async 
   expect(titles('Done')).toEqual(['Untitled task', 'rounding']);
 
   expect(facts('sign out')).toEqual(['Ada', 'App', '1h ago']);
-  expect(facts('parser')).toEqual(['Bo', 'Landing', 'Bank', '3h ago']);
+  expect(facts('parser')).toEqual(['Bo', 'Merging', 'Bank', '3h ago']);
   expect(facts('retry')).toEqual(['Bo', 'Failed', 'Needs Bo', 'Bank']);
   expect(facts('totals')).toEqual(['Ada', 'Needs you', 'App', '2h ago']);
   expect(facts('Untitled task')).toContain('Cancelled');

@@ -40,7 +40,7 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <AppDialog open :title="`Try “${name}”`" description="This makes a task and starts it. Nothing lands until you accept the work." :initial-focus="() => field?.element()" @close="emit('close')">
+  <AppDialog open :title="`Try “${name}”`" description="Creates a task and starts it." :initial-focus="() => field?.element()" @close="emit('close')">
     <div @keydown="onKeydown"><MarkdownField ref="field" v-model="text" :rows="5" label="What it should work on" placeholder="What should it work on?" :sources="[fileSource]" /></div>
     <template #foot>
       <p class="try__error" role="alert">{{ making.error.value }}</p>

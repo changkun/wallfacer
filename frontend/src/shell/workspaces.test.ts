@@ -204,11 +204,11 @@ describe('the branches', () => {
   it('says why git changed nothing', async () => {
     serve({
       'GET /git/status': [folder],
-      'POST /git/rebase-on-main': new Refusal(409, 'The work of a task is landing in this repository now.', 'git_work_lands'),
+      'POST /git/rebase-on-main': new Refusal(409, 'A task is being merged in this repository. Try again in a moment.', 'git_work_lands'),
     });
     await show(WorkspaceBranches, { pinia });
     await press(/^Rebase topic/);
-    expect(toasts()).toEqual([expect.stringContaining('The work of a task is landing in this repository now.')]);
+    expect(toasts()).toEqual([expect.stringContaining('A task is being merged in this repository. Try again in a moment.')]);
   });
 
   const landing = (id: string, title: string, over: LandingIn) => aTask({
@@ -223,11 +223,11 @@ describe('the branches', () => {
       'POST /git/line-questions': new Refusal(409, 'Your commits change the same lines as those of the remote.', 'conflict', { files: ['greet.go', 'wave.go'] }),
     });
     const { host } = await show(WorkspaceBranches, { pinia });
-    expect(host.textContent).toContain('Nothing lands on main: the remote does not answer.');
-    expect(control('Ask again').title).toBe('fatal: could not resolve host');
+    expect(host.textContent).toContain('Merging into main is paused: the remote is unreachable.');
+    expect(control('Retry').title).toBe('fatal: could not resolve host');
     answer = { questions: [{ folder: folder.path, branch: 'main', here: 2, remote: 1 }] };
-    await press('Ask again');
-    expect(host.textContent).toContain('it has 2 commits here that are not on the remote, which has 1 other.');
+    await press('Retry');
+    expect(host.textContent).toContain('local and remote have diverged (2 local commits, 1 remote commit)');
     expect(toasts()).toEqual([expect.stringContaining('Your commits change the same lines as those of the remote. (greet.go, wave.go)')]);
     expect(server.sent('POST /git/line-questions')).toEqual([{ folder: folder.path }]);
   });

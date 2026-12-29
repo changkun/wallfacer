@@ -78,7 +78,7 @@ func (l *landing) askHost(ctx context.Context, p *part, way shipchoice.Land) err
 // notOnHost says that there can be no pull request, and who can change that: whoever wants one.
 func (l *landing) notOnHost(p *part) error {
 	if !l.r.choicesOf(l.home).ShippingFor(p.folder).Land.ByPull() {
-		return forPerson(store.ProblemHost, nil, "In %s work lands by a pull request, and %s is not on GitHub, so there can be none. An owner of %[1]s can leave it out of the rules.",
+		return forPerson(store.ProblemHost, nil, "%s requires pull requests, but %s is not on GitHub. An owner of %[1]s can exclude it from the rules.",
 			l.r.rules.From(p.folder).Organization, p.name())
 	}
 	return forPerson(store.ProblemHost, nil, "%s is not on GitHub, so there can be no pull request. Choose another way for it in the settings of the workspace.", p.name())
@@ -122,9 +122,9 @@ func (l *landing) hear(ctx context.Context, p *part, pull github.Pull, way shipc
 	}
 	switch pull.State {
 	case github.PullMerged:
-		return forPerson(store.ProblemMerged, nil, "The pull request #%d of %s was merged without the last changes. Accept the work again to land them as well.", ref.Number, p.name())
+		return forPerson(store.ProblemMerged, nil, "The pull request #%d of %s was merged without the latest changes. Accept the work again to merge them.", ref.Number, p.name())
 	case github.PullClosed:
-		return forPerson(store.ProblemClosed, nil, "The pull request #%d of %s was closed without a merge. Accept the work again if it should land all the same.", ref.Number, p.name())
+		return forPerson(store.ProblemClosed, nil, "The pull request #%d of %s was closed without merging. Accept the work again to merge it anyway.", ref.Number, p.name())
 	}
 	return nil
 }
@@ -142,7 +142,7 @@ func nothingElse(parts []*part) error {
 			more = !changes.Empty()
 		}
 		if more {
-			return forPerson(store.ProblemMerged, nil, "A pull request of this work was merged. The changes in %s are not in it: accept the work to land them as well.", p.name())
+			return forPerson(store.ProblemMerged, nil, "A pull request of this work was merged without the changes in %s. Accept the work to merge them.", p.name())
 		}
 	}
 	return nil

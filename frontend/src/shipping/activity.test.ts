@@ -28,7 +28,7 @@ test('each change has who accepted it and what had looked at it, under the relea
     [asks()]: answer([
       change('by hand', { entries: [], release: '' }),
       change('two at once', { pull: 9, entries: [entry({ by: 'automation', tested: 'by an agent' }), entry({ task: '22222222', by: 'automation', tested: '`make check`', reviewed: 'by agents, no findings' })] }),
-      change('months', { commits: 2, entries: [entry({ tested: 'by an agent, `make check`', reviewed: 'by agents, 2 findings', looked_at: 'a.sql', except: ['landed by a push (the site was down)'] })] }),
+      change('months', { commits: 2, entries: [entry({ tested: 'by an agent, `make check`', reviewed: 'by agents, 2 findings', looked_at: 'a.sql', except: ['not by a pull request (the site was down)'] })] }),
     ]),
   });
   expect(groups()).toEqual([

@@ -13,7 +13,7 @@ const held = computed(() => heldFolders(props.task));
 </script>
 
 <template>
-  <section v-if="stop || held.length" class="landing" aria-label="Why the work has not landed">
+  <section v-if="stop || held.length" class="landing" aria-label="Merge problem">
     <template v-if="stop">
       <MarkdownText :text="stop.text" />
       <details v-if="stop.detail">

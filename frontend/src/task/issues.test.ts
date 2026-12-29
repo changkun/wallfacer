@@ -88,7 +88,7 @@ describe('a task for an issue', () => {
     await press('From an issue');
     await key(search(), 'Enter');
     expect(textIn(prompt())).toBe('Look at the time zone first.\n\nResolve the issue #3 of acme/app.');
-    box('Close it when the work lands').click();
+    box('Close when the work is merged').click();
     await settle();
     expect(useNewTaskStore().form.about?.closes).toBe(false);
 
@@ -132,7 +132,7 @@ describe('a task for an issue', () => {
     expect(textIn(prompt())).toBe('Resolve the issue #7 of acme/ideas.');
     expect(control(/^acme\/ideas#7/)).toBeTruthy();
     // No commit of this workspace can close it.
-    expect(says()).not.toContain('Close it when the work lands');
+    expect(says()).not.toContain('Close when the work is merged');
     await press('Add the task');
     expect((s.sent('POST /tasks')[0] as { about: TaskAbout }).about.closes).toBe(false);
   });
@@ -217,7 +217,7 @@ describe('a task for an issue', () => {
     expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ name: 'ENG-7' });
     expect(textIn(prompt())).toBe('Resolve the issue ENG-7.');
     expect(control(/^ENG-7 The import/).getAttribute('href')).toBe(`${LINEAR}/ENG-7/words`);
-    expect(box('Close it when the work lands').checked).toBe(true);
+    expect(box('Close when the work is merged').checked).toBe(true);
   });
 
   it('takes an address of Linear where that is connected', async () => {
@@ -265,7 +265,7 @@ describe('a task for an issue', () => {
     const about: TaskAbout = { kind: 'issue', source: 'acme/app', id: '3', title: 'The wrong week', url: `${APP}/issues/3`, closes: true };
     const s = serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'PATCH /tasks/t': aTask({ id: 't' }) });
     await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 't', prompt: 'Greet', about }) } });
-    box('Close it when the work lands').click();
+    box('Close when the work is merged').click();
     await settle();
     await press('Save');
     await press('The task is not for this issue');

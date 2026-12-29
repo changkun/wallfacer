@@ -31,7 +31,7 @@ const why = computed(() => {
   switch (task.status) {
     case 'backlog': return 'Read with the prompt when the task starts.';
     case 'in_progress': return task.is_test_run ? 'Read after the test.' : 'Read after this turn.';
-    case 'committing': return 'Read after the landing.';
+    case 'committing': return 'Read after the merge.';
   }
   const paused = pause(task, workspace.state?.workspace.turns_alone ?? 0);
   if (paused) return `${paused}. Read with your next message.`;

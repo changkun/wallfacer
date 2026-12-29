@@ -24,7 +24,7 @@ const PLANS = {
   standup: { remind: 5 }, fair: { remind: -540 },
   week: { remind: 10, prepare: true, notes: true, write_up: true },
   user: { remind: 30, notes: true, write_up: true },
-  release: { remind: 10, prepare: true, task: 'Collect what has landed since the last release and write the notes for 0.9 from it.' },
+  release: { remind: 10, prepare: true, task: 'Collect what was merged since the last release and write the notes for 0.9 from it.' },
 };
 
 export function writeSchedule(config, workspace) {

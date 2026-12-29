@@ -24,7 +24,7 @@ const starting = useAction(async () => { emit('change', await writeBrief(props.n
   <p v-if="brief?.state === 'writing'" class="brief__line" role="status"><AppIcon name="spinner" :size="13" /> An agent writes the brief.</p>
   <template v-else>
     <p v-if="brief?.problem" class="brief__line brief__failed" role="alert">The brief was not written. {{ ANSWER_PROBLEM[brief.problem] }}</p>
-    <p v-else-if="!brief?.text" class="brief__line">An agent can write a page about where things stand: what was decided and promised before, what became of it, and what has landed since.</p>
+    <p v-else-if="!brief?.text" class="brief__line">A summary of earlier decisions, open promises and what was merged since.</p>
     <p v-if="starting.error.value" class="brief__line brief__failed" role="alert">{{ starting.error.value }}</p>
   </template>
   <MarkdownText v-if="brief?.text" class="brief__text" :text="brief.text" />

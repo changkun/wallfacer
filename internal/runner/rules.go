@@ -53,7 +53,7 @@ func (l *landing) wantReview(task *store.Task) error {
 	if l.onHost || !task.LacksReview(l.r.rulesOf(task), !task.Landing.ByAutomation) {
 		return nil
 	}
-	return forPerson(store.ProblemReview, nil, "In %s agents look at work before it lands. Have it reviewed, and accept it again.",
+	return forPerson(store.ProblemReview, nil, "%s requires a review by an agent before the merge. Start a review, then accept the work again.",
 		l.r.rules.From(task.Folders(l.home.folders)...).Organization)
 }
 

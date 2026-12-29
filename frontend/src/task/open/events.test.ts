@@ -33,7 +33,7 @@ describe('the history of a task', () => {
       to('waiting', 'committing'), to('committing', 'in_progress', 'feedback'), to('in_progress', 'committing', 'system'), to('committing', 'waiting', 'system'),
       to('waiting', 'committing'), to('committing', 'waiting'),
     ])).toEqual([
-      'Accepted', 'The work did not land yet, and the agent goes on with it', 'Accepted', 'The work did not land, and the task waits for you', 'Accepted', 'Taken out of the line',
+      'Accepted', 'Not merged yet, the agent continues', 'Accepted', 'Not merged, waiting for you', 'Accepted', 'Taken out of the line',
     ]);
   });
 

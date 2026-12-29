@@ -23,15 +23,15 @@ import (
 
 var (
 	failTaskNotLanded = newFailure(http.StatusConflict, "task_not_landed",
-		"Only changes that are merged can be taken back.")
+		"Only merged changes can be reverted.")
 	failTaskAtWorkAgain = newFailure(http.StatusConflict, "task_at_work_again",
-		"This task goes on with its work. Accept or cancel that first, then take all of it back.")
+		"This task is still being worked on. Accept or cancel it first, then revert it.")
 	failTaskTakenBack = newFailure(http.StatusConflict, "task_taken_back",
-		"Another task takes this work back already.")
+		"Another task is already reverting this work.")
 	failNothingToTakeBack = newFailure(http.StatusConflict, "task_nothing_to_take_back",
-		"The changes of this task are not on their branch any more, so there is nothing to take back.")
+		"The changes of this task are no longer on their branch. There is nothing to revert.")
 	failTakeBack = newFailure(http.StatusInternalServerError, "task_take_back_failed",
-		"Git could not take this work back, and nothing has changed. The server log has the reason.")
+		"The revert failed. See the server log.")
 )
 
 // TakeBackTask makes a task that undoes what another one has landed. Git does it
@@ -59,7 +59,7 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	// What has begun is finished, also when the browser has gone.
 	ctx := context.WithoutCancel(r.Context())
-	opts := store.TaskCreateOptions{ID: uuid.New(), TakesBack: &id, Title: "Take back: " + tasks[i].Label(), Project: b.projectAfter(tasks[i].Project)}
+	opts := store.TaskCreateOptions{ID: uuid.New(), TakesBack: &id, Title: "Revert: " + tasks[i].Label(), Project: b.projectAfter(tasks[i].Project)}
 	setOwner(r.Context(), &opts)
 	back, err := b.runner.TakeBack(ctx, opts.ID, &tasks[i])
 	switch {

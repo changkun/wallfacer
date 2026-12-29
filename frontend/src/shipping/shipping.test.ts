@@ -140,15 +140,15 @@ test('a branch that fails because of one task can have it taken back', async () 
   const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: false, repair: null };
   const page = aPage({ repositories: [aRepository({ failure })] });
   const task = aTask({ id: 't1', title: 'New logo', status: 'done', archived: true, commit_hashes: { '/code/tally': commit(3) } });
-  const back = aTask({ id: 't2', title: 'Take back: New logo', status: 'committing', takes_back: 't1' });
+  const back = aTask({ id: 't2', title: 'Revert: New logo', status: 'committing', takes_back: 't1' });
   const server = await open(page, { 'GET /tasks/t1': task, 'POST /tasks/t1/take-back': back });
-  await press('Take back');
-  Object.assign(page.repositories[0]!, { failure: { ...failure, repair: { id: 't2', title: 'Take back: New logo' } } });
+  await press('Revert');
+  Object.assign(page.repositories[0]!, { failure: { ...failure, repair: { id: 't2', title: 'Revert: New logo' } } });
   useDialogStore().accept();
   await settle();
   expect(server.sent('POST /tasks/t1/take-back')).toHaveLength(1);
-  expect(wordsOf(part('main fails'))).toContain('Repaired in Take back: New logo');
-  expect(() => control('Take back')).toThrow();
+  expect(wordsOf(part('main fails'))).toContain('Fix: Revert: New logo');
+  expect(() => control('Revert')).toThrow();
 });
 
 test('a press has an agent repair the branch, and the page names the task', async () => {

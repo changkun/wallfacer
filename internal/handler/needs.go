@@ -195,10 +195,10 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 
 // needOfLine is that accepted work cannot land in a repository.
 func needOfLine(q *runner.Question) *need {
-	n := &need{about: "Nothing lands in " + filepath.Base(q.Folder), path: "/board"}
-	n.stop = stop{why: fmt.Sprintf("%s has gone on here and on the remote", q.Branch), do: "Rebase your commits"}
+	n := &need{about: "Merging is paused in " + filepath.Base(q.Folder), path: "/board"}
+	n.stop = stop{why: fmt.Sprintf("Local and remote %s have diverged", q.Branch), do: "Rebase your commits"}
 	if q.NoAnswer != "" {
-		n.stop = stop{why: "The remote does not answer", do: "See whether you can reach it", after: endsByItself}
+		n.stop = stop{why: "The remote is unreachable", do: "Check the network and your access", after: endsByItself}
 	}
 	return n
 }
@@ -227,7 +227,7 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	case ready && b.lacksReview(t, true):
 		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
 	case ready && !b.needsNoLook(ctx, t):
-		return stop{why: "The work has changes that a person looks at before they land"}
+		return stop{why: "Some of its files need your review"}
 	case ready && b.AutosubmitEnabled():
 		return stop{why: "The work is ready, but was not accepted by itself", do: "Look at it and accept it", after: endsByItself}
 	case t.Landing != nil && t.Landing.Stop != nil:

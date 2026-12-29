@@ -4,8 +4,8 @@ import type { TeamRules } from '../api/types';
 import type { ModelAccount, RuleAlone, RuleLand, RuleName, RuleReview } from '../api/types.gen';
 import { ACCOUNT } from '../lib/labels';
 
-/** What follows "Work lands". */
-export const LANDS: Record<RuleLand, string> = { pull: 'by a pull request', pull_merged: 'by a pull request that a person merges', push: 'by a direct push' };
+/** What follows "Changes are merged". */
+export const LANDS: Record<RuleLand, string> = { pull: 'by pull request', pull_merged: 'by a person in a pull request', push: 'by direct push' };
 export const LOOKS: Record<RuleReview, string> = { agent: 'by an agent', person: 'by another person' };
 /** What follows "Automation may". */
 export const MAY: Record<RuleAlone, string> = { nothing: 'do nothing', start: 'start tasks', judge: 'do everything except accept work' };
@@ -36,8 +36,8 @@ export const accountsOf = (accounts: ModelAccount[]) => all(accounts.map((a) => 
 /** What has been said, one sentence for each rule. */
 export function sentences(r: TeamRules): Sentence[] {
   const said: [RuleName, string | false | undefined][] = [
-    ['land', r.land && `Work lands ${LANDS[r.land]}`],
-    ['review', r.review && (r.review === 'agent' ? 'An agent reviews work before it lands' : 'Another person approves work before it lands')],
+    ['land', r.land && `Changes are merged ${LANDS[r.land]}`],
+    ['review', r.review && (r.review === 'agent' ? 'An agent reviews changes before they are merged' : 'Another person approves changes before they are merged')],
     ['look', r.look_at.length > 0 && `A person reviews changes in ${all(r.look_at, 'or')}`],
     ['alone', r.alone && { nothing: 'No automation', start: 'Automation may start tasks, people review them', judge: 'Automation may do everything except accept work' }[r.alone]],
     ['accounts', r.accounts.length > 0 && `Only models from ${accountsOf(r.accounts)}`],

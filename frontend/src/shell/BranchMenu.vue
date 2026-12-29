@@ -93,7 +93,7 @@ function onEnter(e: Event) {
         <AppIcon name="add" :size="14" /><span>Create the branch “{{ wanted }}”</span>
       </button>
       <section v-if="line.length" class="branch-line" aria-labelledby="branch-line">
-        <h3 id="branch-line" class="eyebrow">Landing here</h3>
+        <h3 id="branch-line" class="eyebrow">Merging here</h3>
         <RouterLink v-for="{ task, text } in line" :key="task.id" class="branch-item" :to="taskLink(task.id)" @click="close">
           <span>{{ taskName(task) }}</span><small>{{ text }}</small>
         </RouterLink>
