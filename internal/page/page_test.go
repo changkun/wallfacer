@@ -118,3 +118,33 @@ func TestTell(t *testing.T) {
 		t.Errorf("the folder was not made: %v", err)
 	}
 }
+
+// TestNoFolder holds that a folder that cannot be there is an error, and not one without pages.
+func TestNoFolder(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := page.Of(file)
+	if _, err := f.List(); err == nil {
+		t.Error("no error for the list")
+	}
+	if err := f.Make(); err == nil {
+		t.Error("no error when it is made")
+	}
+	if err := f.Delete("plan.html"); err == nil || errors.Is(err, page.ErrNotFound) {
+		t.Errorf("delete a page: %v, want what is wrong with the folder", err)
+	}
+}
+
+// TestIn finds the pages that agents have written into a repository.
+func TestIn(t *testing.T) {
+	t.Parallel()
+	repository := t.TempDir()
+	f := page.In(repository)
+	write(t, f, "plan.html")
+	if got := listed(t, f); !slices.Equal(got, []string{"plan.html"}) || f.Dir() != filepath.Join(repository, "artifacts") {
+		t.Errorf("%v in %s", got, f.Dir())
+	}
+}
