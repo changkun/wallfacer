@@ -38,7 +38,7 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
 <template>
   <div class="server">
     <PageBar v-if="profile.me" class="server-bar" :name="organization ?? 'Wallfacer'" :to="organization ? undefined : '/'">
-      <template #before><RouterLink to="/" class="server-mark" aria-label="Wallfacer"><BrandMark in-link :size="22" /></RouterLink></template>
+      <template #before><RouterLink to="/" class="server-mark" aria-label="Wallfacer"><BrandMark in-link :size="20" /></RouterLink></template>
       <PersonMenu />
     </PageBar>
     <OfflineBar />
@@ -70,6 +70,10 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
 }
 .server-mark {
   display: flex;
+}
+/* The name of the page is not there, and the ground of an open tab would touch the mark. */
+.topbar--tight .server-mark {
+  margin-right: 6px;
 }
 .server-wait {
   width: min(480px, 100%);

@@ -39,7 +39,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
 
 <template>
   <SettingsCard title="Wallfacer">
-    <template #icon><BrandMark :size="44" /></template>
+    <template #icon><BrandMark :size="32" /></template>
     <div class="row"><span class="row-title">Version</span><span class="row-end">{{ version || 'Development build' }}</span></div>
     <LoadState :of="env" :lines="newer ? 5 : 2" failed="The settings could not be loaded.">
       <template #default="{ value }">
