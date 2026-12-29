@@ -54,7 +54,7 @@ func KindOf(subject string) string {
 }
 
 // mostKinds is how many colors a person tells apart in one drawing.
-const mostKinds = 5
+const mostKinds = 4
 
 // Kinds counts the kinds of commits, the most frequent first and the rare ones together at
 // the end. Where fewer than half of the commits name one, the few that do say nothing about

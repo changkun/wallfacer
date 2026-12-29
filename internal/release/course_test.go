@@ -50,7 +50,7 @@ func TestRareKindsAreCountedTogether(t *testing.T) {
 		want string
 	}{
 		{map[string]int{"fix": 3, "feat": 5}, "[{feat 5} {fix 3}]"},
-		{map[string]int{"a": 6, "b": 5, "c": 4, "d": 3, "e": 2, "f": 1, "g": 1, "": 2}, "[{a 6} {b 5} {c 4} {d 3} {e 2} { 4}]"},
+		{map[string]int{"a": 6, "b": 5, "c": 4, "d": 3, "e": 2, "f": 1, "g": 1, "": 2}, "[{a 6} {b 5} {c 4} {d 3} { 6}]"},
 		{map[string]int{"fix": 2, "": 3}, "[{ 5}]"},
 		{nil, "[{ 0}]"},
 	} {
