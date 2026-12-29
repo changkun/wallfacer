@@ -228,13 +228,14 @@ export function inspect({ foreign }) {
   //    text is as high as its line, and so are the lines of a diff and what is drawn to a scale.
   const inText = (el) => el.matches('a') && (!!el.closest('.prose-content') || (style(el).display.startsWith('inline') && [...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())));
   const inRow = (el) => {
-    const row = el.closest('li, .release__line, .pick, [data-task]');
     const over = getComputedStyle(el, '::after');
-    return !!row && row.getBoundingClientRect().height >= 39.5 && (style(row).cursor === 'pointer' || (over.position === 'absolute' && over.top === '0px' && over.bottom === '0px'));
+    const covers = over.position === 'absolute' && over.top === '0px' && over.bottom === '0px';
+    const row = el.closest(`li, .release__line, .pick, [data-task]${covers ? ', .row' : ''}`);
+    return !!row && row.getBoundingClientRect().height >= 39.5 && (covers || style(row).cursor === 'pointer');
   };
   const LIES_OVER = '.frost, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
-    for (const el of all.filter((e) => e.matches(CONTROL) && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
+    for (const el of all.filter((e) => e.matches(CONTROL) && style(e).pointerEvents !== 'none' && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);
       if (real.height >= 39.5 || !box || box.bottom - box.top < real.height - 1) continue;
       const x = (box.left + box.right) / 2, y = (real.top + real.bottom) / 2;
