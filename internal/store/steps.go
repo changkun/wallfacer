@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,6 +38,15 @@ type StepRun struct {
 	// Outcome is empty while the agent works.
 	Outcome StepOutcome `json:"outcome,omitempty"`
 }
+
+// ofHook begins the short name of an agent that only a hook has.
+const ofHook = "hook-"
+
+// HookAgent returns the short name of the agent of a hook, which says what of the hooks it is.
+func HookAgent(of string) string { return ofHook + of }
+
+// IsOfHook reports whether the agent worked for a hook, such as a review, and not on the task itself.
+func (s StepRun) IsOfHook() bool { return strings.HasPrefix(s.Agent, ofHook) }
 
 // Conversation is where an agent goes on with what it has said and heard.
 type Conversation struct {

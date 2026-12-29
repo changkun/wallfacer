@@ -45,7 +45,7 @@ func roleOf(hook hooks.Hook) AgentRole {
 	if hook.Changes {
 		can = agents.CapWorkspaceWrite
 	}
-	return AgentRole{Slug: "hook-" + hook.Of(), Title: hook.Label(), Capabilities: []string{can}, Model: hook.Model}
+	return AgentRole{Slug: store.HookAgent(hook.Of()), Title: hook.Label(), Capabilities: []string{can}, Model: hook.Model}
 }
 
 // follow has the agent work, and returns what the hook has come to. An agent that gives no
