@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/mention"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -456,12 +457,32 @@ func (h *Handler) instructionsOf(ctx context.Context, t *agentTurn) agentsession
 			agentsession.Instruction{About: "pages", Text: t.pages.Tell()},
 			agentsession.Instruction{About: "drawings", Text: t.drawings.Tell()})
 	}
-	return append(about,
+	about = append(about,
 		agentsession.AboutFolders(t.workspaces),
 		agentsession.Instruction{About: "project", Text: t.project},
 		agentsession.Instruction{About: "notes", Text: t.notes},
 		agentsession.Instruction{About: "tasks", Text: t.tasks},
 	)
+	return append(about, t.known(ctx).Tell(ctx, t.prompt)...)
+}
+
+// known is where the agent finds the tasks and specs that a message names. Of the task that the
+// chat is about, and of those that were made in it, it is told anyway.
+func (t *agentTurn) known(ctx context.Context) mention.Known {
+	return mention.Known{
+		Store: t.store,
+		For:   principalFrom(ctx),
+		Leaves: func(task *store.Task) bool {
+			return task.ID.String() == t.pinnedTask || task.FromChat != nil && task.FromChat.Chat == t.threadID
+		},
+		Spec: func(path string) (title, at string, found bool) {
+			f, found := spec.Find(t.places, path)
+			if !found {
+				return "", "", false
+			}
+			return f.Title(), t.whereIs(path), true
+		},
+	}
 }
 
 // createNamedSpec creates the spec that the prompt asks for in its first line,

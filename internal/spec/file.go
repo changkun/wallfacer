@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -60,6 +62,14 @@ func (f File) Read() (*Spec, error) {
 		return nil, &UnreadableError{f.Path, err}
 	}
 	return s, nil
+}
+
+// Title returns what the spec is called. One that cannot be read has the name of its file.
+func (f File) Title() string {
+	if s, err := f.Read(); err == nil && s.Title != "" {
+		return s.Title
+	}
+	return strings.TrimSuffix(path.Base(f.Path), ".md")
 }
 
 // SetStatus gives the spec another status. from lists the statuses this is
