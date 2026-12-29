@@ -76,6 +76,6 @@ async function connected() {
   white-space: pre-wrap;
 }
 .sources__more {
-  margin-left: -8px;
+  margin-left: calc(-1 * var(--beside));
 }
 </style>

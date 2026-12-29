@@ -161,6 +161,6 @@ async function settle() {
 .comment__actions {
   display: flex;
   gap: 4px;
-  margin-left: -8px;
+  margin-left: calc(-1 * var(--beside));
 }
 </style>
