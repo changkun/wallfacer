@@ -83,7 +83,8 @@ func newSpecError(path string, why *refusal) specError {
 
 // dispatchSpecs makes a task of each spec, with the text of the spec as its
 // prompt, and links the spec to it. Specs that cannot be dispatched are left out
-// and listed, unless one of the paths is a parent: then it is all or nothing.
+// and listed, unless one of the paths is a parent: then it is all or nothing. So
+// is one whose task stays in the backlog although it was to start.
 func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []string, req *specTransitionRequest) {
 	if len(req.Paths) == 0 {
 		fail(w, r, failSpecPathMissing, nil)
@@ -120,7 +121,7 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 		if !req.Run {
 			continue
 		}
-		if err := b.startDispatched(r.Context(), s, task); err != nil {
+		if err := b.work.Start(r.Context(), task.ID, store.TriggerUser, nil); err != nil {
 			refused = append(refused, newSpecError(task.SpecSourcePath, &refusal{failure: failSpecTaskNotStarted, cause: err}))
 		}
 	}
@@ -147,18 +148,6 @@ func (b *Board) dispatchedTasks(r *http.Request, plan spec.DispatchPlan) []store
 		setOwner(r.Context(), &options[i])
 	}
 	return options
-}
-
-// startDispatched starts the agent on a new task. A task whose status cannot be
-// stored is not started, because the board would show it as waiting.
-func (h *Handler) startDispatched(ctx context.Context, s *store.Store, task store.Task) error {
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		return err
-	}
-	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusBacklog, store.TaskStatusInProgress, store.TriggerUser, nil))
-	h.runner.RunBackground(task.ID)
-	return nil
 }
 
 // undispatchSpecs cancels the tasks of dispatched specs and makes the specs

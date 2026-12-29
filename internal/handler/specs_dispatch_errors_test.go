@@ -144,6 +144,21 @@ func TestDispatchRoute_RunStartsTheTask(t *testing.T) {
 	}
 }
 
+// What a spec is dispatched for takes the places of the workspace like any other task.
+func TestDispatchRoute_RunStartsNoMoreThanThereIsRoomFor(t *testing.T) {
+	t.Parallel()
+	f := newDispatchFixture(t)
+	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
+	writeTestSpec(t, f.ws, "specs/local/b.md", testSpecValidated)
+	resp := f.dispatch(t, true, "specs/local/a.md", "specs/local/b.md")
+	if len(resp.Dispatched) != 2 || len(resp.Errors) != 1 || resp.Errors[0].Code != "spec_task_not_started" {
+		t.Errorf("the answer is %+v, want two tasks, one of which is not started", resp)
+	}
+	if calls := f.runner.RunCalls(); len(calls) != 1 || f.store.CountRegularInProgress() != 1 {
+		t.Errorf("%d agents work on %d tasks, and the workspace has one place", len(calls), f.store.CountRegularInProgress())
+	}
+}
+
 // TestDispatchRoute_DependencyOutsideTheBatch links the new task to the task of
 // a dependency dispatched earlier. A dependency that is missing or unreadable
 // is left out.
