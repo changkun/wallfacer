@@ -203,7 +203,7 @@ before you merge it.
 - **Issues, Errors and Release are new switches.** Issues makes a task of each open issue with
   a label that you choose, at most 20 at a time, and Errors of each new error in production, at
   most ten a day. Release makes a release with each merge, daily or weekly, once the checks
-  have passed.
+  have passed, with the version and notes that **Release…** suggests.
 
 - **Fix takes the place of Repair and Revise.** It sends the agent failed checks, conflicts and
   reviews on GitHub, and stops when the agent has had its turns without you.
@@ -293,21 +293,23 @@ before you merge it.
 
 ### Shipping
 
-- **The page begins with what waits for you, then what you can release.** The changes, the
-  releases and the errors are in tabs below.
+- **The page begins with what waits for you and how many tasks are ready to release.** Tabs
+  below have what is not released, the releases with what came in each, and the errors. A
+  filter shows changes that were not tested or not approved.
 
-- **The version and the notes of a release are proposed.** The version follows from your commit
-  messages, if they begin with `feat:` or `fix:`.
+- **Release… suggests the version and the notes.** If your commit messages begin with words
+  such as `feat:`, a new feature raises the middle number and, from version 1 on, a breaking
+  change the first. The notes have a line for each task and each fix, and leave out chores.
 
 - **How work ships is two choices, Merge and Release**, on the page **Shipping** of the
   settings of a workspace.
 
-- **Create pull request on a task does all of it**: it commits the work, pushes the branch and
-  opens the pull request, also in a workspace that uses none.
+- **Create pull request on a task does all of it**, also in a workspace that uses none: it
+  commits, pushes the branch and opens the pull request.
 
-- **You can review pull requests of others.** Comment on lines and post one review in your
-  name. With **Agent review** agents look at it first, and you change or remove what they
-  found.
+- **You can review pull requests of others.** With **Agent review**, agents look for problems
+  first, and you keep or drop each one. Nothing is posted until you press **Approve**, **Send
+  back** or **Comment**.
 
 - **The errors of the released app are on the page** once you connect its address, Sentry or a
   command that prints them. An error names the task that probably caused it; **Fix** begins a
@@ -320,7 +322,7 @@ before you merge it.
   where Merge and Release are set.
 
 - **New commits of a remote are found every three minutes**, on any host. **Pull**, **Push**
-  and **Rebase** appear with their number under the name of the workspace. See
+  and **Rebase** are under the name of the workspace. See
   [Shipping](https://github.com/changkun/wallfacer/blob/main/docs/guide/shipping.md).
 
 ### Working copies
