@@ -5,6 +5,7 @@ package edge
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json/v2"
@@ -30,6 +31,7 @@ import (
 // terminalSession is one shell.
 type terminalSession struct {
 	id       string
+	cwd      string // where the shell began
 	term     *pty.Terminal
 	cancel   context.CancelFunc // stops the goroutine that fills outputCh
 	outputCh chan []byte        // what the shell printed; closed when nothing more comes
@@ -55,7 +57,7 @@ func (r *sessionRegistry) create(connCtx context.Context, cwd string, size pty.S
 	id := uuid.New().String()
 	ctx, cancel := context.WithCancel(connCtx)
 	outputCh := make(chan []byte, 64)
-	sess := &terminalSession{id: id, term: term, cancel: cancel, outputCh: outputCh}
+	sess := &terminalSession{id: id, cwd: cwd, term: term, cancel: cancel, outputCh: outputCh}
 
 	go func() {
 		defer close(outputCh)
@@ -366,7 +368,7 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 			case "ping":
 				registry.send(conn, terminalEvent{Type: "pong"})
 			case "create_session":
-				newID, createErr := registry.create(connCtx, cwd, size)
+				newID, createErr := registry.create(connCtx, resolveTerminalCwd(b.Folders(), cmp.Or(msg.Cwd, cwd)), size)
 				if createErr != nil {
 					logger.Handler.Error("terminal: start another shell", "error", createErr)
 					registry.send(conn, terminalEvent{Type: "error", Data: "failed to create session"})
@@ -411,11 +413,13 @@ type terminalMessage struct {
 	Cols    uint16 `json:"cols,omitzero"`
 	Rows    uint16 `json:"rows,omitzero"`
 	Session string `json:"session,omitempty"`
+	Cwd     string `json:"cwd,omitempty"` // where the shell of create_session begins
 }
 
 // sessionInfo describes a session in the sessions list message.
 type sessionInfo struct {
 	ID     string `json:"id"`
+	Cwd    string `json:"cwd"` // where its shell began
 	Active bool   `json:"active"`
 }
 
@@ -425,7 +429,7 @@ func (r *sessionRegistry) sendSessionsList(conn *websocket.Conn) {
 	r.mu.Lock()
 	infos := make([]sessionInfo, 0, len(r.order))
 	for _, id := range r.order {
-		infos = append(infos, sessionInfo{ID: id, Active: id == r.active})
+		infos = append(infos, sessionInfo{ID: id, Cwd: r.sessions[id].cwd, Active: id == r.active})
 	}
 	r.mu.Unlock()
 

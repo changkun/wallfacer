@@ -217,9 +217,9 @@ One connection holds several shells, and one of them is active: input goes to it
 
 | From the client | From the server |
 |---|---|
-| `input` with `data` in base64 | `sessions`: every shell and which one is active, at the start and after each change. `windows_build` is there when the server runs on Windows, whose consoles draw their lines again after a new size, so that xterm.js must not |
+| `input` with `data` in base64 | `sessions`: every shell, the `cwd` in which it began and which one is active, at the start and after each change. `windows_build` is there when the server runs on Windows, whose consoles draw their lines again after a new size, so that xterm.js must not |
 | `resize` with `cols` and `rows` | `session_created`, `session_switched`, `session_closed`, each with the `session` |
-| `create_session` | `session_exited`: the shell has ended; its neighbor becomes the active one |
+| `create_session`, with the `cwd` in which the shell begins, which is checked like the one in the address | `session_exited`: the shell has ended; its neighbor becomes the active one |
 | `switch_session`, `close_session` with the `session` | `error` with a text in `data` |
 | `ping` | `pong` |
 

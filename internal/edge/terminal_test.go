@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -29,9 +30,9 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// newTerminalTestServer returns a server with a workspace of one folder, which
-// asks for the key if there is one.
-func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (srv *httptest.Server, folder string) {
+// newTerminalTestServer returns a server with a workspace of a new folder and others after
+// it, which asks for the key if there is one.
+func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool, others ...string) (srv *httptest.Server, folder string) {
 	t.Helper()
 
 	storeDir := t.TempDir()
@@ -60,7 +61,7 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (s
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
-	mux := routes(New(newHandler(t, workspacetest.One(t, t.TempDir(), s, ws), r, t.TempDir()), emptyBook(t)))
+	mux := routes(New(newHandler(t, workspacetest.One(t, t.TempDir(), s, append([]string{ws}, others...)...), r, t.TempDir()), emptyBook(t)))
 	if apiKey != "" {
 		mux = requireKey(apiKey, noDevice)(mux)
 	}
@@ -409,6 +410,60 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"input","data":"`+input+`"}`)); err != nil {
 		t.Fatalf("write: %v", err)
 	}
+}
+
+// A shell begins in the folder of the workspace that was chosen for it, and in the first one
+// when that is none of them. The list says where each began.
+func TestTerminalWS_CreateSessionInAFolder(t *testing.T) {
+	t.Parallel()
+	elsewhere, app := t.TempDir(), t.TempDir()
+	srv, server := newTerminalTestServer(t, "", true, app) // made last, and so the second by name
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Limit)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+workspacetest.Address+"/terminal/ws", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
+	send := func(message terminalMessage) {
+		t.Helper()
+		raw, err := json.Marshal(message, jsonopt.Answer)
+		if err == nil {
+			err = conn.Write(ctx, websocket.MessageText, raw)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	began := func() (folders []string) {
+		t.Helper()
+		var list struct {
+			Sessions []sessionInfo `json:"sessions"`
+		}
+		if err := json.Unmarshal(readTextMessage(t, ctx, conn, "sessions", testwait.Limit), &list, jsonopt.Read); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range list.Sessions {
+			folders = append(folders, s.Cwd)
+		}
+		return folders
+	}
+	if got := began(); !slices.Equal(got, []string{app}) {
+		t.Errorf("the first shell began in %q", got)
+	}
+	send(terminalMessage{Type: "create_session", Cwd: elsewhere})
+	if got := began(); !slices.Equal(got, []string{app, app}) {
+		t.Errorf("with another folder than those of the workspace, shells began in %q", got)
+	}
+	send(terminalMessage{Type: "create_session", Cwd: server})
+	if got := began(); !slices.Equal(got, []string{app, app, server}) {
+		t.Errorf("shells began in %q", got)
+	}
+	send(terminalMessage{Type: "input", Data: base64.StdEncoding.EncodeToString([]byte("echo here > here.txt\r"))})
+	testwait.Until(t, func() bool {
+		_, err := os.Stat(filepath.Join(server, "here.txt"))
+		return err == nil
+	}, "the shell writes into its folder")
 }
 
 func TestTerminalWS_SwitchSession(t *testing.T) {

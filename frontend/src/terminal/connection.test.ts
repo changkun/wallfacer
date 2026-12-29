@@ -36,7 +36,7 @@ function start() {
   return { connection, socket, onEnd, focus, onWindows, drawn: () => drawn };
 }
 const list = (...ids: string[]) => ({
-  type: 'sessions', sessions: ids.map((id) => ({ id: id.replace('*', ''), active: id.endsWith('*') })),
+  type: 'sessions', sessions: ids.map((id) => ({ id: id.replace('*', ''), cwd: '/srv/app', active: id.endsWith('*') })),
 });
 
 beforeEach(() => {
@@ -65,7 +65,7 @@ describe('the terminal connection', () => {
     socket().says(list('a*', 'b'));
     expect(drawn()).toBe('in a');
     expect(connection.tabs.value).toEqual([
-      { id: 'a', label: 'Shell 1', active: true }, { id: 'b', label: 'Shell 2', active: false },
+      { id: 'a', label: 'Shell 1', cwd: '/srv/app', active: true }, { id: 'b', label: 'Shell 2', cwd: '/srv/app', active: false },
     ]);
   });
 
@@ -85,7 +85,7 @@ describe('the terminal connection', () => {
     socket().says({ type: 'session_exited', session: 'b' });
     socket().says(list('a*'));
     expect(drawn()).toBe('in a');
-    expect(connection.tabs.value).toEqual([{ id: 'a', label: 'Shell 1', active: true }]);
+    expect(connection.tabs.value).toEqual([{ id: 'a', label: 'Shell 1', cwd: '/srv/app', active: true }]);
   });
 
   it('keeps the text when the connection is lost, and connects again', () => {
@@ -101,7 +101,7 @@ describe('the terminal connection', () => {
     socket().says(list('c*'));
     socket().prints('new');
     expect(drawn()).toMatch(/work[\s\S]*new/);
-    expect(connection.tabs.value).toEqual([{ id: 'c', label: 'Shell 2', active: true }]);
+    expect(connection.tabs.value).toEqual([{ id: 'c', label: 'Shell 2', cwd: '/srv/app', active: true }]);
   });
 
   it('takes the focus when it is opened, and not when it comes back by itself', () => {

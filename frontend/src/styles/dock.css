@@ -192,6 +192,11 @@
   height: 100%;
   padding: 0 4px 0 8px;
 }
+.terminal-tab__folder {
+  margin-left: 5px;
+  color: var(--ink-3);
+  font-weight: 400;
+}
 .terminal-tab__close {
   display: inline-flex;
   align-items: center;

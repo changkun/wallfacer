@@ -6,7 +6,10 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Terminal } from '@xterm/xterm';
 import type { FitAddon } from '@xterm/addon-fit';
+import { folderNames } from '../lib/paths';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
+import AppMenu from '../ui/AppMenu.vue';
 import { hint } from '../ui/shortcuts';
 import { useTerminalConnection } from './connection';
 import { useDockStore } from './dock';
@@ -28,6 +31,11 @@ const dock = useDockStore();
 const open = computed(() => props.here && dock.isOpen('terminal'));
 const maximized = computed(() => dock.maximized === 'terminal');
 const region = computed(() => dock.regionOf('terminal'));
+
+const workspace = useOpenWorkspaceStore();
+/** What to call each folder, when there are several to choose from. */
+const folders = computed(() => (workspace.folders.length > 1 ? folderNames(workspace.folders) : new Map<string, string>()));
+const places = computed(() => [...folders.value].map(([id, label]) => ({ id, label })));
 
 const container = ref<HTMLElement | null>(null);
 let term: Terminal | undefined;
@@ -115,12 +123,13 @@ function onBarDown(e: PointerEvent) {
       <div class="terminal-tab-bar dock-panel__grip" @pointerdown="onBarDown">
         <div class="terminal-tabs">
           <div v-for="tab in shells.tabs.value" :key="tab.id" class="terminal-tab" :class="{ 'terminal-tab--active': tab.active }">
-            <button type="button" class="terminal-tab__name" :aria-pressed="tab.active" @click="shells.select(tab.id)">{{ tab.label }}</button>
+            <button type="button" class="terminal-tab__name" :aria-pressed="tab.active" @click="shells.select(tab.id)">{{ tab.label }}<span v-if="folders.has(tab.cwd)" class="terminal-tab__folder">{{ folders.get(tab.cwd) }}</span></button>
             <button type="button" class="terminal-tab__close" :title="`End ${tab.label}`" :aria-label="`End ${tab.label}`" @click="shells.close(tab.id)">
               <AppIcon name="close" :size="11" />
             </button>
           </div>
-          <button type="button" class="icon-btn sm" title="New shell" aria-label="New shell" @click="shells.add()"><AppIcon name="add" :size="13" /></button>
+          <AppMenu v-if="places.length" :items="places" label="New shell" icon="add" align="start" button-class="icon-btn sm" @select="shells.add" />
+          <button v-else type="button" class="icon-btn sm" title="New shell" aria-label="New shell" @click="shells.add()"><AppIcon name="add" :size="13" /></button>
         </div>
         <div class="dock-panel__controls">
           <button

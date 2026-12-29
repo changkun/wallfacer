@@ -20,10 +20,16 @@ export interface Screen {
   onWindows: (build: number) => void;
 }
 
-interface Shell { id: string; label: string; output: Uint8Array[] }
+interface Shell {
+  id: string;
+  label: string;
+  /** Where it began. */
+  cwd: string;
+  output: Uint8Array[];
+}
 
 type Message =
-  | { type: 'sessions'; sessions?: { id: string; active?: boolean }[]; windows_build?: number }
+  | { type: 'sessions'; sessions?: { id: string; cwd: string; active?: boolean }[]; windows_build?: number }
   | { type: 'session_exited' | 'session_closed' | 'session_created' | 'session_switched'; session: string }
   | { type: 'error'; data?: string };
 
@@ -37,7 +43,7 @@ const note = (text: string) => `\r\n\x1b[33m${text}\x1b[0m\r\n`;
 export function useTerminalConnection(screen: Screen, onEnd: () => void) {
   const shells = ref<Shell[]>([]);
   const activeId = ref('');
-  const tabs = computed(() => shells.value.map(({ id, label }) => ({ id, label, active: id === activeId.value })));
+  const tabs = computed(() => shells.value.map(({ id, label, cwd }) => ({ id, label, cwd, active: id === activeId.value })));
 
   // The shells stay in their workspace when the tab goes to another one.
   const address = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${inWorkspace('/terminal/ws')}`;
@@ -80,7 +86,7 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
       if (message.windows_build) screen.onWindows(message.windows_build);
       const known = new Map(shells.value.map((s) => [s.id, s]));
       const list = message.sessions ?? [];
-      shells.value = list.map(({ id }) => known.get(id) ?? { id, label: `Shell ${++opened}`, output: shallowReactive([]) });
+      shells.value = list.map(({ id, cwd }) => known.get(id) ?? { id, cwd, label: `Shell ${++opened}`, output: shallowReactive([]) });
       const active = list.find((s) => s.active);
       if (active) show(active.id);
     }
@@ -147,7 +153,8 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
     tabs, connect, disconnect, resize,
     connected: () => socket !== null,
     input: (text: string) => send({ type: 'input', data: encode(text) }),
-    add: () => { asked = true; send({ type: 'create_session' }); },
+    /** Opens a shell in a folder of the workspace, or in the first one. */
+    add: (cwd?: string) => { asked = true; send({ type: 'create_session', cwd }); },
     select: (id: string) => { asked = true; if (id === activeId.value) screen.focus(); else send({ type: 'switch_session', session: id }); },
     close: (id: string) => { asked = true; send({ type: 'close_session', session: id }); },
   };

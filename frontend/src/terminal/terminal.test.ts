@@ -1,7 +1,7 @@
 // The panel of the terminal in the frame of the page. Its shells belong to the
 // workspace in which they were opened.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { control, key, openWorkspace, settle, show, stores } from '../../tests/page';
+import { control, key, openWorkspace, press, settle, show, stores } from '../../tests/page';
 import { useWorkspacesStore } from '../stores/workspaces';
 import type { Workspace } from '../api/types';
 import DockWorkspace from './DockWorkspace.vue';
@@ -26,14 +26,18 @@ class Shells {
   static all: Shells[] = [];
   static of = (workspace: string) => Shells.all.filter((s) => s.url.includes(`/api/o/local/w/${workspace}/terminal/ws?`));
   readyState = 1;
+  sent: unknown[] = [];
   onopen?: () => void;
   onmessage?: (e: { data: unknown }) => void;
   onclose?: (e: { code: number }) => void;
   constructor(public url: string) { Shells.all.push(this); }
-  send() {}
+  send(text: string) { this.sent.push(JSON.parse(text)); }
   close() { this.readyState = 3; }
+  lists(...cwds: string[]) {
+    this.onmessage?.({ data: JSON.stringify({ type: 'sessions', sessions: cwds.map((cwd, i) => ({ id: `s${i}`, cwd, active: i === 0 })) }) });
+  }
   prints(text: string) {
-    this.onmessage?.({ data: JSON.stringify({ type: 'sessions', sessions: [{ id: 's', active: true }] }) });
+    this.lists('/srv/one');
     this.onmessage?.({ data: new TextEncoder().encode(text).buffer });
   }
 }
@@ -46,8 +50,9 @@ beforeEach(() => {
 });
 /** What is written in the terminal that can be seen. */
 const screen = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Terminal"]')].filter((p) => p.style.display !== 'none').map((p) => p.querySelector('pre')?.textContent);
-async function go(id: string) {
-  openWorkspace(id, [`/srv/${id}`]);
+const tabs = () => [...document.querySelectorAll('.terminal-tab__name')].map((tab) => [...tab.childNodes].filter((part) => part.nodeType !== Node.COMMENT_NODE).map((part) => part.textContent!.trim()).join(' '));
+async function go(id: string, folders = [`/srv/${id}`]) {
+  openWorkspace(id, folders);
   await vi.waitFor(() => { if (!Shells.of(id).length) throw new Error('not connected'); });
   await settle();
 }
@@ -64,6 +69,29 @@ it('has shells of its own in every workspace, which go on while another one is s
   await go('one');
   expect(screen()).toEqual(['in one, and on']);
   expect(Shells.all).toHaveLength(2);
+});
+
+it('opens a shell in the folder that is chosen, and shows where each one is', async () => {
+  useDockStore().openTerminal();
+  await show(DockWorkspace, { pinia });
+  await go('one', ['/srv/app', '/srv/server']);
+  await press('New shell');
+  await press('server');
+  expect(Shells.of('one')[0].sent.at(-1)).toEqual({ type: 'create_session', cwd: '/srv/server' });
+  Shells.of('one')[0].lists('/srv/app', '/srv/server');
+  await settle();
+  expect(tabs()).toEqual(['Shell 1 app', 'Shell 2 server']);
+});
+
+it('asks for no folder in a workspace that has one', async () => {
+  useDockStore().openTerminal();
+  await show(DockWorkspace, { pinia });
+  await go('one');
+  await press('New shell');
+  expect(Shells.of('one')[0].sent.at(-1)).toEqual({ type: 'create_session' });
+  Shells.of('one')[0].lists('/srv/one', '/srv/one');
+  await settle();
+  expect(tabs()).toEqual(['Shell 1', 'Shell 2']);
 });
 
 it('ends the connection to a workspace that is deleted', async () => {
