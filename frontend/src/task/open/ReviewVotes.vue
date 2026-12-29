@@ -23,7 +23,7 @@ const all = computed(() => props.votes.map(({ model = '', outcome }) => ({ ...ma
         <StateGlyph v-if="all.length > 1" :glyph="GLYPH[v.outcome]" :label="HOOK_OUTCOME[v.outcome]" :size="13" />
       </li>
     </ul>
-    <RunAgain v-if="again" :again="again" />
+    <RunAgain v-if="again" class="at-end" :again="again" />
   </div>
 </template>
 

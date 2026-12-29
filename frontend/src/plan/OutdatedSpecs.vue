@@ -46,7 +46,7 @@ async function ask() {
       <span class="outdated__text">{{ plural(found, 'outdated spec') }}</span>
       <AppIcon :name="only ? 'close' : 'chevron-right'" :size="13" />
     </button>
-    <button v-if="only && unanswered" type="button" class="btn quiet" title="Mark as up to date" :disabled="keepAll.busy()" @click="ask">Dismiss</button>
+    <button v-if="only && unanswered" type="button" class="btn quiet outdated__all" title="Mark as up to date" :disabled="keepAll.busy()" @click="ask">Dismiss</button>
   </div>
 </template>
 
@@ -80,6 +80,10 @@ async function ask() {
   color: var(--ink);
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
+}
+/* Its words begin where the mark of the row does. */
+.outdated__all {
+  margin-left: calc(8px - var(--beside));
 }
 .outdated__failed {
   margin: 0;

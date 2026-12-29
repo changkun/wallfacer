@@ -100,6 +100,7 @@ label.automation-switches__one:has(:enabled) {
   padding: 0 14px 6px;
 }
 .automation-switches summary {
+  white-space: normal;
   cursor: pointer;
 }
 .automation-switches details p {

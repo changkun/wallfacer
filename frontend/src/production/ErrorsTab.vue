@@ -31,7 +31,7 @@ const asked = computed(() => {
     <p v-if="well"><StateGlyph glyph="done" label="" />{{ well }}</p>
     <p v-else-if="waiting">{{ plural(waiting, 'new error') }} above</p>
     <span class="errors__asked">{{ asked }}</span>
-    <button type="button" class="btn quiet" @click="$emit('sources')">Sources…</button>
+    <button type="button" class="btn quiet at-end" @click="$emit('sources')">Sources…</button>
   </div>
   <p v-for="s in silent" :key="s.source.id" class="errors__silent">
     <StateGlyph glyph="wait" label="" />
