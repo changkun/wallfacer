@@ -36,7 +36,7 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved 
 			return nil, err
 		}
 		var base string
-		if isRepository(repo) {
+		if !isPlain(workcopy.Copy{Folder: repo, Dir: task.WorktreePaths[repo]}) {
 			var err error
 			if base, err = ForkPoint(ctx, task, repo); err != nil {
 				return nil, fmt.Errorf("commit history merge base: %w", err)

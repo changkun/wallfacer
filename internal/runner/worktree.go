@@ -43,6 +43,13 @@ var errWorkLost = errors.New("the work of the task is gone")
 func isRepository(folder string) bool { return !gitfolder.InNone(folder) && gitutil.HasCommits(folder) }
 
 // EnsureTaskWorktrees makes the recorded working copies of a task usable again. One that is
+// isPlain reports whether a task works in a copy of the files of a folder, which is or was in no
+// repository that work can begin from. A working copy of a repository tells that it is none by
+// what is beside it.
+func isPlain(c workcopy.Copy) bool {
+	return c.State() == workcopy.Lost && (foldercopy.Is(c.Dir) || !isRepository(c.Folder))
+}
+
 // in order stays as it is, one that lost its link to its repository is linked again with its
 // files in place, and one whose files are gone gets them from its repository. When that is
 // gone too, the work is lost, and that is an error rather than a fresh copy.
@@ -155,11 +162,13 @@ func (r *Runner) planWorktrees(taskID uuid.UUID, workspaces []string) map[string
 	taken := map[string]bool{taskFolderName: true, workcopy.Repositories: true}
 	has := map[string]bool{}
 	for _, ws := range workspaces {
-		top := topOf(ws)
-		if has[top] {
-			continue
+		if len(workspaces) > 1 {
+			top := topOf(ws)
+			if has[top] {
+				continue
+			}
+			has[top] = true
 		}
-		has[top] = true
 		name := filepath.Base(ws)
 		for n := 2; taken[name]; n++ {
 			name = fmt.Sprintf("%s-%d", filepath.Base(ws), n)
@@ -200,7 +209,7 @@ func CopyOf(folder string, copies map[string]string) string {
 // ensureCopy makes the copy of a folder at dir usable. A new one begins at begin.
 func (r *Runner) ensureCopy(t taskRecord, folder, dir, branch string, begin beginning, startOver bool) (copyMade, error) {
 	c := workcopy.Copy{Folder: folder, Dir: dir}
-	if c.State() == workcopy.Lost && (!isRepository(folder) || foldercopy.Is(dir)) {
+	if isPlain(c) {
 		return ensureFolderCopy(t.ctx, folder, dir, startOver)
 	}
 	err := c.Open(t.ctx)
@@ -223,11 +232,8 @@ func (r *Runner) ensureCopy(t taskRecord, folder, dir, branch string, begin begi
 	return newCopy(t.ctx, folder, dir, branch, begin)
 }
 
-// newCopy makes a working copy where there is none.
+// newCopy makes a working copy of a repository where there is none.
 func newCopy(ctx context.Context, folder, dir, branch string, begin beginning) (made copyMade, err error) {
-	if !isRepository(folder) {
-		return ensureFolderCopy(ctx, folder, dir, true)
-	}
 	if begin.commit == "" {
 		if begin.target, err = gitutil.DefaultBranch(folder); err != nil {
 			return made, fmt.Errorf("find the branch that %s has checked out: %w", folder, err)
@@ -305,7 +311,7 @@ func relinkFolderCopy(folder, dir string) error {
 func (r *Runner) refreshCopy(t taskRecord, task *store.Task, folder string) error {
 	defer r.copies.Lock(t.id)()
 	c := workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
-	if foldercopy.Is(c.Dir) || !isRepository(folder) {
+	if isPlain(c) {
 		return workcopy.Unlock(t.ctx, c.Dir)
 	}
 	if c.State() == workcopy.Lost {
@@ -359,7 +365,7 @@ func (r *Runner) adoptWorktrees(ctx context.Context, s *store.Store) {
 		for folder, dir := range task.WorktreePaths {
 			folders[folder] = true
 			c := workcopy.Copy{Folder: folder, Dir: dir}
-			if task.BranchName == "" || c.State() != workcopy.Lost || foldercopy.Is(dir) || !isRepository(folder) {
+			if task.BranchName == "" || c.State() != workcopy.Lost || isPlain(c) {
 				continue
 			}
 			unlock := r.copies.Lock(task.ID)
@@ -410,10 +416,10 @@ func (r *Runner) cleanupWorktrees(t taskRecord, worktreePaths map[string]string,
 func forget(ctx context.Context, copies map[string]string, branch string) {
 	ctx = context.WithoutCancel(ctx)
 	for folder, dir := range copies {
-		if !gitutil.IsGitRepo(folder) {
+		if gitfolder.InNone(folder) {
 			continue
 		}
-		if err := (workcopy.Copy{Folder: folder, Dir: dir}).Forget(ctx, branch); err != nil {
+		if err := (workcopy.Copy{Folder: folder, Dir: dir}).Forget(ctx, branch); err != nil && gitutil.IsGitRepo(folder) {
 			logger.Runner.Warn("a repository keeps a trace of a working copy", "folder", folder, "copy", dir, "error", err)
 		}
 	}
