@@ -253,9 +253,16 @@ const specsInApp = workspacesAre((w) => ({ ...w, specs_at: { [w.folders[0]]: spe
 /** Three repositories, of which two have their specs elsewhere than the others. */
 const specsApart = workspacesAre((w) => {
   const [folder] = w.folders;
-  const all = { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('docs/specs'), [`${folder}-cli`]: specsIn('') };
+  const all = { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('docs/specs'), [`${folder}-cli`]: specsIn('', { kept: 3 }) };
   return { ...w, folders: Object.keys(all), specs_at: all, specs_of: { [`${folder}-site`]: { folder: 'docs/specs' } } };
 });
+/** The folder has files that a move of the specs would write over. */
+const specsTaken = async (page) => {
+  await specsInApp(page);
+  await page.route('**/move-specs', (route) => route.fulfill({
+    status: 409, json: { error: { code: 'specs_files_taken', message: 'The repository has other files with the same names. Choose another folder, or rename the files.', details: { files: ['docs/specs/README.md', 'docs/specs/core/sync.md'] } } },
+  }));
+};
 /** The workspace has two repositories, and what runs before work is merged. */
 const hooked = (own) => workspacesAre((workspace) => {
   const [folder] = workspace.folders;
@@ -778,6 +785,8 @@ export const SCENES = {
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press('In the app')) },
   'workspace-specs-move': { at: '/board', before: specsInApp, open: steps(settingsOf, press('In the app'), item('Move to repository…')) },
+  'workspace-specs-taken': { at: '/board', before: specsTaken, open: steps(settingsOf, press('In the app'), item('Move to repository…'), press('Move 3 specs')) },
+  'workspace-folder-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press(/^Remove .*-cli$/)) },
   'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
   'workspace-hooks-own': { at: '/board', before: hooked(true), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {
