@@ -61,7 +61,7 @@ The second comes before the third, so that a `specs/` that arrives with a pull h
 the move. A choice of the workspace never hides specs either, because it comes last. The choice of a repository could,
 so the server refuses a folder for one with specs in the app: they are moved instead.
 
-A folder is relative to the repository and inside it. `.git`, `.neutron` and `.neutron` are refused. Without any
+A folder is relative to the repository and inside it. `.git`, `.wallfacer` and `.neutron` are refused. Without any
 choice stored, which is what older data has, every repository with `specs/` is as before.
 
 ## In the app

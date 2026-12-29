@@ -500,7 +500,7 @@ func TestWrapLine(t *testing.T) {
 
 // TestCommitRound_IsFromThePersonOfTheRepository holds that a round is committed under the
 // name that the repository had before it, also when the agent has set another one there:
-// commits of Plan were once from "Claude <claude@neutron.local>".
+// commits of Plan were once from "Claude <claude@wallfacer.local>".
 func TestCommitRound_IsFromThePersonOfTheRepository(t *testing.T) {
 	account := filepath.Join(t.TempDir(), "gitconfig")
 	if err := os.WriteFile(account, []byte("[user]\n\tname = Of The Account\n\temail = account@example.com\n"), 0o644); err != nil {
@@ -515,7 +515,7 @@ func TestCommitRound_IsFromThePersonOfTheRepository(t *testing.T) {
 	name("Ada", "ada@example.com")
 
 	before := SnapshotSpecs(t.Context(), spectest.In(ws))
-	name("Claude", "claude@neutron.local")
+	name("Claude", "claude@wallfacer.local")
 	writeSpec(t, ws, "local/auth.md", "# auth spec\n")
 	if n, err := commitSince(t.Context(), before[0], Round{Message: "add auth spec", Reply: "added auth spec"}, nil); err != nil || n != 1 {
 		t.Fatalf("round %d, %v", n, err)

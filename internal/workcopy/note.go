@@ -14,7 +14,7 @@ import (
 )
 
 // noted is a file in the repository of a copy with what somebody knows about its files.
-const noted = "neutron-note"
+const noted = "wallfacer-note"
 
 // Note returns what was noted about the files in the copy at dir, or nothing when they were
 // written since: what git ignores, such as installed packages, does not come back with them.

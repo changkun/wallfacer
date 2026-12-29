@@ -217,7 +217,7 @@ func TestChoice_Tidy(t *testing.T) {
 			t.Errorf("%q is stored as %q, %v; want %q", folder, got.Folder, err, want)
 		}
 	}
-	for _, folder := range []string{".", "/etc", "..", "../other", "a/../..", ".git", ".git/specs", "a/.GIT", ".neutron", ".neutron/specs"} {
+	for _, folder := range []string{".", "/etc", "..", "../other", "a/../..", ".git", ".git/specs", "a/.GIT", ".wallfacer", ".neutron/specs"} {
 		if got, err := (specplace.Choice{Folder: folder}).Tidy(); !errors.Is(err, specplace.ErrFolder) {
 			t.Errorf("%q is stored as %q, %v; want it refused", folder, got.Folder, err)
 		}

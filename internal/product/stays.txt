@@ -19,8 +19,10 @@ client_id=wallfacer|audience: wallfacer|"wallfacer"	internal/auth/latere/* inter
 # In the repository of a person
 refs/wallfacer\b	**	computers of a team and working copies find each other by it
 strings\.Contains\(\w+, "wallfacer"\)	internal/boardkey/comments_test.go internal/runner/outside_workspace_test.go	looks for these refs
-wallfacer-(shallow|config|unfinished|folder\.json)\b	**	files in .git of working copies that exist
+wallfacer-(shallow|config|unfinished|note|folder\.json)\b	**	files in .git of working copies that exist
 wallfacer: not committed yet	**	the commit is found again by it
+claude@wallfacer\.local	internal/agentsession/round_test.go	the address in commits that exist
+\.git"?`?, ["`]\.wallfacer|a/\.GIT", "\.wallfacer	internal/specplace/*.go specs/shared/spec-location.md	no folder for specs, under either name
 
 # Stored, or read by programs only
 secretService = "wallfacer"	internal/envconfig/secrets.go	entries in a keyring cannot be listed, and a locked one cannot be converted
