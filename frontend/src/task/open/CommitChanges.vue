@@ -38,7 +38,7 @@ const listed = computed(() => props.uncommitted.some((of) => of.files.some((file
   padding: 0;
   overflow: auto;
   color: var(--ink-2);
-  font: var(--fs-sm) / 1.6 var(--font-mono);
+  font: var(--fs-sm) / 1.6 var(--font-sans);
   list-style: none;
   overflow-wrap: anywhere;
 }
