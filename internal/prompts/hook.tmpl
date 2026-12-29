@@ -1,0 +1,32 @@
+{{.Ask}}
+
+This is about the work on a task, which another agent has finished. You start in the folder of the task, and the work is already in it. The task and how to see its changes are at the end.
+{{if .Changes}}
+You may change files. What you change becomes part of the work and is not looked at by the other agent first, so keep what the task asks for as it is. Leave your changes uncommitted.
+{{- else}}
+Do not change files. What you change is not kept.
+{{- end}}
+
+{{.Judge}}
+
+# The task
+
+{{.Task}}
+{{if .Criteria}}
+# Acceptance criteria
+
+{{.Criteria}}
+{{end -}}
+{{if .Report}}
+# What the agent reported that did the work
+
+{{.Report}}
+{{end -}}
+{{if .Evidence}}
+# How it was checked
+
+For each requirement, {{.Evidence}} has what the agent shows for it. That is its word, not a proof.
+{{end}}
+# The changes
+
+{{.Diff}}

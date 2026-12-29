@@ -1,7 +1,8 @@
 import { beforeEach, expect, it } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import type { PageFile } from '../api/types';
-import { press, serve, settle, show, stores } from '../../tests/page';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
 import AgentText from './AgentText.vue';
 
 const page = (path: string, folder = '/kept/one/pages'): PageFile => ({ folder, path, part: false, url: '', size: 1, modified: '' });
@@ -32,6 +33,14 @@ it('leads there as well when the agent gives the whole path', async () => {
   expect(links()).toEqual(['/kept/one/pages/Release plan.html']);
   await press('/kept/one/pages/Release plan.html');
   expect(router.currentRoute.value.query.file).toBe('/kept/one/pages/Release plan.html');
+});
+
+it('leads to a line of a spec that is in the app', async () => {
+  openWorkspace('one', ['/work/app']);
+  useOpenWorkspaceStore().state!.workspace.specs_at['/work/app'] = { folder: '', dir: '/kept/specs/app-1/specs', kept: 1 };
+  const { router } = await show(AgentText, { pinia, props: { text: 'See `/kept/specs/app-1/specs/local/a.md:12`.', folders: ['/work/app'] } });
+  await press('/kept/specs/app-1/specs/local/a.md:12');
+  expect(router.currentRoute.value.query).toEqual({ file: '/kept/specs/app-1/specs/local/a.md', line: '12' });
 });
 
 it('knows a page that was made while the agent wrote', async () => {

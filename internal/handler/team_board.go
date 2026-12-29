@@ -102,6 +102,8 @@ var _ desk.Workspace = teamSide{}
 
 func (s teamSide) Repositories() map[string]string { return repositoriesOf(s.Folders()) }
 
+func (s teamSide) SharesSpecs(folder string) bool { return !s.keepsSpecs(folder) }
+
 func (s teamSide) Stands(ctx context.Context, t *store.Task) teamboard.Standing {
 	return s.standing(ctx, t, time.Now())
 }

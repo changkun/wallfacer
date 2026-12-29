@@ -9,7 +9,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 ### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
-- **Parallel tasks per workspace** (1 or more): `WALLFACER_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
+- **Parallel tasks per workspace** (1 or more): `WALLFACER_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `WALLFACER_MAX_TEST_PARALLEL`. As many commands of [hooks](workspaces.md#hooks) run at the same time. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
 - **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `WALLFACER_OVERSIGHT_INTERVAL`.
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Prevent sleep**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
@@ -325,7 +325,7 @@ The flags `-home`, `-data` and `-env-file` are those of `wallfacer backup`. Exit
 
 ### wallfacer spec
 
-Spec tooling for the [Plan](plan.md) workflow.
+Spec tooling for the [Plan](plan.md) workflow. Both commands work on the specs of the folder they run in, [wherever these are](plan.md#where-specs-are). On a computer without the app, such as one that runs checks, that is `specs/`.
 
 ```
 wallfacer spec new [flags] <path>
@@ -334,7 +334,7 @@ wallfacer spec validate [flags] [paths...]
 
 `spec new` scaffolds a spec file with valid frontmatter. The path must be under a track directory, for example `specs/default/my-feature.md`. Flags: `-title` (default: title-cased filename), `-status` (default `vague`), `-effort` (default `medium`), `-author` (default: git `user.name`), `-force`.
 
-`spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (default `specs`), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. A dependency is looked up in the tree that is checked, and an affected path in the folder that holds it. In the JSON report each entry of `results` has `path`, `severity`, `rule` and `message`. Exit codes: `0` clean, `1` on validation errors and on a file that cannot be parsed, `2` on a wrong flag, a path that names no spec file, or a tree that is missing or cannot be read.
+`spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (a directory with specs, instead of those of the folder), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. A dependency is looked up in the tree that is checked, and an affected path in the folder that holds it. In the JSON report each entry of `results` has `path`, `severity`, `rule` and `message`. Exit codes: `0` clean, `1` on validation errors and on a file that cannot be parsed, `2` on a wrong flag, a path that names no spec file, or a tree that is missing or cannot be read.
 
 ### wallfacer doctor
 

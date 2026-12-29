@@ -338,7 +338,7 @@ func (s *Store) replaceLocked(id uuid.UUID, fn func(t *Task) error) (*Task, erro
 	if err := fn(&next); err != nil {
 		return nil, err
 	}
-	if next.Status == TaskStatusWaiting && (current.Status != next.Status || current.Criteria != next.Criteria || current.Prompt != next.Prompt) {
+	if standsAnew(current, &next) {
 		s.countEvidence(&next)
 	}
 	if err := s.saveTask(&next); err != nil {

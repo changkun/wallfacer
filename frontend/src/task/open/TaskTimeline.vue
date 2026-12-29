@@ -19,8 +19,6 @@ const took = (s: Step) => (s.broken ? 'Interrupted' : duration(s.ms));
   <LoadState :of="of" failed="The timeline could not be loaded." :is-empty="() => !timeline.steps.length">
     <template #empty><p class="timeline__quiet">No activity yet.</p></template>
     <template #default>
-      <div>
-        <p v-if="timeline.working" class="timeline__quiet timeline__sum" title="Excludes waiting time">{{ duration(timeline.working) }} in total</p>
         <ol class="timeline">
           <li v-for="s in timeline.steps" :key="s.id" :class="[`is-${s.kind}`, { 'is-running': s.running }]">
             <time :title="dateTime(s.at, now)">{{ time(s.at) }}</time>
@@ -30,7 +28,6 @@ const took = (s: Step) => (s.broken ? 'Interrupted' : duration(s.ms));
             <span class="timeline__cost">{{ s.cost ? cost(s.cost) : '' }}</span>
           </li>
         </ol>
-      </div>
     </template>
   </LoadState>
 </template>
@@ -69,9 +66,6 @@ const took = (s: Step) => (s.broken ? 'Interrupted' : duration(s.ms));
 }
 .timeline__took {
   color: var(--ink-2);
-}
-.timeline__sum {
-  margin-bottom: 8px;
 }
 .timeline__axis {
   position: relative;

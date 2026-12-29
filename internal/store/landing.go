@@ -135,6 +135,7 @@ const (
 	ProblemMerged   LandingProblem = "merged"     // the pull request was, without the last changes
 	ProblemLook     LandingProblem = "look"       // a person has to look at some of the changes first
 	ProblemReview   LandingProblem = "review"     // agents have to look at the work as it is first
+	ProblemChanged  LandingProblem = "changed"    // the agent has changed what automation accepted, and not checked it again
 	ProblemLost     LandingProblem = "lost"       // the worktree or the target is gone
 	ProblemOther    LandingProblem = "other"
 )

@@ -249,6 +249,11 @@ func TestAtEvent_Task(t *testing.T) {
 		t.Errorf("the agent is told %q", run.prompt)
 	}
 	wantReply(t, a.do(http.MethodGet, taskPath(tasks[0].ID)+"/events", ""), http.StatusOK, "from the event “Planning”")
+	e := step.Event
+	want := store.EventOrigin{Calendar: e.Calendar, UID: e.UID, Start: e.Start, Title: "Planning"}
+	if from := tasks[0].FromEvent; from == nil || *from != want {
+		t.Errorf("the task comes from %+v, want %+v", from, want)
+	}
 }
 
 // A person can ask for the brief too, and for a new one.

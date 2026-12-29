@@ -103,25 +103,3 @@ describe('specs that may be stale', () => {
     expect(specs.tree.filter((n) => specs.staleOf(n)).map((n) => n.spec.title)).toEqual(['One']);
   });
 });
-
-describe('the first spec of a workspace', () => {
-  const messages = () => useToastStore().toasts.map((t) => t.message);
-  const two = answer({ workspace: '/a', nodes: [node('/a', 'specs/local/foo.md', 'Foo'), node('/a', 'specs/local/bar.md', 'Bar')] });
-
-  it('is not announced when the specs were there from the start', async () => {
-    specs.applyTree(two);
-    await settle();
-    expect([specs.focusedSpecPath, ...messages()]).toEqual(['']);
-  });
-
-  it('is opened and announced when it appears in an empty workspace, once', async () => {
-    specs.applyTree(answer());
-    specs.applyTree(two);
-    await settle();
-    expect(specs.focusedSpecPath).toBe('specs/local/bar.md');
-    expect(messages()).toEqual([expect.stringContaining('specs/local/bar.md')]);
-    specs.applyTree(answer());
-    specs.applyTree(two);
-    expect(messages()).toHaveLength(1);
-  });
-});

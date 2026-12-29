@@ -48,5 +48,8 @@ func (l *Lock) Close() {
 	if l == nil {
 		return
 	}
+	// A process that is being started at this moment has the file open too, until it runs its
+	// program, and would keep the lock for as long.
+	_ = unlock(l.file) // the close does it too, then
 	_ = l.file.Close() // nothing was written, and the system lets go of it in any case
 }

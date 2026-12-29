@@ -12,7 +12,8 @@ import { ROUTINES } from '../lib/links';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { create, emptyForm, paragraphs, problemOf, type TaskForm } from './taskForm';
+import { useTaskStore } from '../stores/tasks';
+import { beginningsOf, create, emptyForm, problemOf, type Beginnings, type TaskForm } from './taskForm';
 
 const DRAFT_KEY = 'wallfacer-new-task-draft';
 // Each with the workspace after it, which has the files and the repository of the issue.
@@ -64,14 +65,10 @@ export const useNewTaskStore = defineStore('newTask', () => {
 
   const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Describe the task.'));
   const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm(projects.forNew)) && !forOthers.title && !forOthers.needs.length);
+  const tasks = useTaskStore();
+  const names = computed((): Beginnings => (who.value === ME ? beginningsOf(form, tasks.find) : { add: 'Add task', start: '' }));
   /** What repeats is a routine, and is called so. */
   const routine = computed(() => who.value === ME && form.begin === 'repeat');
-  const label = computed(() => {
-    if (who.value !== ME) return 'Add task';
-    if (routine.value) return 'Add routine';
-    const n = form.split ? paragraphs(form.prompt).length : 1;
-    return n > 1 ? `Add ${n} tasks` : 'Add task';
-  });
 
   function clear() {
     Object.assign(form, emptyForm(projects.forNew));
@@ -79,9 +76,9 @@ export const useNewTaskStore = defineStore('newTask', () => {
   }
 
   const router = useRouter();
-  const adding = useAction(async () => {
+  const adding = useAction(async (start: boolean) => {
     const made = routine.value ? 'routine' : 'task';
-    if (who.value === ME) await create(form);
+    if (who.value === ME) await create(form, start);
     else await writeTask(team.board!, forOthers, who.value);
     clear();
     return made;
@@ -92,9 +89,9 @@ export const useNewTaskStore = defineStore('newTask', () => {
   });
 
   /** Answers whether it was added. */
-  async function add(): Promise<boolean> {
-    return !problem.value && adding.run();
+  async function add(start: boolean): Promise<boolean> {
+    return !problem.value && adding.run(start);
   }
 
-  return { form, who, forOthers, problem, untouched, routine, label, clear, add, busy: computed(() => adding.busy()), error: adding.error };
+  return { form, who, forOthers, problem, untouched, routine, names, clear, add, busy: computed(() => adding.busy()), error: adding.error };
 });

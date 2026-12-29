@@ -5,11 +5,10 @@
 import type { AgentEvent, AgentToolCall } from '../api/types';
 import { basename } from '../lib/paths';
 import { plainText } from '../lib/plainText';
-import type { ListedFile } from '../ui/FileList.vue';
 import { inWords } from './words';
 
-/** A "turn" row stands between two turns of the agent, or in its place the "message" that began the turn. A "problem" ends one. */
-export type ActivityKind = 'tool' | 'thinking' | 'problem' | 'text' | 'turn' | 'message';
+/** A "turn" row stands between two turns of the agent. A "problem" ends one. */
+export type ActivityKind = 'tool' | 'thinking' | 'problem' | 'text' | 'turn';
 
 /** One thing that an agent did. A row that changes is replaced, never written to. */
 export interface ActivityRow {
@@ -35,10 +34,6 @@ export interface ActivityRow {
   to?: number;
   /** It has not ended yet. */
   running?: boolean;
-  /** The number of the turn that begins with it. */
-  turn?: number;
-  /** What came with a message. */
-  files?: ListedFile[];
 }
 
 /** What an agent is at. */
@@ -93,8 +88,6 @@ export interface EventReader {
   rows(): ActivityRow[];
   answer(): string;
   now(): Now;
-  /** The time from the first to the last event, where they have one. */
-  took(): number | undefined;
 }
 
 function parse(line: string): AgentEvent | null {
@@ -116,10 +109,10 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
   // What an agent says between two steps ("Let me check the specs…") is part of its work and
   // becomes a row at its place. What it says after the last step is the answer.
   let said = '';
+  let saidAt: number | undefined;
   let result = ''; // of an agent that says nothing before its end
   let rest = '';
   let state: 'new' | 'works' | 'over' = 'new';
-  let first: number | undefined;
   let last: number | undefined;
   /** Since when it thinks, writes or ends, whichever it is. */
   let since: number | undefined;
@@ -127,7 +120,7 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
   const answer = () => said.trim() || result.trim();
 
   function add(row: ActivityRow) {
-    if (said.trim()) rows.push({ kind: 'text', label: 'note', summary: said.trim() });
+    if (said.trim()) rows.push({ kind: 'text', label: 'note', summary: said.trim(), from: saidAt });
     said = '';
     rows.push(row);
   }
@@ -181,6 +174,7 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
         if (rows.length || said) add({ kind: 'turn', label: `Turn ${rows.filter((r) => r.kind === 'turn').length + 2}` });
         break;
       case 'assistant':
+        if (text && !said.trim()) saidAt = event.at;
         if (text) said += (said.trim() ? '\n\n' : '') + text;
         break;
       case 'thinking':
@@ -224,7 +218,6 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     if (!event) return;
     const before = now().what;
     read(event);
-    first ??= event.at;
     last = event.at ?? last;
     if (now().what !== before || event.kind === 'tool_end') since = event.at;
     onEvent?.(event);
@@ -244,6 +237,5 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     rows: () => rows,
     answer,
     now,
-    took: () => (first !== undefined && last !== undefined ? last - first : undefined),
   };
 }

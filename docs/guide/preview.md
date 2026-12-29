@@ -1,6 +1,6 @@
 # Preview
 
-This page explains how to start the app from the working copy of a task, so that you can try a change before you accept it.
+This page explains how to start the app from the working copy of a task, so that you can try a change before you merge it.
 
 ![An open task with the page of its app, run from the working copy](images/task-preview.png)
 
@@ -11,10 +11,12 @@ Open a task that has worked and choose **Preview**. The first time in a workspac
 | File | Suggestion |
 |---|---|
 | `Procfile.dev` or `Procfile` | one program for each line |
-| `package.json` with a script `dev`, `start` or `serve` | that script, and the install that fits the lock file |
+| `package.json` with a script `dev`, `start` or `serve` | that script |
 | `Makefile` with `dev`, `serve`, `run` or `start` | that target |
 | `manage.py`, `bin/rails` | the server of Django or of Rails |
 | `index.html` | a small server for the files |
+
+A new working copy has no installed packages. If your repository has a lock file, the command that installs them is suggested too, as a [hook](workspaces.md#hooks) that runs **After checkout**. It then runs for every task, so agents have the packages as well.
 
 **Start** saves the suggestion and starts the app. **Edit…** lets you change it first. The start command applies to all tasks of the workspace. You can change it later in the [workspace settings](workspaces.md#changing-one) under **Start command**.
 
@@ -24,7 +26,6 @@ The app runs from the working copy, with everything that the agent has changed. 
 |---|---|
 | **Start command** | The command that starts the app and keeps running, for example `npm run dev` or `make run`. |
 | **Folder** | The folder of the workspace, and a subfolder if the app is there. |
-| **Setup command** | A command that runs once in each new working copy, for example `npm ci` or `bundle install`. A working copy has no installed packages. |
 | **Environment file** | A file with environment variables such as `.env`, in your own folder. The app gets the variables. They are not written into the working copy, where the agent could read them. |
 
 **Add program** adds one more, for an app that needs a server and a page. Each program then has a name.
@@ -45,7 +46,7 @@ With several programs, each one also finds the others: a program named `api` is 
 | **Output** | What the program prints. It opens automatically when the app exits or has no page. |
 | **Add to message** | Puts the end of the output into your message. You can change it before you send it. |
 | **Stop** | Ends the app, with everything it has started. |
-| **⋯** | **Restart**, **Run setup and restart**, and **Edit start command…**. |
+| **⋯** | **Restart**, **Edit start command…**, and **Run hooks and restart**, which runs the hooks of **After checkout** once more. |
 
 Most development servers show a changed file at once. For others, the preview shows a note when the agent has changed files after the app started. **Restart** shows the new state.
 
@@ -61,11 +62,11 @@ If the app exits by itself, the preview keeps its output until you restart or cl
 
 ## Good to know
 
-- **Files that the app writes** into the working copy become part of the change, unless git ignores them. Look at **Changes** before you accept the work.
+- **Files that the app writes** into the working copy become part of the change, unless git ignores them. Look at **Changes** before you merge it.
 - **Cookies are shared** by all pages of `localhost`. When you sign in to the app in one preview, you may be signed in or out in another one.
 - **A page can refuse to be shown inside another page.** The preview then offers a tab for it.
 - **On another computer** the page cannot be shown, because it is at the `localhost` of the computer that runs Wallfacer. You see the output there.
-- **A database** or another service that the app needs is not started for you. You can start it as **Setup command**, for example with `docker compose up -d db`. Wallfacer does not stop it.
+- **A database** or another service that the app needs is not started for you. You can start it with a hook that runs **After checkout**, for example `docker compose up -d db`. Wallfacer does not stop it.
 
 ## See also
 

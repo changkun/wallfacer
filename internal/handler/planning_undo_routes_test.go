@@ -145,7 +145,7 @@ func TestUndoRoute_TaskThatStarted(t *testing.T) {
 // prose in the reply, then the folder that changed.
 func TestAgentTurn_PlanningCommitMessage(t *testing.T) {
 	t.Parallel()
-	ws := initGitTestRepo(t)
+	ws := withSpecs(t, initGitTestRepo(t))
 	f := newTurnFixture(t, []string{ws})
 	unavailable := errors.New("model unavailable")
 	for i, tc := range []struct {
@@ -208,7 +208,7 @@ func TestAgentTurn_InvalidDirectives(t *testing.T) {
 			t.Errorf("report %d = %q, want %q", i, reported[i], want[i])
 		}
 	}
-	if s := readSpec(t, ws, "specs/local/d.md"); s.Title != "Cache rules" || s.Status != spec.StatusVague || !strings.Contains(s.Body, "Caches expire") {
+	if s := readSpec(t, ws, "specs/local/d.md"); s.Title != "Cache rules" || s.Status != spec.StatusDrafted || !strings.Contains(s.Body, "Caches expire") {
 		t.Errorf("created spec: title %q, status %q, body %q", s.Title, s.Status, s.Body)
 	}
 	if _, err := os.Stat(filepath.Join(ws, "specs", "local", "a.md")); err == nil {

@@ -4,21 +4,18 @@
 // only the end.
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
 import type { Task } from '../../api/types';
-import { NOT_BEGUN, type ActivityRow, type Now } from '../../steps/events';
-import { createTurnsReader, CUT } from '../../steps/turns';
+import { NOT_BEGUN, type Now } from '../../steps/events';
+import { createTurnsReader, CUT, type TurnDone } from '../../steps/turns';
 import { followText } from '../../lib/followText';
 import { reason } from '../../ui/action';
 import { inWorkspace } from '../../stores/openWorkspace';
 
-export type View = 'steps' | 'raw';
+export type View = 'steps' | 'timeline' | 'raw';
 
 export interface Transcript {
-  rows: Ref<ActivityRow[]>;
-  answer: Ref<string>;
+  turns: Ref<TurnDone[]>;
   /** What the agent is at. */
   now: Ref<Now>;
-  /** How long its last turn took. */
-  took: Ref<number | undefined>;
   /** The output as it is, up to its last RAW_LIMIT characters. */
   raw: Ref<string>;
   /** Whether something has been left out at the front of raw. */
@@ -41,13 +38,12 @@ const FOLLOW_MS = 150;
 /** An agent that is about to begin has no output yet; asked again after this. */
 const AGAIN_MS = 2000;
 
+const stepsIn = (turns: TurnDone[]) => turns.reduce((n, t) => n + t.rows.length, 0);
 const works = (task: Task) => task.status === 'in_progress' || task.status === 'committing';
 
 export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
-  const rows = shallowRef<ActivityRow[]>([]);
-  const answer = ref('');
+  const turns = shallowRef<TurnDone[]>([]);
   const now = shallowRef(NOT_BEGUN);
-  const took = ref<number>();
   const raw = ref('');
   const shortened = ref(false);
   const cut = ref(false);
@@ -75,12 +71,12 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
     if (run() !== ofRun) { // the task has begun again from nothing
       ofRun = run();
       steps = createTurnsReader();
-      rows.value = [];
-      answer.value = raw.value = '';
+      turns.value = [];
+      raw.value = '';
       now.value = NOT_BEGUN;
     }
-    if (view.value === 'steps') followSteps();
-    else followRaw();
+    if (view.value === 'raw') followRaw();
+    else followSteps();
   }
 
   /** Follows the output that query chooses. show is called a few times a second, and when all is there. */
@@ -111,18 +107,16 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
   }
 
   function followSteps() {
-    loading.value = !rows.value.length && !answer.value;
+    loading.value = !turns.value.length;
     steps.begin();
     read(`format=events&after=${steps.whole()}`, steps.push, (over) => {
       if (over) steps.finalize();
-      const rowsNow = steps.rows();
+      const read = steps.turns();
       // The last turn is read again from its beginning. What is on the page stays there until as
       // much has arrived.
-      if (!over && rowsNow.length < rows.value.length) return;
-      rows.value = rowsNow;
-      answer.value = steps.answer();
+      if (!over && stepsIn(read) < stepsIn(turns.value)) return;
+      turns.value = read;
       now.value = steps.now();
-      took.value = steps.took();
       cut.value = steps.cut();
     });
   }
@@ -144,7 +138,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
   }
 
   // Another turn, and the end of the work, are a new output.
-  watch(() => [run(), task().status, task().turns, view.value].join(), start, { immediate: true });
+  watch(() => [run(), task().status, task().turns, view.value === 'raw'].join(), start, { immediate: true });
   onScopeDispose(stop);
-  return { rows, answer, now, took, raw, shortened, cut, loading, error, reload: start };
+  return { turns, now, raw, shortened, cut, loading, error, reload: start };
 }

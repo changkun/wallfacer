@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentEvent } from '../api/types';
-import { press, settle, show, stores, textsIn } from '../../tests/page';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { openWorkspace, press, settle, show, stores, textsIn } from '../../tests/page';
 import { createEventReader, type ActivityRow } from './events';
 import { linesOf } from './lines';
 import StepList from './StepList.vue';
@@ -35,6 +36,18 @@ describe('the steps of an agent', () => {
     await press('internal/auth/token.go');
     expect(files).toEqual([{ folder: '/work/app', path, label: 'internal/auth/token.go' }]);
     expect(host.querySelector('details')!.open).toBe(false);
+  });
+
+  it('name a spec that is in the app as links do, and open it', async () => {
+    const pinia = stores();
+    openWorkspace('one', FOLDERS);
+    useOpenWorkspaceStore().state!.workspace.specs_at[FOLDERS[0]] = { folder: '', dir: '/kept/specs/app-1/specs', kept: 1 };
+    const files: { path: string }[] = [];
+    const path = '/kept/specs/app-1/specs/local/a.md';
+    const { host } = await show(StepList, { pinia, props: { lines: linesOf(used('Write', { file_path: path })), folders: FOLDERS, onOpen: (f: { path: string }) => files.push(f) } });
+    expect(textsIn(host.querySelector('summary, .step__line')!)).toBe('Write specs/local/a.md');
+    await press('specs/local/a.md');
+    expect(files.map((f) => f.path)).toEqual([path]);
   });
 
   it('only name a file where there is nothing to open it with', async () => {

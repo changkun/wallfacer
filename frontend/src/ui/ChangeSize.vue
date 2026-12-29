@@ -5,7 +5,7 @@
 import { computed } from 'vue';
 import { count, plural } from '../lib/format';
 
-const props = defineProps<{ added: number; removed: number; files?: number }>();
+const props = defineProps<{ added: number; removed: number; files?: number; /** Without the bar, where there is little room. */ short?: boolean }>();
 const LONGEST = 34;
 
 const total = computed(() => props.added + props.removed);
@@ -21,7 +21,7 @@ const says = computed(() => `${plural(props.added, 'line')} added, ${count(props
 
 <template>
   <span class="size" role="img" :aria-label="says" :title="says">
-    <span class="size__bar">
+    <span v-if="!short" class="size__bar">
       <span v-if="green" class="size__added" :style="{ width: `${green}px` }" />
       <span v-if="length > green" class="size__removed" :style="{ width: `${length - green}px` }" />
     </span>

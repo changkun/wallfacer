@@ -85,7 +85,7 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
     </button>
     <template v-if="open">
       <LoadState :of="archive" failed="Archived tasks could not be loaded." :is-empty="(p) => !p.tasks.length">
-        <TaskCard v-for="task in shown" :key="task.id" :task="task" :row="row" :in-column="!row" />
+        <TaskCard v-for="task in shown" :key="task.id" :task="task" :row="row" in-column />
         <template #empty><p class="archived__say">{{ board.filtered ? 'No matching archived tasks.' : 'No archived tasks.' }}</p></template>
       </LoadState>
       <button v-if="page?.next" type="button" class="btn quiet" :disabled="loading" @click="load(true)">

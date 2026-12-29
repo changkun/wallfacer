@@ -111,9 +111,9 @@ Before you update:
 - **The navigation has two groups**: the way of the work, Chat, Plan, Board and Shipping, and
   what is at hand along it, Schedule, Notes, Files, Whiteboard and Agents.
 
-- **Mission Control is a view of Plan.** **List** and **Map** at the top left of Plan switch
-  between the two, and Plan opens with the one that you chose last. The map does all that
-  Mission Control did, and its old address leads there.
+- **Mission Control is a view of Plan.** **Display** in Plan switches between **List** and
+  **Map**, and Plan opens with the one that you chose last. The map does all that Mission
+  Control did, and its old address leads there.
 
 - **Display in Plan** changes how the specs are shown, as it does on the board: by folder, status
   or project, in the order you choose, only the open ones, and what stands at the end of a row.
@@ -127,7 +127,7 @@ Before you update:
   all**.
 
 - **An empty board shows its four columns**, and **New task** in the backlog. It no longer
-  looks like the chat. A workspace without specs shows the plan too, and **Write a spec**
+  looks like the chat. A workspace without specs shows the plan too, and **New spec**
   begins one in the chat.
 
 - **Notes begins with a field**: write a thought and save it, press **Record**, or add a
@@ -298,13 +298,19 @@ Before you update:
   something is there, not that it is right.
 
 - **Automation leaves work to you when a requirement was not checked**, also when a test has
-  passed. The card says how many. You can accept it all the same, or tell the agent what is missing.
+  passed. The card says how many. You can merge it all the same, or tell the agent what is missing.
 
-- **A hook is a command that has to pass before the work is merged**, such as `make check`. A
-  workspace can have several, each with a name, a time limit and a command of its own for Windows,
-  and a repository can have others. They are in the settings of the workspace, and take the place
-  of the one command under **Shipping**, which is kept as the first of them. The output of each is
-  at the task.
+- **Hooks run at three moments of every task**: **After checkout**, such as `npm ci`, before the
+  agent starts; **When the agent is done**, such as `make test`; and **Before merging**, such as
+  `make check`. When one fails, the agent reads why and goes on working.
+
+- **A hook is a command, or an agent with instructions of yours**, such as "Check that every new
+  option is documented". A workspace can have several, and a repository can have others. They are
+  in the settings of the workspace. The one command under **Shipping** and the one that prepared
+  an app for its preview are kept as hooks.
+
+- **Everything that was checked is one list at the task**: the requirements, the hooks, the test and
+  the review. A line opens to the output or to what was found.
 
 - API: `GET …/tasks/{id}/evidence` has what was shown, and `…/hooks/{run}/output` what a hook printed.
 
@@ -328,11 +334,19 @@ Before you update:
 - **An open task has one field for messages**, at the bottom, at the same place on every tab. There
   was one on Overview, another one on Changes and a third in the preview.
 
-- **The timeline of a task is under History**, above the events, and has one row for its landing,
-  "Commit and merge" or "Commit and push". There were five rows "Commit" for the parts of it.
+- **An open task has three tabs**: **Overview** with the result, what was checked and what you
+  asked for, **Activity** with all that has happened, and **Changes**. Preview comes with changes.
+  The merge of a task is one row in Activity; there were five rows "Commit" for the parts of it.
 
 - **A card of the board says one thing about its task**, which is what matters most. The open task
-  has the rest.
+  has the rest. A card also says when the agent resolves a conflict, and with which branch.
+
+- **The result of a task is what the agent did for it.** After a conflict or a rebase, the report on
+  that took its place.
+
+- **When an agent breaks down, the task says so in one sentence**, with the output beside it.
+
+- **An open task stays on the tab that you read** when its state changes.
 
 - **Code in an answer has the colors of its language**, and the name of a page that the agent has made
   opens it. **@** offers your pages too.
@@ -776,7 +790,7 @@ Before you update:
 - **A press anywhere on a row opens it.** A routine opens like this too, and **Run now** and
   **Delete** are in its menu.
 
-- **Buttons, settings and error messages use the usual words**: Merge, Revert, Accept, Sync, Retry,
+- **Buttons, settings and error messages use the usual words**: Merge, Revert, Sync, Retry,
   Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
   and what to do.
 
@@ -787,7 +801,19 @@ Before you update:
 
 - What a chat has cost stands in its heading, and no longer below each answer.
 
+- The lower parts of letters such as g and y are no longer cut off in titles and on buttons.
+
 ### Specs
+
+- **Specs no longer need a folder in your repository.** In a repository without `specs/`, they are
+  in the app: planning leaves no files and no commits there. **Move to repository…** in the
+  settings of the workspace commits them to the folder that you choose. A repository that has
+  `specs/` stays as it is, and one that keeps such texts elsewhere, in `docs/specs` for example,
+  can use that folder.
+
+- **What a chat changed in specs that are in the app can be undone**, and a backup has them. Comments
+  on them stay on your computer. When you delete a workspace, those that no other workspace has are
+  deleted too; Wallfacer asks first and says how many.
 
 - **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
   task. An agent was asked to do it, and it often could not.
@@ -795,7 +821,29 @@ Before you update:
 - **`/wrapup` completes the spec.** An agent writes what came of it, Wallfacer sets the status and the
   row in `specs/README.md`, and **Undo the changes** takes back all of it.
 
-- **`/create` puts a new spec where your open specs are**, in any folder of the workspace.
+- **`/create` puts a new spec where your open specs are**, in any folder of the workspace, and
+  names it after the first sentence of what you write. The whole text became its title and the
+  name of its file.
+
+- **New spec asks what should be built.** You no longer see or type a command for it, the spec
+  opens beside the chat, and it is **Drafted** once the agent has written its text.
+
+- **`/` in a chat offers only the commands that fit the spec.** A complete spec can be marked as
+  stale on its page.
+
+- Over a spec, the chat window opens with the last chat about this spec. A message that you have
+  begun stays about the spec that you began it for.
+
+- **A spec that depends on a file that does not exist is not dispatched**, and you see which one.
+  Its task started without waiting.
+
+- **Wallfacer no longer creates `specs/README.md`.** If you have one, it is kept up to date.
+
+- A task from a spec has the title of the spec, and no longer the tags `spec-dispatched` and the
+  name of its folder.
+
+- **The critical path of the map has only open work.** It counted what is complete, done, cancelled
+  or archived too, so the longest chain could be one that nobody waits for.
 
 - **Links to a spec still lead to it after you archive it** or bring it back, and the list of specs
   in `specs/README.md` says its new status. They led nowhere, and the list kept the old status.
@@ -806,6 +854,19 @@ Before you update:
 - Archived specs are found with the status **Archived**. The switch for them is gone.
 
 ### The board
+
+- **A new task is a text and one line.** The line shows how the task will run, such as its workflow,
+  its model and its schedule, and a press on a value changes it. **Add and start** starts it at
+  once. The form had eight fields, one below the other.
+
+- **Stop ends the turn of an agent and keeps its changes.** The task waits for you, and you can
+  write to the agent or merge what there is. Until now an agent at work could only be cancelled,
+  which threw its changes away.
+
+- **Retry starts the task.** It went to the backlog, where you had to start it a second time.
+
+- **The button on finished work says what happens**: **Merge**, **Create pull request** or **Update
+  pull request**, by how your workspace ships.
 
 - **The board is a list or has columns**, as you like. **Display** in the bar groups the tasks by
   status, project, person, tag or model, orders them, and chooses what a card shows.
@@ -852,8 +913,8 @@ Before you update:
   the columns apart. On a phone the week shows three days. An event opens beside the place
   that you pressed, over the week, and no day moves or shrinks for it.
 
-- **Every run of a routine is on the schedule**, and not only the next one. A routine that
-  runs several times a day is listed once a day.
+- **The week shows every run of a routine.** It showed only the next one, which the agenda still
+  does.
 
 - **Show more** in the agenda goes on with the next day that has something. The button
   **Show two more weeks** did nothing that could be seen when those weeks were empty. At the
@@ -866,6 +927,17 @@ Before you update:
 - **A routine shows its last runs** in its window, and each opens its task. A new task that repeats
   is called a routine.
 
+- **An event shows the task that it started**, and the task links to the event.
+
+- An event of the agenda opens beside its row, and the list stays where it is.
+
+- To close a new entry in which nothing was written no longer asks whether to discard it.
+
+- The line of the present time no longer crosses out the title of an event.
+
+- A reminder says how soon the event is, such as "In 10 minutes", without a time in another format
+  than the page.
+
 - API: `GET …/routines/runs?from=…&to=…` has the runs of the routines.
 
 ### Search
@@ -874,6 +946,11 @@ Before you update:
   by their title, place and people. An event opens in its week.
 
 - It finds agents and workflows, by their name and by what they are for.
+
+- Enter runs the command whose name you typed. The documentation comes last, and what it finds
+  there is plain text, without Markdown.
+
+- A file that was just made is found at once, also with **@**.
 
 - API: `GET /api/schedule/search?q=` finds events.
 
@@ -1151,6 +1228,19 @@ Before you update:
 - A chat says that its reply was stopped when Wallfacer or the computer ended while the agent
   answered.
 
+- A chat stays at its end while the agent answers, until you scroll up.
+
+- A file name such as `README.md` in an answer is no longer a link to a website.
+
+- The steps of a task show what you wrote to the agent, where it was written.
+
+- To summarize a note again replaces the earlier summary. It was added a second time.
+
+- While Wallfacer is away, a page says so once, and no longer has an error for each of its parts.
+
+- Commits have the name and address that git has for the repository, also when it has settings of
+  its own.
+
 - With several pages open and many tasks, Wallfacer uses less of the processor.
 
 - **Long tasks and long chats stay quick.** The page asks only for what is new, where it loaded
@@ -1223,6 +1313,10 @@ Before you update:
 
 - A transcription service without a URL is called that. The settings showed "Transcription is
   off." under the service that was on.
+
+- **Settings › GitHub** names one way to connect, and no longer two that contradict each other.
+
+- Long lines of Markdown and plain text wrap in the editor of a file.
 
 - `wallfacer run` prints the address of the console, and no longer a line for each request.
   `-log-level debug` shows them.

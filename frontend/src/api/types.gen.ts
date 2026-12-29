@@ -232,8 +232,6 @@ export interface AppProgram {
    */
   folder: string;
   within: string;
-  /** Prepare runs before the first start in each copy of the folder, or is empty. */
-  prepare: string;
   start: string;
   /**
    * Variables is a file with variables for the program, or empty. A path that is not
@@ -796,6 +794,8 @@ export interface ChatMessage {
   plan_round?: number;
   /** Tasks are those that a command of the person has made. */
   tasks?: string[];
+  /** NewSpecs are those that the message, or the agent with this reply, has made. */
+  new_specs?: NewSpec[];
 }
 
 /** chatMode is what a chat is about. */
@@ -1049,7 +1049,7 @@ export interface DayCount {
 export interface DayItem {
   workspace: string;
   title: string;
-  /** why it is here; empty for what has landed */
+  /** why it is here; empty for what has landed, and for a task that waits as usual */
   text: string;
   /** the page of the console on which it is */
   path: string;
@@ -1255,6 +1255,19 @@ export interface EnvConfig {
 /** Fixed says why an event cannot be changed here. */
 export type EventFixed = 'others' | 'special';
 
+/**
+ * EventOrigin names the event of the schedule at which a task was started, as the event was
+ * then. One that is moved starts a task again, so the start is a part of the name.
+ */
+export interface EventOrigin {
+  calendar: string;
+  uid: string;
+  start: string;
+  all_day?: boolean;
+  /** empty when it has none, or when it is private */
+  title: string;
+}
+
 /** A Person takes part in an event. */
 export interface EventPerson {
   name?: string;
@@ -1303,10 +1316,12 @@ export interface Evidence {
   requirements: Requirement[];
 }
 
-/** Count is how many requirements have something to show, and how many have nothing. */
+/** Count is how many requirements were checked on the files as they are, and how many were not. */
 export interface EvidenceCount {
   shown?: number;
   not_checked?: number;
+  /** Nothing is set when files have changed and there is not even a requirement. */
+  nothing?: boolean;
 }
 
 /** Kind is how a requirement was checked. */
@@ -1333,7 +1348,7 @@ export interface ExecutionEnvironment {
 }
 
 /** FailureCategory identifies the root cause of a task failure. */
-export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'model_credential_missing' | 'silent' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
+export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'hook' | 'model_credential_missing' | 'silent' | 'stopped' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
 
 export interface FileChanged {
   path: string;
@@ -1413,6 +1428,24 @@ export interface FolderGit {
 /** Events of the two streams. */
 export interface FoldersChanged {
   paths: string[];
+}
+
+/**
+ * A Found is a hook that the files of a repository call for. It runs only after a person has
+ * taken it.
+ */
+export interface FoundHook {
+  moment: HookMoment;
+  /** the repository */
+  folder: string;
+  hook: Hook;
+  /** that calls for it, below the repository, with slashes */
+  file: string;
+}
+
+/** foundHooks has the hooks that the files of a workspace call for. */
+export interface FoundHooks {
+  hooks: FoundHook[];
 }
 
 /**
@@ -1558,10 +1591,22 @@ export interface HealthResponse {
   uptime_seconds: number;
 }
 
-/** Hook is a command that runs at a moment. */
+/** Hook is what happens at a moment: a command runs, or an agent follows an instruction. */
 export interface Hook {
-  run: string;
-  /** Name is for the person. Without one a hook is called by its command. */
+  run?: string;
+  /** Ask is an instruction for an agent. Then there is no command. */
+  ask?: string;
+  /**
+   * Changes lets the agent change files. It is for an instruction, and not possible at
+   * [Landing]: nobody has seen what is about to be published then.
+   */
+  changes?: boolean;
+  /** Model is what the agent of an instruction runs on. Empty is that of the task. */
+  model?: string;
+  /**
+   * Name is for the person. Without one a hook is called by its command, or by the beginning
+   * of its instruction.
+   */
   name?: string;
   /**
    * Within is the folder below the repository in which the command runs, with slashes, or
@@ -1570,12 +1615,29 @@ export interface Hook {
   within?: string;
   /** Windows is the command there, where it is another one. */
   windows?: string;
+  /**
+   * Again are files of the repository, with slashes. At Made, the hook runs again in a copy
+   * where one of them has changed, such as a lock file.
+   */
+  again?: string[];
   /** Minutes is how long the hook may take. 0 is the usual limit. */
   minutes?: number;
 }
 
+/** HookAnswer is the part of one agent in a run. */
+export interface HookAnswer {
+  /** of the task, in which it works */
+  turn: number;
+  /** Model is what it has run on, once it has ended. */
+  model?: string;
+  outcome?: HookOutcome;
+}
+
+/** Kind is what a hook is, and so who does it. */
+export type HookKind = 'command' | 'instruction';
+
 /** Moment is a point in the life of a task at which hooks run. */
-export type HookMoment = 'landing';
+export type HookMoment = 'done' | 'landing' | 'made';
 
 /** Outcome is how a run of a hook has ended. */
 export type HookOutcome = 'failed' | 'impossible' | 'passed' | 'stopped';
@@ -1585,12 +1647,22 @@ export interface HookRun {
   id: string;
   /** what the hook was called at that time */
   name: string;
+  kind: HookKind;
   moment: HookMoment;
   /** what ran, see [hooks.Hook.Of] */
   of: string;
+  /** empty when it is about all of the work */
   folder: string;
-  /** Trees are the files that it ran on, as the tree of git, by folder. */
+  /**
+   * Trees are the files that the outcome is about, as the tree of git, by folder: those that
+   * it ran on, with what it has changed in them when that stays.
+   */
   trees: Record<string, string>;
+  /**
+   * Answers are those of the agents that work in the run, which a command has none of. The
+   * output of each is its answer.
+   */
+  answers?: HookAnswer[];
   started: string;
   ended?: string;
   /** Outcome is empty while the hook runs. */
@@ -1751,7 +1823,7 @@ export interface LandingIn {
 }
 
 /** LandingProblem tells the reasons apart why work does not land. */
-export type LandingProblem = 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'review';
+export type LandingProblem = 'changed' | 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'review';
 
 /** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
@@ -1979,6 +2051,12 @@ export interface NewBoardTask extends BoardTaskText {
 /** NewLead says who leads a project from now on. */
 export interface NewProjectLead {
   person: string;
+}
+
+/** A NewSpec is a spec that was made in a chat. */
+export interface NewSpec {
+  path: string;
+  folder: string;
 }
 
 /** A Release is one that is newer than the program that runs. */
@@ -2323,12 +2401,15 @@ export interface OtherDevices {
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */
 export interface OversightPhase {
+  /**
+   * Timestamp is when the first thing that belongs to it was done, or when its turn began where
+   * the output has no times.
+   */
   timestamp: string;
+  /** the one it begins in; summaries of earlier versions have none */
+  turn?: number;
   title: string;
   summary: string;
-  tools_used?: string[];
-  commands?: string[];
-  actions?: string[];
 }
 
 /**
@@ -2814,7 +2895,10 @@ export interface Requirement {
   after?: string;
   /** Why is the reason why it was not checked, when there is one. */
   why?: string;
-  /** Old is set when the files have changed since it was checked. */
+  /**
+   * Old is set when the files have changed since it was checked. The agent finds it in its file
+   * and leaves it out of what it has checked again: a command can print the same twice.
+   */
   old?: boolean;
 }
 
@@ -3107,7 +3191,7 @@ export interface RuntimeStatusResponse {
  * sandbox-per-activity configuration. Test, OversightTest, Review and Note are
  * usage-attribution-only values that appear in UsageBreakdown and turn logs.
  */
-export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
+export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'hook' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
 
 /**
  * savedResponse answers a request that stored something and has nothing else to
@@ -3802,7 +3886,8 @@ export interface SpecNode {
   /**
    * Dispatchable is set when dispatching the spec is accepted: for a leaf when
    * it is validated and has no task, for a parent when that holds for its
-   * leaves, which may be drafts.
+   * leaves, which may be drafts. It says nothing of a dependency that does not exist, for
+   * which dispatching is refused: the person learns of it then, by name.
    */
   dispatchable: boolean;
   /**
@@ -3826,6 +3911,8 @@ export interface SpecRefusal {
   spec_path: string;
   code: string;
   message: string;
+  /** Missing are the names in depends_on that do not exist, when this is the reason. */
+  missing?: string[];
 }
 
 /**
@@ -3888,6 +3975,27 @@ export interface SpecTree {
 export interface SpecUndispatchResult {
   undispatched: SpecTask[];
   errors: SpecRefusal[];
+}
+
+/** A Choice is where a person wants the specs of a repository. */
+export interface SpecsChoice {
+  /** Folder is relative to the repository, with slashes. It is empty for specs in the app. */
+  folder: string;
+}
+
+/** specsAt is where the specs of a repository are. */
+export interface SpecsPlace {
+  /** from the repository on, and empty for specs in the app */
+  folder: string;
+  /** the directory with the files, which need not be there */
+  dir: string;
+  /** how many specs are in the app, and 1 when it has only a roadmap */
+  kept: number;
+  /**
+   * Found is set when the repository has a folder with specs that nobody sees, because its
+   * specs in the app count.
+   */
+  found?: boolean;
 }
 
 /** By is who writes down what is said. */
@@ -4070,6 +4178,11 @@ export interface Task {
    * What it has shown is in [Store.Evidence].
    */
   evidence?: EvidenceCount;
+  /**
+   * Unchanged is set once its agents have ended their work without a changed file. It is not
+   * set for a task that waits since before there was evidence, of which nobody knows.
+   */
+  unchanged?: boolean;
   prompt_history?: string[];
   retry_history?: RetryRecord[];
   /**
@@ -4088,8 +4201,16 @@ export interface Task {
    * that is in progress has those that work now among them.
    */
   steps?: StepRun[];
-  /** Hooks are the last run of each hook in each folder, the last one last, see [HookRun]. */
+  /**
+   * Hooks are the last run of each hook in each folder, in the order in which these ran for the
+   * first time, see [HookRun].
+   */
   hooks?: HookRun[];
+  /**
+   * HookRounds is how many times in a row the agent was done and hooks failed on its work,
+   * without a word from the person.
+   */
+  hook_rounds?: number;
   /**
    * Conversations are, by the short name of an agent, where it goes on. SessionID is the one
    * of the agent that has changed the files last.
@@ -4237,6 +4358,11 @@ export interface Task {
    * chat may have been deleted since.
    */
   from_chat?: ChatOrigin;
+  /**
+   * FromEvent is the event at which the task was started, or nil. The event may have been
+   * moved or deleted since.
+   */
+  from_event?: EventOrigin;
   /** About is what outside of this computer the task is for, or nil. */
   about?: TaskAbout;
   /**
@@ -4897,6 +5023,13 @@ export interface Workspace {
    */
   hooks: Hooks;
   hooks_of: Record<string, Hooks>;
+  /**
+   * Specs is where repositories keep their specs that have none yet, and SpecsOf has the
+   * choices for single ones, by folder. SpecsAt says of all where they are.
+   */
+  specs: SpecsChoice;
+  specs_of: Record<string, SpecsChoice>;
+  specs_at: Record<string, SpecsPlace>;
   /** Recorded is whether each commit says who accepted the work. */
   recorded: boolean;
   /** LookAt names the files whose changes a person looks at before work lands. */

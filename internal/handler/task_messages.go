@@ -116,9 +116,16 @@ func (b *Board) TakeMessageBack(w http.ResponseWriter, r *http.Request, id uuid.
 	}
 }
 
-// StopTurn ends the present turn of a task. Its agent then reads the messages
-// that wait, and without any the task waits for its person.
+// StopTurn ends the present turn of a task. Its agent then reads the messages that wait, and
+// without any the task waits for its person. With "wait" it does so in any case, and the
+// messages go to the agent when the person has it go on.
 func (b *Board) StopTurn(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	req, ok := decodeOptionalBody[struct {
+		Wait bool `json:"wait"`
+	}](w, r)
+	if !ok {
+		return
+	}
 	task, err := b.store.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -127,6 +134,16 @@ func (b *Board) StopTurn(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	if task.Status != store.TaskStatusInProgress {
 		fail(w, r, failTaskNotRunning, nil)
 		return
+	}
+	if req.Wait {
+		switch err := b.store.StopTurn(r.Context(), id); {
+		case errors.Is(err, store.ErrNotWorking):
+			fail(w, r, failTaskNotRunning, nil)
+			return
+		case err != nil:
+			fail(w, r, failTaskNotSaved, err)
+			return
+		}
 	}
 	b.runner.StopAgents(id)
 	reply.JSON(w, http.StatusOK, statusAnswer{Status: "stopping"})

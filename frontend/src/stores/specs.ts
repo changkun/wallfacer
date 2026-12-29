@@ -7,7 +7,6 @@ import { computed, ref, watch } from 'vue';
 import type { SpecGroup, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecTree } from '../api/types';
 import { onReturn } from '../lib/connection';
 import { reason } from '../ui/action';
-import { useToastStore } from '../ui/toast';
 import { call } from './call';
 import { useOpenWorkspaceStore } from './openWorkspace';
 
@@ -59,25 +58,11 @@ export const useSpecStore = defineStore('specs', () => {
   const focusedIndex = computed(() => (focusedSpecPath.value ? roadmapAt(focusedSpecPath.value, askedFolder.value) : undefined));
   const focusedSpecFolder = computed(() => focusedNode.value?.workspace ?? focusedIndex.value?.workspace ?? askedFolder.value);
 
-  // Whether the workspace was seen without specs, so that the next one is its first.
-  let wasEmpty = false;
-  let announced = false;
-
   function applyTree(answer: Partial<SpecTree>) {
-    const first = wasEmpty && !announced;
     folders.value = (answer.groups ?? []).map(folderOf);
     tree.value = folders.value.flatMap((f) => f.nodes);
     loaded.value = true;
     error.value = '';
-    wasEmpty = tree.value.length === 0;
-    if (first && !wasEmpty) announceFirst();
-  }
-
-  function announceFirst() {
-    announced = true;
-    const [spec] = [...tree.value].sort((a, b) => a.path.localeCompare(b.path));
-    focusSpec(spec.path, spec.workspace);
-    useToastStore().push(`Your first spec was created: ${spec.path}`, { kind: 'success' });
   }
 
   // An answer that a later request, or another workspace, has overtaken is dropped.
@@ -107,8 +92,6 @@ export const useSpecStore = defineStore('specs', () => {
     loaded.value = false;
     error.value = '';
     stale.value = [];
-    wasEmpty = false;
-    announced = false;
     focusSpec('');
   }
 

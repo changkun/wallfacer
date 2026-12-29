@@ -59,7 +59,7 @@ func errorCode(mux http.Handler, method, target string) string {
 func TestRoutes_WithoutFolder(t *testing.T) {
 	needs := map[string]string{
 		"CreateTask": "no_workspace", "BatchCreateTasks": "no_workspace", "CreateRoutine": "no_workspace", "TriggerRoutine": "no_workspace",
-		"SubmitFeedback": "no_workspace", "ResumeTask": "no_workspace", "SyncTask": "no_workspace", "TestTask": "no_workspace", "ReviewTask": "no_workspace",
+		"SubmitFeedback": "no_workspace", "ResumeTask": "no_workspace", "SyncTask": "no_workspace", "TestTask": "no_workspace", "RunHookAgain": "no_workspace", "ReviewTask": "no_workspace",
 	}
 	fill := strings.NewReplacer(apicontract.InWorkspace, workspacetest.Address, "{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01")
 	mux := muxWithoutFolder(t)

@@ -196,8 +196,19 @@ func TestTaskChange_StartsAsChanged(t *testing.T) {
 	}
 }
 
-// Only from the backlog does a move start an agent. A task that waits and is
-// still marked as being tested is no exception: nobody would work on it.
+// A task that is over runs again in one request.
+func TestTaskChange_RunsAgain(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusFailed, "sess-1")
+	wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusOK, `"status":"in_progress"`)
+	if run, ok := a.r.run(id); !ok || run.session != "sess-1" {
+		t.Errorf("run = %+v (%v), want one that goes on with the session", run, ok)
+	}
+}
+
+// A move starts no agent for a task that waits, also not for one that is still marked as being
+// tested: nobody would work on it.
 func TestTaskChange_StoppedTestNeedsAnAction(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)

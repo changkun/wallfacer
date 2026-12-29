@@ -4,10 +4,9 @@
 import { ref } from 'vue';
 import { toggled, type Choice, type Layout, type Line, type View } from '../lib/display';
 import AppIcon from './AppIcon.vue';
+import AppPanel from './AppPanel.vue';
 import AppSelect from './AppSelect.vue';
 import AppSwitch from './AppSwitch.vue';
-import { useLayer } from './layers';
-import { usePlace } from './place';
 
 const props = defineProps<{
   view: V;
@@ -23,9 +22,6 @@ const emit = defineEmits<{ change: [Partial<V>]; reset: [] }>();
 
 const open = ref(false);
 const button = ref<HTMLElement | null>(null);
-const panel = ref<HTMLElement | null>(null);
-const style = usePlace(button, panel, () => open.value, { align: 'end' });
-useLayer(panel, () => open.value, { modal: false, anchor: button, close: () => { open.value = false; } });
 
 const set = (key: string, value: unknown) => emit('change', { [key]: value } as Partial<V>);
 const valueOf = (key: string) => props.view[key as keyof V] as string;
@@ -37,8 +33,8 @@ const toggle = (one: string) => set('shown', toggled(props.view.shown, one, prop
     <AppIcon name="sliders" />
     <span v-if="changed" class="display__changed" title="View changed" />
   </button>
-  <Teleport to="body">
-    <div v-if="open" ref="panel" class="display-menu" role="dialog" aria-label="Display" tabindex="-1" :style="style">
+  <AppPanel v-model:open="open" :anchor="button" label="Display" align="end">
+    <div class="display-menu">
       <div class="display-menu__layouts" role="group" aria-label="Layout">
         <button v-for="l in layouts" :key="l.value" type="button" class="display-menu__layout" :aria-pressed="view.layout === l.value" @click="set('layout', l.value)"><AppIcon :name="l.icon" :size="18" />{{ l.label }}</button>
       </div>
@@ -56,7 +52,7 @@ const toggle = (one: string) => set('shown', toggled(props.view.shown, one, prop
       </div>
       <div class="display-menu__foot"><button type="button" class="btn quiet" :disabled="!changed" @click="emit('reset')">Reset</button></div>
     </div>
-  </Teleport>
+  </AppPanel>
 </template>
 
 <style scoped>
@@ -74,18 +70,8 @@ const toggle = (one: string) => set('shown', toggled(props.view.shown, one, prop
   box-shadow: 0 0 0 2px var(--bg);
 }
 .display-menu {
-  z-index: var(--z-layer);
-  box-sizing: border-box;
-  width: 300px;
-  max-width: calc(100vw - 16px);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-xl);
-  background: var(--bg-card);
-  box-shadow: var(--sh-pop);
-  font-size: var(--fs-base);
-  outline: none;
+  width: 298px;
+  max-width: calc(100vw - 18px); /* the panel has a border */
 }
 .display-menu__layouts {
   display: grid;
