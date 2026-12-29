@@ -45,7 +45,7 @@ The field shows Markdown the way it will be read while you type: `**bold**` is b
 
 - **Enter** goes on with a list, and ends it on an empty item. In a chat, where Enter sends, that is **Shift+Enter**.
 - Paste an address over a selected word to make it a link.
-- **Aa** below the text hides the tools or brings them back.
+- **Aa** below the text hides the tools or brings them back. On a phone they are hidden at first.
 
 You can also speak. The microphone below the text is there once [something is chosen that writes down what is said](configuration.md#recording). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
 

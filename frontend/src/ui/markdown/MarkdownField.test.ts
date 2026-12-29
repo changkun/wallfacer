@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { aDrawing, drawWith } from '../../../tests/diagrams';
-import { fill, key, press, settle, show, stores, textIn } from '../../../tests/page';
+import { control, fill, key, press, settle, show, stores, textIn, windowIs } from '../../../tests/page';
 import { useDictationStore } from '../dictation';
 import type { Source } from './useSuggestions';
 import MarkdownField from './MarkdownField.vue';
@@ -135,6 +135,13 @@ describe('the row of tools', () => {
     expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[1]]);
     await key(buttons[1], 'End');
     expect(document.activeElement).toBe(buttons.at(-1));
+  });
+
+  it('stays away on a phone until somebody wants it', async () => {
+    windowIs(390);
+    await write('|');
+    expect(names()).toEqual([]);
+    expect(control('Formatting').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('is put away in every field, also in the next one', async () => {
