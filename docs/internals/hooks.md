@@ -1,6 +1,6 @@
 # Hooks
 
-A hook is a command, or an instruction for an agent, that a person has set for a moment in the life of a task. This page tells you how one is stored and run, and what follows when it does not pass. Read it before you add a moment, or run a command of a person anywhere else.
+A hook is a command, an instruction for an agent, or a review by other agents, that a person has set for a moment in the life of a task. This page tells you how one is stored and run, and what follows when it does not pass. Read it before you add a moment, or run a command of a person anywhere else.
 
 | Package | What it does |
 |---|---|
@@ -9,6 +9,8 @@ A hook is a command, or an instruction for an agent, that a person has set for a
 | `internal/hookfile` | Reads the hooks that a repository brings, keeps what the person has answered to them, and says which list counts |
 | `internal/store` | Keeps the runs of a task and what they printed |
 | `internal/runner` | Knows when a moment is there, and what follows from how a hook ended |
+| `internal/review` | What a review is asked, how the answers are read, and what votes come to |
+| `internal/adversarial` | The debate, one of the methods of a review |
 
 | Moment | When it is there | Code |
 |---|---|---|
@@ -32,7 +34,7 @@ A repository can have hooks in `neutron.yaml`. Whoever can write to it could the
 
 **Nothing of it runs before a person has read it.** `hookfile.Book` keeps their answer in `hook-trust.json`, by the SHA-256 of the folder and the content, so an answer holds for one version in one folder. The file is in no backup (`internal/backup`), because it is about this computer. `Book.Before` has the content of the version that was allowed last, for the comparison on the screen.
 
-`hookfile.Book.At` decides which list counts for a folder and a moment: what the person has set for the folder in `HooksOf`, then that of the file, then that of the workspace. Lists are never mixed. When the file has to be answered to first, it returns `*hookfile.Held`, also for a file that cannot be read as hooks (`File.Fault`): it may name the moment, so running the list of the workspace instead would skip a check in silence.
+`hookfile.Book.At` decides which list counts for a folder and a moment: what the person has set for the folder in `HooksOf`, then that of the file, then that of the workspace. Lists are never mixed, with one exception: the review of the workspace stays beside a list of the file that has none, because whoever can write to the repository could switch it off otherwise. A review in the file is allowed with the file, like everything in it. When the file has to be answered to first, it returns `*hookfile.Held`, also for a file that cannot be read as hooks (`File.Fault`): it may name the moment, so running the list of the workspace instead would skip a check in silence.
 
 | Where `Held` comes up | What follows |
 |---|---|
@@ -51,11 +53,11 @@ After an answer, `Board.goOnFromHooks` lets each task go on where it stood. It a
 
 `hooks.Find` reads the files of the repositories for what they call for, such as the installation that fits a lock file, and `GET …/hooks/proposals` answers with it. It only proposes: a hook is set once a person has pressed it. `hooks.Look` goes through the folders for it and for the [start commands of a preview](preview.md#which-commands-run).
 
-### Commands and Instructions
+### The Kinds
 
-`Hook.Kind` tells the two apart: an instruction has `Ask`, a command `Run`. `Hooks.Tidy` drops what belongs to the other one, and refuses an instruction at `made`, where there is nothing yet that an agent could look at.
+`Hook.Kind` tells them apart: a command has `Run`, an instruction `Ask`, and a review `Review`, which is its method. `Hooks.Tidy` drops what belongs to another kind. It refuses an instruction at `made`, where there is nothing yet that an agent could look at, and a review anywhere but at `landing`, or a second one there.
 
-What starts a hook, what follows from how it ends, and how a run is stored and shown is the same for both. A kind has only its own way to come to a `store.HookEnd`, which `taskRun.runDue` and `landing.go` choose. A run holds the answers of any number of agents, so another kind can ask several.
+What starts a hook, what follows from how it ends, and how a run is stored and shown is the same for all of them. A kind has only its own way to come to a `store.HookEnd`. A run holds the answers of any number of agents.
 
 ## How a Command Runs
 
@@ -76,9 +78,39 @@ What starts a hook, what follows from how it ends, and how a run is stored and s
 
 An agent of its own follows it in a turn of the task (`instruction.follow` in `hook_agent.go`). So its steps, its cost and *Stop* are those of any agent, and it takes a place among those that may work at once. It begins without the conversation of the agent that did the work, and is given the task, the requirements, the last answer, the evidence and how to see the changes (`internal/prompts/hook.tmpl`).
 
-- **It ends with PASS or FAIL**, as a [test](task-lifecycle.md#test-verification) does. Anything else but PASS is `failed`, because an unclear answer must not let work through. An agent that could not work is `impossible`.
+- **It ends with PASS or FAIL** (`review.Line`). Anything else but PASS is `failed`, because an unclear answer must not let work through. An agent that could not work is `impossible`.
 - **One that only reads leaves nothing behind.** Some harnesses let it write in spite of what they were told, so `asItWas.putBack` gives the copies the files and the commit that they had.
 - **One that may change files** (`Changes`, only at `done`) makes its changes a part of the work.
+
+## How a Review Runs
+
+Other agents judge the work, and neither what starts them nor what follows knows by which method. A method is one function from the work to a verdict, `review.Judge`, and `judges` in `reviewing.go` is the only list of them. `review.Work` is what it gets to know, `review.Agents` whom it can ask, and `review.Verdict` what it returns: an outcome, and one vote for each reviewer with the requirements and the faults that it names.
+
+| `Method` | Function | How it decides |
+|---|---|---|
+| `one` | `review.ByVote` | The one reviewer |
+| `consensus` | `review.ByVote` | More than half of the reviewers, or all with `Hook.All` |
+| `debate` | `adversarial.Debate` | No fault stands after the rounds. It does not run on Windows (`Supported`) |
+
+**A vote is read from JSON** (`review.read`), with the last line `PASS` or `FAIL` for an answer that has none. Whoever names a fault or a requirement that is not met has not passed the work, whatever it says besides. A text of an agent becomes one plain sentence (`review.Sentence`), because it is shown as one.
+
+**Silence is no vote.** A reviewer without an answer never counts for the work. When the vote would have been decided with it, the run is `impossible` and no agent hears of it.
+
+**A debate** is run by the engine of Topos in a folder that is removed at its end. Each reviewer in turn names faults, the agent that did the work answers, and the reviewer looks again, `Rounds` times. The author answers in a copy of its session, if its harness can copy one, on the model that it worked with, and without the tools that write. Any other harness is told the task, the change and what was said. A fault that the author admits stands, because nobody has put it right. `answerForm` has the form of its answers, from which `debate.verdict` knows what became of each fault.
+
+**Each reviewer has a turn of the task**, so its steps, its cost (`SandboxActivityReview`) and *Stop* are those of any agent, and the reviewers take places among the agents that may work at once. They begin without the conversation of the agent that did the work, and may only read. What one of them changes all the same is undone (`asItWas.putBack`).
+
+**What each runs on** is chosen by `reviewers.seats`: the model in `Hook.Reviewers`, or `WALLFACER_REVIEW_MODEL` for the first without one. The others are spread over the accounts that are ready, beginning with one that has not done the work: another model has other blind spots.
+
+| When a review runs | Where |
+|---|---|
+| Accepted work, before it has its turn | `landing.review`. Others land meanwhile, see [Before Work Lands](#before-work-lands) |
+| The [rules](rules.md) want one and the workspace has none | The same. `Runner.hooksOf` adds the review of the workspace, or one reviewer |
+| A person asks for it on a task that waits, with `POST …/tasks/{id}/hooks` and `{"review": "consensus"}` | `Runner.ReviewBackground`. The hook of that method counts with its reviewers and limits (`reviewBy`). What follows is as after a turn |
+
+**It is not repeated for the same files.** `Hook.Of` is the same for all methods, so work that has passed one is not reviewed by another at the landing. Work that failed is not reviewed again either when a person has accepted it since: theirs is the last word. Work that automation has accepted is.
+
+`GET …/tasks/{id}/hooks/{run}/verdict` has the verdict, which is stored as `hooks/<run>.json` beside the output. The run itself has the outcome, the method, the turn, model and outcome of each vote, and how many faults stand (`Problems`), so that a list of tasks needs nothing more. The agent of the task is told the faults of all votes in words (`Verdict.String`).
 
 ## The Runs
 
@@ -102,7 +134,7 @@ The hooks of `made` get a working copy ready, which is `making.run` in `made.go`
 
 **What a copy has had is kept in the copy**, in the note that `workcopy.SetNote` writes into its git folder, by `Hook.Of` with a sum over the files of `Again` (`Hook.Seen`). So it goes with the copy, and whoever writes the files of a copy again removes it: a copy that was put away comes back without what git ignores. An entry is removed before its hook runs again, because one that ends halfway can leave less than there was.
 
-**One at a time in a task, as many on the computer as the settings allow for tests.** A lock for each task lets a run and a preview that begin together wait for each other, and the second finds it done. `hooking.place` is the limit for all tasks and all moments but the landing, because installing packages takes the whole computer. A landing does not count, since the line waits for it.
+**One at a time in a task, as many on the computer as `max_checks` allows.** A lock for each task lets a run and a preview that begin together wait for each other, and the second finds it done. `hooking.place` is the limit for all tasks and all moments but the landing, because installing packages takes the whole computer. A landing does not count, since the line waits for it.
 
 **What it changes in tracked files is taken back** (`takeBack`, with `gittree.Changes` and `gittree.Restore`), because it would be in the diff of the task. New files stay, since a hook can be there to make them, and the history names both. A preview takes nothing back: the agent or the person can change the files at the same time.
 
@@ -124,7 +156,7 @@ After a hook that did not pass:
 
 **All run, also after one has failed**, so that the agent hears everything at once. Only a hook that a person stops ends them, and the task then waits. Before the first one the hooks of `made` run again whose files the agent has changed.
 
-What a hook changes at this moment stays, and the history names the files. A test from before is then no longer about the work. What the agent of the task has [shown](task-lifecycle.md#evidence) is old only after another agent has changed the files, and not after a command such as a formatter. The agent of the task is then asked for it again, after the agents that may change files and before the commands (`othersChanged`, `askForEvidence`).
+What a hook changes at this moment stays, and the history names the files. What the agent of the task has [shown](task-lifecycle.md#evidence) is old only after another agent has changed the files, and not after a command such as a formatter. The agent of the task is then asked for it again, after the agents that may change files and before the commands (`othersChanged`, `askForEvidence`).
 
 | What has happened | What follows |
 |---|---|
@@ -134,13 +166,13 @@ What a hook changes at this moment stays, and the history names the files. A tes
 
 **What is known is not run again.** A hook that has passed on the same files is left out, and so is one that failed on them, unless the agent was told: it can have put right something that is not among the files.
 
-A task that waits with a hook that has not passed is for its person. The automation does not test, review or accept it (`isLeftToPerson`), and an acceptance from before the turn is given up. The person can run one again with `POST …/tasks/{id}/hooks/{run}/again`, which works on the hooks alone (`Runner.RunHooks`) and has the same consequences as after a turn.
+A task that waits with a hook that has not passed is for its person. The automation does not accept it (`isLeftToPerson`), and an acceptance from before the turn is given up. The person can run one again with `POST …/tasks/{id}/hooks/{run}/again`, which works on the hooks alone (`Runner.RunHooks`) and has the same consequences as after a turn.
 
-As many commands run at the same time as the settings allow for tests. Agents count among the agents.
+As many commands run at the same time as `max_checks` allows. Agents count among the agents.
 
 ## Before Work Lands
 
-**Instructions come first**, on the work as it was accepted and committed, before it stands on the newest commits (`landing_instruction.go`). An agent takes minutes, so the task steps aside in its line meanwhile (`line.yield`), and others land. What it says is about the work of the task, and the commands check what will be published.
+**Agents come first**, those with an instruction and then the review, on the work as it was accepted and committed, before it stands on the newest commits (`landing_instruction.go`). Work that is in pull requests already is reviewed again only when somebody has accepted it anew. An agent takes minutes, so the task steps aside in its line meanwhile (`line.yield`), and others land. What it says is about the work of the task, and the commands check what will be published.
 
 The commands of `landing` run one after the other in the step `check` of the [commit pipeline](git-worktrees.md#commit-pipeline), on exactly the commit that is published next. Until all have passed nothing is published, in no repository of the task. What a hook changes in the copy is dropped, because nobody has accepted it.
 

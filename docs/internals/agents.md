@@ -102,15 +102,13 @@ Steps run in the order of the list. Those that name each other in `run_in_parall
 
 An agent has one conversation in a task (`Task.Conversations`, by the short name of the agent) and goes on there whenever the run comes to it again: after a message, after work was sent back, and after a retry that keeps what was said. It is then told only what it does not know yet; `worker` in `workers.go` remembers that for the length of a run. So every prompt is written twice, as what is new and as everything. The second is for a conversation that does not exist or that the harness has lost, and for harnesses without conversations.
 
-Testing begins anew each time, because it must not remember what it wanted to see.
-
 ### Judging, and sending back
 
 An agent whose step has `back_to` is told to end its answer with a line that says only `PASS` or `FAIL`, and an answer without one counts as `FAIL`. After a `FAIL`, the run goes on at the step in `back_to`, which gets the answer of the judge, and all steps from there run again. When several judges of a stage send the work back, it goes to the earliest step that one of them names, with all their answers.
 
 After `at_most` rounds, 3 when it is 0 and 10 at the most, `Execute` returns a `NotPassedError`. The task then waits with the answer of the judge, and automation does not land it.
 
-The verdict of the agent Testing is also stored as the test result of the task, with the commits that it tested, as after a [test that a person starts](task-lifecycle.md#test-verification).
+The [review](hooks.md#how-a-review-runs) before the landing is no step of a workflow, and holds for every task whatever its workflow is.
 
 ### Handing on
 
@@ -160,4 +158,4 @@ The library tells what the agent does. `internal/inprocess` writes each of these
 
 ### The border to the library
 
-`internal/inprocess` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/adversarial` is the only one that uses its debate engine, for the [review](automation.md#review). `internal/inprocess/boundary_test.go` fails when another package imports an inner part of the library.
+`internal/inprocess` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/adversarial` is the only one that uses its debate engine, for a [debate](hooks.md#how-a-review-runs). `internal/inprocess/boundary_test.go` fails when another package imports an inner part of the library.

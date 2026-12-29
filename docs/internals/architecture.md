@@ -26,7 +26,7 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 | open workspace | `Board` in `internal/handler` |
 | working copy | worktree |
 | summary of a run | oversight |
-| review | review in the settings, `internal/adversarial` for the debate |
+| review | `internal/review`, a kind of [hook](hooks.md#how-a-review-runs); `internal/adversarial` for the debate |
 | Start tasks, the switch | `autoimplement`; the watcher is the auto-promoter |
 | budget | `store.Budget`, the field `budget`. The budget for retries (`AutoRetryBudget`) is something else |
 
@@ -76,7 +76,7 @@ flowchart TB
 An arrow means that one part uses another. Four directions are worth knowing:
 
 - `store` starts no agent and knows nothing of git or HTTP. It checks which state may follow which, writes, and tells its subscribers.
-- `work` changes tasks for whoever wants it: it makes them, starts them, tells their agents something, and has the work tested, brought up to date, accepted or given up. It knows no HTTP and no sentence for a person, and never asks git.
+- `work` changes tasks for whoever wants it: it makes them, starts them, tells their agents something, and has the work reviewed, brought up to date, accepted or given up. It knows no HTTP and no sentence for a person, and never asks git.
 - `runner` works on tasks that `work` has started, and changes them when an agent ends. When a task is started is decided in `handler`, by a request or by a watcher of the [automation](automation.md).
 - `edge` puts the parts together. `Start` in `internal/edge/startup.go` shows how they are connected, in the order of the start.
 
@@ -90,7 +90,7 @@ Beside this server, the same program contains one for several people, who sign i
 2. **Start.** The user moves the card, or the automation does when there is room. Both go through `Work.Start`: the state changes to `in_progress`, and `Runner.RunBackground` starts a goroutine for the run.
 3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id. The [hooks](hooks.md#before-an-agent-works) for this moment install what the project needs.
 4. **Work.** The runner starts the agent in the working copy, follows its output, and stores it with the tokens and commits. Each start is a turn. An agent that was cut off gets another one.
-5. **Wait.** When the agent has an answer, the task is `waiting`. A small agent writes a summary. The user reads the changes, answers the agent, or has the work tested or reviewed.
+5. **Wait.** When the agent has an answer, the task is `waiting`. A small agent writes a summary. The user reads the changes, answers the agent, or has the work reviewed.
 6. **Commit.** When the user or the automation accepts the work, the state is `committing`. The task stands in a line, and when it is its turn the runner commits, puts the work onto the newest commits, runs the [hooks](hooks.md#before-work-lands) that must pass, pushes it if the workspace says so, and moves the user's branch. A conflict goes back to the agent.
 7. **Done.** The working copy is removed and the state is `done`. If the task came from a spec, the spec moves on, usually to a comparison of the spec with the changes.
 

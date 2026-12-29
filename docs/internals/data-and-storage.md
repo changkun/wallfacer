@@ -27,7 +27,7 @@ data/<data-key>/
     ├── turn-usage.jsonl       # tokens and cost, one line for each turn
     ├── commit-history.json    # every commit of the task, with its patch
     ├── oversight.json         # summary of what the agent did
-    ├── oversight-test.json    # the same for the test agent
+    ├── oversight-test.json    # the same for the test agent of an earlier version
     ├── comments.json          # what was said about lines of its changes
     ├── hooks/                 # what each hook has printed, one file for each run, or for each agent in it
     ├── files/                 # what a person gave with the task and with messages to it
@@ -66,7 +66,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 |---|---|---|
 | Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath`, `NoteID` | `Kind` is empty for a task and `routine` for a routine. `FlowID` names the workflow, or one agent as `agent/<slug>`; an empty or unknown one means `implement`. |
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
-| Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the requirements that the person has written, one per line or as any other text. Every agent that changes files, the test agent and the reviewers read them. |
+| Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the requirements that the person has written, one per line or as any other text. Every agent that changes files and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Steps`, `Conversations`, `Environment` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Steps` are the turns of the agents in this attempt, and `Conversations` where each agent goes on; `SessionID` is that of the agent that has changed the files last. See [Workflows](agents.md#workflows). |
 | Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
 | Evidence | `Evidence`, `Unchanged` | How many requirements have something to show and how many have not, or that nothing at all is shown; right while the task waits. `Unchanged` is that no file has changed, so that there is nothing to show. [Automation](automation.md#submitting) accepts nothing that was not checked. The entries are [next to the task](#records-next-to-the-task). A retry that starts afresh drops both. |
@@ -76,10 +76,8 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
 | Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
 | Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done. |
-| Hooks | `Hooks`, `HookRounds` | The last run of each hook in each folder, with the files that it ran on, see [The Runs](hooks.md#the-runs). `HookRounds` counts how often in a row they have failed on finished work. |
+| Hooks | `Hooks`, `HookRounds` | The last run of each hook in each folder, and of the [review](hooks.md#how-a-review-runs), with the files that it ran on, see [The Runs](hooks.md#the-runs). `HookRounds` counts how often in a row they have failed on finished work. |
 | Outside | `About`, `IssueOutcome` | `About` names the issue or the error that the task is for. `IssueOutcome` is what became of an issue that Wallfacer has to close itself, see [A Task for an Issue](shipping.md#closing-it). It belongs to the last landing and goes when the task goes on. |
-| Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
-| Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
 | Routine | `RoutineIntervalSeconds`, `RoutineDaily`, `RoutineSetAt`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`, which has either an interval or a time of day. See [Automation](automation.md#routines). |
 | Team | `Shared`, `Remarks` | `Shared` ties the task to a [board of a team](team-boards.md#how-a-computer-keeps-in-step) and is nil for one that is only here. `Remarks` is what the team has said about it, which no agent is told. |
 | Owner | `CreatedBy`, `OrgID` | Empty when nobody was signed in. See [Tenant Filtering](#tenant-filtering). |
@@ -91,11 +89,11 @@ An activity names the kind of work an agent did for a task. Costs are recorded b
 | Activity | Harness can be named for it | What it is |
 |---|---|---|
 | `implementation` | yes | the work itself |
-| `testing` | yes | a test run |
 | `title`, `oversight`, `commit_message` | yes | short texts about the task |
 | `agent-session` | accepted, but the chat has its own model | a round of the chat |
-| `refinement` | accepted, but no agent runs under it | older records only |
-| `test`, `oversight-test`, `review` | no | names for the cost of a test, its summary and a review |
+| `review` | no | the reviewers, and the answers of the author in a debate |
+| `hook` | no | an agent that follows the instruction of a hook |
+| `refinement`, `testing`, `test`, `oversight-test` | no | older records only |
 
 ### Records Next to the Task
 

@@ -1588,7 +1588,7 @@ export interface Routes {
   'GET /tasks/{id}/spans': {
     answer: TaskSpans;
   };
-  /** Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary. */
+  /** Oversight summary for a task. ?phase=test selects the one of the tests that agents of their own ran in earlier versions. */
   'GET /tasks/{id}/oversight': {
     answer: OversightResponse;
   };

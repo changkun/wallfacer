@@ -11,12 +11,10 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | Watcher | Looks at | Does | Switch |
 |---|---|---|---|
 | messages | Tasks that stand still and have unread messages | Has them go on, see [Messages](#messages) | None, always on |
-| auto-promote | Backlog, and waiting tasks with a failed test | Starts the task, or sends the test result to its agent | `autoimplement` |
+| auto-promote | Backlog | Starts the task | `autoimplement` |
 | auto-retry | Failed tasks | Puts the task back into the backlog, see [Auto-Retry](task-lifecycle.md#auto-retry) | None, always on |
 | routines | Routine cards | Starts a task when a routine is due | Per routine |
-| auto-test | Waiting tasks without a verdict | Starts a [test](task-lifecycle.md#test-verification) | `autotest` |
-| auto-review | Waiting tasks with a session and without an outcome | Starts a [review](#review) | `review` |
-| auto-submit | Waiting tasks that were found good | Commits them | `autosubmit` |
+| auto-submit | Waiting tasks whose work is done | Accepts it | `autosubmit` |
 | host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair` |
 | issues | Tasks whose work has landed and whose issue is still open | Closes the issue, see [A Task for an Issue](shipping.md#a-task-for-an-issue) | None, always on |
 | needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
@@ -30,17 +28,16 @@ All switches are off at first, are stored with the workspace, and are changed wi
 ### What Always Holds
 
 - **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
-- **A watcher looks twice.** The first look may be slow, because it can ask git, and holds no lock. The second is taken by `internal/work` in the same step as the change. A watcher that has asked git hands in the task as it was then (`Test`, `Sync`, `Accept`), and one that has gone by the store a condition (`Start`, `GoOn`). When the task is another one by now, nothing happens, and the watcher looks again with its next pass. The requests of a person go through the same methods and are refused with `task_changed`. One slow repository would otherwise hold up the replies in every workspace.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit and auto-review, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
+- **A watcher looks twice.** The first look may be slow, because it can ask git, and holds no lock. The second is taken by `internal/work` in the same step as the change. A watcher that has asked git hands in the task as it was then (`Accept`), and one that has gone by the store a condition (`Start`, `GoOn`). When the task is another one by now, nothing happens, and the watcher looks again with its next pass. The requests of a person go through the same methods and are refused with `task_changed`. One slow repository would otherwise hold up the replies in every workspace.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-submit, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
 - **A closed board has no pass under way.** A pass that a request has started (`startPasses`) ends with the board, which is no failure.
 - **Work behind its branch is accepted.** Nothing brings waiting work up to date by itself, because that would change a diff that somebody has read. The [line of merges](git-worktrees.md#commit-pipeline) syncs it and runs the hooks on the result, so auto-submit only looks for conflicts that nobody has solved.
-- **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-test, auto-review and auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) have failed three times or could not run.
+- **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) or [review](hooks.md#how-a-review-runs) have not passed the work (`Task.NotPassed`).
+- **No switch judges work.** What has to be good before it lands is a hook of the workspace, so it holds for a person who accepts as well.
 
 ### Starting Tasks
 
 Auto-promote fills the free places in the backlog's order: first the task that the longest chain of others depends on, then the higher one, then the older one. It passes over routines, tasks whose date is in the future, tasks that depend on one whose work has not landed, and tasks that a [chat](plan-mode.md#chats-about-a-task) is changing. A timer is set for the next date, so that a scheduled task starts on time.
-
-Before it looks at the backlog, it sends failed tests back to the agents of their tasks, until a task has failed three tests in a row. This needs no free place.
 
 If an answer is cut off because the model reached its longest answer, the server switches `autoimplement` off for the workspace of that task, in memory. Continuing would mostly cost money.
 
@@ -54,7 +51,7 @@ The watcher `messages` (`internal/handler/automation_messages.go`) runs whatever
 
 A task that has used up its cost or tokens stays, and so does one that has had its [turns without a person](task-lifecycle.md#messages-between-tasks).
 
-A task whose agent waits for an answer is not finished. The watchers for tests, reviews and submitting pass over it.
+A task whose agent waits for an answer is not finished. The watcher auto-submit passes over it.
 
 ### What the Host Says
 
@@ -72,7 +69,7 @@ The host watcher does by itself what a person does with "Fix it" and "Send to ag
 
 The [day](schedule.md#the-day) shows the same needs as a list. The watcher `needs` (`internal/handler/needs.go`) says when work begins to need its person, and the host watcher says when a branch begins to fail. Both are settings of the person and not of a workspace, and both are off at first. The message goes to the [crier](schedule.md#bringing-a-message-to-the-person), which a server for several people does not have.
 
-- **A task needs somebody when nothing else will move it.** `whyItNeedsPerson` passes over what another watcher will act on: a failure that auto-retry takes, a verdict that auto-test or auto-review will give, an answer that is due, a landing. A watcher whose breaker is open acts on nothing, so its tasks do need the person.
+- **A task needs somebody when nothing else will move it.** `whyItNeedsPerson` passes over what another watcher will act on: a failure that auto-retry takes, an answer that is due, a landing. A watcher whose breaker is open acts on nothing, so its tasks do need the person.
 - **Each unread message of a member of the organization is a need of its own**, also about a task that is archived; see [What others see of a workspace that is shown](auth-and-identity.md#what-others-see-of-a-workspace-that-is-shown).
 - **A board of a team** has needs that no task here stands for (`newsOfTeam`): somebody asks the person to take a task, has written about one that the person wrote, or has finished it.
 - **A notice says what happened and what to do** (`stop.said`). The day has only the first of the two, because each of its rows leads to the task anyway.
@@ -83,50 +80,24 @@ The [day](schedule.md#the-day) shows the same needs as a list. The watcher `need
 
 ### Parallel Tasks
 
-Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
+Each workspace has a limit for tasks and one for the commands of [hooks](hooks.md), `max_parallel` and `max_checks` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_CHECKS`. Without those, one task and two commands run at a time.
 
 The limit holds for starting a task, by the watcher or by hand, and for a turn that another task has caused. A task that a person starts while there is no room gets the time as `queued_at` and stays in the backlog (`held.queue` in `internal/work/start.go`). The watcher `auto-promote` starts these first and in their order, also while auto-implement is off, and looks neither at their date nor at what they depend on, because the person has decided. `PATCH …/tasks/{id}` with `{"status":"backlog"}` takes the start back. Messages of a person, resume, sync, commit and routines are not limited by it.
 
 Because several workspaces work at once, one more number counts for all of them together: `WALLFACER_MAX_AGENTS`, 8 when it is not set, and 0 for no limit. It works in two places:
 
 - The executor lets that many agent processes run and makes further ones wait. This counts every agent, also those that write titles and summaries.
-- The automation starts no task and no test while as many tasks and tests run in all workspaces (`held.room` in `internal/work/work.go`). They stay in the backlog, where a person sees them, instead of waiting for a process. Starting a task by hand asks the limit of its workspace only.
+- The automation starts no task while as many run in all workspaces (`held.room` in `internal/work/work.go`). They stay in the backlog, where a person sees them, instead of waiting for a process. Starting a task by hand asks the limit of its workspace only.
 
 ### Submitting
 
-Auto-submit commits a waiting task when one of these holds:
+Auto-submit accepts a waiting task when its agent ended normally, no hook and no review is against the work, and the working copies exist and are free of conflicts (`readyToSubmit`). How far they are behind their branch does not count, see [What Always Holds](#what-always-holds). The review of the workspace is no condition: it runs in the landing, as for work that a person has accepted.
 
-- Its review is `clean`, if a review stands in for the test (see below).
-- Its test is `pass`.
-- It was never tested, its agent ended normally, and auto-test is off.
-
-In addition, the working copies must exist and be free of conflicts. How far they are behind their branch does not count, see [What Always Holds](#what-always-holds).
-
-Work that has something not checked, or not since the files have [changed](task-lifecycle.md#evidence), is never accepted by automation (`Evidence.LacksSomething`), whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). When there is no requirement either, neither given nor listed by the agent, the task has `Evidence.Nothing`, and waits too.
+Work that has something not checked, or not since the files have [changed](task-lifecycle.md#evidence), is never accepted by automation (`Evidence.LacksSomething`), whatever a review has found. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). When there is no requirement either, neither given nor listed by the agent, the task has `Evidence.Nothing`, and waits too.
 
 Only a task without a changed file has nothing to show and goes on (`Task.Unchanged`). The runner sets this at the end of a run, when no working copy differs from the commit that the work begins at, and takes it back when the next run begins. So it is not set after a run that has ended with the server, nor for a task that waits since a version without evidence.
 
 A landing asks the same again of work that automation has accepted (`wantChecked`), before its first step. The agent can have changed the work since, because of a conflict or a hook that failed. The task then waits for its person with the problem `changed`, and nothing is published. So the store counts also when a run ends in the line. What a person has accepted lands as it is. A pull request of such work is not merged either as long as something in it is not checked, since the board of a team can change what is asked for (`mergePulls`); a merge that somebody has asked the host for is theirs.
-
-## Review
-
-A review lets agents argue about a change. One agent, the author, defends it, and one or more critics attack it in rounds. All of them use the harness that did the work. If its account is one that another takes over for at a limit, and that one is ready, every second critic uses the other: another model has other blind spots (`adversarial.Critics`).
-
-The author answers in a copy of the session that wrote the change, if its harness can copy one, on the model that it worked with, and is refused its shell and its tools that write. Claude Code keeps the names of these tools, because a session with other tools or another model is not read from the cache. Any other harness is told the task, the change and what was said, and reads in a throwaway copy of the work. The critics always do. A fault that the author admits stays open, because nobody has repaired it. No other account takes over in the middle of a review, which counts who said what.
-
-The debate itself is in `internal/adversarial`, the watcher and the storing of the result in `runReview` in `internal/handler/review.go`.
-
-When the switch is on, a review takes the place of the test for every task with a session. A task without one is tested instead. At most two reviews run at once.
-
-| Outcome | Meaning | Then |
-|---|---|---|
-| `clean` | No attack is open | Auto-submit may commit |
-| `attacks` | At least one attack is open | Waits for a person |
-| `unfinished` | The token limit was reached or a critic failed. `ReviewReason` says which | Waits for a person. It is not repeated by itself |
-
-Resume, and a message that starts a turn, remove the outcome, so the changed work is reviewed again. A review that ran meanwhile was about the work before: its outcome is stored only if the task waits with the work that the review began with, which the store compares in the change that stores the outcome (`ErrWorkMovedOn`). Otherwise it is thrown away and the timeline says so. The next review of the task begins when the old one has ended. The tokens are booked on the task as `review` in either case.
-
-The numbers of critics, rounds and tokens are `WALLFACER_REVIEW_FORKS` (1), `WALLFACER_REVIEW_ROUNDS` (3) and `WALLFACER_REVIEW_COST_CAP` (50000). Fewer than three rounds make no sense: the critic has to see the answer to its attack. The records of a debate are in `.review`, beside the working copies of the task, and are removed with them. Reviews do not run on Windows.
 
 ## Routines
 

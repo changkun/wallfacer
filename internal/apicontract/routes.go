@@ -1241,7 +1241,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/oversight", Name: "GetOversight",
-		Description: "Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary.",
+		Description: "Oversight summary for a task. ?phase=test selects the one of the tests that agents of their own ran in earlier versions.",
 		Tags:        []string{"tasks"},
 	},
 
