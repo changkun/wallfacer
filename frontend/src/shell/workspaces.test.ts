@@ -337,10 +337,10 @@ describe('the settings of a workspace', () => {
 
   it('saves a limit, and shows the one of the settings while there is none', async () => {
     const { server, tasks } = await dialog({
-      'GET /api/env': { max_parallel_tasks: 3, max_test_parallel_tasks: 2 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
+      'GET /api/env': { max_parallel_tasks: 3, max_checks: 2 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
     });
     const rows = () => [...document.querySelectorAll('.app-dialog label.row')].slice(1, 4).map((row) => `${textsIn(row)} (${row.querySelector('input')!.placeholder})`);
-    expect(rows()).toEqual(['Parallel tasks (3)', 'Parallel tests (2)', 'Turns without you before a pause (5)']);
+    expect(rows()).toEqual(['Parallel tasks (3)', 'Parallel checks (2)', 'Turns without you before a pause (5)']);
     await fill(tasks, '0');
     expect(rows()[0]).toBe('Parallel tasks Saved No limit (3)');
     await fill(tasks, '');

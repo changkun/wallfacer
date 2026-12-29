@@ -33,7 +33,7 @@ const specsOf = (folders: string[]) => Object.fromEntries(folders.map((f) => [f,
 /** What the server says about a workspace. */
 export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
   workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, programs: [], turns_alone: 5, workflow: 'implement', shipping: { land: 'here', release: 'none', command: '' }, shipping_of: {}, hooks: {}, hooks_of: {}, specs: { folder: '' }, specs_of: {}, specs_at: specsOf(folders), recorded: false, look_at: [], linear_teams: [], notes_hidden: false, organization: '', shown: false, team_board: '' },
-  automation: { autoimplement: false, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false },
+  automation: { autoimplement: false, autosubmit: false, autosync: false, repair: false, revise: false },
   github: [], local: [], linear: false, parallel_limit: 5, watcher_health: [], payload_limits: { retry_history: 10, prompt_history: 10 }, unread_tasks: [], pages: `/kept/${id}/pages`, ...over,
 });
 

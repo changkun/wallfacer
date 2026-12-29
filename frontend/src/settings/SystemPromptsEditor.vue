@@ -19,7 +19,7 @@ const emit = defineEmits<{ close: [] }>();
 const PROMPTS: Record<string, string> = {
   task_prompt_refine: 'Refine a prompt',
   title: 'Write a title',
-  test_verification: 'Test a change',
+  review: 'Review a change',
   conflict_resolution: 'Resolve conflicts',
   commit_message: 'Write a commit message',
   oversight: 'Summarize a task',

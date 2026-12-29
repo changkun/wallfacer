@@ -13,11 +13,11 @@ import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
-  model: '', review_model: '', small_model: '', max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
-  review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0,
+  model: '', review_model: '', small_model: '', max_parallel_tasks: 7, max_checks: 2, max_agents: 0, agent_nice: 10,
+  oversight_interval: 0,
   keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };
-const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], models: [] };
+const CONFIG = { autoimplement: false, autosubmit: false, autosync: false, workspaces: [], models: [] };
 
 /** A server that keeps the settings it is sent. */
 async function open<Call extends string>(at = '/settings', answers?: Answers<Call>) {
@@ -66,8 +66,8 @@ it('saves a number by itself when the person leaves the field', async () => {
 it('has the name of a setting and its value in a row, and what a 0 means while it is there', async () => {
   await open('/settings', { 'GET /api/env': () => ({ ...ENV, oversight_interval: 5 }) });
   const row = (name: string) => textsIn(field(name).closest('.row')!);
-  expect(['Parallel tasks', 'Parallel tests', 'Minutes between', 'Critics', 'Maximum rounds', 'Token limit'].map(row)).toEqual([
-    'Parallel tasks per workspace', 'Parallel tests per workspace', 'Minutes between summaries', 'Critics', 'Maximum rounds', 'Token limit',
+  expect(['Parallel tasks', 'Parallel checks', 'Minutes between'].map(row)).toEqual([
+    'Parallel tasks per workspace', 'Parallel checks per workspace', 'Minutes between summaries',
   ]);
   await fill(field('Minutes between'), '0');
   expect(row('Minutes between')).toBe('Minutes between summaries Saved Only at the end');
@@ -138,13 +138,13 @@ it('says how many titles and summaries are being written, and asks for as many a
 it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
   const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
   await open();
-  expect(cards()).toEqual(['Automation', 'Agents', 'Review', 'Older tasks']);
+  expect(cards()).toEqual(['Automation', 'Agents', 'Older tasks']);
   useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
   await nextTick();
-  expect(cards()).toEqual(['Automation Workspace app', 'Agents', 'Review', 'Older tasks Workspace app']);
+  expect(cards()).toEqual(['Automation Workspace app', 'Agents', 'Older tasks Workspace app']);
   openWorkspace('');
   await nextTick();
-  expect(cards()).toEqual(['Agents', 'Review']);
+  expect(cards()).toEqual(['Agents']);
 });
 
 it('opens the system prompts', async () => {
@@ -257,11 +257,11 @@ it('leaves out nothing silently when the state of the server cannot be read', as
 
 it('saves with the Enter key', async () => {
   const { saved } = await open();
-  const input = field('Parallel tests');
+  const input = field('Parallel checks');
   input.value = '4';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await key(input, 'Enter');
-  expect(saved()).toEqual([{ max_test_parallel_tasks: 4 }]);
+  expect(saved()).toEqual([{ max_checks: 4 }]);
 });
 
 it('counts the tasks of the open workspaces as of now', async () => {

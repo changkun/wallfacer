@@ -96,7 +96,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       name?: string;
       folders?: string[];
       max_parallel?: number | null;
-      max_test_parallel?: number | null;
+      max_checks?: number | null;
       max_turns_alone?: number | null;
       programs?: AppProgram[];
       shipping?: Shipping;

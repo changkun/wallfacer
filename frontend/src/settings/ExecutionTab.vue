@@ -26,13 +26,8 @@ const { env, save } = useEnv();
 interface NumberRow { id: keyof EnvConfig; label: string; min: number; max?: number; zero?: string }
 const LIMITS: NumberRow[] = [
   { id: 'max_parallel_tasks', label: 'Parallel tasks per workspace', min: 1 },
-  { id: 'max_test_parallel_tasks', label: 'Parallel tests per workspace', min: 1 },
+  { id: 'max_checks', label: 'Parallel checks per workspace', min: 1 },
   { id: 'oversight_interval', label: 'Minutes between summaries', min: 0, max: 120, zero: 'Only at the end' },
-];
-const REVIEW: NumberRow[] = [
-  { id: 'review_forks', label: 'Critics', min: 1 },
-  { id: 'review_rounds', label: 'Maximum rounds', min: 1 },
-  { id: 'review_cost_cap', label: 'Token limit', min: 1 },
 ];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
 const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
@@ -64,9 +59,6 @@ async function summaries(limit: number) {
           <span class="row-main"><span class="row-title">Prevent sleep</span></span>
           <AppSwitch class="row-end" :on="value.keep_awake" label="Prevent sleep" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />
         </div>
-      </SettingsCard>
-      <SettingsCard title="Review">
-        <NumberSetting v-for="row in REVIEW" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
       </SettingsCard>
     </template>
   </LoadState>
