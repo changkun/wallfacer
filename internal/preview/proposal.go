@@ -133,15 +133,11 @@ func withPort(m hooks.Manager, script string) string {
 }
 
 func makefile(l hooks.Place) (string, []Program) {
-	const file = "Makefile"
-	text := l.Read(file)
-	target := first(func(name string) bool {
-		return regexp.MustCompile(`(?m)^` + name + `[ \t]*:([^=]|$)`).Match(text)
-	}, "dev", "serve", "run", "start")
+	target := first(l.HasTarget, "dev", "serve", "run", "start")
 	if target == "" {
 		return "", nil
 	}
-	return file, []Program{{Start: "make " + target}}
+	return hooks.Makefile, []Program{{Start: "make " + target}}
 }
 
 func django(l hooks.Place) (string, []Program) {

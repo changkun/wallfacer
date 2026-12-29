@@ -62,14 +62,63 @@ func TestFind(t *testing.T) {
 			var got []string
 			list := hooks.Hooks{}
 			for _, f := range found {
+				if f.Moment != hooks.Made {
+					continue // see TestFind_Checks
+				}
 				got = append(got, f.Hook.Run+"|"+f.Hook.Within+"|"+strings.Join(f.Hook.Again, ","))
 				list[f.Moment] = append(list[f.Moment], f.Hook)
-				if f.Folder != dir || f.Moment != hooks.Made {
-					t.Errorf("found for %s at %s", f.Folder, f.Moment)
+				if f.Folder != dir {
+					t.Errorf("found for %s", f.Folder)
 				}
 				if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f.File))); err != nil {
 					t.Errorf("%s does not call for it: %v", f.File, err)
 				}
+			}
+			if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
+				t.Errorf("found %q, want %q", got, c.want)
+			}
+			if _, err := list.Tidy(); err != nil {
+				t.Errorf("a proposal that cannot be taken: %v", err)
+			}
+		})
+	}
+}
+
+// What tests the work is suggested from what the repository has for it.
+func TestFind_Checks(t *testing.T) {
+	type files map[string]string
+	for name, c := range map[string]struct {
+		files files
+		want  []string // moment, command, folder, file
+	}{
+		"targets":            {files{"Makefile": "check: lint test\nlint:\n\tgo vet ./...\ntest: build\n\tgo test ./...\n", "go.mod": "module x"}, []string{"done|make lint||Makefile", "done|make test||Makefile", "landing|make check||Makefile"}},
+		"no such targets":    {files{"Makefile": "test := 1\ntests:\nlatest:\n", "go.mod": "module x"}, []string{"done|go vet ./...||go.mod", "done|go test ./...||go.mod"}},
+		"scripts":            {files{"package.json": `{"scripts": {"dev": "vite", "test": "vitest run", "lint": "eslint .", "typecheck": "tsc"}}`, "pnpm-lock.yaml": ""}, []string{"done|pnpm run lint||package.json", "done|pnpm run typecheck||package.json", "done|pnpm run test||package.json"}},
+		"the test of npm":    {files{"package.json": `{"scripts": {"test": "echo \"Error: no test specified\" && exit 1"}}`}, nil},
+		"rust":               {files{"Cargo.toml": "[package]"}, []string{"done|cargo test||Cargo.toml"}},
+		"pytest":             {files{"pyproject.toml": "[tool.pytest.ini_options]"}, []string{"done|python3 -m pytest||pyproject.toml"}},
+		"pytest, by uv":      {files{"pyproject.toml": "dev = ['pytest>=8']", "uv.lock": ""}, []string{"done|uv run pytest||pyproject.toml"}},
+		"pytest, by poetry":  {files{"conftest.py": "", "poetry.lock": ""}, []string{"done|poetry run pytest||conftest.py"}},
+		"pytest, its file":   {files{"pytest.ini": "[pytest]", "pyproject.toml": "[project]"}, []string{"done|python3 -m pytest||pytest.ini"}},
+		"python without one": {files{"pyproject.toml": "[project]", "app.py": ""}, nil},
+		"below":              {files{"README.md": "", "api/go.mod": "module x", "web/package.json": `{"scripts": {"test": "vitest run"}}`}, []string{"done|go vet ./...|api|api/go.mod", "done|go test ./...|api|api/go.mod", "done|npm run test|web|web/package.json"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, text := range c.files {
+				path := filepath.Join(dir, filepath.FromSlash(name))
+				if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, []byte(text), 0o600)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var got []string
+			list := hooks.Hooks{}
+			for _, f := range hooks.Find([]string{dir}) {
+				if f.Moment == hooks.Made {
+					continue // see TestFind
+				}
+				got = append(got, strings.Join([]string{string(f.Moment), f.Hook.Run, f.Hook.Within, f.File}, "|"))
+				list[f.Moment] = append(list[f.Moment], f.Hook)
 			}
 			if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
 				t.Errorf("found %q, want %q", got, c.want)

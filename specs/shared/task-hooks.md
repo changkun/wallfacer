@@ -130,7 +130,7 @@ Whether the [evidence](#evidence) is complete is looked at before. That is alway
 | When | Agents after the acceptance and the commit, **before** the task has its turn in the line. Commands in the turn, after the rebase, where the check is today |
 | Where, input | In the copies; a command sees exactly what will be published. `WALLFACER_BASE`, `WALLFACER_COMMIT` |
 | Changed files | Dropped, as today: all of the work is committed |
-| On failure | No merge. The first failure goes to the agent, and the task keeps its place. After 3 returns (`MaxLandingReturns`) it goes to the person |
+| On failure | No merge. The first failure goes to the agent, and the task keeps its place. After 3 returns (`MaxLandingReturns`), or when a command fails on the same files again, it goes to the person |
 
 | `landed`, `released` | Afterwards |
 |---|---|
@@ -325,7 +325,10 @@ function, which moves from `internal/preview/proposal.go` to `internal/hooks`.
 |---|---|
 | Lock file of npm, pnpm, yarn or bun | `made`: the installation that leaves the lock file alone, with `Again` |
 | `Makefile` with such targets | `done`: `make lint`, `make test`. `landing`: `make check` |
-| Otherwise `package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml` | `done`: its scripts `lint`, `typecheck`, `test`; `go vet ./...`, `go test ./...`; `cargo test`; `pytest` |
+| Otherwise `package.json`, `go.mod`, `Cargo.toml`, or a sign of pytest (`pyproject.toml` that names it, `pytest.ini`, `conftest.py`) | `done`: its scripts `lint`, `typecheck`, `test`; `go vet ./...`, `go test ./...`; `cargo test`; `pytest` as `uv`, `poetry` or Python runs it |
+
+The first row and the others are looked for apart: a repository with a lock file and a `Makefile` gets both. A
+folder below the top is looked at only where the top has nothing.
 
 ## Screens
 
@@ -405,7 +408,7 @@ request.
 |---|---|---|
 | 1. The base (done) | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
 | 2. `made` (done) | In place of `Prepare`; `Again`; copies that were put away; the proposals for `made` | 1 |
-| 3. `done` (done) | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card; instructions at `landing` too. *Run again* is at each hook and not in the head. The proposals for `done` and `landing` are open | 1 |
+| 3. `done` (done) | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card; instructions at `landing` too. *Run again* is at each hook and not in the head. The proposals for `done` and `landing` | 1 |
 | 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review (done) | The hook with its three methods, the rule, *Submit*; Testing has gone with its switches, routes and settings, and what is stored is converted. A model of its own for title, summary and commit message each is open | 3, 4 |
 | 6. Repositories (done) | The file, confirmation, waiting in automation and in the line. A check that an organization proposes is offered as a hook at `landing` already | 1 |

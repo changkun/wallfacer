@@ -67,7 +67,7 @@ A hook runs at a certain moment of every task, or after a release. It is a comma
 | **After merging** | When the work of a task has been merged. If it goes into a pull request, this is when that is merged. | `make deploy` |
 | **After release** | When you have made a release on the [Shipping page](shipping.md). You have this moment if **Release** is **Tag** there. | `npm publish` |
 
-Press **+** to add one, and a hook to change or delete it. A hook in grey is a suggestion from the files of your repository, such as a lock file. Press it to add it. Only the command, or the instructions of the **Agent**, are needed. **More options** has the rest:
+Press **+** to add one, and a hook to change or delete it. A hook in grey is a suggestion from the files of your repository, such as `npm ci` for a lock file or `make test` for a `Makefile` with that target. Press it to add it. Only the command, or the instructions of the **Agent**, are needed. **More options** has the rest:
 
 | Field | What it does |
 |---|---|

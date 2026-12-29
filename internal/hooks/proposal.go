@@ -24,20 +24,29 @@ type Found struct {
 	File   string `json:"file"` // that calls for it, below the repository, with slashes
 }
 
-// Find returns the hooks that the files of the folders call for.
+// Find returns the hooks that the files of the folders call for: what installs the packages in a
+// new working copy, and what checks the work.
 func Find(folders []string) []Found {
-	return Look(folders, func(p Place) []Found {
-		for _, rule := range []func(Place) (file string, hook Hook){node, rails} {
-			if file, hook := rule(p); file != "" {
-				hook.Within = p.Within
-				for at, name := range hook.Again {
-					hook.Again[at] = path.Join(p.Within, name)
-				}
-				return []Found{{Moment: Made, Folder: p.Folder, Hook: hook, File: path.Join(p.Within, file)}}
+	return append(Look(folders, installs), Look(folders, checks)...)
+}
+
+// installs returns what installs the packages of one folder.
+func installs(p Place) []Found {
+	for _, rule := range []func(Place) (file string, hook Hook){node, rails} {
+		if file, hook := rule(p); file != "" {
+			for at, name := range hook.Again {
+				hook.Again[at] = path.Join(p.Within, name)
 			}
+			return []Found{p.found(Made, hook, file)}
 		}
-		return nil
-	})
+	}
+	return nil
+}
+
+// found is a hook of the place that one of its files calls for.
+func (p Place) found(moment Moment, hook Hook, file string) Found {
+	hook.Within = p.Within
+	return Found{Moment: moment, Folder: p.Folder, Hook: hook, File: path.Join(p.Within, file)}
 }
 
 // node installs the packages of Node, unless there are none.
