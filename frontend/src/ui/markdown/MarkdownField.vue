@@ -121,8 +121,9 @@ const fresh = (focused: boolean) => stateOf(props.modelValue, focused, {
 onMounted(() => {
   view = new EditorView({ state: fresh(false), parent: host.value! });
   formats.value = formatsAt(view.state);
+  // Known only now: a page that finds out how much room it has can take a field away before it was mounted.
+  onBeforeUnmount(() => { view.destroy(); });
 });
-onBeforeUnmount(() => view.destroy());
 
 /** Another text takes the place of this one, so that Undo does not bring this one back. */
 function begin() {

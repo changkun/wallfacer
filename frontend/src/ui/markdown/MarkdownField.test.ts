@@ -184,6 +184,19 @@ describe('the row of tools', () => {
   });
 });
 
+it('can be taken away in the moment in which it comes', async () => {
+  const shown = ref(false);
+  const Narrow = defineComponent(() => { shown.value = false; return () => 'No room'; });
+  const failed = vi.fn();
+  await show(defineComponent({
+    errorCaptured: failed,
+    setup: () => () => [h('button', { onClick: () => { shown.value = true; } }, 'Write'), shown.value && [h(MarkdownField, { label: 'Text', modelValue: '' }), h(Narrow)]],
+  }), { pinia: stores() });
+  await press('Write');
+  expect(failed).not.toHaveBeenCalled();
+  expect(document.querySelector('.md-field')).toBeNull();
+});
+
 describe('a field that is not in use', () => {
   const field = defineComponent(() => {
     const line = ref(true);
