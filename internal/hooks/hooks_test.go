@@ -115,6 +115,14 @@ func TestTidy(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, %v, want %+v", got, err, want)
 	}
+	// What does not belong to the kind of a hook is left out, wherever it came from.
+	got, err = hooks.Hooks{hooks.Done: {
+		{Ask: " Look for dead code. ", Model: " opus ", Changes: true, Within: "app", Windows: "nmake"}, {Run: "a", Model: "opus", Changes: true},
+	}}.Tidy()
+	want = hooks.Hooks{hooks.Done: {{Ask: "Look for dead code.", Model: "opus", Changes: true}, {Run: "a"}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v, %v, want %+v", got, err, want)
+	}
 	// Nothing is something that a person can choose for a moment.
 	if got, err := (hooks.Hooks{hooks.Landing: nil}).Tidy(); err != nil || got[hooks.Landing] == nil {
 		t.Errorf("an empty list became %+v, %v", got, err)
@@ -127,6 +135,8 @@ func TestTidy(t *testing.T) {
 	}{
 		{hooks.Hooks{"someday": {{Run: "a"}}}, hooks.ErrMoment, "hook_moment_unknown"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a"}, {Run: "  ", Windows: "b"}}}, hooks.ErrRun, "hook_without_command"},
+		{hooks.Hooks{hooks.Done: {{Run: "a", Ask: "b"}}}, hooks.ErrBoth, "hook_command_and_instruction"},
+		{hooks.Hooks{hooks.Landing: {{Ask: "b", Changes: true}}}, hooks.ErrChanges, "hook_changes_too_late"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Within: "../other"}}}, hooks.ErrWithin, "hook_outside_repository"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Within: filepath.ToSlash(t.TempDir())}}}, hooks.ErrWithin, "hook_outside_repository"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Minutes: 241}}}, hooks.ErrMinutes, "hook_minutes_invalid"},
@@ -151,7 +161,34 @@ func TestHook_IsKnownByWhatItDoes(t *testing.T) {
 	if below := (hooks.Hook{Run: "make check", Within: "app"}); below.Of() == check.Of() {
 		t.Error("the same command in another folder counts as the same")
 	}
-	if check.Limit() != 30*time.Minute || (hooks.Hook{Minutes: 5}).Limit() != 5*time.Minute {
-		t.Errorf("limits %s, %s", check.Limit(), hooks.Hook{Minutes: 5}.Limit())
+	ask := hooks.Hook{Ask: "Look for dead code."}
+	for _, other := range []hooks.Hook{{Run: "Look for dead code."}, {Ask: ask.Ask, Changes: true}, {Ask: ask.Ask, Model: "opus"}} {
+		if other.Of() == ask.Of() {
+			t.Errorf("%+v counts as the same", other)
+		}
+	}
+	for at, want := range map[hooks.Moment]time.Duration{hooks.Done: 30 * time.Minute, hooks.Landing: 30 * time.Minute} {
+		if got, own := check.Limit(at), (hooks.Hook{Minutes: 5}).Limit(at); got != want || own != 5*time.Minute {
+			t.Errorf("at %s the limits are %s and %s", at, got, own)
+		}
+	}
+}
+
+func TestHook_WhatItIsCalled(t *testing.T) {
+	long := strings.Repeat("look ", 20)
+	for _, c := range []struct {
+		hook hooks.Hook
+		want string
+		kind hooks.Kind
+	}{
+		{hooks.Hook{Run: "make check"}, "make check", hooks.Command},
+		{hooks.Hook{Run: "make check", Name: "All"}, "All", hooks.Command},
+		{hooks.Hook{Ask: "Look for dead code.\nAnd for more."}, "Look for dead code.", hooks.Instruction},
+		{hooks.Hook{Ask: long, Name: "Look"}, "Look", hooks.Instruction},
+		{hooks.Hook{Ask: long}, long[:60] + "…", hooks.Instruction},
+	} {
+		if got, kind := c.hook.Label(), c.hook.Kind(); got != c.want || kind != c.kind {
+			t.Errorf("%+v is the %s %q, want the %s %q", c.hook, kind, got, c.kind, c.want)
+		}
 	}
 }

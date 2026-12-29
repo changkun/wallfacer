@@ -19,6 +19,8 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/pkg/sanitize"
+
 	"latere.ai/x/wallfacer/internal/failure"
 )
 
@@ -27,24 +29,55 @@ import (
 //ts:export HookMoment
 type Moment string
 
-// Landing is when accepted work has its turn: a hook sees exactly what is about to be
-// published, and nothing is published when it fails.
-const Landing Moment = "landing"
+// The moments, in the order of a task.
+const (
+	// Done is when the agent has finished its turn and the work waits for its person. A hook
+	// sees the files as they are, committed or not, and what it changes is part of the work.
+	Done Moment = "done"
+	// Landing is when accepted work has its turn: a hook sees exactly what is about to be
+	// published, and nothing is published when it fails.
+	Landing Moment = "landing"
+)
+
+// usualLimits has each moment, with how long a hook may take there when nothing is set.
+var usualLimits = map[Moment]time.Duration{
+	Done:    30 * time.Minute,
+	Landing: 30 * time.Minute,
+}
+
+// Kind is what a hook is, and so who does it.
+//
+//ts:export HookKind
+type Kind string
+
+// The kinds of hooks. What starts one, what follows from how it ends, and how its runs are
+// stored and shown is the same for all of them.
+const (
+	Command     Kind = "command"     // that runs in each repository which the task has changed
+	Instruction Kind = "instruction" // that an agent follows once, for all of the work
+)
 
 // The limits on what can be set.
 const (
 	MostHooks = 20 // at one moment
 
-	usualLimit  = 30 * time.Minute
 	mostMinutes = 240
 )
 
-// Hook is a command that runs at a moment.
+// Hook is what happens at a moment: a command runs, or an agent follows an instruction.
 //
 //ts:export
 type Hook struct {
-	Run string `json:"run"`
-	// Name is for the person. Without one a hook is called by its command.
+	Run string `json:"run,omitempty"`
+	// Ask is an instruction for an agent. Then there is no command.
+	Ask string `json:"ask,omitempty"`
+	// Changes lets the agent change files. It is for an instruction, and not possible at
+	// [Landing]: nobody has seen what is about to be published then.
+	Changes bool `json:"changes,omitzero"`
+	// Model is what the agent of an instruction runs on. Empty is that of the task.
+	Model string `json:"model,omitempty"`
+	// Name is for the person. Without one a hook is called by its command, or by the beginning
+	// of its instruction.
 	Name string `json:"name,omitempty"`
 	// Within is the folder below the repository in which the command runs, with slashes, or
 	// empty.
@@ -67,25 +100,48 @@ func (h Hook) Line() string {
 	return h.Run
 }
 
+// Kind is what the hook is.
+func (h Hook) Kind() Kind {
+	if h.Ask != "" {
+		return Instruction
+	}
+	return Command
+}
+
+// mostLabel is how long the beginning of an instruction is that names it, in characters.
+const mostLabel = 60
+
 // Label is what the hook is called.
-func (h Hook) Label() string { return cmp.Or(h.Name, h.Line()) }
+func (h Hook) Label() string {
+	if h.Name != "" || h.Ask == "" {
+		return cmp.Or(h.Name, h.Line())
+	}
+	first, _, _ := strings.Cut(h.Ask, "\n")
+	return sanitize.Truncate(strings.TrimSpace(first), mostLabel)
+}
 
 // Of tells what runs from everything else that could: two hooks with the same Of do the same
-// in the same repository.
+// in the same place.
 func (h Hook) Of() string {
-	sum := sha256.Sum256([]byte(h.Within + "\n" + h.Line()))
+	what := h.Within + "\n" + h.Line()
+	if h.Kind() == Instruction {
+		what = fmt.Sprintf("%s\n%t\n%s", h.Model, h.Changes, h.Ask)
+	}
+	sum := sha256.Sum256([]byte(what))
 	return hex.EncodeToString(sum[:8])
 }
 
-// Limit is how long the hook may take.
-func (h Hook) Limit() time.Duration {
-	return cmp.Or(time.Duration(h.Minutes)*time.Minute, usualLimit)
+// Limit is how long the hook may take at a moment.
+func (h Hook) Limit(at Moment) time.Duration {
+	return cmp.Or(time.Duration(h.Minutes)*time.Minute, usualLimits[at])
 }
 
 // The reasons why hooks are not taken.
 var (
 	ErrMoment  = errors.New("there is no such moment")
-	ErrRun     = errors.New("a hook has no command")
+	ErrRun     = errors.New("a hook has no command and no instruction")
+	ErrBoth    = errors.New("a hook has a command and an instruction")
+	ErrChanges = errors.New("a hook changes files when it is too late for that")
 	ErrWithin  = errors.New("a hook runs outside of its repository")
 	ErrMinutes = errors.New("a hook has a limit that cannot be kept")
 	ErrMany    = errors.New("a moment has too many hooks")
@@ -96,8 +152,9 @@ var (
 func (h Hooks) Tidy() (Hooks, error) {
 	tidy := make(Hooks, len(h))
 	for moment, list := range h {
+		_, known := usualLimits[moment]
 		switch {
-		case moment != Landing:
+		case !known:
 			return nil, fmt.Errorf("%w: %q", ErrMoment, moment)
 		case len(list) > MostHooks:
 			return nil, fmt.Errorf("%s: %w", moment, ErrMany)
@@ -105,6 +162,9 @@ func (h Hooks) Tidy() (Hooks, error) {
 		tidy[moment] = make([]Hook, 0, len(list))
 		for at, hook := range list {
 			hook, err := hook.tidy()
+			if err == nil && hook.Changes && moment == Landing {
+				err = ErrChanges
+			}
 			if err != nil {
 				return nil, fmt.Errorf("hook %d of %s: %w", at+1, moment, err)
 			}
@@ -114,12 +174,22 @@ func (h Hooks) Tidy() (Hooks, error) {
 	return tidy, nil
 }
 
+// tidy leaves out what does not belong to the kind of the hook.
 func (h Hook) tidy() (Hook, error) {
-	h.Run, h.Name, h.Windows = strings.TrimSpace(h.Run), strings.TrimSpace(h.Name), strings.TrimSpace(h.Windows)
+	for _, text := range []*string{&h.Run, &h.Ask, &h.Name, &h.Windows, &h.Model} {
+		*text = strings.TrimSpace(*text)
+	}
 	h.Within = path.Clean(filepath.ToSlash(strings.TrimSpace(h.Within)))
+	if h.Kind() == Instruction {
+		h.Within, h.Windows = ".", ""
+	} else {
+		h.Model, h.Changes = "", false
+	}
 	switch {
-	case h.Run == "":
+	case h.Run == "" && h.Ask == "":
 		return h, ErrRun
+	case h.Run != "" && h.Ask != "":
+		return h, ErrBoth
 	case !filepath.IsLocal(filepath.FromSlash(h.Within)):
 		return h, ErrWithin
 	case h.Minutes < 0 || h.Minutes > mostMinutes:
@@ -135,7 +205,11 @@ var (
 	failMoment = failure.New(http.StatusUnprocessableEntity, "hook_moment_unknown",
 		"Hooks cannot run at this moment.")
 	failRun = failure.New(http.StatusUnprocessableEntity, "hook_without_command",
-		"Enter a command.")
+		"Enter a command or an instruction.")
+	failBoth = failure.New(http.StatusUnprocessableEntity, "hook_command_and_instruction",
+		"Enter a command or an instruction, not both.")
+	failChanges = failure.New(http.StatusUnprocessableEntity, "hook_changes_too_late",
+		"An agent cannot change files at this moment.")
 	failWithin = failure.New(http.StatusUnprocessableEntity, "hook_outside_repository",
 		"The folder must be inside the repository.")
 	failMinutes = failure.New(http.StatusUnprocessableEntity, "hook_minutes_invalid",
@@ -148,7 +222,7 @@ var (
 // err is about something else.
 func Failure(err error) (failure.Failure, bool) {
 	for reason, answer := range map[error]failure.Failure{
-		ErrMoment: failMoment, ErrRun: failRun, ErrWithin: failWithin, ErrMinutes: failMinutes, ErrMany: failMany,
+		ErrMoment: failMoment, ErrRun: failRun, ErrBoth: failBoth, ErrChanges: failChanges, ErrWithin: failWithin, ErrMinutes: failMinutes, ErrMany: failMany,
 	} {
 		if errors.Is(err, reason) {
 			return answer, true
