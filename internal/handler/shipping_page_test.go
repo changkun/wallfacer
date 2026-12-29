@@ -37,6 +37,7 @@ type shippingFixture struct {
 	// pulls are the open pull requests.
 	checks  map[string]string
 	pulls   []map[string]any
+	history []string       // the last commits of the branch at the remote, the newest first
 	queue   map[string]any // of the branch, nil without one
 	auto    bool           // whether the repository lets GitHub merge
 	deploys []map[string]any
@@ -99,7 +100,11 @@ func (f *shippingFixture) choose(t *testing.T, choice shipchoice.Shipping) {
 // asked are the IDs of the pull requests that are wanted with their reviews.
 func (f *shippingFixture) state(t *testing.T, asked []any) any {
 	var commits []map[string]any
-	for hash := range strings.FieldsSeq(git(t, f.origin, "log", "--format=%H", "--max-count=20", "main")) {
+	at := testrepo.Tip(t, f.origin, "main")
+	if f.history == nil || f.history[0] != at {
+		f.history = strings.Fields(git(t, f.origin, "log", "--format=%H", "--max-count=20", at))
+	}
+	for _, hash := range f.history {
 		commit := map[string]any{"oid": hash}
 		if state := f.checks[hash]; state != "" {
 			commit["statusCheckRollup"] = map[string]any{"contexts": map[string]any{
