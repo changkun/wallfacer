@@ -26,6 +26,7 @@ const emit = defineEmits<{ choose: [color: string]; close: [] }>();
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  padding: 4px 0; /* for the ring of the chosen one */
 }
 .grounds > label {
   position: relative;

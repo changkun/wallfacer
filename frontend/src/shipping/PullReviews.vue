@@ -140,7 +140,7 @@ li > .said > .said__text {
     margin-left: calc(-1 * var(--beside));
   }
   li > .said > .btn {
-    margin-left: 8px;
+    margin-left: calc(16px - var(--beside));
   }
 }
 </style>

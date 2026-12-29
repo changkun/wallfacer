@@ -68,7 +68,7 @@ const placeOf = ({ workspace, spec }: Spec) => [specs.folders.length > 1 && name
 }
 /* A spec says less than a task, and there are more states of it. */
 .spec-columns__board {
-  --least: 184px;
+  --least: 176px;
   --most: 420px;
 }
 </style>
