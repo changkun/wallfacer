@@ -24,6 +24,7 @@ const session = after('--resume') ?? `demo-${process.pid}`;
 const print = (line) => console.log(JSON.stringify(line));
 
 const WORK = [
+  ['think', 'Signing out only removes the file today. The token stays valid at the server until it expires.', 320],
   ['say', 'The identity server has an address for this: `POST /revoke`. I will call it before the file is removed.'],
   ['read', 'internal/oauth/client.go'], ['search', 'c.post(', 'internal/oauth'],
   ['write', 'internal/oauth/revoke.go', 'package oauth'],
@@ -47,7 +48,10 @@ const ANSWERS = [
 ];
 
 if (/tally logout|Tell the server/.test(prompt) && !ANSWERS.some(([asked]) => asked.test(prompt)) && !codex) {
-  claudeOutput({ steps: WORK, answer: '', cost: 0.1 }, session, process.cwd()).slice(0, -3).forEach(print);
+  for (const line of claudeOutput({ steps: WORK, answer: '', cost: 0.1 }, session, process.cwd()).slice(0, -3)) {
+    print(line);
+    await new Promise((done) => { setTimeout(done, 90); });
+  }
   // Until the server stops it, or is gone itself.
   const parent = process.ppid;
   setInterval(() => { if (process.ppid !== parent) process.exit(0); }, 1000);

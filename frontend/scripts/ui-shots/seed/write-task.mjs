@@ -29,22 +29,53 @@ const inputOf = ([kind, what, detail, to], dir) => ({
   write: { file_path: join(dir, what), content: detail },
 })[kind];
 
-/** What Claude Code prints during a turn. A step is a kind and its parts; a `fails` is what the tool before it answered. */
+/** What a tool answers when the story does not say it. */
+const ANSWERED = { read: 'package oauth\n', search: 'internal/oauth/client.go:42\ninternal/oauth/client.go:88', run: 'ok', edit: 'The file has been updated.', write: 'The file has been created.' };
+
+/** What Claude Code prints during a turn. A step is a kind and its parts; `prints` and `fails` are what the tool before it answered. */
 export function claudeOutput({ steps, answer, cost }, session, dir) {
   const said = (content) => ({ type: 'assistant', message: { model: MODEL.claude, content: [content] }, session_id: session });
   const out = [{ type: 'system', subtype: 'init', session_id: session, model: MODEL.claude }];
   let id;
-  for (const step of steps) {
-    if (step[0] === 'say') out.push(said({ type: 'text', text: step[1] }));
-    else if (step[0] === 'fails') out[out.length - 1].message.content = [{ type: 'tool_result', tool_use_id: id, is_error: true, content: step[1] }];
+  for (const [kind, ...parts] of steps) {
+    if (kind === 'say') out.push(said({ type: 'text', text: parts[0] }));
+    else if (kind === 'think') {
+      out.push({ type: 'system', subtype: 'thinking_tokens', estimated_tokens: parts[1], session_id: session });
+      out.push(said({ type: 'thinking', thinking: parts[0] }));
+    } else if (kind === 'fails' || kind === 'prints') out[out.length - 1].message.content = [{ type: 'tool_result', tool_use_id: id, is_error: kind === 'fails', content: parts[0] }];
     else {
       id = `toolu_${String(out.length).padStart(4, '0')}`;
-      out.push(said({ type: 'tool_use', id, name: TOOL[step[0]], input: inputOf(step, dir) }));
-      out.push({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] }, session_id: session });
+      out.push(said({ type: 'tool_use', id, name: TOOL[kind], input: inputOf([kind, ...parts], dir) }));
+      out.push({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: ANSWERED[kind] }] }, session_id: session });
     }
   }
   const { cost_usd: total_cost_usd, ...usage } = usageOf(cost);
   return [...out, said({ type: 'text', text: answer }), { type: 'result', subtype: 'success', is_error: false, result: answer, session_id: session, stop_reason: 'end_turn', total_cost_usd, usage }];
+}
+
+/** What the server keeps of a turn: each step with its time, spread over the minutes of the turn. */
+function eventsOf({ steps, answer, cost, minutes }, session, dir, from) {
+  const pause = (minutes * 60_000) / (2 * steps.length + 2);
+  let at = from.getTime();
+  const events = [{ kind: 'system_init', session_id: session, model: MODEL.claude, at }];
+  const later = (event, part = 1) => { at += Math.round(pause * part); events.push({ ...event, at }); };
+  for (const [kind, ...parts] of steps) {
+    if (kind === 'say') later({ kind: 'assistant', text: parts[0] });
+    else if (kind === 'think') {
+      later({ kind: 'thinking', tokens: parts[1] }, 0.2);
+      later({ kind: 'thinking', text: parts[0] }, 0.1);
+    } else if (kind === 'fails') events.at(-1).tool = { id: events.at(-1).tool.id, error: parts[0] };
+    else if (kind === 'prints') events.at(-1).tool.output = parts[0];
+    else {
+      const id = `toolu_${String(events.length).padStart(4, '0')}`;
+      later({ kind: 'tool_start', tool: { id, name: TOOL[kind], input: inputOf([kind, ...parts], dir) } }, 0.4);
+      later({ kind: 'tool_end', tool: { id, output: ANSWERED[kind] } }, kind === 'run' ? 1.4 : 0.02);
+    }
+  }
+  later({ kind: 'assistant', text: answer });
+  const { cache_read_input_tokens, ...usage } = usageOf(cost);
+  later({ kind: 'result', text: answer, session_id: session, stop_reason: 'end_turn', usage: { ...usage, cache_read_input_tokens, thinking_tokens: Math.round(usage.output_tokens * 0.4) } }, 0.05);
+  return events;
 }
 
 /** What Codex prints: it does everything with commands. */
@@ -53,7 +84,7 @@ function codexOutput({ steps, answer, cost }, session) {
   const items = steps.flatMap(([kind, what, detail]) => {
     if (kind === 'say') return [{ type: 'agent_message', text: what }];
     if (kind === 'edit' || kind === 'write') return [{ type: 'file_change', path: what, status: 'completed' }];
-    if (kind === 'fails') return [];
+    if (kind === 'fails' || kind === 'prints' || kind === 'think') return [];
     return [{ type: 'command_execution', command: command[kind](what, detail), aggregated_output: '', exit_code: 0, status: 'completed' }];
   });
   const { cost_usd: total_cost_usd, ...usage } = usageOf(cost);
@@ -156,8 +187,10 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     spend(n, test ? 'test' : 'implementation', turn.cost);
     if (now < reached) now = reached;
     event('output', { result: turn.answer, session_id: task.session_id, stop_reason: 'end_turn' });
-    const output = harness === 'codex' ? codexOutput(turn, task.session_id) : claudeOutput(turn, task.session_id, copy?.path ?? join(copies, story.id, workspace.split('/').at(-1)));
-    lines(join(dir, 'outputs', `turn-${String(n).padStart(4, '0')}.json`), output);
+    const place = copy?.path ?? join(copies, story.id, workspace.split('/').at(-1));
+    const file = join(dir, 'outputs', `turn-${String(n).padStart(4, '0')}`);
+    lines(`${file}.json`, harness === 'codex' ? codexOutput(turn, task.session_id) : claudeOutput(turn, task.session_id, place));
+    lines(`${file}.events.jsonl`, eventsOf(turn, task.session_id, place, from));
     if (turn.phases) (test ? tested : oversight).phases.push(...phasesOf(turn, from));
     // The answer of a test stands beside the result, unless a workflow has made it.
     if (!test || story.workflow) task.result = turn.answer;

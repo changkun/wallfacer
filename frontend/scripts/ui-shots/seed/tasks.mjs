@@ -6,13 +6,15 @@
 //
 // A step is a kind and its parts: ['say', text], ['read', file], ['search', text,
 // folder], ['run', command, what it is for], ['edit', file, old, new],
-// ['write', file, text], and ['fails', what the tool before it answered].
+// ['write', file, text], ['think', text, tokens], and ['prints', text] or
+// ['fails', text] for what the tool before it answered.
 import { readFileSync } from 'node:fs';
 import { ROUTINE, TASK } from '../ids.mjs';
 import { day, later, minutesAgo } from './clock.mjs';
 
 const text = (name) => readFileSync(new URL(`./texts/${name}.md`, import.meta.url), 'utf8').trim();
 const TESTS = ['run', 'go test ./...', 'Run all tests'];
+const PASSED = ['prints', 'ok  \ttally/internal/cli\t0.412s\nok  \ttally/internal/oauth\t0.040s\nok  \ttally/internal/store\t0.187s'];
 
 const TODAY = [
   {
@@ -22,16 +24,18 @@ const TODAY = [
       {
         minutes: 26, cost: 1.86, pause: 14, answer: text('sign-in-answer-1'),
         steps: [
+          ['think', 'The spec asks for a **device code**. I have to see what the client of the identity server can do before I add to it.', 249],
           ['say', 'I will read the spec and the client that is there already.'],
           ['read', 'specs/api/device-sign-in.md'], ['read', 'internal/oauth/client.go'], ['search', 'Fprint', 'internal/cli'],
           ['say', 'The client can already send a form and read a refusal. What is missing is the code and the loop that asks for the token.'],
-          ['write', 'internal/oauth/devicecode.go', 'package oauth'], ['write', 'internal/oauth/devicecode_test.go', 'package oauth'],
+          ['think', 'RFC 8628 says that `slow_down` adds five seconds to the interval, for good.', 610],
+          ['write', 'internal/oauth/devicecode.go', 'package oauth\n\n// PollToken asks for the token until the person has entered the code.\nfunc (c *Client) PollToken(ctx context.Context, code DeviceCode) (Token, error) {\n\tinterval := code.Interval\n\tfor {\n\t\ttime.Sleep(interval)\n\t}\n}\n'], ['write', 'internal/oauth/devicecode_test.go', 'package oauth'],
           ['run', 'go test ./internal/oauth', 'Run the tests of the sign-in'],
           ['fails', '--- FAIL: TestPollTokenSlowsDown (5.00s)\n    devicecode_test.go:64: waited 5s, want 10s\nFAIL'],
           ['edit', 'internal/oauth/devicecode.go', 'interval = 5 * time.Second', 'interval += 5 * time.Second'],
           ['run', 'go test ./internal/oauth', 'Run the tests of the sign-in again'],
           ['write', 'internal/cli/auth.go', 'package cli'], ['edit', 'internal/cli/cli.go', 'case "serve":', 'case "login":'],
-          TESTS,
+          TESTS, PASSED,
         ],
         phases: [
           ['Read the spec and the client', 'The client of the identity server could already send a form and read a refusal.', 'Found that the loop for the token was missing'],
@@ -46,7 +50,7 @@ const TODAY = [
           ['edit', 'internal/oauth/devicecode.go', 'time.Sleep(interval)', 'wait(ctx, interval)'],
           ['edit', 'internal/oauth/devicecode_test.go', 'time.Sleep', 'waits(t)'],
           ['run', 'go test -count=20 ./internal/oauth', 'Run the tests of the sign-in 20 times'],
-          ['edit', 'docs/usage.md', '| `tally start', '| `tally login` | Signs you in. |'], TESTS,
+          ['edit', 'docs/usage.md', '| `tally start', '| `tally login` | Signs you in. |'], TESTS, PASSED,
         ],
         phases: [['Take the waiting out of the tests', 'The tests record how long the program would wait. All of them take 40 milliseconds.', 'Replaced the waiting in the tests', 'Added tally login to docs/usage.md']],
       },
@@ -69,7 +73,7 @@ const TODAY = [
           ['say', 'The sum of a week can be split into days if it takes the end of the time as well.'],
           ['edit', 'internal/report/week.go', 'from := WeekStart(now)', 'return between(all, WeekStart(now), now, now)'],
           ['write', 'internal/report/csv.go', 'package report'], ['write', 'internal/report/csv_test.go', 'package report'], ['write', 'internal/cli/export.go', 'package cli'],
-          ['run', 'go test ./internal/report', 'Run the tests of the report'], TESTS,
+          ['run', 'go test ./internal/report', 'Run the tests of the report'], TESTS, PASSED,
         ],
         phases: [
           ['Split the week into days', 'The sum of a week now works for any time, so that a day and a week cannot disagree.', 'Changed internal/report/week.go'],
@@ -101,13 +105,13 @@ const TODAY = [
         agent: ['impl', 'Implementation', 'done'], minutes: 13, cost: 0.93, answer: 'The page says what is running, for example “website, for 1 h 20 min”. It asks once a minute.',
         steps: [
           ['edit', 'internal/api/server.go', 'mux.HandleFunc("POST', 'mux.HandleFunc("GET /api/running"'], ['edit', 'web/index.html', '<h1>', '<p id="running" hidden></p>'],
-          ['edit', 'web/app.js', 'showWeek();', 'showRunning();'], ['edit', 'web/style.css', 'td:last-child', '#running'], TESTS,
+          ['edit', 'web/app.js', 'showWeek();', 'showRunning();'], ['edit', 'web/style.css', 'td:last-child', '#running'], TESTS, PASSED,
         ],
         phases: [['Follow the plan', 'Added the address of the API and the line on the page.', 'Changed internal/api/server.go', 'Changed the three files of the page']],
       },
       {
         agent: ['test', 'Testing', 'passed'], kind: 'test', minutes: 6, cost: 0.19, answer: 'The line comes when an entry starts and goes away after `tally stop`.\n\n**PASS**',
-        steps: [['run', 'go run . serve', 'Serve the page'], ['run', 'curl -i localhost:7171/api/running', 'Ask what is running'], TESTS],
+        steps: [['run', 'go run . serve', 'Serve the page'], ['run', 'curl -i localhost:7171/api/running', 'Ask what is running'], TESTS, PASSED],
         phases: [['Try it in both states', 'With a running entry the page shows it. Without one the API answers with 204 and the line is hidden.']],
       },
       {
@@ -128,7 +132,7 @@ const TODAY = [
     tags: ['cli', 'priority:medium', 'impact:3'], fields: { spec_source_path: 'specs/api/sign-out.md' },
     turns: [{
       minutes: 11, cost: 0.58, pause: 20, answer: '`tally logout` removes `~/.tally/token.json`. A second time it does nothing and says the same.\n\nThe identity server still accepts the old token until it expires. Shall I also tell it that the token is no longer used?',
-      steps: [['read', 'specs/api/sign-out.md'], ['read', 'internal/cli/auth.go'], ['edit', 'internal/cli/auth.go', 'func login(', 'func logout('], ['write', 'internal/cli/auth_test.go', 'package cli'], ['run', 'go test ./internal/cli', 'Run the tests of the command line'], TESTS],
+      steps: [['read', 'specs/api/sign-out.md'], ['read', 'internal/cli/auth.go'], ['edit', 'internal/cli/auth.go', 'func login(', 'func logout('], ['write', 'internal/cli/auth_test.go', 'package cli'], ['run', 'go test ./internal/cli', 'Run the tests of the command line'], TESTS, PASSED],
       phases: [['Remove the token', 'tally logout removes the file. Doing it twice is no error.', 'Changed internal/cli/auth.go', 'Added a test that signs out twice']],
     }],
   },
@@ -169,7 +173,7 @@ const BACKLOG = [
 // The work of the weeks before. `key` is that of its commit in workspace.mjs.
 const old = (n, key, title, tags, harness, prompt, answer, turns) => ({
   id: `e000000${n}-0000-4000-8000-00000000000${n}`, key, title, tags, harness, prompt, status: 'done', archived: true,
-  turns: turns.map(([minutes, cost, pause, reply, phase], i) => ({ minutes, cost, pause, reply, answer: i === turns.length - 1 ? answer : 'A first version is there. Please look at it.', steps: [['search', 'func ', 'internal'], TESTS], phases: [[title, phase]] })),
+  turns: turns.map(([minutes, cost, pause, reply, phase], i) => ({ minutes, cost, pause, reply, answer: i === turns.length - 1 ? answer : 'A first version is there. Please look at it.', steps: [['search', 'func ', 'internal'], TESTS, PASSED], phases: [[title, phase]] })),
 });
 const EARLIER = [
   old(1, 'week', 'Add up the hours of a week', ['reports'], 'claude', 'Add `tally week`. It adds up the hours of this week by project.', '`tally week` prints the hours by project, the largest first.', [[18, 0.94, 12, undefined, 'Added internal/report with the sum of a week.'], [7, 0.38, 25, 'Weeks begin on Monday here.', 'A week begins on Monday now.']]),
@@ -186,7 +190,7 @@ const DELETED = [
   { id: 'f0000001-0000-4000-8000-000000000001', title: 'Colors in the list of entries', status: 'backlog', at: day(4, '10:15'), prompt: 'Print each project of `tally list` in a color of its own.', tags: ['cli'], deleted: { deleted_at: day(1, '09:20') } },
   {
     id: 'f0000002-0000-4000-8000-000000000002', title: 'Try SQLite for the entries', status: 'waiting', at: day(5, '14:05'), prompt: 'Keep the entries in SQLite and measure whether it is faster.', tags: ['core'],
-    turns: [{ minutes: 12, cost: 0.66, answer: 'SQLite needs 5 ms and the file 2 ms with ten thousand entries. I would keep the file.', steps: [TESTS], phases: [['Measure both', 'The file is faster with ten thousand entries.']] }],
+    turns: [{ minutes: 12, cost: 0.66, answer: 'SQLite needs 5 ms and the file 2 ms with ten thousand entries. I would keep the file.', steps: [TESTS, PASSED], phases: [['Measure both', 'The file is faster with ten thousand entries.']] }],
     deleted: { deleted_at: day(3, '16:45') },
   },
 ];
