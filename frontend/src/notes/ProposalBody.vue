@@ -38,7 +38,7 @@ const other = computed(() => (props.proposal.kind === 'spec' ? 'task' as const :
     </p>
     <p v-if="workspace.state?.automation.autoimplement && proposal.kind === 'task'">The task may start automatically</p>
     <div class="proposal__actions">
-      <button type="button" class="btn quiet" @click="$emit('discuss')">Discuss</button>
+      <button type="button" class="btn quiet at-edge" @click="$emit('discuss')">Discuss</button>
       <CreateButton :kind="other" :disabled="busy" @click="$emit('create', other)" />
       <button type="button" class="btn quiet" :disabled="busy" @click="$emit('dismiss')">Dismiss</button>
     </div>
@@ -67,6 +67,5 @@ blockquote {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  margin-left: -11px;
 }
 </style>

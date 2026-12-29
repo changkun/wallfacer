@@ -86,7 +86,7 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
 <template>
   <header class="note__head">
     <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
-    <button v-if="!copy && readable && !isWritten && !listening && !summarizing && !notSummarized" type="button" class="btn ghost" title="Add a summary and propose tasks" :disabled="writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
+    <button v-if="!copy && readable && !isWritten && !listening && !summarizing && !notSummarized" type="button" class="btn quiet lead" title="Add a summary and propose tasks" :disabled="writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
     <RecordButton v-if="!copy" :note="note" :look="something ? 'quiet' : 'main'" />
     <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />
   </header>
