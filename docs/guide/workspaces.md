@@ -111,6 +111,8 @@ A command starts in the working copy of the task and gets no input. These variab
 | `WALLFACER_BASE` | The commit that the work begins at, so `git diff $WALLFACER_BASE` shows it |
 | `WALLFACER_COMMIT` | Before merging, the last commit of the work |
 
+A hook does not get the **Environment file** of a [preview](preview.md), nor a port, because an agent reads what a hook prints. Put what needs them into the start command of the app, for example `npm run migrate && npm start`.
+
 ### Hooks in the repository
 
 A repository can have its hooks in a file `neutron.yaml` at its root, so that everybody who works on it has the same ones:
