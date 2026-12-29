@@ -135,7 +135,13 @@ The texts of an event were written by others. They are therefore arguments of th
 
 Besides the reminders, the boards give it what [needs the person](automation.md#telling-the-person). Such a notice names its workspace, and a page opens that one before it follows the path.
 
-Each tab gets the notice, and one that shows the path of the notice already says nothing. They give the browser the same `tag`, so it shows one notification.
+Each tab gets the notice, and the person sees it once:
+
+- **The tab at which they look tells it alone**, or says nothing when it shows the task already. While they look at a tab, it holds a lock of the browser (`navigator.locks`), by which the others know it (`otherTabs.ts` in `frontend/src/shell/`). The browser releases the lock when the tab is gone, so none can keep the others silent.
+- **While they look at none**, each tab keeps the message and shows a notification. These have the ID of the notice as their `tag`, so the browser shows one.
+- **What they have seen goes everywhere.** When they come to a tab, by a press on the notification or by themselves, it closes its notifications and tells the others to take the same messages away.
+
+A page asks whether it may show notifications when the person sets a reminder or switches something on in the settings, and with the first notice after it was opened. An answer in one tab, or in the settings of the browser, holds in all of them at once.
 
 ### Away From the Computer
 
