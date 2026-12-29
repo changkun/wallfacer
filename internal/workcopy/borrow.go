@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitsettings"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
@@ -19,7 +20,7 @@ type theirs struct {
 	folder string
 	common string // the repository, which several worktrees can share
 	own    string // what git keeps for this folder; the same as common unless it is a worktree
-	config configuration
+	config gitsettings.List
 }
 
 func lookAt(ctx context.Context, folder string) (theirs, error) {
@@ -27,7 +28,7 @@ func lookAt(ctx context.Context, folder string) (theirs, error) {
 	if err != nil {
 		return theirs{}, err
 	}
-	config, err := configured(ctx, folder)
+	config, err := gitsettings.Of(ctx, folder)
 	if err != nil {
 		return theirs{}, err
 	}

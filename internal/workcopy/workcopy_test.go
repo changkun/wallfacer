@@ -459,6 +459,7 @@ func starts(t *testing.T, do func(t *testing.T)) (commands []string) {
 // without git, with what git itself would put into it.
 func TestMake_WithFewStartsOfGit(t *testing.T) {
 	folder := aFolder(t)
+	git(t, folder, "config", "test.name", t.Name()) // else the settings are known from another test
 	git(t, folder, "tag", "-a", "-m", "with a text", "v1")
 	git(t, folder, "update-ref", "refs/remotes/origin/main", "HEAD")
 	git(t, folder, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")

@@ -11,10 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitsettings"
 )
 
 // IsSet reports whether the repository in dir has a remote. The settings tell it where they are
@@ -26,15 +28,34 @@ func IsSet(ctx context.Context, dir string) bool {
 	return address(dir).WithContext(ctx).Run() == nil
 }
 
-// Address returns where the remote of the repository in dir is, or "" when it has none. Git is
-// asked for it because a person can have other settings that replace a part of each address. There is
+// Address returns where the remote of the repository in dir is, or "" when it has none. There is
 // no context, because a caller who has gone meanwhile would hear that there is no remote.
 func Address(dir string) string {
-	if set, known := read(dir); known && !set {
+	set, known := read(dir)
+	if known && !set {
 		return ""
+	}
+	if list, err := gitsettings.Of(context.Background(), dir); known && err == nil {
+		if all := list.All("remote.origin.url"); len(all) == 1 { // which one of several counts, git knows
+			return inFull(list, all[0])
+		}
 	}
 	at, _ := address(dir).Output() // it fails when there is none
 	return at
+}
+
+// inFull returns an address as git uses it: a person can have settings that say what stands for the
+// beginning of one. The longest beginning counts.
+func inFull(list gitsettings.List, address string) string {
+	full, longest := address, -1
+	for _, s := range list {
+		base, isBase := strings.CutPrefix(s.Name, "url.")
+		base, stands := strings.CutSuffix(base, ".insteadof")
+		if rest, begins := strings.CutPrefix(address, s.Value); isBase && stands && begins && len(s.Value) > longest {
+			full, longest = base+rest, len(s.Value)
+		}
+	}
+	return full
 }
 
 func address(dir string) *cmdexec.Cmd { return cmdexec.Git(dir, "remote", "get-url", "origin") }
