@@ -3,7 +3,6 @@
 // or open the folder.
 import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api } from '../api/client';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useAction } from '../ui/action';
@@ -13,7 +12,7 @@ import { useResource } from '../ui/resource';
 import { isComposing } from '../ui/composing';
 import { lineIn } from '../landing/line';
 import { taskLink } from '../lib/links';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import StateDot from '../shipping/StateDot.vue';
@@ -35,9 +34,7 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close, initial
 
 const branches = useResource(async (signal) => {
   if (!open.value) return [];
-  const query = new URLSearchParams({ workspace: props.folder });
-  const got = await api<{ branches: string[] | null }>('GET', inWorkspace(`/git/branches?${query}`), undefined, signal);
-  return got.branches ?? [];
+  return (await call('GET /git/branches', { query: { workspace: props.folder }, signal })).branches;
 }, { reloadOn: [open] });
 watch(open, () => { query.value = ''; });
 
@@ -46,23 +43,23 @@ const matching = computed(() =>
   (branches.data.value ?? []).filter((b) => b.toLowerCase().includes(wanted.value.toLowerCase())));
 const isNew = computed(() => wanted.value !== '' && !branches.data.value?.includes(wanted.value));
 
-const change = useAction(async (path: string, branch?: string) => {
-  await api('POST', path, { workspace: props.folder, branch });
+const change = useAction(async (to: 'POST /git/checkout' | 'POST /git/create-branch', branch: string) => {
+  await call(to, { body: { workspace: props.folder, branch } });
   close();
   emit('changed');
 }, { failed: 'The branch was not changed.' });
 const openFolder = useAction(async () => {
-  await api('POST', inWorkspace('/git/open-folder'), { workspace: props.folder });
+  await call('POST /git/open-folder', { body: { workspace: props.folder } });
   close();
 }, { failed: 'The folder was not opened.' });
 
 function switchTo(branch: string) {
   if (branch === props.branch) close();
-  else void change.run(inWorkspace('/git/checkout'), branch);
+  else void change.run('POST /git/checkout', branch);
 }
 function onEnter(e: Event) {
   if (e instanceof KeyboardEvent && isComposing(e)) return;
-  if (isNew.value) void change.run(inWorkspace('/git/create-branch'), wanted.value);
+  if (isNew.value) void change.run('POST /git/create-branch', wanted.value);
   else if (matching.value[0]) switchTo(matching.value[0]);
 }
 </script>

@@ -137,7 +137,7 @@ describe('useDeviceSignIn', () => {
     apiMock.mockResolvedValueOnce(null);
     await d.cancel();
 
-    expect(apiMock).toHaveBeenLastCalledWith('POST', '/api/auth/device/cancel');
+    expect(apiMock.mock.lastCall?.slice(0, 2)).toEqual(['POST', '/api/auth/device/cancel']);
     expect(d.status.value).toBe('idle');
   });
 });

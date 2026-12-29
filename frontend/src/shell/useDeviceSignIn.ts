@@ -3,8 +3,9 @@
 // happens after it and where there is no such sign-in.
 import { ref } from 'vue';
 
-import { api, ApiError } from '../api/client';
-import type { DevicePollResponse, DeviceSignInRequest, DeviceStartResponse } from '../api/types';
+import { ApiError } from '../api/client';
+import type { DevicePollResponse, DeviceStartResponse } from '../api/types';
+import { call } from '../stores/call';
 
 // idle: nothing in flight. starting: /start in flight. pending: waiting for the
 // user to approve. done: signed in. error: denied/expired/failed.
@@ -52,8 +53,7 @@ export function useDeviceSignIn() {
     status.value = 'starting';
     let res: DeviceStartResponse;
     try {
-      const forWhom: DeviceSignInRequest = organization ? { org_id: organization } : { personal: organization === '' };
-      res = await api<DeviceStartResponse>('POST', '/api/auth/device/start', forWhom);
+      res = await call('POST /api/auth/device/start', { body: organization ? { org_id: organization } : { personal: organization === '' } });
     } catch (e) {
       reset();
       if (e instanceof ApiError && e.status === 503) return false;
@@ -72,7 +72,7 @@ export function useDeviceSignIn() {
   async function poll(): Promise<void> {
     let res: DevicePollResponse;
     try {
-      res = await api<DevicePollResponse>('GET', '/api/auth/device/poll');
+      res = await call('GET /api/auth/device/poll');
     } catch {
       // Transient error — keep polling, it may recover.
       return;
@@ -109,7 +109,7 @@ export function useDeviceSignIn() {
   async function cancel(): Promise<void> {
     stopPolling();
     try {
-      await api('POST', '/api/auth/device/cancel');
+      await call('POST /api/auth/device/cancel');
     } catch {
       // Best effort — the flow expires server-side regardless.
     }

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // The teams in Linear whose issues a workspace offers for a task.
 import { computed } from 'vue';
-import { api } from '../api/client';
 import type { Workspace } from '../api/types';
-import type { LinearTeamList } from '../api/types.gen';
+import { call } from '../stores/call';
 import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
@@ -11,7 +10,7 @@ import { useResource } from '../ui/resource';
 const props = defineProps<{ workspace: Workspace; busy: boolean }>();
 const emit = defineEmits<{ save: [patch: { linear_teams: string[] }] }>();
 
-const teams = useResource((signal) => api<LinearTeamList>('GET', '/api/linear/teams', undefined, signal));
+const teams = useResource((signal) => call('GET /api/linear/teams', { signal }));
 const chosen = computed(() => props.workspace.linear_teams);
 /** Those that were chosen and that the person is in no more, so that they can be taken away. */
 const others = computed(() => chosen.value.filter((key) => !teams.data.value?.teams.some((t) => t.key === key)).map((key) => ({ key, name: 'Not one of your teams' })));

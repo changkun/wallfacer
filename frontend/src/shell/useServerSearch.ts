@@ -1,10 +1,10 @@
 // What only the server can find: archived tasks, the summaries of the work, text
 // inside the docs, notes and events. Of the last two the browser has none.
 import { ref, shallowRef, watch, type Ref } from 'vue';
-import { api } from '../api/client';
-import type { CalendarEvent, DocSearchHit, Task, TaskSearchResult } from '../api/types.gen';
+import type { Task, TaskSearchResult } from '../api/types.gen';
 import { listNotes } from '../notes/server';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { reason } from '../ui/action';
 
 export type FoundTask = Task & Partial<Pick<TaskSearchResult, 'snippet' | 'matched_field'>>;
@@ -21,7 +21,7 @@ export interface Answer<T> {
 }
 
 /** Asks for each text that is wanted. */
-function useAnswer<T>(query: Ref<string>, wanted: (text: string) => boolean, ask: (text: string, signal: AbortSignal) => Promise<T[] | null>): Answer<T> {
+function useAnswer<T>(query: Ref<string>, wanted: (text: string) => boolean, ask: (text: string, signal: AbortSignal) => Promise<T[]>): Answer<T> {
   const found = shallowRef<T[]>([]);
   const state = ref<'idle' | 'asking' | 'failed'>('idle');
   const error = ref('');
@@ -49,8 +49,6 @@ function useAnswer<T>(query: Ref<string>, wanted: (text: string) => boolean, ask
   return { found, state, error };
 }
 
-const search = <T>(address: () => string) => (q: string, signal: AbortSignal) => api<T[] | null>('GET', `${address()}?${new URLSearchParams({ q })}`, undefined, signal);
-
 /** `type` is the only type that is looked at, or "all". */
 export function useServerSearch(query: Ref<string>, type: Ref<string>) {
   const workspace = useOpenWorkspaceStore();
@@ -58,9 +56,9 @@ export function useServerSearch(query: Ref<string>, type: Ref<string>) {
   /** The list of all of them is only shown under their own type. */
   const looked = (id: string) => (text: string) => !!workspace.id && (type.value === id || (type.value === 'all' && !!text));
   return {
-    tasks: useAnswer(query, (text) => !!workspace.id && long(text), search<FoundTask>(() => inWorkspace('/tasks/search'))),
-    docs: useAnswer(query, long, search<DocSearchHit>(() => '/api/docs-search')),
+    tasks: useAnswer(query, (text) => !!workspace.id && long(text), (q, signal): Promise<FoundTask[]> => call('GET /tasks/search', { query: { q }, signal })),
+    docs: useAnswer(query, long, (q, signal) => call('GET /api/docs-search', { query: { q }, signal })),
     notes: useAnswer(query, looked('notes'), listNotes),
-    events: useAnswer(query, looked('events'), search<CalendarEvent>(() => '/api/schedule/search')),
+    events: useAnswer(query, looked('events'), (q, signal) => call('GET /api/schedule/search', { query: { q }, signal })),
   };
 }

@@ -2,56 +2,47 @@
 // The branch of each folder of the workspace that is a git repository, how far
 // it is from its remote, and what brings them together again.
 import { computed } from 'vue';
-import { api } from '../api/client';
 import LineQuestion from '../landing/LineQuestion.vue';
 import AppIcon from '../ui/AppIcon.vue';
+import type { FolderGit } from '../api/types.gen';
 import { useAction } from '../ui/action';
 import { plural } from '../lib/format';
 import { useSse } from '../lib/useSse';
 import { useResource } from '../ui/resource';
 import BranchMenu from './BranchMenu.vue';
+import { call } from '../stores/call';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { branchFact } from '../shipping/facts';
 import { useShippingStore } from '../shipping/state';
 import { useWhileSeen } from '../ui/whileSeen';
 
-/** One folder, as …/git/status reports it. */
-interface Folder {
-  path: string;
-  name: string;
-  is_git_repo: boolean;
-  branch: string;
-  has_remote: boolean;
-  ahead_count: number;
-  behind_count: number;
-  main_branch?: string;
-  behind_main_count?: number;
-}
+/** One in which a branch is checked out. */
+type Repository = FolderGit & { branch: string };
 
 const workspace = useOpenWorkspaceStore();
 // A failure is not shown: the stream below brings the same list every few seconds.
-const folders = useResource((signal) => api<Folder[] | null>('GET', inWorkspace('/git/status'), undefined, signal), { forgetOn: [() => workspace.id] });
-const repositories = computed(() => (folders.data.value ?? []).filter((f) => f.is_git_repo && f.branch));
-useSse({ url: () => inWorkspace('/git/stream'), listeners: { message: (data) => { folders.data.value = data as Folder[] | null; } } });
+const folders = useResource((signal) => call('GET /git/status', { signal }), { forgetOn: [() => workspace.id] });
+const repositories = computed(() => (folders.data.value ?? []).filter((f): f is Repository => f.is_git_repo && !!f.branch));
+useSse({ url: () => inWorkspace('/git/stream'), listeners: { message: (data) => { folders.data.value = data as FolderGit[]; } } });
 
 // The checks of the branch that work lands on. A branch that passes needs no sign.
 const EVERY_MS = 120_000;
 const { page: shipping } = useShippingStore();
 useWhileSeen(shipping.reload, EVERY_MS);
-function stateOf(f: Folder) {
+function stateOf(f: Repository) {
   const repository = shipping.data.value?.repositories.find((r) => r.folder === f.path);
   const fact = repository && branchFact(repository);
   return fact?.dot === 'err' || fact?.dot === 'run' ? fact : undefined;
 }
 
-interface Operation { label: string; path: string; done: string; failed: string }
+interface Operation { label: string; route: 'POST /git/sync' | 'POST /git/push' | 'POST /git/rebase-on-main'; done: string; failed: string }
 const OPERATIONS = {
-  sync: { label: 'Pull', path: '/git/sync', done: 'is up to date with its remote', failed: 'was not pulled' },
-  push: { label: 'Push', path: '/git/push', done: 'was pushed', failed: 'was not pushed' },
-  rebase: { label: 'Rebase', path: '/git/rebase-on-main', done: 'was rebased', failed: 'was not rebased' },
+  sync: { label: 'Pull', route: 'POST /git/sync', done: 'is up to date with its remote', failed: 'was not pulled' },
+  push: { label: 'Push', route: 'POST /git/push', done: 'was pushed', failed: 'was not pushed' },
+  rebase: { label: 'Rebase', route: 'POST /git/rebase-on-main', done: 'was rebased', failed: 'was not rebased' },
 } satisfies Record<string, Operation>;
 
-function offered(f: Folder): { id: keyof typeof OPERATIONS; title: string }[] {
+function offered(f: Repository): { id: keyof typeof OPERATIONS; title: string }[] {
   if (!f.has_remote) return [];
   const all: { id: keyof typeof OPERATIONS; title: string }[] = [];
   if (f.behind_count > 0) all.push({ id: 'sync', title: `Pull ${plural(f.behind_count, 'commit')} from the remote` });
@@ -63,9 +54,9 @@ function offered(f: Folder): { id: keyof typeof OPERATIONS; title: string }[] {
   return all;
 }
 
-const operation = useAction(async (f: Folder, id: keyof typeof OPERATIONS) => {
+const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) => {
   try {
-    await api('POST', inWorkspace(OPERATIONS[id].path), { workspace: f.path });
+    await call(OPERATIONS[id].route, { body: { workspace: f.path } });
   } finally {
     await folders.reload();
   }

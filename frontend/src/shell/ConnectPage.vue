@@ -3,8 +3,8 @@
 // show. The camera opens it with the code behind the "#", which no server gets to see.
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '../api/client';
 import { CONNECT } from '../lib/links';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import BrandMark from '../ui/BrandMark.vue';
 
@@ -13,7 +13,7 @@ const router = useRouter();
 const code = ref(route.path === CONNECT ? route.hash.slice(1) : '');
 
 const connecting = useAction(async () => {
-  await api('POST', '/api/devices/connect', { code: code.value });
+  await call('POST /api/devices/connect', { body: { code: code.value } });
   // Everything is loaded anew, now with the key.
   window.location.replace(route.path === CONNECT ? '/' : route.fullPath);
 }, { failed: 'This device is not connected.', inline: true });
