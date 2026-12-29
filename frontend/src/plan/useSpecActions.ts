@@ -1,5 +1,6 @@
 // What a person can do with the spec that is open. The server decides whether
 // it is allowed, writes the file and commits it.
+import { withNames } from '../api/client';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
 import { call } from '../stores/call';
@@ -14,7 +15,11 @@ type Verb = 'validate' | 'stale' | 'unstale' | 'dismiss-stale' | 'force-complete
 
 /** Changes one spec, and shows the change without waiting for the stream. */
 export async function transition(verb: Verb, spec: Pick<Spec, 'path' | 'workspace'>): Promise<void> {
-  await call('POST /specs/transition', { body: { action: verb, workspace: spec.workspace, path: spec.path } });
+  try {
+    await call('POST /specs/transition', { body: { action: verb, workspace: spec.workspace, path: spec.path } });
+  } catch (e) {
+    throw withNames(e, 'missing');
+  }
   await useSpecStore().fetchTree();
 }
 

@@ -70,11 +70,13 @@ test('in the backlog there are only the requirements, without how they stand', a
   expect(textsIn(document.body)).toBe('Requirements It works with a bank account There is no test account.');
 });
 
-test('without a check there is nothing, and once the work waits it is not checked', async () => {
-  const { store } = await open({}, { status: 'in_progress' });
-  expect(textsIn(document.body)).toBe('');
-  store.put(aTask({ id: 't1', status: 'waiting' }));
-  await expect.poll(() => textsIn(document.body)).toBe('Checks Not checked');
+test('changes for which the agent has shown nothing are not checked, and work without changes needs no check', async () => {
+  const { store } = await open({}, { status: 'in_progress', evidence: { nothing: true } });
+  const becomes = async (over: Partial<TaskRecord>) => { store.put(aTask({ id: 't1', ...over })); await settle(); return textsIn(document.body); };
+  expect(textsIn(document.body)).toBe(''); // it still works on them
+  expect(await becomes({ status: 'waiting', evidence: { nothing: true } })).toBe('Checks Changes Not checked');
+  expect(marks()).toEqual(['wait']);
+  expect(await becomes({ status: 'waiting' })).toBe('');
 });
 
 test('the lines have their room before they are there', async () => {
@@ -137,9 +139,9 @@ test('a review that found nothing, one that was cut short, and one before the la
 });
 
 test('what was not checked asks for the eye once the work waits', async () => {
-  const { store } = await open({ requirements: [NONE] }, { status: 'in_progress' });
+  const { store } = await open({ requirements: [NONE, OUTPUT] }, { status: 'in_progress' });
   const before = marks();
   store.put(aTask({ id: 't1', status: 'waiting' }));
   await settle();
-  expect([before, marks()]).toEqual([['todo'], ['wait']]);
+  expect([before, marks()]).toEqual([['todo', 'todo'], ['wait', 'wait']]);
 });

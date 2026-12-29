@@ -27,6 +27,8 @@ import { useChatStore } from './chats';
 import ChatStart from './ChatStart.vue';
 import { isNewSpec, useCommands } from './commands';
 import { entriesOf, lastChange, type Entry } from './entries';
+import { useNewSpecs } from './newSpecs';
+import NewSpecs from './NewSpecs.vue';
 import { useChatPrefs } from './prefs';
 import { proposes, useProposed } from './proposals';
 import { chatFiles } from './talks';
@@ -53,6 +55,8 @@ const route = useRoute();
 const part = Symbol('conversation');
 watch(() => [props.chat, props.visible, route.path] as const, () => chats.shows(part, props.visible ? props.chat : null), { immediate: true });
 onBeforeUnmount(() => chats.shows(part, null));
+
+useNewSpecs(() => props.chat, () => props.visible);
 
 const talk = computed(() => chats.talk(props.chat));
 const entries = computed(() => entriesOf(talk.value.history.data.value ?? [], chats.kept(props.chat).undone));
@@ -132,6 +136,7 @@ defineExpose({ focus: () => composer.value?.focus() });
               :can-retry="entry === last && !!lastSaid && !chats.busy"
               @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
             />
+            <NewSpecs v-if="entry.newSpecs.length" :specs="entry.newSpecs" />
           </template>
         </LoadState>
         <div v-if="talk.sent" class="talk__said talk__said--new">

@@ -48,6 +48,8 @@ type Message struct {
 	PlanRound int `json:"plan_round,omitzero"`
 	// Tasks are those that a command of the person has made.
 	Tasks []string `json:"tasks,omitempty"`
+	// NewSpecs are those that the message, or the agent with this reply, has made.
+	NewSpecs []NewSpec `json:"new_specs,omitempty"`
 }
 
 // Said is the text with what the person asks for at lines of files.

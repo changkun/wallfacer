@@ -402,6 +402,36 @@ func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
 	wantResponse(t, rec, http.StatusConflict, "chat_about_specs")
 }
 
+// TestAgentTurn_KnowsAllFolders names the folders of the workspace to the agent of a chat once,
+// also when the chat is about a task, and lets a sandbox write into those that it does not work
+// in. In a workspace with one folder there is nothing to say.
+func TestAgentTurn_KnowsAllFolders(t *testing.T) {
+	t.Parallel()
+	app, lib := t.TempDir(), t.TempDir()
+	const says = "The workspace has these folders"
+	for _, about := range []string{"specs", "a task"} {
+		f := newTurnFixture(t, []string{app, lib}, scriptedTurn{stdout: agentReply("s1", "Two.")}, scriptedTurn{stdout: agentReply("s1", "Yes.")})
+		message := map[string]any{"message": "What is here?"}
+		if about == "a task" {
+			message["focused_task"] = seedTask(t, f.store, "backlog")
+		}
+		f.sendAccepted(t, message)
+		f.sendAccepted(t, map[string]any{"message": "Sure?"})
+		asked := f.agent.launches()
+		if !strings.Contains(asked[0].Prompt, says) || !strings.Contains(asked[0].Prompt, "- "+app+"\n- "+lib+"\n") || strings.Contains(asked[1].Prompt, says) {
+			t.Errorf("in a chat about %s the agent is told\n%s\nand then\n%s", about, asked[0].Prompt, asked[1].Prompt)
+		}
+		if writes := slices.Contains(asked[0].Writable, lib); writes != (about == "specs") {
+			t.Errorf("in a chat about %s the agent writes into %v", about, asked[0].Writable)
+		}
+	}
+	f := newTurnFixture(t, []string{app}, scriptedTurn{stdout: agentReply("s1", "One.")})
+	f.sendAccepted(t, map[string]any{"message": "What is here?"})
+	if prompt := f.agent.launches()[0].Prompt; strings.Contains(prompt, says) {
+		t.Errorf("with one folder the agent is told\n%s", prompt)
+	}
+}
+
 // TestAgentTurn_WritesAPage tells the agent of a chat once where a page for the person goes, and
 // gives it with every message a folder that is there and that a sandbox lets it write into.
 func TestAgentTurn_WritesAPage(t *testing.T) {
@@ -491,6 +521,39 @@ func TestAgentTurn_CreatesWhereTheSpecsAre(t *testing.T) {
 	}
 	if got := f.resumeInfo(t).FocusedSpec; got != "specs/api/login-flow.md" {
 		t.Errorf("the chat is about %q", got)
+	}
+	var made []string
+	for _, m := range f.messages(t) {
+		for _, n := range m.NewSpecs {
+			made = append(made, m.Role+": "+filepath.Join(n.Folder, n.Path))
+		}
+	}
+	if want := []string{"user: " + created, "assistant: " + filepath.Join(server, "specs", "api", "login-flow", "tokens.md")}; !slices.Equal(made, want) {
+		t.Errorf("the chat names the new specs %q, want %q", made, want)
+	}
+}
+
+// TestAgentTurn_CreateWhileAnotherSpecIsOpen makes the chat one about the new spec, though the
+// message comes from the page of another, which is archived here: the new one can be written.
+func TestAgentTurn_CreateWhileAnotherSpecIsOpen(t *testing.T) {
+	t.Parallel()
+	ws := t.TempDir()
+	writeFanoutSpec(t, ws, ".archive/web/menu.md", "archived", "A menu.", nil, nil)
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{stdout: agentReply("s1", "A menu.")}, scriptedTurn{stdout: agentReply("s1", "Drafted.")})
+	f.sendAccepted(t, map[string]any{"message": "What is this?", "focused_spec": "specs/web/menu.md"})
+	f.sendAccepted(t, map[string]any{"message": "/create Login Flow", "focused_spec": "specs/web/menu.md"})
+
+	const created = "specs/web/login-flow.md"
+	if prompt := f.agent.launches()[1].Prompt; !strings.Contains(prompt, "[Focused spec: "+created+"]") || strings.Contains(prompt, "read-only") {
+		t.Errorf("the agent is asked\n%s", prompt)
+	}
+	if got := f.resumeInfo(t).FocusedSpec; got != created {
+		t.Errorf("the chat goes on about %q, want %q", got, created)
+	}
+	for _, m := range f.messages(t)[2:] {
+		if m.FocusedSpec != created {
+			t.Errorf("the %s message is about %q, want %q", m.Role, m.FocusedSpec, created)
+		}
 	}
 }
 

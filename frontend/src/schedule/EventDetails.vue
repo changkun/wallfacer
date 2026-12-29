@@ -2,15 +2,18 @@
 // An open event: when and where it is, who comes, the way into its call,
 // and what should happen.
 import { computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import type { Calendar, PlannedEvent } from '../api/types';
-import { ANSWER } from '../lib/labels';
-import { noteLink } from '../lib/links';
+import { ANSWER, TASK_STATUS } from '../lib/labels';
+import { noteLink, taskLink } from '../lib/links';
 import { noteOf } from '../notes/server';
+import { useTaskStore } from '../stores/tasks';
+import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import type { Reach } from './changes';
-import { colorOf, eventTitle, eventWhen } from './entries';
+import { colorOf, eventTitle, eventWhen, startedAt } from './entries';
 import EventActions from './EventActions.vue';
 import EventElsewhere from './EventElsewhere.vue';
 import PlanField from './PlanField.vue';
@@ -23,6 +26,9 @@ const isAddress = (text = '') => /^https?:\/\/\S+$/.test(text);
 
 // Nothing can happen any more at one that is over, unless it takes place again.
 const comes = computed(() => !!props.event.occurrence || Date.parse(props.event.end) > props.now);
+
+const tasks = useTaskStore();
+const task = computed(() => startedAt(props.event, tasks.tasks));
 
 const router = useRouter();
 const noting = useAction(async () => router.push(noteLink((await noteOf(props.event)).id)), { failed: 'The note was not opened.' });
@@ -49,7 +55,14 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
       <a v-if="event.call" class="btn" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join call</a>
       <button type="button" class="btn ghost" :disabled="noting.busy()" @click="noting.run()"><AppIcon name="notes" :size="14" /> Open note</button>
     </div>
-    <PlanField v-if="comes" :key="`${event.uid}/${event.occurrence}`" :event="event" @saved="emit('changed')" />
+    <PlanField v-if="comes" :key="`${event.uid}/${event.occurrence}`" :event="event" :started="!!task" @saved="emit('changed')" />
+    <section v-if="task" aria-label="Task">
+      <h3 class="event__label">Task</h3>
+      <RouterLink class="card event__task" :to="taskLink(task.id)">
+        <StateGlyph :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label" :size="14" />
+        <span>{{ taskName(task) }}</span>
+      </RouterLink>
+    </section>
     <section v-if="event.people?.length" aria-label="People">
       <h3 class="event__label">People</h3>
       <ul class="event__people">
@@ -124,6 +137,19 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: var(--ink-3);
+}
+.event__task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: var(--fs-base);
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.event__task:hover {
+  background: var(--bg-hover);
 }
 .event__people {
   max-height: 180px;

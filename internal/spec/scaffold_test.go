@@ -124,6 +124,21 @@ func TestScaffold_AuthorOfTheFolder(t *testing.T) {
 	}
 }
 
+// TestScaffold_WithText gives a spec that comes with its text nothing else than its heading.
+func TestScaffold_WithText(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	for path, text := range map[string]string{"specs/a/plain.md": "\n## Problem\n\nIt is slow.\n", "specs/a/headed.md": "# Speed\n\n## Problem\n\nIt is slow."} {
+		abs, err := Scaffold(ScaffoldOptions{Folder: folder, Path: path, Title: "Speed", Body: text, Now: fixedNow})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s, err := ParseFile(abs); err != nil || strings.TrimSpace(s.Body) != "# Speed\n\n## Problem\n\nIt is slow." {
+			t.Errorf("%s has the text %q (%v)", path, s.Body, err)
+		}
+	}
+}
+
 func TestScaffold_RejectsInvalidStatus(t *testing.T) {
 	scaffoldChdir(t)
 	path := "specs/local/bad.md"
@@ -187,7 +202,8 @@ func TestScaffold_ForceOverwrites(t *testing.T) {
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "First", Now: fixedNow}); err != nil {
 		t.Fatalf("first Scaffold: %v", err)
 	}
-	if err := EnsureReadme(".", Meta{Path: path, Status: StatusVague}); err != nil {
+	writeReadme(t, ".", "# Specs\n")
+	if err := AddToRoadmap(".", Meta{Path: path, Status: StatusVague}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "Second", Status: StatusDrafted, Force: true, Now: fixedNow}); err != nil {

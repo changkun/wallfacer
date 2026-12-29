@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { WorkspaceState } from '../api/types';
+import { folderNames } from '../lib/paths';
 import { call } from './call';
 
 export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
@@ -12,6 +13,9 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
   const folders = computed(() => state.value?.workspace.folders ?? []);
   // Compared by content, so that a new answer with the same folders reloads nothing.
   const foldersKey = computed(() => folders.value.join('\n'));
+  const names = computed(() => (folders.value.length > 1 ? folderNames(folders.value) : new Map<string, string>()));
+  /** What to call a folder, or '' while the workspace has no other. */
+  const folderName = (folder: string) => names.value.get(folder) ?? '';
   /** Where the server keeps its pages, or ''. */
   const pagesFolder = computed(() => state.value?.pages ?? '');
   /** The folders whose files can be opened. */
@@ -38,7 +42,7 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
     state.value = now;
   }
 
-  return { state, id, folders, foldersKey, pagesFolder, openable, load, tell };
+  return { state, id, folders, folderName, foldersKey, pagesFolder, openable, load, tell };
 });
 
 /** The workspace that is open now, for what goes on with it when another one is opened. */

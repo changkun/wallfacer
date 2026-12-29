@@ -124,3 +124,18 @@ func TestIsAutoRetryEligible(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskLabel(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ title, prompt, want string }{
+		{"Greet", "Say hello", "Greet"},
+		{"", "# Wire the **login**\n\nIt is not there yet.", "Wire the login"},
+		{"", "Repair the build. It fails since Monday.", "Repair the build"},
+		{"", "| a | b |", "| a | b |"},
+		{"", "", ""},
+	} {
+		if got := (&Task{Title: tc.title, Prompt: tc.prompt}).Label(); got != tc.want {
+			t.Errorf("a task %q with the prompt %q is called %q, want %q", tc.title, tc.prompt, got, tc.want)
+		}
+	}
+}

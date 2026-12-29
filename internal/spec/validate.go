@@ -117,18 +117,14 @@ func checkDependsOnExist(s *Spec, repoRoot string, tree *Tree) []Result {
 		return nil
 	}
 	var results []Result
+	of := File{Folder: repoRoot, Path: s.Path, Abs: filepath.Join(repoRoot, filepath.FromSlash(s.Path))}
 	for _, dep := range s.DependsOn {
 		if tree != nil {
 			if _, ok := tree.All[dep]; ok {
 				continue
 			}
 		}
-		if _, err := os.Stat(filepath.Join(repoRoot, dep)); err == nil {
-			continue
-		}
-		// A dependency may be an archived spec relocated under specs/.archive/;
-		// it is referenced by its logical path but lives at the physical one.
-		if _, err := os.Stat(filepath.Join(repoRoot, filepath.FromSlash(ArchivePath(dep)))); err == nil {
+		if _, found := of.dependency(nil, dep); found {
 			continue
 		}
 		results = append(results, Result{s.Path, SeverityError, "depends-on-exist",

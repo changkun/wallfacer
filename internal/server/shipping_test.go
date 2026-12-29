@@ -31,7 +31,7 @@ func TestShipping_IsSaidByAnOwner(t *testing.T) {
 	says := func(s *shipchoice.Suggested) shipchoice.OfOrganization { return shipchoice.OfOrganization{Shipping: s} }
 
 	reads(nil)
-	way := shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}, Check: "make check"}
+	way := shipchoice.Suggested{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}", Check: "make check"}
 	bob.ask("PUT", at, says(&way)).refused(http.StatusForbidden, "owner_required")
 	reads(nil)
 	untidy := way
