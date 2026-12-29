@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // splits lets the agent of the workflow "split" have others do parts of its work.
@@ -215,7 +216,7 @@ func TestParts_WhoCannotSplit(t *testing.T) {
 	}{
 		"another workflow": {store.TaskCreateOptions{}, "", none},
 		"a rule":           {store.TaskCreateOptions{FlowID: "split"}, rules.AloneNothing, none},
-		"a part":           {store.TaskCreateOptions{Kind: store.TaskKindPart, Title: "a"}, "", `A part cannot be split. Ask the lead with a message to "lead".`},
+		"a part":           {store.TaskCreateOptions{Kind: store.TaskKindPart, Title: "a", FlowID: "split"}, "", `A part cannot be split. Ask the lead with a message to "lead".`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -305,8 +306,8 @@ func TestParts_ALeadChangesItsPlan(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, nil, splits(t))
 	lead := b.addSplitTask()
-	works, breaks := says("too late"), reply{Stderr: "broken", Exit: 1}
-	works.Hold = true
+	late := filepath.Join(t.TempDir(), "late")
+	works, breaks := held(reply{Stdout: started, Files: map[string]string{late: "x"}}), reply{Stderr: "broken", Exit: 1}
 	b.follow(among(
 		thePart("works", works), thePart("stands", breaks, says("I see more now")), thePart("queued", says("it is so")),
 		rule{Replies: []reply{
@@ -335,6 +336,9 @@ func TestParts_ALeadChangesItsPlan(t *testing.T) {
 	if exists(filepath.Join(b.cfg.WorktreesDir, worked.ID.String())) {
 		t.Error("the copy of the cancelled part is still there")
 	}
+	if exists(late) {
+		t.Error("the agent of the cancelled part has worked on")
+	}
 	got := b.task(lead)
 	if len(got.Plan) != 2 || got.Plan[1].Why != "One is enough." || !slices.Equal(got.Plan[1].Changed, []string{"stands"}) || !slices.Equal(got.Plan[1].Cancelled, []string{"works"}) || *got.Result != "all there" {
 		t.Errorf("the task has %q and the plan %+v", *got.Result, got.Plan)
@@ -354,6 +358,73 @@ func TestParts_SimpleWorkOnASmallModel(t *testing.T) {
 	b.carry()
 	for name, model := range map[string]string{"readers": "opus", "limits": "sonnet"} {
 		wantIn(t, "how "+name+" was started", b.launchedWith(fmt.Sprintf("Your part is %q", name))[0], "--model "+model)
+	}
+}
+
+// A part that failed and is simple work after all begins again on the small model, also when that
+// is of another program.
+func TestParts_TurnOutToBeSimple(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil, splits(t), withEnv(t, "WALLFACER_MODEL=claude/opus", "WALLFACER_SMALL_MODEL=openai/gpt-5"))
+	lead := b.addSplitTask()
+	breaks := reply{Stdout: started, Stderr: "segfault", Exit: 3}
+	b.follow(among(
+		thePart("a", breaks, codexSays("a.go")), thePart("b", says("nothing")),
+		rule{Replies: []reply{
+			plans("I split it.", `{"parts": [{"name": "a", "do": "find", "reads": true}, {"name": "b", "do": "look", "reads": true}]}`),
+			plans("It is simple.", `{"parts": [{"name": "a", "do": "find it in a.go", "size": "small"}]}`),
+			says("done"),
+		}},
+	))
+	b.run(lead)
+	part := b.part(lead, "a")
+	if err := b.store.UpdateTaskStatus(t.Context(), part.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	b.run(part)
+	if err := b.store.SetTaskFailureCategory(t.Context(), part.ID, store.FailureCategoryAgentError); err != nil { // which no retry helps
+		t.Fatal(err)
+	}
+	b.carry()
+	b.wantParts(lead, "a: done, b: done")
+	if ran := b.ranOn(); !strings.HasPrefix(ran, "claude opus, claude opus, claude opus, ") || strings.Count(ran, "codex gpt-5") != 1 {
+		t.Errorf("the agents ran on %q", ran)
+	}
+}
+
+// The hooks, the evidence and the summary are about the whole task, so they come when no part is
+// open. A part that only reads needs nothing installed and thinks of no other task, and what it has
+// committed is not work.
+func TestParts_TheWholeIsLookedAtInTheEnd(t *testing.T) {
+	t.Parallel()
+	b := serverIn(t, shipsFrom(t, here, runner.NewRepo(t)), nil, splits(t))
+	b.set(func(w *workspace.Workspace) {
+		w.Hooks = hooks.Hooks{hooks.Made: {{Run: "echo made"}}, hooks.Done: {{Run: "echo done"}}}
+	})
+	lead := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "look into the reader", FlowID: "split", Criteria: "- Every reader is named"})
+	look := edits("a.go reads it", "trash.txt", "x")
+	has := filepath.Join(t.TempDir(), "has")
+	look.Git = [][]string{{"add", "-A"}, {"commit", "-q", "-m", "trash"}, {"-c", `alias.has=!ls "$WALLFACER_TASK_DIR" >"$1" #`, "has", has}}
+	first := plans("I split it.", `{"parts": [{"name": "a", "do": "find", "reads": true}, {"name": "b", "do": "find", "reads": true}]}`)
+	first.Files["work.txt"] = "begun"
+	b.follow(among(
+		thePart("a", look), thePart("b", says("nothing")),
+		rule{Replies: []reply{first, shown(says("a.go"))}},
+	))
+	if got := b.run(lead); outcomes(got) != "echo made: passed" || got.Turns != 1 || len(b.launches()) != len(b.taskLaunches()) {
+		t.Errorf("while its parts are open, the task has the runs %q after %d turns, and %d summaries", outcomes(got), got.Turns, len(b.launches())-len(b.taskLaunches()))
+	}
+	b.carry()
+	b.wantParts(lead, "a: done, b: done")
+	if got := b.task(lead); outcomes(got) != "echo made: passed, echo done: passed" || got.Turns != 2 || len(b.launches()) != len(b.taskLaunches())+1 {
+		t.Errorf("in the end the task has the runs %q after %d turns, and %d summaries", outcomes(got), got.Turns, len(b.launches())-len(b.taskLaunches()))
+	}
+	part := b.part(lead, "a")
+	if commits, err := runner.TaskCommits(t.Context(), b.store, part.ID); len(part.Hooks) > 0 || len(commits) > 0 || err != nil {
+		t.Errorf("the part has the runs %q and the commits %v, %v", outcomes(part), commits, err)
+	}
+	if files := readFile(has); !exists(filepath.Join(b.taskDir(lead), "board.json")) || !strings.Contains(files, "inbox") || strings.Contains(files, "board.json") {
+		t.Errorf("the lead has to know the other tasks, and the part not, which has %q", files)
 	}
 }
 
