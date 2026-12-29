@@ -103,8 +103,8 @@ console guesses no new place for them.
 
 ## Narrow window
 
-Below 900 px the list and the page take turns, by what the address names. The
-list stays alive behind the page, with its filter and its place.
+Below 900 px the list and the page take turns, by what the address names. The arrow in the
+bar leads back to the list, which stays alive behind the page, with its filter and its place.
 
 ## Checks
 

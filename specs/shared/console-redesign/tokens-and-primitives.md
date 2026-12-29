@@ -140,7 +140,7 @@ sentence that is typed exactly as it stands.
 | | Values |
 |---|---|
 | Radius | `--r-xs` 4px inside a control and for the marks of a state, `--r-sm` 6px for controls and rows, `--r-lg` 10px for cards and menus, `--r-xl` 12px for dialogs and the page |
-| Height | `--h-control` 28px for buttons, fields, lists to choose from and tabs, `--h-control-sm` 24px for the small ones, both 34px at 720px and below; rows of the rail 28px, and 40px in the drawer |
+| Height | `--h-control` 28px for buttons, fields, lists to choose from and tabs, `--h-control-sm` 24px for the small ones, both 40px at 860px and below; rows of the rail 28px, and 40px in the drawer; `--touch`, the least height of what is pressed, 40px at 860px and below |
 | Shadow | `--sh-pop` for what floats over the page. A card has a hairline and, in light, a shadow that is barely seen (`--sh-card`) |
 
 Everything that can be pressed or typed in has the same radius and the same height,

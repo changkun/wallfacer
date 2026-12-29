@@ -49,8 +49,10 @@ within the backlog, since the place would mean nothing.
 Under Done stands the archive (`ArchivedTasks.vue`), closed at first and loaded
 in pages, so its size never slows the board down.
 
-Below the width of four columns they stand side by side and snap. A phone shows
-one, with a bar that names all four.
+Below the width of four columns they stand side by side and snap. A phone shows one at a time.
+The names of all of them, with their numbers, are above it (`BoardFrame.vue`): a press brings a
+column into view, and the one in view is marked. A column does not repeat its name there, and
+what can be done with all of its cards stands at its end. The bar keeps the filter and **+**.
 
 ## Card
 
@@ -67,6 +69,8 @@ From top to bottom, each line only when there is something to say:
    stands in the place of the cost.
 6. The next step as a button, with the other steps beside it. The rest is in the
    menu at the top right.
+
+On a phone a tag is not pressed: it is too small for a finger, and the card around it opens.
 
 The state is not written on the card, because the column says it. Color is spent
 on notes, and on the short bar before a tag that a person gave, which has the
