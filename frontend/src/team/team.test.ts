@@ -356,6 +356,7 @@ describe('the settings of a workspace', () => {
     return server;
   };
   const team = () => document.querySelector('section[aria-label="Team"]');
+  const board = () => document.querySelector('section[aria-label="Board"]');
 
   it('share its board with the team, after they have said what that stores', async () => {
     const server = await settings({}, null, { 'POST /team': { ...ofAcme, team_board: 'app' } });
@@ -363,7 +364,7 @@ describe('the settings of a workspace', () => {
     expect(wordsOf(dialog())).toContain('are stored on https://team.example.com');
     await press('Share', dialog());
     expect(server.sent('POST /team')).toEqual([{}]);
-    expect(wordsOf(team()!)).toContain('Team board');
+    expect(control('Leave', board()!)).toBeTruthy();
   });
 
   it('say to whom it belongs, and give it to somebody else', async () => {
@@ -372,12 +373,12 @@ describe('the settings of a workspace', () => {
     await press(/^Owner/, team()!);
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme Its rules apply, and its members see comments on specs', 'Chess club Its rules apply, and its members see comments on specs', 'Only you']);
     await pick(/^Chess club/);
-    expect(wordsOf(team()!)).toMatch(/Team board ?Share…/);
+    expect(wordsOf(team()!)).toMatch(/Board ?Share…/);
     await press(/^Owner/, team()!);
     await pick('Only you');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: chess().id }, { organization: '' }]);
     expect(wordsOf(team()!)).toMatch(/Owner ?Only you/);
-    expect(wordsOf(team()!)).not.toContain('Team board');
+    expect(wordsOf(team()!)).not.toContain('Board');
   });
 
   it('keep whose it is while it shows a board of the team', async () => {
@@ -413,11 +414,11 @@ describe('the settings of a workspace', () => {
   it('leave the board, or take down one of the person', async () => {
     const alone = ofAcme;
     const server = await settings({ team_board: 'app' }, aView([], { board: { owner: 'ada' } }), { 'POST /team/leave': alone, 'DELETE /team': alone });
-    await press('Leave…', team()!);
+    await press('Leave…', board()!);
     expect(wordsOf(dialog())).toContain('Your open tasks stay in this workspace');
     await press('Cancel', dialog());
     expect(server.sent('POST /team/leave')).toEqual([]);
-    await press(/^Delete…/, team()!);
+    await press(/^Delete…/, board()!);
     await press('Delete', dialog());
     expect(server.sent('DELETE /team')).toHaveLength(1);
     expect(control('Share…', team()!)).toBeTruthy();
