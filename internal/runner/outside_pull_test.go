@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // host has the pull requests of some folders, which come from bare repositories.
@@ -502,6 +503,123 @@ func TestPull_ThePersonBringsTheTarget(t *testing.T) {
 	wantOnHost(t, task, repo, 1)
 	if got := git(t, h.origins[repo], "show", task.BranchName+":work.txt"); got != "mine" {
 		t.Errorf("work.txt has %q, want what the agent has made of it", got)
+	}
+}
+
+// wanted accepts work for a pull request, and returns the task when that is over.
+func (b *bench) wanted(task *store.Task, repo string) *store.Task {
+	b.t.Helper()
+	if err := b.store.Accept(b.t.Context(), task.ID, store.Acceptance{By: store.TriggerUser, InPull: []string{repo}}); err != nil {
+		b.t.Fatal(err)
+	}
+	b.Land(task.ID)
+	b.settle()
+	return b.task(task)
+}
+
+// TestPull_Wanted has a person want a pull request for work that would land in another way.
+// Everything of it goes there, also what is not committed yet and what the agent changes
+// later, and nothing lands before it is merged.
+func TestPull_Wanted(t *testing.T) {
+	t.Parallel()
+	for _, way := range []shipchoice.Land{shipchoice.LandHere, shipchoice.LandPush} {
+		t.Run(string(way), func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			turn := says("changed")
+			turn.Files = map[string]string{"new.txt": "new"}
+			messages := rule{Match: commitPrompt, Replies: []reply{says("draft it"), says("answer the reviewer"), says("finish it")}}
+			b, h := onHost(t, shipchoice.Shipping{Land: way}, append([]rule{messages}, taskRules(turn)...), repo)
+			before := git(t, h.origins[repo], "rev-parse", "main")
+			task := b.addWork("work.txt", "work")
+			writeFile(t, filepath.Join(task.WorktreePaths[repo], "draft.txt"), "draft")
+			wantFiles := func(want string) {
+				t.Helper()
+				if files := strings.Join(strings.Fields(git(t, h.origins[repo], "ls-tree", "--name-only", task.BranchName)), " "); files != want {
+					t.Errorf("the pull request has %s, want %s", files, want)
+				}
+			}
+
+			got := b.wanted(task, repo)
+			wantOnHost(t, got, repo, 1)
+			wantFiles("README.md draft.txt work.txt")
+			got = b.tell(got, "a reviewer wants more")
+			wantOnHost(t, got, repo, 1)
+			wantFiles("README.md draft.txt new.txt work.txt")
+			if err := b.store.UpdateTaskStatus(t.Context(), got.ID, store.TaskStatusInProgress); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(task.WorktreePaths[repo], "last.txt"), "last")
+			if err := b.store.UpdateTaskStatus(t.Context(), got.ID, store.TaskStatusWaiting); err != nil {
+				t.Fatal(err)
+			}
+			wantOnHost(t, b.land(got), repo, 1)
+			wantFiles("README.md draft.txt last.txt new.txt work.txt")
+			if len(h.proposed()) != 1 || git(t, h.origins[repo], "rev-parse", "main") != before || exists(filepath.Join(repo, "work.txt")) {
+				t.Errorf("%d pull requests were opened, or the work has landed without its own", len(h.proposed()))
+			}
+
+			merged := h.merge(1, "squash")
+			got = b.decided(got)
+			wantDone(t, got)
+			if got.CommitHashes[repo] != merged || !exists(filepath.Join(repo, "last.txt")) {
+				t.Errorf("the work is %s, want %s and in the folder", got.CommitHashes[repo], merged)
+			}
+		})
+	}
+}
+
+// TestPull_WantedOutlivesAStop has a later change fail its check, and the person write to the
+// agent about it. Nothing is accepted any more then, but the pull request is open, so the work
+// goes there and not past it.
+func TestPull_WantedOutlivesAStop(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, shipchoice.Shipping{Land: shipchoice.LandPush, Check: testrepo.Command(t, repo, "test ! -e broken.txt")},
+		taskRules(says("no idea"), says("no idea"), says("no idea"), says("I see")), repo)
+	before := git(t, h.origins[repo], "rev-parse", "main")
+	task := b.addWork("work.txt", "work")
+	copied := task.WorktreePaths[repo]
+	got := b.wanted(task, repo)
+	wantOnHost(t, got, repo, 1)
+
+	commit(t, copied, "broken.txt", "broken")
+	got = b.land(got)
+	wantStop(t, got, store.ProblemCheck, "3 times")
+	got = b.tell(got, "why does it fail?")
+	if got.Landing != nil {
+		t.Fatalf("the work is still accepted: %+v", got.Landing)
+	}
+	git(t, copied, "rm", "-q", "broken.txt")
+	git(t, copied, "commit", "-q", "-m", "mend it")
+	wantOnHost(t, b.land(got), repo, 1)
+	if git(t, h.origins[repo], "rev-parse", "main") != before {
+		t.Error("the work has landed past its pull request")
+	}
+}
+
+// TestPull_WantedAndClosed gives up the pull request on the host. The work lands as that of
+// the workspace when it is accepted again, unless the person wants another one.
+func TestPull_WantedAndClosed(t *testing.T) {
+	t.Parallel()
+	for name, again := range map[string]bool{"the way of the workspace": false, "another one": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b, h := onHost(t, push, nil, repo)
+			got := b.wanted(b.addWork("work.txt", "work"), repo)
+			h.set(1, github.PullClosed)
+			got = b.decided(got)
+			wantStop(t, got, store.ProblemClosed, "#1")
+			if again {
+				wantOnHost(t, b.wanted(got, repo), repo, 2)
+				return
+			}
+			wantDone(t, b.land(got))
+			if len(h.proposed()) != 1 || git(t, h.origins[repo], "ls-tree", "--name-only", "main", "work.txt") == "" {
+				t.Errorf("%d pull requests were opened, or the work is not on main", len(h.proposed()))
+			}
+		})
 	}
 }
 

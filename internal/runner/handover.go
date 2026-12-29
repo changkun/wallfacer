@@ -185,7 +185,7 @@ func beginWith(ctx context.Context, folder string, work store.Work, theirs teamb
 	}
 	work.Targets[folder] = target
 	if p := theirs.Pull; p != nil {
-		work.Pulls[folder] = store.PullRef{ID: p.ID, Number: p.Number, URL: p.URL, Branch: theirs.Branch, Head: theirs.Commit}
+		work.Pulls[folder] = store.PullRef{ID: p.ID, Number: p.Number, URL: p.URL, Branch: theirs.Branch, Head: theirs.Commit, Wanted: true}
 	}
 	_, err = newCopy(ctx, folder, work.Worktrees[folder], work.Branch, beginning{commit: theirs.Commit})
 	return err

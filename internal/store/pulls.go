@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"slices"
 
 	"github.com/google/uuid"
 )
@@ -27,6 +28,9 @@ type PullRef struct {
 	Merged string `json:"merged,omitempty"`
 	// Closed is set when it was closed without a merge.
 	Closed bool `json:"closed,omitzero"`
+	// Wanted is set when a person has chosen a pull request for this work, whatever the
+	// workspace has chosen. As long as it is open, the work goes there and nowhere else.
+	Wanted bool `json:"wanted,omitzero"`
 	// Asked is the last commit that the host was asked to merge.
 	Asked string `json:"asked,omitempty"`
 }
@@ -34,6 +38,13 @@ type PullRef struct {
 // IsOpen reports whether there is a pull request that has not ended, as far as the
 // host has said.
 func (p PullRef) IsOpen() bool { return p.ID != "" && p.Merged == "" && !p.Closed }
+
+// WantsPull reports whether the work in a folder goes into a pull request because a person has
+// chosen that for the task.
+func (t *Task) WantsPull(folder string) bool {
+	pull := t.Pulls[folder]
+	return pull.IsOpen() && pull.Wanted || t.Landing != nil && slices.Contains(t.Landing.InPull, folder)
+}
 
 // SetPull stores the pull request that the work in a folder is in.
 func (s *Store) SetPull(_ context.Context, id uuid.UUID, folder string, pull PullRef) error {

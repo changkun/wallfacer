@@ -69,10 +69,20 @@ func (r *Runner) tellInstead(t taskRecord, task *store.Task, on harness.Pick) {
 		from.Label, r.rules.From(task.Folders(r.homeOf(task.ID).folders)...).Organization, on.Harness.Provider().Label))
 }
 
-// LandsBy returns how the work of a task in a folder gets to others: as it was chosen, unless
-// a rule of the organization says otherwise. A repository without a remote has nobody to
-// publish to.
+// LandsBy returns how the work of a task in a folder gets to others: as it was chosen for the
+// workspace, unless a rule of the organization says otherwise, and by a pull request when a
+// person wants one for the task.
 func LandsBy(ctx context.Context, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
+	way := workspaceWay(ctx, book, choices, task, folder)
+	if task.WantsPull(folder) && !way.ByPull() {
+		return shipchoice.LandPull // which no rule is against: others see the work first
+	}
+	return way
+}
+
+// workspaceWay is LandsBy without what is wanted for the task. A repository without a remote
+// has nobody to publish to.
+func workspaceWay(ctx context.Context, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
 	chosen := choices.ShippingFor(folder).Land
 	if chosen == shipchoice.LandHere || !gitutil.HasOriginRemote(folder) {
 		return shipchoice.LandHere

@@ -35,6 +35,9 @@ type Landing struct {
 	// LookedAt has the changes that the person has looked at, because the workspace asks
 	// for it.
 	LookedAt []look.File `json:"looked_at,omitempty"`
+	// InPull are the folders whose work the person wants in a pull request, whatever the
+	// workspace has chosen.
+	InPull []string `json:"in_pull,omitempty"`
 	// Returned is how often the agent was told that the work does not land.
 	Returned int `json:"returned,omitzero"`
 	// OnHost is set when the work is in pull requests, and the host has the last
@@ -118,7 +121,7 @@ func (l *Landing) clone() *Landing {
 		return nil
 	}
 	c := *l
-	c.In, c.LookedAt = maps.Clone(l.In), slices.Clone(l.LookedAt)
+	c.In, c.LookedAt, c.InPull = maps.Clone(l.In), slices.Clone(l.LookedAt), slices.Clone(l.InPull)
 	if l.Stop != nil {
 		stop := *l.Stop
 		c.Stop = &stop
@@ -198,6 +201,7 @@ type Acceptance struct {
 	By       Trigger
 	Message  string      // the commit message of a person, or empty
 	LookedAt []look.File // see [Landing.LookedAt]
+	InPull   []string    // see [Landing.InPull]
 }
 
 // Accept puts the work of a task that waits at the end of the line. Work that waits for
@@ -218,9 +222,9 @@ func (s *Store) enterLine(ctx context.Context, id uuid.UUID, from TaskStatus, a 
 		if t.Status != from {
 			return ErrNotWaiting
 		}
-		landing := &Landing{AcceptedAt: time.Now(), ByAutomation: a.By != TriggerUser, Message: a.Message, LookedAt: a.LookedAt}
+		landing := &Landing{AcceptedAt: time.Now(), ByAutomation: a.By != TriggerUser, Message: a.Message, LookedAt: a.LookedAt, InPull: a.InPull}
 		if t.WaitsForHost() {
-			landing.ByAutomation, landing.LookedAt = t.Landing.ByAutomation, t.Landing.LookedAt
+			landing.ByAutomation, landing.LookedAt, landing.InPull = t.Landing.ByAutomation, t.Landing.LookedAt, t.Landing.InPull
 		}
 		t.Landing = landing
 		t.enter(TaskStatusCommitting)
@@ -299,15 +303,15 @@ func (s *Store) Landed(ctx context.Context, id uuid.UUID) error {
 // WaitForHost has a task wait until its pull requests are merged.
 func (s *Store) WaitForHost(ctx context.Context, id uuid.UUID) error {
 	return s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
-		t.Landing = &Landing{AcceptedAt: t.Landing.AcceptedAt, ByAutomation: t.Landing.ByAutomation, LookedAt: t.Landing.LookedAt, OnHost: true}
+		t.Landing = &Landing{AcceptedAt: t.Landing.AcceptedAt, ByAutomation: t.Landing.ByAutomation, LookedAt: t.Landing.LookedAt, InPull: t.Landing.InPull, OnHost: true}
 		t.enter(TaskStatusWaiting)
 		return nil
 	})
 }
 
 // HostHasDecided puts a task back into the line after its pull request was merged
-// or closed. When it was opened by hand, nobody has accepted the work here, but
-// whoever merged it has. The task keeps news, the name of what was decided, with
+// or closed. When somebody has opened it on the host, nobody has accepted the work here,
+// but whoever merged it has. The task keeps news, the name of what was decided, with
 // what was told of it. It returns ErrNotWaiting for a task that is at work.
 func (s *Store) HostHasDecided(ctx context.Context, id uuid.UUID, news string) error {
 	var from TaskStatus

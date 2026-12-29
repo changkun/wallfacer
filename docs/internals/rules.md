@@ -23,7 +23,7 @@ A rule is asked at the place that acts, always anew, and never copied into a tas
 
 | Rule | Asked by |
 |---|---|
-| How work lands | `runner.LandsBy`, for a landing, a push by hand and the Shipping page |
+| How work lands | `runner.LandsBy`, for a landing, a push by hand and the Shipping page. No rule is against a pull request that a person wants for a task |
 | A review by an agent | `Task.LacksReview`, when a person or the automation accepts, and again in the line (`wantReview`) |
 | Another person | `Board.mayMerge` and what the watcher does with a pull request |
 | Files to look at | `Runner.ToLookAt`, see [below](#files-to-look-at) |

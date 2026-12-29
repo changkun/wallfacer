@@ -154,7 +154,7 @@ func (p *part) branchThere() string { return cmp.Or(p.pull.Branch, p.branch) }
 
 // refTo returns what a task stores of a pull request for the same branch.
 func (p *part) refTo(pull github.Pull) store.PullRef {
-	return store.PullRef{ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: p.pull.Branch}
+	return store.PullRef{ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: p.pull.Branch, Wanted: p.wanted}
 }
 
 func (l *landing) keepPull(p *part, ref store.PullRef) error {

@@ -782,6 +782,9 @@ Before you update:
 
 - An agent finds the branches of your repository as they were at the start of its turn.
 
+- **Continue in a task** puts what it adds into the pull request of somebody else also when the
+  workspace uses no pull requests. There the work landed past it.
+
 - API: `GET /api/storage` and `DELETE /api/storage/{id}`. The code `git_tasks_depend` is gone;
   `git_work_lands` says that work lands in the repository now.
 

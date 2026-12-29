@@ -227,6 +227,7 @@ type part struct {
 	changes   *foldercopy.Changes
 
 	pull   store.PullRef // as far as it is known; without an ID there is none
+	wanted bool          // the person has chosen a pull request for the task
 	merged bool          // the pull request was, with all of the work
 
 	published bool
@@ -283,7 +284,7 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 	var parts []*part
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
 		p := &part{
-			folder: folder, worktree: task.WorktreePaths[folder], branch: task.BranchName, pull: task.Pulls[folder],
+			folder: folder, worktree: task.WorktreePaths[folder], branch: task.BranchName, pull: task.Pulls[folder], wanted: task.WantsPull(folder),
 			landed: task.Landing.In[folder].Done, recorded: cmp.Or(task.CommitHashes[folder], task.BaseCommitHashes[folder]),
 		}
 		p.plain = foldercopy.Is(p.worktree) || !gitutil.IsGitRepo(folder) || !gitutil.HasCommits(folder)

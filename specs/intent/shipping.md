@@ -334,6 +334,7 @@ Buildkite, Jenkins and CircleCI do as statuses of a commit.
 |---|---|
 | The choice changes while work is on its way | The next landing follows the new one. A pull request that is open is followed to its end |
 | Work lands by a push while its pull request is open | The task says so, and the person closes the pull request |
+| A person wants a pull request for one task, in a workspace that uses none | It is accepted for one. What changes later goes there too, and the task is done when it is merged. Closed without a merge, the work lands as the workspace has chosen when it is accepted again |
 | A pull request is opened and merged by hand for work that nobody has accepted | What was merged is done. Changes that were not in it, also those in another repository, wait for the person |
 | It is closed, opened again and merged | Done, as with any merge |
 | A person cancels a task with an open pull request | The pull request stays open, and the shipping page shows it until somebody merges or closes it. Closing it is seen by others, so it needs a press on the host |

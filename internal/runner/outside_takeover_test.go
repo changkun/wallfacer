@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -76,6 +77,25 @@ func TestTakeOver(t *testing.T) {
 	wantDone(t, got)
 	if git(t, repo, "rev-parse", "typo") != before || git(t, repo, "branch", "--list", got.BranchName) != "" {
 		t.Errorf("the branches are %q", git(t, repo, "branch"))
+	}
+}
+
+// TestTakeOver_WhereWorkLandsOtherwise goes on with a pull request in a workspace that uses
+// none. What the task adds is in it all the same, because its commits are those of others.
+func TestTakeOver_WhereWorkLandsOtherwise(t *testing.T) {
+	t.Parallel()
+	for _, way := range []shipchoice.Land{shipchoice.LandHere, shipchoice.LandPush} {
+		t.Run(string(way), func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b, h := onHost(t, shipchoice.Shipping{Land: way}, nil, repo)
+			task := b.takeOver(repo, h.byAnother(repo, "typo"))
+			commit(t, task.WorktreePaths[repo], "mine.txt", "mine")
+			wantOnHost(t, b.land(task), repo, 1)
+			if files := git(t, h.origins[repo], "ls-tree", "--name-only", "typo"); files != "README.md\nmine.txt\ntheirs.txt" || exists(filepath.Join(repo, "theirs.txt")) {
+				t.Errorf("the pull request has %q, or its work is here before it was merged", files)
+			}
+		})
 	}
 }
 

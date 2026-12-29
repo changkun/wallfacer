@@ -127,7 +127,7 @@ func TestHandOver_InAPullRequest(t *testing.T) {
 	his := newBench(t, []string{clone(t, h.origins[app])}, nil)
 	there := his.cfg.Workspaces[0]
 	got, _ := his.takesUp(map[string]teamboard.Work{there: handed})
-	want := store.PullRef{ID: ref.ID, Number: ref.Number, URL: ref.URL, Branch: task.BranchName, Head: handed.Commit}
+	want := store.PullRef{ID: ref.ID, Number: ref.Number, URL: ref.URL, Branch: task.BranchName, Head: handed.Commit, Wanted: true}
 	if got.Pulls[there] != want {
 		t.Errorf("the pull request is %+v", got.Pulls[there])
 	}
