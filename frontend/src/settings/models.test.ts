@@ -66,30 +66,30 @@ it('has a row for every account and says what is not installed', async () => {
   expect(state('OpenAI')).toBe('Connected');
 });
 
-it('has a model for each kind of work, which is saved at once', async () => {
-  const { saved } = await open({}, { review_model: 'gpt-5' });
-  expect(control(/^Default model/).title).toContain('First connected account');
-  expect(control(/^Model for reviews/).title).toContain('GPT-5');
+it('has one model for all work, which is saved at once', async () => {
+  const { saved } = await open();
+  const rows = () => [...document.querySelectorAll('section[aria-label="Models"] .row')].map(textsIn);
+  expect(rows()).toEqual(['Default First connected account']);
   await press(/^Default model/);
   await press('Older');
   await press('Opus 4.6');
-  await press(/^Model for reviews/);
-  await press('Default');
-  await press(/^Model for titles/);
+  expect(control(/^Default model/).title).toContain('Opus 4.6');
+  await press(/^Default model/);
   await press('Older');
   await fill(fieldNamed('Search or enter a model'), 'claude/a-model-of-mine');
   await key(fieldNamed('Search or enter a model'), 'Enter');
-  expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { review_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
-  expect(control(/^Default model/).title).toContain('Opus 4.6');
-  expect(control(/^Model for titles/).title).toContain('a-model-of-mine');
+  expect(control(/^Default model/).title).toContain('a-model-of-mine');
+  expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { model: 'claude/a-model-of-mine' }]);
 });
 
-it.each([
-  ['claude/sonnet', 'Default (Sonnet)'],
-  [undefined, 'Default'],
-])('says what does small things when none is chosen: %s', async (small_model, says) => {
-  await open({}, {}, settingsWith({ small_model }));
-  expect(control(/^Model for titles/).textContent).toContain(says);
+it('has another model for reviews and titles only where somebody has chosen one, with the way back', async () => {
+  const { saved } = await open({}, { review_model: 'gpt-5', small_model: 'claude/a-model-of-mine' });
+  const rows = () => [...document.querySelectorAll('section[aria-label="Models"] .row')].map(textsIn);
+  expect(rows()).toEqual(['Default First connected account', 'Reviews GPT-5 Reset', 'Titles a-model-of-mine Reset']);
+  await press('Reset Reviews');
+  await press('Reset Titles');
+  expect(saved()).toEqual([{ review_model: '' }, { small_model: '' }]);
+  expect(rows()).toEqual(['Default First connected account']);
 });
 
 it('sends only what was changed', async () => {

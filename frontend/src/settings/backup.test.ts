@@ -70,7 +70,7 @@ it('makes a backup and shows it when it is there', async () => {
   await later();
   expect(says()).toMatch(/Latest.*12\.4 MB/);
   expect(says()).not.toContain('wallfacer restore');
-  await press('Restore…');
+  await press('Restore');
   expect(says(), 'the server knows where its things are').toContain(restore);
   expect(isOff('Back up')).toBe(false);
 });

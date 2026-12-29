@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Who writes down what is said, in a recording and in place of typing.
 import type { SpeechSettings } from '../api/types';
-import type { SoundKeep, SpeechBy } from '../api/types.gen';
+import type { SpeechBy } from '../api/types.gen';
 import { SOUND_KEEP, SPEECH_BY } from '../lib/labels';
 import { call, type BodyOf } from '../stores/call';
 import { useConfigStore } from '../stores/config';
@@ -10,6 +10,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import SettingsCard from '../ui/SettingsCard.vue';
+import ChangedSetting from './ChangedSetting.vue';
 import { languages } from './speechLanguages';
 import SpeechProgram from './SpeechProgram.vue';
 import SpeechService from './SpeechService.vue';
@@ -30,7 +31,6 @@ const saving = useAction(save, { failed: 'The change was not saved.' });
 const HINTS: Partial<Record<SpeechBy, string>> = { service: 'Sends each recording with the note title and the names of the participants' };
 const BY = (Object.keys(SPEECH_BY) as SpeechBy[]).map((value) => ({ value, label: SPEECH_BY[value], hint: HINTS[value] }));
 const LANGUAGES = [{ value: '', label: 'Automatic' }, ...languages()];
-const KEEP = (Object.keys(SOUND_KEEP) as SoundKeep[]).map((value) => ({ value, label: SOUND_KEEP[value] }));
 </script>
 
 <template>
@@ -41,14 +41,14 @@ const KEEP = (Object.keys(SOUND_KEEP) as SoundKeep[]).map((value) => ({ value, l
           <span class="row-main"><span class="row-title">Transcription</span></span>
           <AppSelect class="row-end" aria-label="Transcription" :options="BY" :model-value="now.by" :disabled="saving.busy()" @update:model-value="saving.run({ by: $event })" />
         </div>
-        <div class="row">
+        <div v-if="now.by !== 'nobody'" class="row">
           <span class="row-main"><span class="row-title">Language</span></span>
           <AppSelect class="row-end" aria-label="Language" :options="LANGUAGES" :model-value="now.language" :disabled="saving.busy()" @update:model-value="saving.run({ language: $event })" />
         </div>
-        <div class="row">
-          <span class="row-main"><span class="row-title">Keep</span></span>
-          <AppSelect class="row-end" aria-label="Keep recordings" :options="KEEP" :model-value="now.keep" :disabled="saving.busy()" @update:model-value="saving.run({ keep: $event })" />
-        </div>
+        <ChangedSetting
+          v-if="now.by !== 'nobody' && now.keep !== 'not'" label="Keep recordings" :value="SOUND_KEEP[now.keep]" title="By default until transcribed"
+          :reset="() => save({ keep: 'not' })"
+        />
       </SettingsCard>
       <SpeechProgram v-if="now.by === 'program'" :program="now.program" :save="save" />
       <SpeechService v-if="now.by === 'service'" :service="now.service" :changed="changed" />

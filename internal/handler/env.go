@@ -121,9 +121,9 @@ type envConfigResponse struct {
 	CursorAPIKey     string            `json:"cursor_api_key"` // masked
 	Model            string            `json:"model"`          // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
 	ReviewModel      string            `json:"review_model"`   // for reviews; empty: the default model
-	SmallModel       string            `json:"small_model"`    // for titles, summaries and commit messages; empty: see ServerSettings
+	SmallModel       string            `json:"small_model"`    // for titles, summaries and commit messages; empty: [harness.Computer.Small]
 	MaxParallelTasks int               `json:"max_parallel_tasks"`
-	MaxChecks        int               `json:"max_checks"`
+	MaxChecks        int               `json:"max_checks,omitzero"` // of hooks, at the same time; absent while it is the default
 	MaxAgents        int               `json:"max_agents"`
 	AgentNice        int               `json:"agent_nice"`
 	KeepAwake        bool              `json:"keep_awake"`        // whether the computer is kept awake now
@@ -147,8 +147,8 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		maxParallel = constants.DefaultMaxConcurrentTasks
 	}
 	maxChecks := cfg.MaxChecks
-	if maxChecks <= 0 {
-		maxChecks = constants.DefaultMaxChecks
+	if maxChecks == constants.DefaultMaxChecks {
+		maxChecks = 0
 	}
 	// 0 stands for the default of the backend. Less turns throttling off.
 	agentNice := cfg.AgentNice
@@ -247,7 +247,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, n := range []envNumber{
 		{"max_parallel_tasks", req.MaxParallelTasks, 1, noMaximum, &updates.MaxParallel},
-		{"max_checks", req.MaxChecks, 1, noMaximum, &updates.MaxChecks},
+		{"max_checks", req.MaxChecks, 0, noMaximum, &updates.MaxChecks}, // 0 means the default
 		{"max_agents", req.MaxAgents, 0, noMaximum, &updates.MaxAgents}, // 0 means no limit
 		// -1 leaves the priority of agents alone, 0 means the default one.
 		{"agent_nice", req.AgentNice, -1, 19, &updates.AgentNice},

@@ -74,7 +74,7 @@ const change = (to: { view?: string } | { days: string }) => router.replace({ qu
               </RouterLink>
             </div>
           </section>
-          <button type="button" class="btn quiet analytics__more" :aria-expanded="detailed" @click="change({ view: detailed ? undefined : 'details' })">
+          <button type="button" class="btn quiet at-edge analytics__more" :aria-expanded="detailed" @click="change({ view: detailed ? undefined : 'details' })">
             <AppIcon :name="detailed ? 'chevron-down' : 'chevron-right'" :size="14" />Details
           </button>
           <template v-if="detailed">
@@ -124,7 +124,6 @@ const change = (to: { view?: string } | { days: string }) => router.replace({ qu
 }
 .analytics__more {
   align-self: flex-start;
-  margin-left: -4px;
 }
 /* The numbers of the last period stay, fainter, until those of the new one come. */
 .stale,

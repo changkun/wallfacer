@@ -350,8 +350,9 @@ speaks only of exceptions: "`make test` fails", "2 not checked", "Hooks to allow
 **Agents** shows the person's own workflows and agents. *Testing* and *Implementation* are gone from it, and so
 is the group *For every task*. In the editor of a workflow the step is called *Agent of the task*.
 
-**Settings › Models** has *Model*, *Small things*, and *Review* in place of *Test*. *Small things* opens to
-title, summary and commit message, each with a choice of its own.
+**Settings › Models** has the default model. Those for reviews and for small things, which are titles, summaries
+and commit messages, have a row only once somebody has set them, and so has the number of checks at the same time under
+**Execution** ([Settings](console-redesign/settings.md)). Each reviewer has its model in the review itself.
 
 ## What becomes of what is there
 

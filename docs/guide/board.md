@@ -318,7 +318,7 @@ Agents that work at the same time know of each other. Each one can read which ta
 
 Messages stand under **Activity** on both tasks, each with a link to the other one.
 
-So that two agents do not talk without end, a task goes on by itself at most five times in a row. Then its card says "Paused after 5 turns". Write to the agent, and it goes on and reads what has come in. The number is a setting of the [workspace](workspaces.md#changing-one).
+So that two agents do not talk without end, a task goes on by itself at most five times in a row. Then its card says "Paused after 5 turns". Write to the agent, and it goes on and reads what has come in. Another number can be set [for the workspace](workspaces.md#in-the-file).
 
 ### Commits
 
