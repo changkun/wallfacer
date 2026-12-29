@@ -356,6 +356,21 @@ const OUTDATED = {
     { path: 'specs/api/http.md', title: 'The HTTP API', files: ['api/http.go'] }, { path: 'specs/core/entries-file.md', title: 'The file of the entries', files: ['store/file.go', 'store/lock.go'] },
   ],
 };
+const CHANGES = { patch: `diff --git a/api/http.go b/api/http.go
+--- a/api/http.go
++++ b/api/http.go
+@@ -41,7 +41,9 @@ func (s *Server) entries(w http.ResponseWriter, r *http.Request) {
+ 	entries, err := s.store.Between(from, to)
+ 	if err != nil {
+-		http.Error(w, err.Error(), http.StatusInternalServerError)
++		s.log.Error("read the entries", "error", err)
++		http.Error(w, "The entries could not be read.", http.StatusInternalServerError)
+ 		return
+ 	}
++	w.Header().Set("Cache-Control", "no-store")
+ 	json.NewEncoder(w).Encode(entries)
+ }
+` };
 const withSound = (sound) => answers('**/notes/*-plan-the-week', { sound });
 const LONG = { seconds: 2712, since: new Date(Date.now() - 4 * 60_000).toISOString() };
 // The sound of a test goes nowhere, so that the note is the same for the next one.
@@ -439,9 +454,17 @@ const asked = async (page) => {
 };
 
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
+/** One of the files of a change, open. They are closed on a phone. */
+async function fileOfDiff(page, path) {
+  const file = page.locator('.diff-file', { hasText: path });
+  const name = file.locator('button[aria-expanded]').first();
+  await name.waitFor();
+  if (await name.getAttribute('aria-expanded') === 'false') await name.click();
+  return file;
+}
 /** Writes to the agent about a line that it has changed. */
 async function comment(page) {
-  const file = page.locator('.diff-file', { hasText: 'internal/cli/cli.go' });
+  const file = await fileOfDiff(page, 'internal/cli/cli.go');
   await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
   await page.getByRole('textbox', { name: 'Comment on line 28' }).fill('`tally help` has to name this command too.');
 }
@@ -618,7 +641,7 @@ export const SCENES = {
   'file-compare': { at: '/files', open: steps(openFile, showSource, changeBoth, press('Compare')) },
   'new-task': { at: '/board', open: keys('n') },
   'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
-  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Once')) },
+  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Date')) },
   'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
   'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
@@ -685,13 +708,13 @@ export const SCENES = {
   'shipping-several': { at: '/shipping', before: fourRepositories },
   'shipping-without-github': { at: '/shipping', before: withoutGitHub },
   'shipping-releases': { at: '/shipping?tab=releases', before: onItsWay, open: press('v0.4.0') },
-  'shipping-activity': { at: '/shipping?tab=activity', before: withoutGitHub },
+  'shipping-untested': { at: '/shipping', before: withoutGitHub, open: chooseIn('Commits', 'Untested') },
   'shipping-setup': { at: '/shipping?tab=setup', before: steps(withoutGitHub, releasesByTag), open: press(/^Merge/) },
-  'shipping-commit': { at: '/shipping?tab=activity', open: steps((page) => page.locator('.ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
+  'shipping-commit': { at: '/shipping', open: steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead, open: press(/^The choice has no effect/) },
-  'review-comment': { at: REVIEW, before: toReview, open: press('Comment on line 22') },
+  'review-comment': { at: REVIEW, before: toReview, open: async (page) => { await fileOfDiff(page, 'internal/report/page.go'); await press('Comment on line 22')(page); } },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
   'production-older': { at: '/shipping?tab=errors', before: errorsInProduction, open: press('2 older') },
   'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix') },
@@ -707,6 +730,8 @@ export const SCENES = {
   'plan-next': { at: '/plan' },
   'plan-next-narrow': { at: '/plan?view=next', narrow: true },
   'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/outdated specs/) },
+  'plan-changes': { at: '/plan?spec=specs/api/http.md', before: steps(answers('**/specs/stale-candidates*', OUTDATED), answers('**/specs/changes*', CHANGES)), open: press('Code changed') },
+  'plan-facts': { at: '/plan?spec=specs/reports/csv-export.md', open: press('More') },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
   'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed' }, 'plan') },
   'plan-columns': { at: '/plan?view=columns', wide: true },
@@ -772,9 +797,11 @@ export const SCENES = {
   'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
   'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
+  workflow: { at: '/agents/workflow/careful-change' },
+  'workflow-built-in': { at: '/agents/workflow/implement' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
-  'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
-  'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
+  'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Second reader/) },
+  'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/), wide: true },
   'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
   'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Handoffs') },
   'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
@@ -804,6 +831,7 @@ export const SCENES = {
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
   'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), press('Repeat'), press('Daily')) },
   routines: { at: '/schedule?tab=routines' },
+  'routines-none': { at: '/schedule?tab=routines', before: withoutTasks },
   'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },
   'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
@@ -992,6 +1020,7 @@ async function comesUp(page, scene, base, errors) {
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => errors.push(`something is still loading after ${PATIENCE / 1000} seconds`));
   await page.waitForTimeout(400);
   await scene.open?.(page);
+  await page.waitForFunction(() => !document.querySelector('.mermaid-drawing')).catch(() => errors.push(`a diagram is not drawn after ${PATIENCE / 1000} seconds`));
   await page.waitForTimeout(scene.settle ?? 300);
 }
 

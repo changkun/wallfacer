@@ -1,5 +1,6 @@
 // The differences between two texts, line by line, in the form in which the
 // changes of a task are shown.
+import { definitionIn } from '../task/open/definition';
 import type { DiffFile, DiffLine } from '../task/open/diff';
 
 const AROUND = 3;
@@ -52,9 +53,11 @@ export function compare(path: string, before: string, after: string): DiffFile {
   const near = new Uint8Array(lines.length);
   lines.forEach((line, i) => { if (line.kind !== 'ctx') near.fill(1, Math.max(0, i - AROUND), i + AROUND + 1); });
   const shown: DiffLine[] = [];
+  let within = '';
   lines.forEach((line, i) => {
+    if (near[i] && i > 0 && !near[i - 1]) shown.push({ kind: 'cut', text: within, oldLine: null, newLine: null });
     if (near[i]) shown.push(line);
-    else if (near[i - 1] || i === 0) shown.push({ kind: 'note', text: '…', oldLine: null, newLine: null });
+    if (line.kind !== 'del' && /^\S/.test(line.text)) within = definitionIn(line.text, path) || within;
   });
   const changed = lines.filter((l) => l.kind !== 'ctx');
   return {

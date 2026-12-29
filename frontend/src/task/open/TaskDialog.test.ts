@@ -610,6 +610,19 @@ describe('the changes', () => {
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: '', comments: ['c1'] }]);
   });
 
+  it('are cut by a thin line, with the name of the function where there is one', async () => {
+    const diff = [
+      'diff --git a/a.go b/a.go', '--- a/a.go', '+++ b/a.go', '@@ -1 +1 @@', '-a', '+b', '@@ -20 +20 @@ func (s *Server) report(w http.ResponseWriter) {', '-c', '+d',
+      '@@ -40 +40 @@', '-e', '+f', '\\ No newline at end of file', '',
+    ].join('\n');
+    await open({}, { ...changed(), 'GET /tasks/t1/diff': { diff, behind_counts: {} } }, 'changes');
+    const cuts = [...document.querySelectorAll('[role="separator"]')];
+    expect(cuts.map((c) => [c.getAttribute('aria-label'), c.textContent, c.previousElementSibling!.textContent!.trim().at(-1)])).toEqual([['report', 'report', 'b'], [null, '', 'd']]);
+    expect(says()).not.toContain('@@');
+    expect(says()).toContain('No newline at end of file');
+    expect(document.querySelector('.diff-file [role="img"]')!.getAttribute('aria-label')).toBe('3 lines added, 3 removed');
+  });
+
   it('do not make the field larger under the hands of whoever writes a comment', async () => {
     await open({}, changed(), 'changes');
     const list = () => document.querySelector('[aria-label="Attached comments"]');
@@ -801,6 +814,26 @@ describe('on a phone', () => {
     await fill(field('Message to the agent'), 'Nearly.');
     await press('Send');
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Nearly.' }]);
+  });
+
+  it('begins the changes with the files, and a press opens one', async () => {
+    const other = PATCH.replaceAll('greeting.go', 'farewell.go');
+    await open({}, {
+      'GET /tasks/{id}/diff': { diff: PATCH + other, behind_counts: {} },
+      'GET /tasks/{id}/commits': [{ repository: '/w/app', hash: 'abcdef1234', subject: 'Greet', author: 'Claude', authored_at: '2026-12-25T10:00:00Z', patch: '' }],
+      ...commentsOnTask([aThread('c1', 'given', { path: 'farewell.go' }), aThread('c2', 'given', { path: 'gone.go' })]),
+    }, 'changes');
+    const files = () => [...document.querySelectorAll<HTMLElement>('.diff-file')];
+    expect(files().map((f) => [wordsOf(f.querySelector('.path-line')!), f.querySelector('[role="img"]')!.getAttribute('aria-label')])).toEqual([
+      ['greeting.go', '1 line added, 1 removed'], ['farewell.go', '1 line added, 1 removed'],
+    ]);
+    expect(document.querySelectorAll('.diff-line')).toHaveLength(0);
+    const after = (el: Element) => !!(files()[1]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect([after(document.querySelector('.commit')!), after(document.querySelector('.comment')!)]).toEqual([true, true]);
+    await press(/^farewell.go/);
+    expect(files().map((f) => f.querySelectorAll('.diff-line').length)).toEqual([0, 3]);
+    await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
+    expect(fieldAtFoot()).toBe(field('Comment on line 2'));
   });
 
   it('gives the foot to a comment on a line until it is sent or left', async () => {

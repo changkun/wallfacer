@@ -19,7 +19,7 @@ const STATUSES = ['vague', 'drafted', 'validated', 'testing', 'stale', 'complete
 const headFor = (id: string, { label, glyph, share }: Standing): Head => ({ id, name: label, glyph, share });
 const byStatus: Grouping = {
   by: 'status',
-  headOf: (spec) => (spec.spec.doc ? { id: '', name: 'Documents' } : headFor(spec.spec.status, statusOf(spec))),
+  headOf: (spec) => (spec.spec.doc ? { id: '', name: 'Documents' } : headFor(spec.state, statusOf(spec))),
   first: STATUSES.map((status) => headFor(status, SPEC_STATUS[status])),
 };
 
@@ -28,8 +28,8 @@ export function groupingBy(by: Exclude<GroupBy, 'folder'>, projects: ReturnType<
   return by === 'status' ? byStatus : { by, headOf: (s) => projects.headOf(s.project ?? ''), first: projects.open.map((p) => projects.headOf(p.id)) };
 }
 
-/** The specs in a column for each status that a spec can have while it counts, and one for the documents where there are some. */
+/** The specs in a column for each status that one has while it counts, and one for the documents. A search leaves the columns as they are. */
 export function inColumns(specs: Spec[], { order, ...filter }: { text: string; shows: TreeFilter['shows']; order: OrderBy }): Group<Spec>[] {
   const passing = (text: string) => ordered(specs.filter((spec) => lets({ ...filter, status: 'all', text }, spec)), order);
-  return groupsOf({ all: passing(''), shown: passing(filter.text) }, byStatus.headOf, byStatus.first.filter((head) => head.id !== 'archived'));
+  return groupsOf({ all: passing(''), shown: passing(filter.text) }, byStatus.headOf, byStatus.first).filter((column) => column.all.length);
 }

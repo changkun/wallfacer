@@ -48,9 +48,13 @@ const section = (name: string) => document.querySelector(`section[aria-label="${
 /** Back to all of them, and on to one. */
 async function goTo(name: RegExp) {
   await press('Agents');
-  if (section('Agents')) await press(name);
+  if (section('All agents')) await press(name);
 }
 const drawing = () => document.querySelector('[aria-label="Workflow"]')!;
+/** The workflow as the list that it is changed in. */
+const steps = () => document.querySelector('[aria-label="Steps"]')!;
+/** Its places from top to bottom, without what is between them. */
+const places = () => [...steps().children].filter((li) => !li.classList.contains('steps__between')).map(saysOf);
 const menu = () => document.querySelector('[role="menu"]')!;
 const canSave = () => [...document.querySelectorAll('button')].some((b) => wordsOf(b) === 'Save');
 const heading = () => textIn(field('Name'));
@@ -104,7 +108,7 @@ test('each agent of the workflow for new tasks has the task that it works on, an
     at('r4', 'Of another', { status: 'in_progress', flow_id: 'team', steps: [{ agent: 'scout', turn: 1 }] }),
   ]);
   const { router } = await open();
-  expect(relay()).toEqual(['Task', 'Pathfinder', 'Implementation In progress Mend the login', 'Careful critic', 'You Waiting Shorten the logs +1']);
+  expect(relay()).toEqual(['Task', 'Pathfinder', 'Implementation Running Mend the login', 'Careful critic', 'You Waiting Shorten the logs +1']);
   await press(/Mend the login$/, section('Workflows'));
   expect(router.currentRoute.value.query.task).toBe('r1');
 });
@@ -130,26 +134,29 @@ test('agents that get parts of the work from another are together', async () => 
 
 test('every agent that a workflow can have is a row, those that come with Wallfacer too', async () => {
   await open();
-  expect(rowsOf('Agents')).toEqual(['Implementation', 'Pathfinder', 'Careful critic', 'Spare']);
-  expect(saysOf(row('Agents', 'Pathfinder'))).toBe('Pathfinder Finds the places to change');
+  expect(rowsOf('All agents')).toEqual(['Implementation', 'Pathfinder', 'Careful critic', 'Spare']);
+  expect(saysOf(row('All agents', 'Pathfinder'))).toBe('Pathfinder Finds the places to change');
   expect(text()).not.toMatch(/review-twice|\bimpl\b|\bscout\b|opencode|Templates/);
 });
 
-test('a row shows how the last runs ended', async () => {
+test('a row shows how the last run ended, and when', async () => {
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   useTaskStore().replace([
-    aTask({ id: 'r1', status: 'done', flow_id: 'team', steps: [{ agent: 'scout', turn: 1, outcome: 'not_passed' }, { agent: 'scout', turn: 2, outcome: 'done' }] }),
-    aTask({ id: 'r2', status: 'failed', flow_id: 'team', steps: [{ agent: 'impl', turn: 1, outcome: 'failed' }] }),
-    aTask({ id: 'r3', status: 'backlog', flow_id: 'team', steps: [] }),
+    aTask({ id: 'r1', status: 'done', flow_id: 'team', created_at: at(300), updated_at: at(60), steps: [{ agent: 'scout', turn: 1, outcome: 'not_passed', ended: at(280) }, { agent: 'scout', turn: 2, outcome: 'done', ended: at(180) }] }),
+    aTask({ id: 'r2', status: 'failed', flow_id: 'team', created_at: at(200), updated_at: at(120), steps: [{ agent: 'impl', turn: 1, outcome: 'failed', ended: at(120) }] }),
+    aTask({ id: 'r3', status: 'backlog', flow_id: 'team', created_at: at(1), steps: [] }),
+    aTask({ id: 'r4', status: 'in_progress', flow_id: 'implement', created_at: at(20), updated_at: at(20), steps: [{ agent: 'critic', turn: 1, started: at(20) }] }),
   ]);
   await open();
-  const runs = (of: string, name: string) => row(of, name).querySelector('.runs')?.getAttribute('aria-label');
-  expect(runs('Workflows', 'Team')).toBe('The last 2 runs: 1 done, 1 failed');
+  const last = (of: string, name: string) => { const run = row(of, name).querySelector('.last-run'); return run && textsIn(run); };
+  expect(last('Workflows', 'Team')).toBe('Failed 2h ago');
   // The last thing that it did in the task counts.
-  expect(runs('Agents', 'Pathfinder')).toBe('The last 1 run: 1 done');
-  expect(runs('Agents', 'Spare')).toBeUndefined();
+  expect(last('All agents', 'Pathfinder')).toBe('Done 3h ago');
+  expect(last('All agents', 'Careful critic')).toBe('Running now');
+  expect(last('All agents', 'Spare')).toBeNull();
 });
 
-test('the page of an agent has its runs alone and in workflows, as many as the list counts', async () => {
+test('the page of an agent has its runs alone and in workflows', async () => {
   useTaskStore().replace([
     aTask({ id: 'r1', title: 'In a workflow', status: 'done', flow_id: 'review-twice', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }, { agent: 'impl', turn: 2, outcome: 'done' }] }),
     aTask({ id: 'r2', title: 'Alone', status: 'waiting', flow_id: 'agent/scout', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }] }),
@@ -157,7 +164,6 @@ test('the page of an agent has its runs alone and in workflows, as many as the l
   ]);
   const { router } = await open();
   const runs = () => [...section('Runs').querySelectorAll('.runs__name')].map(wordsOf).sort();
-  expect(row('Agents', 'Pathfinder').querySelector('.runs')!.getAttribute('aria-label')).toBe('The last 2 runs: 2 done');
   await router.push('/agents/agent/scout');
   await settle();
   expect(runs()).toEqual(['Alone', 'In a workflow']);
@@ -199,14 +205,14 @@ test('a template, a copy and an empty form are left without a question until som
   expect(canSave()).toBe(true);
   await press('Agents');
   expect(useDialogStore().active).toBeNull();
-  await press(/^Pathfinder/, section('Agents'));
+  await press(/^Pathfinder/, section('All agents'));
   await press('More actions');
   await press('Duplicate', menu());
   expect(canSave()).toBe(true);
   await press('Agents');
   expect(useDialogStore().active).toBeNull();
   await press('New agent');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await press('Agents');
   expect(router.currentRoute.value.path).toBe('/agents');
 
@@ -226,7 +232,7 @@ test('what was written for a new agent is not left without a question', async ()
   expect(await answer(true)).toBe('This new agent will be lost.');
   await press('New agent');
   await fill(field('Purpose'), 'finds missing checks');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await press('Agents');
   await answer(false);
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
@@ -241,7 +247,7 @@ test('on a phone the purpose of a new agent is written at the foot', async () =>
   await press('Generate');
   expect(server.sent('POST /agents/draft')).toEqual([{ purpose: 'finds missing checks' }]);
   expect(atFoot()[0].textContent).toContain('No agent is set up.');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });
 
@@ -296,30 +302,27 @@ test('a row opens its workflow, and the way back leads to all of them', async ()
 });
 
 const bar = () => saysOf(document.querySelector('.topbar')!);
-test('the bar names what is open as it is saved', async () => {
+test('the bar names the page, and only the heading what is open', async () => {
   const { router } = await open('/agents/workflow/review-twice');
-  expect(bar()).toBe('Agents Review twice');
-  await fill(field('Name'), 'Review three times');
-  expect(bar()).toBe('Agents Review twice');
-  await press('Agents');
-  await answer(true);
-  expect(bar()).toBe('Agents');
-  await router.push('/agents/new/workflow');
-  await settle();
-  expect(bar()).toBe('Agents New workflow');
+  for (const at of ['workflow/review-twice', 'agent/scout', 'agent/impl', 'new/agent']) {
+    await router.push(`/agents/${at}`);
+    await settle();
+    expect(document.querySelector('.topbar__name')!.textContent).toBe('Agents');
+    expect(bar()).toMatch(/^Agents( Try)?( Duplicate)?$/);
+  }
 });
 
 test('a phone has the controls of what is open in the bar', async () => {
   windowIs(390);
   const { router } = await open('/agents/agent/scout');
-  expect(bar()).toBe('Agents Pathfinder Try');
+  expect(bar()).toBe('Agents Try');
   await fill(field('Name'), 'Guide');
-  expect(bar()).toBe('Agents Pathfinder Save Try');
+  expect(bar()).toBe('Agents Save Try');
   await press('Save');
   for (const at of ['agent/impl', 'workflow/implement']) {
     await router.push(`/agents/${at}`);
     await settle();
-    expect(bar()).toMatch(/^Agents Implement(ation)? Try$/);
+    expect(bar()).toBe('Agents Try');
     await press('More actions');
     await press('Duplicate', menu());
     expect(heading()).toMatch(/^Implement(ation)? \(copy\)$/);
@@ -333,12 +336,12 @@ test('what is gone is said to be gone', async () => {
 
 test('a workflow with a missing agent is not saved with it, and the reason is there until something changes', async () => {
   const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('lost', '')] }] });
-  expect(control(/^lost/, drawing()).textContent).toContain('Agent not found');
+  expect(places()[2]).toBe('lost Agent not found');
   await fill(field('Name'), 'Better');
   await press('Save');
   expect(alerts()[0]).toBe('The workflow was not saved. The agent “lost” no longer exists. Remove it.');
   expect(server.sent('PUT /api/flows/review-twice')).toHaveLength(0);
-  await press(/^lost/, drawing());
+  await press(/^lost/, steps());
   await press('Remove');
   expect(alerts()).toEqual([]);
   await press('Save');
@@ -360,21 +363,55 @@ test('saving a workflow keeps what each step gets and what runs beside it', asyn
   expect(canSave()).toBe(false);
 });
 
-test('an agent can judge the work and send it back', async () => {
+test('an agent can judge the work and send it back, which the list has as a line', async () => {
   const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('impl', 'Implementation'), step('critic', 'Careful critic')] }] });
-  await press(/^Careful critic/, drawing());
+  expect(places()).toEqual(['Task', 'Pathfinder Finds the places to change', 'Implementation', 'Careful critic', 'You']);
+  await press(/^Careful critic/, steps());
   await press('Send back');
   expect(control('Send back to').textContent).toContain('Implementation');
-  await fill(field('Rounds'), '2');
-  expect(drawing().textContent).toContain('max 2 rounds');
-  expect(control(/^Careful critic/, drawing()).textContent).toContain('Checks the work');
+  await press('Rounds');
+  await press('2', document.querySelector('[role=listbox]')!);
+  await press(/^Careful critic/, steps());
+  expect(places()[3]).toBe('Careful critic Back to Implementation, at most 2 times');
+  expect(drawing().textContent).toContain('at most 2 times');
   await press('Save');
   expect((server.sent('PUT /api/flows/review-twice')[0] as { steps: unknown[] }).steps[2]).toMatchObject({ agent_slug: 'critic', back_to: 'impl', at_most: 2 });
 });
 
+test('the settings of one agent are open at a time, in its row', async () => {
+  await open('/agents/workflow/review-twice');
+  const settings = () => [...steps().querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'));
+  expect(settings()).toEqual([]);
+  await press(/^Pathfinder/, steps());
+  expect(settings()).toEqual(['Pathfinder']);
+  expect(control(/^Pathfinder/, steps()).getAttribute('aria-expanded')).toBe('true');
+  await press(/^Careful critic/, steps());
+  expect(settings()).toEqual(['Careful critic']);
+  await press(/^Careful critic/, steps());
+  expect(settings()).toEqual([]);
+});
+
+test('agents that work at the same time share a place, and each has its own way back', async () => {
+  const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('impl', 'Implementation'), step('critic', 'Careful critic', { back_to: 'impl', at_most: 1 }), step('scout', 'Pathfinder')] }] });
+  await press(/^Pathfinder/, steps());
+  await press(/^Parallel with/);
+  await press(/^Pathfinder/, steps());
+  expect(places()).toEqual(['Task', 'Implementation', 'Careful critic Pathfinder Careful critic · Back to Implementation, at most 1 time', 'You']);
+  await press('Save');
+  expect((server.sent('PUT /api/flows/review-twice')[0] as { steps: unknown[] }).steps[2]).toMatchObject({ agent_slug: 'scout', run_in_parallel_with: ['critic'] });
+});
+
+test('a workflow that comes with Wallfacer is only read, and its agents lead to their pages', async () => {
+  const { router } = await open('/agents/workflow/implement');
+  expect(places()).toEqual(['Task', 'Implementation', 'You']);
+  for (const name of ['Add agent', 'Order', 'Save']) expect(() => control(name)).toThrow();
+  await press('Implementation', steps());
+  expect(router.currentRoute.value.path).toBe('/agents/agent/impl');
+});
+
 test('an agent that judges the work ends the run when it fails', async () => {
   const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('critic', 'Careful critic', { optional: true })] }] });
-  await press(/^Careful critic/, drawing());
+  await press(/^Careful critic/, steps());
   expect(control('Optional').getAttribute('aria-checked')).toBe('true');
   await press('Send back');
   expect(() => control('Optional')).toThrow();
@@ -403,7 +440,7 @@ test('what is written while a workflow is being saved is still to be saved', asy
 test('an agent gets the task with all answers, with one of them, or alone', async () => {
   const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('impl', 'Implementation'), step('critic', 'Careful critic', { task_only: true })] }] });
   const saved = () => (server.sent('PUT /api/flows/review-twice').at(-1) as { steps: unknown[] }).steps[2];
-  await press(/^Careful critic/, drawing());
+  await press(/^Careful critic/, steps());
   expect(control('Input').textContent).toContain('Task');
   await press('Input');
   await press('Pathfinder', document.querySelector('[role=listbox]')!);
@@ -414,42 +451,63 @@ test('an agent gets the task with all answers, with one of them, or alone', asyn
   await press('Save');
   expect(saved()).toMatchObject({ input_from: '', task_only: true });
   // The first one has nothing else to get, and nobody to work beside or to send back to.
-  await press(/^Pathfinder/, drawing());
+  await press(/^Pathfinder/, steps());
   for (const name of ['Input', /^Parallel with/, 'Send back']) expect(() => control(name)).toThrow();
 });
 
 test('a workflow goes back to a fixed order for good', async () => {
   const { server } = await open('/agents/workflow/team');
   await press('Order');
-  await press('Sequence');
+  await press(/^Sequence/);
   await press('Save');
   expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ dynamic: false });
 });
 
-test('a new workflow is put together on the drawing and saved under a short name', async () => {
+test('a new workflow is put together in the list and saved under a short name', async () => {
   const { server, router } = await open();
   await press('New workflow');
   await press('Save');
   expect(alerts()[0]).toBe('The workflow was not saved. Enter a name.');
   await fill(field('Name'), 'Scout first');
-  expect(wordsOf(drawing())).toContain('Add agent');
-  await press('Add agent', drawing());
+  expect(places()).toEqual(['Task', 'You']);
+  await press('Add agent', steps());
   await press(/^Pathfinder/, menu());
-  // Before the first one.
-  await press('Add agent', drawing());
+  // Before it, and between the two.
+  await press('Add agent', steps());
   await press(/^Careful critic/, menu());
+  steps().querySelectorAll<HTMLElement>('[aria-label="Add agent"]')[1].click();
+  await settle();
+  expect([...menu().querySelectorAll('[role="menuitem"]')].map(saysOf)).toEqual(['Implementation', 'Spare']);
+  expect(menu().querySelectorAll('.mark-tile')).toHaveLength(2);
+  await press('Spare', menu());
+  expect(places()).toEqual(['Task', 'Careful critic', 'Spare', 'Pathfinder Finds the places to change', 'You']);
   await press('Save');
   const [body] = server.sent('POST /api/flows');
   expect(body).toMatchObject({ slug: 'scout-first', name: 'Scout first' });
-  expect(names(body)).toEqual(['critic', 'scout']);
+  expect(names(body)).toEqual(['critic', 'spare', 'scout']);
   expect(router.currentRoute.value.path).toBe('/agents/workflow/scout-first');
+});
+
+test('the first agent gives the others their parts, and another one can be the first', async () => {
+  const { server } = await open('/agents/workflow/team', { 'GET /api/flows': [{ ...TEAM, topology: 'orchestrator-worker', steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder'), step('critic', 'Careful critic')] }] });
+  expect(places()).toEqual(['Task', 'Implementation', 'Pathfinder Careful critic', 'You']);
+  await press(/^Careful critic/, steps());
+  for (const name of ['Move earlier', 'Send back']) expect(() => control(name)).toThrow();
+  await press('Make first');
+  await press('Add agent', steps());
+  await press('Spare', menu());
+  await press('Save');
+  expect(names(server.sent('PUT /api/flows/team')[0])).toEqual(['critic', 'impl', 'scout', 'spare']);
 });
 
 test('the order changes with the agent that is chosen', async () => {
   const { server } = await open('/agents/workflow/review-twice');
-  await press(/^Pathfinder/, drawing());
+  await press(/^Pathfinder/, steps());
   expect(control('Move earlier')).toHaveProperty('disabled', true);
   await press('Move later');
+  // It is the last one now, so the way back is at hand.
+  expect(control('Move later')).toHaveProperty('disabled', true);
+  expect(document.activeElement).toBe(control('Move earlier'));
   await press('Save');
   expect(names(server.sent('PUT /api/flows/review-twice')[0])).toEqual(['impl', 'critic', 'scout']);
 });
@@ -518,11 +576,21 @@ test('a run is put on the drawing', async () => {
   await open('/agents/workflow/team', { 'GET /tasks/run-1/turn-usage': [{ turn: 1, timestamp: new Date().toISOString(), cost_usd: 0.25, sub_agent: 'implementation' }] });
   expect(text()).not.toMatch(/Of another|Not begun/);
   await press(/^Done\s*Mend the login/);
-  expect(control(/^Implementation/, drawing()).textContent).toMatch(/Done.*\$0\.25/);
-  expect(control(/^Pathfinder/, drawing()).textContent).toContain('Not passed');
+  expect(saysOf(drawing())).toMatch(/Implementation Done \$0\.25 .*Pathfinder Not passed/);
+  expect(places()[1]).toBe('Implementation');
   await press(/^Done\s*Mend the login/);
   expect(drawing().textContent).not.toContain('Done');
   expect(drawing().querySelectorAll('.mark-tile')).toHaveLength(2);
+});
+
+test('a phone has no drawing: a run opens as the task, and one that was tried is in the list', async () => {
+  windowIs(390);
+  useTaskStore().replace([aTask({ id: 'run-1', title: 'Mend the login', status: 'done', flow_id: 'team', steps: [{ agent: 'impl', turn: 1, outcome: 'done' }, { agent: 'scout', turn: 2, outcome: 'not_passed' }] })]);
+  const { router } = await open('/agents/workflow/team?run=run-1');
+  expect(drawing()).toBeNull();
+  expect(places().slice(1, 3)).toEqual(['Implementation Done', 'Pathfinder Finds the places to change Not passed']);
+  await press(/Mend the login/, section('Runs'));
+  expect(router.currentRoute.value.query.task).toBe('run-1');
 });
 
 test('an agent has a page, and gets another model in the place of the program in its file', async () => {
@@ -589,13 +657,13 @@ test('when no draft came, the reason is said and the words stay', async () => {
   await fill(field('Purpose'), 'finds missing checks');
   await press('Generate');
   expect(alerts()[0]).toBe('The agent was not generated. The model is not connected. Choose another one in Settings › Models.');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });
 
 test('it asks before the page is left with an agent that is not saved', async () => {
   const { router } = await open('/agents/new/agent');
-  await press('Blank agent');
+  await press('Blank', section('Templates'));
   await fill(field('Name'), 'Half an agent');
   const leaving = router.push('/board');
   await settle();

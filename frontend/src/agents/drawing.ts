@@ -5,17 +5,13 @@ import type { Coordination, Step } from './workflow';
 
 export const TASK = ':task';
 export const PERSON = ':person';
-/** The place of the first agent, while there is none. */
-export const FIRST = ':first';
 
 export interface Box { id: string; x: number; y: number; width: number }
 /** "next" comes after, "hands" gets work from, "any" goes both ways. */
 export interface Line { from: string; to: string; kind: 'next' | 'hands' | 'any'; path: string }
 /** The way back of an agent that judges the work, the middle of the words on it, and how wide they can be. */
 export interface Back { from: string; to: string; atMost: number; path: string; x: number; y: number; room: number }
-/** Where an agent can be put in, by its middle: as the stage that is then at this place. */
-export interface Gap { at: number; x: number; y: number }
-export interface Drawing { boxes: Box[]; lines: Line[]; backs: Back[]; gaps: Gap[]; height: number }
+export interface Drawing { boxes: Box[]; lines: Line[]; backs: Back[]; height: number }
 
 export const HEIGHT = 56;
 const WIDEST = 176;
@@ -23,7 +19,6 @@ const NARROWEST = 104;
 /** Where columns stand side by side without an arrow, on a phone. */
 const TIGHT = 96;
 const BESIDE = 12;
-/** Long enough for the button that puts an agent in. */
 const ARROW = 44;
 const SHORT_ARROW = 16;
 /** Between agents that hand work to each other. */
@@ -140,7 +135,7 @@ function inOrder(stages: Step[][], room: number): Drawing {
   const judges = agents.filter((s) => s.backTo && agents.some((other) => other.agent === s.backTo));
   // At the edge that the ways back are at, so that none runs behind another agent.
   const ends = new Set(judges.flatMap((s) => [s.agent, s.backTo]));
-  const all = [[TASK], ...!stages.length ? [[FIRST]] : stages.map((stage) => stage.map((s) => s.agent).sort((a, b) => Number(ends.has(a)) - Number(ends.has(b)))), [PERSON]];
+  const all = [[TASK], ...stages.map((stage) => stage.map((s) => s.agent).sort((a, b) => Number(ends.has(a)) - Number(ends.has(b)))), [PERSON]];
   const flat = acrossWidth(all.length - 2, room) >= NARROWEST;
   // The ways back at the side leave less width to the rest.
   const left = flat ? room : room - judges.length * SIDE_LANE;
@@ -149,12 +144,8 @@ function inOrder(stages: Step[][], room: number): Drawing {
   const lines = all.slice(1).flatMap((stage, i) => all[i].flatMap((from) => stage.map((to): Line => ({
     from, to, kind: 'next', path: (flat ? sideways : pathOf)(at.get(from)!, at.get(to)!),
   }))));
-  const gaps = !stages.length ? [] : all.slice(1).map((stage, i): Gap => {
-    const [before, after] = [all[i].map((id) => at.get(id)!), at.get(stage[0])!];
-    return flat ? { at: i, x: after.x - ARROW / 2, y: heightOf(boxes) / 2 } : { at: i, x: left / 2, y: (heightOf(before) + after.y) / 2 };
-  });
   const height = heightOf(boxes) + (flat ? judges.length * LANE : 0);
-  return { boxes, lines, gaps, backs: flat ? backsBelow(judges, boxes) : backsBeside(judges, boxes, left), height };
+  return { boxes, lines, backs: flat ? backsBelow(judges, boxes) : backsBeside(judges, boxes, left), height };
 }
 
 function byAgents(agents: string[], how: Coordination, room: number): Drawing {
@@ -164,8 +155,7 @@ function byAgents(agents: string[], how: Coordination, room: number): Drawing {
   const line = (from: string, to: string, kind: Line['kind']): Line => ({ from, to, kind, path: pathOf(at.get(from)!, at.get(to)!) });
   const lines = [line(TASK, first, 'next'), line(first, PERSON, 'next'), ...others.map((to) => line(first, to, 'hands'))];
   if (how === 'mesh') lines.push(...others.slice(1).map((to, i) => line(others[i], to, 'any')));
-  const bottom = heightOf(boxes);
-  return { boxes, lines, backs: [], gaps: [{ at: agents.length, x: room / 2, y: bottom + ARROW / 2 }], height: bottom + ARROW };
+  return { boxes, lines, backs: [], height: heightOf(boxes) };
 }
 
 export function draw(stages: Step[][], how: Coordination, room: number): Drawing {

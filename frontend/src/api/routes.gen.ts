@@ -138,6 +138,7 @@ import type {
   SlackConnection,
   SoundKeep,
   SpanStatsResponse,
+  SpecChanges,
   SpecDispatchResult,
   SpecStaleCandidates,
   SpecStaleDismissed,
@@ -602,6 +603,10 @@ export interface Routes {
   /** Advisory scan: complete specs whose affects files changed since the spec's updated date. No mutation; returns {candidates:[{path,files,reason}]}. */
   'GET /specs/stale-candidates': {
     answer: SpecStaleCandidates;
+  };
+  /** What has changed in the files that a spec affects since the spec was last updated, as one patch. Query: path, and workspace for the folder that it is relative to. */
+  'GET /specs/changes': {
+    answer: SpecChanges;
   };
   /** Bulk-dismiss every stale candidate by bumping its updated timestamp (status unchanged), one commit per workspace. Returns {dismissed:N}. */
   'POST /specs/dismiss-stale-candidates': {

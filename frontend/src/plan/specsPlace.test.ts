@@ -108,11 +108,13 @@ describe('the plan', () => {
   it('opens the file of a spec, wherever it is', async () => {
     const server = await open(inApp(1));
     expect(server.calls.find((c) => c.call === 'GET /explorer/file')!.query).toEqual({ workspace: WEB, spec: 'specs/local/a.md' });
+    await press('More');
     expect(page()).toContain('In the app specs/local/a.md');
     expect(file()).toBe('/kept/specs/web-1/specs/local/a.md');
   });
   it('names a spec by its folder in the repository', async () => {
     await open(inFolder(WEB, 'docs/specs'), 'archived');
+    await press('More');
     expect(page()).toContain('docs/specs/.archive/local/a.md');
     expect(page()).not.toContain('In the app');
     expect(file()).toBe(`${WEB}/docs/specs/.archive/local/a.md`);

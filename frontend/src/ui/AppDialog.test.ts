@@ -46,6 +46,17 @@ describe('AppDialog', () => {
     expect(left).toBe(1);
   });
 
+  it('has all buttons of its head in one line with the title', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const lines = (size: 'wide' | 'full') => h(AppDialog, { open: true, title: 'New task', size }, { 'head-actions': () => h('button', 'Clear') });
+    app = createApp({ render: () => [lines('wide'), lines('full')] });
+    app.mount(document.body.appendChild(document.createElement('div')));
+    await settle();
+    const sides = [...document.querySelectorAll('.dialog-head > .dialog-head__side')];
+    expect(sides.map((s) => [...s.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent))).toEqual([['Clear', 'Close'], ['Back'], ['Clear']]);
+    expect(document.querySelectorAll('.dialog-head button')).toHaveLength(4);
+  });
+
   it('takes the place of the dialog that opened it, and gives it back', async () => {
     const second = ref(false);
     app = createApp({ render: () => [

@@ -52,13 +52,10 @@ function byHand() {
           <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
         </MarkdownField>
       </AtFoot>
-      <div class="new-agent__ways">
-        <button v-if="!phone" type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
-          {{ writing.busy() ? 'Generating…' : 'Generate' }}
-        </button>
-        <button type="button" class="btn quiet" :disabled="writing.busy()" aria-label="Blank agent" @click="byHand">Blank</button>
-      </div>
-      <TemplateList class="new-agent__templates" />
+      <button v-if="!phone" type="button" class="btn new-agent__write" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
+        {{ writing.busy() ? 'Generating…' : 'Generate' }}
+      </button>
+      <TemplateList class="new-agent__templates" :disabled="writing.busy()" @blank="byHand" />
     </div>
   </PageFrame>
 </template>
@@ -78,13 +75,10 @@ function byHand() {
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
-.new-agent__templates {
-  margin-top: 36px;
-}
-.new-agent__ways {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.new-agent__write {
   margin-top: 12px;
+}
+.new-agent__write + .new-agent__templates {
+  margin-top: 36px;
 }
 </style>

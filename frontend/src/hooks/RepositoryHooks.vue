@@ -156,7 +156,7 @@ code {
   display: flex;
   flex-wrap: wrap;
   gap: 0 14px;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }

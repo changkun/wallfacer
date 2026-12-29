@@ -4,12 +4,15 @@ import { computed, nextTick, ref, useId } from 'vue';
 import AppIcon from './AppIcon.vue';
 import type { IconName } from './icons';
 import { useLayer } from './layers';
+import MarkTile from './MarkTile.vue';
 import { usePlace } from './place';
 
 export interface MenuItem<Id extends string = string> {
   id: Id;
   label: string;
   icon?: IconName;
+  /** The mark of something that people name, in place of an icon. */
+  mark?: { name: string; icon?: IconName; hue?: string };
   /** A second line: what it does, or why it cannot be used now. */
   hint?: string;
   danger?: boolean;
@@ -107,6 +110,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
             :aria-disabled="item.disabled || undefined" tabindex="-1" @click.stop="choose(item)"
           >
             <AppIcon v-if="item.checked !== undefined" name="check" :size="14" :class="{ 'app-menu__off': !item.checked }" />
+            <MarkTile v-else-if="item.mark" v-bind="item.mark" :size="18" />
             <AppIcon v-else-if="item.icon" :name="item.icon" :size="14" />
             <span class="app-menu__text">
               {{ item.label }}
