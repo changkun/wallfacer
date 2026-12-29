@@ -23,6 +23,8 @@ const item = (name) => (page) => page.getByRole('menuitem', { name }).click();
 const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).first().click();
 const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
+/** How the board is shown, as the person has chosen it in this browser. */
+const shownAs = (view) => (page) => page.addInitScript((v) => localStorage.setItem('wallfacer-display:board', v), JSON.stringify(view));
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
 /** Opens the shapes of a drawing, which a tight bar has in its menu. */
 const shapes = async (page) => {
@@ -433,6 +435,10 @@ const pageOfParts = async (page) => {
 export const SCENES = {
   board: { at: '/board' },
   'board-empty': { at: '/board', before: withoutTasks },
+  'board-list': { at: '/board', before: shownAs({ layout: 'list' }) },
+  'board-display': { at: '/board', open: press('Display') },
+  'board-by-project': { at: '/board', before: steps(inProjects(), shownAs({ group: 'project' })) },
+  'board-rows': { at: '/board', before: steps(inProjects(), shownAs({ rows: 'project' })) },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
   'board-letters': { at: '/board', before: talking, open: hasAsked },
   files: { at: '/files' },
@@ -571,8 +577,9 @@ export const SCENES = {
   'file-page-source': { at: '/files', open: steps(openPage, press('Source')) },
   'file-page-delete': { at: '/files', open: steps(openPage, press(/^More for/), item('Delete page')) },
   'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
-  agents: { at: '/agents/workflow/careful-change', open: press(/^Test/) },
-  'workflow-usual': { at: '/agents' },
+  agents: { at: '/agents' },
+  'agent-template': { at: '/agents/new/agent?template=bugs' },
+  'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-run': { at: '/agents/workflow/careful-change', open: press(/^Show what is running/) },
   'workflow-new': { at: '/agents/new/workflow', open: press('Put an agent in here') },
   'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('How the agents share the work', /^and hand it on/) },
