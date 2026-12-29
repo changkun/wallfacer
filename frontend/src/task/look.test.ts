@@ -114,6 +114,6 @@ test('the card says that there is something to look at, where the workspace asks
   useOpenWorkspaceStore().state!.workspace.look_at = ['db/'];
   await settle();
   const note = (look?: LookFile[]) => notesOf(task, { now: 0, dependencies: [], look }).map((n) => `${n.tone}: ${n.text} (${n.title})`);
-  expect(note(facts.lookOf('a'))).toEqual(['warn: 2 files to look at (A person looks at them before the work lands: db/1.sql, db/2.sql)']);
-  expect(note(facts.lookOf('b'))).toEqual([]);
+  expect(note(facts('a').look)).toEqual(['warn: 2 files to look at (A person looks at them before the work lands: db/1.sql, db/2.sql)']);
+  expect(note(facts('b').look)).toEqual([]);
 });

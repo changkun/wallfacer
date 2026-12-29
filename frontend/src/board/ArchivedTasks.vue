@@ -20,12 +20,18 @@ const PAGE = 25;
 const WAIT_MS = 250;
 const OPEN_KEY = 'wallfacer-show-archived';
 
+const props = defineProps<{
+  row?: boolean;
+  /** The person has asked for it already. */
+  opened?: boolean;
+}>();
+
 const tasks = useTaskStore();
 const board = useBoardStore();
 const workspace = useOpenWorkspaceStore();
 const projects = useProjectsStore();
 
-const open = ref(getStored(OPEN_KEY) === 'true');
+const open = ref(props.opened || getStored(OPEN_KEY) === 'true');
 watch(open, (on) => setStored(OPEN_KEY, String(on)));
 
 const page = shallowRef<TaskPage>();
@@ -79,7 +85,7 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
     </button>
     <template v-if="open">
       <LoadState :of="archive" failed="The archive could not be loaded." :is-empty="(p) => !p.tasks.length">
-        <TaskCard v-for="task in shown" :key="task.id" :task="task" />
+        <TaskCard v-for="task in shown" :key="task.id" :task="task" :row="row" :in-column="!row" />
         <template #empty><p class="archived__say">{{ board.filtered ? 'No archived task matches the filter.' : 'No task is archived.' }}</p></template>
       </LoadState>
       <button v-if="page?.next" type="button" class="btn quiet" :disabled="loading" @click="load(true)">

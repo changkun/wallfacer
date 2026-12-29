@@ -19,7 +19,7 @@ import InBar from '../ui/InBar.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useBoardStore } from './board';
 import BoardActions from './BoardActions.vue';
-import BoardColumns from './BoardColumns.vue';
+import BoardTasks from './BoardTasks.vue';
 import TrashDialog from './TrashDialog.vue';
 import UnreadTasks from './UnreadTasks.vue';
 
@@ -94,7 +94,7 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
       <TeamStanding />
       <UnreadTasks />
       <div v-if="isEmpty && !workspace.state?.workspace.team_board" class="board-host__offer"><TeamOffer /></div>
-      <BoardColumns />
+      <BoardTasks />
     </template>
   </main>
 

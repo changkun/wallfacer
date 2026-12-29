@@ -9,6 +9,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useBoardStore } from './board';
 import TaskCard from './TaskCard.vue';
+import { STANDARD, type Property } from './view';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -16,6 +17,7 @@ beforeEach(() => {
   useConfigStore().server = settingsWith({ model: 'gpt-5' });
 });
 const card = (over: Partial<Task>, props: Record<string, unknown> = {}) => show(TaskCard, { pinia, props: { task: aTask({ title: 'Say hello', ...over }), ...props } });
+const showAlso = (what: Property) => useBoardStore().change({ shown: [...STANDARD.shown, what] });
 const text = (host: ParentNode, selector: string) => [...host.querySelectorAll(selector)].map((el) => el.textContent!.replace(/\s+/g, ' ').trim());
 
 describe('a card', () => {
@@ -24,7 +26,19 @@ describe('a card', () => {
     expect(control('Say hello', host).getAttribute('href')).toBe('/board?task=a1');
   });
 
+  it('has the text of the task only when that is asked for, or when the filter has found something in it', async () => {
+    const { host } = await card({ prompt: 'Greet everyone' });
+    expect(text(host, '.task-card__excerpt')).toEqual([]);
+    useBoardStore().filter = 'hello';
+    await settle();
+    expect(text(host, '.task-card__excerpt')).toEqual([]);
+    useBoardStore().filter = 'everyone';
+    await settle();
+    expect(text(host, '.task-card__excerpt')).toEqual(['Greet everyone']);
+  });
+
   it('shows the start of the prompt under a title, and never the first line twice', async () => {
+    showAlso('text');
     expect(text((await card({ prompt: 'Greet **everyone**' })).host, '.task-card__excerpt')).toEqual(['Greet everyone']);
     const { host } = await card({ title: '', prompt: 'Greet\nand wave' });
     expect(text(host, '.task-card__link')).toEqual(['Greet']);
@@ -50,8 +64,16 @@ describe('a card', () => {
   });
 
   it('shows what the agent answered once it has', async () => {
+    showAlso('text');
     const { host } = await card({ status: 'waiting', prompt: 'Greet', result: '## Done\n\nIt says hello.' });
     expect(text(host, '.task-card__excerpt')).toEqual(['Done It says hello.']);
+  });
+
+  it('says first why it is in its state, then what needs the eye, and marks only that', async () => {
+    const lines = (host: ParentNode) => [...host.querySelectorAll('.task-notes > li')].map((li) => (li.querySelector('svg') ? '*' : '') + li.textContent!.trim());
+    const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
+    expect(lines((await card({ status: 'failed', failure_category: 'agent_error', ...checked })).host)).toEqual(['The agent reported an error', '*Review found 1 problem', 'Test passed']);
+    expect(lines((await card({ status: 'waiting', ...checked })).host)).toEqual(['*Review found 1 problem', 'Test passed']);
   });
 
   it('says how far the base branch has gone on, and catches up with it', async () => {
@@ -95,7 +117,27 @@ describe('a card', () => {
     expect(works.querySelector('.task-notes')).toBeNull();
     const { host: over } = await card({ status: 'done', worked_ms: 31.9 * 60_000, ...budgeted });
     expect(parts(over)).toEqual([]);
-    expect(text(over, '.task-card__foot')[0]).toContain('$5.40');
+    expect(over.textContent).not.toContain('$5.40');
+    showAlso('cost');
+    await settle();
+    expect(over.textContent).toContain('$5.40');
+  });
+
+  it('shows the size of its change, its model and its checks, unless the person has put them out of sight', async () => {
+    const { host } = await card({ status: 'waiting', last_test_result: 'pass', sandbox: undefined }, { size: { added: 84, removed: 2, files: 3 } });
+    const named = () => [...host.querySelectorAll('[role="img"]')].map((el) => el.getAttribute('aria-label'));
+    expect(named()).toEqual(['Waiting', 'GPT-5', '84 lines added, 2 removed in 3 files']);
+    expect(host.textContent).toContain('Test passed');
+    useBoardStore().change({ shown: [] });
+    await settle();
+    expect(named()).toEqual(['Waiting']);
+    expect(host.textContent).not.toContain('Test passed');
+  });
+
+  it('says what its agent does now, and for how long', async () => {
+    const step = (name: string, outcome?: 'done') => ({ name, agent: name, started_at: '', outcome });
+    const { host } = await card({ status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString(), steps: [step('Plan', 'done'), step('Write the code')] as unknown as Task['steps'] });
+    expect(text(host, '.task-card__live')[0]).toMatch(/^Write the code · 2m [56]s$/);
   });
 
   it('filters the board by a tag that is pressed', async () => {
@@ -114,13 +156,22 @@ describe('a card', () => {
 });
 
 describe('the buttons of a card', () => {
-  const buttons = (host: ParentNode) => [...host.querySelectorAll('.task-card__steps button')].map((b) => (b.classList.contains('lead') ? '*' : '') + b.textContent);
+  const menu = () => [...document.querySelectorAll('[role^="menuitem"]')].map((el) => el.textContent!.trim());
 
-  it('are the steps of a task that is under way, the next one filled', async () => {
-    expect(buttons((await card({})).host)).toEqual(['*Start', 'Plan']);
-    expect(buttons((await card({ status: 'waiting', session_id: 's' })).host)).toEqual(['*Done', 'Resume', 'Test']);
-    expect(buttons((await card({ status: 'failed', session_id: 's' })).host)).toEqual(['*Resume', 'Run again']);
-    expect(buttons((await card({ status: 'done' })).host)).toEqual([]);
+  it('are the next step of a task, and a menu with the others', async () => {
+    for (const [task, next, others] of [
+      [{}, 'Start', ['Plan']],
+      [{ status: 'waiting', session_id: 's' }, 'Done', ['Resume', 'Test']],
+      [{ status: 'failed', session_id: 's' }, 'Resume', ['Run again']],
+      [{ status: 'done' }, '', ['Archive', 'Run again', 'Delete']],
+    ] as const) {
+      const { host } = await card(task);
+      expect([...host.querySelectorAll('.task-card__step')].map((b) => b.getAttribute('aria-label'))).toEqual(next ? [next] : []);
+      await press('More for “Say hello”', host);
+      expect(menu()).toEqual(expect.arrayContaining([...others]));
+      expect(menu()).not.toContain(next);
+      await press('More for “Say hello”', host);
+    }
   });
 
   it('do not open the task', async () => {
@@ -130,12 +181,6 @@ describe('the buttons of a card', () => {
     await press('Start');
     expect(router.currentRoute.value.query.task).toBeUndefined();
     expect(useTaskStore().find('t1')?.status).toBe('in_progress');
-  });
-
-  it('are followed by a menu with the rest', async () => {
-    const { host } = await card({ status: 'done' });
-    await press('More for “Say hello”', host);
-    expect([...document.querySelectorAll('[role^="menuitem"]')].map((el) => el.textContent!.trim())).toEqual(['Archive', 'Run again', 'Delete']);
   });
 });
 

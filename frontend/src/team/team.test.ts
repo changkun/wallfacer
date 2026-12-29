@@ -82,7 +82,7 @@ async function drop(title: string, into: string, at = 0) {
   const from = useBoardStore().columns;
   const all = Object.values(from).flatMap((c) => c.shown);
   const element = all.find((c) => (c.task ?? c.team)?.title === title)!;
-  const list = column(into).querySelector('.board__list') as unknown as { __vueParentComponent: { emit: (name: string, value: unknown) => void } };
+  const list = column(into).querySelector('.board-cards') as unknown as { __vueParentComponent: { emit: (name: string, value: unknown) => void } };
   list.__vueParentComponent.emit('change', into === 'Backlog' ? { moved: { element, oldIndex: from.backlog.shown.indexOf(element), newIndex: at } } : { added: { element, newIndex: at } });
   await settle();
 }

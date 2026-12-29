@@ -1,112 +1,96 @@
 <script setup lang="ts">
-// A column of the board: its name, how many tasks stand in it, the controls
-// that concern the whole column, and the cards.
-import type { Column, ColumnId } from './columns';
+// A column of a board: its head and its cards, which are the slot. One with nothing in it is a
+// narrow strip, which opens with a press and in which a dropped card can land.
+import type { Column, Head } from './columns';
+import GroupHead from './GroupHead.vue';
 
-defineProps<{
-  id: ColumnId;
-  name: string;
-  column: Column<unknown>;
-  filtered: boolean;
-  /** What to say while no task stands in it. */
-  empty: string;
-  /** More about all of them, shown with their number. */
-  about?: string;
-}>();
+defineProps<{ of: Head & Column<unknown>; filtered: boolean; folded: boolean; spent?: string }>();
+const emit = defineEmits<{ open: [] }>();
 </script>
 
 <template>
-  <section class="board-column" data-board-column :aria-label="name">
-    <div class="board-column__tray">
+  <section class="board-column" :class="{ 'board-column--folded': folded }" data-board-column :aria-label="of.name">
+    <template v-if="folded">
+      <button type="button" class="board-column__strip" :title="`Show ${of.name}`" @click="emit('open')"><GroupHead :of="of" :filtered="filtered" /></button>
+      <slot name="strip" />
+    </template>
+    <div v-else class="board-column__tray">
       <header class="board-column__head frost">
-        <span class="board-column__dot" :class="`board-column__dot--${id}`" aria-hidden="true" />
-        <h2 class="board-column__name">{{ name }}</h2>
-        <span class="board-column__count" :title="about">
-          {{ filtered && column.all.length ? `${column.shown.length} of ${column.all.length}` : column.all.length }}
-        </span>
+        <GroupHead :of="of" :filtered="filtered" :spent="spent" />
         <span class="board-column__controls"><slot name="controls" /></span>
       </header>
       <slot name="top" />
       <slot />
-      <p v-if="!column.shown.length" class="board-column__empty">{{ filtered && column.all.length ? 'No task here matches the filter.' : empty }}</p>
       <slot name="bottom" />
     </div>
   </section>
 </template>
 
 <style scoped>
-/* A tray that scrolls beneath its head. Its radius less its padding is about
-   the radius of the cards. */
 .board-column {
+  position: relative;
   display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
 }
 .board-column__tray {
-  --head: 34px;
+  --head: 36px;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
-  padding: 0 6px 6px;
+  padding: 0 4px 8px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scroll-padding-top: var(--head);
-  background: var(--bg-sunk);
 }
-/* One height for all four, whatever controls stand in it. */
+/* One height for all, whatever controls stand in it. */
 .board-column__head {
-  --frost-on: var(--bg-sunk);
+  --frost-on: var(--bg);
   position: sticky;
   top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   flex: none;
   height: var(--head);
-  margin: 0 -6px -4px;
-  padding: 0 8px 0 14px;
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  margin-bottom: -4px;
+  padding: 0 2px 0 13px; /* the mark stands over those of the cards */
   white-space: nowrap;
-}
-.board-column__dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-}
-.board-column__dot--backlog { background: var(--col-backlog); }
-.board-column__dot--progress { background: var(--col-progress); }
-.board-column__dot--waiting { background: var(--col-waiting); }
-.board-column__dot--done { background: var(--col-done); }
-.board-column__name {
-  margin: 0;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-  color: var(--ink);
-}
-.board-column__count {
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
 }
 .board-column__controls {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-width: 0;
   margin-left: auto;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
 }
-.board-column__empty {
-  margin: 0;
-  padding: 8px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
+.board-column--folded {
+  align-items: center;
+  background: var(--bg-sunk);
+}
+.board-column__strip {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 0;
+  border: none;
+  background: none;
+  writing-mode: vertical-rl;
+  cursor: pointer;
+}
+.board-column__strip > :deep(svg) {
+  flex: none;
+}
+.board-column__strip:hover {
+  background: var(--bg-hover);
 }
 </style>

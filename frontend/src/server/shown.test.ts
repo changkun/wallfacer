@@ -31,8 +31,8 @@ const column = (name: string) => document.querySelector(`section[aria-label="${n
 /** The titles in a column, from the top. */
 const titles = (name: string) => [...column(name).querySelectorAll('h3')].map((h) => h.textContent);
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => a.querySelector('h3')!.textContent === title)!;
-/** What a card says below its title. */
-const facts = (title: string) => [...card(title).querySelectorAll('li, .task-card__foot > *')].map(wordsOf);
+/** What a card says beside its title: whose it is, the notes, and what stands at its foot. */
+const facts = (title: string) => [...card(title).querySelectorAll('.task-card__corner, li, .task-card__foot > *')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
 const choice = (name: string) => document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)!;
 async function choose(name: string, option: RegExp) {
   choice(name).click();
@@ -59,9 +59,9 @@ it('shows what everybody works on, whose it is, and what waits for whom', async 
   expect(titles('Done')).toEqual(['Untitled task', 'rounding']);
 
   expect(facts('sign out')).toEqual(['Ada', 'App', '1h ago']);
-  expect(facts('parser')).toEqual(['Landing', 'Bo', 'Bank', '3h ago']);
-  expect(facts('retry')).toEqual(['Failed', 'Needs Bo', 'Bo', 'Bank', '5h ago']);
-  expect(facts('totals')).toEqual(['Needs you', 'Ada', 'App', '2h ago']);
+  expect(facts('parser')).toEqual(['Bo', 'Landing', 'Bank', '3h ago']);
+  expect(facts('retry')).toEqual(['Bo', 'Failed', 'Needs Bo', 'Bank']);
+  expect(facts('totals')).toEqual(['Ada', 'Needs you', 'App', '2h ago']);
   expect(facts('Untitled task')).toContain('Cancelled');
   expect([...card('rounding').querySelectorAll<HTMLAnchorElement>('li a')].map((a) => [a.textContent, a.href])).toEqual([
     ['#12', 'https://github.com/acme/app/pull/12'], ['#7', 'https://github.com/acme/lib/pull/7'],
@@ -115,7 +115,7 @@ it('narrows it to one person and one workspace', async () => {
 
   await choose('Whose tasks', /^Chen Not connected/);
   expect(titles('In progress')).toEqual([]);
-  expect(wordsOf(column('In progress'))).toContain('No task here matches the filter.');
+  expect(wordsOf(column('In progress'))).toContain('0 of 3');
 });
 
 it('is there only as long as somebody shows something', async () => {

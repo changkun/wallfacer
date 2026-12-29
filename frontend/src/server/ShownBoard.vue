@@ -5,11 +5,13 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import BoardColumn from '../board/BoardColumn.vue';
 import BoardFrame from '../board/BoardFrame.vue';
-import { COLUMN_OF, COLUMNS, type Column, type ColumnId } from '../board/columns';
+import { COLUMN_OF, COLUMNS, statusHead, type ColumnId } from '../board/columns';
+import { useFolding } from '../board/folding';
 import { instant } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
 import { barIsTight } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
+import EmptyScene from '../ui/EmptyScene.vue';
 import ShownCard from './ShownCard.vue';
 import type { Team } from './shownBoard';
 import type { ShownTask } from './shownTask';
@@ -48,6 +50,7 @@ const ORDER: Partial<Record<ColumnId, (a: ShownTask, b: ShownTask) => number>> =
   // The backlog of each stays in the order that its owner gave it.
   progress: lastFirst, waiting: (a, b) => lastFirst(b, a), done: lastFirst,
 };
+const { isFolded, open } = useFolding();
 const columns = computed(() => {
   const of: Record<ColumnId, ShownTask[]> = { backlog: [], progress: [], waiting: [], done: [] };
   for (const w of workspaces.value) {
@@ -56,17 +59,14 @@ const columns = computed(() => {
   const passes = (s: ShownTask) => (!person.value || s.person.id === person.value) && (!workspace.value || s.workspace.id === workspace.value);
   return (Object.keys(COLUMNS) as ColumnId[]).map((id) => {
     const all = ORDER[id] ? of[id].sort(ORDER[id]) : of[id];
-    return { id, name: COLUMNS[id], column: { all, shown: all.filter(passes) } satisfies Column<ShownTask> };
+    const column = { ...statusHead(id), all, shown: all.filter(passes) };
+    return { ...column, folded: isFolded(column) };
   });
 });
-const order = computed(() => columns.value.map(({ column }) => column.shown.map((s) => s.task.id).join()).join('|'));
-const EMPTY: Record<ColumnId, string> = {
-  backlog: 'Nothing is planned.', progress: 'No agent is working.', waiting: 'Nothing waits for anybody.', done: 'Nothing has landed in the last seven days.',
-};
-
+const order = computed(() => columns.value.map((c) => c.shown.map((s) => s.task.id).join()).join('|'));
 // The open task is in the address, which can be sent to somebody.
 const openId = computed(() => (typeof route.query.task === 'string' ? route.query.task : ''));
-const openTask = computed(() => columns.value.flatMap(({ column }) => column.all).find((s) => s.task.id === openId.value));
+const openTask = computed(() => columns.value.flatMap((c) => c.all).find((s) => s.task.id === openId.value));
 const close = () => router.replace({ query: { board: SHOWN } });
 
 /** As many names as fit beside the choices. */
@@ -89,9 +89,10 @@ const away = computed(() => {
       </div>
     </InBar>
     <p v-if="away" class="team__away" title="What they work on is not here, because no computer of theirs is connected">Not connected: {{ away }}</p>
-    <BoardFrame class="team__board" :order="order">
-      <BoardColumn v-for="{ id, name, column } in columns" :id="id" :key="id" :name="name" :column="column" :filtered="!!person || !!workspace" :empty="EMPTY[id]">
-        <ShownCard v-for="s in column.shown" :key="s.task.id" :of="s" />
+    <EmptyScene v-if="columns.every((c) => !c.all.length)" class="team__empty" scene="board" line="No tasks yet" />
+    <BoardFrame v-else class="team__board" :columns="columns" :order="order">
+      <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="!!person || !!workspace" :folded="c.folded" @open="open(c.id)">
+        <ShownCard v-for="s in c.shown" :key="s.task.id" :of="s" />
       </BoardColumn>
     </BoardFrame>
   </div>

@@ -1,5 +1,7 @@
 // The four columns of a board, of a person's own and of their team's.
-import type { TaskStatus } from '../api/types';
+import type { BoardPerson, TaskStatus } from '../api/types';
+import { TASK_STATUS, type Glyph } from '../lib/labels';
+import type { LogoName } from '../ui/logos';
 
 export type ColumnId = 'backlog' | 'progress' | 'waiting' | 'done';
 
@@ -17,6 +19,23 @@ export const COLUMN_OF: Record<TaskStatus, ColumnId> = {
 
 /** What has happened at the time that a card shows. */
 export const SINCE: Record<ColumnId, string> = { backlog: 'Created', progress: 'Started', waiting: 'Last changed', done: 'Last changed' };
+
+/** What stands over a column, or over a group of a list. */
+export interface Head {
+  id: string;
+  name: string;
+  /** What stands before the name, one of them. */
+  glyph?: Glyph;
+  tile?: string;
+  person?: BoardPerson;
+  logo?: LogoName;
+}
+
+const GLYPH_OF: Record<ColumnId, Glyph> = { backlog: 'todo', progress: 'run', waiting: 'wait', done: 'done' };
+export const statusHead = (id: ColumnId): Head => ({ id, name: COLUMNS[id], glyph: GLYPH_OF[id] });
+
+/** Whether the column of a task says its state, which a card in it need not repeat. One that has failed waits as well. */
+export const saidByColumn = (status: TaskStatus): boolean => TASK_STATUS[status].glyph === GLYPH_OF[COLUMN_OF[status]];
 
 export interface Column<T> {
   /** Everything in the column, in its order. */

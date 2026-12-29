@@ -181,7 +181,7 @@ describe('the order of the backlog', () => {
   it('is not theirs to change while it is by impact', async () => {
     const server = serve({});
     await board(at('a', 'b'));
-    useBoardStore().setSort('impact');
+    useBoardStore().change({ order: 'impact' });
     await settle();
     await press('More for “Task b”');
     expect(says()).not.toContain('Move to the top');
@@ -189,7 +189,6 @@ describe('the order of the backlog', () => {
     link('b').focus();
     await arrow('ArrowUp');
     expect(server.calls.filter((c) => c.call.endsWith('/move'))).toEqual([]);
-    useBoardStore().setSort('manual');
   });
 });
 
@@ -259,14 +258,22 @@ describe('the dialogs of the board', () => {
 });
 
 describe('a workspace without a task', () => {
-  it('has its columns, and one place for the first task', async () => {
+  it('has one place for the first task, and no empty columns', async () => {
     serve({});
     await board([]);
-    expect([...document.querySelectorAll('section[aria-label]')].map((s) => s.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Backlog', 'In progress', 'Waiting', 'Done']));
-    expect(column('Backlog').textContent).toContain('Nothing is planned.');
-    expect(document.querySelector('.board textarea, .board [contenteditable]')).toBeNull();
+    expect(document.querySelector('section[data-board-column]')).toBeNull();
+    expect(says()).toContain('No tasks yet');
     await press('New task');
     expect(useUiStore().newTask).toBe(true);
+  });
+
+  it('says that nothing is there only when nothing is: finished tasks can be out of sight', async () => {
+    serve({});
+    await board([{ id: 'd', status: 'done' }]);
+    useBoardStore().change({ finished: 'none' });
+    await settle();
+    expect(says()).not.toContain('No tasks yet');
+    expect(column('Backlog')).toBeTruthy();
   });
 });
 

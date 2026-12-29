@@ -25,8 +25,8 @@ async function openBoard<Call extends string>(view: SharedBoardView, answers?: A
 const column = (name: string) => document.querySelector(`section[aria-label="${name}"]`)!;
 const titles = (name: string) => [...column(name).querySelectorAll('[data-card-link]')].map(wordsOf);
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => wordsOf(a.querySelector('[data-card-link]')!) === title)!;
-/** What a card says below its title. */
-const facts = (title: string) => [...card(title).querySelectorAll('li, .task-card__foot > *')].map(wordsOf);
+/** What a card says beside its title: whose it is, the notes, and what stands at its foot. */
+const facts = (title: string) => [...card(title).querySelectorAll('.task-card__corner, li, .task-card__foot > :not(.team-card__steps)')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
 const buttons = (within: ParentNode) => [...within.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
 /** Drags a task of the backlog to another place, as the list says it when the mouse lets go. */
 async function drag(title: string, newIndex: number) {
@@ -61,8 +61,8 @@ describe('the columns', () => {
     expect(facts('first')).toEqual(['Waits for 2 tasks', 'Nobody has it', 'from you', '1h ago']);
     expect(facts('second')).toEqual(['Bo asks you to take it', 'Nobody has it', 'from Bo', '1h ago']);
     expect(facts('parser')).toEqual(['Bo', '2h ago']);
-    expect(facts('totals')).toEqual(['Needs you', 'Pull request #12', 'You', 'from Bo', '1h ago']);
-    expect(facts('rounding')).toEqual(['ui', 'Chen', 'from Bo', '1h ago']);
+    expect(facts('totals')).toEqual(['You', 'Needs you', 'Pull request #12', 'from Bo', '1h ago']);
+    expect(facts('rounding')).toEqual(['Chen', 'ui', 'from Bo', '1h ago']);
   });
 
   it('say the project of a task, when there are several', async () => {

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// The place for the four columns of a board. Where there is no room for four, they
-// stand side by side and snap, and a phone shows one at a time. A card that changes
-// its place or its column glides there; it is known by its attribute data-task.
-import { ref } from 'vue';
+// The place for the columns of a board. Where there is no room for all, they stand side by
+// side and snap, and a phone shows one at a time. A card that changes its place or its column
+// glides there; it is known by its attribute data-task.
+import { computed, ref } from 'vue';
 import { bringIntoView, useGlide, vMarker } from '../ui/motion';
-import { COLUMNS } from './columns';
 
 const props = defineProps<{
+  columns: { id: string; name: string; folded: boolean }[];
   /** Changes with each change of the order of the cards. */
   order: string;
 }>();
@@ -14,11 +14,11 @@ const props = defineProps<{
 const grid = ref<HTMLElement | null>(null);
 defineExpose(useGlide(grid, 'task', () => props.order));
 
+const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(236px, 1fr)')).join(' '));
 const inView = ref(0);
-const names = Object.values(COLUMNS);
 function onScroll() {
   const el = grid.value;
-  if (el) inView.value = Math.min(names.length - 1, Math.round(el.scrollLeft / (el.scrollWidth / names.length)));
+  if (el) inView.value = Math.min(props.columns.length - 1, Math.round(el.scrollLeft / (el.scrollWidth / props.columns.length)));
 }
 function goTo(i: number) {
   bringIntoView(grid.value?.children[i], { block: 'nearest', inline: 'start' });
@@ -27,10 +27,9 @@ function goTo(i: number) {
 
 <template>
   <div class="board">
-    <slot name="above" />
-    <div ref="grid" class="board__columns" @scroll.passive="onScroll"><slot /></div>
+    <div ref="grid" class="board__columns" :style="{ '--columns': widths }" @scroll.passive="onScroll"><slot /></div>
     <nav v-marker class="board__jump seg" aria-label="Columns">
-      <button v-for="(name, i) in names" :key="name" type="button" :aria-current="inView === i ? 'true' : undefined" class="seg-btn" :class="{ on: inView === i }" @click="goTo(i)">{{ name }}</button>
+      <button v-for="(c, i) in columns" :key="c.id" type="button" :aria-current="inView === i ? 'true' : undefined" class="seg-btn" :class="{ on: inView === i }" @click="goTo(i)">{{ c.name }}</button>
     </nav>
   </div>
 </template>
@@ -47,11 +46,11 @@ function goTo(i: number) {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(230px, 1fr));
+  grid-template-columns: var(--columns);
   /* Without a height of their own the columns would grow with their cards. */
   grid-template-rows: minmax(0, 1fr);
-  gap: var(--sp-4);
-  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  gap: 14px;
+  padding: 8px var(--sp-4) var(--sp-4);
   overflow-x: auto;
   overscroll-behavior-y: contain;
 }
@@ -63,9 +62,9 @@ function goTo(i: number) {
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 100%;
-    gap: calc(2 * var(--sp-4));
-    padding: var(--sp-3) var(--sp-4);
-    scroll-padding-inline: var(--sp-4);
+    gap: calc(2 * var(--sp-3));
+    padding: var(--sp-3);
+    scroll-padding-inline: var(--sp-3);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
@@ -76,9 +75,10 @@ function goTo(i: number) {
     display: flex;
     flex: none;
     margin: 0 var(--sp-4) var(--sp-3);
+    overflow-x: auto;
   }
   .board__jump > button {
-    flex: 1;
+    flex: 1 0 auto;
     justify-content: center;
     height: 32px;
   }
