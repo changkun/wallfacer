@@ -3,7 +3,8 @@
 // be stored nowhere. Two names can share one; it helps the eye and tells nothing
 // that the name does not.
 
-const HUES = ['var(--hue-1)', 'var(--hue-2)', 'var(--hue-3)', 'var(--hue-4)', 'var(--hue-5)', 'var(--hue-6)'];
+/** All of them, for what has a fixed one. */
+export const HUES = ['var(--hue-1)', 'var(--hue-2)', 'var(--hue-3)', 'var(--hue-4)', 'var(--hue-5)', 'var(--hue-6)'] as const;
 
 export function hueOf(name: string): string {
   let sum = 2166136261;

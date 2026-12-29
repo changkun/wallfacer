@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// How the last runs of something ended, the oldest first: a bar for each, whose height says
-// as well as its color whether it is done.
+// How the last runs of something ended, the oldest first: the state of each.
 import { computed } from 'vue';
 import { plural } from '../lib/format';
 import { GLYPH, type Glyph } from '../lib/labels';
+import StateGlyph from './StateGlyph.vue';
 
-const props = withDefaults(defineProps<{ runs: Glyph[]; most?: number }>(), { most: 12 });
+const props = withDefaults(defineProps<{ runs: Glyph[]; most?: number }>(), { most: 6 });
 const shown = computed(() => props.runs.slice(-props.most));
 const says = computed(() => {
   const times = new Map<Glyph, number>();
@@ -15,35 +15,13 @@ const says = computed(() => {
 </script>
 
 <template>
-  <span v-if="shown.length" class="runs" role="img" :aria-label="says" :title="says"><span v-for="(run, i) in shown" :key="i" class="runs__one" :class="`runs__one--${run}`" /></span>
+  <span v-if="shown.length" class="runs" role="img" :aria-label="says" :title="says"><StateGlyph v-for="(run, i) in shown" :key="i" :glyph="run" label="" :size="14" /></span>
 </template>
 
 <style scoped>
 .runs {
   display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 14px;
-}
-.runs__one {
-  width: 4px;
-  height: 5px;
-  border-radius: calc(var(--r-xs) / 2);
-  background: var(--ink-4);
-}
-.runs__one--done {
-  height: 14px;
-  background: var(--ok);
-}
-.runs__one--wait {
-  height: 10px;
-  background: var(--warn);
-}
-.runs__one--run {
-  height: 10px;
-  background: var(--run);
-}
-.runs__one--failed {
-  background: var(--err);
+  align-items: center;
+  gap: 3px;
 }
 </style>
