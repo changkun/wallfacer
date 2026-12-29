@@ -1,6 +1,6 @@
 // What has happened to a task, in sentences. The server keeps a list of events;
 // this says what each one means to the person who reads the history.
-import type { AttachedFile, MessageTopic, Sender, Task, TaskEvent } from '../../api/types';
+import type { AttachedFile, MessageTopic, Sender, Task, TaskEvent, TaskRecord } from '../../api/types';
 import type { Asked } from '../../api/types.gen';
 import { NOT_BEGUN, type Now } from '../../steps/events';
 import { instant } from '../../lib/format';
@@ -73,7 +73,11 @@ const ROUTINE: Record<string, string> = {
 
 /** The span of an agent's turn names the turn, and whether it was a test. */
 const isTurn = (e: TaskEvent) => e.event_type === 'span_start' && data(e).phase === 'agent_turn';
-const isTest = (label: unknown) => text(label).startsWith('test_');
+const turnIn = (label: unknown) => Number(/_(\d+)$/.exec(text(label))?.[1]) || 0;
+/** In a workflow only the steps of the task tell that a turn was one of the agent for tests. */
+const isTest = (label: unknown, steps: Steps) => text(label).startsWith('test_') || steps.some((s) => s.agent === TESTER && s.turn === turnIn(label));
+const TESTER = 'test';
+type Steps = NonNullable<TaskRecord['steps']>;
 
 /** Tasks of the versions up to 0.8 have each word of the agents that ran inside the server on record. */
 const fromInside = (e: TaskEvent) => data(e).source === 'agentgraph';
@@ -84,13 +88,13 @@ const startsAside = ({ about, aside }: Data) => about === 'conflict' || about ==
 const isAside = (message: Data) => startsAside(message) || message.about === 'files';
 
 /** The answers in the order they were given. */
-export function answersOf(events: TaskEvent[]): Answer[] {
+export function answersOf(events: TaskEvent[], steps: Steps = []): Answer[] {
   const answers: Answer[] = [];
   let test = false;
   let given: Data[] = [];
   for (const e of events) {
     const d = data(e);
-    if (isTurn(e)) test = isTest(d.label);
+    if (isTurn(e)) test = isTest(d.label, steps);
     if (e.event_type === 'message') given.push(d);
     if (e.event_type === 'state_change' && d.from === 'in_progress') given = [];
     if (e.event_type !== 'output' || fromInside(e) || !text(d.result)) continue;
@@ -100,7 +104,7 @@ export function answersOf(events: TaskEvent[]): Answer[] {
 }
 
 /** What the agent has said last about the work itself. */
-export const resultOf = (events: TaskEvent[]): Answer | undefined => answersOf(events).findLast((a) => !a.test && !a.aside);
+export const resultOf = (events: TaskEvent[], steps?: Steps): Answer | undefined => answersOf(events, steps).findLast((a) => !a.test && !a.aside);
 
 /** What Wallfacer itself has told the agent. */
 const TOLD: Record<MessageTopic, string> = {

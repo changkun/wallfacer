@@ -80,6 +80,13 @@ describe('the answers of a task', () => {
     ]).map((a) => [a.text, a.test, a.cut])).toEqual([['one', false, false], ['tested', true, false], ['two', false, true]]);
   });
 
+  it('are of a test also where an agent of a workflow has tested', () => {
+    const events = [turn('implementation_1'), event('output', { result: 'Built it.' }), turn('implementation_2'), event('output', { result: 'All good.' })];
+    const steps = [{ agent: 'impl', turn: 1 }, { agent: 'test', turn: 2 }];
+    expect(answersOf(events, steps).map((a) => a.test)).toEqual([false, true]);
+    expect(resultOf(events, steps)?.text).toBe('Built it.');
+  });
+
   it('are the result of the work only where they are about it', () => {
     const run = (result: string, ...given: object[]) => [to('waiting', 'in_progress'), ...given.map((m) => event('message', m)), turn('implementation_2'), event('output', { result }), to('in_progress', 'waiting')];
     const wallfacer = { kind: 'wallfacer' };

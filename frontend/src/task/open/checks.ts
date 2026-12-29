@@ -8,11 +8,13 @@ import type { Resource } from '../../ui/resource';
  * How a check stands. `passed` and `failed` are for what Wallfacer has run itself; what an agent
  * shows for its own work is `shown`, because nobody has judged it.
  */
-export type Standing = 'open' | 'running' | 'shown' | 'passed' | 'failed' | 'unclear';
+export type Standing = 'open' | 'running' | 'shown' | 'passed' | 'failed' | 'unclear' | 'dismissed';
 
 export interface Check {
   /** Tells it from the other lines of the list, also after it was loaded again. */
   key: string;
+  /** Where it is, before the name: the line of a file, the folder of a command. */
+  where?: { text: string; title?: string };
   /** What was checked, as plain text: a requirement, a command, "Review". */
   name: string;
   /** The rest of the line, where the state is not enough: a reason, the worst problem. */
