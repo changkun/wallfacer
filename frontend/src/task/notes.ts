@@ -155,7 +155,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
 
 /**
  * The notes as they stand on a card, where the state of the task is said already, by its
- * brick or by its column: first why it is in that state, which needs no mark of its own,
+ * mark or by its column: first why it is in that state, which needs no mark of its own,
  * then what needs the eye, and then the rest.
  */
 export function underState(notes: readonly Note[], status: TaskStatus): Note[] {

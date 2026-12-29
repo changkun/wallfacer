@@ -1,6 +1,5 @@
-/* A card of the board, for a task and for a routine. The card itself is a brick: its place is
-   dashed until somebody works on it, it is lifted while it waits for the person, and lies flat
-   once it is done. In the column of its state it has no other mark for that. */
+/* A card of the board, for a task and for a routine. In the column of its state it has no
+   mark for that. */
 .task-card {
   position: relative;
   display: flex;
@@ -16,13 +15,6 @@
   /* A long column is laid out only where it is seen. */
   content-visibility: auto;
   contain-intrinsic-size: auto 104px;
-}
-.task-card--todo {
-  border-color: var(--rule-2);
-  border-style: dashed;
-}
-.task-card--wait {
-  box-shadow: var(--sh-2);
 }
 .task-card--over {
   background: transparent;

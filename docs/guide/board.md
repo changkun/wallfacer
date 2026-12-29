@@ -6,18 +6,16 @@ The board is where tasks are written, worked on by agents, checked and merged. E
 
 ## The state of a task
 
-A task is a brick of a wall:
-
-| Brick | The task |
+| Mark | The task |
 |---|---|
-| a dashed outline | has not started |
-| filling from the left | is being worked on, or its result is being merged |
-| lifted | waits for you |
-| whole | is done |
-| broken | has failed |
-| an empty one with a line through it | was cancelled |
+| a dotted ring | has not started |
+| a turning blue ring | is being worked on, or its result is being merged |
+| a half-filled amber ring | waits for you |
+| a green tick | is done |
+| a red cross | has failed |
+| a grey line | was cancelled |
 
-The bricks look the same everywhere in Wallfacer. On the board a card has none when its column says the state already, so a brick on a card is something different: a task in **Waiting** with a broken brick has failed.
+The marks are the same everywhere in Wallfacer. On the board a card has none when its column says the state already, so a mark on a card is something different: a task in **Waiting** with a red cross has failed.
 
 ## Columns
 

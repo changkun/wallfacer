@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One note on a task. Only what needs the eye has a brick: something at work, something that
+// One note on a task. Only what needs the eye has a mark: something at work, something that
 // waits, something that went wrong.
 import { computed } from 'vue';
 import type { Glyph, Tone } from '../lib/labels';

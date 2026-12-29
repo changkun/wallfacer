@@ -71,7 +71,6 @@ function onKeydown(e: KeyboardEvent) {
 <style scoped>
 .routine-card__mark {
   flex: none;
-  margin: 0 5px; /* as wide as a brick */
 }
 .routine-card__foot {
   flex-wrap: nowrap;

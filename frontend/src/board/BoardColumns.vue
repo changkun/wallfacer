@@ -69,7 +69,6 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
   z-index: 1;
   pointer-events: auto;
 }
-/* The next brick: its place is there already. */
 .new-task {
   flex: none;
   display: flex;
