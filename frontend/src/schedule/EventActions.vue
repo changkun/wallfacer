@@ -17,10 +17,10 @@ const dialog = useDialogStore();
 const own = computed(() => props.event.calendar === OWN);
 const series = computed(() => !!props.event.occurrence);
 
-const EDIT = [{ id: 'one', label: 'Edit this event' }, { id: 'all', label: 'Edit all events' }] as const;
+const EDIT = [{ id: 'one', label: 'Event' }, { id: 'all', label: 'Series' }] as const;
 const menu = computed(() => (series.value
-  ? [{ id: 'one' as const, label: 'Delete this event', icon: 'trash' as const, danger: true }, { id: 'all' as const, label: 'Delete all events', icon: 'trash' as const, danger: true }]
-  : [{ id: 'all' as const, label: 'Delete event', icon: 'trash' as const, danger: true }]));
+  ? [{ id: 'one' as const, label: 'Delete event', icon: 'trash' as const, danger: true }, { id: 'all' as const, label: 'Delete series', icon: 'trash' as const, danger: true }]
+  : [{ id: 'all' as const, label: 'Delete', icon: 'trash' as const, danger: true }]));
 
 const deleting = useAction(async (reach: Reach) => {
   const loaded = own.value ? undefined : await loadEvent(props.event, reach);
