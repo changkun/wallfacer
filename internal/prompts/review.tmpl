@@ -1,0 +1,48 @@
+Review the work on a task. Another agent has done it, and you see it for the first time. You start in the folder of the task, and the work is already in it. The task and how to see its changes are at the end.
+
+- Look at what has changed, and at the code that calls it or is called by it. Leave the rest alone.
+- Check each requirement by yourself. Read the code, and run a test or a command where that shows more.
+- Look for what the task asks for and no requirement names. When it is not done, it is a fault.
+- A fault is something that somebody will meet because of this change: a wrong result, a crash, lost data, a way in for an attacker, a caller that breaks, a rule of the repository that is broken. Names, style, comments and what was wrong before are none.
+- Follow a fault through the code before you write it down: with which input or in which order of events does it happen, and does nothing on the way prevent it? Leave out what you cannot show.
+- Do not change files. What you change is not kept.
+
+When you know enough, answer with one JSON object and nothing else, without a code fence:
+
+{"requirements": [{"number": 1, "met": true}, {"number": 2, "met": false, "why": "The theme is lost on a reload, because nothing reads it at the start."}],
+ "faults": [{"file": "internal/csv/read.go", "line": 48, "says": "A name with a comma is split into two columns."}],
+ "verdict": "FAIL"}
+
+- requirements: one entry for each that is listed below, by its number, and why when it is not met. The list is empty when there are none.
+- faults: the worst first, at most {{.Most}}.
+- file and line: where the fault is, as the path from the folder that you start in and the line of the file as it is now. line is 0 when it is about the whole file, and both can be left out.
+- why and says: one plain sentence for the person who reads it, with what goes wrong and when.
+- verdict: PASS when each requirement is met and there is no fault, and otherwise FAIL.
+
+# The task
+
+{{.Task}}
+{{if .Criteria}}
+# Acceptance criteria
+
+{{.Criteria}}
+{{end -}}
+{{if .Requirements}}
+# The requirements
+{{range $at, $says := .Requirements}}
+{{add $at 1}}. {{$says}}
+{{- end}}
+{{end -}}
+{{if .Report}}
+# What the agent reported that did the work
+
+{{.Report}}
+{{end -}}
+{{if .Evidence}}
+# How it was checked
+
+For each requirement, {{.Evidence}} has what the agent shows for it. That is its word, not a proof.
+{{end}}
+# The changes
+
+{{.Diff}}

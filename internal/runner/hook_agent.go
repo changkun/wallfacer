@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -61,7 +62,8 @@ func (i *instruction) follow(ctx context.Context, live io.Writer) hookEnd {
 		sentence, printed := failureText(err)
 		said = strings.TrimSpace(sentence + "\n\n" + printed)
 	default:
-		if said = strings.TrimSpace(out.Answer); parseTestVerdict(said, nil, nil) != "pass" {
+		said = strings.TrimSpace(out.Answer)
+		if by, _ := review.Line(said); by != hooks.Passed {
 			how, err = hooks.Failed, errNotPassed
 		}
 	}

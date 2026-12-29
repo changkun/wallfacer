@@ -56,6 +56,7 @@ var embeddedToAPI = map[string]string{
 	"commit.tmpl":               "commit_message",
 	"conflict.tmpl":             "conflict_resolution",
 	"test.tmpl":                 "test_verification",
+	"review.tmpl":               "review",
 	"spec_system_empty.tmpl":    "spec_system_empty",
 	"spec_system_nonempty.tmpl": "spec_system_nonempty",
 	"task_prompt_refine.tmpl":   "task_prompt_refine",
@@ -68,6 +69,7 @@ var apiToEmbedded = map[string]string{
 	"commit_message":       "commit.tmpl",
 	"conflict_resolution":  "conflict.tmpl",
 	"test_verification":    "test.tmpl",
+	"review":               "review.tmpl",
 	"spec_system_empty":    "spec_system_empty.tmpl",
 	"spec_system_nonempty": "spec_system_nonempty.tmpl",
 	"task_prompt_refine":   "task_prompt_refine.tmpl",
@@ -81,6 +83,7 @@ var knownNames = []string{
 	"commit_message",
 	"conflict_resolution",
 	"test_verification",
+	"review",
 	"spec_system_empty",
 	"spec_system_nonempty",
 }
@@ -252,6 +255,8 @@ func mockContextFor(apiName string) (any, bool) {
 		}, true
 	case "test_verification":
 		return TestData{OriginalPrompt: "example prompt"}, true
+	case "review":
+		return ReviewData{Task: "example prompt", Requirements: []string{"example requirement"}}, true
 	case "oversight":
 		return newOversightData("example record"), true
 	case "title":
@@ -429,6 +434,17 @@ type HookData struct {
 	Diff     string // how the agent sees the changes
 }
 
+// ReviewData holds the template variables for an agent that reviews the work on a task.
+type ReviewData struct {
+	Task         string
+	Criteria     string   // optional
+	Requirements []string // each thing that has to be true, optional
+	Report       string   // of the agent that did the work, optional
+	Evidence     string   // the file with what this agent shows, optional
+	Diff         string   // how the reviewer sees the changes
+	Most         int      // faults
+}
+
 // --- Manager methods ---
 
 // TaskPromptRefine renders the task-mode spec-mode agent system prompt.
@@ -472,6 +488,9 @@ func (m *Manager) Evidence(d EvidenceData) string { return m.render("evidence.tm
 
 // Hook renders the prompt that has an agent follow the instruction of a hook.
 func (m *Manager) Hook(d HookData) string { return m.render("hook.tmpl", d) }
+
+// Review renders the prompt of an agent that reviews the work on a task.
+func (m *Manager) Review(d ReviewData) string { return m.render("review.tmpl", d) }
 
 // Agent renders the prompt that has a new agent described.
 func (m *Manager) Agent(d AgentData) string { return m.render("agent.tmpl", d) }

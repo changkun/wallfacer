@@ -10,14 +10,11 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/store"
 )
-
-// verdictLine matches the verdict that the test prompt asks for: a line whose
-// last sentence is the word. "Result: **PASS**" is one; "not PASS", "BYPASS"
-// and the "--- PASS: TestX" of a log are none.
-var verdictLine = regexp.MustCompile(`(?im)(?:^|[.!?:])[^\w\n]*(PASS|PASSED|FAIL|FAILED)[^\w\n]*$`)
 
 // passes reports whether an agent has said that the work holds. An answer without a verdict
 // counts as one against it, so that nothing goes on by mistake. The patterns of the task are
@@ -114,14 +111,13 @@ func parseTestVerdict(answer string, customPass, customFail []string) string {
 	if matches(customPass) {
 		return "pass"
 	}
-	lines := verdictLine.FindAllStringSubmatch(answer, -1)
-	if len(lines) == 0 {
-		return ""
-	}
-	if strings.EqualFold(lines[len(lines)-1][1][:4], "pass") {
+	switch how, _ := review.Line(answer); how {
+	case hooks.Passed:
 		return "pass"
+	case hooks.Failed:
+		return "fail"
 	}
-	return "fail"
+	return ""
 }
 
 // buildTestFailureFeedback wraps the test agent's result text into a
