@@ -62,7 +62,7 @@ An [organization](rules.md) can name such files too. Those of both count. A chan
 
 ### Release
 
-The next version is made when something new has passed its checks: with each merge, or a day or a week after the last release. It has the version that **Release…** offers first, and is made in the [same way](shipping.md#releasing). Nothing is released while the branch fails, and the first release is always yours.
+The next version is made when something new has passed its checks: with each merge, or a day or a week after the last release. It has the version and the notes that **Release…** offers, and is made in the [same way](shipping.md#releasing). Nothing is released while the branch fails, and the first release is always yours.
 
 When a release fails, you are [notified](configuration.md#notifications) and the page [Shipping](shipping.md) has the reason. It is not tried again until the next merge.
 

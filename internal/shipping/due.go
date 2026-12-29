@@ -13,8 +13,9 @@ import (
 )
 
 // DueRelease returns the commit that is to be released now without a person, or "" when none
-// is, with the version and the notes that a person would begin with. The time of the last one is that of the newest tag. So
-// a computer that slept for a week makes one release, and one that a person has made counts.
+// is, with the version and the notes that a person would begin with. The time of the last
+// release is that of the newest tag. So a computer that slept for a week makes one, and one that
+// a person has made counts.
 //
 // How the first version looks is for a person to choose. A branch that fails has nothing for
 // its users, also when an older commit has passed, and neither has one of which the host does

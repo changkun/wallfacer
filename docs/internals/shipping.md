@@ -141,7 +141,14 @@ The page gets one `shipping.Work` for each landing (`workOf`). So the commits of
 
 A kind is what stands before the colon in the subject of a commit: the word in `fix(cli): …`, or the first part of a path. Nothing is assumed about which kinds a repository has. The four most frequent ones have a name (`release.Kinds`) and the rest is one part. If fewer than half of the commits name a kind, all are counted together. The console gives the kinds their colors by that order, see `frontend/src/shipping/kinds.ts`.
 
-`release.Commit.Breaks` tells whether others have to follow a commit: by a `!` before that colon, or by a line `BREAKING CHANGE:`. The console chooses the next version from the kinds of the changes that a release has (`versionOf` in `frontend/src/shipping/release.ts`). The server only lists the three versions that can follow.
+`release.Commit.Breaks` tells whether others have to follow a commit: by a `!` before that colon, or by a line `BREAKING CHANGE:`.
+
+What a release begins with is said in one place, `shipping.Source.Draft`: for a commit, the version that follows from what came with it and before it, and the notes. The dialog gets it from `GET …/shipping/release`, with `commit`, each time another commit is chosen. A [release without a person](automation.md#releases-without-a-person) is made with the same.
+
+- **The version** has the first number raised when others have to follow a change, the middle one for a feature (`feat`, `feature`), and the last one for everything else (`release.Version.After`). Below 1.0.0 the middle one stands for the first as well. It is empty before the first release.
+- **The notes** have a line for each piece of work, the newest first. A task that was merged twice has one line. A commit without a task or a record is left out when its kind changes nothing for the users (`release.IsHousekeeping`), unless there is nothing else.
+- **Only words that are in use everywhere are read as kinds** there, and only they are taken off a title (`release.Sentence`). The other kinds are the parts of a repository, and say nothing about its users.
+- **It is a request of its own**, because the page is asked for every 30 seconds and has up to 500 commits that could be released.
 
 A task whose commits a part would cut is read to its end, so a change never has two rows.
 

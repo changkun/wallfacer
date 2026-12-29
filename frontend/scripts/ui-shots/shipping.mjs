@@ -28,7 +28,10 @@ const change = (task, part, minutes, state, over) => ({
   entries: task ? [entry({ task: task.slice(0, 8), title: TITLE[task] })] : [], ...over,
 });
 /** One that somebody has made by hand, so that nothing is recorded of it. */
-const commit = (part, minutes, title, over) => change(null, part, minutes, 'passed', { title, kind: title.split(/[(:]/)[0], ...over });
+const commit = (part, minutes, subject, over) => {
+  const [, kind, says] = subject.match(/^(\w+)[^:]*: (.+)$/);
+  return change(null, part, minutes, 'passed', { title: says[0].toUpperCase() + says.slice(1), kind, ...over });
+};
 
 const DAY = 1440;
 const KINDS = ['feat', 'fix', 'docs', 'test', ''];
@@ -44,6 +47,8 @@ const waiting = [
   commit('0d9e63b2', 1620, 'fix: an entry that runs past midnight belongs to both days', { checks: 'failed' }), commit('c4417a9e', 1700, 'chore: update the Go toolchain', { author: 'renovate' }),
   commit('19fb5d08', 3010, 'feat: remember the last project'), commit('ab30e7c1', 3090, 'docs: how to go back to an earlier copy', { author: 'Bo Chen' }),
 ];
+/** What a release of the newest commit that has passed begins with. */
+const NOTES = waiting.slice(1).filter((c) => c.task || ['feat', 'fix'].includes(c.kind)).map((c) => `- ${c.title}`).join('\n');
 const commitsOf = (changes) => changes.reduce((n, c) => n + c.commits, 0);
 /** What waits in a repository, with the number of commits that it is. */
 const waits = (changes) => ({ waiting: changes, waiting_next: '', waiting_total: commitsOf(changes) });
@@ -138,6 +143,7 @@ const REST = {
   runs: { runs: [{ name: 'release', state: 'passed', url: `${HOST}/actions/runs/9`, at: ago(14 * DAY) }] },
   hooks: { runs: [aHook('npm publish', 'passed'), aHook('make announce', 'failed')] },
   releases: { releases: EARLIER },
+  release: { version: 'v0.5.0', notes: NOTES },
   proposals: { proposals: [{ folder: '', name: '', shipping: { land: 'pull', release: 'tag', command: '' }, reasons: ['pull_only', 'tags'] }] },
 };
 
