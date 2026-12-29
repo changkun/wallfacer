@@ -175,12 +175,7 @@ func (prog *program) command(ctx context.Context, v *preview, line string) error
 // environment returns the variables for a program. Those of its file go to it alone:
 // what is written into the folder would be there for an agent too.
 func (v *preview) environment(prog *program) ([]string, error) {
-	var env []string
-	for _, variable := range os.Environ() {
-		if !strings.HasPrefix(variable, "WALLFACER_") {
-			env = append(env, variable)
-		}
-	}
+	env := shell.Environment()
 	if prog.variables != "" {
 		raw, err := os.ReadFile(prog.variables)
 		if err != nil {
@@ -191,7 +186,7 @@ func (v *preview) environment(prog *program) ([]string, error) {
 		}
 	}
 	// Where a name comes twice the last one counts.
-	env = append(env, "BROWSER=none", "NO_COLOR=1", "PORT="+strconv.Itoa(prog.port))
+	env = append(env, "BROWSER=none", "PORT="+strconv.Itoa(prog.port))
 	for _, other := range v.programs {
 		if other != prog {
 			env = append(env, fmt.Sprintf("%s_PORT=%d", other.prefix(), other.port),
