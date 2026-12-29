@@ -130,7 +130,7 @@ func TestParts_LookAtTheSameTime(t *testing.T) {
 		t.Errorf("the lead is %s with the plan %+v", got.Status, got.Plan)
 	}
 	b.wantParts(lead, "readers: backlog, limits: backlog, gaps: backlog")
-	if prompt := b.told(0); !strings.Contains(prompt, "parts/plan.json") || !strings.Contains(prompt, "Up to 5 agents") {
+	if prompt := b.told(0); !strings.Contains(prompt, filepath.Join("parts", "plan.json")) || !strings.Contains(prompt, "Up to 5 agents") {
 		t.Errorf("the lead was not told how it splits its work: %s", prompt)
 	}
 
@@ -233,7 +233,7 @@ func TestParts_WhoCannotSplit(t *testing.T) {
 			if *got.Result != "I looked myself" || got.Turns != 2 || len(b.store.PartsOf(context.Background(), task.ID)) > 0 {
 				t.Errorf("the task has %q after %d turns", *got.Result, got.Turns)
 			}
-			if first := b.told(0); strings.Contains(first, "parts/plan.json") {
+			if first := b.told(0); strings.Contains(first, filepath.Join("parts", "plan.json")) {
 				t.Errorf("its agent was told how to split work: %s", first)
 			}
 			wantIn(t, "the second turn", b.told(1), tt.want)
