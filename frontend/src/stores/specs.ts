@@ -109,6 +109,8 @@ export const useSpecStore = defineStore('specs', () => {
     const candidate = stale.value.find((c) => c.path === spec.path);
     return candidate && folders.value.filter((f) => f.nodes.some((n) => n.path === spec.path)).length === 1 ? candidate : undefined;
   }
+  /** Whether the code has changed since: somebody has said so of the spec, or the history of its files does. */
+  const isOutdated = (spec: Spec) => spec.spec.status === 'stale' || !!staleOf(spec);
   async function findStale() {
     const mine = ++askedStale;
     const { candidates } = await call('GET /specs/stale-candidates');
@@ -131,7 +133,7 @@ export const useSpecStore = defineStore('specs', () => {
 
   return {
     folders, tree, none, loaded, loading, error, find, progressOf, applyTree, fetchTree,
-    stale, staleOf, findStale,
+    stale, staleOf, isOutdated, findStale,
     focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusSpec, focusTask,
   };
 });

@@ -16,16 +16,25 @@ export interface Next {
   reason?: string;
 }
 
-/**
- * The task is null when it was deleted, and undefined while that is not known.
- * waitsFor holds the titles of the specs that the server says come first.
- */
-export function nextFor(spec: Spec, task: TaskRecord | null | undefined, waitsFor: string[]): Next | null {
+/** What Reopen does. */
+const REOPEN = 'Make it a draft again, to build it anew';
+
+interface Around {
+  /** Null when it was deleted, and undefined while that is not known. */
+  task: TaskRecord | null | undefined;
+  /** The titles of the specs that the server says come first. */
+  waitsFor: string[];
+  /** The code has changed since it was complete. */
+  outdated: boolean;
+}
+
+export function nextFor(spec: Spec, { task, waitsFor, outdated }: Around): Next | null {
   const { status, doc, dispatched_task_id: linked } = spec.spec;
   if (doc) return { step: 'add-header', hint: 'Needed to validate and dispatch it' };
   switch (status) {
-    case 'archived': case 'complete': return null;
-    case 'stale': return { step: 'reopen', hint: 'The code has changed. Update the spec' };
+    case 'archived': return null;
+    case 'complete': return outdated ? { step: 'reopen', hint: REOPEN } : null;
+    case 'stale': return { step: 'reopen', hint: REOPEN };
     case 'testing': return task ? { step: 'open-task', reason: 'Check the work against the spec.' } : null;
     case 'vague': return { step: null, reason: 'Describe what to build and how to test it.' };
     case 'drafted': return { step: 'validate', hint: 'Mark it as ready to dispatch' };

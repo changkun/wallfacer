@@ -19,7 +19,7 @@ export const SPEC_STATUS: Record<SpecStatus, Standing> = {
   validated: { label: 'Validated', tone: 'run', glyph: 'part', share: 0.5 },
   testing: { label: 'Testing', tone: 'warn', glyph: 'part', share: 0.8 },
   complete: { label: 'Complete', tone: 'ok', glyph: 'done' },
-  stale: { label: 'Stale', tone: 'err', glyph: 'wait' },
+  stale: { label: 'Outdated', tone: 'warn', glyph: 'wait' },
   archived: { label: 'Archived', tone: 'neutral', glyph: 'cancelled' },
 };
 

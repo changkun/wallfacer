@@ -11,11 +11,9 @@ import { keyOfGroup, narrows, rowsInGroups, rowsOf, wayTo, type Grouping, type M
 /** The way of a spec, but what is done comes after what is not. */
 const STATUSES = ['vague', 'drafted', 'validated', 'testing', 'stale', 'complete', 'archived'] as const;
 const headFor = (id: string, { label, glyph, share }: Standing): Head => ({ id, name: label, glyph, share });
-const byStatus: Grouping = {
-  by: 'status',
-  headOf: (spec) => (spec.spec.doc ? { id: '', name: 'Documents' } : headFor(spec.spec.status, statusOf(spec))),
-  first: STATUSES.map((status) => headFor(status, SPEC_STATUS[status])),
-};
+const headOf = (spec: Spec): Head => (spec.spec.doc ? { id: '', name: 'Documents' } : headFor(spec.spec.status, statusOf(spec)));
+const heads = STATUSES.map((status) => headFor(status, SPEC_STATUS[status]));
+const OUTDATED = heads.find((head) => head.id === 'stale')!;
 
 /** The specs of one folder of the workspace, or those of all. */
 export interface Section {
@@ -23,7 +21,7 @@ export interface Section {
   rows: TreeRow[];
 }
 
-/** With outdated, only the finished specs whose code has changed since are shown, whatever was chosen. */
+/** With outdated, only the specs whose code has changed since are shown, whatever was chosen. */
 export function useSpecRows(text: Ref<string>, outdated: Ref<boolean>) {
   const specs = useSpecStore();
   const projects = useProjectsStore();
@@ -35,7 +33,7 @@ export function useSpecRows(text: Ref<string>, outdated: Ref<boolean>) {
 
   const filter = computed<TreeFilter>(() => ({
     text: text.value, shows: projects.shows, status: view.value.status, archived: view.value.archived,
-    ...(outdated.value && { status: 'all', archived: false, only: (spec) => !!specs.staleOf(spec) }),
+    ...(outdated.value && { status: 'all', archived: false, only: specs.isOutdated }),
   }));
   // What is folded while a filter narrows the list is open again with the next one.
   const kept = useTurned('wallfacer-spec-expanded');
@@ -44,7 +42,7 @@ export function useSpecRows(text: Ref<string>, outdated: Ref<boolean>) {
   const folds = computed(() => (narrows(filter.value) ? meanwhile : kept));
 
   const grouping = computed<Grouping | undefined>(() => {
-    if (view.value.group === 'status') return byStatus;
+    if (view.value.group === 'status') return { by: 'status', headOf: (spec) => (specs.isOutdated(spec) ? OUTDATED : headOf(spec)), first: heads };
     if (view.value.group === 'project') return { by: 'project', headOf: (s) => projects.headOf(s.project ?? ''), first: projects.open.map((p) => projects.headOf(p.id)) };
     return undefined;
   });

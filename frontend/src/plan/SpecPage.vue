@@ -46,11 +46,12 @@ const task = computed(() => (linked.value ? tasks.find(linked.value) : null));
 watch(linked, (id) => { if (id && tasks.find(id) === undefined) tasks.load(id).catch(() => { /* It stays unknown. */ }); }, { immediate: true });
 
 const stale = computed(() => (spec.value ? specs.staleOf(spec.value) : undefined));
+const outdated = computed(() => !!spec.value && specs.isOutdated(spec.value));
 const waitsFor = computed(() => (spec.value?.blocked_by ?? []).map((path) => {
   const other = specs.find(path, props.folder);
   return other ? nameOf(other) : path;
 }));
-const next = computed(() => (spec.value ? nextFor(spec.value, task.value, waitsFor.value) : null));
+const next = computed(() => (spec.value ? nextFor(spec.value, { task: task.value, waitsFor: waitsFor.value, outdated: outdated.value }) : null));
 /** Nobody has to describe what an agent is writing now. */
 const reason = computed(() => (next.value && !next.value.step && chats.busy ? undefined : next.value?.reason));
 const more = ref(false);
@@ -75,10 +76,10 @@ useShortcuts({
   <PageFrame :title="title" width="full" class="spec-page">
     <div class="spec-page__top">
       <template v-if="spec">
-        <SpecMenu :spec="spec" :task="task" :outdated="!!stale" :actions="actions" />
+        <SpecMenu :spec="spec" :task="task" :outdated="outdated" :actions="actions" />
         <div class="spec-page__now">
           <span class="spec-page__state">
-            <template v-if="stale"><AppIcon name="warning" class="spec-page__outdated" :size="16" /> Outdated</template>
+            <template v-if="outdated"><AppIcon name="warning" class="spec-page__outdated" :size="16" /> Outdated</template>
             <template v-else><StateGlyph :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" label="" /> {{ statusOf(spec).label }}</template>
           </span>
           <span v-if="reason" class="spec-page__reason" role="status">{{ reason }}</span>

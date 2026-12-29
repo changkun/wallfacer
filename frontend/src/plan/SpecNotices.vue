@@ -18,7 +18,6 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; actions: SpecActions }>();
         Changed since this spec was updated:
         <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><component :is="isFile(file) ? RouterLink : 'span'" :to="isFile(file) ? fileLink(`${spec.workspace}/${file}`) : undefined" :class="{ link: isFile(file) }" :title="file">{{ shortened(file) }}</component></template>.
       </span>
-      <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark stale</button>
       <button type="button" class="btn quiet" title="Mark as up to date" :disabled="actions.busy()" @click="actions.keepAsIs(spec)">Dismiss</button>
     </div>
     <div v-if="spec.spec.testing_pending" class="notice" role="status">

@@ -434,17 +434,25 @@ describe('what comes next', () => {
       'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }, [TRANSITION]: {},
     });
     expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
-    expect(line()).toBe('Outdated More');
+    expect(line()).toBe('Outdated Reopen More');
     await press('More actions');
     expect(wordsOf(document.querySelector('[role="menu"]')!)).toBe('Archive');
-    await press('Mark stale');
-    expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
+    await press('Dismiss');
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'dismiss-stale', workspace: WS, path: 'specs/a.md' }]);
+  });
+
+  it('a spec that somebody has found outdated has the same word, and is a draft with one press', async () => {
+    await open(one({ status: 'stale' }), at, { [TRANSITION]: {} });
+    expect(line()).toBe('Outdated Reopen More');
+    await press('Reopen');
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'unstale', workspace: WS, path: 'specs/a.md' }]);
+    expect(document.body.textContent).not.toMatch(/stale/i);
   });
 
   it('a complete spec can be built again, as the refusal to dispatch it says', async () => {
     await open(one({ status: 'complete' }), at, { [TRANSITION]: {} });
-    await inMenu(/^Mark stale/);
-    expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
+    await inMenu(/^Reopen/);
+    expect(server.sent(TRANSITION)).toEqual(['stale', 'unstale'].map((action) => ({ action, workspace: WS, path: 'specs/a.md' })));
   });
 
   it('everything that was missing is loaded when the server is back', async () => {
@@ -869,6 +877,13 @@ describe('finished specs whose code has changed', () => {
     localStorage.setItem('wallfacer-display:plan', JSON.stringify(view));
     await open(folder, '/plan', { 'GET /specs/stale-candidates': both });
     expect([...row('Spec a').querySelectorAll('.marks [role="img"]')].map((el) => el.getAttribute('aria-label'))).toEqual(['Outdated']);
+  });
+
+  it('are in one group with those that somebody has found outdated, and are counted with them', async () => {
+    localStorage.setItem('wallfacer-display:plan', '{"group":"status"}');
+    await open({ [WS]: [...folder[WS], aSpec('specs/d.md', { title: 'Spec d', status: 'stale' })] }, '/plan', { 'GET /specs/stale-candidates': both });
+    expect(textsIn(document.querySelector('[role="tree"]')!)).toMatch(/^Drafted 1 Spec c Outdated 3 Spec a Spec b Spec d$/);
+    expect(control(/^3 outdated specs/)).toBeTruthy();
   });
 
   it('are kept as they are, all at once, after a question', async () => {

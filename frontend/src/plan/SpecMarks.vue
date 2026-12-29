@@ -20,7 +20,7 @@ const tasks = useTaskStore();
 
 const shows = (what: Property) => props.shown.includes(what);
 /** Its status is no longer true, so this stands in its place, and is not left out. */
-const outdated = computed(() => !!specs.staleOf(props.spec));
+const outdated = computed(() => specs.isOutdated(props.spec));
 const status = computed(() => statusOf(props.spec));
 const progress = computed(() => (props.spec.is_leaf ? undefined : specs.progressOf(props.spec)));
 const task = computed(() => {
@@ -39,7 +39,7 @@ const task = computed(() => {
     <time v-if="shows('changed')">{{ date(dayNamedBy(spec.spec.updated)) }}</time>
     <span v-if="shows('task')" class="marks__one"><span v-if="task" class="marks__task" :class="`marks__task--${task.tone}`" role="img" :aria-label="task.title" :title="task.title"><AppIcon name="board" :size="12" /></span></span>
     <span v-if="outdated || shows('status')" class="marks__one">
-      <AppIcon v-if="outdated" class="marks__outdated" name="warning" :size="14" role="img" aria-hidden="false" aria-label="Outdated" title="Its code has changed since" />
+      <AppIcon v-if="outdated" class="marks__outdated" name="warning" :size="14" role="img" aria-hidden="false" aria-label="Outdated" title="Outdated: its code has changed" />
       <AppIcon v-else-if="isArchived(spec)" name="archive" :size="12" role="img" aria-hidden="false" :aria-label="status.label" />
       <StateGlyph v-else :glyph="status.glyph" :share="status.share" :label="status.label" :size="14" />
     </span>

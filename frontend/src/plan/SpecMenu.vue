@@ -14,7 +14,7 @@ const props = defineProps<{
   spec: Spec;
   /** The one that does its work, if it is known. */
   task: TaskRecord | null | undefined;
-  /** Its code has changed since, which is answered on the page. */
+  /** Its code has changed since, so the page has the step. */
   outdated: boolean;
   actions: SpecActions;
 }>();
@@ -25,7 +25,7 @@ const items = computed(() => {
   return [
     ...(canBreakDown(props.spec) ? [{ id: 'breakDown', label: 'Break down', icon: 'branch' } as const] : []),
     ...(status === 'validated' && props.task ? [{ id: 'undispatch', label: 'Undispatch', icon: 'restore' } as const] : []),
-    ...(status === 'complete' && !props.outdated ? [{ id: 'markStale', label: 'Mark stale', icon: 'refresh', hint: 'Build it again' } as const] : []),
+    ...(status === 'complete' && !props.outdated ? [{ id: 'reopen', label: 'Reopen', icon: 'refresh', hint: 'Build it again' } as const] : []),
     ...(canArchive(props.spec) ? [{ id: 'archive', label: 'Archive', icon: 'archive' } as const] : []),
     ...(status === 'archived' ? [{ id: 'unarchive', label: 'Unarchive', icon: 'restore' } as const] : []),
   ] satisfies MenuItem[];
@@ -33,7 +33,7 @@ const items = computed(() => {
 const does = {
   breakDown: () => props.actions.breakDown(props.spec),
   undispatch: () => props.actions.undispatch(props.spec, !!props.task && !isOver(props.task)),
-  markStale: () => props.actions.markStale(props.spec),
+  reopen: () => props.actions.reopen(props.spec),
   archive: () => props.actions.archive(props.spec),
   unarchive: () => props.actions.unarchive(props.spec),
 };
