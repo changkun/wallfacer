@@ -183,7 +183,7 @@ describe('a task for an issue', () => {
     await press('From issue');
     expect(alerts().join()).toContain('The issues could not be loaded. The app may not read issues.');
     answer = { issues: [], unread: [] };
-    await press('Try again');
+    await press('Retry');
     expect(says()).toContain('No open issues.');
   });
 

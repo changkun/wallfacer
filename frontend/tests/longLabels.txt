@@ -1,15 +1,4 @@
 # Labels of more than two words, see labels.test.ts. A line here needs a reason: a name of its own, or a choice that two words would leave open.
-agents/AgentEditor.vue: Delete this agent?
-agents/AgentsPage.vue: All agents and workflows
-agents/NewAgent.vue: Start from scratch
-agents/StepSettings.vue: Continue if it fails
-agents/StepSettings.vue: Send back until it passes
-agents/StepSettings.vue: Task and all results
-agents/WorkflowView.vue: Agents hand off freely
-agents/WorkflowView.vue: Delete this workflow?
-agents/WorkflowView.vue: First agent delegates
-agents/WorkflowView.vue: Use as default
-agents/agentForm.ts: Read and write
 analytics/CostTab.vue: By task status
 analytics/NothingYet.vue: Show all time
 board/ArchivedTasks.vue: Show more left)
@@ -77,20 +66,6 @@ schedule/PlanSteps.vue: Create a note at the start
 schedule/PlanSteps.vue: Start a task at the start
 schedule/PlanSteps.vue: Summarize the note afterwards
 schedule/PlanSteps.vue: Write a brief before
-server/AccountPage.vue: Sign out everywhere
-server/ConnectPage.vue: Code shown on the computer
-server/InvitationList.vue: Works for one person. This link is not shown again.
-server/MemberList.vue: Make a member
-server/MemberList.vue: Make an owner
-server/MissingPage.vue: Go to your organization
-server/ProposedShipping.vue: Merge and release
-server/ProposedShipping.vue: Suggest to members
-server/RuleRow.vue: Can be bypassed with a reason
-server/RulesForm.vue: Only owners can release
-server/RulesForm.vue: Record approval in commits
-server/RulesForm.vue: Show member spending to owners
-server/routes.ts: Connect a computer
-server/routes.ts: Page not found
 settings/AboutTab.vue: Check for updates daily
 settings/AboutTab.vue: New agents are paused
 settings/AboutTab.vue: Tasks in open workspaces
@@ -200,6 +175,39 @@ task/open/RequirementShown.vue: Before the change
 task/open/TaskRemarks.vue: Message to the team
 task/open/TaskRemarks.vue: Quote to agent
 task/open/TaskRemarks.vue: Reply to the team
+# Those below are tooltips of a word on a card.
+# The name of it in GitHub, Slack and mail; "Read" alone could be the verb for the task.
+# Written anew with the settings of a workspace.
+# A drawing, not a label.
+ui/icons.ts: <path d="M6 5v14M18 5v14M6 12h12"/>
+whiteboard/OpenDrawing.vue: Delete this drawing?
+whiteboard/ShapesPanel.vue: Import Excalidraw library…
+whiteboard/ShapesPanel.vue: Save selection as shape
+agents/AgentEditor.vue: Delete this agent?
+agents/AgentsPage.vue: All agents and workflows
+agents/NewAgent.vue: Start from scratch
+agents/StepSettings.vue: Continue if it fails
+agents/StepSettings.vue: Send back until it passes
+agents/StepSettings.vue: Task and all results
+agents/WorkflowView.vue: Agents hand off freely
+agents/WorkflowView.vue: Delete this workflow?
+agents/WorkflowView.vue: First agent delegates
+agents/WorkflowView.vue: Use as default
+agents/agentForm.ts: Read and write
+server/AccountPage.vue: Sign out everywhere
+server/ConnectPage.vue: Code shown on the computer
+server/InvitationList.vue: Works for one person. This link is not shown again.
+server/MemberList.vue: Make a member
+server/MemberList.vue: Make an owner
+server/MissingPage.vue: Go to your organization
+server/ProposedShipping.vue: Merge and release
+server/ProposedShipping.vue: Suggest to members
+server/RuleRow.vue: Can be bypassed with a reason
+server/RulesForm.vue: Only owners can release
+server/RulesForm.vue: Record approval in commits
+server/RulesForm.vue: Show member spending to owners
+server/routes.ts: Connect a computer
+server/routes.ts: Page not found
 team/BoardRows.vue: Members who can read
 team/HandOverDialog.vue: Hand over task
 team/TeamCard.vue: Includes earlier commits
@@ -220,21 +228,3 @@ team/steps.ts: Delete this task?
 team/steps.ts: Edit the description and settings
 team/steps.ts: Leave it unassigned
 team/steps.ts: Unassign it, or assign it to a teammate
-ui/ChangedElsewhere.vue: Use the other
-ui/icons.ts: <path d="M6 5v14M18 5v14M6 12h12"/>
-ui/shortcuts.ts: Break down spec
-ui/shortcuts.ts: Change the search type
-ui/shortcuts.ts: Close dialog or menu
-ui/shortcuts.ts: Go to the next card
-ui/shortcuts.ts: Indent list item
-ui/shortcuts.ts: Move down in the backlog
-ui/shortcuts.ts: Move up in the backlog
-ui/shortcuts.ts: Open or close the chat
-ui/shortcuts.ts: Open or close the terminal
-ui/shortcuts.ts: Resume or retry
-ui/shortcuts.ts: Save or send
-ui/shortcuts.ts: Search and run commands
-ui/shortcuts.ts: Switch between Board and Plan
-whiteboard/OpenDrawing.vue: Delete this drawing?
-whiteboard/ShapesPanel.vue: Import Excalidraw library…
-whiteboard/ShapesPanel.vue: Save selection as shape

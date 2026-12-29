@@ -98,7 +98,7 @@ test('a fault that was fixed before the last change is not shown as fixed', asyn
 
 test('what could not be loaded is not called unchecked', async () => {
   await open({ requirements: new Refusal(500, 'The file is damaged.') });
-  expect(alerts()).toEqual(['The requirements could not be loaded. The file is damaged.Try again']);
+  expect(alerts()).toEqual(['The requirements could not be loaded. The file is damaged.Retry']);
   expect(wordsOf(document.body)).not.toContain('Not checked');
 });
 

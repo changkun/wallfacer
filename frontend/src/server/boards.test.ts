@@ -200,7 +200,7 @@ describe('a task', () => {
 
   it('says when there is none', async () => {
     await openBoard(aView([]), { [`GET ${AT}/app/tasks/x`]: new Refusal(404, 'There is no such task on this board.') }, '/o/acme?board=app&task=x');
-    expect(alerts()).toEqual(['The task could not be loaded. There is no such task on this board.Try again']);
+    expect(alerts()).toEqual(['The task could not be loaded. There is no such task on this board.Retry']);
   });
 
   it('is left to somebody, by whoever has it', async () => {
@@ -320,7 +320,7 @@ describe('the text of a task', () => {
     await fill(field('Description'), 'Do it');
     await press('Close', dialog());
     expect(wordsOf(dialog())).toContain('Discard changes?');
-    await press('Keep editing');
+    await press('Cancel');
     expect(textIn(field('Description'))).toBe('Do it');
   });
 
@@ -474,6 +474,6 @@ it('says when the board cannot be had, and asks again', async () => {
   });
   expect(alerts().join()).toContain('The board could not be loaded.');
   refuses = false;
-  await press('Try again');
+  await press('Retry');
   expect(titles('Backlog')).toEqual(['a']);
 });

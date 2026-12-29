@@ -49,7 +49,7 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
 
 <template>
   <InBar v-if="narrow && choices.length" place="beside">
-    <AppSelect class="page-list__choice" small :aria-label="choice" :text="nameInBar || undefined" placeholder="Choose a page" :model-value="open" :options="choices" @update:model-value="go" />
+    <AppSelect class="page-list__choice" small :aria-label="choice" :text="nameInBar || undefined" :model-value="open" :options="choices" @update:model-value="go" />
   </InBar>
   <div ref="root" class="page-list under-bar">
     <nav v-if="!narrow" class="page-list__names" :aria-label="label">

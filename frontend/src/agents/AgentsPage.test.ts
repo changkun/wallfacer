@@ -216,7 +216,7 @@ test('that the files could not be checked is told only beside the list', async (
   await open('/agents', { 'GET /api/definitions/problems': new Refusal(500, 'It broke.'), 'GET /api/agents': () => list });
   expect(alerts()).toEqual([expect.stringContaining('The disk is full.')]);
   list = AGENTS;
-  await press('Try again');
+  await press('Retry');
   expect(alerts()).toEqual([expect.stringContaining('The agent files could not be checked. It broke.')]);
   await connection('away');
   expect(alerts()).toEqual([]);

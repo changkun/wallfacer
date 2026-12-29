@@ -126,7 +126,7 @@ it('says that loading failed, and tries again', async () => {
   expect(alerts()[0]).toContain('The costs could not be loaded. The data folder cannot be read.');
   expect(document.querySelector('table')).toBeNull();
   down = false;
-  await press('Try again');
+  await press('Retry');
   expect(card('By folder')).toBeTruthy();
 });
 
@@ -155,7 +155,7 @@ it('shows the numbers of the workspace that is open', async () => {
   await settle();
   expect(document.querySelector('table')).toBeNull();
   answer = { ...SPENDING, task_count: 77 };
-  await press('Try again');
+  await press('Retry');
   expect(tiles().Tasks).toBe('77');
 });
 

@@ -44,7 +44,7 @@ it('says that there are none, and never so when they could not be loaded', async
   expect(alerts()).toEqual([expect.stringContaining('The notes could not be loaded. The notes could not be read.')]);
   expect(document.body.textContent).not.toContain('No notes yet');
   answer = { notes: [] };
-  await press('Try again');
+  await press('Retry');
   expect(document.body.textContent).toContain('No notes yet.');
   // There is nothing to search.
   expect(document.querySelector('[type="search"]')).toBeNull();
