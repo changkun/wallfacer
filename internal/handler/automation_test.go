@@ -236,6 +236,21 @@ func TestAutomation_PausesWhenItsChangeCannotBeStored(t *testing.T) {
 	}
 }
 
+// What went well in the same pass does not end the pause after what did not.
+func TestAutomation_PausesAlsoWhenTheNextTaskIsSubmitted(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	a := newAPI(t)
+	for range 2 {
+		a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
+	}
+	a.b.failOneSaveAfter(0)
+	a.switchOn(t, "autosubmit")
+	if reason, paused := a.pausedFor(t, "auto-submit"); !paused || len(a.r.Landing()) != 1 {
+		t.Errorf("paused = %v for %q after %d landings, want a pause after one", paused, reason, len(a.r.Landing()))
+	}
+}
+
 // A task whose test could not be started waits as before, and can be tested.
 func TestTest_ThatDidNotStartCanStartLater(t *testing.T) {
 	t.Parallel()

@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // StartAutoSubmitter finishes verified tasks when a task changed.
@@ -78,12 +79,9 @@ func (h *Handler) mergesCleanly(t *store.Task) bool {
 	return true
 }
 
-// submit accepts the work of a task if it is ready, and reports whether it did.
-//
-// Git is asked before promoteMu is taken. What it said is about the work as it was, so a
-// task that has changed since then is left for the next pass. A person who replies to a
-// task holds the same lock, so their reply never meets a landing that removes the
-// worktrees.
+// submit accepts the work of a task if it is ready, and reports whether it did. What git says
+// is about the work as it was, so a task that has changed since then is left for the next
+// pass.
 func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	t, err := s.GetTask(ctx, id)
 	if err != nil {
@@ -92,25 +90,27 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if ready, _ := b.readyToSubmit(t); !ready || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(t) {
 		return false
 	}
-
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
 	ready, untested := b.readyToSubmit(t) // by the switches as they are now
-	if !ready || b.unchanged(ctx, t) != nil {
+	if !ready {
 		b.incAutoimplementPhase2Miss("auto_submitter")
 		return false
 	}
+	says := ""
 	if untested {
-		b.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
-			"result": "Automation finishes the task without a test, because tests are switched off.",
-		})
+		says = "Automation finishes the task without a test, because tests are switched off."
 	}
-	if err := b.accept(ctx, s, id, store.Acceptance{By: store.TriggerAutoSubmit}); err != nil {
+	switch err := b.work.Accept(ctx, t, store.Acceptance{By: store.TriggerAutoSubmit}, says); {
+	case err == nil:
+		b.incAutoimplementAction("auto_submitter", "submitted")
+		if !b.breakers["auto-submit"].isOpen() { // another task of this pass can have failed
+			b.breakers["auto-submit"].recordSuccess()
+		}
+		return true
+	case work.IsRefusal(err):
+		b.incAutoimplementPhase2Miss("auto_submitter")
+	default:
 		logger.Handler.Error("automation could not submit a task", "task", id, "error", err)
 		b.breakers["auto-submit"].recordFailure(&id, err.Error())
-		return false
 	}
-	b.incAutoimplementAction("auto_submitter", "submitted")
-	b.breakers["auto-submit"].recordSuccess()
-	return true
+	return false
 }

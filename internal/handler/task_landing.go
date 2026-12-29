@@ -53,25 +53,14 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			return
 		}
 	}
-	// The automatic submit changes a waiting task under the same lock.
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	if refused := b.unchanged(r.Context(), task); refused != nil {
+	err := b.work.Accept(r.Context(), task, store.Acceptance{
+		By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt, InPull: inPull,
+	}, "")
+	if refused := workRefusal(err, failTaskNotWaiting); refused != nil {
 		refused.answer(w, r)
 		return
 	}
-	switch err := b.accept(r.Context(), b.store, id, store.Acceptance{
-		By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt, InPull: inPull,
-	}); {
-	case errors.Is(err, store.ErrTaskNotFound):
-		fail(w, r, failTaskNotFound, nil)
-	case errors.Is(err, store.ErrNotWaiting):
-		fail(w, r, failTaskNotWaiting, nil)
-	case err != nil:
-		fail(w, r, failTaskNotSaved, err)
-	default:
-		reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
-	}
+	reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 }
 
 // mayAccept reports whether a person can accept the work of a task: agents have looked at it
@@ -100,8 +89,6 @@ func (b *Board) mayAccept(ctx context.Context, id uuid.UUID, seen []look.File, a
 // excused returns a waiting task with an exception from each rule that a person has an
 // excuse for.
 func (b *Board) excused(ctx context.Context, id uuid.UUID, anyway []rules.Excuse) (*store.Task, *refusal) {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
 	task, err := b.store.GetTask(ctx, id)
 	if err != nil {
 		return nil, &refusal{failure: failTaskNotFound}
@@ -110,15 +97,6 @@ func (b *Board) excused(ctx context.Context, id uuid.UUID, anyway []rules.Excuse
 		return nil, &refusal{failure: failTaskNotWaiting}
 	}
 	return b.except(ctx, task, anyway)
-}
-
-// accept puts the work of a waiting task in the line. The caller holds promoteMu.
-func (h *Handler) accept(ctx context.Context, s *store.Store, id uuid.UUID, a store.Acceptance) error {
-	if err := s.Accept(ctx, id, a); err != nil {
-		return err
-	}
-	h.runner.Land(id)
-	return nil
 }
 
 // TakeOutTask takes accepted work out of the line. The task waits for its person

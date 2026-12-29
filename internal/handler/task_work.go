@@ -27,7 +27,7 @@ func (h *Handler) openTasks() []*store.Store {
 func (b *Board) workOfBoard() *work.Work {
 	return b.Handler.work.In(work.Workspace{
 		Tasks: b.store,
-		Most:  b.maxConcurrentTasks,
+		Most:  b.maxConcurrentTasks, MostTests: b.maxTestConcurrentTasks,
 		Record: func(ctx context.Context, id uuid.UUID, kind store.EventType, data any) {
 			b.insertEventOrLog(ctx, b.store, id, kind, data)
 		},
@@ -39,12 +39,20 @@ func (b *Board) workOfBoard() *work.Work {
 // away when its agent begins or it is given up. They come back with it to the backlog, where
 // its prompt can be changed again, and when it goes on with a message.
 func (b *Board) moved(before *store.Task, to store.TaskStatus, by store.Trigger) {
-	b.diffCache.invalidate(before.ID)
+	b.forgetChanges(before)
 	switch id := before.ID.String(); {
 	case to == store.TaskStatusBacklog, by == store.TriggerFeedback:
 		b.cascadeUnarchiveThreadsForTask(id)
 	case to == store.TaskStatusCancelled, before.Status == store.TaskStatusBacklog:
 		b.cascadeArchiveThreadsForTask(id)
+	}
+}
+
+// forgetChanges has git asked again what a task has changed and how far it is behind.
+func (b *Board) forgetChanges(t *store.Task) {
+	b.diffCache.invalidate(t.ID)
+	for folder, worktree := range t.WorktreePaths {
+		b.commitsBehindCache.invalidate(folder, worktree)
 	}
 }
 
@@ -54,7 +62,7 @@ func workRefusal(err error, status failure) *refusal {
 	if full, ok := errors.AsType[*work.NoRoomError](err); ok {
 		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": full.Limit}}
 	}
-	if _, ok := errors.AsType[*work.StatusError](err); ok {
+	if _, ok := errors.AsType[*work.StatusError](err); ok || errors.Is(err, store.ErrNotWaiting) {
 		return &refusal{failure: status}
 	}
 	switch {

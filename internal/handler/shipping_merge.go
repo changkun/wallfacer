@@ -6,7 +6,6 @@ package handler
 import (
 	"cmp"
 	"context"
-	"errors"
 	"slices"
 
 	"github.com/google/uuid"
@@ -16,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // mergePulls has the accepted work of a repository merged that needs no person for
@@ -71,12 +71,11 @@ func (b *Board) mergePull(ctx context.Context, place shipping.Place, s shipping.
 // task still waits for its host. A landing that has stopped since it was listed is for its
 // person to decide.
 func (b *Board) updatePull(ctx context.Context, id uuid.UUID, pull github.Pull) {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	if t, err := b.store.GetTask(ctx, id); err != nil || !t.WaitsForHost() {
+	t, err := b.store.GetTask(ctx, id)
+	if err != nil || !t.WaitsForHost() {
 		return
 	}
-	if err := b.accept(ctx, b.store, id, store.Acceptance{By: store.TriggerSync}); err != nil && !errors.Is(err, store.ErrNotWaiting) {
+	if err := b.work.Accept(ctx, t, store.Acceptance{By: store.TriggerSync}, ""); err != nil && !work.IsRefusal(err) {
 		logger.Handler.WarnContext(ctx, "a pull request is not brought up to date, and is tried again", "task", id, "pull", pull.Number, "error", err)
 	}
 }

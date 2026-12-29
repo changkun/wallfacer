@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/watcher"
@@ -12,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // StartAutoTester tests the work of waiting tasks when a task changed, also one of
@@ -28,8 +30,8 @@ func (b *Board) StartAutoTester(ctx context.Context) {
 // tryAutoTest tests the work of waiting tasks that has no verdict and is up to
 // date. Tests have a limit of their own and do not take the place of tasks.
 //
-// Git is asked before promoteMu is taken. A task that has changed since then is left
-// for the next pass, because the prompt of the test is about the work as it was.
+// A task that has changed since git was asked about it is left for the next pass, because
+// the prompt of the test is about the work as it was.
 func (b *Board) tryAutoTest(ctx context.Context) {
 	if !b.AutotestEnabled() || b.breakers["auto-test"].isOpen() {
 		return
@@ -52,25 +54,21 @@ func (b *Board) tryAutoTest(ctx context.Context) {
 	if len(untested) == 0 {
 		return
 	}
-
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
 	started := 0
 	for _, t := range untested {
-		if s.CountTestsInProgress() >= b.maxTestConcurrentTasks() || !b.serverHasRoom() {
+		err := b.startTest(ctx, &t, store.TriggerAutoTest, prompts[t.ID])
+		if _, full := errors.AsType[*work.NoRoomError](err); full {
 			b.incAutoimplementAction("auto_tester", "skipped_capacity")
 			break
 		}
-		if b.unchanged(ctx, &t) != nil {
-			continue
-		}
-		if err := b.startTest(ctx, s, t.ID, prompts[t.ID], store.TriggerAutoTest); err != nil {
+		switch {
+		case err == nil:
+			b.incAutoimplementAction("auto_tester", "tested")
+			started++
+		case !work.IsRefusal(err):
 			logger.Handler.Error("automation could not start a test", "task", t.ID, "error", err)
 			b.breakers["auto-test"].recordFailure(&t.ID, err.Error())
-			continue
 		}
-		b.incAutoimplementAction("auto_tester", "tested")
-		started++
 	}
 	if started == 0 {
 		b.incAutoimplementPhase2Miss("auto_tester")

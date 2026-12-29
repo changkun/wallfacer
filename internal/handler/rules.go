@@ -41,7 +41,7 @@ func (h *Handler) against(f failure, rule rules.Rule, excusable bool, folders ..
 }
 
 // except makes an exception for a task from each rule that a person has an excuse for, and
-// returns the task as it is then. The caller holds promoteMu.
+// returns the task as it is then.
 func (b *Board) except(ctx context.Context, task *store.Task, excuses []rules.Excuse) (*store.Task, *refusal) {
 	under := b.ruleFor(task)
 	for _, excuse := range excuses {

@@ -63,7 +63,7 @@ func (b *Board) followPulls(ctx context.Context, sources []shipping.Source, task
 			if !ended {
 				continue
 			}
-			if err := b.landEnded(ctx, t, pull); err != nil && !errors.Is(err, store.ErrNotWaiting) {
+			if err := b.work.HostHasDecided(ctx, t.ID, shipping.NewsOfMerge(pull.ID)); err != nil && !errors.Is(err, store.ErrNotWaiting) {
 				logger.Handler.WarnContext(ctx, "a task does not know that its pull request has ended, and is told again", "task", t.ID, "error", err)
 			}
 		}
@@ -95,17 +95,6 @@ func pullWith(s shipping.Source, id string) (github.Pull, bool) {
 		return github.Pull{}, false
 	}
 	return s.Known.State.Pulls[i], true
-}
-
-// landEnded puts a task into the line whose pull request has ended.
-func (b *Board) landEnded(ctx context.Context, t store.Task, pull github.Pull) error {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	if err := b.store.HostHasDecided(ctx, t.ID, shipping.NewsOfMerge(pull.ID)); err != nil {
-		return err
-	}
-	b.runner.Land(t.ID)
-	return nil
 }
 
 // hasOpenPull reports whether a task has a pull request in a repository that has

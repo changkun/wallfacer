@@ -5,12 +5,9 @@ package handler
 
 import (
 	"cmp"
-	"context"
 	"math"
 	"net/http"
 	"sync"
-
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // unlimitedTasks is the limit of a workspace that has none, which is stored as
@@ -65,16 +62,3 @@ var promoteMu sync.Mutex
 
 var failTaskChanged = newFailure(http.StatusConflict, "task_changed",
 	"The task has changed in the meantime, so nothing was done. Look at its present state, and try again.")
-
-// unchanged refuses a task that is not as it was when the caller read it. The caller holds
-// promoteMu.
-func (b *Board) unchanged(ctx context.Context, read *store.Task) *refusal {
-	now, err := b.store.GetTask(ctx, read.ID)
-	switch {
-	case err != nil:
-		return &refusal{failure: failTaskNotFound}
-	case now.Status != read.Status || !now.UpdatedAt.Equal(read.UpdatedAt):
-		return &refusal{failure: failTaskChanged}
-	}
-	return nil
-}

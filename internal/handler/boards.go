@@ -262,17 +262,3 @@ func (h *Handler) StopImplementing(ctx context.Context, task uuid.UUID) {
 		}
 	})
 }
-
-// serverHasRoom reports whether automation may start one more task when the
-// tasks of all workspaces are counted.
-func (h *Handler) serverHasRoom() bool {
-	limit := h.runner.MaxAgents()
-	if limit <= 0 {
-		return true
-	}
-	running := 0
-	for _, open := range h.workspace.Opened() {
-		running += open.Store.CountRegularInProgress() + open.Store.CountTestsInProgress()
-	}
-	return running < limit
-}

@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // StartWaitingSyncWatcher looks at regular intervals for waiting tasks whose
@@ -101,25 +102,19 @@ func (h *Handler) fetchBases(ctx context.Context, s *store.Store, t *store.Task,
 	return true
 }
 
-// syncWaitingTask rebases a task whose base branches were fetched, if they moved on.
-//
-// Git is asked before promoteMu is taken. What it said is about the work as it was: a task
-// that has changed since then can have an unfinished operation by now, which the sync
-// would abort. It is left for the next pass.
+// syncWaitingTask rebases a task whose base branches were fetched, if they moved on. A task
+// that has changed since git was asked about it can have an unfinished operation by now,
+// which the sync would abort. It is left for the next pass.
 func (b *Board) syncWaitingTask(ctx context.Context, s *store.Store, id uuid.UUID) {
 	t, err := s.GetTask(ctx, id) // the fetch is noted on it
 	if err != nil || !mayBeSynced(t) || !b.canBeRebased(ctx, t) {
 		return
 	}
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	if b.unchanged(ctx, t) != nil {
-		return
-	}
-	if err := b.startSync(ctx, s, t, store.TriggerSync); err != nil {
+	switch err := b.sync(ctx, t, store.TriggerSync); {
+	case err == nil:
+		b.incAutoimplementAction("sync_watcher", "synced")
+	case !work.IsRefusal(err):
 		logger.Handler.Error("automation could not sync a task", "task", id, "error", err)
 		b.breakers["auto-sync"].recordFailure(&id, err.Error())
-		return
 	}
-	b.incAutoimplementAction("sync_watcher", "synced")
 }

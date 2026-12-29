@@ -6,6 +6,7 @@ package handler
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"slices"
@@ -75,13 +76,6 @@ var (
 	failReviewRunning = newFailure(http.StatusConflict, "task_review_running",
 		"A review of this task is already running. Its result will show on the task.")
 )
-
-// leftWaiting records that a task no longer waits for a person.
-func (h *Handler) leftWaiting(ctx context.Context, s *store.Store, id uuid.UUID, to store.TaskStatus, trigger store.Trigger) {
-	h.closeFeedbackWaitingSpan(ctx, s, id)
-	h.insertEventOrLog(ctx, s, id, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusWaiting, to, trigger, nil))
-}
 
 // applyCancel cancels a task and what belongs to it: the live tasks of a routine or
 // the routine whose last live task this was.
@@ -293,42 +287,16 @@ func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		fail(w, r, failTaskDiff, err)
 		return
 	}
-
-	// The automatic submit changes a waiting task under the same lock. Without
-	// it, the task could be committed while the test starts.
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	if refused := b.unchanged(r.Context(), task); refused != nil {
+	if refused := workRefusal(b.startTest(r.Context(), task, store.TriggerUser, prompt), failTaskNotWaiting); refused != nil {
 		refused.answer(w, r)
-		return
-	}
-	if err := b.startTest(r.Context(), s, id, prompt, store.TriggerUser); err != nil {
-		fail(w, r, failTaskNotSaved, err)
 		return
 	}
 	reply.JSON(w, http.StatusOK, statusAnswer{Status: "testing"})
 }
 
-// startTest has an agent of its own judge the work of a waiting task. The caller
-// holds promoteMu.
-func (h *Handler) startTest(ctx context.Context, s *store.Store, id uuid.UUID, prompt string, trigger store.Trigger) error {
-	if err := s.UpdateTaskTestRun(ctx, id, true, ""); err != nil {
-		return err
-	}
-	if err := s.UpdateTaskStatus(ctx, id, store.TaskStatusInProgress); err != nil {
-		// A task that waits and is marked as being tested would never be tested.
-		if undoErr := s.UpdateTaskTestRun(ctx, id, false, ""); undoErr != nil {
-			logger.Handler.Error("take back the mark of a test that did not start", "task", id, "error", undoErr)
-		}
-		return err
-	}
-	h.leftWaiting(ctx, s, id, store.TaskStatusInProgress, trigger)
-	h.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
-		"result":      "A test of the work was started.",
-		"test_prompt": prompt,
-	})
-	h.runner.TestBackground(id, prompt)
-	return nil
+// startTest has an agent of its own judge the work of a waiting task by a prompt about it.
+func (b *Board) startTest(ctx context.Context, t *store.Task, by store.Trigger, prompt string) error {
+	return b.work.Test(ctx, t, by, prompt, "A test of the work was started.")
 }
 
 // reviewStarted names the folder that the review writes to.
@@ -349,8 +317,6 @@ func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 	s := b.store
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -425,82 +391,58 @@ func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) 
 	return false, nil
 }
 
-// SyncTask rebases the worktrees of a task onto its base branches. No agent runs
-// for it, so it does not wait for room.
+// SyncTask rebases the worktrees of a task onto its base branches.
 func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.store
-	read, err := s.GetTask(r.Context(), id)
+	task, err := b.store.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	unfinished, gitErr := unfinishedInWorktrees(r.Context(), read)
-
-	// The watchers change a waiting task under the same lock. Without it, a
-	// commit could start between the look at the task and its sync.
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
+	switch {
+	case !hasStopped(task):
+		answerSync(w, r, &work.StatusError{Status: task.Status})
 		return
-	}
-	if task.Status == store.TaskStatusInProgress {
-		reply.JSON(w, http.StatusOK, statusAnswer{Status: "already_syncing"})
-		return
-	}
-	if task.Status != store.TaskStatusWaiting && task.Status != store.TaskStatusFailed {
-		fail(w, r, failTaskNotStopped, nil)
-		return
-	}
-	if len(task.WorktreePaths) == 0 {
+	case len(task.WorktreePaths) == 0:
 		fail(w, r, failTaskWithoutWorktrees, nil)
 		return
-	}
-	if task.WaitsForHost() {
+	case task.WaitsForHost():
 		// The landing brings what is new on the target into the pull request.
-		if err := b.accept(r.Context(), s, id, store.Acceptance{By: store.TriggerUser}); err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-		reply.JSON(w, http.StatusOK, statusAnswer{Status: "syncing"})
+		answerSync(w, r, b.work.Accept(r.Context(), task, store.Acceptance{By: store.TriggerUser}, ""))
 		return
 	}
-	if refused := b.unchanged(r.Context(), read); refused != nil {
-		refused.answer(w, r)
+	unfinished, err := unfinishedInWorktrees(r.Context(), task)
+	// What git says of a task that has changed since is of no use, not even that it failed.
+	if err != nil && !b.hasChanged(r.Context(), task) {
+		fail(w, r, failInternal, err)
 		return
 	}
-	if gitErr != nil {
-		fail(w, r, failInternal, gitErr)
-		return
-	}
-	if unfinished {
+	if unfinished && !b.hasChanged(r.Context(), task) {
 		fail(w, r, failTaskGitUnfinished, nil)
 		return
 	}
-	if err := b.startSync(r.Context(), s, task, store.TriggerUser); err != nil {
-		fail(w, r, failTaskNotSaved, err)
+	answerSync(w, r, b.sync(r.Context(), task, store.TriggerUser))
+}
+
+// answerSync tells the person whether their task is synced now.
+func answerSync(w http.ResponseWriter, r *http.Request, err error) {
+	if at, ok := errors.AsType[*work.StatusError](err); ok && at.Status == store.TaskStatusInProgress {
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "already_syncing"})
+		return
+	}
+	if refused := workRefusal(err, failTaskNotStopped); refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	reply.JSON(w, http.StatusOK, statusAnswer{Status: "syncing"})
 }
 
-// startSync rebases the worktrees of a task that waits or has failed, and puts
-// the task back to that status when it is done. The caller holds promoteMu.
-func (h *Handler) startSync(ctx context.Context, s *store.Store, t *store.Task, trigger store.Trigger) error {
-	// The state machine knows no way from failed to in progress.
-	if err := s.ForceUpdateTaskStatus(ctx, t.ID, store.TaskStatusInProgress); err != nil {
-		return err
-	}
-	h.insertEventOrLog(ctx, s, t.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(t.Status, store.TaskStatusInProgress, trigger, nil))
-	forget := func() {
-		h.diffCache.invalidate(t.ID)
-		for repo, worktree := range t.WorktreePaths {
-			h.commitsBehindCache.invalidate(repo, worktree)
-		}
-	}
-	forget()
-	h.runner.SyncWorktreesBackground(t.ID, t.Status, forget)
-	return nil
+// sync brings what is new on the base branches into the worktrees of a task that has stopped.
+func (b *Board) sync(ctx context.Context, t *store.Task, by store.Trigger) error {
+	return b.work.Sync(ctx, t, by, func() { b.forgetChanges(t) })
+}
+
+// hasChanged reports whether a task is not as it was read.
+func (b *Board) hasChanged(ctx context.Context, read *store.Task) bool {
+	now, err := b.store.GetTask(ctx, read.ID)
+	return err != nil || work.HasChanged(read, now)
 }
