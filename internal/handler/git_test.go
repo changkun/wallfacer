@@ -219,7 +219,7 @@ func TestTaskDiffAfterCommitPipeline(t *testing.T) {
 	ctx := context.Background()
 
 	// Record the initial main HEAD as base.
-	baseHash := gitRun(t, repo, "rev-parse", "HEAD")
+	baseHash := testrepo.Tip(t, repo, "HEAD")
 
 	// Create a feature branch and switch to it (simulates user not being on main).
 	gitRun(t, repo, "checkout", "-b", "user-feature")
@@ -234,7 +234,7 @@ func TestTaskDiffAfterCommitPipeline(t *testing.T) {
 
 	gitRun(t, repo, "add", ".")
 	gitRun(t, repo, "commit", "-m", "wallfacer: task work")
-	commitHash := gitRun(t, repo, "rev-parse", "HEAD")
+	commitHash := testrepo.Tip(t, repo, "HEAD")
 
 	// Switch back to the feature branch (repo HEAD is NOT on main).
 	gitRun(t, repo, "checkout", "user-feature")

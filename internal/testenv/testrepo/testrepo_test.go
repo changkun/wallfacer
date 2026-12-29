@@ -82,6 +82,9 @@ func TestPublish(t *testing.T) {
 		if got := git(t, dir, "status", "-sb"); got != "## "+branch+"...origin/"+branch+" [ahead 1]" {
 			t.Errorf("status = %q", got)
 		}
+		if want := git(t, dir, "rev-parse", "HEAD"); testrepo.Tip(t, dir, "HEAD") != want || testrepo.Tip(t, dir, branch) != want || testrepo.Tip(t, origin, branch) == want {
+			t.Errorf("the branch here is not at %s, or the one of the remote is", want)
+		}
 		git(t, dir, "push", "-q", "origin", "HEAD")
 		if got := git(t, origin, "log", "--format=%s", branch); got != "second\ninit" {
 			t.Errorf("the remote has %q", got)

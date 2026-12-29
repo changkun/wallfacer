@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // crewOf adds three agents and the workflow "crew" with the given steps. The writer
@@ -86,7 +87,7 @@ func TestEdge_WorkflowWorksOnABranch(t *testing.T) {
 			), crewOf(t, inSequence))
 			head := ""
 			if name == "repository" {
-				head = git(t, ws, "rev-parse", "HEAD")
+				head = testrepo.Tip(t, ws, "HEAD")
 			}
 			task := b.addCrewTask(store.TaskCreateOptions{})
 			task = b.run(task)
@@ -97,7 +98,7 @@ func TestEdge_WorkflowWorksOnABranch(t *testing.T) {
 			if exists(filepath.Join(ws, "new.txt")) {
 				t.Error("the user's folder has the file before the commit")
 			}
-			if head != "" && (git(t, ws, "status", "--porcelain") != "" || git(t, ws, "rev-parse", "HEAD") != head) {
+			if head != "" && (git(t, ws, "status", "--porcelain") != "" || testrepo.Tip(t, ws, "HEAD") != head) {
 				t.Error("the user's repository changed before the commit")
 			}
 			worktree := task.WorktreePaths[ws]

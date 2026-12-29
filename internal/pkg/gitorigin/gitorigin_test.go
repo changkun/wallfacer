@@ -1,17 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package gitremote_test
+package gitorigin_test
 
 import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
+
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
 
 // TestIsSet compares the answers with those of git. For settings as git writes them it is not
 // started.
@@ -56,6 +64,7 @@ func TestIsSet(t *testing.T) {
 		"none":                                {commands(), true},
 		"one":                                 {commands([]string{"remote", "add", "origin", address}), true},
 		"another one":                         {commands([]string{"remote", "add", "upstream", address}), true},
+		"of a short address":                  {commands([]string{"remote", "add", "origin", "acme:a.git"}, []string{"config", "url.https://example.com/.insteadOf", "acme:"}), true},
 		"after its limits":                    {commands([]string{"config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"}, []string{"config", "remote.origin.url", address}), true},
 		"without an address, and another one": {commands([]string{"config", "remote.origin.fetch", "x"}, []string{"remote", "add", "upstream", address}), false},
 		"removed":                             {commands([]string{"remote", "add", "origin", address}, []string{"config", "branch.main.remote", "origin"}, []string{"config", "--unset", "remote.origin.url"}), false},
@@ -88,15 +97,19 @@ func TestIsSet(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := c.change(t, testrepo.New(t, "a.txt", "a\n"))
-			want := exec.CommandContext(t.Context(), "git", "-C", dir, "remote", "get-url", "origin").Run() == nil
-			if got := gitremote.IsSet(t.Context(), dir); got != want {
+			out, err := exec.CommandContext(t.Context(), "git", "-C", dir, "remote", "get-url", "origin").Output()
+			want := err == nil
+			if got := gitorigin.IsSet(t.Context(), dir); got != want {
 				t.Errorf("it has a remote: %t, want %t", got, want)
+			}
+			if got, want := gitorigin.Address(t.Context(), dir), strings.TrimSpace(string(out)); got != want {
+				t.Errorf("the remote is at %q, want %q", got, want)
 			}
 			if !c.reads {
 				return
 			}
 			t.Setenv("PATH", "")
-			if got := gitremote.IsSet(t.Context(), dir); got != want {
+			if got := gitorigin.IsSet(t.Context(), dir); got != want {
 				t.Errorf("without git it has a remote: %t, want %t", got, want)
 			}
 		})

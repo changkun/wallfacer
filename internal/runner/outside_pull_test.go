@@ -198,7 +198,7 @@ func TestPull_HoldsUpNobody(t *testing.T) {
 				t.Error("the work is in the folder of the person, or no longer with the task")
 			}
 
-			before := git(t, h.origins[repo], "rev-parse", "main")
+			before := testrepo.Tip(t, h.origins[repo], "main")
 			merged := h.merge(1, how)
 			b.Shutdown()
 			b = serverIn(t, dir, nil, h.serve)
@@ -208,7 +208,7 @@ func TestPull_HoldsUpNobody(t *testing.T) {
 			if got.CommitHashes[repo] != merged || got.BaseCommitHashes[repo] != before {
 				t.Errorf("the work is %s..%s, want %s..%s", got.BaseCommitHashes[repo], got.CommitHashes[repo], before, merged)
 			}
-			if git(t, repo, "rev-parse", "main") != merged || exists(first.WorktreePaths[repo]) {
+			if testrepo.Tip(t, repo, "main") != merged || exists(first.WorktreePaths[repo]) {
 				t.Error("main has not moved forward here, or the working copy is left")
 			}
 			wantOnHost(t, b.task(second), repo, 2)
@@ -243,7 +243,7 @@ func TestPull_TheBranchOnlyGrows(t *testing.T) {
 				git(t, dir, "switch", "-q", task.BranchName)
 				commit(t, dir, "theirs.txt", "theirs")
 				git(t, dir, "push", "-q")
-				had = append(had, git(t, dir, "rev-parse", "HEAD"))
+				had = append(had, testrepo.Tip(t, dir, "HEAD"))
 			}
 
 			got := b.tell(task, "a reviewer wants more")
@@ -275,7 +275,7 @@ func TestPull_AnEarlierAttempt(t *testing.T) {
 	commit(t, other, "given up.txt", "first")
 	git(t, other, "push", "-q", "origin", task.BranchName)
 	wantOnHost(t, b.land(task), repo, 1)
-	if got := git(t, h.origins[repo], "show", "--format=%P", "--name-only", task.BranchName); !strings.Contains(got, git(t, other, "rev-parse", "HEAD")) {
+	if got := git(t, h.origins[repo], "show", "--format=%P", "--name-only", task.BranchName); !strings.Contains(got, testrepo.Tip(t, other, "HEAD")) {
 		t.Errorf("the first attempt is not part of the branch any more:\n%s", got)
 	}
 	if diff := git(t, h.origins[repo], "diff", "main.."+task.BranchName); !strings.Contains(diff, "+second") || strings.Contains(diff, "first") || strings.Contains(diff, "given up") {
@@ -331,7 +331,7 @@ func TestPull_CommitsOfOthers(t *testing.T) {
 	merged := h.merge(1, "squash")
 	got := b.decided(task)
 	wantDone(t, got)
-	if got.CommitHashes[repo] != merged || got.Pulls[repo].Head != git(t, dir, "rev-parse", "HEAD") {
+	if got.CommitHashes[repo] != merged || got.Pulls[repo].Head != testrepo.Tip(t, dir, "HEAD") {
 		t.Errorf("the work is %s in %+v, want %s", got.CommitHashes[repo], got.Pulls[repo], merged)
 	}
 	if notes := b.events(task, store.EventTypeSystem); readFile(filepath.Join(repo, "mine.txt")) != "not for others" || !strings.Contains(notes, "was not updated") {
@@ -375,10 +375,10 @@ func TestPull_ClosedAfterAnotherChoice(t *testing.T) {
 	task := b.land(b.addWork("work.txt", "work"))
 	b.choose(push)
 	h.set(1, github.PullClosed)
-	before := git(t, h.origins[repo], "rev-parse", "main")
+	before := testrepo.Tip(t, h.origins[repo], "main")
 	got := b.decided(task)
 	wantStop(t, got, store.ProblemClosed, "#1")
-	if now := git(t, h.origins[repo], "rev-parse", "main"); now != before {
+	if now := testrepo.Tip(t, h.origins[repo], "main"); now != before {
 		t.Error("the work was pushed")
 	}
 	wantDone(t, b.land(got))
@@ -448,7 +448,7 @@ func TestPull_SeveralRepositories(t *testing.T) {
 	b, h := onHost(t, pull, nil, one, two, same)
 	task := b.addWork("work.txt", "work")
 	commit(t, task.WorktreePaths[two], "work.txt", "work")
-	if git(t, h.origins[same], "rev-parse", "main") != git(t, task.WorktreePaths[same], "rev-parse", "HEAD") {
+	if testrepo.Tip(t, h.origins[same], "main") != testrepo.Tip(t, task.WorktreePaths[same], "HEAD") {
 		t.Fatal("the third repository has a change")
 	}
 	task = b.land(task)
@@ -530,7 +530,7 @@ func TestPull_Wanted(t *testing.T) {
 			turn.Files = map[string]string{"new.txt": "new"}
 			messages := rule{Match: commitPrompt, Replies: []reply{says("draft it"), says("answer the reviewer"), says("finish it")}}
 			b, h := onHost(t, shipchoice.Shipping{Land: way}, append([]rule{messages}, taskRules(turn)...), repo)
-			before := git(t, h.origins[repo], "rev-parse", "main")
+			before := testrepo.Tip(t, h.origins[repo], "main")
 			task := b.addWork("work.txt", "work")
 			writeFile(t, filepath.Join(task.WorktreePaths[repo], "draft.txt"), "draft")
 			wantFiles := func(want string) {
@@ -555,7 +555,7 @@ func TestPull_Wanted(t *testing.T) {
 			}
 			wantOnHost(t, b.land(got), repo, 1)
 			wantFiles("README.md draft.txt last.txt new.txt work.txt")
-			if len(h.proposed()) != 1 || git(t, h.origins[repo], "rev-parse", "main") != before || exists(filepath.Join(repo, "work.txt")) {
+			if len(h.proposed()) != 1 || testrepo.Tip(t, h.origins[repo], "main") != before || exists(filepath.Join(repo, "work.txt")) {
 				t.Errorf("%d pull requests were opened, or the work has landed without its own", len(h.proposed()))
 			}
 
@@ -577,7 +577,7 @@ func TestPull_WantedOutlivesAStop(t *testing.T) {
 	repo := runner.NewRepo(t)
 	b, h := onHost(t, push, taskRules(says("no idea"), says("no idea"), says("no idea"), says("I see")), repo)
 	b.checked(testrepo.Command(t, repo, "test ! -e broken.txt"))
-	before := git(t, h.origins[repo], "rev-parse", "main")
+	before := testrepo.Tip(t, h.origins[repo], "main")
 	task := b.addWork("work.txt", "work")
 	copied := task.WorktreePaths[repo]
 	got := b.wanted(task, repo)
@@ -593,7 +593,7 @@ func TestPull_WantedOutlivesAStop(t *testing.T) {
 	git(t, copied, "rm", "-q", "broken.txt")
 	git(t, copied, "commit", "-q", "-m", "mend it")
 	wantOnHost(t, b.land(got), repo, 1)
-	if git(t, h.origins[repo], "rev-parse", "main") != before {
+	if testrepo.Tip(t, h.origins[repo], "main") != before {
 		t.Error("the work has landed past its pull request")
 	}
 }
@@ -647,7 +647,7 @@ func TestPull_ByHand(t *testing.T) {
 	merged := h.merge(1, "squash")
 	got := b.decided(task)
 	wantDone(t, got)
-	if got.CommitHashes[repo] != merged || git(t, h.origins[repo], "rev-parse", "main") != merged {
+	if got.CommitHashes[repo] != merged || testrepo.Tip(t, h.origins[repo], "main") != merged {
 		t.Errorf("the work is %s, want %s and nothing after it", got.CommitHashes[repo], merged)
 	}
 }
