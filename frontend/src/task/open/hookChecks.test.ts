@@ -1,0 +1,122 @@
+// The commands and agents that have run on the work, among the checks of an open task.
+import { beforeEach, expect, test } from 'vitest';
+import { defineComponent, h } from 'vue';
+import type { TaskRecord } from '../../api/types';
+import type { HookRun, StepRun } from '../../api/types.gen';
+import { control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn } from '../../../tests/page';
+import { aTask } from '../../../tests/task';
+import { settingsWith } from '../../../tests/models';
+import { useConfigStore } from '../../stores/config';
+import { useTaskStore } from '../../stores/tasks';
+import { useToastStore } from '../../ui/toast';
+import TaskChecks from './TaskChecks.vue';
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => {
+  pinia = stores();
+  openWorkspace('one', ['/srv/app']);
+  useConfigStore().server = settingsWith();
+});
+
+const at = (time: string) => `2026-12-29T${time}:00Z`;
+const run = (name: string, over: Partial<HookRun> = {}): HookRun => ({
+  id: name.replaceAll(' ', '-'), name, kind: 'command', moment: 'done', of: name, folder: '/srv/app', trees: {}, started: at('10:00'), ended: at('10:01'), outcome: 'passed', ...over,
+});
+const under = (name: string) => run(name, { ended: undefined, outcome: undefined });
+const step = (started: string, over: Partial<StepRun> = {}): StepRun => ({ agent: 'impl', turn: 1, started, ...over });
+
+const AGAIN = 'POST /tasks/t1/hooks/make-test/again';
+async function open(hooks: HookRun[], over: Partial<TaskRecord> = {}, answers: Record<string, unknown> = {}) {
+  const store = useTaskStore();
+  store.put(aTask({ id: 't1', status: 'waiting', hooks, ...over }));
+  const server = serve({ 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/review/transcript': { forks: [] } }, answers);
+  await show(defineComponent(() => () => h(TaskChecks, { task: store.find('t1')!, events: [] })), { pinia });
+  return { server, store };
+}
+const rows = () => [...document.querySelectorAll('.check')].map(textsIn);
+const shown = () => [...document.querySelectorAll('details[open] > :not(summary)')].map(textsIn);
+const outputOf = (id: string, answer = '') => FakeStream.of(`/tasks/t1/hooks/${id}/output${answer}`);
+
+test('each run is a line with how it has ended, in the order of the task', async () => {
+  await open([
+    run('make check', { moment: 'landing', outcome: 'stopped' }), run('npm ci', { moment: 'made' }), run('npm run gen', { moment: 'made', outcome: 'failed' }),
+    run('make test', { outcome: 'failed' }), run('make lint'), run('golangci-lint', { outcome: 'impossible' }), under('make slow'),
+  ]);
+  expect(rows()).toEqual([
+    'npm run gen Failed', 'make test Failed', 'make lint Passed', 'golangci-lint Could not run', 'make slow Running', 'make check Stopped',
+  ]);
+});
+
+test('a line names its repository when there are several, and its moment when the same ran at two', async () => {
+  openWorkspace('one', ['/srv/app', '/srv/web']);
+  await open([run('make test'), run('make test', { folder: '/srv/web' }), run('make test', { id: 'landed', moment: 'landing' }), run('Look for leaks', { kind: 'instruction', folder: '' })]);
+  expect(rows()).toEqual(['app make test When the agent is done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before merging Passed']);
+});
+
+test('what an agent has worked on since is not called passed', async () => {
+  const { store } = await open([run('make test')], { status: 'in_progress', steps: [step(at('09:50'), { outcome: 'done' }), step(at('10:05'))] });
+  const now = async (over: Partial<TaskRecord>) => {
+    store.put(aTask({ id: 't1', hooks: [run('make test')], ...over }));
+    await settle();
+    return rows()[0].replace('make test ', '');
+  };
+  expect(rows()).toEqual(['make test Before the last change']);
+  const done = step(at('10:05'), { outcome: 'done' });
+  expect(await now({ status: 'waiting', steps: [done] })).toBe('Passed');
+  expect(await now({ status: 'waiting', steps: [done], failure_category: 'stopped' })).toBe('Before the last change');
+  expect(await now({ status: 'in_progress', is_test_run: true, steps: [done, step(at('10:06'))] })).toBe('Passed');
+  expect(await now({ status: 'in_progress', steps: [step(at('09:50'), { outcome: 'done' }), step(at('10:02'), { agent: 'hook-look' })] })).toBe('Passed');
+});
+
+test('a press on a line opens what the command prints, while it runs too', async () => {
+  const { store } = await open([under('make test')], { status: 'in_progress' });
+  expect(FakeStream.all).toEqual([]);
+  await press(/^make test/);
+  expect(shown()).toEqual(['No output yet.']);
+  outputOf('make-test').print('ok one\n');
+  await expect.poll(shown).toEqual(['ok one']);
+  outputOf('make-test').print('--- FAIL: TestTwo\n');
+  outputOf('make-test').end();
+  store.put(aTask({ id: 't1', status: 'waiting', hooks: [run('make test', { outcome: 'failed' })] }));
+  await expect.poll(shown).toEqual(['ok one --- FAIL: TestTwo Run again']);
+});
+
+test('it can run again once the task waits, and what is open follows', async () => {
+  const { server, store } = await open([run('make test', { outcome: 'failed' }), run('make check', { moment: 'landing' })], {}, { [AGAIN]: { status: 'running' } });
+  await press(/^make test/);
+  await press('Run again');
+  expect(server.sent(AGAIN)).toHaveLength(1);
+  store.put(aTask({ id: 't1', status: 'in_progress', hooks: [{ ...under('make test'), id: 'second' }] }));
+  await settle();
+  expect(() => control('Run again')).toThrow();
+  outputOf('second').print('ok');
+  await expect.poll(shown).toEqual(['ok']);
+});
+
+test('what cannot run again has no button, and one that was refused says why', async () => {
+  await open([run('make test'), run('make check', { moment: 'landing' })], {}, { 'GET /tasks/{id}/hooks/{run}/output': new Response(''), [AGAIN]: new Refusal(409, 'The task is not waiting.') });
+  await press(/^make check/);
+  await expect.poll(shown).toEqual(['No output.']);
+  expect(() => control('Run again')).toThrow();
+  await press(/^make test/);
+  await press('Run again');
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The check was not started. The task is not waiting.']);
+});
+
+test('the answer of an agent is text, and those of several have who gave them', async () => {
+  const ask = { kind: 'instruction', outcome: 'failed' } as const;
+  await open([
+    run('Look for leaks', { ...ask, answers: [{ turn: 2, model: 'claude', outcome: 'failed' }] }),
+    run('Look twice', { ...ask, answers: [{ turn: 3, model: 'claude', outcome: 'passed' }, { turn: 4, model: 'codex', outcome: 'failed' }] }),
+    { ...under('Look now'), kind: 'instruction' },
+  ]);
+  expect(document.querySelectorAll('summary')).toHaveLength(2); // one has nothing to open yet
+  await press(/^Look for leaks/);
+  outputOf('Look-for-leaks', '?answer=0').print('It **leaks**.');
+  outputOf('Look-for-leaks', '?answer=0').end();
+  await expect.poll(shown).toEqual(['It leaks . Run again']);
+  expect(document.querySelector('details[open] strong')?.textContent).toBe('leaks');
+  await press(/^Look twice/);
+  outputOf('Look-twice', '?answer=1').print('Two.');
+  await expect.poll(() => shown()[1]).toMatch(/· Passed .*· Failed Two\. Run again/);
+});

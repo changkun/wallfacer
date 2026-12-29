@@ -8,7 +8,7 @@ import { instant } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
 import type { ActivityRow } from '../../steps/events';
 import type { TurnDone } from '../../steps/turns';
-import { agentOfTurn, costOfTurns, turnName } from '../turns';
+import { agentOfTurn, costOfTurns, isOfHook, turnName } from '../turns';
 import { answersOf, attemptStart, entriesOf, turnsIn, type Entry, type TurnSpan } from './events';
 
 /** What stands under a heading, in its order: steps, and what has happened while they were done. */
@@ -167,13 +167,15 @@ export function storyOf(all: Told): Item[] {
     };
   }
 
+  const ofHook = (block: Block) => !!task.steps?.some((s) => s.turn === block.number && isOfHook(s));
+
   function addTurn(block: Block, i: number) {
     const start = block.at ?? block.rows.find((r) => r.from)?.from ?? 0;
     const { phases, written } = summaryOf(block, i);
     const goesOn = working && i === blocks.length - 1;
-    // An answer after which nobody was asked is a note for the next agent, and that of a test is its report.
+    // An answer after which nobody was asked is a note for the next agent, and that of a test or a hook is its report.
     const following = order[order.indexOf(block) + 1];
-    const aside = goesOn || block.test || (!!following && isBlock(following));
+    const aside = goesOn || block.test || ofHook(block) || (!!following && isBlock(following) && !ofHook(following));
     const rows: ActivityRow[] = aside && block.answer ? [...block.rows, { kind: 'text', label: 'note', summary: block.answer }] : block.rows;
     const name = turnName(block.number, { test: block.test, agent: agentOfTurn(task, block.number) });
     const within = [...block.within];

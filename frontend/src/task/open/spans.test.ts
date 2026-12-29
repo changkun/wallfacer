@@ -31,8 +31,8 @@ describe('the time of a task', () => {
   });
 
   it('has the hooks by their names', () => {
-    expect(shown([span('worktree_setup', 'worktree_setup', 0, 2), span('hook', 'npm ci', 2, 30), span('hook', 'Generate', 30, 30.01), span('agent_turn', 'implementation_1', 30, 40)]).steps)
-      .toEqual(['Set up the working copy: 0+2', 'npm ci: 2+28', 'Turn 1: 30+10']);
+    expect(shown([span('worktree_setup', 'worktree_setup', 0, 2), span('hook', 'npm ci', 2, 30), span('hook', 'Generate', 30, 30.01), span('agent_turn', 'implementation_1', 30, 40), span('agent_turn', 'agent_turn_2', 40, 50), span('container_run', 'hook', 40, 50)], { ...idle, agentOf: (turn) => ['', '', 'Look for leaks'][turn] }).steps)
+      .toEqual(['Set up the working copy: 0+2', 'npm ci: 2+28', 'Turn 1: 30+10', 'Look for leaks: 40+10']);
   });
 
   it('leaves out the time in which nothing was done', () => {
