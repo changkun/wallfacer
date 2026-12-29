@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/otel"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/calendar/google"
@@ -31,6 +32,7 @@ import (
 	"latere.ai/x/wallfacer/internal/device"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/hookfile"
@@ -313,8 +315,8 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		WorktreesDir:     worktreesDir,
 		TmpDir:           tmpDir,
 		RunningDir:       agentsIn(configDir),
-		AgentsDir:        cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_AGENTS_DIR")), filepath.Join(configDir, "agents")),
-		FlowsDir:         cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_FLOWS_DIR")), filepath.Join(configDir, "flows")),
+		AgentsDir:        agents.Dir(configDir),
+		FlowsDir:         flow.Dir(configDir),
 		Binaries:         env.Binaries,
 		AgentNice:        env.AgentNice,
 		MaxAgents:        env.MaxAgents,
