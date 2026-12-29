@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Chooses the model that an agent runs on. The button is the logo of whose model it is, and
-// its name is the tooltip. The list has the newest models of each account; certain versions
+// its name is the tooltip; among the fields of a form the name stands beside it. The list has the newest models of each account; certain versions
 // and models by their name are behind a row each. Every place in which a model can be
 // chosen has this field.
 import { computed, ref, watch } from 'vue';
@@ -16,7 +16,7 @@ const props = defineProps<{
   label: string;
   /** What no choice means. Without it, that is the model of the settings. */
   none?: string;
-  /** With a line around it, among the fields of a form. */
+  /** One of the fields of a form. */
   framed?: boolean;
   disabled?: boolean;
   /** The rules that hold where the agent works. */
@@ -33,7 +33,8 @@ watch(open, () => { page.value = 'newest'; });
 const standard = computed(() => config.server?.model ?? '');
 /** The logo says the account already. */
 const standardNote = computed(() => (config.server?.models.some((a) => a.account === standard.value) ? '' : modelName(config.server, standard.value)));
-const shown = computed(() => modelName(config.server, model.value) || props.none || (standard.value ? `${modelName(config.server, standard.value)}, the default` : 'Default'));
+const name = computed(() => modelName(config.server, model.value) || props.none || 'Default');
+const shown = computed(() => (name.value === 'Default' && standard.value ? `${modelName(config.server, standard.value)}, the default` : name.value));
 
 const BACK = 'back…';
 const TITLES = { older: 'Older versions', others: 'Other providers' };
@@ -60,9 +61,9 @@ function choose({ key, opens }: ModelRow) {
 
 <template>
   <span class="model-field"><button
-    ref="anchor" type="button" class="icon-btn" :class="{ on: open, 'model-field__framed': framed }" :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`"
+    ref="anchor" type="button" :class="framed ? 'btn ghost model-field__framed' : ['icon-btn', { on: open }]" :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`"
     :disabled="disabled" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open" @keydown.down.prevent="open = true"
-  ><LogoMark :name="logoOf(config.server, model)" plain :size="18" /></button>
+  ><LogoMark :name="logoOf(config.server, model)" plain :size="framed ? 15 : 18" /><template v-if="framed"><span class="model-field__name">{{ name }}</span><AppIcon name="chevron-down" :size="14" /></template></button>
   <SearchList
     v-model:open="open" v-model:words="words" :anchor="anchor" :items="rows" :bare="page === 'newest'" :current="model"
     label="Find a model, or enter its name" :placeholder="find" list-label="Models" @choose="choose"
@@ -84,10 +85,16 @@ function choose({ key, opens }: ModelRow) {
 .model-field {
   display: inline-flex;
   flex: none;
+  max-width: 100%;
 }
 .model-field__framed {
-  border: 1px solid var(--rule-2);
-  background: var(--bg-card);
+  min-width: 0;
+}
+.model-field__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .model-row {
   flex: 1;

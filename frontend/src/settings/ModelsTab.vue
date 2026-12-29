@@ -48,7 +48,7 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
           <span class="row-title">{{ m.label }}</span>
           <span class="row-help">{{ m.help }}</span>
         </span>
-        <span class="row-end models__choice">
+        <span class="row-end">
           <ModelField framed :model-value="value[m.id]" :label="m.label" :none="m.none" :disabled="choosing.busy(m.id)" @update:model-value="choosing.run({ [m.id]: $event })" />
         </span>
       </div>
@@ -73,18 +73,9 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
 </template>
 
 <style scoped>
-.models__choice {
-  display: block; /* so that a field fills it, whatever its value */
-  width: 340px; /* as the fields of the accounts */
-}
 .models__error {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--err-ink);
-}
-@container (max-width: 560px) {
-  .models__choice {
-    width: 100%;
-  }
 }
 </style>
