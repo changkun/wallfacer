@@ -1,7 +1,11 @@
 // The one bar over a page. The frame of the console draws it and names the page in it. What
 // the page has as its head goes into two places there, through InBar: beside the name what is
 // open, and at the right the tools.
-import { computed, onScopeDispose, ref, shallowRef, watchEffect } from 'vue';
+import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watchEffect } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
+import type { MenuItem } from './AppMenu.vue';
+import { useLayer } from './layers';
+import { usePlace } from './place';
 
 export type Place = 'beside' | 'tools';
 
@@ -30,4 +34,61 @@ export function usePageHeading(has: () => boolean) {
   };
   watchEffect(() => count(has()));
   onScopeDispose(() => count(false));
+}
+
+/** What each part of the page says, in the order in which the parts came. */
+function useSaid<T>() {
+  const all = shallowReactive<(() => T)[]>([]);
+  return {
+    all,
+    say(of: () => T) {
+      all.push(of);
+      onScopeDispose(() => { all.splice(all.indexOf(of), 1); });
+    },
+  };
+}
+
+/** Where the list is that an open thing belongs to, and what the way there is called. */
+export interface WayBack { label: string; to: RouteLocationRaw }
+const things = useSaid<WayBack | boolean | undefined>();
+/** The one thing that the page shows. */
+export const oneThing = computed(() => things.all.map((of) => of()).findLast(Boolean) || undefined);
+/** The way back from it, unless it is in no list. */
+export const wayBack = computed(() => (typeof oneThing.value === 'object' ? oneThing.value : undefined));
+
+/**
+ * Says that the page shows one thing that a person reads or writes, such as a note. A narrow
+ * window then has the way back at the left of the bar, and a phone no bar at its foot.
+ */
+export const useOneThing = (of: () => WayBack | boolean | undefined) => { things.say(of); };
+
+/** A command of the page that a tight bar has in its menu. */
+export interface BarCommand extends MenuItem {
+  run: () => void;
+  /** The state that its own button would show as a dot. */
+  dot?: 'run' | 'warn';
+}
+const commands = useSaid<BarCommand[]>();
+export const barCommands = computed(() => commands.all.flatMap((of) => of()));
+
+/** Puts commands into the menu of a tight bar. A wide one does not show them, and the page has its own controls there. */
+export const useBarCommands = (of: () => BarCommand[]) => { commands.say(of); };
+
+/** The button of that menu, at which a panel opens that one of the commands asks for. */
+export const barMenuButton = shallowRef<HTMLElement | null>(null);
+
+/**
+ * For a button of a page's bar that opens a panel. A tight bar has a command in its menu in
+ * place of the button, and the panel opens where the menu was.
+ */
+export function useBarPanel(command: () => Omit<BarCommand, 'run'>) {
+  const open = ref(false);
+  const button = ref<HTMLElement | null>(null);
+  const panel = ref<HTMLElement | null>(null);
+  const close = () => { open.value = false; };
+  const anchor = computed(() => button.value ?? barMenuButton.value);
+  const style = usePlace(anchor, panel, () => open.value, { align: 'end' });
+  useLayer(panel, () => open.value, { modal: false, anchor, close });
+  useBarCommands(() => [{ ...command(), run: () => { open.value = true; } }]);
+  return { open, button, panel, style, close };
 }

@@ -135,7 +135,7 @@ export class FakeSocket {
   up = true;
   onopen?: () => void;
   onmessage?: (e: { data: unknown }) => void;
-  onclose?: () => void;
+  onclose?: (e: { code: number }) => void;
   constructor(public url: string) {
     FakeSocket.all.push(this);
     queueMicrotask(() => { if (FakeSocket.there) this.onopen?.(); else this.close(); });
@@ -150,7 +150,7 @@ export class FakeSocket {
     if (!this.up) return;
     this.up = false;
     for (const s of FakeStream.all) if (s.open) s.open = false;
-    queueMicrotask(() => this.onclose?.());
+    queueMicrotask(() => this.onclose?.({ code: 1006 }));
   }
   private async answer(stream: FakeStream) {
     if (!served(`GET ${new URL(stream.url, 'http://console').pathname}`)) {
@@ -216,7 +216,7 @@ export function windowIs(width: number) {
   const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
   restoreWidth = () => spy.mockRestore();
   const limit = (query: string) => Number(/^\(max-width: (\d+)px\)$/.exec(query)?.[1] ?? -1);
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: width <= limit(query), addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: width <= limit(query), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
 }
 
 /** Lets answers arrive and the page follow them. */
