@@ -177,7 +177,7 @@ describe('a routine', () => {
     await press('New routine');
     await fill(field('Prompt'), 'Sum up.');
     await choose('Project', 'Reports');
-    await press('Add routine');
+    await press('Add');
     expect(server.sent('POST /routines')).toEqual([expect.objectContaining({ project: 'p1' })]);
   });
 });

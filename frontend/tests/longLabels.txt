@@ -34,8 +34,6 @@ production/SourceForm.vue: App URL Reported as down when it fails to respond twi
 production/SourceForm.vue: Auth token Create one in Sentry under Personal Tokens, with read access to issues and events.
 production/SourceForm.vue: Command Prints one line of JSON per error, with an id and a title See the guide
 production/SourceForm.vue: Organization The organization slug. For a self-hosted Sentry, its full URL.
-routines/RoutineDialog.vue: Use an example
-routines/RunTimes.vue: Time of day
 server/AccountPage.vue: Sign out everywhere
 server/ConnectPage.vue: Code shown on the computer
 server/InvitationList.vue: Works for one person. This link is not shown again.
