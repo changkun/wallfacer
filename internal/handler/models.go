@@ -39,13 +39,14 @@ type accountModels struct {
 	Reads bool `json:"reads,omitzero"`
 }
 
-// programToGet is a program that is not on this computer.
+// programToGet is a program that is not on this computer. One that is not where a setting says
+// has nothing that installs it.
 //
 //ts:export ProgramToGet
 type programToGet struct {
 	Name    string `json:"name"`
 	Command string `json:"command,omitempty"` // installs it
-	Page    string `json:"page,omitempty"`    // says how it is installed, without a command
+	Page    string `json:"page,omitempty"`    // says how it is installed, for one without a command
 }
 
 // accountsOf returns every account in the order in which one is taken when nobody has chosen.
@@ -62,8 +63,11 @@ func accountsOf(settings envconfig.Config, computer harness.Computer) []accountM
 		}
 		if _, err := computer.For(account, harness.Need{Works: true}); err != nil {
 			a.Ready, a.Missing = false, err.Error()
-			if missing, ok := errors.AsType[*harness.NotInstalledError](err); ok && missing.At == "" {
-				a.Install = &programToGet{Name: missing.Program.Name, Command: missing.Program.Install, Page: missing.Program.Page}
+			if missing, ok := errors.AsType[*harness.NotInstalledError](err); ok {
+				a.Install = &programToGet{Name: missing.Program.Name}
+				if missing.At == "" {
+					a.Install.Command, a.Install.Page = missing.Program.Install, missing.Program.Page
+				}
 			}
 		}
 		if on, err := computer.For(account, harness.Need{Toolless: true}); err == nil {

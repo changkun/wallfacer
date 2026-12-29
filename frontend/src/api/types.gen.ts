@@ -2500,12 +2500,15 @@ export interface Profile {
   open: string;
 }
 
-/** programToGet is a program that is not on this computer. */
+/**
+ * programToGet is a program that is not on this computer. One that is not where a setting says
+ * has nothing that installs it.
+ */
 export interface ProgramToGet {
   name: string;
   /** installs it */
   command?: string;
-  /** says how it is installed, without a command */
+  /** says how it is installed, for one without a command */
   page?: string;
 }
 

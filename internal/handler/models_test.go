@@ -68,8 +68,8 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 		t.Errorf("others = %+v, want what is to be installed", o)
 	}
 	a.r.On.Binaries[harness.Cursor] = "/nowhere/agent"
-	if got, _ := a.accounts(t); got["cursor"].Missing != "Cursor cannot be used yet: Cursor CLI is not at /nowhere/agent, which WALLFACER_HOST_CURSOR_BINARY names." || got["cursor"].Install.Page != "" {
-		t.Errorf("cursor = %+v, want that a setting is wrong, and nothing to install", got["cursor"])
+	if got, _ := a.accounts(t); got["cursor"].Missing != "Cursor cannot be used yet: Cursor CLI is not at /nowhere/agent, which WALLFACER_HOST_CURSOR_BINARY names." || got["cursor"].Install.Name != "Cursor CLI" || got["cursor"].Install.Page != "" {
+		t.Errorf("cursor = %+v, want that a setting is wrong, and nothing that installs it", got["cursor"])
 	}
 	a.r.On.Keys = map[account.ID]bool{account.OpenAI: true}
 	if got, _ := a.accounts(t); !got["openai"].Ready || !got["openai"].Reads {
