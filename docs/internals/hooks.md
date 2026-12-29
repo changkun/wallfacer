@@ -52,7 +52,7 @@ What starts a hook, what follows from how it ends, and how a run is stored and s
 
 An agent of its own follows it in a turn of the task (`instruction.follow` in `hook_agent.go`). So its steps, its cost and *Stop* are those of any agent, and it takes a place among those that may work at once. It begins without the conversation of the agent that did the work, and is given the task, the requirements, the last answer, the evidence and how to see the changes (`internal/prompts/hook.tmpl`).
 
-- **It ends with PASS or FAIL**, as a [test](task-lifecycle.md) does. Anything else but PASS is `failed`, because an unclear answer must not let work through. An agent that could not work is `impossible`.
+- **It ends with PASS or FAIL**, as a [test](task-lifecycle.md#test-verification) does. Anything else but PASS is `failed`, because an unclear answer must not let work through. An agent that could not work is `impossible`.
 - **One that only reads leaves nothing behind.** Some harnesses let it write in spite of what they were told, so `asItWas.putBack` gives the copies the files and the commit that they had.
 - **One that may change files** (`Changes`, only at `done`) makes its changes a part of the work.
 
