@@ -8,6 +8,8 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -64,45 +66,9 @@ func TestGetOversight_TestPhase_PendingWhenNoFile(t *testing.T) {
 	}
 }
 
-func TestGetOversight_TestPhase_ReturnsStoredOversight(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-
-	saved := store.TaskOversight{
-		Status: store.OversightStatusReady,
-		Phases: []store.OversightPhase{{Title: "Test Phase", Summary: "Test passed"}},
-	}
-	if err := h.store.SaveTestOversight(task.ID, saved); err != nil {
-		t.Fatalf("save test oversight: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/oversight?phase=test", nil)
-	w := httptest.NewRecorder()
-	h.GetOversight(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	var resp oversightResponse
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if resp.Status != store.OversightStatusReady {
-		t.Errorf("expected ready, got %s", resp.Status)
-	}
-	if len(resp.Phases) == 0 || resp.Phases[0].Summary != "Test passed" {
-		t.Errorf("expected phase summary 'Test passed', got %+v", resp.Phases)
-	}
-	if resp.PhaseCount != 1 {
-		t.Errorf("expected phase_count=1, got %d", resp.PhaseCount)
-	}
-}
-
-// TestGetOversight_TestPhase_ServedByBaseRoute confirms the test-phase summary
-// is reachable through the unified base route + ?phase=test, replacing the
-// removed /oversight/test endpoint. Regression guard for the route collapse.
-func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
+// TestGetOversight_OfATest answers with the summary of a test, which agents made of their own at
+// an earlier time.
+func TestGetOversight_OfATest(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -112,15 +78,12 @@ func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
 		Status: store.OversightStatusReady,
 		Phases: []store.OversightPhase{{Title: "Impl", Summary: "impl summary"}},
 	}
-	testOversight := store.TaskOversight{
-		Status: store.OversightStatusReady,
-		Phases: []store.OversightPhase{{Title: "Test", Summary: "test summary"}},
-	}
 	if err := h.store.SaveOversight(task.ID, implOversight); err != nil {
 		t.Fatalf("save impl oversight: %v", err)
 	}
-	if err := h.store.SaveTestOversight(task.ID, testOversight); err != nil {
-		t.Fatalf("save test oversight: %v", err)
+	saved := `{"status":"ready","phases":[{"title":"Test","summary":"test summary"}]}`
+	if err := os.WriteFile(filepath.Join(h.store.DataDir(), task.ID.String(), "oversight-test.json"), []byte(saved), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
 	// phase=test must return the test summary, not the impl summary.

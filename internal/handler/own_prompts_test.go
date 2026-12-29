@@ -4,8 +4,6 @@
 package handler
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,14 +25,12 @@ type ownPrompts struct {
 func (r *ownPrompts) Prompts() *prompts.Manager { return r.files }
 
 // TestOwnPrompts checks that the prompt files of a person are used wherever a
-// request asks an agent: for a test, and in a chat about specs or about a task.
+// request asks an agent: in a chat about specs, and about a task.
 func TestOwnPrompts(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	for name, content := range map[string]string{
-		"test_verification": "MY TEST of {{.OriginalPrompt}}",
-		"spec_system_empty": "MY SPECS",
-
+		"spec_system_empty":    "MY SPECS",
 		"spec_system_nonempty": "MY OTHER SPECS",
 		"task_prompt_refine":   "MY TASK {{.Prompt}}",
 	} {
@@ -44,21 +40,6 @@ func TestOwnPrompts(t *testing.T) {
 	}
 	h := newTestHandler(t)
 	h.runner = &ownPrompts{files: prompts.NewManager(dir)}
-
-	id := createWaitingTask(t, h, "build a widget")
-	w := httptest.NewRecorder()
-	h.TestTask(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader("{}")), id)
-	events, err := h.store.GetEvents(t.Context(), id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var recorded strings.Builder
-	for _, e := range events {
-		recorded.Write(e.Data)
-	}
-	if !strings.Contains(recorded.String(), "MY TEST of build a widget") {
-		t.Errorf("the test (%d) was started without the person's prompt: %s", w.Code, recorded.String())
-	}
 
 	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "a parser"})
 	if err != nil {

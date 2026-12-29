@@ -18,9 +18,6 @@ type settings struct {
 	Model            string `json:"model"`
 	MaxAgents        int    `json:"max_agents"`
 	AgentNice        int    `json:"agent_nice"`
-	ReviewForks      int    `json:"review_forks"`
-	ReviewRounds     int    `json:"review_rounds"`
-	ReviewCostCap    int    `json:"review_cost_cap"`
 	OversightMinutes int    `json:"oversight_interval"`
 }
 
@@ -36,9 +33,6 @@ func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
 		"max_checks":         {[]string{"1", "3"}, []string{"0", "1.5"}, `"min":1`},
 		"max_agents":         {[]string{"0", "7"}, []string{"-3"}, `"min":0`},
 		"agent_nice":         {[]string{"-1", "5", "19"}, []string{"-9", "40"}, `"max":19`},
-		"review_forks":       {[]string{"1", "2"}, []string{"0"}, `"min":1`},
-		"review_rounds":      {[]string{"1", "5"}, []string{"-1"}, `"min":1`},
-		"review_cost_cap":    {[]string{"1", "5000"}, []string{"0", "1e12"}, `"min":1`},
 		"oversight_interval": {[]string{"0", "60", "120"}, []string{"-5", "500"}, `"max":120`},
 	} {
 		t.Run(field, func(t *testing.T) {

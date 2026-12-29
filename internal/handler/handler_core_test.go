@@ -50,11 +50,7 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 		return resp
 	}
 
-	// Defaults: minimum review floor, backend default nice, a bounded budget.
 	d := get()
-	if d.ReviewForks != 1 || d.ReviewRounds != 3 || d.ReviewCostCap != 50000 {
-		t.Errorf("review defaults = forks %d rounds %d cap %d; want 1/3/50000", d.ReviewForks, d.ReviewRounds, d.ReviewCostCap)
-	}
 	if d.AgentNice != executor.DefaultAgentNice {
 		t.Errorf("agent_nice default = %d, want %d", d.AgentNice, executor.DefaultAgentNice)
 	}
@@ -63,7 +59,7 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 	}
 
 	// Persist new values via PUT.
-	body := `{"max_agents":4,"agent_nice":15,"review_forks":2,"review_rounds":5,"review_cost_cap":80000}`
+	body := `{"max_agents":4,"agent_nice":15}`
 	w := httptest.NewRecorder()
 	h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body)))
 	if w.Code != http.StatusNoContent {
@@ -72,8 +68,7 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 
 	// GET reflects the persisted values.
 	g := get()
-	if g.MaxAgents != 4 || g.AgentNice != 15 || g.ReviewForks != 2 || g.ReviewRounds != 5 || g.ReviewCostCap != 80000 {
-		t.Errorf("after PUT = max_agents %d nice %d forks %d rounds %d cap %d; want 4/15/2/5/80000",
-			g.MaxAgents, g.AgentNice, g.ReviewForks, g.ReviewRounds, g.ReviewCostCap)
+	if g.MaxAgents != 4 || g.AgentNice != 15 {
+		t.Errorf("after PUT = max_agents %d nice %d; want 4/15", g.MaxAgents, g.AgentNice)
 	}
 }

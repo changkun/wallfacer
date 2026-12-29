@@ -27,8 +27,7 @@ func TestNoFolder_NothingIsMadeToWork(t *testing.T) {
 		{http.MethodPost, task + "/feedback", `{"message":"x"}`},
 		{http.MethodPost, task + "/resume", ""},
 		{http.MethodPost, task + "/sync", ""},
-		{http.MethodPost, task + "/test", ""},
-		{http.MethodPost, task + "/review", ""},
+		{http.MethodPost, task + "/hooks", `{"review":"one"}`},
 		{http.MethodPost, "/routines", `{"prompt":"x","interval_minutes":5}`},
 		{http.MethodPost, "/routines/" + uuid.NewString() + "/trigger", ""},
 	} {
@@ -50,7 +49,7 @@ func TestNoFolder_NothingIsMadeToWork(t *testing.T) {
 func TestNoFolder_AutomationStaysHealthy(t *testing.T) {
 	t.Parallel()
 	a := newAPIWithoutFolder(t)
-	rec := a.do(http.MethodPut, "/automation", `{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)
+	rec := a.do(http.MethodPut, "/automation", `{"autoimplement":true,"autosubmit":true,"autosync":true}`)
 	wantReply(t, rec, http.StatusOK, `"autoimplement":true`)
 	health := decode[struct {
 		Watchers []struct {

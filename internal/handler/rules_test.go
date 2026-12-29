@@ -19,8 +19,8 @@ import (
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/account"
-	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -88,24 +88,22 @@ func TestRules_WhatTheSwitchesDo(t *testing.T) {
 	repo := atHost(t)
 	a := newAPI(t, repo).follows(t, repo)
 	backlog := a.seed(t, store.TaskStatusBacklog, "")
-	untested := a.seedWith(t, store.TaskStatusWaiting, "", repo, addWorktree(t, repo, "task/untested"))
 	good := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/good"))
-	must(t, a.s.UpdateTaskTestRun(t.Context(), good, false, "pass"))
 	for _, step := range []struct {
 		alone rules.Alone
-		want  [3]store.TaskStatus // of the three tasks
+		want  [2]store.TaskStatus // of the two tasks
 	}{
-		{rules.AloneNothing, [3]store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting, store.TaskStatusWaiting}},
-		{rules.AloneStart, [3]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusWaiting}},
-		{rules.AloneJudge, [3]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusInProgress, store.TaskStatusWaiting}},
-		{"", [3]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusInProgress, store.TaskStatusCommitting}},
+		{rules.AloneNothing, [2]store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting}},
+		{rules.AloneStart, [2]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting}},
+		{rules.AloneJudge, [2]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting}},
+		{"", [2]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusCommitting}},
 	} {
 		a.says(t, rules.Rules{Alone: step.alone})
-		a.switchOn(t, "autoimplement", "autotest", "autosubmit")
-		if got := [3]store.TaskStatus{a.status(t, backlog), a.status(t, untested), a.status(t, good)}; got != step.want {
+		a.switchOn(t, "autoimplement", "autosubmit")
+		if got := [2]store.TaskStatus{a.status(t, backlog), a.status(t, good)}; got != step.want {
 			t.Errorf("with %q the tasks are %v, want %v", step.alone, got, step.want)
 		}
-		if on := a.do(http.MethodGet, "", "").Body.String(); !strings.Contains(on, `"autoimplement":true,"autotest":true,"autosubmit":true`) {
+		if on := a.do(http.MethodGet, "", "").Body.String(); !strings.Contains(on, `"autoimplement":true,"autosubmit":true`) {
 			t.Errorf("a rule has changed what the person has chosen: %s", on)
 		}
 	}
@@ -187,31 +185,23 @@ func TestRules_ARoutineGoesOn(t *testing.T) {
 	})
 }
 
-// TestRules_WhatIsJudgedWithoutAPerson lets agents review, and bring work up to date, only
-// when they may do more than start.
+// TestRules_WhatIsJudgedWithoutAPerson brings work up to date only when the automation may do more
+// than start.
 func TestRules_WhatIsJudgedWithoutAPerson(t *testing.T) {
 	t.Parallel()
-	adversarialtest.NeedEngine(t)
 	repo := atHost(t)
 	behind := addWorktree(t, repo, "task/behind")
 	commitFile(t, repo, "new.txt", "new\n")
 	git(t, repo, "push", "-q", "origin", "main")
 	a := newAPI(t, repo).follows(t, repo)
-	reviews := 0
-	oneRoundReview(t, a.api, func(context.Context, string) (string, error) { reviews++; return noAttacks, nil })
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, behind)
 
-	a.says(t, rules.Rules{Alone: rules.AloneStart})
-	a.switchOn(t, "review")
-	a.switchOn(t, "autosync")
-	if reviews != 0 || a.r.wasSynced(id) {
-		t.Errorf("the work was reviewed %d times, and brought up to date: %v", reviews, a.r.wasSynced(id))
-	}
-	a.says(t, rules.Rules{Alone: rules.AloneJudge})
-	a.switchOn(t, "review")
-	a.switchOn(t, "autosync")
-	if reviews == 0 || !a.r.wasSynced(id) {
-		t.Errorf("the work was reviewed %d times, and brought up to date: %v", reviews, a.r.wasSynced(id))
+	for alone, synced := range map[rules.Alone]bool{rules.AloneStart: false, rules.AloneJudge: true} {
+		a.says(t, rules.Rules{Alone: alone})
+		a.switchOn(t, "autosync")
+		if a.r.wasSynced(id) != synced {
+			t.Errorf("with %q the work was brought up to date: %v", alone, !synced)
+		}
 	}
 }
 
@@ -224,13 +214,11 @@ func TestRules_WhatNeedsThePerson(t *testing.T) {
 		becomes func(ctx context.Context, s *store.Store, id uuid.UUID) error
 		why     string
 	}{
-		"not reviewed": {
-			rules:  rules.Rules{Review: rules.ByAgent},
-			status: store.TaskStatusWaiting,
-			becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
-				return s.UpdateTaskTestRun(ctx, id, false, "pass")
-			},
-			why: "The work is not reviewed yet. Have it reviewed",
+		"no agent could review it": {
+			rules:   rules.Rules{Review: rules.ByAgent},
+			status:  store.TaskStatusWaiting,
+			becomes: reviewEnds(hooks.Impossible),
+			why:     "“Review” could not run. Run it again, or review the work yourself",
 		},
 		"is asked by another task": {
 			rules:  rules.Rules{Alone: rules.AloneNothing},
@@ -259,27 +247,31 @@ func TestRules_WhatNeedsThePerson(t *testing.T) {
 	}
 }
 
-// TestRules_ReviewBeforeTheWorkLands has a person, and the automation, wait for agents.
+// TestRules_ReviewBeforeTheWorkLands lets work be accepted that nobody has reviewed yet, because
+// it is reviewed before it lands. When that was not possible, a person cannot accept it either;
+// when agents have found a fault, only a person can.
 func TestRules_ReviewBeforeTheWorkLands(t *testing.T) {
 	t.Parallel()
-	adversarialtest.NeedEngine(t)
 	repo := atHost(t)
 	a := newAPI(t, repo).follows(t, repo)
 	a.says(t, rules.Rules{Review: rules.ByAgent})
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/x"))
-	must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, "pass"))
-	a.switchOn(t, "autosubmit")
+	waits := func(when string) {
+		t.Helper()
+		a.switchOn(t, "autosubmit")
+		if got := a.status(t, id); got != store.TaskStatusWaiting {
+			t.Fatalf("the automation has accepted work %s: it is %s", when, got)
+		}
+	}
+	a.reviewed(t, id, hooks.Impossible)
+	waits("that agents could not review")
 	wantRule(t, a.post(id, "/done", ""), "rule_review", rules.RuleReview)
-	if got := a.status(t, id); got != store.TaskStatusWaiting {
-		t.Fatalf("work that nobody has reviewed is %s", got)
-	}
-
-	must(t, a.s.UpdateTaskReview(t.Context(), a.task(t, id), 1, "", "a fault"))
-	a.switchOn(t, "autosubmit")
-	if got := a.status(t, id); got != store.TaskStatusWaiting {
-		t.Fatalf("the automation has accepted work in which agents have found a fault: it is %s", got)
-	}
+	a.reviewed(t, id, hooks.Failed)
+	waits("in which agents have found a fault")
 	wantReply(t, a.post(id, "/done", ""), http.StatusOK, "ok")
+
+	other := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/y"))
+	wantReply(t, a.post(other, "/done", ""), http.StatusOK, "ok")
 }
 
 // TestRules_WhoMergesAPullRequest merges nothing that nobody else has approved, by a button
@@ -382,9 +374,9 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	team.saysTo(t, true, rules.Rules{Land: rules.ByMerger})
 	next(`"lands":{` + toJSON(t, f.repo) + `:"pull"},"idle":[]`)
 	team.says(t, rules.Rules{Alone: rules.AloneStart})
-	next(`"idle":["autosubmit","autosync","autotest","review"]`)
+	next(`"idle":["autosubmit","autosync"]`)
 	team.says(t, rules.Rules{Alone: rules.AloneNothing})
-	next(`"idle":["autoimplement","autosubmit","autosync","autotest","repair","review","revise"]`)
+	next(`"idle":["autoimplement","autosubmit","autosync","repair","revise"]`)
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")

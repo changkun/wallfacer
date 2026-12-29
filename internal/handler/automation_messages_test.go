@@ -167,25 +167,19 @@ func TestMessages_WaitForTheNextServer(t *testing.T) {
 	}
 }
 
-// Work whose agent waits for an answer is not finished, so automation neither tests
-// nor accepts it.
+// Work whose agent waits for an answer is not finished, so automation does not accept it.
 func TestAutomation_LeavesWorkThatWaitsForAnAnswer(t *testing.T) {
 	t.Parallel()
-	for _, watcher := range []string{"autotest", "autosubmit"} {
-		t.Run(watcher, func(t *testing.T) {
-			t.Parallel()
-			repo, _ := newClone(t)
-			a := newAPI(t)
-			asks := a.seedWith(t, store.TaskStatusWaiting, "s", repo, addWorktree(t, repo, "task/asks"))
-			finished := a.seedWith(t, store.TaskStatusWaiting, "s", repo, addWorktree(t, repo, "task/finished"))
-			a.ask(t, asks, a.seed(t, store.TaskStatusBacklog, ""))
-			a.switchOn(t, watcher)
-			if got := a.status(t, finished); got == store.TaskStatusWaiting {
-				t.Error("the finished work still waits")
-			}
-			if got := a.status(t, asks); got != store.TaskStatusWaiting {
-				t.Errorf("status = %s, want the task to wait for its answer", got)
-			}
-		})
+	repo, _ := newClone(t)
+	a := newAPI(t)
+	asks := a.seedWith(t, store.TaskStatusWaiting, "s", repo, addWorktree(t, repo, "task/asks"))
+	finished := a.seedWith(t, store.TaskStatusWaiting, "s", repo, addWorktree(t, repo, "task/finished"))
+	a.ask(t, asks, a.seed(t, store.TaskStatusBacklog, ""))
+	a.switchOn(t, "autosubmit")
+	if got := a.status(t, finished); got == store.TaskStatusWaiting {
+		t.Error("the finished work still waits")
+	}
+	if got := a.status(t, asks); got != store.TaskStatusWaiting {
+		t.Errorf("status = %s, want the task to wait for its answer", got)
 	}
 }

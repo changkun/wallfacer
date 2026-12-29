@@ -11,13 +11,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
-	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // taskWithPicture creates a task with a file and returns where its agent finds it.
@@ -37,29 +34,6 @@ func taskWithPicture(t *testing.T, s *store.Store) (*store.Task, string) {
 		t.Fatal(err)
 	}
 	return task, filepath.Join(s.DataDir(), task.ID.String(), "files", "wanted.png")
-}
-
-func TestReviewTask_TellsTheReviewersOfTheFiles(t *testing.T) {
-	t.Parallel()
-	c := newWaitingChats(t)
-	reviewer := &mockVerifier{result: &wadversarial.VerifyResult{}}
-	c.h.verifier = reviewer
-	task, path := taskWithPicture(t, c.store)
-	for _, err := range []error{
-		c.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusWaiting),
-		c.store.UpdateTaskResult(t.Context(), task.ID, "done", "session", "end_turn", 1),
-		c.store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{c.folder: c.folder}, "task/x"),
-	} {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	rec := callRoute(t, func(w http.ResponseWriter, r *http.Request) { c.h.ReviewTask(w, r, task.ID) }, http.MethodPost, "/x", "")
-	wantResponse(t, rec, http.StatusAccepted, "running")
-	waittest.For(t, testwait.Limit, func() bool { return len(c.h.PendingBackground()) == 0 })
-	if got := reviewer.lastIn.TaskPrompt; !strings.Contains(got, path) {
-		t.Errorf("the reviewers are told %q, without %s", got, path)
-	}
 }
 
 func TestChat_AboutAPromptKnowsTheFilesOfTheTask(t *testing.T) {

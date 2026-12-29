@@ -48,6 +48,7 @@ type MockRunner struct {
 
 	// Recorded call arguments (mutex-protected for race-safety).
 	RunBackgroundCalls    []uuid.UUID
+	Reviews               []hooks.Method
 	StopAgentsCalls       []uuid.UUID
 	CleanupWorktreesCalls []uuid.UUID
 	GenerateTitleCalls    []uuid.UUID
@@ -150,7 +151,12 @@ func (m *MockRunner) RunBackground(taskID uuid.UUID) {
 func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
 
 // ReviewBackground records the review as a run, too.
-func (m *MockRunner) ReviewBackground(taskID uuid.UUID, _ hooks.Method) { m.RunBackground(taskID) }
+func (m *MockRunner) ReviewBackground(taskID uuid.UUID, method hooks.Method) {
+	m.mu.Lock()
+	m.Reviews = append(m.Reviews, method)
+	m.mu.Unlock()
+	m.RunBackground(taskID)
+}
 
 // HookFiles returns the Files of a folder.
 func (m *MockRunner) HookFiles(_ context.Context, _, folder string) ([]*hookfile.File, error) {

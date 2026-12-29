@@ -4,14 +4,12 @@
 package handler_test
 
 import (
-	"context"
 	"net/http"
 	"testing"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/wait/waittest"
 
-	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -25,36 +23,20 @@ func (a *api) leaves(t *testing.T, id uuid.UUID) {
 // beside it.
 func TestAutomation_LeavesTasksOfOthers(t *testing.T) {
 	t.Parallel()
-	waits := func(branch string) func(*testing.T, *api, string) uuid.UUID {
-		return func(t *testing.T, a *api, repo string) uuid.UUID {
-			return a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, branch+uuid.NewString()[:8]))
-		}
+	waits := func(t *testing.T, a *api, repo string) uuid.UUID {
+		return a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/"+uuid.NewString()[:8]))
 	}
 	for name, test := range map[string]struct {
 		seed func(t *testing.T, a *api, repo string) uuid.UUID
 		goes func(a *api, id uuid.UUID) bool // whether it went on, if that is not its status
 	}{
-		"autoimplement": {seed: func(t *testing.T, a *api, _ string) uuid.UUID {
-			id := a.seed(t, store.TaskStatusWaiting, "sess-1")
-			a.failTests(t, id, "signs are not read", 1)
-			return id
-		}},
-		"autotest":   {seed: waits("test/")},
-		"autosubmit": {seed: waits("submit/")},
+		"autosubmit": {seed: waits},
 		"autosync": {seed: func(t *testing.T, a *api, repo string) uuid.UUID {
-			id := waits("sync/")(t, a, repo)
+			id := waits(t, a, repo)
 			commitFile(t, repo, id.String(), "new\n")
 			git(t, repo, "push", "-q", "origin", "main")
 			return id
 		}, goes: func(a *api, id uuid.UUID) bool { return a.r.wasSynced(id) }},
-		"review": {seed: func(t *testing.T, a *api, repo string) uuid.UUID {
-			adversarialtest.NeedEngine(t)
-			oneRoundReview(t, a, func(context.Context, string) (string, error) { return noAttacks, nil })
-			return waits("review/")(t, a, repo)
-		}, goes: func(a *api, id uuid.UUID) bool {
-			task, err := a.s.GetTask(context.Background(), id)
-			return err == nil && task.ReviewOutcome != ""
-		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

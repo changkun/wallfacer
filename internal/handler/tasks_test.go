@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -22,12 +21,11 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
 func TestListTasks_InvalidFailureCategory(t *testing.T) {
@@ -566,37 +564,6 @@ func hasStarted(status store.TaskStatus) bool {
 	return status == store.TaskStatusInProgress || status == store.TaskStatusFailed
 }
 
-// TestTryAutoPromote_DoesNotCountTestRuns verifies that test-run in_progress
-// tasks (IsTestRun=true) do not count against the regular task concurrency limit,
-// so testing tasks cannot starve regular backlog promotions.
-func TestTryAutoPromote_DoesNotCountTestRuns(t *testing.T) {
-	t.Parallel()
-	h, envPath := newTestHandlerWithEnv(t)
-	h.autoimplement.Store(true)
-	ctx := context.Background()
-
-	// Set regular max to 1.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=1\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	// One test-run in_progress task (should not occupy the regular slot).
-	testTask, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test run"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, testTask.ID, store.TaskStatusInProgress)
-
-	_ = h.store.UpdateTaskTestRun(ctx, testTask.ID, true, "")
-
-	// One backlog task that should be promoted.
-	backlog, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
-
-	h.tryAutoPromote(ctx)
-
-	got, _ := h.store.GetTask(ctx, backlog.ID)
-	if !hasStarted(got.Status) {
-		t.Errorf("expected backlog task to be promoted (test-run should not block regular slots), got %s", got.Status)
-	}
-}
-
 // --- checkAndSyncWaitingTasks tests ---
 
 // TestCheckAndSyncWaitingTasks_SkipsNonWaiting verifies that tasks not in the
@@ -721,9 +688,9 @@ func TestCheckAndSyncWaitingTasks_DisabledNoOp(t *testing.T) {
 	}
 }
 
-// --- tryAutoTest tests ---
+// --- tryAutoSubmit tests ---
 
-// waitingInWorktree makes a task that waits, with a worktree that is up to date.
+// waitingInWorktree makes a task whose agent is done, with a worktree that is up to date.
 func waitingInWorktree(t *testing.T, h *Board) *store.Task {
 	t.Helper()
 	ctx := t.Context()
@@ -733,6 +700,7 @@ func waitingInWorktree(t *testing.T, h *Board) *store.Task {
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
+	setTaskSessionID(t, h, task.ID, "sess")
 	got, _ := h.store.GetTask(ctx, task.ID)
 	return got
 }
@@ -747,210 +715,6 @@ func removeWorktrees(t *testing.T, task *store.Task) {
 	}
 }
 
-// TestTryAutoTest_LeavesTaskAlone changes one thing about a task that would be
-// tested, and expects no test.
-func TestTryAutoTest_LeavesTaskAlone(t *testing.T) {
-	t.Parallel()
-	for name, change := range map[string]func(*testing.T, *Board, *store.Task){
-		"switched off by default": nil,
-		"not waiting": func(t *testing.T, h *Board, task *store.Task) {
-			_ = h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusBacklog)
-		},
-		"tested before": func(t *testing.T, h *Board, task *store.Task) {
-			_ = h.store.UpdateTaskTestRun(t.Context(), task.ID, false, "pass")
-		},
-		"being tested": func(t *testing.T, h *Board, task *store.Task) {
-			_ = h.store.UpdateTaskTestRun(t.Context(), task.ID, true, "")
-		},
-		"worktree is gone": func(t *testing.T, _ *Board, task *store.Task) { removeWorktrees(t, task) },
-	} {
-		t.Run(name, func(t *testing.T) {
-			h := newTestHandler(t)
-			task := waitingInWorktree(t, h)
-			if change != nil {
-				h.SetAutotest(true)
-				change(t, h, task)
-			}
-			before, _ := h.store.GetTask(t.Context(), task.ID)
-			h.tryAutoTest(t.Context())
-			if got, _ := h.store.GetTask(t.Context(), task.ID); got.Status != before.Status || got.IsTestRun != before.IsTestRun {
-				t.Errorf("status = %s, test run = %v, want %s and %v as before", got.Status, got.IsTestRun, before.Status, before.IsTestRun)
-			}
-		})
-	}
-}
-
-// TestTryAutoTest_RespectsMaxTestConcurrencyLimit verifies that tryAutoTest does
-// not trigger more test runs than the configured WALLFACER_MAX_CHECKS limit.
-func TestTryAutoTest_RespectsMaxTestConcurrencyLimit(t *testing.T) {
-	t.Parallel()
-	h, envPath := newTestHandlerWithEnv(t)
-	h.SetAutotest(true)
-	ctx := context.Background()
-
-	// Set test-run max parallel to 1 via the dedicated variable.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_CHECKS=1\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	// Create a repo with two worktrees (one per task).
-	repo := setupRepo(t)
-	wt1 := filepath.Join(t.TempDir(), "wt1")
-	wt2 := filepath.Join(t.TempDir(), "wt2")
-	gitRun(t, repo, "worktree", "add", "-b", "branch-1", wt1, "HEAD")
-	gitRun(t, repo, "worktree", "add", "-b", "branch-2", wt2, "HEAD")
-
-	// Two waiting tasks, both eligible for auto-test.
-	task1, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task 1"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task1.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task1.ID, map[string]string{repo: wt1}, "branch-1")
-
-	task2, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task 2"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task2.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task2.ID, map[string]string{repo: wt2}, "branch-2")
-
-	h.tryAutoTest(ctx)
-
-	// With test max=1 and no prior test-run in-progress tasks, exactly one test run should start.
-	tasks := h.store.ListTasks(ctx, false)
-	testInProgress := 0
-	for _, task := range tasks {
-		if task.Status == store.TaskStatusInProgress && task.IsTestRun {
-			testInProgress++
-		}
-	}
-	if testInProgress != 1 {
-		t.Errorf("expected exactly 1 test run to start (max=1), got %d test in_progress", testInProgress)
-	}
-}
-
-// TestTryAutoTest_RegularTasksDoNotConsumeTestSlots verifies that regular
-// in_progress tasks (IsTestRun=false) do not count against the test concurrency
-// limit, so a full backlog of regular work cannot starve auto-test.
-func TestTryAutoTest_RegularTasksDoNotConsumeTestSlots(t *testing.T) {
-	t.Parallel()
-	h, envPath := newTestHandlerWithEnv(t)
-	h.SetAutotest(true)
-	ctx := context.Background()
-
-	// Set test-run max parallel to 1 and regular max to 2.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=2\nWALLFACER_MAX_CHECKS=1\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	// Two regular tasks already in_progress (fills the regular slots).
-	for i := range 2 {
-		reg, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: fmt.Sprintf("regular %d", i)})
-		_ = h.store.ForceUpdateTaskStatus(ctx, reg.ID, store.TaskStatusInProgress)
-
-	}
-
-	// One waiting task eligible for auto-test.
-	repo := setupRepo(t)
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	h.tryAutoTest(ctx)
-
-	// The test run must have started despite both regular slots being full.
-	got, _ := h.store.GetTask(ctx, task.ID)
-	if got.Status != store.TaskStatusInProgress {
-		t.Errorf("expected test task to be promoted to in_progress (regular slots full should not block tests), got %s", got.Status)
-	}
-	if !got.IsTestRun {
-		t.Error("expected IsTestRun to be set on auto-tested task")
-	}
-}
-
-func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *testing.T) {
-	t.Parallel()
-	if runtime.GOOS == "windows" {
-		t.Skip("requires Unix shell")
-	}
-	s, err := storetest.NewFileStore(t, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	cmdPath := filepath.Join(t.TempDir(), "fake-runner.sh")
-	script := "#!/bin/sh\nsleep 0.2\nprintf '%s\\n' '{\"result\":\"need more work\",\"session_id\":\"impl-sess\",\"stop_reason\":\"\",\"is_error\":false,\"total_cost_usd\":0.001}'\n"
-	if err := os.WriteFile(cmdPath, []byte(script), 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	repo := setupRepo(t)
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		WorktreesDir: t.TempDir(),
-		Workspaces:   []string{repo},
-		Binaries:     harness.Binaries{harness.Claude: cmdPath, harness.Codex: cmdPath},
-		AgentNice:    -1, // macOS gives a program in the background no time while the other tests need all of it
-	})
-	t.Cleanup(r.Shutdown)
-
-	h := newHandler(t, s, r, t.TempDir(), []string{repo}, nil)
-	// Only one task is promoted here and nothing else occupies a slot, so the
-	// default cap of 1 is enough — no parallelism override needed.
-	h.SetAutoimplement(true)
-	ctx := context.Background()
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed test follow-up"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	_ = h.store.UpdateTaskResult(ctx, task.ID, "implementation result", "impl-sess", "", 2)
-
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.store.EndTest(ctx, task.ID, "fail", "Automated test verification failed.\n\n- fix the broken assertion"); err != nil {
-		t.Fatal(err)
-	}
-
-	h.tryAutoPromote(ctx)
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status == store.TaskStatusWaiting {
-		t.Fatalf("expected task to resume to in_progress, got %s", got.Status)
-	}
-	if got.LastTestResult != "" {
-		t.Fatalf("expected last_test_result to be cleared on resume, got %q", got.LastTestResult)
-	}
-
-	settle(t, r) // the agent has been told by then
-	events, err := h.store.GetEvents(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	foundFeedback := false
-	for _, event := range events {
-		if event.EventType == store.EventTypeMessage && strings.Contains(string(event.Data), "fix the broken assertion") {
-			foundFeedback = true
-		}
-	}
-	if !foundFeedback {
-		t.Fatal("expected failed test outcome to be told to the agent")
-	}
-}
-
-// --- tryAutoSubmit tests ---
-
 // TestTryAutoSubmit_LeavesTaskAlone changes one thing about a task that would be
 // submitted, and expects it to stay where it is.
 func TestTryAutoSubmit_LeavesTaskAlone(t *testing.T) {
@@ -960,21 +724,18 @@ func TestTryAutoSubmit_LeavesTaskAlone(t *testing.T) {
 		"not waiting": func(t *testing.T, h *Board, task *store.Task) {
 			_ = h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusBacklog)
 		},
-		"not tested": func(t *testing.T, h *Board, task *store.Task) {
-			_ = h.store.UpdateTaskTestRun(t.Context(), task.ID, false, "")
+		"cut off at the limit of an answer": func(t *testing.T, h *Board, task *store.Task) {
+			_ = h.store.UpdateTaskResult(t.Context(), task.ID, "half", "sess", "max_tokens", 1)
 		},
-		"failed its test": func(t *testing.T, h *Board, task *store.Task) {
-			_ = h.store.UpdateTaskTestRun(t.Context(), task.ID, false, "fail")
-		},
-		"being tested": func(t *testing.T, h *Board, task *store.Task) {
-			_ = h.store.UpdateTaskTestRun(t.Context(), task.ID, true, "pass")
+		"its hooks are not allowed": func(t *testing.T, h *Board, task *store.Task) {
+			_ = h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress)
+			_, _ = h.store.HoldForHooks(t.Context(), task.ID, store.HeldHooks{Moment: hooks.Done, Folder: "/repo"})
 		},
 		"worktree is gone": func(t *testing.T, _ *Board, task *store.Task) { removeWorktrees(t, task) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newTestHandler(t)
 			task := waitingInWorktree(t, h)
-			_ = h.store.UpdateTaskTestRun(t.Context(), task.ID, false, "pass")
 			showChecked(t, h, task.ID)
 			if change != nil {
 				h.SetAutosubmit(true)
@@ -1007,7 +768,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 
 	_ = h.store.UpdateTaskWorktrees(ctx, waitingTask.ID, map[string]string{repo: waitingWT}, "waiting-branch")
 
-	_ = h.store.UpdateTaskTestRun(ctx, waitingTask.ID, false, "pass")
+	_ = h.store.UpdateTaskResult(ctx, waitingTask.ID, "done", "", "end_turn", 1)
 	showChecked(t, h, waitingTask.ID)
 
 	doneTask, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verified done task"})
@@ -1015,7 +776,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 
 	_ = h.store.UpdateTaskWorktrees(ctx, doneTask.ID, map[string]string{repo: doneWT}, "done-branch")
 
-	_ = h.store.UpdateTaskTestRun(ctx, doneTask.ID, false, "pass")
+	_ = h.store.UpdateTaskResult(ctx, doneTask.ID, "done", "", "end_turn", 1)
 	showChecked(t, h, doneTask.ID)
 
 	h.tryAutoSubmit(ctx)
@@ -1067,7 +828,7 @@ func TestTryAutoSubmit_SkipsBehindTip(t *testing.T) {
 
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 
-	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
+	_ = h.store.UpdateTaskResult(ctx, task.ID, "done", "", "end_turn", 1)
 	showChecked(t, h, task.ID)
 
 	// Add a commit to main so the worktree is behind by 1.
@@ -1102,7 +863,7 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 
-	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
+	_ = h.store.UpdateTaskResult(ctx, task.ID, "done", "", "end_turn", 1)
 	showChecked(t, h, task.ID)
 
 	h.tryAutoSubmit(ctx)
@@ -1127,7 +888,6 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	h := newTestHandler(t)
 	// No agent is installed here, so the commit message cannot be written.
 	h.SetAutoimplement(true)
-	h.SetAutotest(true)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
 
@@ -1143,7 +903,6 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-autosubmit-fail")
 
-	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
 	showChecked(t, h, task.ID)
 
 	setTaskSessionID(t, h, task.ID, "sess-autosubmit-fail")
@@ -1159,7 +918,7 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	if got := gitRun(t, repo, "rev-list", "--count", "HEAD"); got != "1" {
 		t.Fatalf("expected no placeholder commit to land, got %s commits", got)
 	}
-	if !h.AutoimplementEnabled() || !h.AutotestEnabled() || !h.AutosubmitEnabled() {
+	if !h.AutoimplementEnabled() || !h.AutosubmitEnabled() {
 		t.Fatal("expected board toggles to remain enabled (only the circuit breaker opens)")
 	}
 }
@@ -1770,7 +1529,7 @@ func TestGetWorkspace_IncludesWatcherHealth(t *testing.T) {
 		t.Fatalf("expected watcher_health to be an array, got %T", healthRaw)
 	}
 
-	wantNames := []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review", "host"}
+	wantNames := []string{"auto-promote", "auto-retry", "auto-submit", "auto-sync", "host"}
 	if len(health) != len(wantNames) {
 		t.Fatalf("expected %d watcher health entries, got %d", len(wantNames), len(health))
 	}

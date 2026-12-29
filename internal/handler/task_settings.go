@@ -36,8 +36,6 @@ var (
 		"This task is no longer in the backlog and cannot be edited or moved.")
 	failTaskSchedule = newFailure(http.StatusBadRequest, "task_schedule_invalid",
 		"The start time is not valid. Choose a date and time.")
-	failTaskPattern = newFailure(http.StatusBadRequest, "task_pattern_invalid",
-		"A pattern for the test result is not valid.")
 	failTaskDependencyInvalid = newFailure(http.StatusBadRequest, "task_dependency_invalid",
 		"A task can only be blocked by other tasks. Choose them from the board.")
 	failTaskDependencyUnknown = newFailure(http.StatusUnprocessableEntity, "task_dependency_unknown",

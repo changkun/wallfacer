@@ -18,7 +18,7 @@ func TestTaskEdit_RefusedOutsideTheBacklog(t *testing.T) {
 	const budget = `{"budget":{"minutes":90,"cost_usd":9,"tokens":9000}}`
 	settings := []string{
 		`{"prompt":"other"}`, `{"criteria":"other"}`, `{"model":"opus"}`, `{"sandbox":"claude"}`,
-		`{"sandbox_by_activity":{"testing":"claude"}}`, `{"custom_pass_patterns":["ok"]}`, `{"fresh_start":true}`,
+		`{"sandbox_by_activity":{"title":"claude"}}`, `{"fresh_start":true}`,
 		`{"mount_worktrees":true}`, `{"scheduled_at":null}`, `{"budget":{"cost_usd":9},"prompt":"other","tags":["late"]}`,
 	}
 	a := newAPI(t)

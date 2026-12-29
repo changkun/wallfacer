@@ -157,8 +157,8 @@ func TestDispatchRoute_RunStartsNoMoreThanThereIsRoomFor(t *testing.T) {
 	if queued := f.tasks(t); (queued[0].QueuedAt == nil) == (queued[1].QueuedAt == nil) {
 		t.Errorf("the tasks are queued at %v and %v, want the one without a place queued", queued[0].QueuedAt, queued[1].QueuedAt)
 	}
-	if calls := f.runner.RunCalls(); len(calls) != 1 || f.store.CountRegularInProgress() != 1 {
-		t.Errorf("%d agents work on %d tasks, and the workspace has one place", len(calls), f.store.CountRegularInProgress())
+	if calls := f.runner.RunCalls(); len(calls) != 1 || f.store.CountByStatus(store.TaskStatusInProgress) != 1 {
+		t.Errorf("%d agents work on %d tasks, and the workspace has one place", len(calls), f.store.CountByStatus(store.TaskStatusInProgress))
 	}
 }
 

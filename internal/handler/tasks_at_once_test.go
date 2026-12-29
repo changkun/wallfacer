@@ -18,7 +18,7 @@ import (
 )
 
 // Many decide about the same work at the same moment. One of them gets what they want, so the
-// work is not landed twice, nor tested while it lands.
+// work is not landed twice, nor reviewed while it lands.
 func TestTaskRequests_AtOnceDecideOnce(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
@@ -31,10 +31,13 @@ func TestTaskRequests_AtOnceDecideOnce(t *testing.T) {
 			before  = a.r.started()
 		)
 		for i := range 16 {
-			want := []string{"/done", "/test"}[i%2]
+			want, body := "/done", ""
+			if i%2 == 1 {
+				want, body = "/hooks", `{"review":"one"}`
+			}
 			all.Go(func() {
 				<-begin
-				switch rec := a.post(id, want, "{}"); rec.Code {
+				switch rec := a.post(id, want, body); rec.Code {
 				case http.StatusOK:
 					granted.Add(1)
 				case http.StatusConflict:
@@ -46,10 +49,7 @@ func TestTaskRequests_AtOnceDecideOnce(t *testing.T) {
 		close(begin)
 		all.Wait()
 		if n := a.r.started() - before; n != 1 || granted.Load() != 1 {
-			t.Fatalf("%d requests were granted, and %d tests or landings have begun", granted.Load(), n)
-		}
-		if task := a.task(t, id); task.IsTestRun != (task.Status == store.TaskStatusInProgress) {
-			t.Fatalf("the task is %s, and tested: %t", task.Status, task.IsTestRun)
+			t.Fatalf("%d requests were granted, and %d reviews or landings have begun", granted.Load(), n)
 		}
 	}
 }

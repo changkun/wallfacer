@@ -224,22 +224,3 @@ func TestFiles_AreServedSoThatNothingInThemRuns(t *testing.T) {
 	wantReply(t, a.do(http.MethodGet, "/attachments/"+uuid.NewString(), ""), http.StatusNotFound, "attached_file_not_found")
 	wantReply(t, a.do(http.MethodGet, "/attachments/x", ""), http.StatusBadRequest, "invalid_id")
 }
-
-// Whoever judges the work, or helps to write what it is about, sees what the person
-// has given with it.
-func TestFiles_AreToldToTheOthersWhoReadThePrompt(t *testing.T) {
-	t.Parallel()
-	repo := newRepo(t)
-	a := newManagedAPI(t, repo)
-	picture := a.choose(t, "wanted.png", png)
-	rec := a.do(http.MethodPost, "/tasks", toJSON(t, map[string]any{"prompt": "As in the picture", "files": []string{picture}}))
-	id := decode[store.Task](t, rec).ID
-	path := filepath.Join(a.s.DataDir(), id.String(), "files", "wanted.png")
-
-	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: repo}, "task/x"))
-	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
-	wantReply(t, a.post(id, "/test", ""), http.StatusOK, "testing")
-	if run, _ := a.r.run(id); !strings.Contains(run.prompt, path) {
-		t.Errorf("a test is told %q, without %s", run.prompt, path)
-	}
-}
