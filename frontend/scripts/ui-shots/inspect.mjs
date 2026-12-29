@@ -90,6 +90,14 @@ export function inspect({ foreign }) {
     }
   }
 
+  //    A row with one line of text is no higher than what a finger needs.
+  for (const row of all.filter((e) => e.matches('.row, .app-panel li, [role=menuitem]') && shown(e))) {
+    const range = document.createRange(); range.selectNodeContents(row);
+    const lines = [...range.getClientRects()].filter((r) => r.height > 0 && r.height < 30);
+    const oneLine = lines.length && Math.max(...lines.map((r) => r.top)) < Math.min(...lines.map((r) => r.bottom));
+    if (oneLine && !row.querySelector('img, svg[width="28"]') && row.getBoundingClientRect().height > 48) say('a row is higher than its line needs', row);
+  }
+
   //    What is said about a control has room: it does not hang out of its row, over the next one.
   for (const said of all.filter((e) => e.matches('[role=alert]') && shown(e))) {
     const end = said.getBoundingClientRect().bottom;
