@@ -5,7 +5,6 @@ package spec
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"log/slog"
 	"os"
@@ -101,24 +100,28 @@ func ResolveIndex(workspaces []string) (*Index, error) {
 	return nil, nil
 }
 
-// readFirstH1 scans up to indexTitleScanMax lines of path and returns
-// the text of the first "# heading" line (trimmed). Returns fallback
-// when the file has no H1 within the scan window.
+// readFirstH1 returns the first heading of a file, as [firstH1] does.
 func readFirstH1(path, fallback string) (string, error) {
 	data, err := wholefile.Read(path)
 	if err != nil {
 		return "", err
 	}
-	sc := bufio.NewScanner(bytes.NewReader(data))
+	return firstH1(string(data), fallback), nil
+}
+
+// firstH1 scans up to indexTitleScanMax lines of a text and returns the first
+// "# heading" (trimmed). Returns fallback when there is none in the scan window.
+func firstH1(text, fallback string) string {
+	sc := bufio.NewScanner(strings.NewReader(text))
 	for i := 0; sc.Scan() && i < indexTitleScanMax; i++ {
 		line := strings.TrimRight(sc.Text(), "\r\n")
 		if title, ok := strings.CutPrefix(line, "# "); ok {
 			if trimmed := strings.TrimSpace(title); trimmed != "" {
-				return trimmed, nil
+				return trimmed
 			}
 		}
 	}
 	// Scanner errors on oversized lines etc. — not fatal for title
 	// extraction; fall back so the explorer still pins the entry.
-	return fallback, nil
+	return fallback
 }

@@ -5,48 +5,34 @@ package spec
 
 import (
 	"errors"
-	"fmt"
-	"os"
 	"strings"
-
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // outcomeHeading is the body section the drift pipeline writes its verdict to.
 const outcomeHeading = "## Outcome"
 
-// SetOutcome writes or replaces the "## Outcome" section in a spec's body,
-// preserving the frontmatter byte-for-byte. An existing Outcome section (up to
-// the next "## " heading or end of file) is replaced; otherwise the section is
-// appended. The write is atomic.
-func SetOutcome(path, outcomeBody string) error {
-	data, err := wholefile.Read(path)
-	if err != nil {
-		return fmt.Errorf("read spec %s: %w", path, err)
-	}
-	content := strings.ReplaceAll(string(data), "\r\n", "\n")
+// SetOutcome writes the outcome into a spec, as [withOutcome] does.
+func SetOutcome(path, outcome string) error {
+	return rewrite(path, func(text string) (string, error) { return withOutcome(text, outcome) })
+}
+
+// withOutcome returns the text of a spec with another "## Outcome" section. The
+// header stays byte for byte. An existing section (up to the next "## " heading
+// or the end) is replaced; otherwise the section is appended.
+func withOutcome(text, outcome string) (string, error) {
+	content := strings.ReplaceAll(text, "\r\n", "\n")
 	if !strings.HasPrefix(content, "---\n") {
-		return errors.New("missing frontmatter: file must start with ---")
+		return "", errors.New("missing frontmatter: file must start with ---")
 	}
 	rest := content[4:]
 	end := strings.Index(rest, "\n---\n")
 	if end < 0 {
-		return errors.New("missing frontmatter: no closing --- delimiter")
+		return "", errors.New("missing frontmatter: no closing --- delimiter")
 	}
 	head := content[:4+end+5] // through the closing "---\n"
 	body := content[4+end+5:]
-
-	section := outcomeHeading + "\n\n" + strings.TrimSpace(outcomeBody) + "\n"
-	newBody := replaceOrAppendSection(body, section)
-
-	perm := os.FileMode(0o644)
-	if info, statErr := os.Stat(path); statErr == nil {
-		perm = info.Mode()
-	}
-	if err := wholefile.Write(path, []byte(head+newBody), perm); err != nil {
-		return fmt.Errorf("write spec file: %w", err)
-	}
-	return nil
+	section := outcomeHeading + "\n\n" + strings.TrimSpace(outcome) + "\n"
+	return head + replaceOrAppendSection(body, section), nil
 }
 
 // replaceOrAppendSection replaces an existing "## Outcome" section (spanning to

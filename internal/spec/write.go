@@ -4,9 +4,12 @@
 package spec
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,34 +22,49 @@ import (
 // file already begins with a frontmatter block, so there is nothing to inject.
 var ErrAlreadyHasFrontmatter = errors.New("file already has frontmatter")
 
-// InjectFrontmatter prepends a YAML frontmatter block to a frontmatter-less
-// markdown file, preserving the existing body byte-for-byte. It is the migration
-// path that converts a free-form doc node (see [docNode]) into a lifecycle-
-// managed spec. Defaults fill any zero option: Title from the first `# H1` (else
-// the filename), Status drafted, Effort medium, Author the local git user, Now
-// the current time. Returns [ErrAlreadyHasFrontmatter] when the file already has
-// a frontmatter block. The write is atomic (temp file + rename).
+// InjectFrontmatter gives a plain document the header of a spec, as [withHeader] does.
 func InjectFrontmatter(path string, opts ScaffoldOptions) error {
+	return rewrite(path, func(text string) (string, error) { return withHeader(text, path, opts) })
+}
+
+// UpdateFrontmatter sets fields in the header of a spec, as [withFields] does.
+func UpdateFrontmatter(path string, updates map[string]any) error {
+	return rewrite(path, func(text string) (string, error) { return withFields(text, updates) })
+}
+
+// rewrite replaces a file as a whole with the text that change answers with.
+func rewrite(path string, change func(text string) (string, error)) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("read spec: %w", err)
+	}
 	data, err := wholefile.Read(path)
 	if err != nil {
-		return fmt.Errorf("read spec %s: %w", path, err)
+		return fmt.Errorf("read spec: %w", err)
 	}
-	content := strings.ReplaceAll(string(data), "\r\n", "\n")
-	if strings.HasPrefix(content, "---\n") {
-		return ErrAlreadyHasFrontmatter
+	text, err := change(string(data))
+	if err != nil || text == string(data) {
+		return err
 	}
+	if err := wholefile.Write(path, []byte(text), info.Mode()); err != nil {
+		return fmt.Errorf("write spec: %w", err)
+	}
+	return nil
+}
 
+// withHeader returns the text of a plain document at path with the header of a spec before it,
+// so that the document gets a status. What the options leave out is filled in: the title from
+// the first heading or else the name of the file, the status drafted, the effort medium, the
+// author from git and the current time. The error is [ErrAlreadyHasFrontmatter] for a text that
+// has a header.
+func withHeader(text, path string, opts ScaffoldOptions) (string, error) {
+	content := strings.ReplaceAll(text, "\r\n", "\n")
+	if strings.HasPrefix(content, "---\n") {
+		return "", ErrAlreadyHasFrontmatter
+	}
 	title := opts.Title
 	if title == "" {
-		title, _ = readFirstH1(path, TitleFromFilename(path))
-	}
-	status := opts.Status
-	if status == "" {
-		status = StatusDrafted
-	}
-	effort := opts.Effort
-	if effort == "" {
-		effort = EffortMedium
+		title = firstH1(content, TitleFromFilename(path))
 	}
 	author := opts.Author
 	if author == "" {
@@ -56,22 +74,12 @@ func InjectFrontmatter(path string, opts ScaffoldOptions) error {
 	if now.IsZero() {
 		now = time.Now()
 	}
-
-	out := renderFrontmatter(title, status, effort, author, opts.DependsOn, now) + "\n" + content
-
-	perm := os.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
-		perm = info.Mode()
-	}
-	if err := wholefile.Write(path, []byte(out), perm); err != nil {
-		return fmt.Errorf("write spec file: %w", err)
-	}
-	return nil
+	status, effort := cmp.Or(opts.Status, StatusDrafted), cmp.Or(opts.Effort, EffortMedium)
+	return renderFrontmatter(title, status, effort, author, opts.DependsOn, now) + "\n" + content, nil
 }
 
-// UpdateFrontmatter updates specific fields in a spec file's YAML frontmatter
-// without disturbing the markdown body or field ordering. The updates map keys
-// are YAML field names (e.g., "status", "dispatched_task_id", "updated").
+// withFields returns the text of a spec with other values for fields of its header. The body and
+// the order of the fields stay. The keys are the names of the fields in YAML, such as "status".
 //
 // Supported value types:
 //   - nil: serialized as YAML null
@@ -80,25 +88,18 @@ func InjectFrontmatter(path string, opts ScaffoldOptions) error {
 //   - time.Time: formatted as YYYY-MM-DD
 //   - Date: formatted as YYYY-MM-DD
 //   - other: fmt.Sprint fallback
-//
-// The write is atomic (temp file + rename).
-func UpdateFrontmatter(path string, updates map[string]any) error {
+func withFields(text string, updates map[string]any) (string, error) {
 	if len(updates) == 0 {
-		return nil
-	}
-
-	data, err := wholefile.Read(path)
-	if err != nil {
-		return fmt.Errorf("read spec %s: %w", path, err)
+		return text, nil
 	}
 
 	// Normalize CRLF to LF so files round-tripped through git on Windows
 	// (core.autocrlf=true) parse the same as LF-only files.
-	content := strings.ReplaceAll(string(data), "\r\n", "\n")
+	content := strings.ReplaceAll(text, "\r\n", "\n")
 
 	// Split into frontmatter and body using the same logic as parse.go.
 	if !strings.HasPrefix(content, "---\n") {
-		return errors.New("missing frontmatter: file must start with ---")
+		return "", errors.New("missing frontmatter: file must start with ---")
 	}
 
 	rest := content[4:] // skip opening "---\n"
@@ -109,7 +110,7 @@ func UpdateFrontmatter(path string, updates map[string]any) error {
 			end = len(rest) - 3
 			bodyStart = len(rest) + 1 // past the closing "---", no body
 		} else {
-			return errors.New("missing frontmatter: no closing --- delimiter")
+			return "", errors.New("missing frontmatter: no closing --- delimiter")
 		}
 	}
 
@@ -122,20 +123,20 @@ func UpdateFrontmatter(path string, updates map[string]any) error {
 	// Parse frontmatter into yaml.Node to preserve ordering.
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(fmText), &doc); err != nil {
-		return fmt.Errorf("parse frontmatter: %w", err)
+		return "", fmt.Errorf("parse frontmatter: %w", err)
 	}
 
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
-		return errors.New("unexpected YAML structure: expected document node")
+		return "", errors.New("unexpected YAML structure: expected document node")
 	}
 	mapping := doc.Content[0]
 	if mapping.Kind != yaml.MappingNode {
-		return errors.New("unexpected YAML structure: expected mapping node")
+		return "", errors.New("unexpected YAML structure: expected mapping node")
 	}
 
-	// Apply updates.
-	for key, val := range updates {
-		valNode := toYAMLNode(val)
+	// In a fixed order, so that fields that are new have the same one in every text.
+	for _, key := range slices.Sorted(maps.Keys(updates)) {
+		valNode := toYAMLNode(updates[key])
 		if !updateMappingKey(mapping, key, valNode) {
 			// Key not found — append.
 			mapping.Content = append(mapping.Content,
@@ -150,10 +151,10 @@ func UpdateFrontmatter(path string, updates map[string]any) error {
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(&doc); err != nil {
-		return fmt.Errorf("serialize frontmatter: %w", err)
+		return "", fmt.Errorf("serialize frontmatter: %w", err)
 	}
 	if err := enc.Close(); err != nil {
-		return fmt.Errorf("close yaml encoder: %w", err)
+		return "", fmt.Errorf("close yaml encoder: %w", err)
 	}
 
 	// yaml.Encoder produces a trailing "...\n" document end marker; strip it.
@@ -168,16 +169,7 @@ func UpdateFrontmatter(path string, updates map[string]any) error {
 	out.WriteString("\n---\n")
 	out.WriteString(body)
 
-	// Atomic write (temp file + rename), preserving the original file's mode.
-	perm := os.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
-		perm = info.Mode()
-	}
-	if err := wholefile.Write(path, []byte(out.String()), perm); err != nil {
-		return fmt.Errorf("write spec file: %w", err)
-	}
-
-	return nil
+	return out.String(), nil
 }
 
 // updateMappingKey finds a key in a YAML mapping node and replaces its value.
