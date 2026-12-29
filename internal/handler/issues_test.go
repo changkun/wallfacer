@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +84,7 @@ type issues struct {
 		Tracker, Code, Message string
 		Sources                []string
 	}
+	Unconnected []string
 }
 
 func (f *issueFixture) list(t *testing.T) issues {
@@ -265,9 +267,8 @@ func TestIssues_WithoutGitHub(t *testing.T) {
 	t.Parallel()
 	f := newIssueFixture(t)
 	f.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, &githubtest.Kept{}))
-	for _, path := range []string{"/issues", "/issues/text?url=" + queryEscape(f.gh.URL+"/o/one/issues/1")} {
-		wantReply(t, f.do(http.MethodGet, path, ""), http.StatusUnauthorized, "github_not_connected")
-	}
+	wantReply(t, f.do(http.MethodGet, "/issues", ""), http.StatusOK, `{"issues":[],"unread":[],"unconnected":["github"]}`)
+	wantReply(t, f.do(http.MethodGet, "/issues/text?url="+queryEscape(f.gh.URL+"/o/one/issues/1"), ""), http.StatusUnauthorized, "github_not_connected")
 	f.h.SetGitHub(nil)
 	for _, path := range []string{"/issues", "/issues/text?url=x"} {
 		wantReply(t, f.do(http.MethodGet, path, ""), http.StatusServiceUnavailable, "github_not_set_up")
@@ -275,7 +276,7 @@ func TestIssues_WithoutGitHub(t *testing.T) {
 
 	alone := newManagedAPI(t, newRepo(t))
 	alone.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, f.gh.Connected("me")))
-	wantReply(t, alone.do(http.MethodGet, "/issues", ""), http.StatusOK, `{"issues":[],"unread":[]}`)
+	wantReply(t, alone.do(http.MethodGet, "/issues", ""), http.StatusOK, `{"issues":[],"unread":[],"unconnected":[]}`)
 }
 
 // linearIssue is one that changed some days before the newest of issueFixture.
@@ -293,8 +294,8 @@ func TestIssues_OfBothTrackersAreOneList(t *testing.T) {
 	closed.State = "completed"
 	there.Set(linearIssue("ENG-1", 0), closed, mine, linearIssue("OPS-5", 3))
 	f.reachLinear(there)
-	if got := f.list(t); got.String() != "o/one#3 o/one#5" || len(got.Unread) != 0 {
-		t.Errorf("before Linear is connected there are %s, without %v", got, got.Unread)
+	if got := f.list(t); got.String() != "o/one#3 o/one#5" || len(got.Unread) != 0 || !slices.Equal(got.Unconnected, []string{"linear"}) {
+		t.Errorf("before Linear is connected there are %s, without %v, and %v are not connected", got, got.Unread, got.Unconnected)
 	}
 	f.connectLinear(t, there)
 	if got := f.list(t); got.String() != "OPS-4 o/one#3 ENG-1 o/one#5 OPS-5" || len(got.Unread) != 0 || !got.Issues[0].Mine || got.Issues[0].Source != "OPS" {
@@ -347,16 +348,18 @@ func TestIssues_WhenOneTrackerCannotBeRead(t *testing.T) {
 	}
 	// Who works with Linear alone misses nothing of GitHub.
 	f.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, &githubtest.Kept{}))
-	if got := f.list(t); got.String() != "ENG-1" || len(got.Unread) != 0 {
-		t.Errorf("without a connection to GitHub there are %s, without %v", got, got.Unread)
+	if got := f.list(t); got.String() != "ENG-1" || len(got.Unread) != 0 || !slices.Equal(got.Unconnected, []string{"github"}) {
+		t.Errorf("without a connection to GitHub there are %s, without %v, and %v are not connected", got, got.Unread, got.Unconnected)
 	}
 
 	there.Refuse("", lineartest.WrongKey)
 	for range 2 {
-		wantReply(t, f.do(http.MethodGet, "/issues", ""), http.StatusUnauthorized, "linear_connection_ended")
+		if got := f.list(t); got.missing() != "linear linear_connection_ended" || !slices.Equal(got.Unconnected, []string{"github", "linear"}) {
+			t.Errorf("with a key that has ended %v are not connected, without %v", got.Unconnected, got.Unread)
+		}
 	}
 	wantReply(t, f.do(http.MethodDelete, "/api/linear", ""), http.StatusNoContent, "")
-	wantReply(t, f.do(http.MethodGet, "/issues", ""), http.StatusUnauthorized, "github_not_connected")
+	wantReply(t, f.do(http.MethodGet, "/issues", ""), http.StatusOK, `{"issues":[],"unread":[],"unconnected":["github","linear"]}`)
 }
 
 func TestAnIssueOfLinearBecomesATask(t *testing.T) {

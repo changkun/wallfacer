@@ -31,7 +31,7 @@ mara, who belongs to the repository, writes:
 /** Has the server answer as if the repository of the demo were on GitHub, and Linear connected. */
 export const issuesOf = (opens) => async (page) => {
   await opens((state) => ({ ...state, github: [PAGE], linear: true }))(page);
-  await page.route(/\/issues(\?|$)/, (route) => route.fulfill({ json: { issues, unread: [] } }));
+  await page.route(/\/issues(\?|$)/, (route) => route.fulfill({ json: { issues, unread: [], unconnected: [] } }));
   await page.route('**/api/linear/teams', (route) => route.fulfill({ json: { teams: [{ key: 'OPS', name: 'Operations' }, { key: 'WEB', name: 'Website' }] } }));
   await page.route(/\/issues\/text\?/, (route) => route.fulfill({ json: { about: { kind: 'issue', tracker: 'github', source: 'mara/tally', id: '41', title: issues[0].title, url: issues[0].url }, prompt: TEXT } }));
 };

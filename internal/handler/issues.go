@@ -48,8 +48,8 @@ const (
 type issuePlace struct {
 	issues.Tracker
 	name store.Tracker
-	// sources returns where the issues of the workspace are listed. Without a connection
-	// there can be none.
+	// sources returns where the issues of the workspace are listed. For some trackers this needs
+	// a connection.
 	sources func(ctx context.Context) ([]string, error)
 	// failure returns the answer for a question that the tracker refused.
 	failure func(error) failure
@@ -99,8 +99,12 @@ func (b *Board) issueRepositories(context.Context) ([]string, error) {
 // issueTeams returns the keys of the teams in Linear whose issues the workspace shows: those
 // that were chosen for it, or all that the person is in.
 func (b *Board) issueTeams(ctx context.Context) ([]string, error) {
-	if status, err := b.linear.Status(); err != nil || !status.Connected {
+	status, err := b.linear.Status()
+	if err != nil {
 		return nil, err
+	}
+	if !status.Connected {
+		return nil, issues.ErrNotConnected
 	}
 	if chosen := b.record().LinearTeams; len(chosen) > 0 {
 		return chosen, nil
@@ -133,6 +137,9 @@ type issueList struct {
 	Issues []issueNote `json:"issues"`
 	// Unread has those that could not be read.
 	Unread []unreadIssues `json:"unread"`
+	// Unconnected are the trackers that could have more for the workspace once the person
+	// connects them, or connects them again.
+	Unconnected []store.Tracker `json:"unconnected"`
 }
 
 // issueNote is an issue as the list shows it.
@@ -253,12 +260,11 @@ func askForIssues(ctx context.Context, places []issuePlace, list func(ctx contex
 	return slices.Concat(of...)
 }
 
-// listed makes one list of all answers. It refuses when there is none that could be read. A
-// tracker that the person has not connected is only a reason for that, because nobody misses
-// its issues beside those of another.
+// listed makes one list of all answers. It refuses when none could be read and connecting a
+// tracker would not help.
 func listed(answers []openIssues) (issueList, *refusal) {
-	list := issueList{Issues: []issueNote{}, Unread: []unreadIssues{}}
-	var refused, unconnected *refusal
+	list := issueList{Issues: []issueNote{}, Unread: []unreadIssues{}, Unconnected: []store.Tracker{}}
+	var refused *refusal
 	read := false
 	for _, a := range answers {
 		if a.err == nil {
@@ -266,16 +272,21 @@ func listed(answers []openIssues) (issueList, *refusal) {
 			list.add(a)
 			continue
 		}
-		why := &refusal{failure: a.at.failure(a.err), cause: a.err}
-		if errors.Is(a.err, issues.ErrNotConnected) {
-			unconnected = cmp.Or(unconnected, why)
+		never, ended := errors.Is(a.err, issues.ErrNotConnected), errors.Is(a.err, issues.ErrEnded)
+		if (never || ended) && !slices.Contains(list.Unconnected, a.at.name) {
+			list.Unconnected = append(list.Unconnected, a.at.name)
+		}
+		if never {
 			continue
 		}
-		refused = cmp.Or(refused, why)
+		why := &refusal{failure: a.at.failure(a.err), cause: a.err}
 		list.miss(a, why.failure)
+		if !ended {
+			refused = cmp.Or(refused, why)
+		}
 	}
-	if why := cmp.Or(refused, unconnected); why != nil && !read {
-		return issueList{}, why
+	if refused != nil && !read {
+		return issueList{}, refused
 	}
 	slices.SortStableFunc(list.Issues, func(x, y issueNote) int {
 		switch {
