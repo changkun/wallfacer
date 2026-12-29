@@ -8,14 +8,14 @@ Open the task on the [board](board.md). The tabs answer different questions:
 
 | Question | Tab |
 |---|---|
-| What came out, and does it hold? | **Overview** |
+| What came out, and what is left to do? | **Overview** |
 | What has happened, and what did the agent do? | **Activity** |
 | Where did the time go, and what was it spent on? | **Activity**, *Timeline* |
 | What did it change? | **Changes** |
 
 ### The activity
 
-**Activity** tells what has happened to the task, the first thing first: your messages, what the agent did and what it answered, and each start, check and merge with its time. Everything that the agent did stands under headings, which are the phases of its work. A heading has how long the phase took, and opens to what was done and to its steps. **Expand** opens every heading. Until there is a summary, the headings are the turns of the agent.
+**Activity** tells what has happened to the task, the first thing first: your messages, what the agent did and what it answered, and each start, check and merge with its time. Everything that the agent did stands under headings, which are the phases of its work. A heading has how long the phase took, and opens to what was done and to its steps. The **⋯** menu has **Expand**, which opens every heading, and **Filter**, **Raw** and **Download log**. Until there is a summary, the headings are the turns of the agent.
 
 Attempts that failed before are folded at the beginning.
 

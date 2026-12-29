@@ -86,7 +86,7 @@ An issue in Linear is closed by Wallfacer itself, under your name, once the work
 
 Issues with a certain label can [become tasks by themselves](automation.md#creating-tasks-from-issues).
 
-An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under **Details**. For an issue in Linear it also says there that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
+An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under the title. For an issue in Linear, **Details** also says that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
 ### Files and pictures
 
@@ -204,26 +204,48 @@ A failed task says why on its card: the working copy could not be set up or brou
 
 ## The open task
 
-A click on a card opens the task. The tabs take most of the room. Beside them stand the next step, the messages to the agent, the details, what the task waits for and its pull request. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
+A click on a card opens the task. Under its title is one line with the model, the tags, the budget and whatever else the task has, and under it the tabs, with the actions at their end. On a phone the actions are in the **⋯** menu beside the title. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
 
 ![A task, open at its overview](images/task-detail.png)
 
 | Tab | What it shows |
 |---|---|
-| **Overview** | The last answer of the agent, the [checks](#checks) of its work, and the text of the task. |
+| **Overview** | Where the task stands, and what is left to do. See below. |
 | **Activity** | What has happened to the task from its beginning: your messages, what the agent did and said, checks, merges. See [One task](oversight.md#one-task). |
 | **Changes** | The commits of the task and all changes against the base branch, file by file. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
 
 A task in the backlog has only **Overview** and **Activity**.
 
+The overview begins with what matters in the state of the task:
+
+| The task | What stands first |
+|---|---|
+| is in the backlog | its prompt, what it is blocked by, and its requirements |
+| is being worked on | what the agent does now, and what it wrote last |
+| waits for you | the result, in the words of the agent, and what is [open](#what-is-open) |
+| is done | the result, and where it went: the pull request, the commit, the release |
+| has failed | the reason, with **Resume** as the next step |
+
+Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the tokens, the folders, the branch and the dates.
+
+### What is open
+
+While a task waits, **Open** lists what is left, one line each: a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked.
+
+- **Fix** sends this one line to the agent, which goes on with it. **Fix all** sends all of them.
+- **Reply** at a question leads to the field for your answer.
+- **Rerun** runs a check again that could not run.
+
+**Merge** is the main button only when nothing is open. Until then it is among the other actions, and you can still use it.
+
 ### Checks
 
-**Checks**, in the overview, has a line for everything that was checked: each requirement, each [hook](workspaces.md#hooks), and the review. What came of it is at the end of the line. Press a line to see what there is for it.
+What is not open is one line, such as "5 passed, 2 proven". It opens to a line for each requirement, each [hook](workspaces.md#hooks), and the review. Press one of them to see what there is for it.
 
 An agent that has changed files shows how it checked each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
 
-| At the end of the line | What there is |
+| Beside the requirement | What there is |
 |---|---|
 | **Screenshot** | A picture of something that is seen on a screen |
 | **Test** | A command that runs a test, and what it printed. For a fault, ✕ → ✓ means that there is also what it printed before the change |
@@ -231,13 +253,13 @@ An agent that has changed files shows how it checked each requirement: those tha
 | **Not checked** | Nothing. The reason is below the line if the agent has given one |
 | **Outdated** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
-These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
+These count as proven and not as passed, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
-A hook has its command or its name, and **Passed**, **Failed**, **Error** or **Stopped**. Those that failed come first, and several that have passed are one line, such as "5 passed", which opens to them. The line of a hook opens to the output, also while it runs, or to what its agent has found. **Rerun** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed". You can still merge the work: **Merge** is after **Resume** then, and in the **⋯** menu of the card.
+A hook has its command or its name, and **Passed**, **Failed**, **Error** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Rerun** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
 
-A [review](workspaces.md#review) says how it ended, with several reviewers for example "Passed, 2 of 3". Its line opens to the problems, also those of a reviewer whose vote was lost: the file and the line, one sentence, who found it, and what the agent answered. In the changes, a problem stands at its line.
+A [review](workspaces.md#review) that passed says how it ended, with several reviewers for example "Passed, 2 of 3". If it failed, each problem is a line under **Open**: the file and the line, one sentence, who found it, and what the agent answered. In the changes, a problem stands at its line.
 
 ### Writing to the agent
 
@@ -257,7 +279,7 @@ Until then the message stands above the field, and the card says that there is o
 
 A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you press **Merge**, it is merged a second time. This can be repeated.
 
-**Activity** shows each merge, and **More**, beside the tabs, lists them. **Changes** has all commits of the task, and below them the files that have changed since the last one. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
+**Activity** shows each merge, and **Details** lists them. **Changes** has all commits of the task, and below them the files that have changed since the last one. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
 
 ### Messages between tasks
 

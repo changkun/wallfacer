@@ -26,10 +26,11 @@ times. The parts are divided by the question that a person has:
 | The question | The place |
 |---|---|
 | Where does it stand, and does it need me? | the line above the title |
-| What was asked, what came out, does it hold? | **Overview** |
+| What is it: model, budget, tags, issue? | the line under the title |
+| What came out, what is open, what is proven, what was asked? | **Overview** |
 | What has happened? | **Activity** |
 | What has changed? | **Changes**, and **Preview** where the app can run |
-| What can I do now? | beside the tabs, above the facts |
+| What can I do now? | at the end of the tabs; on a phone in one menu beside the title, and the main step at the foot |
 
 ## Dialog
 
@@ -40,15 +41,16 @@ the task. The names of tabs that are gone lead to where their content is now:
 `verification` to Overview, `events` to Activity.
 
 Above the title stand the state and since when ("Waiting for 2h", "Done 3h ago"), and beside them only what needs
-the person or tells when it goes on (`task/notes.ts`, `besideState`): blocked, failed, files to review. What
-a check has found is in Checks and not there.
+the person or tells when it goes on (`task/notes.ts`, `besideState`): blocked, files to review. What
+a check has found and why a task has failed are in Overview and not there.
 
 ```mermaid
 flowchart LR
-  D[TaskDialog] --> S["TaskSide<br/>next step, facts,<br/>blocked by, pull request"]
+  D[TaskDialog] --> S["TaskFacts<br/>one line"]
+  D --> N["TaskActions<br/>what can be done"]
   D --> F["ReplyForm<br/>the next message"]
   D --> T["tabs"]
-  T --> O["Overview<br/>result, checks, prompt"] & A["Activity<br/>the story"] & C[Changes] & P[Preview]
+  T --> O["Overview<br/>result, open, proven,<br/>prompt, details"] & A["Activity<br/>the story"] & C[Changes] & P[Preview]
   O --> K["TaskChecks<br/>lines of several sources"]
   C -- "comments on lines" --> R[reply.ts]
   F -- "text and files" --> R
@@ -57,25 +59,40 @@ flowchart LR
 
 ## Overview, the tab
 
-**Once the agent has stopped:** the result, the checks, the prompt. **Before:** the
-prompt and the checks. The texts stand on the page, without a box around them.
+A task that waits is a handover: the page says what came out and what is left, and
+the reading ends with a decision. The order is the same in every state, so that
+nothing jumps when the state changes; only what stands first differs.
 
-**Checks** is one list with one line for each thing that was checked, and its state
-as a small mark at the end. A press on a line opens what there is for it in place:
-a picture, an output, a report, the problems that a review has found.
+| State | First |
+|---|---|
+| backlog | the prompt, what it is blocked by, the requirements |
+| at work | what the agent does now, and its last words, in a room of a fixed height (`WorkingNow.vue`) |
+| waiting | the result (`AgentResult.vue`) |
+| done | the result, and where it went (`TaskShipping.vue`) |
+| failed | the reason, once: not also above the title |
+
+Then follow what is open, one line for the rest of the checks, and closed the prompt and
+the details. A long result is cut at half of the window, because what is open must be
+seen without scrolling past the text; **More** opens it.
+
+**Open** has a line for each thing that a person decides or the agent puts right: a question,
+a failed check, each problem of a review by itself, a requirement without proof. The question is taken out of the result
+above it (`question.ts`), so that it stands there once. Each line has one button: **Fix** sends the agent exactly
+this line, **Reply** leads to the field, **Rerun** repeats a check that could not run. The
+report of a check is in the inbox of the task already and goes to the agent with the next message, so the text of Fix
+is short.
+
+**Merge is the main step only when nothing is open** (`leavesOpen` in `task/notes.ts`). It can be pressed all the
+same, because a check can be wrong. A stop on the way to the branch leaves it the main step: pressing it again is what helps.
 
 - The lines come from several sources: the requirements with what the agent has
-  shown (`requirementChecks.ts`), the hooks, the test, the review. A source gives
+  shown (`requirementChecks.ts`) and the hooks with the reviews (`hookChecks.ts`). A source gives
   lines of the one type in `checks.ts`, and the list does not know what they are.
-- What the agent shows is its word, so it has a grey mark. Green and red are for
+- What the agent shows is its word: it is counted as proven, never as passed, and its mark is grey. Green and red are for
   what Wallfacer itself has run.
 - In the backlog there are only requirements, so the list is called that, and it
   has no marks.
-- A review is a line with its worst problem in one sentence. Open, it has a line for
-  each problem: the file and line, one sentence, and what became of it. A press on
-  that shows why it matters, how to see it, and what the reviewer and the agent said
-  about it. `faults.ts` reads this out of the texts of the debate; what it cannot read
-  is shown as it was written, at the end.
+- A source says how many lines it will have (`room`) before it is loaded, and the list keeps that room.
 
 ## Activity
 
@@ -84,8 +101,8 @@ what the agent said, its steps, and what has happened to the task ("Started",
 "Test started", "Done"), each at its place. What has happened is a quiet line
 with its time.
 
-- **Headings.** The phases of the summary are the headings, each with its time and
-  how long it took. Where there is no summary (yet) the turns are. A heading folds
+- **Headings.** The phases of the summary are the headings, each with how long it
+  took; when it was and what it cost is its tooltip. Where there is no summary (yet) the turns are. A heading folds
   the steps below it. What the person wrote and what has happened to the task stands
   between the headings, so the folded story is the summary of the task.
 - **What is open.** Phases are folded and turns are open, because the name of a phase
@@ -93,8 +110,8 @@ with its time.
   person was looking stays open, so nothing closes under their eyes.
 - **Earlier attempts** are folded at the beginning.
 - **Agents.** Where several agents share the work, each heading names the one that did it.
-- **Views**, at the right of the head: *Steps*, *Timeline* (the drawing of the workflow, the
-  bars, and the usage by activity), *Raw output*. The filter of the steps and the log are in the same head.
+- **Views**: *Steps* and *Timeline* (the drawing of the workflow, the
+  bars, and the usage by activity). What is needed now and then is in one menu: filter, expand, raw output, log.
 
 ## What can be done
 
@@ -121,8 +138,8 @@ Comments name the file and the line, and quote the line.
 `ReplyForm.vue` is there once, at the foot of the dialog, and the tabs scroll
 beneath it. A tab that has something for the message (what the app printed, what
 others said) puts it into the store and emits `write`; the dialog gives the field
-the focus. The field is one line until somebody uses it or something goes with the
-message. It becomes one line again after a press elsewhere is over, because a tab
+the focus. The field is one line until somebody uses it, and has no button to send until there is something to send. The
+comments that go with the message are listed on every tab but Changes, where they stand at their lines. It becomes one line again after a press elsewhere is over, because a tab
 that is read at its end moves with it and the press would miss. When the field
 grows, a tab that is read at its end stays there (`ui/keptEnd.ts`) and any other
 does not move.
@@ -132,8 +149,9 @@ does not move.
 | Module | What it does |
 |---|---|
 | `checks.ts` | the one type for a line of Checks, and for a source of them |
-| `requirementChecks.ts`, `testCheck.ts`, `reviewCheck.ts` | the sources |
-| `faults.ts` | the problems of a review, out of the texts of its rounds |
+| `requirementChecks.ts`, `hookChecks.ts` | the sources |
+| `problems.ts`, `verdicts.ts` | the problems that a review has found |
+| `question.ts` | the question at the end of an answer |
 | `story.ts` | the story of a task, out of its events, its turns and its summary |
 | `events.ts` | what an event means, in a few words |
 | `transcript.ts`, `steps/` | the steps of the agent and its raw output |

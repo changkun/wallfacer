@@ -131,7 +131,7 @@ A review costs what its agents use, and that is a part of the cost of the task. 
 
 Use these moments to deploy, to publish, or to do what follows from a change. The commands run in a new copy of the merged commit, or of the release, and not in your folder. In each repository they run for one merge after the other, in the order of the merges. If a hook fails, those after it do not run.
 
-A failed hook does not undo the merge. The task stays done, its card has the name of the hook, and you get a [notification](configuration.md#notifications) if you have switched them on. Open the task, look at the output under **Checks** and press **Rerun**. After a release, you find the output on the Shipping page: press the version under **Releases**.
+A failed hook does not undo the merge. The task stays done, its card has the name of the hook, and you get a [notification](configuration.md#notifications) if you have switched them on. Open the task, press the hook under **Checks** to see its output, and press **Rerun**. After a release, you find the output on the Shipping page: press the version under **Releases**.
 
 If Wallfacer was closed while a hook ran, the hook is stopped and does not run again by itself, because a second deployment can do harm.
 
