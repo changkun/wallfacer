@@ -70,7 +70,7 @@ the rest.
 | Size | Width | Used for |
 |---|---|---|
 | small | 440 px | Signing in with a code, the comments of a spec on a narrow screen |
-| wide | 720 px | A new task, the trash, a workspace, the shortcuts, the system prompts |
+| wide | 720 px | A new task, the trash, a workspace, the shortcuts, the prompts |
 | full | up to 1440 px | An open task |
 
 **One dialog is seen at a time.** A dialog that opens another one steps aside for it

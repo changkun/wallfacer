@@ -90,16 +90,16 @@ function onEnter(e: Event) {
         </LoadState>
       </div>
       <button v-if="isNew" type="button" class="branch-item" :disabled="change.busy()" @click="onEnter">
-        <AppIcon name="add" :size="14" /><span>Create the branch “{{ wanted }}”</span>
+        <AppIcon name="add" :size="14" /><span>Create “{{ wanted }}”</span>
       </button>
       <section v-if="line.length" class="branch-line" aria-labelledby="branch-line">
-        <h3 id="branch-line" class="eyebrow">Merging here</h3>
+        <h3 id="branch-line" class="eyebrow">Merging</h3>
         <RouterLink v-for="{ task, text } in line" :key="task.id" class="branch-item" :to="taskLink(task.id)" @click="close">
           <span>{{ taskName(task) }}</span><small>{{ text }}</small>
         </RouterLink>
       </section>
       <button type="button" class="branch-item" :disabled="openFolder.busy()" @click="openFolder.run()">
-        <AppIcon name="folder" :size="14" /><span>Open the folder</span>
+        <AppIcon name="folder" :size="14" /><span>Open folder</span>
       </button>
     </div>
   </Teleport>

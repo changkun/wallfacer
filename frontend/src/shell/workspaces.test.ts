@@ -269,7 +269,7 @@ describe('the branches', () => {
     await fill(field, 'main');
     expect(() => control(/^Create/)).toThrow();
     await fill(field, 'fix/rail');
-    await press(/^Create the branch/);
+    await press(/^Create “/);
     expect(server.sent('POST /git/create-branch')).toEqual([{ workspace: '/Users/me/app', branch: 'fix/rail' }]);
   });
 

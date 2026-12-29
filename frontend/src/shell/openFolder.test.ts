@@ -200,7 +200,7 @@ describe('the first page', () => {
     useWorkspacesStore().workspaces = [];
     const server = serve({ 'POST /api/workspaces/pick-folder': { path: '/Users/me/new' }, 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
     const { host } = await show(FirstRunPage, { pinia });
-    expect(host.querySelector('h1')!.textContent).toBe('Open a folder to get started');
+    expect(host.querySelector('h1')!.textContent).toBe('Get started');
     expect(host.textContent).not.toContain('Recent');
     await press('Open folder…');
     expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }]);
@@ -213,7 +213,7 @@ describe('the first page', () => {
     store.startedIn = '/Users/me/new';
     const server = serve({ 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
     const { router } = await show(FirstRunPage, { pinia });
-    expect(control('Open another folder…')).toBeTruthy();
+    expect(control('Browse…')).toBeTruthy();
     await press('Open ~/new');
     expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }]);
     expect(router.currentRoute.value.path).toBe('/chat');

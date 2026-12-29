@@ -124,13 +124,6 @@ settings/accountFields.ts: Uses your OpenCode or Pi providers
 settings/accountState.ts: Uses an API key from your environment
 settings/accountState.ts: Uses the saved API key
 settings/accountState.ts: Uses the saved token
-shell/AccountMenu.vue: Sign in via latere.ai
-shell/BranchMenu.vue: Create the branch
-shell/BranchMenu.vue: Open the folder
-shell/ConnectPage.vue: Connect this device
-shell/FirstRunPage.vue: Open a folder to get started
-shell/UnknownPage.vue: Page not found
-shell/WhoseWorkspace.vue: Choose an owner
 shell/WorkspaceDialog.vue: Share notes with agents
 shell/WorkspaceLimits.vue: Turns without you before a pause
 shell/WorkspaceReview.vue: Record approval in commits

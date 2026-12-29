@@ -29,11 +29,11 @@ function open(id: string, folders: string[]) {
 
 <template>
   <main class="first-run">
-    <h1>Open a folder to get started</h1>
+    <h1>Get started</h1>
     <button v-if="here" type="button" class="btn lg first-run-here" :disabled="openingHere.busy()" :title="here" @click="openingHere.run()">
       <AppIcon name="folder" :size="16" /><span>Open{{ ' ' }}</span><span class="path-line">{{ shortPath(here) }}</span>
     </button>
-    <FolderChooser :primary="!here" :label="here ? 'Open another folder…' : 'Open folder…'" verb="Open" failed="The folder was not opened." :use="openFolder" />
+    <FolderChooser :primary="!here" :label="here ? 'Browse…' : 'Open folder…'" verb="Open" failed="The folder was not opened." :use="openFolder" />
 
     <WorkspacesProblem />
     <template v-if="workspaces.workspaces.length">

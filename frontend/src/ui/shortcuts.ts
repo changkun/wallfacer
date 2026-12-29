@@ -22,7 +22,7 @@ export const SHORTCUTS = {
   plan: { keys: 'p', label: 'Switch between Board and Plan', where: 'Everywhere' },
   chat: { keys: 'c', label: 'Open or close the chat', where: 'Everywhere' },
   settings: { keys: 'mod+,', label: 'Settings', where: 'Everywhere' },
-  help: { keys: '?', label: 'Keyboard shortcuts', where: 'Everywhere' },
+  help: { keys: '?', label: 'Shortcuts', where: 'Everywhere' },
   close: { keys: 'escape', label: 'Close dialog or menu', where: 'Everywhere' },
   searchType: { keys: 'sideways', label: 'Change the search type', where: 'Search' },
   searchActions: { keys: 'alt+enter', label: 'More actions', where: 'Search' },
