@@ -68,7 +68,7 @@ func TestGroupsBecomeWorkspaces(t *testing.T) {
 	both := []string{a, b}
 	slices.Sort(both)
 	shop := all[0]
-	if shop.Name != "Shop" || !slices.Equal(shop.Folders, both) || shop.DataKey != keyOf(both...) || *shop.MaxParallel != 2 || !*shop.Autotest || shop.CreatedAt == "" {
+	if shop.Name != "Shop" || !slices.Equal(shop.Folders, both) || shop.DataKey != keyOf(both...) || *shop.MaxParallel != 2 || shop.Hooks[hooks.Landing][0].Review != hooks.OneReviewer || shop.CreatedAt == "" {
 		t.Errorf("the group became %+v", shop)
 	}
 	if all[1].DataKey != keyOf(b) || all[1].Dormant {

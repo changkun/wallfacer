@@ -26,16 +26,17 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 		was                    string
 		model, reviews, smallM string
 	}{
-		"nothing chosen":               {"WALLFACER_AUTO_PUSH=false\nWALLFACER_AUTO_PUSH_THRESHOLD=3\n", "", "", ""},
-		"a program for all":            {"WALLFACER_DEFAULT_SANDBOX=codex\n", "openai", "", ""},
-		"one for the work":             {"WALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_IMPLEMENTATION=Claude\n", "claude", "", ""},
-		"one for tests":                {"WALLFACER_SANDBOX_TESTING=cursor\n", "", "cursor", ""},
-		"a model for tests":            {"WALLFACER_TEST_MODEL=gpt-5\nWALLFACER_SANDBOX_TESTING=cursor\n", "", "gpt-5", ""},
-		"one for titles":               {"WALLFACER_SANDBOX_TITLE=codex\nWALLFACER_SANDBOX_OVERSIGHT=claude\n", "", "", "openai"},
-		"one for titles and its model": {"WALLFACER_SANDBOX_COMMIT_MESSAGE=codex\nCODEX_TITLE_MODEL=mine\n", "", "", "openai/mine"},
-		"a model for titles":           {signedIn + "CLAUDE_TITLE_MODEL=claude-haiku-4-5\nCODEX_TITLE_MODEL=gpt-5-mini\n", "", "", "claude-haiku-4-5"},
-		"one of another account":       {signedIn + "CODEX_TITLE_MODEL=gpt-5-mini\n", "", "", ""},
-		"a program that is gone":       {"WALLFACER_DEFAULT_SANDBOX=gemini\n", "", "", ""},
+		"nothing chosen":                {"WALLFACER_AUTO_PUSH=false\nWALLFACER_AUTO_PUSH_THRESHOLD=3\n", "", "", ""},
+		"a program for all":             {"WALLFACER_DEFAULT_SANDBOX=codex\n", "openai", "", ""},
+		"one for the work":              {"WALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_IMPLEMENTATION=Claude\n", "claude", "", ""},
+		"one for tests":                 {"WALLFACER_SANDBOX_TESTING=cursor\n", "", "cursor", ""},
+		"a model for tests":             {"WALLFACER_TEST_MODEL=gpt-5\nWALLFACER_SANDBOX_TESTING=cursor\n", "", "gpt-5", ""},
+		"numbers for tests and reviews": {"WALLFACER_MAX_TEST_PARALLEL=4\nWALLFACER_REVIEW_FORKS=2\n", "", "", ""},
+		"one for titles":                {"WALLFACER_SANDBOX_TITLE=codex\nWALLFACER_SANDBOX_OVERSIGHT=claude\n", "", "", "openai"},
+		"one for titles and its model":  {"WALLFACER_SANDBOX_COMMIT_MESSAGE=codex\nCODEX_TITLE_MODEL=mine\n", "", "", "openai/mine"},
+		"a model for titles":            {signedIn + "CLAUDE_TITLE_MODEL=claude-haiku-4-5\nCODEX_TITLE_MODEL=gpt-5-mini\n", "", "", "claude-haiku-4-5"},
+		"one of another account":        {signedIn + "CODEX_TITLE_MODEL=gpt-5-mini\n", "", "", ""},
+		"a program that is gone":        {"WALLFACER_DEFAULT_SANDBOX=gemini\n", "", "", ""},
 		"a choice of today": {
 			"WALLFACER_MODEL=opus\nWALLFACER_REVIEW_MODEL=sonnet\nWALLFACER_SMALL_MODEL=haiku\nWALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_TESTING=codex\nWALLFACER_SANDBOX_TITLE=codex\n",
 			"opus", "sonnet", "haiku",
@@ -52,7 +53,7 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 			if !strings.HasPrefix(file, "# mine\n") || strings.Contains(c.was, signedIn) != strings.Contains(file, signedIn) {
 				t.Errorf("the rest of the file has changed:\n%s", file)
 			}
-			for _, old := range []string{"SANDBOX", "TITLE_MODEL", "AUTO_PUSH", "TEST_MODEL"} {
+			for _, old := range []string{"SANDBOX", "TITLE_MODEL", "AUTO_PUSH", "TEST_MODEL", "MAX_TEST", "REVIEW_FORKS"} {
 				if strings.Contains(file, old) {
 					t.Errorf("%s is still in the file:\n%s", old, file)
 				}

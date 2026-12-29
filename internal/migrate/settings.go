@@ -28,6 +28,7 @@ const (
 	oldWorks       = "WALLFACER_SANDBOX_IMPLEMENTATION"
 	oldTests       = "WALLFACER_SANDBOX_TESTING"
 	oldTestModel   = "WALLFACER_TEST_MODEL"
+	oldTestLimit   = "WALLFACER_MAX_TEST_PARALLEL"
 	oldTitles      = "WALLFACER_SANDBOX_TITLE"
 	oldOversight   = "WALLFACER_SANDBOX_OVERSIGHT"
 	oldCommits     = "WALLFACER_SANDBOX_COMMIT_MESSAGE"
@@ -36,7 +37,8 @@ const (
 )
 
 var earlierSettings = map[string]bool{
-	oldWindow: true, oldPush: true, oldPushAfter: true, oldProgram: true, oldWorks: true, oldTests: true, oldTestModel: true,
+	oldWindow: true, oldPush: true, oldPushAfter: true, oldProgram: true, oldWorks: true, oldTests: true, oldTestModel: true, oldTestLimit: true,
+	oldCritics: true, oldRounds: true, oldTokens: true,
 	oldTitles: true, oldOversight: true, oldCommits: true, oldClaudeSmall: true, oldOpenAISmall: true,
 }
 
@@ -113,6 +115,7 @@ func (m *migration) convertSettings() error {
 	changes["WALLFACER_MODEL"] = model
 	// Whoever had others test the work has them review it now.
 	changes["WALLFACER_REVIEW_MODEL"] = cmp.Or(present["WALLFACER_REVIEW_MODEL"], was[oldTestModel], accountOf(was[oldTests]))
+	changes["WALLFACER_MAX_CHECKS"] = cmp.Or(present["WALLFACER_MAX_CHECKS"], was[oldTestLimit])
 	changes["WALLFACER_SMALL_MODEL"] = present["WALLFACER_SMALL_MODEL"]
 	if changes["WALLFACER_SMALL_MODEL"] == "" {
 		if changes["WALLFACER_SMALL_MODEL"], err = m.smallModel(was, model); err != nil {
