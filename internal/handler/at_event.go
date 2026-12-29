@@ -40,9 +40,9 @@ func (b *Board) prepareEvent(ctx context.Context, e calendar.Event) error {
 		return err
 	}
 	_, err = b.writeBrief(ctx, n.ID, func(ctx context.Context, n notes.Note) {
-		text := "The brief is ready"
+		text := "Brief ready"
 		if n.Brief.State != notes.Written {
-			text = "The brief could not be written"
+			text = "Brief failed"
 		}
 		b.tellOfNote(ctx, e, n.ID, "brief", e.When(time.Now())+" · "+text)
 	})
@@ -103,7 +103,7 @@ func (b *Board) writeUpPlanned(ctx context.Context, n notes.Note) error {
 	case errors.Is(err, notes.ErrEmpty) && n.Sound.State == notes.NoSound:
 		return b.Notes().Unplan(n.ID)
 	case errors.Is(err, notes.ErrEmpty):
-		tell(ctx, n, "The recording is not written down")
+		tell(ctx, n, "Recording not transcribed")
 		return nil
 	case errors.Is(err, notes.ErrWriting), errors.Is(err, notes.ErrWritten):
 		return nil
@@ -114,7 +114,7 @@ func (b *Board) writeUpPlanned(ctx context.Context, n notes.Note) error {
 // writtenUp says how a write-up ended.
 func writtenUp(n notes.Note) string {
 	if n.WriteUp.State == notes.Failed {
-		return "The note could not be written up"
+		return "Summary failed"
 	}
 	open := 0
 	for _, p := range n.Proposals {
@@ -123,9 +123,9 @@ func writtenUp(n notes.Note) string {
 		}
 	}
 	if open == 0 {
-		return "The note is written up"
+		return "Summary ready"
 	}
-	return "The note is written up, with " + proposals(open)
+	return "Summary ready, " + proposals(open)
 }
 
 // startPlanned makes the task of a plan. Its date is now, so it starts as soon as there

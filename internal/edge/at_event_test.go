@@ -43,9 +43,9 @@ func TestWhatWasPlannedHappens(t *testing.T) {
 		}
 		made[workspace] = e
 		n := hears()
-		want := "The brief could not be written"
+		want := "Brief failed"
 		if workspace == "gone" {
-			want = "Its brief could not be written. See the server log."
+			want = "Brief failed. See the server log."
 		}
 		if n.Title != "Review for "+workspace || !strings.HasSuffix(n.Text, want) {
 			t.Errorf("the person is told %+v, want %q", n, want)
