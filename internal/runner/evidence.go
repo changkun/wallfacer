@@ -223,12 +223,12 @@ func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput,
 
 // wantChecked hands work to its person that only automation has accepted, when not all of it is
 // checked: its agent has changed it since, to solve a conflict or to have a hook pass.
-func wantChecked(task *store.Task) error {
+func (l *landing) wantChecked(task *store.Task) error {
 	if !task.Landing.ByAutomation || !task.Evidence.LacksSomething() {
 		return nil
 	}
 	return forPerson(store.ProblemChanged, nil, "The agent has changed files since the work was accepted automatically, and has not checked all of it again. "+
-		"Have it check the rest, or accept the work.")
+		"Have it check the rest, or %s.", l.mergeAgain())
 }
 
 // keepEvidence stores what was handed in, also when the run was stopped meanwhile.

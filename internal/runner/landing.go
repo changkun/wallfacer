@@ -256,7 +256,7 @@ func (l *landing) land(task *store.Task) error {
 	if err := l.wantReview(task); err != nil {
 		return err
 	}
-	if err := wantChecked(task); err != nil {
+	if err := l.wantChecked(task); err != nil {
 		return err
 	}
 	if err := l.step(store.StepCommit, constants.LandingStepTimeout, func(ctx context.Context) error {
