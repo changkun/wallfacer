@@ -6,6 +6,7 @@ import Topbar from '../shell/Topbar.vue';
 import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dateField, startOfDay, startOfWeek, withOffset } from '../lib/days';
 import { date, time, weekday } from '../lib/format';
+import { readPermission } from '../lib/notifications';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDialogStore } from '../ui/dialog';
@@ -613,3 +614,15 @@ test('the browser is asked whether it may show reminders when the first one is s
   await press('At the start');
   expect(ask).toHaveBeenCalledTimes(1);
 });
+test('an event with a reminder says so when the browser blocks notifications', async () => {
+  vi.stubGlobal('Notification', { permission: 'denied' });
+  readPermission();
+  const plan = { calendar: 'own', uid: 'e1', workspace: 'one' };
+  await open([anEvent({ title: 'Reminded', plan: { ...plan, remind: 10 } }), anEvent({ uid: 'e2', id: 'e2', title: 'Noted', plan: { ...plan, uid: 'e2', notes: true } })]);
+  await press(/Reminded/);
+  expect(control('Settings', details()).getAttribute('href')).toBe('/settings?tab=notifications');
+  expect(details().textContent).toContain('Notifications are blocked in this browser.');
+  await press(/Noted/);
+  expect(details().textContent).not.toContain('Notifications are blocked');
+});
+
