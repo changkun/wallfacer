@@ -5,8 +5,6 @@ package runner
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -137,26 +135,26 @@ func (r *Runner) ignoreEvidenceIn(ctx context.Context, dir string) error {
 	return os.Chtimes(file, was.ModTime(), was.ModTime())
 }
 
-// sayEvidence returns what an agent that changes files is told about the evidence that it hands
-// in: all of it, for one that is new to the task, and what one is told that goes on. That is only
-// a reminder, unless it was told something else in this conversation or nothing at all.
-func (x *taskRun) sayEvidence(w *worker) (all, goesOn string) {
-	if !w.changesFiles() {
-		return "", ""
-	}
-	folder := x.r.folderOf(x.id).evidence()
-	file := filepath.Join(folder, evidence.FileName)
-	all = prompts.Default.Evidence(prompts.EvidenceData{
-		File: file, Mark: evidenceMark, InCopy: evidenceInCopy,
-		Most: evidence.Most, MostPicture: evidence.MostPicture >> 20,
-		Programs: x.sayPrograms(), Given: sayGiven(folder, x.shows.given),
-	})
-	sum := sha256.Sum256([]byte(all + "\x00" + strings.Join(x.shows.given, "\x00")))
-	if w.told = hex.EncodeToString(sum[:8]); w.told != w.talk.Told {
-		return all, all
-	}
-	return all, fmt.Sprintf("When you change files, test your work again and bring %s up to date.", file)
+// evidenceFile returns the file that the agents of the task write.
+func (x *taskRun) evidenceFile() string {
+	return filepath.Join(x.r.folderOf(x.id).evidence(), evidence.FileName)
 }
+
+// sayEvidence returns what an agent that changes files is told about the evidence that it hands
+// in. One that only finds something out for its lead shows what this has asked for, if anything.
+func (x *taskRun) sayEvidence(w *worker) string {
+	if !w.changesFiles() || x.onlyReads() && len(x.shows.given) == 0 {
+		return ""
+	}
+	return prompts.Default.Evidence(prompts.EvidenceData{
+		File: x.evidenceFile(), Mark: evidenceMark, InCopy: evidenceInCopy,
+		Most: evidence.Most, MostPicture: evidence.MostPicture >> 20,
+		Programs: x.sayPrograms(), Given: sayGiven(x.r.folderOf(x.id).evidence(), x.shows.given),
+	})
+}
+
+// onlyReads reports whether the task is a part whose answer is its result.
+func (x *taskRun) onlyReads() bool { return x.task.IsPart() && x.task.Part.Reads }
 
 // sayGiven numbers the requirements that a task was given. Long ones are in a file, which the
 // agent reads.
@@ -239,7 +237,7 @@ func (x *taskRun) partEvidence(answer string) (rest string) {
 	if handed == "" {
 		return answer
 	}
-	if err := wholefile.Write(filepath.Join(x.r.folderOf(x.id).evidence(), evidence.FileName), []byte(handed), 0o644); err != nil {
+	if err := wholefile.Write(x.evidenceFile(), []byte(handed), 0o644); err != nil {
 		logger.Runner.Warn("the evidence stays in the answer of an agent", "task", x.id, "error", err)
 		return answer
 	}
@@ -326,7 +324,7 @@ func whatIsWrong(err error) string {
 // missing yet, and what was shown before still stands. The question goes from the folder, so that
 // it does not count for the next turn too.
 func (x *taskRun) pause(handed evidence.Handed) evidence.Handed {
-	if err := os.Remove(filepath.Join(x.r.folderOf(x.id).evidence(), evidence.FileName)); err != nil {
+	if err := os.Remove(x.evidenceFile()); err != nil {
 		logger.Runner.Warn("a question of an agent stays in the place of its evidence", "task", x.id, "error", err)
 	}
 	return evidence.Handed{Question: handed.Question, Entries: slices.Clone(x.shows.entries)}
@@ -337,16 +335,20 @@ func (x *taskRun) pause(handed evidence.Handed) evidence.Handed {
 // unless the run is over with the turn: the work is done, whatever comes of this.
 func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 	s := &x.shows
-	if err != nil || s.maker == nil || s.pauses || len(s.missing) == 0 || !s.changed || !s.files.differ(s.begin) || x.isNeeded() {
+	if err != nil || s.maker == nil || s.pauses || len(s.missing) == 0 || !x.hasToShow() || x.isNeeded() {
 		return err
 	}
 	s.asked = true
 	x.aside, x.before = true, new(s.files)
 	x.mail.handsTo(nil)
 	x.note("The agent was asked to show what it has checked.")
-	ask := fmt.Sprintf("Files have changed, and this is missing in %s:\n\n- %s\n\nCheck it now and bring the file up to date. "+
+	why := "Files have changed, and this"
+	if x.onlyReads() {
+		why = "This"
+	}
+	ask := fmt.Sprintf("%s is missing in %s:\n\n- %s\n\nCheck it now and bring the file up to date. "+
 		"Leave \"old\" out of an entry that you have checked again. Where you cannot check something, write why. Change nothing else, unless you find a fault.",
-		filepath.Join(x.r.folderOf(x.id).evidence(), evidence.FileName), strings.Join(s.missing, "\n- "))
+		why, x.evidenceFile(), strings.Join(s.missing, "\n- "))
 	last := ""
 	if s.said != "" {
 		last = "You have done this work already. Your last turn ended with:\n\n" + s.said
@@ -359,6 +361,15 @@ func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 		logger.Runner.Warn("an agent has not shown what is missing", "task", x.id, "error", err)
 	}
 	return nil
+}
+
+// hasToShow reports whether the agents of this run have done something that has to be checked.
+func (x *taskRun) hasToShow() bool {
+	s := &x.shows
+	if x.onlyReads() {
+		return len(s.given) > 0
+	}
+	return s.changed && s.files.differ(s.begin)
 }
 
 // sayUnchanged has the task say at the end of a run when nothing of its work has to be shown,

@@ -63,6 +63,8 @@ Which of them is enough is in [Sign-in and Identity](auth-and-identity.md#two-cr
 
 A task belongs to a person or to an organization, and [Tenant Filtering](data-and-storage.md#tenant-filtering) says who sees it. Lists and streams leave out the others. `WithTask` in `internal/handler/scope.go` stands before every route under `…/tasks/{id}`: a task that the caller may not see gets 404 `task_not_found`, as if there were none.
 
+A [part](task-lifecycle.md#parts) is found by its ID like any task, and is in no list of tasks. Whoever may see it can read all of it with `GET`. Of the changes, only a message, taking a message back and stopping it are possible (`WithTaskOrPart`): any other gets 409 `task_is_part`, because what becomes of a part is up to the agent that has split the task. A task whose parts are open cannot be accepted: 409 `task_parts_open`.
+
 The chat keeps the same rule. While the agent answers in a chat about such a task, `busy_thread_id` in `GET …/agent/sessions` is empty. A message that waited is checked again when its turn comes, with the rights of who sent it.
 
 ## The Way of a Request

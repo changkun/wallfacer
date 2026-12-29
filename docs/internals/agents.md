@@ -112,7 +112,7 @@ The [review](hooks.md#how-a-review-runs) before the landing is no step of a work
 
 ### Handing on
 
-With `dynamic`, only the first step begins by itself. It is told who the others are, and writes to them as to [other tasks](task-lifecycle.md#messages-between-tasks): a file in the outbox, or lines at the end of its answer, with the short name of an agent after `to:`. When its turn ends, those agents work one after the other, and their answers start its next turn. It is done when a turn ends without such a message.
+With `dynamic`, only the first step begins by itself. Without others, it can have agents do [parts](task-lifecycle.md#parts) of the task, each in a copy of its own. Otherwise it is told who the others are, and writes to them as to [other tasks](task-lifecycle.md#messages-between-tasks): a file in the outbox, or lines at the end of its answer, with the short name of an agent after `to:`. When its turn ends, those agents work one after the other, and their answers start its next turn. It is done when a turn ends without such a message.
 
 - With the topology `mesh`, every agent can hand on work, to a depth of `max_handoff_depth`, 3 when it is 0. Without it, only the first one can.
 - A run has at most 20 handovers. After that, the agents are offered nobody, and a message to an agent is answered with the reason.

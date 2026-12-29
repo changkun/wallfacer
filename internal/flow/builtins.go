@@ -24,6 +24,9 @@ var builtins = []Flow{
 // ofAgent begins the name of the flow in which one agent works alone.
 const ofAgent = "agent/"
 
+// Of returns the flow in which one agent works alone.
+func Of(agent string) string { return ofAgent + agent }
+
 // AgentOf returns the agent of a flow in which one agent works alone, such as agent/review. No
 // file can define such a flow, because a short name has no slash.
 func AgentOf(slug string) (agent string, alone bool) {

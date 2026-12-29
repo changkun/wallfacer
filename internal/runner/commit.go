@@ -317,7 +317,7 @@ func (r *Runner) GenerateCommitMessage(ctx context.Context, folder string, data 
 	out, err := r.ask(ctx, r.settings().ChoiceFor(activityCommitMessage), agentRun{
 		role:   "plancommit",
 		prompt: r.promptsMgr.CommitMessage(data), folders: []string{folder},
-		labels: map[string]string{"wallfacer.task.activity": "commit_message_planning"}, need: needOf(agents.CommitMessage),
+		labels: map[string]string{"wallfacer.task.activity": "commit_message_planning"}, need: needOf(agents.CommitMessage, nil),
 	})
 	if err != nil {
 		return "", err

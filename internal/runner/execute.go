@@ -130,11 +130,27 @@ func (x *taskRun) work(ctx context.Context) {
 	answer, err := flow.Execute(ctx, x.flow, x.step)
 	aside := x.aside // whoever is asked for evidence works aside as well
 	x.settle(answer, err)
-	if err = x.askForEvidence(ctx, err); !aside || !x.aside {
+	open := false
+	if err == nil {
+		open, err = x.split(ctx)
+	}
+	if !open {
+		err = x.finish(ctx, err, aside)
+	}
+	x.end(answer, err)
+}
+
+// finish has the work of a run looked at that is finished, unless err is set. A run that was
+// aside from the beginning has nothing for the hooks.
+func (x *taskRun) finish(ctx context.Context, err error, aside bool) error {
+	if err = x.askForEvidence(ctx, err); x.task.IsPart() { // the hooks and the person look at the whole task
+		return err
+	}
+	if !aside || !x.aside {
 		err = x.atDone(ctx, err)
 	}
 	x.sayUnchanged(ctx)
-	x.end(answer, err)
+	return err
 }
 
 // emptyRun is a run that has no agent yet.
@@ -193,7 +209,7 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 	if x.hooks {
 		return func() {}, true
 	}
-	if !x.makeReady(ctx) {
+	if !x.onlyReads() && !x.makeReady(ctx) {
 		return nil, false
 	}
 	remove, err := x.makeScratch()
@@ -203,6 +219,7 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 	}
 	closeMail := x.openMail(ctx)
 	x.openEvidence(ctx)
+	x.openParts()
 	if x.aside {
 		x.before = new(x.shows.begin)
 	}
@@ -319,6 +336,7 @@ func (x *taskRun) end(answer string, err error) {
 	notPassed, sentBack := errors.AsType[*flow.NotPassedError](err)
 	judged, isJudged := errors.AsType[*verdict](err)
 	held, isHeld := errors.AsType[*hookfile.Held](err)
+	refused, isRefused := errors.AsType[*planRefused](err)
 	switch {
 	case x.history != nil:
 		x.r.failTask(x.taskRecord, commitHistoryFailure(x.history))
@@ -330,6 +348,9 @@ func (x *taskRun) end(answer string, err error) {
 		x.hooksFailed(judged)
 	case isHeld:
 		x.holdFor(held, hooks.Done)
+	case isRefused:
+		x.note(fmt.Sprintf("The agent has written %d plans in a row that cannot be used. Message it to continue.", mostPlans))
+		x.waitAfter(x.store.EndNotPassed(x.ctx, x.id, refused.last))
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns, stop: x.stop})
 	default:
@@ -352,9 +373,27 @@ func (x *taskRun) wait() {
 
 func (x *taskRun) waitAfter(next store.TaskStatus, err error) {
 	x.goOnWith(next, err)
-	if !x.goesOn {
+	switch {
+	case x.goesOn:
+	case x.task.IsPart():
+		x.leaveCopies(next)
+	case !x.hasOpenParts():
 		x.r.GenerateOversightBackground(x.id)
 	}
+}
+
+// leaveCopies removes the working copies of a part that is done. Nobody wants what one that only
+// reads has changed there.
+func (x *taskRun) leaveCopies(next store.TaskStatus) {
+	if next != store.TaskStatusDone {
+		return
+	}
+	task, err := x.read()
+	if err != nil {
+		x.check("where a part that is done has worked", err)
+		return
+	}
+	x.r.CleanupWorktrees(x.id, task.WorktreePaths, task.BranchName)
 }
 
 // goOnWith does what follows after the work of a run ended: another turn, or the

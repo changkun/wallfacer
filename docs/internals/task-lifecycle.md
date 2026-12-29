@@ -107,6 +107,7 @@ When the agents have come to an answer, what they have not [shown](#evidence) is
 
 | At the end | What happens |
 |---|---|
+| [parts](#parts) of the task are open | `waiting`; nothing looks at the work yet |
 | an agent has sent the work back as often as it may | `waiting`, with what is wrong; accepted work does not land |
 | a hook has failed | a new run begins with what it has printed, unless it was the third time in a row: then `waiting` |
 | a hook could not run, or a person has stopped it | `waiting`; accepted work does not land |
@@ -158,6 +159,28 @@ An agent writes to another task with a file in its [folder](#the-folder-of-a-tas
 Three limits keep this in bounds. A message has at most 16 KiB. An agent sends at most 20 in a turn. And a task takes at most `max_turns_alone` turns in a row that no person has started, 5 unless the workspace says otherwise. `Alone` counts them, and a message of a person sets it back. Over the limit, messages wait and the console says that the task has paused.
 
 The first prompt says in a few lines what the folder is for (`tellOfOthers` in `internal/runner/messages.go`), and so does every prompt for an agent that does not continue its session. This is left out while there is no other open task. An agent that began alone learns of the others when one of them writes to it: each message says who sent it and what becomes of the answer.
+
+### Parts
+
+The agent of a task can have other agents do parts of its work ([the design](../../specs/shared/workflows-by-agents.md)). It is the *lead* then. A part is a task of its own, see [Data & Storage](data-and-storage.md#parts), and runs as any other: one engine, one form of turns, messages and evidence.
+
+**Who can** (`maySplit` in `internal/runner/parts_plan.go`): a task whose workflow has `dynamic` and one agent, unless the rules of an organization let nothing start without a person. The first prompt tells such an agent how, by `parts.tmpl`. No other agent is told, and a plan that one of them writes all the same is refused.
+
+**The plan** is the file `parts/plan.json` in the [folder of the task](#the-folder-of-a-task), or the same JSON after a line `--- plan` at the end of the answer. `split` takes it at the end of the turn, before anything looks at finished work:
+
+1. `internal/parts` reads it and says everything that is wrong with it. Nothing of such a file is done. The agent is told and works again within the same run; after three in a row (`mostPlans`), the task waits for its person.
+2. What the lead has changed is committed, with the commit hooks of the person, because each part begins with this commit. When that is not possible, the agent is told why, and the plan stays until it has put that right. The commit is made at the end of every turn that leaves parts open, also without a plan.
+3. `Store.SplitWork` makes, changes and cancels the parts in one change.
+
+A turn that leaves parts open is not the end of the work: no evidence is asked for, no hook runs, no summary is written, and the automation does not submit the task. It is `waiting`, and `WaitsForParts` tells that from one that waits for its person.
+
+**A part** begins when the parts that it comes after are done and there is a free place, by the watcher [messages](automation.md#messages). It has a working copy of its own, made from the last commit in that of the lead. Its agent is told by `part.tmpl` what its lead has written and where it finds the whole task; nothing of other tasks, the notes or the budget. The answer of its last turn is the result, and the part is `done`. The copy goes then, with whatever has changed in it. No hook runs for a part, and it gets no title and no summary.
+
+**What the lead reads** is in `parts/`: `state.json` has all parts, how far each is, its time and its cost, and `<name>/` has the answer and the evidence of each. It is written before each turn of the lead and of a part, because not every harness goes on with a conversation, and no prompt relies on what an agent remembers.
+
+**A name in place of an ID.** A part writes to `lead` and to nobody else, and the lead writes to a part by its name. Whatever the lead writes has the part go on, also one that has failed. A new `agent` for a part begins a conversation of its own in the copy of the first one, and is told what it takes over.
+
+**The end.** `work.Stop`, cancelling and deleting do to the parts what they do to the task. When the server stops in the middle of a turn, a part and a task with open parts go on by themselves afterwards, with a message that says what has happened.
 
 ### After the Landing
 
@@ -243,6 +266,7 @@ Each task has a folder `.task` beside its working copies, whose path the agent g
 | `inbox/` | the messages to this task, one file each. One that is taken back before it is read goes |
 | `outbox/` | what the agent writes to other tasks. A file goes when it is sent |
 | `hooks/` | all that a [hook](hooks.md) has printed that failed, one file each. It is there when the agent hears of it |
+| `parts/` | the plan of an agent that has others do [parts](#parts) of its work, and what each part has come to |
 | `budget.md` | what is used of the [budget](#the-budget), when the task has one |
 | `evidence/` | what the agent shows for its [requirements](#evidence), and what it has shown before. `requirements.md` in it has those that are given, when they are too long for a prompt |
 
@@ -299,6 +323,7 @@ An agent ends with the server when the server ends in [good order](api-and-trans
 | State before | Situation | State after |
 |---|---|---|
 | `in_progress` | the working copies are there, and an agent worked | `waiting`, so that a person can look at what was done and continue |
+| `in_progress` | the same, of a [part](#parts) or a task whose parts are not over | `waiting` with a message, with which it goes on by itself |
 | `in_progress` | the working copies are there, the agents had finished, and [hooks](hooks.md#the-runs) ran | `in_progress`; the hooks run again |
 | `in_progress` | a working copy is missing | `failed` with `worktree_setup` |
 | `committing` | in any case | `committing`; it lands from its first step on, in its old place |

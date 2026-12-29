@@ -405,6 +405,28 @@ type EvidenceData struct {
 	Given       string // the requirements that it gets, or where they are; optional
 }
 
+// PartsData holds template variables for what the agent of a task is told that can split its work.
+type PartsData struct {
+	File   string // that it writes, as a whole path
+	Mark   string // the line before the plan at the end of an answer
+	Folder string // of the parts
+	State  string // the file with how far the parts are
+	Places int    // how many agents work at the same time in the workspace, or 0 for no limit
+	Most   int    // parts in one file
+	Agents []string
+}
+
+// PartData holds template variables for what the agent of a part is told.
+type PartData struct {
+	Name   string
+	Do     string
+	Task   string // the file with the task that the part is of
+	State  string // as in PartsData
+	Outbox string // the folder for its messages
+	Lead   string // to whom they go
+	Mark   string // the line before a message at the end of an answer
+}
+
 // HookData holds template variables for the prompt that has an agent follow the instruction of a
 // hook.
 type HookData struct {
@@ -469,6 +491,12 @@ func (m *Manager) Brief(d BriefData) string { return m.render("brief.tmpl", d) }
 // Evidence renders what an agent that changes files is told about the evidence that it hands in.
 // What differs from task to task stands at its end.
 func (m *Manager) Evidence(d EvidenceData) string { return m.render("evidence.tmpl", d) }
+
+// Parts renders what the agent of a task is told that can split its work.
+func (m *Manager) Parts(d PartsData) string { return m.render("parts.tmpl", d) }
+
+// Part renders what the agent of a part is told. What differs from part to part stands at its end.
+func (m *Manager) Part(d PartData) string { return m.render("part.tmpl", d) }
 
 // Hook renders the prompt that has an agent follow the instruction of a hook.
 func (m *Manager) Hook(d HookData) string { return m.render("hook.tmpl", d) }
