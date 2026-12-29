@@ -65,7 +65,7 @@ const typed = computed(() => (code.value ? `${code.value.code.slice(0, 4)}-${cod
         <span v-if="way && !entering && !way.encrypted" class="row-help">Not encrypted: others on this network can read the traffic.</span>
       </span>
       <span v-if="!way" class="row-end">No network address found</span>
-      <AppSelect v-else class="row-end" :model-value="shown" :options="ways" :text="value" aria-label="Address" :disabled="choosing.busy()" @update:model-value="choose" />
+      <AppSelect v-else small class="row-end" :model-value="shown" :options="ways" :text="value" aria-label="Address" :disabled="choosing.busy()" @update:model-value="choose" />
     </div>
     <form v-if="shown === 'own' && (entering || !way)" class="row row-stacks" aria-label="Custom URL" @submit.prevent="choosing.run('own')">
       <span class="row-main">

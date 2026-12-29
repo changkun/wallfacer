@@ -49,7 +49,7 @@ This replaces the plan of October 2026 to keep Topos only and to drop fleets
 |---|---|---|
 | New task, chat, agent | Two fields: harness and model | One: **Model** |
 | Card, details, conversation | "Claude Code", with its logo | The model as plain text, and after a run the one that did the work |
-| Settings | **Harnesses**, one card for each program | **Models**, one card for each account |
+| Settings | **Harnesses**, one card for each program | **Models**, one row for each account |
 | The default | A default harness, and a model for some of them | One model for work, one for tests and one for small things such as titles |
 | What a program lacks | A sentence about the harness | It is not chosen for that |
 
@@ -71,8 +71,8 @@ its own has other models; then only its default is offered, and any name can be 
 
 ### Settings, Models
 
-The three default models, and a card for each account: **Claude**, **OpenAI**, **Cursor** and **Other providers**. A card
-that is not ready says the one thing that is missing. When that is the program, it has the command that installs it, to
+The default model, and a row for each account: **Claude**, **OpenAI**, **Cursor** and **Other providers**. A press
+on a row that is not ready shows the one thing that is missing. When that is the program, it has the command that installs it, to
 copy, or the page that says how.
 
 **Test** asks an agent a short question with what is typed, and says whether an answer came.

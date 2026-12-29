@@ -53,7 +53,7 @@ async function goTo(name: RegExp) {
 }
 const drawing = () => document.querySelector('[aria-label="Workflow"]')!;
 /** The workflow as the list that it is changed in. */
-const steps = () => document.querySelector('[aria-label="Steps"]')!;
+const steps = () => section('Steps').querySelector('ol')!;
 /** Its places from top to bottom, without what is between them. */
 const places = () => [...steps().children].filter((li) => !li.classList.contains('steps__between')).map(saysOf);
 const menu = () => document.querySelector('[role="menu"]')!;
@@ -79,22 +79,23 @@ function saysOf(el: Element) {
   for (const mark of said.querySelectorAll('.mark-tile')) mark.remove();
   return textsIn(said);
 }
-/** Who has the work of the workflow for new tasks, one after the other, and what is with each. */
-const relay = () => [...section('Workflows').querySelectorAll('.relay__holder')].map(saysOf);
+/** What of the workflow for new tasks is with whom now. */
+const now = () => [...section('Workflows').querySelectorAll('[aria-label="Current tasks"] > li')].map(saysOf);
 /** New tasks of the workspace get this workflow. */
 function takesNew(workflow: string) {
   const { workspace } = aWorkspace('w1', ['/work/api']);
   openWorkspace('w1', ['/work/api'], { workspace: { ...workspace, workflow } });
 }
 
-test('the workflow for new tasks is first, as the way of a task to the person, and the others are rows', async () => {
+test('the workflow for new tasks is first, and each has in one line how a task runs through it', async () => {
   takesNew('judged');
-  const JUDGED: Flow = { ...REVIEW, slug: 'judged', name: 'Judged', steps: [step('scout', 'Pathfinder'), step('impl', 'Implementation'), step('critic', 'Careful critic', { back_to: 'impl', at_most: 3 })] };
+  const JUDGED: Flow = { ...REVIEW, slug: 'judged', name: 'Judged' };
   const { router } = await open('/agents', { 'GET /api/flows': [IMPLEMENT, REVIEW, JUDGED, TEAM] });
-  expect(relay()).toEqual(['Task', 'Pathfinder', 'Implementation', 'Careful critic Back to Implementation, at most 3 times', 'You']);
-  expect(rowsOf('Workflows')).toEqual(['Implement', 'Review twice', 'Team']);
-  expect(saysOf(row('Workflows', 'Review twice'))).toBe('Review twice Pathfinder Implementation , Careful critic');
+  expect(rowsOf('Workflows')).toEqual(['Judged', 'Implement', 'Review twice', 'Team']);
+  expect(saysOf(row('Workflows', 'Judged'))).toBe('Judged Default Pathfinder Implementation, Careful critic');
+  expect(saysOf(row('Workflows', 'Review twice'))).toBe('Review twice Pathfinder Implementation, Careful critic');
   expect(saysOf(row('Workflows', 'Team'))).toBe('Team Implementation Pathfinder');
+  expect(now()).toEqual([]);
   await press('Judged', section('Workflows'));
   expect(router.currentRoute.value.path).toBe('/agents/workflow/judged');
 });
@@ -109,28 +110,26 @@ test('each agent of the workflow for new tasks has the task that it works on, an
     at('r4', 'Of another', { status: 'in_progress', flow_id: 'team', steps: [{ agent: 'scout', turn: 1 }] }),
   ]);
   const { router } = await open();
-  expect(relay()).toEqual(['Task', 'Pathfinder', 'Implementation Running Mend the login', 'Careful critic', 'You Waiting Shorten the logs +1']);
-  await press(/Mend the login$/, section('Workflows'));
+  expect(now()).toEqual(['Running Mend the login Implementation', 'Waiting Shorten the logs +1 You']);
+  await press(/Mend the login/, section('Workflows'));
   expect(router.currentRoute.value.query.task).toBe('r1');
 });
 
 test('one agent alone can take new tasks, and Implement takes those of a workflow that is gone', async () => {
   takesNew('agent/scout');
   const { router } = await open();
-  expect(relay()).toEqual(['Task', 'Pathfinder', 'You']);
-  expect(rowsOf('Workflows')).toEqual(['Implement', 'Review twice', 'Team']);
+  expect(rowsOf('Workflows')).toEqual(['Pathfinder', 'Implement', 'Review twice', 'Team']);
   await press('Pathfinder', section('Workflows'));
   expect(router.currentRoute.value.path).toBe('/agents/agent/scout');
   takesNew('gone');
   await router.push('/agents');
   await settle();
-  expect(relay()).toEqual(['Task', 'Implementation', 'You']);
+  expect(saysOf(row('Workflows', 'Implement'))).toBe('Implement Default Implementation');
 });
 
-test('agents that get parts of the work from another are together', async () => {
-  takesNew('team');
-  await open('/agents', { 'GET /api/flows': [{ ...TEAM, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder'), step('critic', 'Careful critic')] }] });
-  expect([...section('Workflows').querySelectorAll('.relay__holders')].map(saysOf)).toEqual(['Task', 'Implementation', 'Pathfinder Careful critic', 'You']);
+test('agents that get parts of the work from another are named together', async () => {
+  await open('/agents', { 'GET /api/flows': [IMPLEMENT, { ...TEAM, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder'), step('critic', 'Careful critic')] }] });
+  expect(saysOf(row('Workflows', 'Team'))).toBe('Team Implementation Pathfinder, Careful critic');
 });
 
 test('the agents of the person are rows, and nothing that comes with Wallfacer is among them', async () => {
@@ -143,7 +142,7 @@ test('the agents of the person are rows, and nothing that comes with Wallfacer i
 test('without an agent of the person there is a word for it, and still the workflow that does the work', async () => {
   await open('/agents', { 'GET /api/agents': AGENTS.filter((a) => a.builtin), 'GET /api/flows': [IMPLEMENT] });
   expect(textsIn(section('All agents'))).toBe('All agents New No agents yet');
-  expect(relay()).toEqual(['Task', 'Implementation', 'You']);
+  expect(rowsOf('Workflows')).toEqual(['Implement']);
 });
 
 test('a row shows how the last run ended, and when', async () => {
@@ -191,7 +190,7 @@ test('a template opens as a whole agent, and nothing is saved before the person 
 
 test('an agent without files has who can still read them named, by the model that it has', async () => {
   await open('/agents/agent/spare');
-  const readers = () => document.querySelector('.agent__reads')?.textContent;
+  const readers = () => [...document.querySelectorAll('.row-help')].map(wordsOf).at(0);
   expect(readers()).toBe('Cursor and Other providers can still read files');
   await press('Read-only');
   expect(readers()).toBeUndefined();
@@ -662,7 +661,7 @@ test('an address of an agent that comes with Wallfacer leads to where its work i
 
 test('an agent that a workflow uses is not deleted', async () => {
   await open('/agents/agent/scout', { 'DELETE /api/agents/spare': new Refusal(409, 'A workflow uses this agent.', 'agent_in_use', { flows: ['Nightly', 'Weekly'] }) });
-  expect(wordsOf([...document.querySelectorAll('section')].find((s) => s.textContent!.startsWith('Workflows'))!)).toContain('Review twice, Team');
+  expect([...document.querySelectorAll('.row')].map(wordsOf).find((row) => row.startsWith('Workflows'))).toContain('Review twice, Team');
   await press('More actions');
   expect(control(/^Delete/, menu()).getAttribute('aria-disabled')).toBe('true');
   await goTo(/^Spare/);

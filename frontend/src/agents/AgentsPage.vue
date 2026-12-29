@@ -78,7 +78,7 @@ async function deleted() {
       @saved="saved('agent', $event)" @copy="router.push(newLink('agent', agent.slug))" @deleted="deleted"
     />
     <NewAgent v-else-if="asked.what === 'agent' && !named" :key="`${open} ${from}`" :template="template" :taken="taken.agent.value" @saved="saved('agent', $event)" />
-    <PageFrame v-else-if="!agent" width="full" :title="asked.what === 'agent' ? 'Agent not found' : 'Workflow not found'" description="Its file was deleted or renamed." />
+    <PageFrame v-else-if="!agent" :title="asked.what === 'agent' ? 'Agent not found' : 'Workflow not found'" description="Its file was deleted or renamed." />
   </div>
 </template>
 
@@ -90,12 +90,16 @@ async function deleted() {
   padding-bottom: var(--foot-room);
   overflow-y: auto;
 }
+/* In the column of the page below it. */
 .agents__problems {
-  margin: 16px 28px 0;
+  box-sizing: border-box;
+  max-width: 860px;
+  margin: 16px auto 0;
+  padding-inline: 28px;
 }
 @media (max-width: 720px) {
   .agents__problems {
-    margin-inline: 14px;
+    padding-inline: 14px;
   }
 }
 </style>

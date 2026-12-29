@@ -47,7 +47,7 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
 <template>
   <form ref="form" class="hook-form" :aria-label="hook ? 'Edit hook' : 'New hook'" @submit.prevent="closeAfter(saving.run())">
     <!-- An agent works on what is there, and at a checkout there is nothing yet. -->
-    <AppSegments v-if="moment !== CHECKOUT" v-model="kind" class="hook-form__kind" compact label="Run" :options="KINDS" />
+    <AppSegments v-if="moment !== CHECKOUT" v-model="kind" class="hook-form__kind" label="Run" :options="KINDS" />
     <label v-if="asks" class="hook-form__ask">
       <span>Instructions</span>
       <textarea v-model="draft.ask" class="field" rows="3" placeholder="Check that every new option is documented" />
@@ -64,7 +64,7 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
       <template v-if="asks">
         <div v-if="moment === 'done'" class="hook-form__line">
           <span>File access</span>
-          <AppSegments v-model="access" compact label="File access" :options="ACCESS" />
+          <AppSegments v-model="access" label="File access" :options="ACCESS" />
         </div>
         <div class="hook-form__line">
           <span>Model</span>
@@ -97,7 +97,7 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
     </template>
     <p v-if="saving.error.value || removing.error.value" class="hook-form__error" role="alert">{{ saving.error.value || removing.error.value }}</p>
     <div class="hook-form__foot">
-      <button v-if="hook" type="button" class="btn ghost danger" :disabled="removing.busy()" @click="closeAfter(removing.run())">Delete</button>
+      <button v-if="hook" type="button" class="btn quiet danger at-edge" :disabled="removing.busy()" @click="closeAfter(removing.run())">Delete</button>
       <button v-if="!all" type="button" class="btn quiet at-edge" @click="all = true">More options</button>
       <button type="button" class="btn quiet hook-form__cancel" @click="emit('close')">Cancel</button>
       <button type="submit" class="btn" :disabled="missing || saving.busy()">Save</button>
@@ -114,7 +114,7 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
 label,
 .hook-form__line {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-columns: 148px minmax(0, 1fr);
   align-items: center;
   gap: 2px 8px;
 }
@@ -142,6 +142,7 @@ label > span,
 }
 .field.mono::placeholder {
   font-family: var(--font-sans);
+  font-size: var(--fs-base);
 }
 .hook-form__foot {
   display: flex;

@@ -37,5 +37,5 @@ async function ask() {
 </script>
 
 <template>
-  <div><button type="button" class="btn danger" :disabled="deleting.busy()" @click="ask">Delete workspace…</button></div>
+  <div class="group"><div class="group-foot"><button type="button" class="btn quiet danger at-edge" :disabled="deleting.busy()" @click="ask">Delete workspace…</button></div></div>
 </template>

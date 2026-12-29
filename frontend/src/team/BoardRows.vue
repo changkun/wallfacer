@@ -70,7 +70,7 @@ async function takeDown() {
         v-if="decides" :model-value="view.board.owner" :options="see.map((p) => ({ value: p.id, label: titleOf(view, p.id) }))"
         aria-label="Board owner" small @update:model-value="handOn"
       />
-      <button v-else-if="isFree" type="button" class="btn ghost" :disabled="changing.busy('owner')" @click="changing.run({ owner: view.you })">Take over</button>
+      <button v-else-if="isFree" type="button" class="btn quiet" :disabled="changing.busy('owner')" @click="changing.run({ owner: view.you })">Take over</button>
       <template v-else>{{ owner }}</template>
     </span>
   </div>
@@ -85,7 +85,7 @@ async function takeDown() {
   <div v-if="decides || $slots.default" class="row">
     <span class="row-end">
       <slot />
-      <button v-if="decides" type="button" class="btn ghost danger" :disabled="taking.busy()" @click="takeDown">Delete…</button>
+      <button v-if="decides" type="button" class="btn quiet danger" :disabled="taking.busy()" @click="takeDown">Delete…</button>
     </span>
   </div>
 </template>

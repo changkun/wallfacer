@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// What opens a list to choose from: the chosen value and an arrow. As a row of a sheet it is
-// the name of what is set, and its value.
+// What opens a list to choose from: the chosen value and an arrow. The slot "mark" stands before
+// the value, such as a logo. As a row of a sheet it is the name of what is set, and its value.
 import { computed, ref } from 'vue';
 import AppIcon from './AppIcon.vue';
 
@@ -32,6 +32,7 @@ defineExpose({ anchor: computed(() => (props.row ? value.value : button.value)) 
     :aria-expanded="open" :aria-controls="open ? list : undefined"
   >
     <span v-if="row" class="option__name">{{ row }}</span>
+    <slot name="mark" />
     <span ref="value" class="select-button__value" :class="{ nothing: !text }">{{ text || placeholder }}</span>
     <AppIcon v-if="!row" class="select-button__caret" name="chevron-down" :size="14" />
   </button>
@@ -62,7 +63,6 @@ defineExpose({ anchor: computed(() => (props.row ? value.value : button.value)) 
   border-color: transparent;
   background: none;
   color: var(--ink-2);
-  font-size: var(--fs-sm);
 }
 .select-button.option {
   gap: 0;

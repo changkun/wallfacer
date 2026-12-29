@@ -56,14 +56,14 @@ const { open, button, anchor } = useBarPanel(() => ({
   background: var(--warn);
 }
 .automation-panel {
-  width: 240px;
+  width: 248px;
+  padding: 0 4px 4px;
 }
 .automation-panel__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 6px 0 14px;
+  padding: 6px 2px 0 14px;
   color: var(--ink-3);
-  font-size: var(--fs-sm);
 }
 </style>

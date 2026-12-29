@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // Chooses the model that an agent runs on. The button is the logo of whose model it is, and
-// its name is the tooltip. The list has the
-// newest models of each account; certain versions and models by their name are behind a row
-// each. Every place in which a model can be chosen has this field.
+// its name is the tooltip; in a form and in a row of a page the name stands beside it. The list
+// has the newest models of each account; certain versions and models by their name are behind a
+// row each. Every place in which a model can be chosen has this field.
 import { computed, ref, watch } from 'vue';
 import type { BoardRules } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import SearchList from '../ui/SearchList.vue';
+import SelectButton from '../ui/SelectButton.vue';
 import { foundModels, logoOf, modelName, newestModels, type ModelPage, type ModelRow } from './models';
 
 const model = defineModel<string>({ required: true });
@@ -18,6 +19,8 @@ const props = defineProps<{
   none?: string;
   /** One of the fields of a form. */
   framed?: boolean;
+  /** The value of a row on a page: words and an arrow. */
+  small?: boolean;
   disabled?: boolean;
   /** The rules that hold where the agent works. */
   rules?: BoardRules | null;
@@ -27,14 +30,15 @@ const config = useConfigStore();
 const open = ref(false);
 const page = ref<ModelPage>('newest');
 const words = ref('');
-const trigger = ref<HTMLElement | null>(null);
+const trigger = ref<HTMLElement | InstanceType<typeof SelectButton> | null>(null);
+const anchor = computed(() => (trigger.value && 'anchor' in trigger.value ? trigger.value.anchor : trigger.value));
 watch(open, () => { page.value = 'newest'; });
 
 const standard = computed(() => config.server?.model ?? '');
 /** The logo says the account already. */
 const standardNote = computed(() => (config.server?.models.some((a) => a.account === standard.value) ? '' : modelName(config.server, standard.value)));
 /** None where a sentence stands in the place of a model: "Same as the task". */
-const logo = computed(() => (props.framed && props.none && !model.value ? null : logoOf(config.server, model.value)));
+const logo = computed(() => ((props.framed || props.small) && props.none && !model.value ? null : logoOf(config.server, model.value)));
 const name = computed(() => modelName(config.server, model.value) || props.none || 'Default');
 /** What the default one is, where nothing is chosen and the console knows it. */
 const usual = computed(() => (name.value === 'Default' ? modelName(config.server, standard.value) : ''));
@@ -64,12 +68,15 @@ function choose({ key, opens }: ModelRow) {
 </script>
 
 <template>
-  <span class="model-field"><button
-    ref="trigger" type="button" :class="framed ? 'btn ghost model-field__framed' : ['icon-btn', { on: open }]" :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`"
+  <span class="model-field" :class="{ 'words-only': small }"><SelectButton
+    v-if="framed || small" ref="trigger" :small="small" :text="name" :open="open"
+    :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`" :disabled="disabled" @click="open = !open" @keydown.down.prevent="open = true"
+  ><template v-if="logo" #mark><LogoMark :name="logo" plain :size="15" /></template></SelectButton><button
+    v-else ref="trigger" type="button" class="icon-btn" :class="{ on: open }" :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`"
     :disabled="disabled" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open" @keydown.down.prevent="open = true"
-  ><LogoMark v-if="logo" :name="logo" plain :size="framed ? 15 : 18" /><template v-if="framed"><span class="model-field__name">{{ name }}</span><AppIcon name="chevron-down" :size="14" /></template></button>
+  ><LogoMark v-if="logo" :name="logo" plain :size="18" /></button>
   <SearchList
-    v-model:open="open" v-model:words="words" :anchor="trigger" :items="rows" :bare="page === 'newest'" :current="model"
+    v-model:open="open" v-model:words="words" :anchor="anchor" :items="rows" :bare="page === 'newest'" :current="model"
     label="Search or enter a model" :placeholder="find" list-label="Models" @choose="choose"
   >
     <template #group="{ item }"><LogoMark :name="logoOf(config.server, item.key)" plain :size="14" /> {{ item.group }}</template>
@@ -89,16 +96,9 @@ function choose({ key, opens }: ModelRow) {
 .model-field {
   display: inline-flex;
   flex: none;
+}
+.model-field:not(.words-only) {
   max-width: 100%;
-}
-.model-field__framed {
-  min-width: 0;
-}
-.model-field__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .model-row {
   flex: 1;

@@ -42,7 +42,8 @@ the top: "$18.98 for 16 tasks" beside the one period of the page, how many of th
 merged, wait, failed or were cancelled and what each group cost, the cost per day in bars that
 are made of the same outcomes, and the few tasks that cost the most and brought nothing. The
 period (`days=`, where 0 is all time) and whether the details are open (`view=details`) are in
-the address. The period starts as the server's `agent_session_window_days`. The former address
+the address. All of it stands in groups on the page, without a card
+([Classes](tokens-and-primitives.md#classes)). The period starts as the server's `agent_session_window_days`. The former address
 `/analytics` leads here with its period; `view=time`, once a view of its own, opens the details.
 
 An outcome (`internal/analytics/outcome.go`) is what has become of a task until now, and holds

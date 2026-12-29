@@ -19,7 +19,7 @@ const now = useNow();
   align-items: center;
   gap: 5px;
   color: var(--ink-3);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
