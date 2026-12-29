@@ -43,25 +43,30 @@ function byHand() {
 
 <template>
   <AgentEditor v-if="start" :start="start" :written="written" :taken="taken" @saved="emit('saved', $event)" />
-  <PageFrame v-else title="New agent">
-    <AtFoot>
-      <h2 v-if="!phone" class="new-agent__label">Purpose</h2>
-      <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
-      <MarkdownField v-model="purpose" :rows="4" label="Purpose" :placeholder="phone ? 'Purpose of the agent' : 'Finds input that is not validated'">
-        <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
-      </MarkdownField>
-    </AtFoot>
-    <div class="new-agent__ways">
-      <button v-if="!phone" type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
-        {{ writing.busy() ? 'Generating…' : 'Generate' }}
-      </button>
-      <button type="button" class="btn quiet" :disabled="writing.busy()" aria-label="Blank agent" @click="byHand">Blank</button>
+  <PageFrame v-else title="New agent" width="full">
+    <div class="new-agent">
+      <AtFoot>
+        <h2 v-if="!phone" class="new-agent__label">Purpose</h2>
+        <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
+        <MarkdownField v-model="purpose" quiet :rows="4" label="Purpose" :placeholder="phone ? 'Purpose of the agent' : 'Finds input that is not validated'">
+          <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
+        </MarkdownField>
+      </AtFoot>
+      <div class="new-agent__ways">
+        <button v-if="!phone" type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
+          {{ writing.busy() ? 'Generating…' : 'Generate' }}
+        </button>
+        <button type="button" class="btn quiet" :disabled="writing.busy()" aria-label="Blank agent" @click="byHand">Blank</button>
+      </div>
+      <TemplateList class="new-agent__templates" />
     </div>
-    <TemplateList class="new-agent__templates" />
   </PageFrame>
 </template>
 
 <style scoped>
+.new-agent {
+  max-width: 680px;
+}
 .new-agent__label {
   margin: 0 0 6px;
   font-size: var(--fs-sm);

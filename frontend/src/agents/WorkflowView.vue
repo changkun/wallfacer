@@ -5,23 +5,23 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Agent } from '../api/types';
 import { useNow } from '../lib/useNow';
-import { useUnsaved } from '../settings/unsaved';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import TaskRuns from '../task/TaskRuns.vue';
 import { useAction } from '../ui/action';
+import { barIsTight } from '../ui/bar';
 import BarMenu from '../ui/BarMenu.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
-import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
+import DefinitionPage from './DefinitionPage.vue';
+import { useDraft } from './draft';
 import NameFields from './NameFields.vue';
 import { statesOf } from './run';
 import { shortNameFor } from './shortName';
 import StepSettings from './StepSettings.vue';
-import TryDialog from './TryDialog.vue';
 import { runsOf } from './usage';
 import { added, bodyOf, problemOf, type Coordination, type Workflow } from './workflow';
 import WorkflowDrawing from './WorkflowDrawing.vue';
@@ -47,17 +47,21 @@ const tasks = useTaskStore();
 const now = useNow();
 
 const { slug } = props.start;
-const text = (w: Workflow) => JSON.stringify(w);
-const draft = ref<Workflow>(JSON.parse(text(props.start)) as Workflow);
-const before = ref(text(draft.value));
-/** It can be saved as it is. */
-const isNew = ref(!slug);
-const changed = computed(() => text(draft.value) !== before.value);
+const { draft, changed, unsaved, saving, amend, forget } = useDraft<Workflow>(props.start, {
+  isNew: !slug, problemOf,
+  async save(workflow) {
+    const to = slug || shortNameFor(workflow.name, props.taken, 'workflow');
+    const body = bodyOf(workflow, to);
+    await (slug ? call('PUT /api/flows/{slug}', { slug, body }) : call('POST /api/flows', { body }));
+    return to;
+  },
+  onSaved: (to) => emit('saved', to),
+  failed: 'The workflow was not saved.', lost: 'Your changes to this workflow will be lost.',
+});
 // An agent that is renamed or deleted meanwhile is so here too.
 watch(() => props.agents, (agents) => {
   const titles = new Map(agents.map((a) => [a.slug, a.title || a.slug]));
-  const named = (w: Workflow): Workflow => ({ ...w, stages: w.stages.map((stage) => stage.map((s) => ({ ...s, name: titles.get(s.agent) ?? '' }))) });
-  [draft.value, before.value] = [named(draft.value), text(named(JSON.parse(before.value) as Workflow))];
+  amend((w) => ({ ...w, stages: w.stages.map((stage) => stage.map((s) => ({ ...s, name: titles.get(s.agent) ?? '' }))) }));
 });
 
 const steps = computed(() => draft.value.stages.flat());
@@ -75,17 +79,6 @@ const WAYS: { value: Coordination; label: string }[] = [
   { value: 'sequence', label: 'Sequence' }, { value: 'lead', label: 'Delegated' }, { value: 'mesh', label: 'Handoffs' },
 ];
 
-const problem = computed(() => problemOf(draft.value));
-const saving = useAction(async () => {
-  const to = slug || shortNameFor(draft.value.name, props.taken, 'workflow');
-  const body = bodyOf(draft.value, to);
-  await (slug ? call('PUT /api/flows/{slug}', { slug, body }) : call('POST /api/flows', { body }));
-  before.value = text(draft.value);
-  isNew.value = false;
-  emit('saved', to);
-}, { failed: 'The workflow was not saved.', inline: true });
-useUnsaved(() => changed.value, 'Your changes to this workflow will be lost.');
-
 const deleting = useAction(() => call('DELETE /api/flows/{slug}', { slug }), { failed: 'The workflow was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
@@ -93,7 +86,7 @@ async function remove() {
     confirmLabel: 'Delete', danger: true,
   });
   if (!sure || !await deleting.run()) return;
-  before.value = text(draft.value);
+  forget();
   emit('deleted');
 }
 const choosing = useAction((on: boolean) => workspaces.update(workspace.id, { workflow: on ? slug : '' }), { failed: 'The default was not changed.' });
@@ -103,14 +96,14 @@ const MENU = {
   copy: { id: 'copy', label: 'Duplicate', icon: 'copy' },
   delete: { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
 } as const;
-const menu = computed(() => [{ ...MENU.usual, checked: !!props.usual }, ...props.builtin ? [] : [MENU.copy, MENU.delete]]);
+// One that comes with Wallfacer has a button for a copy, where there is room.
+const menu = computed(() => [{ ...MENU.usual, checked: !!props.usual }, ...!props.builtin ? [MENU.copy, MENU.delete] : barIsTight.value ? [MENU.copy] : []]);
 function pick(id: keyof typeof MENU) {
   if (id === 'usual') void choosing.run(!props.usual);
   else if (id === 'copy') emit('copy');
   else void remove();
 }
 
-const trying = ref(false);
 const shown = computed(() => (typeof route.query.run === 'string' ? route.query.run : ''));
 const run = computed(() => (shown.value ? tasks.find(shown.value) : undefined));
 const usage = useResource(
@@ -119,25 +112,21 @@ const usage = useResource(
 );
 const states = computed(() => (run.value ? statesOf(run.value, usage.data.value ?? [], now.value) : undefined));
 const show = (task: string) => router.replace({ query: task === shown.value ? {} : { run: task } });
-function started(task: string) {
-  trying.value = false;
-  void router.replace({ query: { run: task } });
-}
 </script>
 
 <template>
-  <PageFrame :title="start.name" :description="start.description" width="full">
+  <DefinitionPage
+    :title="start.name" :description="start.description" :workflow="slug" :unsaved="!builtin && unsaved" :changed="changed" :saving="saving.busy()" :error="saving.error.value"
+    @save="saving.run()" @started="router.replace({ query: { run: $event } })"
+  >
     <template v-if="!builtin" #name>
       <NameFields v-model:name="draft.name" v-model:description="draft.description" placeholder="Workflow name" about="Description" />
     </template>
-    <template #actions>
-      <button v-if="builtin" type="button" class="btn ghost" title="Built-in workflows cannot be edited" @click="emit('copy')">Duplicate</button>
-      <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
-      <button v-if="!builtin" type="button" class="btn" :disabled="!!problem || !(changed || isNew) || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-      <BarMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
+    <template v-if="slug" #actions>
+      <button v-if="builtin && !barIsTight" type="button" class="btn ghost" title="Built-in workflows cannot be edited" @click="emit('copy')">Duplicate</button>
+      <BarMenu :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
     </template>
 
-    <p v-if="saving.error.value" class="workflow__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="!builtin" class="workflow__how">
       <div class="workflow__of"><span>Order</span> <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" /></div>
       <label v-if="draft.how === 'mesh'" class="workflow__of" title="Handoffs before an answer"><span>Limit</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
@@ -147,19 +136,11 @@ function started(task: string) {
       @select="chosen = $event" @add="add"
     />
     <StepSettings v-if="step" v-model="draft.stages" :step="step" :agent="bySlug.get(step.agent)" :how="draft.how" :builtin="builtin" />
-    <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, slug)" :shown="shown" @show="show" />
-    <TryDialog v-if="trying" :workflow="slug" :name="start.name" @close="trying = false" @started="started" />
-  </PageFrame>
+    <template v-if="slug" #runs><TaskRuns :runs="runsOf(tasks.tasks, slug)" :shown="shown" @show="show" /></template>
+  </DefinitionPage>
 </template>
 
 <style scoped>
-.workflow__error {
-  margin: 0 0 14px;
-  padding: 8px 14px;
-  border-radius: var(--r-lg);
-  background: var(--tint-red);
-  font-size: var(--fs-base);
-}
 .workflow__how {
   display: flex;
   flex-wrap: wrap;
