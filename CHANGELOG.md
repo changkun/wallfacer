@@ -1087,7 +1087,7 @@ Before you update:
 
 - API: `POST …/tasks/{id}/done` takes `pull_request`, in place of `POST …/tasks/{id}/pr`, which is
   gone. `GET …/tasks/{id}/pr` says with `offered` whether that is possible, and `branch_on_github`
-  is gone. `POST /api/github/pulls` still opens a pull request for any branch that was pushed.
+  is gone.
 
 - API: `GET /api/storage` and `DELETE /api/storage/{id}`. The code `git_tasks_depend` is gone;
   `git_work_lands` says that work is being merged in the repository.
@@ -1180,8 +1180,9 @@ Before you update:
 - API: these addresses are gone, because nothing used them: `…/agent` (`GET`, `POST` and `DELETE`),
   `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`,
   `…/tasks/{id}/outputs/{filename}`, `…/rebuild-index`, `/api/auth/orgs`, `/api/github/pulls` and
-  `/api/github/comments`. `…/usage` is gone too, use `…/stats`. A task has no `truncated_turns` and
-  `last_fetch_error` any more.
+  `/api/github/comments`. `…/usage` is gone too, use `…/stats`. The output of a turn is at `…/logs`,
+  and a person's organizations are in `/api/me`. Restart the server to build the search index
+  anew. A task has no `truncated_turns` and `last_fetch_error` any more.
 
 - API: on the server of a team, what an account shows is at `/api/me/profile`, in place of
   `/api/me`.
