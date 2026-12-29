@@ -70,7 +70,6 @@ defineExpose({ close });
             <button v-if="!isPage" type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
           </div>
         </header>
-        <slot name="tabs" />
         <div class="dialog-body" :class="{ 'app-dialog__flush': flush }"><slot /></div>
         <footer v-if="$slots.foot" class="dialog-foot"><slot name="foot" /></footer>
         <FootPlace :of="foot" />
