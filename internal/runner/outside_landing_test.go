@@ -503,7 +503,7 @@ func TestLine_LostWork(t *testing.T) {
 	}
 }
 
-// TestLine_TheCheck checks the command of the workspace: it runs on the work on top
+// TestLine_TheCheck checks a hook of the workspace: it runs on the work on top
 // of what came in, what it leaves behind is no part of the work, and nothing lands
 // that does not pass. The agent is told what the command said.
 func TestLine_TheCheck(t *testing.T) {
