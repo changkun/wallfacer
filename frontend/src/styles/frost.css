@@ -36,6 +36,11 @@
     -webkit-backdrop-filter: blur(12px) saturate(1.8);
     backdrop-filter: blur(12px) saturate(1.8);
   }
+  /* It ends with the page, where it cannot be larger than the bar: solid instead,
+     as far as the blur runs out. */
+  .frost--foot::before {
+    background: linear-gradient(to top, var(--frost-on, var(--bg)) var(--reach), color-mix(in srgb, var(--frost-on, var(--bg)) var(--frost), transparent) calc(var(--reach) + 24px));
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .frost::before {

@@ -138,13 +138,15 @@ fill. The accent is for links, the focus and the marks on text.
 `styles/frost.css` has the one class that blurs. `.frost` is for a bar that a page
 scrolls beneath: the top bar, the head of a column of the board, the head of a
 chat, the tabs over a spec, and, as `.frost--foot`, the field at the foot of a
-chat. Its ground is that of the page at `--frost` (72 %), and what lies beneath is
-blurred by 12px.
+chat and of an open task. Its ground is that of the page at `--frost` (72 %), and
+what lies beneath is blurred by 12px.
 
 - The blur is a layer of its own (`::before`). On the bar itself it would make the
   bar the frame of every fixed element inside.
 - The layer reaches 40px beyond the bar and is cut back to it. A browser takes the
-  blur back towards the edge of the layer, and sharp letters would show there.
+  blur back towards the edge of the layer, and sharp letters would show there. A
+  foot ends with its page, so its layer cannot reach beyond it: its last 40px are
+  solid.
 - What scrolls beneath a bar begins at the upper edge of the card and leaves room
   for the bar. `--under-bar` (`dock.css`) is that room, and `.under-bar` is for a
   page of several panes, each of which leaves it.
