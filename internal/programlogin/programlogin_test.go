@@ -46,18 +46,20 @@ func TestWhatAProgramHasOfItsOwn(t *testing.T) {
 		script string
 		want   harness.Own
 	}{
-		"Claude Code, signed in":     {harness.Claude, `echo '{"loggedIn":true,"authMethod":"claude.ai"}'`, harness.OwnSignIn},
-		"Claude Code, a command":     {harness.Claude, `echo '{"loggedIn":true,"authMethod":"api_key_helper"}'`, harness.OwnCommand},
-		"Claude Code, nobody":        {harness.Claude, `echo '{"loggedIn":false,"authMethod":"none"}'; exit 1`, harness.OwnNothing},
-		"Claude Code, no answer":     {harness.Claude, `echo 'unknown command'`, harness.OwnNothing},
-		"the key of the shell":       {harness.Claude, `[ -z "$ANTHROPIC_API_KEY" ] || echo '{"loggedIn":true,"authMethod":"api_key"}'`, harness.OwnNothing},
-		"the arguments of the check": {harness.Claude, `[ "$*" = "auth status" ] && echo '{"loggedIn":true,"authMethod":"claude.ai"}'`, harness.OwnSignIn},
-		"Codex, signed in":           {harness.Codex, `[ "$*" = "login status" ]`, harness.OwnSignIn},
-		"Codex, nobody":              {harness.Codex, `exit 1`, harness.OwnNothing},
+		"Claude Code, signed in": {harness.Claude, `echo '{"loggedIn":true,"authMethod":"claude.ai"}'`, harness.Own{Has: harness.OwnSignIn}},
+		"Claude Code, who it is": {harness.Claude, `echo '{"loggedIn":true,"authMethod":"claude.ai","email":"mara@example.com","subscriptionType":"max"}'`,
+			harness.Own{Has: harness.OwnSignIn, Email: "mara@example.com", Plan: "max"}},
+		"Claude Code, a command":     {harness.Claude, `echo '{"loggedIn":true,"authMethod":"api_key_helper"}'`, harness.Own{Has: harness.OwnCommand}},
+		"Claude Code, nobody":        {harness.Claude, `echo '{"loggedIn":false,"authMethod":"none"}'; exit 1`, harness.Own{}},
+		"Claude Code, no answer":     {harness.Claude, `echo 'unknown command'`, harness.Own{}},
+		"the key of the shell":       {harness.Claude, `[ -z "$ANTHROPIC_API_KEY" ] || echo '{"loggedIn":true,"authMethod":"api_key"}'`, harness.Own{}},
+		"the arguments of the check": {harness.Claude, `[ "$*" = "auth status" ] && echo '{"loggedIn":true,"authMethod":"claude.ai"}'`, harness.Own{Has: harness.OwnSignIn}},
+		"Codex, signed in":           {harness.Codex, `[ "$*" = "login status" ]`, harness.Own{Has: harness.OwnSignIn}},
+		"Codex, nobody":              {harness.Codex, `exit 1`, harness.Own{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := programlogin.Own(t.Context(), program(t, c.script), login(t, c.id)); got != c.want {
-				t.Errorf("it has %q, want %q", got, c.want)
+				t.Errorf("it has %+v, want %+v", got, c.want)
 			}
 		})
 	}

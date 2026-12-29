@@ -71,7 +71,7 @@ func statusOf(t *testing.T, h *Handler, account string) (is accountSignIn) {
 // claude answers as the program does, whose sign-in is a file. It waits until the test lets
 // the person sign in, or refuses.
 const claude = `case "$*" in
-"auth status") [ -e "$DIR/in" ] && echo '{"loggedIn":true,"authMethod":"claude.ai"}' || echo '{"loggedIn":false}' ;;
+"auth status") [ -e "$DIR/in" ] && echo '{"loggedIn":true,"authMethod":"claude.ai","email":"mara@example.com","subscriptionType":"max"}' || echo '{"loggedIn":false}' ;;
 "auth login") until [ -e "$DIR/agreed" ]; do [ -e "$DIR/refused" ] && exit 1; sleep 0.01; done; touch "$DIR/in" ;;
 esac
 `
@@ -94,7 +94,8 @@ func TestTheSignInOfAnAccount(t *testing.T) {
 	}
 	testwait.Until(t, func() bool { return statusOf(t, h, "claude").State == programlogin.None }, "the end of the sign-in")
 	// The program would take the token of before in the place of its sign-in.
-	if is, want := statusOf(t, h, "claude"), (accountSignIn{State: programlogin.None, By: harness.AccessSignIn, SignedIn: true, Command: command}); is != want {
+	want := accountSignIn{State: programlogin.None, By: harness.AccessSignIn, SignedIn: true, Email: "mara@example.com", Plan: "max", Command: command}
+	if is := statusOf(t, h, "claude"); is != want {
 		t.Errorf("after the sign-in = %+v, want %+v", is, want)
 	}
 	if settings, err := envconfig.Parse(envFile); err != nil || settings.OAuthToken != "" {

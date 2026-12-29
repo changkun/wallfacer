@@ -33,16 +33,24 @@ type Login struct {
 	Maker   string // the domain of the provider
 }
 
-// Own is what a program has of its own to get in with.
-type Own string
+// Own is what a program has of its own to get in with, and for a sign-in whose it is. A
+// program that does not tell that leaves Email and Plan empty.
+type Own struct {
+	Has   OwnAccess
+	Email string
+	Plan  string // the subscription, as the program calls it, such as "max"
+}
+
+// OwnAccess is a way to get in that a program has of its own.
+type OwnAccess string
 
 // What a program can have of its own.
 const (
-	OwnNothing Own = ""
-	OwnSignIn  Own = "sign_in"
+	OwnNothing OwnAccess = ""
+	OwnSignIn  OwnAccess = "sign_in"
 	// OwnCommand is a command in the settings of the program that prints a key. The program
 	// takes it before a sign-in.
-	OwnCommand Own = "command"
+	OwnCommand OwnAccess = "command"
 )
 
 // signsIn is a harness whose program can sign a person in.
@@ -80,14 +88,16 @@ func (claudeHarness) Login() Login {
 			var is struct {
 				LoggedIn bool   `json:"loggedIn"`
 				By       string `json:"authMethod"`
+				Email    string `json:"email"`
+				Plan     string `json:"subscriptionType"`
 			}
 			switch err := json.Unmarshal(answer, &is, jsonopt.Read); {
 			case err != nil || !is.LoggedIn:
-				return OwnNothing
+				return Own{}
 			case is.By == "api_key_helper":
-				return OwnCommand
+				return Own{Has: OwnCommand}
 			}
-			return OwnSignIn
+			return Own{Has: OwnSignIn, Email: is.Email, Plan: is.Plan}
 		},
 		Token: "CLAUDE_CODE_OAUTH_TOKEN", Key: "ANTHROPIC_API_KEY", Reads: "ANTHROPIC_API_KEY",
 		Over:    []string{"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"},
@@ -102,9 +112,9 @@ func (codexHarness) Login() Login {
 		Start: []string{"login"}, Status: []string{"login", "status"},
 		Own: func(_ []byte, succeeded bool) Own {
 			if succeeded {
-				return OwnSignIn
+				return Own{Has: OwnSignIn}
 			}
-			return OwnNothing
+			return Own{}
 		},
 		Key: "OPENAI_API_KEY", Reads: "CODEX_API_KEY",
 		Over:    []string{"CODEX_API_KEY"},
@@ -133,7 +143,7 @@ const (
 // called only when that decides.
 func (l Login) Environment(inherited []string, settings map[string]string, own func() Own) []string {
 	by, env := l.given(inherited, settings)
-	if by == AccessShell && !l.isElsewhere(env, settings) && own() != OwnNothing {
+	if by == AccessShell && !l.isElsewhere(env, settings) && own().Has != OwnNothing {
 		return l.Bare(env)
 	}
 	return env
@@ -145,9 +155,9 @@ func (l Login) Environment(inherited []string, settings map[string]string, own f
 func (l Login) By(inherited []string, settings map[string]string, own Own) AccessBy {
 	by, env := l.given(inherited, settings)
 	switch {
-	case by == AccessToken, by == AccessKey, l.isElsewhere(env, settings), own == OwnNothing:
+	case by == AccessToken, by == AccessKey, l.isElsewhere(env, settings), own.Has == OwnNothing:
 		return by
-	case own == OwnCommand:
+	case own.Has == OwnCommand:
 		return AccessCommand
 	}
 	return AccessSignIn

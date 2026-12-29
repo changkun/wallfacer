@@ -35,6 +35,8 @@ type accountSignIn struct {
 	// By and SignedIn are absent while the person signs in.
 	By       harness.AccessBy `json:"by,omitempty"`
 	SignedIn bool             `json:"signed_in,omitzero"` // also when something else counts before that
+	Email    string           `json:"email,omitempty"`    // of who is signed in, when the program tells it
+	Plan     string           `json:"plan,omitempty"`     // their subscription, as the program calls it
 	Command  string           `json:"command"`            // does the same in a terminal
 }
 
@@ -102,7 +104,8 @@ func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
 		if bin, err := h.runner.Computer().Binaries.Find(id); err == nil { // without it nobody is signed in
 			own = programlogin.Own(r.Context(), bin, login)
 		}
-		is.By, is.SignedIn = login.By(os.Environ(), settings, own), own == harness.OwnSignIn
+		is.By, is.SignedIn = login.By(os.Environ(), settings, own), own.Has == harness.OwnSignIn
+		is.Email, is.Plan = own.Email, own.Plan
 	}
 	reply.JSON(w, http.StatusOK, is)
 }

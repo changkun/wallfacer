@@ -74,6 +74,10 @@ export interface AccountSignIn {
   by?: AccessBy;
   /** also when something else counts before that */
   signed_in?: boolean;
+  /** of who is signed in, when the program tells it */
+  email?: string;
+  /** their subscription, as the program calls it */
+  plan?: string;
   /** does the same in a terminal */
   command: string;
 }
