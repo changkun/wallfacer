@@ -46,6 +46,6 @@ const stopping = useAction(async () => emit('change', await stopRecording(props.
   <NoteLine v-else-if="rests">
     <p :role="sound!.problem === 'nobody' ? undefined : 'alert'">{{ why }}</p>
     <RouterLink v-if="inSettings" class="btn quiet" :to="SETTINGS_RECORDING">Settings</RouterLink>
-    <button v-if="config.server?.speech" type="button" class="btn sm" :disabled="writing.busy()" @click="writing.run()">{{ sound!.problem === 'nobody' ? 'Transcribe' : 'Try again' }}</button>
+    <button v-if="config.server?.speech" type="button" class="btn sm" :disabled="writing.busy()" @click="writing.run()">{{ sound!.problem === 'nobody' ? 'Transcribe' : 'Retry' }}</button>
   </NoteLine>
 </template>

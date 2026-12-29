@@ -190,7 +190,7 @@ async function above(more: () => void) {
   margin: 0;
   padding: 8px 12px;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font: 11.5px / 1.55 var(--font-mono);
   letter-spacing: 0;
   color: var(--ink-2);

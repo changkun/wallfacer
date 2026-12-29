@@ -47,12 +47,13 @@ const leaving = useAction(async () => {
           <span class="row-main row-title">Theme</span>
           <AppSegments label="Theme" :options="THEMES" compact :model-value="theme" @update:model-value="prefs.setTheme" />
         </div>
+        <div class="row">
+          <span class="row-main row-title">All browsers</span>
+          <button type="button" class="btn quiet" aria-label="Sign out in all browsers" :disabled="leaving.busy()" @click="leaving.run()">Sign out</button>
+        </div>
       </SettingsCard>
       <IdentityList />
       <ComputerList />
-      <div>
-        <button type="button" class="btn quiet at-edge" :disabled="leaving.busy()" @click="leaving.run()">Sign out everywhere</button>
-      </div>
     </div>
   </PageFrame>
 </template>

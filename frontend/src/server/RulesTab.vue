@@ -49,7 +49,7 @@ const saving = useAction(async () => {
           <div v-if="isNew" class="card unsaved">
             <span class="standing">Unsaved changes</span>
             <button type="button" class="btn quiet" :disabled="saving.busy()" @click="draft = null">Discard</button>
-            <button type="button" class="btn" :disabled="saving.busy()" @click="saving.run()">Save rules</button>
+            <button type="button" class="btn" :disabled="saving.busy()" @click="saving.run()">Save</button>
           </div>
         </template>
         <SettingsCard v-else title="Rules">

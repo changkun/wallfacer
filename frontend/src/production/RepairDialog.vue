@@ -42,7 +42,7 @@ async function add(start: boolean) {
   if (!problem.value && await adding.run(start)) emit('added');
 }
 const mayLeave = () => !before.value || JSON.stringify(form.value) === before.value || dialog.confirm({
-  title: 'Discard this task?', message: 'Your changes are lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
+  title: 'Discard task?', message: 'Your changes are lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 </script>
 

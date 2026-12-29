@@ -59,7 +59,7 @@ A task stores for each repository the commits before and at the end of its work 
 2. **It merges** those that merge themselves, see below.
 3. **It writes to the agents**, when `repair` is on. See [What the Host Says](automation.md#what-the-host-says).
 
-The lock `telling` of the board is held for each repository meanwhile, and by the routes behind **Fix it**, **Send to agent** and **Continue in a task**. Two of them therefore never make two tasks for the same thing.
+The lock `telling` of the board is held for each repository meanwhile, and by the routes behind **Fix** on a failing branch, on the pull request of a task and on one of somebody else. Two of them therefore never make two tasks for the same thing.
 
 ### Pull Requests That Merge Themselves
 

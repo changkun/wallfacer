@@ -52,7 +52,7 @@ const disconnecting = useAction(async () => {
       <span class="slack-logo"><LogoMark name="slack" plain :size="20" /></span>
       <span class="row-main">
         <span class="row-title">Slack</span>
-        <span v-if="disconnected" class="row-help" role="status">You can also <a class="link" :href="APPS" target="_blank" rel="noopener">delete the app in Slack</a></span>
+        <span v-if="disconnected" class="row-help" role="status">Disconnected. <a class="link" :href="APPS" target="_blank" rel="noopener">Delete app <AppIcon name="external" :size="11" /></a></span>
       </span>
     </span>
     <span class="row-end delivery-end">
@@ -67,7 +67,7 @@ const disconnecting = useAction(async () => {
   </div>
   <form v-if="opened" class="row slack-steps" aria-label="Connect Slack" @submit.prevent="connecting.run()">
     <ol>
-      <li><a class="btn quiet lead" :href="MAKE" target="_blank" rel="noopener">Create Slack app <AppIcon name="external" :size="14" /></a></li>
+      <li><a class="btn quiet lead" :href="MAKE" target="_blank" rel="noopener">Create app <AppIcon name="external" :size="14" /></a></li>
       <li>In the app, turn on <strong>Incoming Webhooks</strong> and add one for your direct messages.</li>
       <li>
         <span class="slack-field">

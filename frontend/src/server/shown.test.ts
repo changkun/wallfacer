@@ -180,7 +180,7 @@ it('says when the board cannot be had, and asks again', async () => {
   });
   expect(alerts().join()).toContain('The member boards could not be loaded.');
   refuses = false;
-  await press('Try again');
+  await press('Retry');
   expect(alerts()).toEqual([]);
   expect(titles('In progress')).toEqual(['a']);
 });

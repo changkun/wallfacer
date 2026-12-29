@@ -17,14 +17,14 @@ import { useUnsaved } from './unsaved';
 const emit = defineEmits<{ close: [] }>();
 
 const PROMPTS: Record<string, string> = {
-  task_prompt_refine: 'Refine a prompt',
-  title: 'Write a title',
-  test_verification: 'Test a change',
-  conflict_resolution: 'Resolve conflicts',
-  commit_message: 'Write a commit message',
-  oversight: 'Summarize a task',
-  spec_system_empty: 'Plan, without specs',
-  spec_system_nonempty: 'Plan, with specs',
+  task_prompt_refine: 'Refine',
+  title: 'Title',
+  test_verification: 'Test',
+  conflict_resolution: 'Conflicts',
+  commit_message: 'Commit',
+  oversight: 'Summary',
+  spec_system_empty: 'Plan, no specs',
+  spec_system_nonempty: 'Plan',
 };
 const labelOf = (name: string) => PROMPTS[name] ?? name.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 
@@ -73,7 +73,7 @@ async function choose(name: string) {
 }
 async function restore() {
   const sure = await dialog.confirm({
-    title: 'Reset to default?', message: `Your text for “${labelOf(current.value.name)}” is deleted.`, confirmLabel: 'Reset', danger: true,
+    title: 'Reset prompt?', message: `Your text for “${labelOf(current.value.name)}” is deleted.`, confirmLabel: 'Reset', danger: true,
   });
   if (sure) await restoring.run(current.value.name);
 }
@@ -87,11 +87,11 @@ const error = computed(() => saving.error.value || restoring.error.value);
 </script>
 
 <template>
-  <AppDialog open size="wide" title="System prompts" :before-close="mayLeave" @close="emit('close')">
+  <AppDialog open size="wide" title="Prompts" :before-close="mayLeave" @close="emit('close')">
     <LoadState :of="prompts" failed="The system prompts could not be loaded.">
       <template v-if="current" #default>
         <div class="prompts-bar">
-          <AppSelect :model-value="current.name" :options="options" aria-label="System prompt" @update:model-value="choose" />
+          <AppSelect :model-value="current.name" :options="options" aria-label="Prompt" @update:model-value="choose" />
         </div>
         <MarkdownField v-model="text" class="prompts-text" small :rows="16" :label="labelOf(current.name)" @keydown="onKeydown" />
         <p v-if="error" class="prompts-error" role="alert">{{ error }}</p>
@@ -99,7 +99,7 @@ const error = computed(() => saving.error.value || restoring.error.value);
       </template>
     </LoadState>
     <template #foot>
-      <button v-if="current?.has_override" type="button" class="btn ghost danger prompts-restore" :disabled="busy" @click="restore">Reset to default</button>
+      <button v-if="current?.has_override" type="button" class="btn ghost danger prompts-restore" :disabled="busy" @click="restore">Reset</button>
       <button type="button" class="btn" :disabled="draft === null || busy" @click="saving.run(current!.name)">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
     </template>
   </AppDialog>

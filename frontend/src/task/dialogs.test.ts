@@ -63,7 +63,7 @@ describe('a new task', () => {
     expect(document.activeElement).toBe(field('Requirements'));
     await fill(field('Requirements'), 'It says hello');
     await press(/^Model:/);
-    await press('Older versions');
+    await press('Older');
     await press('Opus 4.6');
     expect(line()).toEqual(['Implement', 'Opus 4.6', 'Manual', 'ui, docs', '45 min, $5']);
     expect(closed).toBe(0);
@@ -497,7 +497,7 @@ describe('a task in the backlog', () => {
       await open();
       await fill(prompt(), 'Wave');
       await press('Save');
-      await press('Use the other');
+      await press('Use other');
       expect(textIn(prompt())).toBe('Greet in Latin');
       expect(says()).not.toContain('changed elsewhere');
       expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
@@ -515,7 +515,7 @@ describe('a task in the backlog', () => {
       await fill(field('Requirements'), 'It waves');
       await press('Save');
       expect(says()).toContain('It speaks Latin');
-      await press('Use the other');
+      await press('Use other');
       expect(textIn(prompt())).toBe('Wave');
       await press('Save');
       expect(s.sent('PATCH /tasks/a').at(-1)).toEqual({ prompt: 'Wave', was: { prompt: 'Greet' } });
@@ -540,7 +540,7 @@ describe('a task in the backlog', () => {
     await fill(prompt(), 'Wave');
     await press('Close');
     expect(says()).toContain('Discard changes?');
-    await press('Keep editing');
+    await press('Cancel');
     expect(closed).toBe(0);
     await press('Close');
     await press('Discard');

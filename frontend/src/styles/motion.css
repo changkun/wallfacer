@@ -66,7 +66,7 @@ details[open] > :not(summary) {
   background: var(--bg-active);
 }
 .seg-btn.on::before {
-  background: var(--bg-card);
+  background: var(--bg-chosen);
   box-shadow: var(--sh-2);
 }
 

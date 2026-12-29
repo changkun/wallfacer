@@ -39,7 +39,7 @@ async function add() {
     </TeamTaskFields>
     <template v-if="!phone" #foot>
       <p class="new-team-task__error" role="alert">{{ adding.error.value }}</p>
-      <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add task' }}</button>
+      <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add' }}</button>
     </template>
   </AppDialog>
 </template>
