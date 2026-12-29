@@ -7,7 +7,7 @@ import AgentText from '../../files/AgentText.vue';
 import { date, dateTime, instant, time } from '../../lib/format';
 import { useNow } from '../../lib/useNow';
 import type { Now } from '../../steps/events';
-import { isWorking } from './live';
+import { isWorking } from '../../lib/taskStatus';
 import type { Item } from './story';
 import StoryLine from './StoryLine.vue';
 import StorySection from './StorySection.vue';

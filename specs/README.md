@@ -191,12 +191,12 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 
 **Within local product:**
 - Two feature specs (host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
-- Agents and fleets are in use and stay. The work of fleets that share it out waits for the person since [models-not-programs](shared/models-not-programs.md).
+- Agents and workflows are in use. Fleets are gone since [agents-and-workflows](shared/agents-and-workflows.md).
 
 **Within cloud platform:**
 - [latere-integration.md](cloud/latere-integration.md) is the umbrella; read it first.
 - Axis A continues on the connection that exists: presence, then the metadata projection, then remote control.
-- The hosted executor is the only Latere remote executor. It builds on the way a Topos run is followed in the server (`runInProcess`, `internal/runner/agentic.go`), and its first end-to-end run waits on the issuer letting wallfacer's sign-in client mint a token for `api.latere.ai`.
+- The hosted executor is the only Latere remote executor. It builds on the way a Topos run is followed in the server (`runInProcess`, `internal/runner/inprocess.go`), and its first end-to-end run waits on the issuer letting wallfacer's sign-in client mint a token for `api.latere.ai`.
 - The hosted board waits on a product decision and on the repository question in its spec.
 
 **Cross-track:**

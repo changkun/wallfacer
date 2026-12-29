@@ -2,13 +2,11 @@
 // card on the board and the list of routines share it.
 import { useRouter } from 'vue-router';
 import type { Daily, Task } from '../api/types';
-import { ago, daily, every, instant, until } from '../lib/format';
+import { ago, capital, daily, every, instant, until } from '../lib/format';
 import { BOARD, taskLink } from '../lib/links';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
-
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** An interval as a person says it: "Every hour". */
 export const interval = (minutes: number) => capital(every(minutes * 60));

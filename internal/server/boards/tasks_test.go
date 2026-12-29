@@ -58,6 +58,14 @@ func TestWhatATaskSays(t *testing.T) {
 	})
 }
 
+func TestATaskWithoutATitleHasTheNameOfItsText(t *testing.T) {
+	each(t, func(b *team) {
+		if got := b.task(b.write(b.ada, "**Read** the `config` once. It is read each time.")).Title; got != "Read the config once" {
+			b.Errorf("the task is called %q", got)
+		}
+	})
+}
+
 // A clock can say the same for a while. In this test it does not go on.
 func TestWhatHappensAtOneMoment(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

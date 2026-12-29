@@ -277,6 +277,10 @@ export interface AutomationSwitches {
   repair: boolean;
   /** Errors makes a task of each new error in production. */
   errors: boolean;
+  /** Issues makes a task of each issue that has the label. */
+  issues: boolean;
+  /** kept while the switch is off */
+  issue_label: string;
 }
 
 /** A Fault is why there is no backup. */
@@ -2744,11 +2748,6 @@ export interface Question {
   /** Name is what the other task was called then. */
   name?: string;
   asked: string;
-}
-
-/** rebuildIndexResponse is the JSON shape returned by POST /api/admin/rebuild-index. */
-export interface RebuildIndexResponse {
-  repaired: number;
 }
 
 /**

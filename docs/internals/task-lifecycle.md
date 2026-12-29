@@ -68,7 +68,7 @@ Of the statuses, a request can set three: `in_progress` starts a task from the b
 
 A run starts when a task goes to `in_progress`. It ends in `waiting` or `failed`, and never merges the work. That happens later, when a person marks the task as done or the automation submits it.
 
-`Runner.Run` reads the task and has `flow.Execute` go through its [workflow](agents.md#workflows), agent by agent. A test that a person or the automation starts is a run of its own with the test agent alone (`Runner.Test`), whatever the workflow is.
+`Runner.Run` reads the task and has `flow.Execute` go through its [workflow](agents.md#workflows), agent by agent. A [review](hooks.md#how-a-review-runs) that a person asks for is a run of its own without an agent of the workflow (`Runner.ReviewBackground`).
 
 A run has no limit of time, cost or tokens. Two things end the agents of a run from outside: a person, who cancels the task or stops the turn, and the guard against silence.
 
@@ -303,4 +303,4 @@ An agent ends with the server when the server ends in [good order](api-and-trans
 | `in_progress` | a working copy is missing | `failed` with `worktree_setup` |
 | `committing` | in any case | `committing`; it lands from its first step on, in its old place |
 
-A test that was interrupted ends without a verdict. After any other run the evidence is marked as old, because nobody knows what has changed since it was written, and pictures are taken out of the copy.
+After any run the evidence is marked as old, because nobody knows what has changed since it was written, and pictures are taken out of the copy.

@@ -41,6 +41,7 @@ may stay, as long as they share one base that is easy to maintain.*
 
 This replaces the plan of October 2026 to keep Topos only and to drop fleets
 ([why](../ideas.md#not-one-harness-for-everything)). Agents and fleets stay.
+*Since then workflows have replaced the fleets, see [Agents and Workflows](agents-and-workflows.md).*
 
 ## What a person sees
 

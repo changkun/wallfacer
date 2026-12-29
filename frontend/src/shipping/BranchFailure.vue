@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // A branch that fails its checks: since when, whose work can be the reason, and
 // what the checks say.
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import type { ShippingFailure } from '../api/types.gen';
-import { dateTime, time } from '../lib/format';
+import { sinceTime } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import AgentButton from './AgentButton.vue';
@@ -11,17 +11,14 @@ import CommitChecks from './CommitChecks.vue';
 import BrokenRow from './BrokenRow.vue';
 import TakeBackButton from './TakeBackButton.vue';
 
-const props = defineProps<{ branch: string; folder: string; failure: ShippingFailure }>();
+defineProps<{ branch: string; folder: string; failure: ShippingFailure }>();
 defineEmits<{ changed: [] }>();
 const open = ref(false);
 const now = useNow();
-const DAY = 24 * 60 * 60 * 1000;
-// Within a day the hour says enough.
-const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY ? time(props.failure.since) : dateTime(props.failure.since, now.value)));
 </script>
 
 <template>
-  <BrokenRow :title="`${branch} has been failing since ${since}`" :label="`${branch} is failing`">
+  <BrokenRow :title="`${branch} has been failing since ${sinceTime(failure.since, now)}`" :label="`${branch} is failing`">
     <p>
       <code>{{ failure.commit.slice(0, 8) }}</code> {{ failure.subject }}
       <template v-if="failure.tasks.length">

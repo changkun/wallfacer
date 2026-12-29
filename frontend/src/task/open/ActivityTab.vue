@@ -21,7 +21,7 @@ import LoadingLines from '../../ui/LoadingLines.vue';
 import type { Resource } from '../../ui/resource';
 import EarlierAttempts from './EarlierAttempts.vue';
 import { presentOf, runStart, startOf } from './events';
-import { isWorking } from './live';
+import { isWorking } from '../../lib/taskStatus';
 import type { Timeline } from './spans';
 import { stepsIn, storyOf } from './story';
 import StoryView from './StoryView.vue';

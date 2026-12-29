@@ -12,12 +12,16 @@ const props = withDefaults(defineProps<{
   anchor: HTMLElement | null;
   label: string;
   align?: 'start' | 'end';
+  /** It is looked at first, so no field in it takes the focus, which would open the keyboard of a phone. */
+  toLookAt?: boolean;
 }>(), { align: 'start' });
 
 const panel = ref<HTMLElement | null>(null);
 const anchor = toRef(props, 'anchor');
 const style = usePlace(anchor, panel, () => open.value, { align: props.align });
-useLayer(panel, () => open.value, { modal: false, anchor, close: () => { open.value = false; } });
+useLayer(panel, () => open.value, {
+  modal: false, anchor, close: () => { open.value = false; }, initialFocus: () => (props.toLookAt ? panel.value : null),
+});
 
 /** What the control belongs to is sent by the same key as from its other fields, which do not hear of keys in here. */
 async function onKeydown(e: KeyboardEvent) {

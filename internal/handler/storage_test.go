@@ -47,7 +47,7 @@ func TestStorage_ListsTheLargestFirst(t *testing.T) {
 	if want := filepath.Base(one) + " + " + filepath.Base(two); got.Copies[0].Name != want {
 		t.Errorf("a workspace without a name is called %q, want %q", got.Copies[0].Name, want)
 	}
-	if got.Copies[1].Here || got.Copies[1].Title != small.String()[:8] {
+	if got.Copies[1].Here || got.Copies[1].Title != "add a parser" {
 		t.Errorf("the other is %+v", got.Copies[1])
 	}
 

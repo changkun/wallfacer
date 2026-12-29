@@ -55,7 +55,7 @@ export function truncate(s: string, n = SUMMARY_MAX): string {
   return line.length > n ? line.slice(0, n) + '…' : line;
 }
 
-const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+export const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
 /**
  * What a tool is used for: in the words of the agent, by the name of the file, or by the command

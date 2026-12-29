@@ -343,6 +343,11 @@ const rests = opens((state) => ({
   ...state, automation: { ...state.automation, autosubmit: true },
   watcher_health: [{ name: 'auto-submit', healthy: false, failures: 3, last_reason: 'write tasks.json: no space left on device' }],
 }));
+// Everything that can start a task by itself is connected, and issues with a label do.
+const everySwitch = opens((state) => ({
+  ...state, automation: { ...state.automation, issues: true, issue_label: 'ready for agent' },
+  automation_rows: ['issues', 'errors', ...state.automation_rows.filter((id) => !['issues', 'errors'].includes(id)), 'repair'],
+}));
 const onGitHub = issuesOf(opens);
 // The server says that the app of the task has ended, with what it printed.
 const ended = (page) => page.routeWebSocket('**/api/live*', (socket) => {
@@ -599,10 +604,10 @@ export const SCENES = {
   'file-readme': { at: '/files', open: row('README.md') },
   'file-source': { at: '/files', open: steps(openFile, showSource) },
   'file-menu': { at: '/files', open: inRow('docs') },
-  'file-new': { at: '/files', open: steps(inRow('docs', 'New file'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')) },
+  'file-new': { at: '/files', open: steps(inRow('docs', 'New file'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')), refused: 409 },
   'file-delete': { at: '/files', open: inRow('docs', 'Delete') },
   'files-edited': { at: '/files', open: steps(openFile, showSource, writeIn, allFiles, openBackup, writeIn) },
-  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 1 comment on line 24')) },
+  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 2 comments on line 24')) },
   'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
@@ -623,6 +628,7 @@ export const SCENES = {
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
   'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: tool(/^Automation/) },
+  'automation-issues': { at: '/board', before: everySwitch, open: tool(/^Automation/) },
   'automation-stopped': { at: '/board', before: rests, open: steps(tool(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
@@ -645,7 +651,7 @@ export const SCENES = {
   'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Blocked by uncommitted changes').first().waitFor() },
   'board-others': { at: '/board', before: asked, open: (page) => page.getByText('New message from Chen').first().waitFor({ state: 'attached' }) },
   'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByText('Which weeks does it export?').waitFor() },
-  'task-asks': { at: task(TASK.csv), before: letters, open: hasAsked },
+  'task-asks': { at: task(TASK.csv), before: letters, open: (page) => page.getByText('No answer yet').first().waitFor({ state: 'attached' }) },
   'task-letters': { at: task(TASK.csv, 'activity'), before: letters, open: (page) => page.locator('.story').getByText('Answer from').scrollIntoViewIfNeeded() },
   'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => page.getByText('Paused after 5 turns').first().waitFor() },
   'task-running': { at: task(TASK.signOut, 'activity') },
@@ -668,7 +674,7 @@ export const SCENES = {
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
-  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow hooks…').waitFor()) },
+  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow hooks…').waitFor()), refused: 409 },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
   'shipping-no-releases': { at: '/shipping', before: neverReleased },
@@ -810,6 +816,7 @@ export const SCENES = {
   'docs-list': { at: '/docs', open: choose('Page of the docs'), narrow: true },
   settings: { at: '/settings' },
   'settings-list': { at: '/settings', open: choose('Page of the settings'), narrow: true },
+  'settings-execution': { at: '/settings?tab=execution', before: everySwitch },
   'settings-models': { at: '/settings?tab=models' },
   'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
   'settings-models-failed': {

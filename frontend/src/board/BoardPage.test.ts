@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, ref } from 'vue';
-import { alerts, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, key, openWorkspace, press, Refusal, serve, settle, show, stores, switched } from '../../tests/page';
 import { aPage, aPull, aRepository, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -19,7 +19,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   sessionStorage.clear();
-  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autosubmit: false, repair: false, errors: false } });
+  openWorkspace('one', ['/repo'], { automation: switched('autoimplement') });
 });
 const board = (tasks: Partial<Task>[], at?: string) => {
   useTaskStore().replace(tasks.map((t) => aTask({ title: `Task ${t.id}`, ...t })));

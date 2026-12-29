@@ -62,11 +62,11 @@ func orgInAddress(who *auth.Identity) string {
 
 // TestRoutes_WorkspaceOfOthers asks every route about a workspace, to read and
 // to write, as the people who may see it and as people who may not. The second
-// even administer the server, and get the answer for a workspace that does not
-// exist, whichever organization the address names.
+// get the answer for a workspace that does not exist, whichever organization the
+// address names.
 func TestRoutes_WorkspaceOfOthers(t *testing.T) {
 	person := func(sub, org string) *auth.Identity {
-		return &auth.Identity{Sub: sub, OrgID: org, Administrator: true}
+		return &auth.Identity{Sub: sub, OrgID: org}
 	}
 	dir := t.TempDir()
 	m := workspacetest.Manager(t, dir)

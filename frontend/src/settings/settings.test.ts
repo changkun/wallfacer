@@ -46,7 +46,7 @@ it('shows an error and no values when the settings cannot be loaded', async () =
   expect(alerts()[0]).toContain('The settings could not be loaded. The settings file cannot be read.');
   expect(document.querySelector('input')).toBeNull();
   // The switches do not come from that file.
-  expect(control('Start tasks')).toBeTruthy();
+  expect(control('Start')).toBeTruthy();
   down = false;
   await press('Try again');
   expect(field('Parallel tasks').value).toBe('7');

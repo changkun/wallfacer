@@ -442,12 +442,12 @@ func TestTheOwnerOfABoard(t *testing.T) {
 func TestLook(t *testing.T) {
 	each(t, func(b *team) {
 		ctx := b.Context()
-		first, second := b.write(b.ada, "# First\n\nand more"), b.write(b.bob, "Second "+strings.Repeat("x", 100))
+		first, second := b.write(b.ada, "# First\n\nand more"), b.write(b.bob, "Second"+strings.Repeat(" x", 50))
 		v := b.look(b.bob, 0)
 		if !v.Whole || v.You != b.bob.Person || !slices.Equal(v.Board.Repositories, []string{app, secret}) || v.Board.Owner != b.ada.Person {
 			b.Errorf("the board is %+v", v)
 		}
-		if len(v.Tasks) != 2 || v.Tasks[0].ID != first || v.Tasks[0].Title != "First" || v.Tasks[1].Title != "Second "+strings.Repeat("x", 72)+"…" {
+		if len(v.Tasks) != 2 || v.Tasks[0].ID != first || v.Tasks[0].Title != "First" || v.Tasks[1].Title != "Second"+strings.Repeat(" x", 32)+"…" {
 			b.Errorf("its tasks are %+v", v.Tasks)
 		}
 		if got := fmt.Sprint(v.People); got != fmt.Sprintf("[{%s ada  true false} {%s bob  true false}]", b.ada.Person, b.bob.Person) {

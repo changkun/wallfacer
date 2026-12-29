@@ -17,6 +17,7 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | auto-submit | Waiting tasks whose work is done | Accepts it | `autosubmit` |
 | host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair` |
 | production | The sources of errors | Makes tasks of new errors, see [Tasks That Make Themselves](#tasks-that-make-themselves), and tells the person | `errors` for the tasks |
+| issue-labels | The open issues with the label of the workspace | Makes tasks of them, see [Tasks That Make Themselves](#tasks-that-make-themselves) | `issues` |
 | issues | Tasks whose work has landed and whose issue is still open | Closes the issue, see [A Task for an Issue](shipping.md#a-task-for-an-issue) | None, always on |
 | needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
 
@@ -30,7 +31,7 @@ All switches are off at first, are stored with the workspace, and are changed wi
 
 - **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
 - **A watcher looks twice.** The first look may be slow, because it can ask git, and holds no lock. The second is taken by `internal/work` in the same step as the change. A watcher that has asked git hands in the task as it was then (`Accept`), and one that has gone by the store a condition (`Start`, `GoOn`). When the task is another one by now, nothing happens, and the watcher looks again with its next pass. The requests of a person go through the same methods and are refused with `task_changed`. One slow repository would otherwise hold up the replies in every workspace.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-submit, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-submit, 60 for issues and 2 minutes for issue-labels and host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
 - **A closed board has no pass under way.** A pass that a request has started (`startPasses`) ends with the board, which is no failure.
 - **Work behind its branch is accepted.** Nothing brings waiting work up to date by itself, because that would change a diff that somebody has read. The [line of merges](git-worktrees.md#commit-pipeline) syncs it and runs the hooks on the result, so auto-submit only looks for conflicts that nobody has solved.
 - **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) or [review](hooks.md#how-a-review-runs) have not passed the work (`Task.NotPassed`).
@@ -68,12 +69,15 @@ The host watcher does by itself what a person does with "Fix it" and "Send to ag
 
 ### Tasks That Make Themselves
 
-`tasksFromErrors` in `internal/handler/automation_errors.go` makes a task of each error that began after `errors_since`, the time at which the switch was switched on. The task has the text of "Fix it" (`lookInto`) and goes into the backlog, so whether it starts is the other switch.
+`tasksFromIssues` in `internal/handler/automation_labels.go` makes a task of each open issue with the label of the workspace. `tasksFromErrors` in `automation_errors.go` makes one of each error that began after `errors_since`, the time at which the switch was switched on, with the text of "Fix it" (`lookInto`). Both go into the backlog, so whether they start is another switch.
 
-- **One task for each, ever.** The tasks of the workspace say what they are for (`About`), also archived and cancelled ones. What outlasts a deleted task is `automation.json` beside them, the `Book` of `internal/automation`. A task is made first and noted then: when the server stops in between, the next look finds the task.
+- **One task for each, ever.** The tasks of the workspace say what they are for (`About`), also archived and cancelled ones. What outlasts a deleted task is `automation.json` beside them, the `Book` of `internal/automation`. A task is made first and noted then: when the server stops in between, the next look finds the task. All open workspaces are looked at, because two can have the same repository, and also the names that an issue in Linear had in other teams.
 - **Ten in 24 hours** (`mostFromErrors`), counted in the book. In an outage hundreds of errors have one reason. The person is told once a day how many wait.
 - **An address that is down is not made into a task.** It often ends by itself, and mostly the reason is not in the code.
-- **Not on the board of a team**, where each computer would make a task of the same error.
+- **Not on the board of a team**, where each computer would make a task of the same error. Of issues, only those that are assigned to the person are taken there.
+- **The label says who wants it.** Everybody can write in the issues of a public repository, and an issue template sets labels in the name of whoever fills it in. So a tracker says who has set the label last (`ReadLabelled`): on GitHub a person who may write to the repository, in Linear a person and no integration.
+- **They vouch for what was there at that moment** (`issues.Asked.Vouched`). When an outsider has changed the title or the text later, the issue is left until the label is set again. Comments that outsiders have written or changed later are left out. Such an issue is read again only when it changes.
+- **A label that is nowhere is refused** when it is set (`issue_label_unknown`). It would wait without a word.
 - **It is made in the name of the workspace**: `created_by` and the organization are those of its record, because no request has a person.
 
 ### Telling the Person
@@ -152,7 +156,7 @@ The record has, for each turn, what the agent said, every tool with its input an
 
 A short record stands in the prompt; a longer one is a file for each turn, see [Long Material](workspaces-and-config.md#long-material).
 
-It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
+It is made when a run hands the task to its user, so when the task begins to wait. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
 
 Only one summary per task is made at a time. The task does not wait for it, and a summary that fails changes nothing but its own status (`generating`, `ready` or `failed`).
 

@@ -412,9 +412,9 @@ func TestCompactTaskEvents_Idempotent(t *testing.T) {
 
 func TestParseNumberedTraceFile(t *testing.T) {
 	for name, want := range map[string]int{"0042.json": 42, ".json": -1, "0042.txt": -1, "compact.json": -1} {
-		f, ok := parseNumberedTraceFile(name)
-		if ok != (want >= 0) || ok && f.seq != want {
-			t.Errorf("parseNumberedTraceFile(%q) = %d, %v; want %d", name, f.seq, ok, want)
+		seq, ok := parseNumberedTraceFile(name)
+		if ok != (want >= 0) || ok && seq != want {
+			t.Errorf("parseNumberedTraceFile(%q) = %d, %v; want %d", name, seq, ok, want)
 		}
 	}
 }

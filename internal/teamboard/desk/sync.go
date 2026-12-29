@@ -415,7 +415,7 @@ func (r *round) publish(ctx context.Context) error {
 
 func (r *round) isNew(t *store.Task) bool {
 	return !t.Archived && !t.IsRoutine() && (t.Shared == nil || t.Shared.Board != r.board) &&
-		t.Status != store.TaskStatusDone && t.Status != store.TaskStatusCancelled
+		!t.Status.IsFinished()
 }
 
 func (r *round) write(ctx context.Context, t *store.Task) error {

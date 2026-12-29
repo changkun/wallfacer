@@ -355,7 +355,7 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	team.says(t, rules.Rules{Alone: rules.AloneStart})
 	next(`"idle":["autosubmit"]`)
 	team.says(t, rules.Rules{Alone: rules.AloneNothing})
-	next(`"idle":["autoimplement","autosubmit","errors","repair"]`)
+	next(`"idle":["autoimplement","autosubmit","errors","issues","repair"]`)
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")

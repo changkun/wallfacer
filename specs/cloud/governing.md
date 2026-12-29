@@ -127,7 +127,7 @@ approving their own. Until somebody has approved, Wallfacer neither merges nor a
 **"An agent"** is the [review](../../docs/guide/oversight.md) that exists. A
 person cannot accept work that none has looked at as it is now. What the review has found is for the person to judge.
 
-**"Without a person"** is about what the automation begins. *Start tasks* has the tasks of the
+**"Without a person"** is about what the automation begins. *Start* has the tasks of the
 backlog, those with a date, routines, repairs and another try. *All but accept* has tests, reviews
 and keeping work up to date as well. What a person has accepted lands also when its agent has to resolve a conflict
 on the way, except as said in the next paragraph.

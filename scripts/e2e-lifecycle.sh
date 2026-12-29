@@ -10,7 +10,7 @@
 #     provider configured via `opencode auth login`
 #
 # Usage:
-#   sh scripts/e2e-lifecycle.sh                              # test both default sandboxes
+#   sh scripts/e2e-lifecycle.sh                              # test claude and codex
 #   sh scripts/e2e-lifecycle.sh claude                       # test claude only
 #   sh scripts/e2e-lifecycle.sh codex                        # test codex only
 #   sh scripts/e2e-lifecycle.sh opencode                     # test opencode only
@@ -104,19 +104,12 @@ for sb in $SANDBOXES; do
         exit 1
     fi
 done
-# Run the lifecycle test for a given sandbox type.
-#
-# The harness is no longer settable on POST …/tasks. The new workflow
-# creates the task, then PATCHes the per-task sandbox hint before moving it
-# to in_progress. The PATCH path still honours the codex readiness gate, so
-# unverified codex yields 400 the same way the old POST did. claude, cursor,
-# and opencode have no key gate (opencode manages provider auth itself), so
-# their PATCH is accepted directly.
+# Run the lifecycle test for a program, which the API calls the sandbox of a task.
 test_sandbox() {
     local sb="$1"
     section "lifecycle: $sb sandbox"
 
-    # 1. Create task (no sandbox on POST).
+    # 1. Create task.
     step "creating task"
     local create_resp
     create_resp=$(api POST "$WS/tasks" \
@@ -129,8 +122,7 @@ test_sandbox() {
     fi
     pass "task created: ${task_id:0:8}"
 
-    # 2. Apply the sandbox via PATCH (the per-task override tier in
-    #    the runner's 4-tier resolver).
+    # 2. Choose the program of the task while it is in the backlog.
     step "pinning sandbox=$sb via PATCH"
     local pin_resp
     pin_resp=$(api PATCH "$WS/tasks/$task_id" -d "{\"sandbox\":\"$sb\"}")
@@ -212,8 +204,8 @@ test_sandbox() {
     fi
 
     # 8. Wait briefly for process cleanup, then verify no agent process lingers
-    # for the archived task. The source of truth for running sandbox processes
-    # is /api/debug/health → running_containers.items.
+    # for the archived task. The processes of agents that run are in
+    # /api/debug/health → running_containers.items.
     sleep 3
     local task_containers
     task_containers=$(api GET "/api/debug/health" | jq --arg id "$task_id" '[.running_containers.items[]? | select(.task_id == $id)] | length')

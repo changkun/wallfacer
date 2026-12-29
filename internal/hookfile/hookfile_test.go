@@ -152,6 +152,41 @@ func TestRead_OfACommit(t *testing.T) {
 	}
 }
 
+// A commit is looked at once, also when it has no file, and a branch each time.
+func TestRead_TheSameCommitAgain(t *testing.T) {
+	t.Parallel()
+	repo := testrepo.New(t, "a.txt", t.Name())
+	without := git(t, repo, "rev-parse", "HEAD")
+	commit := func(command string) string {
+		write(t, repo, "hooks: {done: [{run: "+command+"}]}")
+		git(t, repo, "add", ".")
+		git(t, repo, "commit", "-q", "-m", command)
+		return git(t, repo, "rev-parse", "HEAD")
+	}
+	want := func(commit, command string) {
+		t.Helper()
+		got := ""
+		if f := read(t, repo, commit); f != nil {
+			got = f.Hooks[hooks.Done][0].Run
+		}
+		if got != command {
+			t.Errorf("%s has the hook %q, want %q", commit, got, command)
+		}
+	}
+	want(without, "")
+	want("main", "")
+	with := commit("first")
+	want(with, "first")
+	want("main", "first")
+	commit("second")
+	want("main", "second")
+	if err := os.RemoveAll(filepath.Join(repo, ".git", "objects")); err != nil {
+		t.Fatal(err)
+	}
+	want(without, "")
+	want(with, "first")
+}
+
 func TestRead_WhatIsNoFile(t *testing.T) {
 	t.Parallel()
 	const want = "neutron.yaml has to be a file, not a folder or a link."

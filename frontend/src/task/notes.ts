@@ -9,6 +9,7 @@ import type { Way } from '../landing/way';
 import { HOOK_FILE } from '../hooks/hookFiles';
 import { basename } from '../lib/paths';
 import { EVIDENCE, FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
+import { isOver } from '../lib/taskStatus';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
 import { pause, senderName, unreadOf } from './messages';
@@ -128,7 +129,7 @@ function conflict({ targets }: Task): Note {
 
 /** What the agent has not been given: what people have written, and other tasks. Wallfacer's own messages are about what the card says already. */
 function unread(task: Task): Note[] {
-  if (task.status === 'done' || task.status === 'cancelled') return [];
+  if (isOver(task)) return [];
   const from = (kind: SenderKind) => unreadOf(task).filter((m) => m.from.kind === kind).length;
   const [own, others] = [from('person'), from('task')];
   const note = (text: string): Note => ({ text, tone: 'neutral', title: 'The agent gets it on its next turn' });

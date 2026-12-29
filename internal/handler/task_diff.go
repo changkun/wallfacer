@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -135,7 +136,7 @@ func worktreeDiff(ctx context.Context, worktree, base string) (string, error) {
 			continue
 		}
 		added, err := diff("--no-index", "--", os.DevNull, name)
-		if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && exit.ExitCode() == 1 {
+		if gitrun.SaidNo(err) {
 			err = nil // the two differ
 		}
 		if err != nil {

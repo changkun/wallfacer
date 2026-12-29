@@ -1,9 +1,10 @@
 // What a person can do with a task on the board of their team. A task that is on this computer
 // has its own actions beside these.
 import type { BoardTask, SharedBoardView } from '../api/types';
+import { isOver } from '../lib/taskStatus';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
-import { isOver, nameOf, titleOf, type TeamBoard } from './board';
+import { nameOf, titleOf, type TeamBoard } from './board';
 import { hasLeft, holdersOf, may } from './rights';
 
 export type TeamStep = 'take' | 'decline' | 'ask' | 'call-off' | 'edit' | 'give-back' | 'take-away' | 'withdraw';

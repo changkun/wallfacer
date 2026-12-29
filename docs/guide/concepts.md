@@ -57,9 +57,9 @@ At first, nothing does: you start each task and decide on each result. Three swi
 | With | Wallfacer | You |
 |---|---|---|
 | nothing on | waits for you | start, check, merge, push |
-| **Start tasks** | starts tasks when there is room | check, merge, push |
-| and **Merge finished work** | also merges what is done, after the [hooks](workspaces.md#hooks) and the [review](workspaces.md#review) of the workspace | look at what did not pass |
-| and **Fix failed checks** | also repairs what fails on GitHub | write tasks and specs |
+| **Start** | starts tasks when there is room | check, merge, push |
+| and **Merge** | also merges what is done, after the [hooks](workspaces.md#hooks) and the [review](workspaces.md#review) of the workspace | look at what did not pass |
+| and **Fix** | also repairs what fails on GitHub | write tasks and specs |
 
 Whatever is on, you can step in at any time: stop a task, answer the agent, change its files yourself, or merge a result yourself. [Automation](automation.md) explains each switch and what makes it stop. [Oversight](oversight.md) shows what was done and what it cost.
 
