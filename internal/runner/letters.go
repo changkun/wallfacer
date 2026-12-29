@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/parts"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -63,7 +64,7 @@ head:
 	l.text = strings.TrimSpace(rest)
 	switch {
 	case l.to == "":
-		return l, notSent(`It does not begin with a line "to: " and the id of a task.`)
+		return l, notSent(`It does not begin with a line "to: " and the id of a task, or the name of a part.`)
 	case l.text == "":
 		return l, notSent("It has no text.")
 	case len(l.text) > constants.MaxLetterBytes:
@@ -200,8 +201,29 @@ func (o *office) send(id uuid.UUID, content string) error {
 	return nil
 }
 
-// receiver finds the task whose ID begins with the given one.
-func (o *office) receiver(id string) (uuid.UUID, error) {
+// receiver finds the one that a letter is for: a task by the beginning of its ID, and between a
+// task and its parts one that is named. A part writes to nobody else.
+func (o *office) receiver(to string) (uuid.UUID, error) {
+	task, err := o.read()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if task.IsPart() {
+		if to != parts.NameOfLead {
+			return uuid.Nil, notSent(fmt.Sprintf("A part writes only to %q.", parts.NameOfLead))
+		}
+		return task.Part.Lead, nil
+	}
+	for _, part := range o.store.PartsOf(o.ctx, o.id) {
+		if part.Part.Name == to {
+			return part.ID, nil
+		}
+	}
+	return o.neighbour(to)
+}
+
+// neighbour finds the task whose ID begins with the given one.
+func (o *office) neighbour(id string) (uuid.UUID, error) {
 	var found []uuid.UUID
 	for _, t := range neighbours(o.ctx, o.store, o.id, true) {
 		if strings.HasPrefix(t.ID.String(), id) {
