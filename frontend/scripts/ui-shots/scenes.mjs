@@ -250,7 +250,7 @@ const suggests = (page) => page.route('**/hooks/proposals', async (route) => {
 const hooked = (own) => async (page) => {
   const change = (workspace) => {
     const [folder] = workspace.folders;
-    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { made: own ? [] : [INSTALL], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
   };
   await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
   await page.route('**/api/workspaces', async (route) => {
@@ -330,6 +330,9 @@ const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'a
 
 // Two tasks write to each other: one waits for an answer, the other has been asked
 // too often without a person.
+// The work of a task is done, and the second of its checks runs.
+const aRun = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'done', of: name, folder: '', trees: {}, started: now(), ended: outcome && now(), outcome });
+const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', is_test_run: false, updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
 const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
@@ -546,6 +549,9 @@ export const SCENES = {
   'task-running': { at: task(TASK.signOut, 'activity') },
   'task-message': { at: task(TASK.signOut, 'activity'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).click() },
   'task-reply-files': { at: task(TASK.csv, 'overview'), open: attach },
+  'task-check': { at: task(TASK.csv, 'overview'), open: steps(opened(/^make test/), opened(/^Every command/)) },
+  'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByText('make test').first().waitFor() },
+  'board-check-runs': { at: '/board', before: checking },
   'task-review': { at: task(TASK.csv, 'overview'), open: steps(opened(/^Review/), opened(/^csv\.go:22/)) },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
@@ -767,6 +773,7 @@ export const SCENES = {
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
   'workspace-hooks-checkout': { at: '/board', before: hooked(false), open: steps(settingsOf, press(/^npm ci/)) },
+  'workspace-hooks-agent': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Simplify it.')) },
   'workspace-hooks-own': { at: '/board', before: steps(hooked(true), suggests), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
