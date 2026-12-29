@@ -5085,6 +5085,8 @@ export interface WorkspaceState {
   /** how many of its tasks run at once, 0 for any number */
   parallel_limit: number;
   automation: AutomationSwitches;
+  /** AutomationRows has the switches of these that can do something here, by their names. */
+  automation_rows: string[];
   /** GitHub has the pages of its repositories there. */
   github: string[];
   /** Linear is whether the person has connected it, also when Linear no longer accepts that. */

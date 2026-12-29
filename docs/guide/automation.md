@@ -4,11 +4,11 @@ Wallfacer can take over the steps between the backlog and the pushed commit, one
 
 ## The switches
 
-The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, where the limits are too. They belong to the workspace, and all are off at first.
+The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, where the limits are too. They belong to the workspace, and all are off at first. A switch is only there when it can do something, so what needs GitHub appears once it is [connected](configuration.md#github).
 
 | Switch | What Wallfacer does by itself |
 |---|---|
-| **Start tasks from the backlog** | As many as may run at the same time. |
+| **Start tasks** | As many as may run at the same time. |
 | **Test each result** | An agent checks what another one did. |
 | **Review each result** | Agents argue about it, in place of the test. |
 | **Merge finished work** | Merges the work of finished tasks, or opens their pull requests. When results are tested or reviewed, only those that passed. |
@@ -116,7 +116,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 
 **Agents that cannot be started stop everything new.** When five starts in a row have failed, no task is started and no crash is retried for 30 seconds. `WALLFACER_CONTAINER_CB_THRESHOLD` and `WALLFACER_CONTAINER_CB_OPEN_SECONDS` change the two numbers.
 
-**After an answer that was cut off, no more tasks are started.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money, and **Start tasks from the backlog** is switched off. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch it on again.
+**After an answer that was cut off, no more tasks are started.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money, and **Start tasks** is switched off. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch it on again.
 
 **Long output is cut.** Of each turn, 8 MB are kept; `WALLFACER_MAX_TURN_OUTPUT_BYTES` changes that. The task says where something is missing.
 

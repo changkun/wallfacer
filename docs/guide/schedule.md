@@ -33,7 +33,7 @@ Press **New event**, choose the type, and enter a title and a time:
 | **Event** | Something that takes place. It can have [automations](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
 | **Task** | A task on the [board](board.md) that an agent starts at that time. With **Repeats** it becomes a routine, which makes a new task each time. |
 
-A task starts at its time without the switch **Start tasks from the backlog** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
+A task starts at its time without the switch **Start tasks** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
 An event is kept by Wallfacer itself, on this computer. If you have [connected a calendar](calendars.md#changing-events-in-a-calendar) that can be changed, **Calendar** lets you put the event there instead, so that you also see it on your phone. Wallfacer remembers what you chose last. An event that is more than 60 days ahead is in that calendar at once, and on the schedule from 60 days before.
 

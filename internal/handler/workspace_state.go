@@ -23,6 +23,8 @@ type workspaceState struct {
 	Workspace     workspaceDTO       `json:"workspace"`
 	ParallelLimit int                `json:"parallel_limit"` // how many of its tasks run at once, 0 for any number
 	Automation    automationSwitches `json:"automation"`
+	// AutomationRows has the switches of these that can do something here, by their names.
+	AutomationRows []string `json:"automation_rows"`
 	// GitHub has the pages of its repositories there.
 	GitHub []string `json:"github"`
 	// Linear is whether the person has connected it, also when Linear no longer accepts that.
@@ -56,13 +58,14 @@ func (s *boardStream) sendWorkspace(r *http.Request) error {
 // state returns the workspace as the person who asks sees it.
 func (b *Board) state(r *http.Request) workspaceState {
 	state := workspaceState{
-		Workspace:     b.workspaceDTO(r, b.record()),
-		Automation:    b.automationSwitches(),
-		GitHub:        b.pagesOnGitHub(),
-		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
-		PayloadLimits: b.store.GetPayloadLimits(),
-		UnreadTasks:   b.store.UnreadTasks(),
-		Pages:         b.pages().Dir(),
+		Workspace:      b.workspaceDTO(r, b.record()),
+		Automation:     b.automationSwitches(),
+		AutomationRows: b.automationRows(r.Context()),
+		GitHub:         b.pagesOnGitHub(),
+		WatcherHealth:  make([]watcherHealthEntry, 0, len(b.breakers)),
+		PayloadLimits:  b.store.GetPayloadLimits(),
+		UnreadTasks:    b.store.UnreadTasks(),
+		Pages:          b.pages().Dir(),
 	}
 	if b.linear != nil {
 		status, err := b.linear.Status()

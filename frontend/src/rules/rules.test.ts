@@ -40,7 +40,7 @@ describe('the automation', () => {
     const submit = control('Merge finished work') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
     expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
-    const implement = control('Start tasks from the backlog') as HTMLButtonElement;
+    const implement = control('Start tasks') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 
     // It is what the person has chosen that comes back.

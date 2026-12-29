@@ -31,7 +31,7 @@ export function openWorkspace(id = 'one', folders = ['/srv/app'], over: Partial<
 export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
   workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, programs: [], turns_alone: 5, workflow: 'implement', shipping: { land: 'here', release: 'none', command: '' }, shipping_of: {}, hooks: {}, hooks_of: {}, recorded: false, look_at: [], linear_teams: [], notes_hidden: false, organization: '', shown: false, team_board: '' },
   automation: { autoimplement: false, autotest: false, autosubmit: false, review: false, repair: false, revise: false },
-  github: [], linear: false, parallel_limit: 5, watcher_health: [], payload_limits: { retry_history: 10, prompt_history: 10 }, unread_tasks: [], pages: `/kept/${id}/pages`, ...over,
+  automation_rows: ['autoimplement', 'autotest', 'review', 'autosubmit'], github: [], linear: false, parallel_limit: 5, watcher_health: [], payload_limits: { retry_history: 10, prompt_history: 10 }, unread_tasks: [], pages: `/kept/${id}/pages`, ...over,
 });
 
 /** Whether serve() has an answer. */

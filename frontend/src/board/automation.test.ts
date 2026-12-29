@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ServerConfig, WorkspaceState } from '../api/types';
+import type { WorkspaceState } from '../api/types';
 import type { AutomationSwitches } from '../api/types.gen';
-import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useToastStore } from '../ui/toast';
 import { control, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
@@ -14,14 +13,13 @@ const on = (...which: (keyof AutomationSwitches)[]) => {
 };
 /** What the server answers to a change: the switches, and nothing else of the workspace. */
 const nowOn = (...which: (keyof AutomationSwitches)[]) => on(...which).automation;
-const LOCAL = ['Start tasks from the backlog', 'Test each result', 'Review each result', 'Merge finished work'];
+const LOCAL = ['Start tasks', 'Test each result', 'Review each result', 'Merge finished work'];
 const switches = () => [...document.querySelectorAll('[role=switch]')].map((s) => s.getAttribute('aria-label'));
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   openWorkspace('one', ['/srv/app'], on('autotest'));
-  useConfigStore().server = {} as ServerConfig;
 });
 
 describe('the automation', () => {
@@ -92,15 +90,15 @@ describe('the automation', () => {
     expect(control('Review each result').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('has no switch for a review on a computer that cannot run one', async () => {
-    useConfigStore().server = { review_supported: false } as ServerConfig;
+  it('has no switch for what is not possible here', async () => {
+    openWorkspace('one', ['/srv/app'], { automation_rows: ['autoimplement', 'autotest', 'autosubmit'] });
     await show(AutomationMenu, { pinia });
-    await press('Automation: on');
+    await press('Automation: off');
     expect(switches()).toEqual(LOCAL.filter((name) => name !== 'Review each result'));
   });
 
   it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
-    openWorkspace('one', ['/srv/app'], { ...on('repair'), github: ['https://github.com/acme/app'] });
+    openWorkspace('one', ['/srv/app'], { ...on('repair'), automation_rows: ['autoimplement', 'autotest', 'autosubmit', 'review', 'repair', 'revise'] });
     const server = serve({ 'PUT /automation': nowOn('repair', 'revise') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');

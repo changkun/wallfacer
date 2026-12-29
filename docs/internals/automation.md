@@ -25,6 +25,8 @@ Whether accepted work is pushed is not a switch but the way in which the work of
 
 All switches are off at first, are stored with the workspace, and are changed with `PUT …/automation`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Switching something on runs its watcher at once.
 
+`automation_rows` in the state of the workspace names the switches that can do something there (`internal/handler/automation_rows.go`). The console shows these and no others, on the board and in the settings, by one component (`frontend/src/board/AutomationSwitches.vue`). A switch without a row keeps its choice and does nothing. Whatever changes what is possible publishes `boards.settings`, so an open page has the new list at once.
+
 ### What Always Holds
 
 - **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
