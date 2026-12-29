@@ -41,7 +41,7 @@ func (h held) cancel(ctx context.Context, id uuid.UUID) (*store.Task, error) {
 		return nil, err
 	}
 	h.w.agents.StopAgents(id)
-	h.moved(ctx, task, store.TaskStatusCancelled, store.TriggerUser)
+	h.left(ctx, task, store.TaskStatusCancelled, store.TriggerUser)
 	return task, nil
 }
 

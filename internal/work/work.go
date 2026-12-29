@@ -29,6 +29,12 @@ import (
 // caller.
 type Agents interface {
 	RunBackground(task uuid.UUID)
+	TestBackground(task uuid.UUID, prompt string)
+	// SyncWorktreesBackground puts the task back to a status when it is done, and calls ended
+	// after that.
+	SyncWorktreesBackground(task uuid.UUID, back store.TaskStatus, ended ...func())
+	// Land puts accepted work at the end of the line.
+	Land(task uuid.UUID)
 	StopAgents(task uuid.UUID)
 	// CleanupWorktrees removes the working copies of a task. It waits for an agent that is
 	// still in one.
@@ -57,8 +63,8 @@ func NewServer(agents Agents, open func() []*store.Store, mu sync.Locker) *Serve
 // A Workspace is what its tasks need of the one that they are in.
 type Workspace struct {
 	Tasks *store.Store
-	// Most is how many of its tasks may run at once.
-	Most func() int
+	// Most is how many of its tasks may run at once, and MostTests how many may be tested.
+	Most, MostTests func() int
 	// Record writes to the history of a task. That it could not is its own matter: what it
 	// tells of has happened all the same.
 	Record func(ctx context.Context, task uuid.UUID, kind store.EventType, data any)
@@ -91,12 +97,17 @@ func (h held) task(ctx context.Context, id uuid.UUID) (*store.Task, error) {
 	return h.w.ws.Tasks.GetTask(ctx, id)
 }
 
-// moved writes into the history that a task has another status, and tells who follows it.
-// before is the task as it was. A task that waited does not any more.
-func (h held) moved(ctx context.Context, before *store.Task, to store.TaskStatus, by store.Trigger) {
+// left is moved for a task that does not wait for its person any more, if it did.
+func (h held) left(ctx context.Context, before *store.Task, to store.TaskStatus, by store.Trigger) {
 	if before.Status == store.TaskStatusWaiting {
 		h.w.ws.Record(ctx, before.ID, store.EventTypeSpanEnd, store.WaitingSpan)
 	}
+	h.moved(ctx, before, to, by)
+}
+
+// moved writes into the history that a task has another status, and tells who follows it.
+// before is the task as it was.
+func (h held) moved(ctx context.Context, before *store.Task, to store.TaskStatus, by store.Trigger) {
 	h.w.ws.Record(ctx, before.ID, store.EventTypeStateChange, store.NewStateChangeData(before.Status, to, by, nil))
 	h.w.ws.Moved(before, to, by)
 }
@@ -111,11 +122,26 @@ func (h held) room(by store.Trigger) error {
 	if by == store.TriggerUser {
 		return nil
 	}
-	if limit := h.w.agents.MaxAgents(); limit > 0 && h.w.running() >= limit {
-		return &NoRoomError{Limit: limit}
+	if err := h.roomOnServer(); err != nil {
+		return err
 	}
 	if !h.w.agents.LaunchBreakerAllow() {
 		return ErrNoAgents
+	}
+	return nil
+}
+
+// roomForTest returns why no more tests may begin by themselves, or nil.
+func (h held) roomForTest() error {
+	if limit := h.w.ws.MostTests(); h.w.ws.Tasks.CountTestsInProgress() >= limit {
+		return &NoRoomError{Limit: limit}
+	}
+	return h.roomOnServer()
+}
+
+func (h held) roomOnServer() error {
+	if limit := h.w.agents.MaxAgents(); limit > 0 && h.w.running() >= limit {
+		return &NoRoomError{Limit: limit}
 	}
 	return nil
 }

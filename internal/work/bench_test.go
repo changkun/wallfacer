@@ -45,11 +45,18 @@ func (a *agents) heard() []string {
 	return heard
 }
 
-func (a *agents) RunBackground(uuid.UUID) { a.note("runs") }
-func (a *agents) StopAgents(uuid.UUID)    { a.note("stops") }
-func (a *agents) MaxAgents() int          { return a.most }
-func (a *agents) LaunchBreakerAllow() bool {
-	return !a.broken
+func (a *agents) RunBackground(uuid.UUID)                   { a.note("runs") }
+func (a *agents) TestBackground(_ uuid.UUID, prompt string) { a.note("tests: " + prompt) }
+func (a *agents) Land(uuid.UUID)                            { a.note("lands") }
+func (a *agents) StopAgents(uuid.UUID)                      { a.note("stops") }
+func (a *agents) MaxAgents() int                            { return a.most }
+func (a *agents) LaunchBreakerAllow() bool                  { return !a.broken }
+
+func (a *agents) SyncWorktreesBackground(_ uuid.UUID, back store.TaskStatus, ended ...func()) {
+	a.note("syncs, then " + string(back))
+	for _, f := range ended {
+		f()
+	}
 }
 
 func (a *agents) CleanupWorktrees(uuid.UUID, map[string]string, string) {
@@ -63,7 +70,8 @@ func (a *agents) CleanupWorktrees(uuid.UUID, map[string]string, string) {
 type disk struct {
 	*store.FilesystemBackend
 	mu        sync.Mutex
-	savesLeft int // negative for any number
+	savesLeft int  // negative for any number
+	once      bool // there is room again after one save that failed
 }
 
 var errFull = errors.New("disk full")
@@ -71,17 +79,23 @@ var errFull = errors.New("disk full")
 func (d *disk) SaveTask(t *store.Task) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.savesLeft == 0 {
+	full := d.savesLeft == 0
+	if !full || d.once {
+		d.savesLeft--
+	}
+	if full {
 		return errFull
 	}
-	d.savesLeft--
 	return d.FilesystemBackend.SaveTask(t)
 }
 
-func (d *disk) fullAfter(saves int) {
+func (d *disk) fullAfter(saves int)     { d.fill(saves, false) }
+func (d *disk) fullOnceAfter(saves int) { d.fill(saves, true) }
+
+func (d *disk) fill(saves int, once bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.savesLeft = saves
+	d.savesLeft, d.once = saves, once
 }
 
 // A bench is one workspace of a server.
@@ -91,10 +105,11 @@ type bench struct {
 	tasks  *store.Store
 	disk   *disk
 	agents *agents
-	most   int
+
+	most, mostTests int
 }
 
-// newServer returns workspaces of one server. Each has room for 5 tasks.
+// newServer returns workspaces of one server. Each has room for 5 tasks and as many tests.
 func newServer(t testing.TB, workspaces int) []*bench {
 	t.Helper()
 	all, of := make([]*bench, workspaces), &agents{}
@@ -108,12 +123,13 @@ func newServer(t testing.TB, workspaces int) []*bench {
 	for i := range all {
 		files, err := store.NewFilesystemBackend(t.TempDir())
 		must(t, err)
-		b := &bench{t: t, agents: of, most: 5, disk: &disk{FilesystemBackend: files, savesLeft: -1}}
+		b := &bench{t: t, agents: of, most: 5, mostTests: 5, disk: &disk{FilesystemBackend: files, savesLeft: -1}}
 		b.tasks, err = storetest.NewStore(t, b.disk)
 		must(t, err)
 		b.Work = server.In(work.Workspace{
-			Tasks: b.tasks,
-			Most:  func() int { return b.most },
+			Tasks:     b.tasks,
+			Most:      func() int { return b.most },
+			MostTests: func() int { return b.mostTests },
 			Record: func(ctx context.Context, id uuid.UUID, kind store.EventType, data any) {
 				if err := b.tasks.InsertEvent(ctx, id, kind, data); err != nil {
 					t.Error(err)
