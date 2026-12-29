@@ -27,7 +27,7 @@ func (h *Handler) openTasks() []*store.Store {
 func (b *Board) workOfBoard() *work.Work {
 	return b.Handler.work.In(work.Workspace{
 		Tasks: b.store,
-		Most:  b.maxConcurrentTasks, MostTests: b.maxTestConcurrentTasks,
+		Most:  b.maxConcurrentTasks,
 		Record: func(ctx context.Context, id uuid.UUID, kind store.EventType, data any) {
 			b.insertEventOrLog(ctx, b.store, id, kind, data)
 		},

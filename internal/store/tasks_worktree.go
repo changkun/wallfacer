@@ -49,68 +49,6 @@ func (s *Store) UpdateTaskCommitHashes(_ context.Context, id uuid.UUID, hashes m
 	})
 }
 
-// UpdateTaskTestRun sets the IsTestRun flag and LastTestResult on a task atomically.
-// Call with isTestRun=true and empty lastTestResult to mark the start of a test run;
-// call with isTestRun=false and a verdict ("pass"/"fail"/"") when the test completes.
-func (s *Store) UpdateTaskTestRun(_ context.Context, id uuid.UUID, isTestRun bool, lastTestResult string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		if lastTestResult == "" {
-			t.dropTest()
-		}
-		t.IsTestRun = isTestRun
-		t.LastTestResult = lastTestResult
-		if isTestRun || lastTestResult != "fail" {
-			t.dropWaiting(AboutTest)
-		}
-		if isTestRun {
-			// Record the current turn count so we know which turn files belong to
-			// the implementation phase vs the test phase.
-			t.TestRunStartTurn = t.Turns
-		}
-		return nil
-	})
-}
-
-// Tested is what the test of a task has seen of the target in one folder.
-//
-//ts:export
-type Tested struct {
-	// On is the commit of the target that the tested work was built on.
-	On string `json:"on"`
-	// Since counts the commits of others that the work was put on afterwards, so
-	// that no test has seen the two together.
-	Since int `json:"since,omitzero"`
-}
-
-// dropTest forgets a test, because the work is not the one that it saw.
-func (t *Task) dropTest() {
-	t.IsTestRun, t.LastTestResult, t.Tested = false, "", nil
-}
-
-// SetTestedOn stores, by folder, the commit that the work was built on when its
-// test began.
-func (s *Store) SetTestedOn(_ context.Context, id uuid.UUID, on map[string]string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.Tested = make(map[string]Tested, len(on))
-		for folder, commit := range on {
-			t.Tested[folder] = Tested{On: commit}
-		}
-		return nil
-	})
-}
-
-// SetSinceTest stores how many commits of others the work in a folder was put on
-// since its test. Work that is not tested has no such number.
-func (s *Store) SetSinceTest(_ context.Context, id uuid.UUID, folder string, commits int) error {
-	return s.mutateTask(id, func(t *Task) error {
-		if tested, ok := t.Tested[folder]; ok {
-			tested.Since = commits
-			t.Tested[folder] = tested
-		}
-		return nil
-	})
-}
-
 // SetTaskFailureCategory sets the failure_category field on a task.
 // It is called immediately after a TaskStatusFailed transition to record
 // the machine-readable root cause. The field is persisted atomically so

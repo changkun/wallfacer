@@ -243,9 +243,8 @@ func someOf(files []string, most int) string {
 // work. Automation leaves such work to the person.
 func (t *Task) IsCutOff() bool { return t.Status == TaskStatusWaiting && t.FailureCategory != "" }
 
-// CutOff puts a task in order whose agent has ended without a word. The files may
-// be others than a test and a review have seen, and the questions of other tasks
-// that it was given still wait for an answer.
+// CutOff puts a task in order whose agent has ended without a word: the questions of other
+// tasks that it was given still wait for an answer.
 func (s *Store) CutOff(_ context.Context, id uuid.UUID) error {
 	return s.mutateTask(id, func(t *Task) error {
 		for i := range t.Inbox {
@@ -253,18 +252,6 @@ func (s *Store) CutOff(_ context.Context, id uuid.UUID) error {
 				t.Inbox[i].Turn = 0
 			}
 		}
-		t.dropTest()
-		t.clearReview()
-		return nil
-	})
-}
-
-// WorkChanged forgets what a test and a review have found out, because the files
-// are others now.
-func (s *Store) WorkChanged(_ context.Context, id uuid.UUID) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.dropTest()
-		t.clearReview()
 		return nil
 	})
 }

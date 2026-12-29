@@ -30,7 +30,6 @@ import (
 // caller.
 type Agents interface {
 	RunBackground(task uuid.UUID)
-	TestBackground(task uuid.UUID, prompt string)
 	// HooksBackground runs the hooks of work that is done: the one again, by its
 	// [hooks.Hook.Of], and those of which it is not known what they come to.
 	HooksBackground(task uuid.UUID, again string)
@@ -71,8 +70,8 @@ func NewServer(agents Agents, open func() []*store.Store) *Server {
 // A Workspace is what its tasks need of the one that they are in.
 type Workspace struct {
 	Tasks *store.Store
-	// Most is how many of its tasks may run at once, and MostTests how many may be tested.
-	Most, MostTests func() int
+	// Most is how many of its tasks may run at once.
+	Most func() int
 	// Record writes to the history of a task. That it could not is its own matter: what it
 	// tells of has happened all the same.
 	Record func(ctx context.Context, task uuid.UUID, kind store.EventType, data any)
@@ -139,8 +138,8 @@ func (h held) room(by store.Trigger) error {
 	if by == store.TriggerUser {
 		return nil
 	}
-	if err := h.roomOnServer(); err != nil {
-		return err
+	if limit := h.w.server.agents.MaxAgents(); limit > 0 && h.w.server.running() >= limit {
+		return &NoRoomError{Limit: limit}
 	}
 	if !h.w.server.agents.LaunchBreakerAllow() {
 		return ErrNoAgents
@@ -148,29 +147,16 @@ func (h held) room(by store.Trigger) error {
 	return nil
 }
 
-// roomForTest returns why no more tests may begin by themselves, or nil.
-func (h held) roomForTest() error {
-	if limit := h.w.ws.MostTests(); h.w.ws.Tasks.CountTestsInProgress() >= limit {
-		return &NoRoomError{Limit: limit}
-	}
-	return h.roomOnServer()
-}
-
-func (h held) roomOnServer() error {
-	if limit := h.w.server.agents.MaxAgents(); limit > 0 && h.w.server.running() >= limit {
-		return &NoRoomError{Limit: limit}
-	}
-	return nil
-}
-
 // running counts the agents that work on tasks of all workspaces.
 func (s *Server) running() (n int) {
 	for _, tasks := range s.open() {
-		n += tasks.CountRegularInProgress() + tasks.CountTestsInProgress()
+		n += tasks.CountByStatus(store.TaskStatusInProgress)
 	}
 	return n
 }
 
 // HasRoom reports whether the workspace has room for one more task at this moment. Who starts
 // one asks again.
-func (w *Work) HasRoom() bool { return w.ws.Tasks.CountRegularInProgress() < w.ws.Most() }
+func (w *Work) HasRoom() bool {
+	return w.ws.Tasks.CountByStatus(store.TaskStatusInProgress) < w.ws.Most()
+}

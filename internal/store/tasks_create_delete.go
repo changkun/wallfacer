@@ -36,29 +36,27 @@ var defaultAutoRetryBudget = map[FailureCategory]int{
 // TaskCreateOptions holds parameters for creating a new task.
 type TaskCreateOptions struct {
 	// ID is an optional pre-assigned UUID. When zero, a new UUID is generated.
-	ID                 uuid.UUID
-	Title              string // empty: one is generated from the prompt
-	Prompt             string
-	Files              []attachment.Source // the task takes them into its folder
-	Criteria           string
-	Budget             Budget
-	MountWorktrees     bool
-	Kind               TaskKind
-	FlowID             string // slug of a flow; empty is flow.Usual
-	Tags               []string
-	Sandbox            harness.ID
-	SandboxByActivity  map[SandboxActivity]harness.ID
-	ScheduledAt        *time.Time
-	DependsOn          []string
-	SpecSourcePath     string
-	SpecSourceFolder   string // the workspace folder that SpecSourcePath is relative to
-	Project            string // the one that the task belongs to
-	NoteID             string // the note that proposed the task
-	FromChat           *ChatOrigin
-	About              *About // what outside of this computer the task is for
-	ModelOverride      string
-	CustomPassPatterns []string
-	CustomFailPatterns []string
+	ID                uuid.UUID
+	Title             string // empty: one is generated from the prompt
+	Prompt            string
+	Files             []attachment.Source // the task takes them into its folder
+	Criteria          string
+	Budget            Budget
+	MountWorktrees    bool
+	Kind              TaskKind
+	FlowID            string // slug of a flow; empty is flow.Usual
+	Tags              []string
+	Sandbox           harness.ID
+	SandboxByActivity map[SandboxActivity]harness.ID
+	ScheduledAt       *time.Time
+	DependsOn         []string
+	SpecSourcePath    string
+	SpecSourceFolder  string // the workspace folder that SpecSourcePath is relative to
+	Project           string // the one that the task belongs to
+	NoteID            string // the note that proposed the task
+	FromChat          *ChatOrigin
+	About             *About // what outside of this computer the task is for
+	ModelOverride     string
 
 	// Routine fields — only meaningful when Kind == TaskKindRoutine. Ignored
 	// for any other Kind.
@@ -241,14 +239,6 @@ func newTask(opts TaskCreateOptions) *Task {
 	}
 
 	task.ModelOverride = modelOverride(opts.ModelOverride)
-
-	// CustomPassPatterns / CustomFailPatterns: deep-copy.
-	if len(opts.CustomPassPatterns) > 0 {
-		task.CustomPassPatterns = append([]string(nil), opts.CustomPassPatterns...)
-	}
-	if len(opts.CustomFailPatterns) > 0 {
-		task.CustomFailPatterns = append([]string(nil), opts.CustomFailPatterns...)
-	}
 
 	task.Told = slices.Clone(opts.Told)
 	task.Comments = comments.Numbers(opts.Comments)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -55,7 +56,7 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	err := b.work.Accept(r.Context(), task, store.Acceptance{
 		By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt, InPull: inPull,
-	}, "")
+	})
 	if refused := workRefusal(err, failTaskNotWaiting); refused != nil {
 		refused.answer(w, r)
 		return
@@ -63,8 +64,8 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 }
 
-// mayAccept reports whether a person can accept the work of a task: agents have looked at it
-// when a rule asks for that and they have no excuse, and the person has looked at all
+// mayAccept reports whether a person can accept the work of a task: agents have not failed to
+// look at it when a rule asks for that and there is no excuse, and the person has looked at all
 // changes that need it. It returns the task as they accept it, or what is missing when they
 // cannot. The landing asks the same of what it puts on the branch, so what changes from here
 // on is not missed.
@@ -73,7 +74,9 @@ func (b *Board) mayAccept(ctx context.Context, id uuid.UUID, seen []look.File, a
 	if refused != nil {
 		return nil, refused
 	}
-	if b.lacksReview(task, true) {
+	// Work that nobody has reviewed is reviewed before it lands. When that was not possible, it
+	// waits for a new review or an excuse.
+	if last, ran := task.Reviewed(); ran && last.Outcome == hooks.Impossible && b.lacksReview(task, true) {
 		return nil, b.against(failRuleReview, rules.RuleReview, b.ruleFor(task).Allows(rules.RuleReview), task.Folders(b.Folders())...)
 	}
 	files, err := b.runner.ToLookAt(ctx, task)

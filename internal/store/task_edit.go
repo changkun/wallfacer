@@ -6,7 +6,6 @@ package store
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -34,22 +33,20 @@ func (*TextChangedError) Error() string { return "the text of the task was chang
 // stays as it is.
 type TaskEdit struct {
 	// Was is the text that the change was written for. With another one in its place, there is no change.
-	Was                TaskText
-	Title              *string
-	Prompt             *string
-	Files              *[]attachment.Source // all that the task is to have
-	Criteria           *string
-	Model              *string
-	Sandbox            *harness.ID
-	SandboxByActivity  *map[SandboxActivity]harness.ID
-	CustomPassPatterns []string
-	CustomFailPatterns []string
-	FreshStart         *bool
-	MountWorktrees     *bool
-	Schedule           *Schedule
-	About              **About // to nil for a task that is for nothing outside
-	Budget             *Budget // the whole of it
-	FlowID             *string
+	Was               TaskText
+	Title             *string
+	Prompt            *string
+	Files             *[]attachment.Source // all that the task is to have
+	Criteria          *string
+	Model             *string
+	Sandbox           *harness.ID
+	SandboxByActivity *map[SandboxActivity]harness.ID
+	FreshStart        *bool
+	MountWorktrees    *bool
+	Schedule          *Schedule
+	About             **About // to nil for a task that is for nothing outside
+	Budget            *Budget // the whole of it
+	FlowID            *string
 }
 
 // Schedule is when a task may start by itself; nil At stands for any time.
@@ -90,7 +87,6 @@ func (s *Store) edit(ctx context.Context, id uuid.UUID, e TaskEdit, allowed func
 func (e TaskEdit) onlyBudget() bool {
 	return e.Title == nil && e.Prompt == nil && e.Files == nil && e.Criteria == nil && e.Model == nil &&
 		e.Sandbox == nil && e.SandboxByActivity == nil &&
-		e.CustomPassPatterns == nil && e.CustomFailPatterns == nil &&
 		e.FreshStart == nil && e.MountWorktrees == nil && e.Schedule == nil && e.About == nil && e.FlowID == nil
 }
 
@@ -115,12 +111,6 @@ func (e TaskEdit) apply(t *Task) {
 	}
 	if e.SandboxByActivity != nil {
 		t.SandboxByActivity = normalizeSandboxByActivity(*e.SandboxByActivity)
-	}
-	if e.CustomPassPatterns != nil {
-		t.CustomPassPatterns = slices.Clone(e.CustomPassPatterns)
-	}
-	if e.CustomFailPatterns != nil {
-		t.CustomFailPatterns = slices.Clone(e.CustomFailPatterns)
 	}
 	if e.Schedule != nil {
 		t.ScheduledAt = nil

@@ -75,7 +75,7 @@ func (b *Board) updatePull(ctx context.Context, id uuid.UUID, pull github.Pull) 
 	if err != nil || !t.WaitsForHost() {
 		return
 	}
-	if err := b.work.Accept(ctx, t, store.Acceptance{By: store.TriggerSync}, ""); err != nil && !work.IsRefusal(err) {
+	if err := b.work.Accept(ctx, t, store.Acceptance{By: store.TriggerSync}); err != nil && !work.IsRefusal(err) {
 		logger.Handler.WarnContext(ctx, "a pull request is not brought up to date, and is tried again", "task", id, "pull", pull.Number, "error", err)
 	}
 }

@@ -17,7 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/work"
 )
 
-// StartAutoSubmitter finishes verified tasks when a task changed.
+// StartAutoSubmitter accepts work that is done when a task changed.
 func (b *Board) StartAutoSubmitter(ctx context.Context) {
 	b.startWatcher(ctx, "auto-submit", watcher.Config{
 		Wake:        b.store,
@@ -27,7 +27,7 @@ func (b *Board) StartAutoSubmitter(ctx context.Context) {
 	})
 }
 
-// tryAutoSubmit accepts the work of waiting tasks that is verified, up to date
+// tryAutoSubmit accepts the work of waiting tasks that is done, up to date
 // and free of conflicts, has no requirement that was not checked, and nothing that a person
 // looks at first.
 func (b *Board) tryAutoSubmit(ctx context.Context) {
@@ -39,23 +39,11 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 	}
 }
 
-// readyToSubmit reports whether automation may finish the task, and whether it
-// does so without a test. With reviews switched on, only a clean review counts.
-// Otherwise the test has to pass, or, with tests switched off as well, the agent
-// has to have ended its turn by itself. That is by what the person has chosen: work that a
-// rule keeps from being tested or reviewed waits for them. So does work that was accepted
-// and came back.
-func (b *Board) readyToSubmit(t *store.Task) (ready, untested bool) {
-	if t.Status != store.TaskStatusWaiting || t.HasLeft() || isLeftToPerson(t) || t.IsTestRun || t.WaitsForAnswer() || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
-		return false, false
-	}
-	if b.reviewChosen() && canBeReviewed(t) {
-		return t.ReviewOutcome == store.ReviewClean, false
-	}
-	if t.LastTestResult == "" && value(t.StopReason) == "end_turn" && !b.testChosen() {
-		return true, true
-	}
-	return t.LastTestResult == "pass", false
+// readyToSubmit reports whether automation may accept the work of a task: its agent has ended by
+// itself, and no hook is against it. Work that was accepted and came back waits for the person.
+func (b *Board) readyToSubmit(t *store.Task) bool {
+	return t.Status == store.TaskStatusWaiting && !t.HasLeft() && !isLeftToPerson(t) && !t.WaitsForAnswer() && t.Landing == nil &&
+		value(t.StopReason) == "end_turn" && len(t.WorktreePaths) > 0 && len(missingTaskWorktrees(t)) == 0
 }
 
 // isLeftToPerson reports whether nothing follows by itself on the work of a waiting task,
@@ -95,19 +83,10 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if err != nil {
 		return false // it was deleted
 	}
-	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.NotChecked > 0 || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
+	if !b.readyToSubmit(t) || t.Evidence.NotChecked > 0 || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
 		return false
 	}
-	ready, untested := b.readyToSubmit(t) // by the switches as they are now
-	if !ready {
-		b.incAutoimplementPhase2Miss("auto_submitter")
-		return false
-	}
-	says := ""
-	if untested {
-		says = "Automation finishes the task without a test, because tests are switched off."
-	}
-	switch err := b.work.Accept(ctx, t, store.Acceptance{By: store.TriggerAutoSubmit}, says); {
+	switch err := b.work.Accept(ctx, t, store.Acceptance{By: store.TriggerAutoSubmit}); {
 	case err == nil:
 		b.incAutoimplementAction("auto_submitter", "submitted")
 		if !b.breakers["auto-submit"].isOpen() { // another task of this pass can have failed

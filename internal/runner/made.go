@@ -237,7 +237,7 @@ func (x *taskRun) makeReady(ctx context.Context) bool {
 	case ok && failed.Outcome != hooks.Stopped:
 		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryHook, detail: failed.detail(), keep: true})
 	default:
-		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree, keep: x.testing && x.task.Result != nil})
+		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree})
 	}
 	return false
 }
@@ -270,5 +270,4 @@ func (x *taskRun) tellAll(text string) {
 	for _, about := range []*briefing{&x.first, &x.others} {
 		about.news, about.all = paragraphs(about.news, text), paragraphs(about.all, text)
 	}
-	x.testPrompt = paragraphs(x.testPrompt, text)
 }

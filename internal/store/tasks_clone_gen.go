@@ -30,8 +30,6 @@ func deepCloneTask(t *Task) Task {
 	cp.Comments = slices.Clone(t.Comments)
 	cp.Remarks = slices.Clone(t.Remarks)
 	cp.Merges = slices.Clone(t.Merges)
-	cp.CustomPassPatterns = slices.Clone(t.CustomPassPatterns)
-	cp.CustomFailPatterns = slices.Clone(t.CustomFailPatterns)
 	cp.Tags = slices.Clone(t.Tags)
 	cp.DependsOn = slices.Clone(t.DependsOn)
 	cp.TruncatedTurns = slices.Clone(t.TruncatedTurns)
@@ -44,7 +42,6 @@ func deepCloneTask(t *Task) Task {
 	cp.BaseCommitHashes = maps.Clone(t.BaseCommitHashes)
 	cp.SnapshotDiffs = maps.Clone(t.SnapshotDiffs)
 	cp.Pulls = maps.Clone(t.Pulls)
-	cp.Tested = maps.Clone(t.Tested)
 	cp.AutoRetryBudget = maps.Clone(t.AutoRetryBudget)
 	cp.Landing = t.Landing.clone()
 	cp.Shared = t.Shared.clone()
@@ -112,10 +109,6 @@ func deepCloneTask(t *Task) Task {
 	if t.RoutineLastFiredAt != nil {
 		routineLastFiredAt := *t.RoutineLastFiredAt
 		cp.RoutineLastFiredAt = &routineLastFiredAt
-	}
-	if t.ReviewUnresolved != nil {
-		reviewUnresolved := *t.ReviewUnresolved
-		cp.ReviewUnresolved = &reviewUnresolved
 	}
 
 	return cp

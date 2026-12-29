@@ -339,21 +339,19 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		files = append(files, s.FilesOf(routineID).Source(file))
 	}
 	instance, err := b.createOne(ctx, store.TriggerSystem, work.Run, store.TaskCreateOptions{
-		Title:              routineTask.Title,
-		Prompt:             routineTask.Prompt,
-		Files:              files,
-		Criteria:           routineTask.Criteria,
-		FlowID:             routineTask.RoutineSpawnFlow,
-		Project:            b.projectAfter(routineTask.Project),
-		Tags:               append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),
-		Budget:             routineTask.Budget,
-		ModelOverride:      value(routineTask.ModelOverride),
-		Sandbox:            routineTask.Sandbox,
-		SandboxByActivity:  routineTask.SandboxByActivity,
-		CustomPassPatterns: routineTask.CustomPassPatterns,
-		CustomFailPatterns: routineTask.CustomFailPatterns,
-		CreatedBy:          routineTask.CreatedBy,
-		OrgID:              routineTask.OrgID,
+		Title:             routineTask.Title,
+		Prompt:            routineTask.Prompt,
+		Files:             files,
+		Criteria:          routineTask.Criteria,
+		FlowID:            routineTask.RoutineSpawnFlow,
+		Project:           b.projectAfter(routineTask.Project),
+		Tags:              append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),
+		Budget:            routineTask.Budget,
+		ModelOverride:     value(routineTask.ModelOverride),
+		Sandbox:           routineTask.Sandbox,
+		SandboxByActivity: routineTask.SandboxByActivity,
+		CreatedBy:         routineTask.CreatedBy,
+		OrgID:             routineTask.OrgID,
 	})
 	if err != nil {
 		logger.Handler.Warn("routine: start a task", "routine", routineID, "error", err)

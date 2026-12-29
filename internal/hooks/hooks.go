@@ -82,6 +82,9 @@ const (
 // usualReviewers is how many reviewers each method has when nothing is set.
 var usualReviewers = map[Method]int{OneReviewer: 1, Consensus: 3, Debate: 1}
 
+// Known reports whether there is the method.
+func (m Method) Known() bool { return usualReviewers[m] > 0 }
+
 // The limits on what can be set.
 const (
 	MostHooks = 20 // at one moment
@@ -303,9 +306,8 @@ func (h Hook) tidy() (Hook, error) {
 }
 
 func (h Hook) tidyReview() (Hook, error) {
-	usual, known := usualReviewers[h.Review]
 	switch {
-	case !known:
+	case !h.Review.Known():
 		return h, fmt.Errorf("%w: %q", ErrMethod, h.Review)
 	case h.Run != "" || h.Ask != "":
 		return h, ErrBoth
@@ -320,7 +322,7 @@ func (h Hook) tidyReview() (Hook, error) {
 	for _, model := range h.Reviewers {
 		tidy.Reviewers = append(tidy.Reviewers, strings.TrimSpace(model))
 	}
-	if slices.Equal(tidy.Reviewers, make([]string, usual)) {
+	if slices.Equal(tidy.Reviewers, make([]string, usualReviewers[h.Review])) {
 		tidy.Reviewers = nil // what is usual, whatever that is later
 	}
 	switch h.Review {

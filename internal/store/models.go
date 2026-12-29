@@ -115,16 +115,14 @@ const (
 
 // SandboxActivity identifies which phase of a task a run of an agent belongs to.
 // The routing constants (Implementation through AgentSession) are used for
-// sandbox-per-activity configuration. Test, OversightTest, Review and Note are
-// usage-attribution-only values that appear in UsageBreakdown and turn logs.
+// sandbox-per-activity configuration. Review and Note are usage-attribution-only
+// values that appear in UsageBreakdown and turn logs.
 type SandboxActivity string
 
 // SandboxActivity constants for routing and usage attribution.
 const (
 	// SandboxActivityImplementation is the main implementation phase.
 	SandboxActivityImplementation SandboxActivity = "implementation"
-	// SandboxActivityTesting is the automated test-execution phase.
-	SandboxActivityTesting SandboxActivity = "testing"
 	// SandboxActivityTitle is the background title-generation phase.
 	SandboxActivityTitle SandboxActivity = "title"
 	// SandboxActivityOversight is the oversight summary generation phase.
@@ -134,17 +132,17 @@ const (
 	// SandboxActivityAgentSession is the interactive agent-session (chat) phase.
 	SandboxActivityAgentSession SandboxActivity = "agent-session"
 
-	// SandboxActivityTest is a usage-attribution-only activity (not used for sandbox routing).
-	SandboxActivityTest SandboxActivity = "test"
-	// SandboxActivityOversightTest is a usage-attribution-only activity for test oversight generation.
-	SandboxActivityOversightTest SandboxActivity = "oversight-test"
 	// SandboxActivityReview is a usage-attribution-only activity for review
 	// adversarial verification (proposer + critics), so its cost is visible in
 	// the task's usage breakdown rather than untracked.
 	SandboxActivityReview SandboxActivity = "review"
-	// SandboxActivityRefinement was the work on a prompt before its task began. No agent does
-	// it any more, and what it cost is part of what tasks have cost.
-	SandboxActivityRefinement SandboxActivity = "refinement"
+	// SandboxActivityRefinement was the work on a prompt before its task began, and the next
+	// three were the test of work by an agent of its own and the summary of it. No agent does
+	// them any more, and what they cost is part of what tasks have cost.
+	SandboxActivityRefinement    SandboxActivity = "refinement"
+	SandboxActivityTesting       SandboxActivity = "testing"
+	SandboxActivityTest          SandboxActivity = "test"
+	SandboxActivityOversightTest SandboxActivity = "oversight-test"
 	// SandboxActivityNote is a usage-attribution-only activity for the write-up of a note.
 	SandboxActivityNote SandboxActivity = "note"
 	// SandboxActivityPullReview is a usage-attribution-only activity for the review of a pull
@@ -160,7 +158,6 @@ const (
 // SandboxActivities lists activities that support per-activity sandbox routing.
 var SandboxActivities = []SandboxActivity{
 	SandboxActivityImplementation,
-	SandboxActivityTesting,
 	SandboxActivityTitle,
 	SandboxActivityOversight,
 	SandboxActivityCommitMessage,
@@ -369,19 +366,6 @@ type Task struct {
 	// A task that is done can go on, and then it lands again.
 	Merges []Merge `json:"merges,omitempty"`
 
-	// Test verification fields.
-	IsTestRun        bool   `json:"is_test_run,omitzero"`         // true while the task is running as a test verifier
-	LastTestResult   string `json:"last_test_result,omitempty"`   // "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested)
-	TestRunStartTurn int    `json:"test_run_start_turn,omitzero"` // turn count when the test run started (implementation turn boundary)
-	// Tested is, by folder, what the test has seen of the target.
-	Tested map[string]Tested `json:"tested,omitempty"`
-
-	// CustomPassPatterns are user-supplied regex patterns applied to test output
-	// before its verdict line is read. A match on any pattern returns "pass".
-	CustomPassPatterns []string `json:"custom_pass_patterns,omitempty"`
-	// CustomFailPatterns are checked first; a match returns "fail" immediately.
-	CustomFailPatterns []string `json:"custom_fail_patterns,omitempty"`
-
 	// Kind identifies the execution mode (e.g. TaskKindTask, TaskKindRoutine).
 	// Empty is a standard implementation task.
 	Kind TaskKind `json:"kind,omitempty"`
@@ -449,11 +433,6 @@ type Task struct {
 	// categories. Capped at MaxAutoRetries.
 	AutoRetryCount int `json:"auto_retry_count,omitzero"`
 
-	// TestFailCount tracks the number of consecutive test failures for this task.
-	// Used to cap the auto-resume cycle and prevent infinite test-fail loops.
-	// Reset when the user manually provides feedback or when a test passes.
-	TestFailCount int `json:"test_fail_count,omitzero"`
-
 	// LastFetchError is the most recent git fetch error message, cleared on success.
 	LastFetchError string `json:"last_fetch_error,omitempty"`
 	// LastFetchErrorAt is when the last fetch failure was recorded.
@@ -486,36 +465,7 @@ type Task struct {
 	// RoutineSpawnFlow is the flow of the tasks a routine creates; empty is that
 	// of the workspace.
 	RoutineSpawnFlow string `json:"routine_spawn_flow,omitempty"`
-
-	// ReviewOutcome is what the last review of the task's work came to; empty
-	// when none has ended since the work last changed.
-	ReviewOutcome ReviewOutcome `json:"review_outcome,omitempty"`
-	// ReviewReason says why a review is not finished, in a sentence for the
-	// person who reads the task.
-	ReviewReason string `json:"review_reason,omitempty"`
-	// ReviewUnresolved is the number of attacks that stand. It is absent unless
-	// the outcome is clean or attacks.
-	ReviewUnresolved *int `json:"review_unresolved,omitzero"`
-	// ReviewHeadline is the claim of the most disputed attack that stands.
-	ReviewHeadline   string `json:"review_headline,omitempty"`
-	ReviewSessionDir string `json:"review_session_dir,omitempty"`
-	// work tells the work of the task from what it was before the outcome of a review was
-	// cleared. It is not stored, because no review outlives the server.
-	work int
 }
-
-// ReviewOutcome is what a review of a task's work came to.
-type ReviewOutcome string
-
-const (
-	// ReviewClean means that the critics finished and nothing they raised
-	// stands. It is the only outcome that lets work be submitted.
-	ReviewClean ReviewOutcome = "clean"
-	// ReviewAttacks means that something the critics raised stands.
-	ReviewAttacks ReviewOutcome = "attacks"
-	// ReviewUnfinished means that the review ended before it could judge.
-	ReviewUnfinished ReviewOutcome = "unfinished"
-)
 
 // IsAutoRetryEligible reports whether task t is eligible for an automatic retry
 // given the failure category that caused it to fail. It returns false when:
@@ -576,7 +526,6 @@ type TaskSummary struct {
 	TotalTurns               int                           `json:"total_turns"`
 	TotalCostUSD             float64                       `json:"total_cost_usd"`
 	ByActivity               map[SandboxActivity]TaskUsage `json:"by_activity"`
-	TestResult               string                        `json:"test_result"`
 	PhaseCount               int                           `json:"phase_count"`
 	FailureCategory          FailureCategory               `json:"failure_category,omitempty"`
 }
@@ -651,7 +600,6 @@ const (
 	TriggerUser        Trigger = "user"         // explicit user action (UI button, API call)
 	TriggerAutoPromote Trigger = "auto_promote" // automation started the task
 	TriggerAutoRetry   Trigger = "auto_retry"   // auto-retrier re-queued a failed task
-	TriggerAutoTest    Trigger = "auto_test"    // auto-tester initiated a test run
 	TriggerAutoSubmit  Trigger = "auto_submit"  // auto-submitter marked a waiting task as done
 	TriggerFeedback    Trigger = "feedback"     // the task went on with a message
 	TriggerSync        Trigger = "sync"         // worktree sync/rebase operation

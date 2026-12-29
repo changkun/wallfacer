@@ -340,10 +340,6 @@ func (x *taskRun) hookChanged(hook hooks.Hook, before trees) trees {
 	}
 	slices.Sort(files)
 	x.note(fmt.Sprintf("`%s` changed %s.", hook.Label(), few(files)))
-	if x.judged != nil {
-		x.workChanged()
-		x.judged = nil
-	}
 	return now
 }
 

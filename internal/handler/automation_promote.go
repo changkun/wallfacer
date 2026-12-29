@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -36,9 +35,8 @@ func (b *Board) StartAutoPromoter(ctx context.Context) {
 	})
 }
 
-// tryAutoPromote starts what can run: first the tasks whose test failed, which
-// hear what the test said, then tasks of the backlog as long as there is room.
-// While the switch is off, these are only the ones whose date has come.
+// tryAutoPromote starts tasks of the backlog as long as there is room. While the switch is off,
+// these are only the ones whose date has come.
 //
 // Finding them can read the disk, so each is looked at again when it is to start.
 func (b *Board) tryAutoPromote(ctx context.Context) {
@@ -46,56 +44,16 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 		return
 	}
 	s := b.store
-	var failed []uuid.UUID
 	if b.AutoimplementEnabled() {
 		b.deliver(ctx) // before the backlog, so that no conversation waits for new work
-		failed = b.findFailedTests(ctx, s)
 	}
 	ready := b.findReadyTasks(ctx, s)
-	if len(failed)+len(ready) == 0 {
+	if len(ready) == 0 {
 		return
 	}
-	started := b.replyToFailedTests(ctx, failed) + b.startReadyTasks(ctx, s, ready)
-	if started == 0 && b.AutoimplementEnabled() {
+	if b.startReadyTasks(ctx, s, ready) == 0 && b.AutoimplementEnabled() {
 		b.incAutoimplementPhase2Miss("auto_promoter")
 	}
-}
-
-// failedTest reports whether a test sent the work of a task back and the agent
-// has not heard of it.
-func failedTest(t *store.Task) bool {
-	return t.Status == store.TaskStatusWaiting && !t.HasLeft() && !t.IsOnHost() && t.LastTestResult == "fail" && value(t.SessionID) != "" &&
-		slices.ContainsFunc(t.WaitingMessages(), func(m store.Message) bool { return m.About == store.AboutTest })
-}
-
-func (b *Board) findFailedTests(ctx context.Context, s *store.Store) []uuid.UUID {
-	var found []uuid.UUID
-	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if !failedTest(&t) {
-			continue
-		}
-		if t.TestFailCount >= constants.MaxTestFailRetries {
-			b.recordOnce(ctx, s, t.ID, fmt.Sprintf(
-				"The test failed %d times in a row, so automation does not go on. Write to the agent to continue.", t.TestFailCount))
-			continue
-		}
-		found = append(found, t.ID)
-	}
-	return found
-}
-
-// replyToFailedTests tells the agents what their tests said, and returns how
-// many went on.
-func (b *Board) replyToFailedTests(ctx context.Context, tasks []uuid.UUID) (started int) {
-	for _, id := range tasks {
-		err := b.work.GoOn(ctx, id, "Automation sent the agent what the test said.", func(t *store.Task) bool {
-			return failedTest(t) && t.TestFailCount < constants.MaxTestFailRetries
-		})
-		if b.promoted(id, err, "resumed_failed_test") {
-			started++
-		}
-	}
-	return started
 }
 
 // findReadyTasks returns the tasks of the backlog that can start, if there is

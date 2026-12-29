@@ -37,8 +37,8 @@ type Workspace struct {
 	// normalized to nil (inherit the env-file default). Pointer so that an
 	// absent field in on-disk JSON deserializes to nil rather than 0.
 	MaxParallel *int `json:"max_parallel,omitzero"`
-	// MaxTestParallel does the same for WALLFACER_MAX_TEST_PARALLEL.
-	MaxTestParallel *int `json:"max_test_parallel,omitzero"`
+	// MaxChecks does the same for WALLFACER_MAX_CHECKS.
+	MaxChecks *int `json:"max_checks,omitzero"`
 	// MaxTurnsAlone is how many turns in a row a task takes on messages of other
 	// tasks before it waits for its person. 0 is no limit, and nil the default.
 	MaxTurnsAlone *int `json:"max_turns_alone,omitzero"`
@@ -53,10 +53,8 @@ type Workspace struct {
 	// deserialize to nil (meaning "unset, default off"), distinguishable
 	// from an explicit false the user saved.
 	Autoimplement *bool `json:"autoimplement,omitzero"`
-	Autotest      *bool `json:"autotest,omitzero"`
 	Autosubmit    *bool `json:"autosubmit,omitzero"`
 	Autosync      *bool `json:"autosync,omitzero"`
-	Review        *bool `json:"review,omitzero"`
 	Repair        *bool `json:"repair,omitzero"`
 	Revise        *bool `json:"revise,omitzero"`
 
@@ -213,7 +211,7 @@ func NormalizeGroups(groups []Workspace) []Workspace {
 		normalized.Folders = ws
 		normalized.MaxParallel = sanitizeLimit(group.MaxParallel)
 		normalized.MaxTurnsAlone = sanitizeLimit(group.MaxTurnsAlone)
-		normalized.MaxTestParallel = sanitizeLimit(group.MaxTestParallel)
+		normalized.MaxChecks = sanitizeLimit(group.MaxChecks)
 		out = append(out, normalized)
 	}
 	return out

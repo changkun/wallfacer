@@ -13,14 +13,3 @@ var Implementation = Role{
 	Capabilities: []string{CapWorkspaceWrite, CapBoardContext},
 	Multiturn:    true,
 }
-
-// Testing runs the task's test suite after Implementation and
-// classifies the verdict.
-var Testing = Role{
-	Slug:         "test",
-	Title:        "Testing",
-	Description:  "Tests the result of a task: passed or failed.",
-	Icon:         "test",
-	Capabilities: []string{CapWorkspaceWrite, CapBoardContext},
-	Multiturn:    true,
-}

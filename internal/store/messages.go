@@ -78,7 +78,6 @@ type MessageTopic string
 
 // The topics of messages.
 const (
-	AboutTest     MessageTopic = "test"     // a test of the work failed
 	AboutVerdict  MessageTopic = "verdict"  // an agent of the workflow sent the work back once too often
 	AboutConflict MessageTopic = "conflict" // the work does not fit what others merged
 	AboutCheck    MessageTopic = "check"    // a hook of the workspace failed on it
@@ -163,18 +162,12 @@ func (t *Task) dropWaiting(about MessageTopic) {
 	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return m.waits() && m.About == about })
 }
 
-// goOn puts a task to work on the messages that wait. What a test and a review
-// found out was about the work as it is now, which only a message aside leaves
-// alone. When a person has spoken, the counts of failed tests, of failed hooks and of
-// turns without a person begin again.
+// goOn puts a task to work on the messages that wait. When a person has spoken, the counts of
+// failed hooks and of turns without a person begin again.
 func (t *Task) goOn() {
 	t.enter(TaskStatusInProgress)
-	if slices.ContainsFunc(t.WaitingMessages(), func(m Message) bool { return !m.Aside }) {
-		t.dropTest()
-		t.clearReview()
-	}
 	if t.hasWord() {
-		t.TestFailCount, t.HookRounds, t.Alone = 0, 0, 0
+		t.HookRounds, t.Alone = 0, 0
 		t.hearPerson()
 	} else {
 		t.Alone++
@@ -282,24 +275,6 @@ func (s *Store) StopTurn(_ context.Context, id uuid.UUID) error {
 func (s *Store) EndTurn(ctx context.Context, id uuid.UUID, mostAlone int) (next TaskStatus, err error) {
 	return s.endWork(ctx, id, func(t *Task) bool {
 		return t.hasNewsIn(TaskStatusWaiting) || len(t.WaitingMessages()) > 0 && t.mayGoOnAlone(mostAlone)
-	})
-}
-
-// EndTest is EndTurn for a test, with its verdict: "pass", "fail", or "unknown"
-// when the test gave no answer. What a failed test said waits as a message for
-// the agent whose work it is. By itself it does not make the task go on.
-func (s *Store) EndTest(ctx context.Context, id uuid.UUID, verdict, report string) (next TaskStatus, err error) {
-	return s.endWork(ctx, id, func(t *Task) bool {
-		t.IsTestRun = false
-		t.LastTestResult = verdict
-		switch verdict {
-		case "pass":
-			t.TestFailCount = 0
-		case "fail":
-			t.TestFailCount++
-			t.put(Message{ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutTest, Text: report, Sent: time.Now()})
-		}
-		return t.hasNewsIn(TaskStatusWaiting)
 	})
 }
 

@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/routine"
 
-	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/production"
@@ -50,21 +49,12 @@ type Board struct {
 	watchers  sync.WaitGroup // what runs until the board closes
 
 	autoimplement atomic.Bool
-	autotest      atomic.Bool
 	autosubmit    atomic.Bool
 	autosync      atomic.Bool
-	reviewEnabled atomic.Bool
 	// repairs and revises are the switches for what the host says: checks that
 	// fail, and reviews.
 	repairs atomic.Bool
 	revises atomic.Bool
-
-	// reviewInFlight tracks tasks with an review run currently executing, so a
-	// task that takes minutes to verify is not re-launched on every watcher
-	// tick (ReviewUnresolved is only written when the run finishes). Guarded by
-	// reviewMu, which also enforces the maxConcurrentReview cap atomically.
-	reviewMu       sync.Mutex
-	reviewInFlight map[uuid.UUID]struct{}
 
 	// breakers holds per-watcher circuit breakers. Keyed by watcher name
 	// (e.g. "auto-promote"). These are transient and auto-heal; they do not
@@ -124,14 +114,11 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 		breakers: map[string]*watcherBreaker{
 			"auto-promote": newWatcherBreaker(rests),
 			"auto-retry":   newWatcherBreaker(rests),
-			"auto-test":    newWatcherBreaker(rests),
 			"auto-submit":  newWatcherBreaker(rests),
 			"auto-sync":    newWatcherBreaker(rests),
-			"auto-review":  newWatcherBreaker(rests),
 			"host":         newWatcherBreaker(rests),
 		},
-		reviewInFlight: make(map[uuid.UUID]struct{}),
-		failures:       map[string]string{},
+		failures: map[string]string{},
 	}
 	b.work = b.workOfBoard()
 	b.agentSession = agentsession.New(agentsession.Config{
@@ -209,9 +196,7 @@ func (b *Board) automate() {
 		b.StartAutoRetrier(ctx)
 		b.StartRoutineEngine(ctx)
 		b.StartWaitingSyncWatcher(ctx)
-		b.StartAutoTester(ctx)
 		b.StartAutoSubmitter(ctx)
-		b.StartAutoReview(ctx)
 		b.startHostWatcher(ctx)
 		b.startIssueWatcher(ctx)
 		b.startPostman(ctx)
@@ -227,7 +212,7 @@ func (b *Board) automate() {
 // counts too while the person wants to know whether the branch fails, or its issue is still
 // to be closed. Work in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
-	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() || b.repairsItself() || b.revisesItself() {
+	if b.AutoimplementEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.repairsItself() || b.revisesItself() {
 		return true
 	}
 	// It would be opened again at the next look.
@@ -262,10 +247,8 @@ func (b *Board) Folders() []string { return b.workspace.FoldersForKey(b.key) }
 func (b *Board) restoreSwitches() {
 	stored := b.record().Switches()
 	b.autoimplement.Store(value(stored.Autoimplement))
-	b.autotest.Store(value(stored.Autotest))
 	b.autosubmit.Store(value(stored.Autosubmit))
 	b.autosync.Store(value(stored.Autosync))
-	b.reviewEnabled.Store(value(stored.Review))
 	b.repairs.Store(value(stored.Repair))
 	b.revises.Store(value(stored.Revise))
 }
@@ -287,7 +270,7 @@ func (b *Board) record() workspace.Workspace {
 // AutomationSwitches.
 var actOf = map[string]rules.Act{
 	"autoimplement": rules.Start, "repair": rules.Start, "revise": rules.Start,
-	"autotest": rules.Judge, "review": rules.Judge, "autosync": rules.Judge,
+	"autosync":   rules.Judge,
 	"autosubmit": rules.Accept,
 }
 
@@ -299,22 +282,6 @@ func (b *Board) AutoimplementEnabled() bool { return b.autoimplement.Load() && b
 
 // SetAutoimplement enables or disables autoimplement mode.
 func (b *Board) SetAutoimplement(enabled bool) { b.autoimplement.Store(enabled) }
-
-// AutotestEnabled reports whether work is tested by itself.
-func (b *Board) AutotestEnabled() bool { return b.testChosen() && b.lets("autotest") }
-
-func (b *Board) testChosen() bool { return b.autotest.Load() }
-
-// SetAutotest enables or disables auto-test mode.
-func (b *Board) SetAutotest(enabled bool) { b.autotest.Store(enabled) }
-
-// ReviewEnabled reports whether work is reviewed by itself.
-func (b *Board) ReviewEnabled() bool { return b.reviewChosen() && b.lets("review") }
-
-func (b *Board) reviewChosen() bool { return b.reviewEnabled.Load() && wadversarial.Supported.Load() }
-
-// SetReview enables or disables adversarial verification (review).
-func (b *Board) SetReview(enabled bool) { b.reviewEnabled.Store(enabled) }
 
 // AutosubmitEnabled reports whether work that is ready is accepted by itself.
 func (b *Board) AutosubmitEnabled() bool { return b.autosubmit.Load() && b.lets("autosubmit") }

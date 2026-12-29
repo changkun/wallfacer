@@ -110,9 +110,6 @@ type MockRunner struct {
 	// AnswerFn answers Answer when it is set.
 	AnswerFn func(ctx context.Context, turn runner.AnswerTurn) (runner.Answer, error)
 
-	// ReviewFn answers Review when it is set.
-	ReviewFn func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error)
-
 	// GenerateAgentSessionTitleFn lets tests stub the task-free agent-session
 	// thread title generation. When nil, the method returns ("", nil).
 	GenerateAgentSessionTitleFn func(ctx context.Context, firstUserMessage string) (string, error)
@@ -141,9 +138,6 @@ func (m *MockRunner) RunBackground(taskID uuid.UUID) {
 	m.RunBackgroundCalls = append(m.RunBackgroundCalls, taskID)
 	m.mu.Unlock()
 }
-
-// TestBackground records the test as a run, too.
-func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
 
 // HooksBackground records the hooks as a run, too.
 func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
@@ -448,15 +442,6 @@ func (m *MockRunner) AssessDrift(ctx context.Context, folder, specBody string, a
 		return m.AssessDriftFn(ctx, specBody, affects, changedFiles, diff)
 	}
 	return spec.DriftVerdict{}, nil
-}
-
-// Review delegates to ReviewFn when set; otherwise nobody says anything.
-func (m *MockRunner) Review(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
-	m.reads(turn.Folders...)
-	if m.ReviewFn != nil {
-		return m.ReviewFn(ctx, turn)
-	}
-	return runner.ReviewAnswer{}, nil
 }
 
 // CheckAccount delegates to CheckAccountFn when set; otherwise every account works.

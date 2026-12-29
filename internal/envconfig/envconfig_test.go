@@ -54,37 +54,6 @@ UNKNOWN_KEY=ignored
 	}
 }
 
-// TestParseReviewTuning verifies the review token-dial knobs are read, and that a
-// non-positive value is ignored (leaving the field zero so the default applies).
-func TestParseReviewTuning(t *testing.T) {
-	content := `WALLFACER_REVIEW_FORKS=3
-WALLFACER_REVIEW_ROUNDS=6
-WALLFACER_REVIEW_COST_CAP=120000
-`
-	cfg, err := envconfig.Parse(writeEnvFile(t, content))
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.ReviewForkCount != 3 {
-		t.Errorf("ReviewForkCount = %d; want 3", cfg.ReviewForkCount)
-	}
-	if cfg.ReviewMaxRounds != 6 {
-		t.Errorf("ReviewMaxRounds = %d; want 6", cfg.ReviewMaxRounds)
-	}
-	if cfg.ReviewCostCap != 120000 {
-		t.Errorf("ReviewCostCap = %d; want 120000", cfg.ReviewCostCap)
-	}
-
-	// Non-positive values are rejected, leaving zero (default applies downstream).
-	cfg2, err := envconfig.Parse(writeEnvFile(t, "WALLFACER_REVIEW_FORKS=0\nWALLFACER_REVIEW_ROUNDS=-1\n"))
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg2.ReviewForkCount != 0 || cfg2.ReviewMaxRounds != 0 {
-		t.Errorf("non-positive values should be ignored, got forks=%d rounds=%d", cfg2.ReviewForkCount, cfg2.ReviewMaxRounds)
-	}
-}
-
 // TestParseExportedKeys verifies that the "export " prefix is stripped from key lines.
 func TestParseExportedKeys(t *testing.T) {
 	content := `export CLAUDE_CODE_OAUTH_TOKEN=exported-oauth
@@ -289,13 +258,13 @@ func TestParseOversightIntervalInvalid(t *testing.T) {
 	}
 }
 
-// TestUpdateMaxTestParallelTasks verifies that max test parallel can be set via Update.
-func TestUpdateMaxTestParallelTasks(t *testing.T) {
+// TestUpdateMaxChecks verifies that max test parallel can be set via Update.
+func TestUpdateMaxChecks(t *testing.T) {
 	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
 	path := writeEnvFile(t, content)
 
 	v := "4"
-	if err := envconfig.Update(path, envconfig.Updates{MaxTestParallel: &v}); err != nil {
+	if err := envconfig.Update(path, envconfig.Updates{MaxChecks: &v}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 
@@ -303,8 +272,8 @@ func TestUpdateMaxTestParallelTasks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse after update: %v", err)
 	}
-	if cfg.MaxTestParallelTasks != 4 {
-		t.Errorf("MaxTestParallelTasks = %d; want 4 after update", cfg.MaxTestParallelTasks)
+	if cfg.MaxChecks != 4 {
+		t.Errorf("MaxChecks = %d; want 4 after update", cfg.MaxChecks)
 	}
 }
 

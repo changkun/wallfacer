@@ -112,8 +112,7 @@ import type {
   RebuildIndexResponse,
   RecordPage,
   ReleaseResult,
-  ReviewStarted,
-  ReviewTranscript,
+  ReviewMethod,
   ReviewVerdict,
   Role,
   Routine,
@@ -184,6 +183,7 @@ import type {
   TurnUsageRecord,
   UsageResponse,
   WaitingComputer,
+  WorkVerdict,
   WorkflowRuns,
   Workspace,
   WorkspaceList,
@@ -258,7 +258,7 @@ export interface Routes {
        * distinguishable from an absent key (leave the override unchanged).
        */
       max_parallel?: unknown;
-      max_test_parallel?: unknown;
+      max_checks?: unknown;
       max_turns_alone?: unknown;
       /** ShippingOf replaces the choices of all repositories that differ, and so does HooksOf. */
       shipping?: Shipping | null;
@@ -293,14 +293,12 @@ export interface Routes {
   'GET ': {
     answer: WorkspaceState;
   };
-  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review, repair, revise). */
+  /** Set the automation switches of a workspace that the body has (autoimplement, autosubmit, autosync, repair, revise). */
   'PUT /automation': {
     body: {
       autoimplement?: boolean | null;
-      autotest?: boolean | null;
       autosubmit?: boolean | null;
       autosync?: boolean | null;
-      review?: boolean | null;
       repair?: boolean | null;
       revise?: boolean | null;
     };
@@ -446,8 +444,6 @@ export interface Routes {
       model?: string | null;
       sandbox?: HarnessID | null;
       sandbox_by_activity?: Record<string, HarnessID> | null;
-      custom_pass_patterns?: string[];
-      custom_fail_patterns?: string[];
       interval_minutes?: number | null;
       daily?: Daily | null;
       title?: string;
@@ -469,8 +465,6 @@ export interface Routes {
       model?: string | null;
       sandbox?: HarnessID | null;
       sandbox_by_activity?: Record<string, HarnessID> | null;
-      custom_pass_patterns?: string[];
-      custom_fail_patterns?: string[];
       title?: string | null;
       prompt?: string | null;
       /** all that its tasks are to get */
@@ -817,12 +811,9 @@ export interface Routes {
       review_model?: string | null;
       small_model?: string | null;
       max_parallel_tasks?: number | null;
-      max_test_parallel_tasks?: number | null;
+      max_checks?: number | null;
       max_agents?: number | null;
       agent_nice?: number | null;
-      review_forks?: number | null;
-      review_rounds?: number | null;
-      review_cost_cap?: number | null;
       oversight_interval?: number | null;
       terminal_enabled?: boolean | null;
       keep_awake?: boolean | null;
@@ -1328,8 +1319,6 @@ export interface Routes {
       model?: string | null;
       sandbox?: HarnessID | null;
       sandbox_by_activity?: Record<string, HarnessID> | null;
-      custom_pass_patterns?: string[];
-      custom_fail_patterns?: string[];
       /** what the task is for, or null */
       about?: TaskAbout | null;
       /** where it was proposed, or null */
@@ -1426,8 +1415,6 @@ export interface Routes {
       model?: string | null;
       sandbox?: HarnessID | null;
       sandbox_by_activity?: Record<string, HarnessID> | null;
-      custom_pass_patterns?: string[];
-      custom_fail_patterns?: string[];
       prompt?: string | null;
       /** all that the task is to have */
       files?: string[] | null;
@@ -1568,24 +1555,20 @@ export interface Routes {
   'POST /tasks/{id}/sync': {
     answer: StatusAnswer;
   };
-  /** Trigger the test agent for a task. */
-  'POST /tasks/{id}/test': {
-    body?: {
-      criteria?: string;
+  /** Has other agents review the work of a waiting task by the method in the body. */
+  'POST /tasks/{id}/hooks': {
+    body: {
+      review: ReviewMethod;
     };
     answer: StatusAnswer;
   };
-  /** Runs a hook of a waiting task again that ran when its agent was done. */
+  /** Checks the work of a waiting task again by a hook that ran when its agent was done, or by its review. */
   'POST /tasks/{id}/hooks/{run}/again': {
     answer: StatusAnswer;
   };
-  /** Trigger adversarial review verification for a task. */
-  'POST /tasks/{id}/review': {
-    answer: ReviewStarted;
-  };
-  /** Read the review verification trajectory (per-fork, per-round transcripts). */
-  'GET /tasks/{id}/review/transcript': {
-    answer: ReviewTranscript;
+  /** What a review of a task has found: the vote of each reviewer, and the faults. */
+  'GET /tasks/{id}/hooks/{run}/verdict': {
+    answer: WorkVerdict;
   };
   /** Read preserved task commits and patches across feedback turns and retries. */
   'GET /tasks/{id}/commits': {

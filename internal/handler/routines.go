@@ -57,14 +57,12 @@ type RoutineResponse struct {
 	Prompt string    `json:"prompt"`
 
 	// What the tasks of the routine are given besides the prompt.
-	Files              []attachment.File                    `json:"files,omitempty"`
-	Criteria           string                               `json:"criteria"`
-	Budget             store.Budget                         `json:"budget,omitzero"`
-	Model              string                               `json:"model"`   // empty for the default
-	Sandbox            harness.ID                           `json:"sandbox"` // empty for the default
-	SandboxByActivity  map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
-	CustomPassPatterns []string                             `json:"custom_pass_patterns,omitempty"`
-	CustomFailPatterns []string                             `json:"custom_fail_patterns,omitempty"`
+	Files             []attachment.File                    `json:"files,omitempty"`
+	Criteria          string                               `json:"criteria"`
+	Budget            store.Budget                         `json:"budget,omitzero"`
+	Model             string                               `json:"model"`   // empty for the default
+	Sandbox           harness.ID                           `json:"sandbox"` // empty for the default
+	SandboxByActivity map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
 
 	Project                string         `json:"project,omitempty"` // that of its tasks as well
 	Tags                   []string       `json:"tags,omitempty"`
@@ -94,8 +92,6 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		Model:                  value(t.ModelOverride),
 		Sandbox:                t.Sandbox,
 		SandboxByActivity:      t.SandboxByActivity,
-		CustomPassPatterns:     t.CustomPassPatterns,
-		CustomFailPatterns:     t.CustomFailPatterns,
 		Project:                t.Project,
 		Tags:                   slices.Clone(t.Tags),
 		Kind:                   t.Kind,

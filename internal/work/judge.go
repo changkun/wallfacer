@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/hooks"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -29,32 +28,6 @@ func (h held) unchanged(ctx context.Context, seen *store.Task) error {
 		err = ErrChanged
 	}
 	return err
-}
-
-// Test has another agent judge the work of a task that waits. says is written into its history,
-// with the prompt. A person can always have a test. Those that begin by themselves have a
-// limit of their own in the workspace, and also leave the server the room that it needs.
-func (w *Work) Test(ctx context.Context, seen *store.Task, by store.Trigger, prompt, says string) error {
-	return w.alone(func(h held) error {
-		if by != store.TriggerUser {
-			if err := h.roomForTest(); err != nil {
-				return err
-			}
-		}
-		if err := h.unchanged(ctx, seen); err != nil {
-			return err
-		}
-		if seen.Status != store.TaskStatusWaiting {
-			return &StatusError{seen.Status}
-		}
-		if err := h.beginTest(ctx, seen.ID); err != nil {
-			return err
-		}
-		h.left(ctx, seen, store.TaskStatusInProgress, by)
-		h.w.ws.Record(ctx, seen.ID, store.EventTypeSystem, map[string]string{"result": says, "test_prompt": prompt})
-		h.w.server.agents.TestBackground(seen.ID, prompt)
-		return nil
-	})
 }
 
 // RunHook has the work of a waiting task checked again by what was a run of its hooks: a hook
@@ -103,21 +76,6 @@ func (w *Work) checkAgain(ctx context.Context, id uuid.UUID, find func(*store.Ta
 	})
 }
 
-func (h held) beginTest(ctx context.Context, id uuid.UUID) error {
-	if err := h.w.ws.Tasks.UpdateTaskTestRun(ctx, id, true, ""); err != nil {
-		return err
-	}
-	err := h.w.ws.Tasks.UpdateTaskStatus(ctx, id, store.TaskStatusInProgress)
-	if err == nil {
-		return nil
-	}
-	// A task that waits and is marked as being tested would never be tested.
-	if undoErr := h.w.ws.Tasks.UpdateTaskTestRun(ctx, id, false, ""); undoErr != nil {
-		logger.Handler.ErrorContext(ctx, "take back the mark of a test that did not start", "task", id, "error", undoErr)
-	}
-	return err
-}
-
 // Sync has the work of a task that has stopped put on what is new on its base branches. No
 // agent works for it as a rule, so it needs no room. ended is called when that is done, or
 // when the agent goes on with what git could not do.
@@ -145,9 +103,8 @@ func (w *Work) Sync(ctx context.Context, seen *store.Task, by store.Trigger, end
 	})
 }
 
-// Accept puts the work of a task that waits into the line, which lands it. says is written into
-// its history before that, unless it is empty.
-func (w *Work) Accept(ctx context.Context, seen *store.Task, a store.Acceptance, says string) error {
+// Accept puts the work of a task that waits into the line, which lands it.
+func (w *Work) Accept(ctx context.Context, seen *store.Task, a store.Acceptance) error {
 	return w.alone(func(h held) error {
 		if err := h.unchanged(ctx, seen); err != nil {
 			return err
@@ -155,7 +112,6 @@ func (w *Work) Accept(ctx context.Context, seen *store.Task, a store.Acceptance,
 		if seen.Status != store.TaskStatusWaiting {
 			return &StatusError{seen.Status}
 		}
-		h.says(ctx, seen.ID, says)
 		return h.lands(seen, a.By, h.w.ws.Tasks.Accept(ctx, seen.ID, a))
 	})
 }

@@ -194,6 +194,20 @@ func (b *Board) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	_, _ = w.Write(data)
 }
 
+// GetVerdict answers with what a review has found.
+func (b *Board) GetVerdict(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	switch verdict, err := b.store.Verdict(r.Context(), id, r.PathValue("run")); {
+	case errors.Is(err, store.ErrTaskNotFound):
+		fail(w, r, failTaskNotFound, nil)
+	case errors.Is(err, store.ErrHookRunNotFound), errors.Is(err, fs.ErrNotExist):
+		fail(w, r, failHookOutput, err)
+	case err != nil:
+		fail(w, r, failHookOutputUnread, err)
+	default:
+		reply.JSON(w, http.StatusOK, verdict)
+	}
+}
+
 // ServeHookOutput answers with what a run of a hook has printed, or follows it while it runs.
 // With ?answer= it is what one of several agents has answered, by its place in the run.
 func (b *Board) ServeHookOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID) {

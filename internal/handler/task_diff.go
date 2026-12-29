@@ -18,7 +18,6 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/gitutil"
 
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -165,25 +164,4 @@ func readPatches(ctx context.Context, s *store.Store, task *store.Task) (*store.
 		}
 		task = now
 	}
-}
-
-// taskDiffForAgent returns the changes of a task for the prompts of a review, cut to the
-// length that they have room for.
-func taskDiffForAgent(ctx context.Context, task *store.Task) (string, error) {
-	patches, err := taskPatches(ctx, task)
-	if err != nil {
-		return "", err
-	}
-	parts := make([]string, 0, len(patches))
-	for _, p := range patches {
-		if len(task.WorktreePaths) > 1 {
-			p.diff = "# " + filepath.Base(p.workspace) + "\n" + p.diff
-		}
-		parts = append(parts, p.diff)
-	}
-	diff := strings.Join(parts, "\n")
-	if len(diff) > constants.MaxDiffBytes {
-		diff = strings.ToValidUTF8(diff[:constants.MaxDiffBytes], "") + "\n... (diff truncated)"
-	}
-	return diff, nil
 }

@@ -9,12 +9,14 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/review"
 )
 
 // AccountCheck is what an agent said when it was asked whether it works.
 type AccountCheck struct {
 	Answer  string
-	Verdict string // "pass", "fail", or empty when the answer has neither
+	Verdict hooks.Outcome // empty when the answer has none
 }
 
 // CheckAccount asks an agent of an account one question. It starts the same
@@ -34,5 +36,6 @@ func (r *Runner) CheckAccount(ctx context.Context, account account.ID, envFile, 
 		}
 		return AccountCheck{}, err
 	}
-	return AccountCheck{Answer: out.Answer, Verdict: parseTestVerdict(out.Answer, nil, nil)}, nil
+	verdict, _ := review.Line(out.Answer)
+	return AccountCheck{Answer: out.Answer, Verdict: verdict}, nil
 }

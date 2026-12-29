@@ -8,10 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/page"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -37,19 +35,10 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	if step.AgentSlug == x.flow.Steps[0].AgentSlug {
 		about = x.first
 	}
-	if w.role.Slug == agents.Testing.Slug {
-		about.all = x.r.promptsMgr.TestVerification(prompts.TestData{
-			OriginalPrompt: about.all, Criteria: strings.TrimSpace(x.task.Criteria), ImplResult: x.report(in.Answers), Changes: x.sayChanges(),
-		})
-		if len(in.Returned) == 0 {
-			w.talk = store.Conversation{} // it begins anew each time, see keepTalk
-		}
-		in.Answers = nil
-	}
 	now := paragraphs(x.sayBack(in.Back), x.sayAsked(in.Asked), x.sayReturned(in))
 	handing := x.sayHanding(w, in.HandsTo)
 	verdict := ""
-	if w.judges && w.role.Slug != agents.Testing.Slug {
+	if w.judges {
 		verdict = howToJudge
 	}
 	shows, bringUpToDate := x.sayEvidence(w)
@@ -79,15 +68,6 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 const howToJudge = "Judge whether the work is good enough to stay as it is. When it is not, say what has to change. " +
 	"End your answer with a line that says only PASS or FAIL. An answer without such a line counts as FAIL."
 
-// sayChanges is SayChanges for the task as it is now: a run can begin before there are folders.
-func (x *taskRun) sayChanges() string {
-	task, err := x.read()
-	if err != nil {
-		task = x.task
-	}
-	return SayChanges(x.r.shutdownCtx, task)
-}
-
 // titleOf returns the name of an agent, in quotes.
 func (x *taskRun) titleOf(slug string) string {
 	if role, ok := x.r.agents.get().Get(slug); ok && role.Title != "" {
@@ -99,7 +79,7 @@ func (x *taskRun) titleOf(slug string) string {
 // sayCrew tells an agent that it is one of several. In a dynamic flow the ones that it can
 // hand work to are named instead.
 func (x *taskRun) sayCrew(w *worker) string {
-	if len(x.flow.Steps) < 2 || x.flow.Dynamic || w.role.Slug == agents.Testing.Slug {
+	if len(x.flow.Steps) < 2 || x.flow.Dynamic {
 		return ""
 	}
 	titles := make([]string, len(x.flow.Steps))
@@ -115,14 +95,6 @@ func (x *taskRun) sayAnswers(answers []flow.Answer) string {
 		said[i] = fmt.Sprintf("The agent %s has ended its part with:\n\n%s", x.titleOf(a.Agent), a.Text)
 	}
 	return paragraphs(said...)
-}
-
-// report is what was done, for the one who judges it.
-func (x *taskRun) report(answers []flow.Answer) string {
-	if len(answers) == 1 {
-		return strings.TrimSpace(answers[0].Text)
-	}
-	return x.sayAnswers(answers)
 }
 
 func (x *taskRun) sayBack(back []flow.Answer) string {

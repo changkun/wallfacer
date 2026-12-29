@@ -7,7 +7,6 @@ import (
 	"context"
 	"math"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -51,12 +50,10 @@ var (
 // is created, alone or in a batch, while it waits in the backlog, and in a
 // routine for the tasks it makes. One that a request leaves out is nil.
 type taskSettings struct {
-	Budget             *store.Budget                         `json:"budget,omitzero"` // takes the place of the one before
-	Model              *string                               `json:"model,omitzero"`
-	Sandbox            *harness.ID                           `json:"sandbox,omitzero"`
-	SandboxByActivity  *map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitzero"`
-	CustomPassPatterns []string                              `json:"custom_pass_patterns,omitzero"`
-	CustomFailPatterns []string                              `json:"custom_fail_patterns,omitzero"`
+	Budget            *store.Budget                         `json:"budget,omitzero"` // takes the place of the one before
+	Model             *string                               `json:"model,omitzero"`
+	Sandbox           *harness.ID                           `json:"sandbox,omitzero"`
+	SandboxByActivity *map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitzero"`
 }
 
 // taskText is what a new task is about: the part of a request to create one
@@ -162,15 +159,6 @@ func (h *Handler) checkSettings(s taskSettings) *refusal {
 	if err := h.canRun(harness.Choice{Model: value(s.Model), Harness: value(s.Sandbox)}, byActivity); err != nil {
 		return &refusal{failure: failTaskModelUnusable, cause: err}
 	}
-	for field, patterns := range map[string][]string{
-		"custom_pass_patterns": s.CustomPassPatterns, "custom_fail_patterns": s.CustomFailPatterns,
-	} {
-		for _, p := range patterns {
-			if _, err := regexp.Compile(p); err != nil {
-				return &refusal{failure: failTaskPattern, cause: err, details: map[string]any{"field": field, "pattern": p}}
-			}
-		}
-	}
 	return nil
 }
 
@@ -206,19 +194,15 @@ func (s taskSettings) apply(o *store.TaskCreateOptions) {
 	o.ModelOverride = value(s.Model)
 	o.Sandbox = value(s.Sandbox)
 	o.SandboxByActivity = value(s.SandboxByActivity)
-	o.CustomPassPatterns = s.CustomPassPatterns
-	o.CustomFailPatterns = s.CustomFailPatterns
 }
 
 // edit is the change that the settings make to a task that exists.
 func (s taskSettings) edit() store.TaskEdit {
 	return store.TaskEdit{
-		Model:              s.Model,
-		Sandbox:            s.Sandbox,
-		SandboxByActivity:  s.SandboxByActivity,
-		CustomPassPatterns: s.CustomPassPatterns,
-		CustomFailPatterns: s.CustomFailPatterns,
-		Budget:             s.Budget,
+		Model:             s.Model,
+		Sandbox:           s.Sandbox,
+		SandboxByActivity: s.SandboxByActivity,
+		Budget:            s.Budget,
 	}
 }
 

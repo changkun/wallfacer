@@ -142,14 +142,14 @@ func parseLimit(raw jsontext.Value) (limit *int, ok bool) {
 //
 //ts:export Workspace
 type workspaceDTO struct {
-	ID              string   `json:"id"`
-	Org             string   `json:"org"` // what its address names as the organization
-	Name            string   `json:"name"`
-	Folders         []string `json:"folders"`
-	Dormant         bool     `json:"dormant"`
-	MaxParallel     *int     `json:"max_parallel,omitzero"`
-	MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
-	MaxTurnsAlone   *int     `json:"max_turns_alone,omitzero"`
+	ID            string   `json:"id"`
+	Org           string   `json:"org"` // what its address names as the organization
+	Name          string   `json:"name"`
+	Folders       []string `json:"folders"`
+	Dormant       bool     `json:"dormant"`
+	MaxParallel   *int     `json:"max_parallel,omitzero"`
+	MaxChecks     *int     `json:"max_checks,omitzero"`
+	MaxTurnsAlone *int     `json:"max_turns_alone,omitzero"`
 	// TurnsAlone is the limit that counts: the default when the workspace has none
 	// of its own, and 0 for no limit.
 	TurnsAlone int `json:"turns_alone"`
@@ -202,29 +202,29 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		usual = ws.Workflow
 	}
 	return workspaceDTO{
-		ID:              ws.ID,
-		Org:             orgOf(h.caller(r)),
-		Name:            ws.Name,
-		Folders:         append([]string{}, ws.Folders...), // [] and not null for one without folders
-		Dormant:         ws.Dormant,
-		MaxParallel:     ws.MaxParallel,
-		MaxTestParallel: ws.MaxTestParallel,
-		MaxTurnsAlone:   ws.MaxTurnsAlone,
-		TurnsAlone:      ws.TurnsAlone(),
-		Workflow:        usual,
-		OpenedAt:        ws.OpenedAt,
-		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
-		ShippingOf:      of,
-		Hooks:           ws.Hooks,
-		HooksOf:         ws.HooksOf,
-		Programs:        append([]preview.Program{}, ws.Programs...), // [] and not null
-		Recorded:        ws.Recorded,
-		LookAt:          append(look.Paths{}, ws.LookAt...),
-		LinearTeams:     append([]string{}, ws.LinearTeams...),
-		NotesHidden:     ws.NotesHidden,
-		Organization:    organization,
-		Shown:           ws.Shown && organization != "",
-		TeamBoard:       board,
+		ID:            ws.ID,
+		Org:           orgOf(h.caller(r)),
+		Name:          ws.Name,
+		Folders:       append([]string{}, ws.Folders...), // [] and not null for one without folders
+		Dormant:       ws.Dormant,
+		MaxParallel:   ws.MaxParallel,
+		MaxChecks:     ws.MaxChecks,
+		MaxTurnsAlone: ws.MaxTurnsAlone,
+		TurnsAlone:    ws.TurnsAlone(),
+		Workflow:      usual,
+		OpenedAt:      ws.OpenedAt,
+		Shipping:      ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
+		ShippingOf:    of,
+		Hooks:         ws.Hooks,
+		HooksOf:       ws.HooksOf,
+		Programs:      append([]preview.Program{}, ws.Programs...), // [] and not null
+		Recorded:      ws.Recorded,
+		LookAt:        append(look.Paths{}, ws.LookAt...),
+		LinearTeams:   append([]string{}, ws.LinearTeams...),
+		NotesHidden:   ws.NotesHidden,
+		Organization:  organization,
+		Shown:         ws.Shown && organization != "",
+		TeamBoard:     board,
 	}
 }
 
@@ -310,9 +310,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		Folders []string `json:"folders"`
 		// RawMessage so a present-but-null value (clear the override) is
 		// distinguishable from an absent key (leave the override unchanged).
-		MaxParallel     jsontext.Value `json:"max_parallel"`
-		MaxTestParallel jsontext.Value `json:"max_test_parallel"`
-		MaxTurnsAlone   jsontext.Value `json:"max_turns_alone"`
+		MaxParallel   jsontext.Value `json:"max_parallel"`
+		MaxChecks     jsontext.Value `json:"max_checks"`
+		MaxTurnsAlone jsontext.Value `json:"max_turns_alone"`
 		// ShippingOf replaces the choices of all repositories that differ, and so does HooksOf.
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
@@ -333,7 +333,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	limits := map[string]*int{}
 	for field, raw := range map[string]jsontext.Value{
-		"max_parallel": req.MaxParallel, "max_test_parallel": req.MaxTestParallel, "max_turns_alone": req.MaxTurnsAlone,
+		"max_parallel": req.MaxParallel, "max_checks": req.MaxChecks, "max_turns_alone": req.MaxTurnsAlone,
 	} {
 		if raw == nil {
 			continue
@@ -367,8 +367,8 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		if limit, sent := limits["max_parallel"]; sent {
 			ws.MaxParallel = limit
 		}
-		if limit, sent := limits["max_test_parallel"]; sent {
-			ws.MaxTestParallel = limit
+		if limit, sent := limits["max_checks"]; sent {
+			ws.MaxChecks = limit
 		}
 		if limit, sent := limits["max_turns_alone"]; sent {
 			ws.MaxTurnsAlone = limit

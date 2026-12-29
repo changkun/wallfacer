@@ -32,14 +32,14 @@ func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
 		good, bad []string
 		limits    string
 	}{
-		"max_parallel_tasks":      {[]string{"1", "20"}, []string{"0", "-1", "2.7"}, `"min":1`},
-		"max_test_parallel_tasks": {[]string{"1", "3"}, []string{"0", "1.5"}, `"min":1`},
-		"max_agents":              {[]string{"0", "7"}, []string{"-3"}, `"min":0`},
-		"agent_nice":              {[]string{"-1", "5", "19"}, []string{"-9", "40"}, `"max":19`},
-		"review_forks":            {[]string{"1", "2"}, []string{"0"}, `"min":1`},
-		"review_rounds":           {[]string{"1", "5"}, []string{"-1"}, `"min":1`},
-		"review_cost_cap":         {[]string{"1", "5000"}, []string{"0", "1e12"}, `"min":1`},
-		"oversight_interval":      {[]string{"0", "60", "120"}, []string{"-5", "500"}, `"max":120`},
+		"max_parallel_tasks": {[]string{"1", "20"}, []string{"0", "-1", "2.7"}, `"min":1`},
+		"max_checks":         {[]string{"1", "3"}, []string{"0", "1.5"}, `"min":1`},
+		"max_agents":         {[]string{"0", "7"}, []string{"-3"}, `"min":0`},
+		"agent_nice":         {[]string{"-1", "5", "19"}, []string{"-9", "40"}, `"max":19`},
+		"review_forks":       {[]string{"1", "2"}, []string{"0"}, `"min":1`},
+		"review_rounds":      {[]string{"1", "5"}, []string{"-1"}, `"min":1`},
+		"review_cost_cap":    {[]string{"1", "5000"}, []string{"0", "1e12"}, `"min":1`},
+		"oversight_interval": {[]string{"0", "60", "120"}, []string{"-5", "500"}, `"max":120`},
 	} {
 		t.Run(field, func(t *testing.T) {
 			a := newAPI(t)

@@ -462,7 +462,7 @@ func TestDone_SoManyAtTheSameTime(t *testing.T) {
 	// Each waits a while for a second one beside it.
 	command := testrepo.Command(t, repo, "cd '"+at+"' && touch runs-$$ && i=0; while test $i -lt 10; do test -e \"$(ls -d runs-* | sed -n 2p)\" && touch crowded; sleep 0.05; i=$((i+1)); done; rm runs-$$")
 	b := whenDone(t, []hooks.Hook{{Run: command, Name: "Slow"}}, nil, []reply{edits("done", "a.txt", "new"), edits("done", "b.txt", "new")}, repo)
-	b.set(func(w *workspace.Workspace) { w.MaxTestParallel = new(1) })
+	b.set(func(w *workspace.Workspace) { w.MaxChecks = new(1) })
 	tasks := []*store.Task{b.begin(), b.begin()}
 	for _, task := range tasks {
 		b.RunBackground(task.ID)

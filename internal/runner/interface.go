@@ -30,7 +30,6 @@ import (
 type Interface interface {
 	// Task execution.
 	RunBackground(taskID uuid.UUID)
-	TestBackground(taskID uuid.UUID, prompt string)
 	HooksBackground(taskID uuid.UUID, again string)
 	ReviewBackground(taskID uuid.UUID, method hooks.Method)
 	HookReader(run string) *livelog.Reader
@@ -93,10 +92,6 @@ type Interface interface {
 	// spec against a task's actual changes; the drift pipeline consumes the
 	// verdict. Gated behind WALLFACER_DRIFT_TESTER at the call site.
 	AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
-
-	// Review asks an agent for one turn of a review, on its harness and no other. A failure
-	// ends the review of the task.
-	Review(ctx context.Context, turn ReviewTurn) (ReviewAnswer, error)
 
 	// CheckAccount asks an agent of an account one question, with the settings
 	// of envFile, to see whether the harness works. It belongs to no task.

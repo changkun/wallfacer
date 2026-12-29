@@ -30,49 +30,34 @@ func (r *Runner) GenerateOversight(taskID uuid.UUID) {
 	mu := r.oversightLock(taskID)
 	mu.Lock()
 	defer mu.Unlock()
-	r.summarize(taskID, store.SandboxActivityOversight, 1)
+	r.summarize(taskID)
 }
 
-// GenerateTestOversight is GenerateOversight for the turns of a test, which
-// come after the turn fromTurn of the implementation. The task has a summary
-// of its own for them.
-func (r *Runner) GenerateTestOversight(taskID uuid.UUID, fromTurn int) {
-	mu := r.oversightLock(taskID)
-	mu.Lock()
-	defer mu.Unlock()
-	r.summarize(taskID, store.SandboxActivityOversightTest, fromTurn+1)
-}
-
-// summarize makes the summary of the turns from the given one on. While it is
-// being made the task says so, and an attempt that failed says why. The caller
-// holds the task's oversight lock.
-func (r *Runner) summarize(taskID uuid.UUID, activity store.SandboxActivity, firstTurn int) {
+// summarize makes the summary of the turns. While it is being made the task says so, and an
+// attempt that failed says why. The caller holds the task's oversight lock.
+func (r *Runner) summarize(taskID uuid.UUID) {
 	t := r.record(taskID)
-	put := t.store.SaveOversight
-	if activity == store.SandboxActivityOversightTest {
-		put = t.store.SaveTestOversight
-	}
-	save := func(o store.TaskOversight) { t.check("a summary", put(taskID, o)) }
+	save := func(o store.TaskOversight) { t.check("a summary", t.store.SaveOversight(taskID, o)) }
 
 	save(store.TaskOversight{Status: store.OversightStatusGenerating})
-	phases, err := r.summaryOf(taskID, activity, firstTurn)
+	phases, err := r.summaryOf(taskID)
 	if err != nil {
-		logger.Runner.Warn("no summary", "task", taskID, "activity", activity, "error", err)
+		logger.Runner.Warn("no summary", "task", taskID, "error", err)
 		save(store.TaskOversight{Status: store.OversightStatusFailed, Error: err.Error()})
 		return
 	}
 	save(store.TaskOversight{Status: store.OversightStatusReady, GeneratedAt: time.Now(), Phases: phases})
 }
 
-func (r *Runner) summaryOf(taskID uuid.UUID, activity store.SandboxActivity, firstTurn int) ([]store.OversightPhase, error) {
-	turns, err := r.turnRecords(r.shutdownCtx, taskID, firstTurn)
+func (r *Runner) summaryOf(taskID uuid.UUID) ([]store.OversightPhase, error) {
+	turns, err := r.turnRecords(r.shutdownCtx, taskID)
 	if err != nil {
 		return nil, fmt.Errorf("build activity log: %w", err)
 	}
 	if len(turns) == 0 {
 		return nil, errors.New("no agent activity found")
 	}
-	phases, err := r.runOversightAgent(taskID, activity, turns)
+	phases, err := r.runOversightAgent(taskID, turns)
 	if err != nil {
 		return nil, fmt.Errorf("oversight agent: %w", err)
 	}
@@ -132,7 +117,7 @@ func (r *Runner) periodicOversightWorker(ctx context.Context, taskID uuid.UUID) 
 			// Skip if there is no agent output yet.
 			keys, err := r.taskStore(taskID).ListBlobs(taskID, "outputs/turn-")
 			if err == nil && len(keys) > 0 {
-				r.summarize(taskID, store.SandboxActivityOversight, 1)
+				r.summarize(taskID)
 			}
 			mu.Unlock()
 		}
@@ -165,8 +150,8 @@ func parseOversight(answer string) (any, error) {
 }
 
 // runOversightAgent asks an agent about the records of turns and returns the phases that it
-// finds. activity is what its tokens are booked on: a summary of the work or of a test.
-func (r *Runner) runOversightAgent(taskID uuid.UUID, activity store.SandboxActivity, turns []turnRecord) ([]store.OversightPhase, error) {
+// finds.
+func (r *Runner) runOversightAgent(taskID uuid.UUID, turns []turnRecord) ([]store.OversightPhase, error) {
 	files, remove := r.material()
 	defer remove()
 	pieces := make([]material.Piece, len(turns))
@@ -182,12 +167,10 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, activity store.SandboxActiv
 	if err != nil {
 		logger.Runner.Warn("oversight: get task", "task", taskID, "error", err)
 	}
-	res, err := r.runAgent(r.shutdownCtx, agents.Oversight, task, r.promptsMgr.Oversight(record), runAgentOpts{
-		Activity: activity, Material: files,
-	})
+	res, err := r.runAgent(r.shutdownCtx, agents.Oversight, task, r.promptsMgr.Oversight(record), runAgentOpts{Material: files})
 	if err != nil {
 		logger.Runner.Warn("oversight: agent failed",
-			"task", taskID, "agent", activity, "error", err)
+			"task", taskID, "error", err)
 		return nil, err
 	}
 	answered, _ := res.Parsed.([]answeredPhase)

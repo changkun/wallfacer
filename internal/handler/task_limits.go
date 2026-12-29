@@ -19,12 +19,6 @@ func (b *Board) maxConcurrentTasks() int {
 	return cmp.Or(ownLimit(b.record().MaxParallel), b.cachedMaxParallel.Get())
 }
 
-// maxTestConcurrentTasks returns how many tasks of the board may be tested at
-// once, in the same way.
-func (b *Board) maxTestConcurrentTasks() int {
-	return cmp.Or(ownLimit(b.record().MaxTestParallel), b.cachedMaxTestParallel.Get())
-}
-
 // ownLimit returns the limit that a workspace has of its own, 0 when it has none
 // of its own.
 func ownLimit(stored *int) int {
@@ -44,7 +38,7 @@ var (
 	failTaskStatus = newFailure(http.StatusConflict, "task_status_not_allowed",
 		"The task cannot be moved there from its current status.")
 	failTaskStartByAction = newFailure(http.StatusConflict, "task_start_needs_action",
-		"Moving this task does not start its agent. Send a message, resume or test it instead.")
+		"Moving this task does not start its agent. Send a message or resume it instead.")
 	failTaskChanged = newFailure(http.StatusConflict, "task_changed",
 		"The task has changed in the meantime. Check it and try again.")
 )

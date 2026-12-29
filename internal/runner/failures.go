@@ -139,9 +139,6 @@ func (r *Runner) failTask(t taskRecord, f failure) {
 	if !ok {
 		return
 	}
-	if task.IsTestRun {
-		t.endTest()
-	}
 	category := cmp.Or(f.category, classifyFailure(f.err))
 	event := failureEvent(f.err)
 	if f.text != "" {

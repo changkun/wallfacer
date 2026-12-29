@@ -46,9 +46,7 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 
 func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 	t.cutOff()
-	if !task.IsTestRun {
-		t.evidenceIsOld()
-	}
+	t.evidenceIsOld()
 	if missing := missingWorktrees(task); len(missing) > 0 {
 		t.failsFor(store.FailureCategoryWorktree)
 		t.event(store.EventTypeError, map[string]string{"error": "The server was restarted, and the working copy of the task is gone for " + strings.Join(missing, ", ") + "."})
@@ -56,10 +54,6 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 		return
 	}
 	t.openCopies(ctx, task)
-	if task.IsTestRun {
-		// It ended without a verdict, and can be started again.
-		t.endTest()
-	}
 	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) == nil {
 		t.note("The server restarted while the agent was working, and the agent was stopped. Check its work, then message it or accept the task.")
 	}
@@ -87,7 +81,7 @@ func hooksRan(task *store.Task) (last store.HookRun, open bool) {
 			last = run
 		}
 	}
-	return last, last.ID != "" && !task.IsTestRun && !slices.ContainsFunc(task.Steps, func(s store.StepRun) bool {
+	return last, last.ID != "" && !slices.ContainsFunc(task.Steps, func(s store.StepRun) bool {
 		return !ofHooks[s.Turn] && s.Started.After(last.Started)
 	})
 }

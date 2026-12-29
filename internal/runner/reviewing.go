@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/account"
+	"latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -32,6 +33,7 @@ import (
 var judges = map[hooks.Method]review.Judge{
 	hooks.OneReviewer: review.ByVote(prompts.Default.Review),
 	hooks.Consensus:   review.ByVote(prompts.Default.Review),
+	hooks.Debate:      adversarial.Debate,
 }
 
 // reviewers are the agents of a review of the work on a task. Each has a turn of the task that is
@@ -184,7 +186,7 @@ func (v *reviewers) judge(ctx context.Context, hook hooks.Hook, run store.HookRu
 func (v *reviewers) work(ctx context.Context, files trees) review.Work {
 	w := review.Work{
 		Task: v.store.FilesOf(v.id).Tell(v.task.Prompt, v.task.Files), Criteria: strings.TrimSpace(v.task.Criteria), Requirements: v.requirements(),
-		Dir: v.dir(), Changes: SayChanges(ctx, v.task),
+		Dir: v.dir(), Changes: sayChanges(ctx, v.task),
 		Patch: func(ctx context.Context) (string, error) { return patchOf(ctx, v.task, files) },
 	}
 	if v.task.Result != nil {

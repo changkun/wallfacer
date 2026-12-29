@@ -148,7 +148,6 @@ func (s *Store) buildAndSaveSummary(task Task) {
 		TotalTurns:               task.Turns,
 		TotalCostUSD:             task.Usage.CostUSD,
 		ByActivity:               task.UsageBreakdown,
-		TestResult:               task.LastTestResult,
 		PhaseCount:               phaseCount,
 		FailureCategory:          task.FailureCategory,
 	}
@@ -201,80 +200,6 @@ func (s *Store) UpdateTaskSession(_ context.Context, id uuid.UUID, sessionID str
 	return s.mutateTask(id, func(t *Task) error {
 		t.SessionID = &sessionID
 		t.Turns = turns
-		return nil
-	})
-}
-
-// ErrWorkMovedOn refuses the outcome of a review for a task that does not wait with the work
-// that was reviewed.
-var ErrWorkMovedOn = errors.New("the task does not wait with the work that was reviewed")
-
-// UpdateTaskReview stores the verdict of a review that has judged the work.
-// of is the task as it was when the review began, unresolved the number of attacks that
-// stand, headline the claim of the most disputed one, and sessionDir the
-// .review/sessions/<id>/ folder of the run.
-func (s *Store) UpdateTaskReview(_ context.Context, of *Task, unresolved int, headline, sessionDir string) error {
-	return s.endReview(of, func(t *Task) {
-		t.ReviewOutcome = reviewOutcomeOf(unresolved)
-		t.ReviewUnresolved = &unresolved
-		t.ReviewHeadline = headline
-		t.ReviewSessionDir = sessionDir
-	})
-}
-
-// UpdateTaskReviewUnfinished stores that a review ended without a verdict, and
-// why. of is the task as it was when the review began. sessionDir is empty when the run did
-// not get as far as having one.
-func (s *Store) UpdateTaskReviewUnfinished(_ context.Context, of *Task, reason, sessionDir string) error {
-	return s.endReview(of, func(t *Task) {
-		t.ReviewOutcome = ReviewUnfinished
-		t.ReviewReason = reason
-		t.ReviewSessionDir = sessionDir
-	})
-}
-
-// endReview stores what a review came to in place of what an earlier one did, or returns
-// ErrWorkMovedOn. A review takes minutes, in which the agent may have changed the work and
-// wait again.
-func (s *Store) endReview(of *Task, set func(*Task)) error {
-	return s.mutateTask(of.ID, func(t *Task) error {
-		if t.Status != TaskStatusWaiting || t.work != of.work {
-			return ErrWorkMovedOn
-		}
-		t.forgetReview()
-		set(t)
-		return nil
-	})
-}
-
-func reviewOutcomeOf(unresolved int) ReviewOutcome {
-	if unresolved == 0 {
-		return ReviewClean
-	}
-	return ReviewAttacks
-}
-
-// clearReview forgets what a review came to because its work is no longer the work of the
-// task. What a review that runs now comes to does not count either.
-func (t *Task) clearReview() {
-	t.work++
-	t.forgetReview()
-}
-
-func (t *Task) forgetReview() {
-	t.ReviewOutcome = ""
-	t.ReviewReason = ""
-	t.ReviewUnresolved = nil
-	t.ReviewHeadline = ""
-	t.ReviewSessionDir = ""
-}
-
-// ClearReviewResult removes the outcome of a task's review, so that the task is
-// reviewed again. A review judges the work as it was, and says nothing about it
-// once a resumed task has changed it.
-func (s *Store) ClearReviewResult(_ context.Context, id uuid.UUID) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.clearReview()
 		return nil
 	})
 }
@@ -518,13 +443,11 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.TruncatedTurns = nil
 	t.CommitHashes = nil
 	t.BaseCommitHashes = nil
-	t.dropTest()
 	// What people said is still to be read; the rest was about the work that is
 	// given up.
 	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })
 	t.Asked = nil
-	t.TestFailCount, t.HookRounds, t.Alone = 0, 0, 0
-	t.clearReview()
+	t.HookRounds, t.Alone = 0, 0
 	if freshStart {
 		t.Evidence = evidence.Count{}
 		t.Conversations = nil

@@ -344,7 +344,7 @@ func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 		return err
 	}
 	s.asked = true
-	x.aside, x.judged = true, new(s.files)
+	x.aside, x.before = true, new(s.files)
 	x.mail.handsTo(nil)
 	x.note("The agent was asked to show what it has checked.")
 	ask := fmt.Sprintf("You have changed files, and this is missing in %s:\n\n- %s\n\nCheck it now and bring the file up to date. "+

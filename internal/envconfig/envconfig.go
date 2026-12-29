@@ -28,13 +28,10 @@ type Config struct {
 	SmallModel             string // WALLFACER_SMALL_MODEL, for titles, summaries and commit messages (empty: see harness.Computer.Small)
 	DefaultModel           string // CLAUDE_DEFAULT_MODEL
 	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
-	MaxTestParallelTasks   int    // WALLFACER_MAX_TEST_PARALLEL (0 means use default)
+	MaxChecks              int    // WALLFACER_MAX_CHECKS (0 means use default)
 	MaxAgents              int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited, unset the default)
 	AgentNice              int    // WALLFACER_AGENT_NICE niceness for agent processes (0 means default, negative disables)
 	OversightInterval      int    // WALLFACER_OVERSIGHT_INTERVAL in minutes (0 = disabled)
-	ReviewForkCount        int    // WALLFACER_REVIEW_FORKS (0 means use default)
-	ReviewMaxRounds        int    // WALLFACER_REVIEW_ROUNDS (0 means use default)
-	ReviewCostCap          int    // WALLFACER_REVIEW_COST_CAP in tokens (0 means use default)
 	AgentSessionWindowDays int    // WALLFACER_AGENT_SESSION_WINDOW_DAYS — default agent-session cost window (days); 0 = all time
 
 	// OpenAI Codex sandbox fields.
@@ -93,7 +90,7 @@ var knownKeys = []string{
 	"CURSOR_API_KEY",
 	"OPENCODE_SERVER_PASSWORD",
 	"WALLFACER_MAX_PARALLEL",
-	"WALLFACER_MAX_TEST_PARALLEL",
+	"WALLFACER_MAX_CHECKS",
 	"WALLFACER_MAX_AGENTS",
 	"WALLFACER_AGENT_NICE",
 	"WALLFACER_OVERSIGHT_INTERVAL",
@@ -173,9 +170,9 @@ func Parse(path string) (Config, error) {
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.MaxParallelTasks = n
 			}
-		case "WALLFACER_MAX_TEST_PARALLEL":
+		case "WALLFACER_MAX_CHECKS":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.MaxTestParallelTasks = n
+				cfg.MaxChecks = n
 			}
 		case "WALLFACER_MAX_AGENTS":
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
@@ -190,18 +187,6 @@ func Parse(path string) (Config, error) {
 		case "WALLFACER_OVERSIGHT_INTERVAL":
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 				cfg.OversightInterval = n
-			}
-		case "WALLFACER_REVIEW_FORKS":
-			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.ReviewForkCount = n
-			}
-		case "WALLFACER_REVIEW_ROUNDS":
-			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.ReviewMaxRounds = n
-			}
-		case "WALLFACER_REVIEW_COST_CAP":
-			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.ReviewCostCap = n
 			}
 		case "WALLFACER_AGENT_SESSION_WINDOW_DAYS":
 			// 0 means "all time"; negative values are rejected silently (keeps
@@ -313,12 +298,9 @@ type Updates struct {
 	SmallModel    *string
 
 	MaxParallel       *string
-	MaxTestParallel   *string
+	MaxChecks         *string
 	MaxAgents         *string
 	AgentNice         *string
-	ReviewForks       *string
-	ReviewRounds      *string
-	ReviewCostCap     *string
 	OversightInterval *string
 	TerminalEnabled   *string
 	KeepAwake         *string
@@ -349,12 +331,9 @@ func Update(path string, u Updates) error {
 		"WALLFACER_REVIEW_MODEL":       u.ReviewModel,
 		"WALLFACER_SMALL_MODEL":        u.SmallModel,
 		"WALLFACER_MAX_PARALLEL":       u.MaxParallel,
-		"WALLFACER_MAX_TEST_PARALLEL":  u.MaxTestParallel,
+		"WALLFACER_MAX_CHECKS":         u.MaxChecks,
 		"WALLFACER_MAX_AGENTS":         u.MaxAgents,
 		"WALLFACER_AGENT_NICE":         u.AgentNice,
-		"WALLFACER_REVIEW_FORKS":       u.ReviewForks,
-		"WALLFACER_REVIEW_ROUNDS":      u.ReviewRounds,
-		"WALLFACER_REVIEW_COST_CAP":    u.ReviewCostCap,
 		"WALLFACER_OVERSIGHT_INTERVAL": u.OversightInterval,
 		"WALLFACER_TERMINAL_ENABLED":   u.TerminalEnabled,
 		"WALLFACER_KEEP_AWAKE":         u.KeepAwake,

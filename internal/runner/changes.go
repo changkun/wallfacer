@@ -13,10 +13,10 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// SayChanges tells an agent that works in the folders of a task how it sees what the task has
+// sayChanges tells an agent that works in the folders of a task how it sees what the task has
 // changed there. It gets the commands and not the changes: these can be long, it needs only
 // some of them at a time, and what a prompt has no room for would be overlooked.
-func SayChanges(ctx context.Context, task *store.Task) string {
+func sayChanges(ctx context.Context, task *store.Task) string {
 	folders := slices.Sorted(maps.Keys(task.WorktreePaths))
 	var said []string
 	for _, folder := range folders {

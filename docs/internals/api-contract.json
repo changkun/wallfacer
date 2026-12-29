@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 301,
+  "route_count": 300,
   "routes": [
     {
       "method": "GET",
@@ -142,7 +142,7 @@
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/automation",
       "name": "UpdateAutomation",
-      "description": "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review, repair, revise).",
+      "description": "Set the automation switches of a workspace that the body has (autoimplement, autosubmit, autosync, repair, revise).",
       "tags": [
         "workspaces"
       ]
@@ -1963,9 +1963,9 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/test",
-      "name": "TestTask",
-      "description": "Trigger the test agent for a task.",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks",
+      "name": "ReviewTask",
+      "description": "Has other agents review the work of a waiting task by the method in the body.",
       "tags": [
         "tasks"
       ]
@@ -1974,25 +1974,16 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/again",
       "name": "RunHookAgain",
-      "description": "Runs a hook of a waiting task again that ran when its agent was done.",
-      "tags": [
-        "tasks"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/review",
-      "name": "ReviewTask",
-      "description": "Trigger adversarial review verification for a task.",
+      "description": "Checks the work of a waiting task again by a hook that ran when its agent was done, or by its review.",
       "tags": [
         "tasks"
       ]
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/review/transcript",
-      "name": "ReviewTranscript",
-      "description": "Read the review verification trajectory (per-fork, per-round transcripts).",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/verdict",
+      "name": "GetVerdict",
+      "description": "What a review of a task has found: the vote of each reviewer, and the faults.",
       "tags": [
         "tasks"
       ]

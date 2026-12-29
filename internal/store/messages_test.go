@@ -146,13 +146,10 @@ func TestPost_StartsWithoutTheOldVerdicts(t *testing.T) {
 	if _, err := b.EndTest(t.Context(), b.id, "fail", "signs are not read"); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.UpdateTaskReview(t.Context(), b.task(), 2, "it is slow", ""); err != nil {
-		t.Fatal(err)
-	}
 	b.post(fromPerson("use a map"))
 	task := b.task()
-	if task.LastTestResult != "" || task.ReviewOutcome != "" || task.TestFailCount != 0 {
-		t.Errorf("test %q, review %q, failed tests %d; want none of them", task.LastTestResult, task.ReviewOutcome, task.TestFailCount)
+	if task.LastTestResult != "" || task.TestFailCount != 0 {
+		t.Errorf("test %q, failed tests %d; want none of them", task.LastTestResult, task.TestFailCount)
 	}
 	b.wantWaiting("signs are not read", "use a map")
 }

@@ -46,7 +46,7 @@ func (c Config) elsewhere() map[account.ID]bool {
 // IsSmall reports whether an activity is so little that a small model does it.
 func IsSmall(activity store.SandboxActivity) bool {
 	switch activity {
-	case store.SandboxActivityTitle, store.SandboxActivityOversight, store.SandboxActivityOversightTest, store.SandboxActivityCommitMessage:
+	case store.SandboxActivityTitle, store.SandboxActivityOversight, store.SandboxActivityCommitMessage:
 		return true
 	}
 	return false
@@ -55,10 +55,7 @@ func IsSmall(activity store.SandboxActivity) bool {
 // ChoiceFor returns what the settings have for an activity, and nothing for one that
 // follows the default or that is small and has no model of its own.
 func (c Config) ChoiceFor(activity store.SandboxActivity) harness.Choice {
-	switch {
-	case activity == store.SandboxActivityTesting:
-		return harness.Choice{Model: c.ReviewModel}
-	case IsSmall(activity):
+	if IsSmall(activity) {
 		return harness.Choice{Model: c.SmallModel}
 	}
 	return harness.Choice{Model: c.Model}

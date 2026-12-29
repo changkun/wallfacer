@@ -128,17 +128,17 @@ func TestWorkspaceUpdate_Limits(t *testing.T) {
 
 	// Set max_parallel=2.
 	d := put(`{"max_parallel":2}`)
-	if d.MaxParallel == nil || *d.MaxParallel != 2 || d.MaxTestParallel != nil {
+	if d.MaxParallel == nil || *d.MaxParallel != 2 || d.MaxChecks != nil {
 		t.Fatalf("after set max_parallel: %+v", d)
 	}
-	// Set max_test_parallel=1, max_parallel absent -> unchanged (still 2).
-	d = put(`{"max_test_parallel":1}`)
-	if d.MaxParallel == nil || *d.MaxParallel != 2 || d.MaxTestParallel == nil || *d.MaxTestParallel != 1 {
+	// Set max_checks=1, max_parallel absent -> unchanged (still 2).
+	d = put(`{"max_checks":1}`)
+	if d.MaxParallel == nil || *d.MaxParallel != 2 || d.MaxChecks == nil || *d.MaxChecks != 1 {
 		t.Fatalf("absent field should be preserved: %+v", d)
 	}
-	// Clear max_parallel via null; max_test_parallel untouched.
+	// Clear max_parallel via null; max_checks untouched.
 	d = put(`{"max_parallel":null}`)
-	if d.MaxParallel != nil || d.MaxTestParallel == nil || *d.MaxTestParallel != 1 {
+	if d.MaxParallel != nil || d.MaxChecks == nil || *d.MaxChecks != 1 {
 		t.Fatalf("null should clear only max_parallel: %+v", d)
 	}
 
@@ -163,10 +163,10 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	two := 2
-	if _, err := h.workspace.Update(created.ID, func(ws *workspace.Workspace) error { ws.MaxParallel, ws.MaxTestParallel = &two, &two; return nil }); err != nil {
+	if _, err := h.workspace.Update(created.ID, func(ws *workspace.Workspace) error { ws.MaxParallel, ws.MaxChecks = &two, &two; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{"max_parallel", "max_test_parallel", "max_turns_alone"} {
+	for _, field := range []string{"max_parallel", "max_checks", "max_turns_alone"} {
 		for _, value := range []string{"2.5", "-3", `"4"`, "true"} {
 			r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, strings.NewReader(`{"name":"B","`+field+`":`+value+`}`))
 			r.SetPathValue("id", created.ID)
@@ -181,7 +181,7 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "A" || got.MaxParallel == nil || *got.MaxParallel != 2 || got.MaxTestParallel == nil || *got.MaxTestParallel != 2 {
+	if got.Name != "A" || got.MaxParallel == nil || *got.MaxParallel != 2 || got.MaxChecks == nil || *got.MaxChecks != 2 {
 		t.Errorf("workspace = %+v, want it as it was", got)
 	}
 }

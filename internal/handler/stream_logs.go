@@ -33,7 +33,7 @@ var (
 
 // logQuery is what a client wants of the output of a task.
 type logQuery struct {
-	turns  turnRange
+	after  int // the turns up to this one are left out
 	events bool
 	last   int // about how many bytes from the end, or 0 for all
 }
@@ -41,8 +41,7 @@ type logQuery struct {
 // StreamLogs sends the output of a task: what is stored of its turns, then what
 // the agent writes in the present one.
 //
-// ?phase=impl leaves out the turns that tested the work, and ?phase=test the
-// ones before them once the task has stopped. ?after= is for a client that has the
+// ?after= is for a client that has the
 // turns up to this one, and ?last= for one that shows only so many bytes of the end.
 //
 // With ?format=events it is what the agents did, one event a line in a form that is the
@@ -56,7 +55,7 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 	running := task.Status == store.TaskStatusInProgress || task.Status == store.TaskStatusCommitting
-	q, wrong := readLogQuery(r.URL.Query(), task.TestRunStartTurn, running)
+	q, wrong := readLogQuery(r.URL.Query())
 	if wrong != "" {
 		failWith(w, r, failTaskLogQuery, nil, map[string]any{"field": wrong})
 		return
@@ -67,7 +66,7 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 	// The reader comes first, so that a turn that ends now is not missing.
 	var live *livelog.Reader
-	if running && q.turns.last == 0 {
+	if running {
 		live = follow(id)
 	}
 	stored, err := s.Turns(id)
@@ -75,7 +74,7 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskLogUnreadable, err)
 		return
 	}
-	turns := slices.DeleteFunc(stored, func(turn int) bool { return !q.turns.has(turn) })
+	turns := slices.DeleteFunc(stored, func(turn int) bool { return turn <= q.after })
 
 	flusher, ok := openTextStream(w, r)
 	if !ok {
@@ -114,9 +113,9 @@ const (
 )
 
 // readLogQuery reads the parameters of a request, or names the one that is wrong.
-func readLogQuery(query url.Values, testsFrom int, running bool) (q logQuery, wrong string) {
+func readLogQuery(query url.Values) (q logQuery, wrong string) {
 	q.events = query.Get("format") == "events"
-	for name, to := range map[string]*int{"after": &q.turns.after, "last": &q.last} {
+	for name, to := range map[string]*int{"after": &q.after, "last": &q.last} {
 		text := query.Get(name)
 		if text == "" {
 			continue
@@ -126,12 +125,6 @@ func readLogQuery(query url.Values, testsFrom int, running bool) (q logQuery, wr
 			return q, name
 		}
 		*to = n
-	}
-	switch phase := query.Get("phase"); {
-	case phase == "impl":
-		q.turns.last = testsFrom
-	case phase == "test" && !running:
-		q.turns.after = max(q.turns.after, testsFrom)
 	}
 	return q, ""
 }
@@ -199,16 +192,6 @@ func writeTurnLine(w io.Writer, turn int) error {
 	}
 	_, err = w.Write(append(line, '\n'))
 	return err
-}
-
-// turnRange selects turns by their number. The zero value selects all.
-type turnRange struct {
-	after int // the turns up to this one are left out
-	last  int // the last one, or 0 for no end
-}
-
-func (t turnRange) has(turn int) bool {
-	return (t.after == 0 || turn > t.after) && (t.last == 0 || turn <= t.last)
 }
 
 // chunkReader is the minimal reader the live-chunk relay needs. Both the live

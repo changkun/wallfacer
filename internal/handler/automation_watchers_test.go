@@ -232,12 +232,12 @@ func TestUpdateEnvConfig_InvalidatesTestParallelLimitCache(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
 	initial := h.maxTestConcurrentTasks()
-	if initial != constants.DefaultMaxTestConcurrentTasks {
-		t.Fatalf("initial: want %d, got %d", constants.DefaultMaxTestConcurrentTasks, initial)
+	if initial != constants.DefaultMaxChecks {
+		t.Fatalf("initial: want %d, got %d", constants.DefaultMaxChecks, initial)
 	}
 
 	newLimit := 6
-	body, _ := json.Marshal(map[string]any{"max_test_parallel_tasks": newLimit}, jsonopt.Write)
+	body, _ := json.Marshal(map[string]any{"max_checks": newLimit}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()

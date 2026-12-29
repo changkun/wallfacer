@@ -5,151 +5,190 @@ package adversarial_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/adversarial"
-	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/runner"
-	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/review"
 )
 
-const again = "# Critic 1 - round 3 attacks\n\naspect: functional-logic\n\n" +
-	"## c1-1 [main.go:3] (re-attack)\n\nclaim: the second operand is read and thrown away\n\n" +
-	"expected violation: add(1, 2) returns 1\n\nreproduction:\n```\ngo test -run TestAdd\n```\n"
+const (
+	nothing = "# Critic 1 - round 1 attacks\n\naspect: functional-logic\n"
+	attacks = nothing + "\n## c%[1]d-1 [main.go:3]\n\nclaim: the sum ignores its second operand\n\n" +
+		"expected violation: add(1, 2) returns 1\n\nreproduction:\n```\ngo test -run TestAdd\n```\n"
+	insists   = "# Critic 1 - round 3 attacks\n\naspect: functional-logic\n\n## c1-1 [main.go:3] (re-attack)\n\nclaim: the second operand is read and thrown away\n\nexpected violation: add(1, 2) returns 1\n\nreproduction:\n```\ngo test -run TestAdd\n```\n"
+	withdraws = "# Critic 1 - round 3 attacks\n\naspect: functional-logic\n\n## c1-1 [main.go:3] (withdraw)\n\nreason: it is right\n"
+)
 
-// review runs a review of work that an agent on a harness did, on a computer that has the
-// programs and a key for each account. It returns what was asked of the agents of both
-// sides. The critics find a fault and insist on it.
-func review(t *testing.T, author harness.ID, in adversarial.VerifyInput, programs ...harness.ID) (turns []runner.ReviewTurn, res *adversarial.VerifyResult) {
+// sides are the agents of a debate. Each reviewer has its answers, and the author those of its own.
+type sides struct {
+	reviewers [][]string
+	author    []string
+	knows     bool  // the author remembers its work
+	tokens    int   // that each answer costs
+	gone      error // that a reviewer cannot be asked
+
+	asked []string // of the author
+	told  []string // the reviewers
+}
+
+func (s *sides) Seats() int { return len(s.reviewers) }
+
+func (s *sides) Review(_ context.Context, seat int, prompt string) (review.Answer, error) {
+	s.told = append(s.told, prompt)
+	if len(s.reviewers[seat]) == 0 {
+		return review.Answer{}, s.gone
+	}
+	text := s.reviewers[seat][0]
+	s.reviewers[seat] = s.reviewers[seat][1:]
+	return review.Answer{Text: text, Model: fmt.Sprintf("model %d", seat+1), Usage: harness.Usage{InputTokens: s.tokens}}, nil
+}
+
+func (s *sides) Defend(_ context.Context, prompt func(bool) string) (review.Answer, error) {
+	s.asked = append(s.asked, prompt(s.knows))
+	text := s.author[0]
+	s.author = s.author[1:]
+	return review.Answer{Text: text, Usage: harness.Usage{InputTokens: s.tokens, CacheReadTokens: 1 << 20}}, nil
+}
+
+func debate(t *testing.T, s *sides, set hooks.Hook) (review.Verdict, error) {
 	t.Helper()
-	adversarialtest.NeedEngine(t)
-	in.Cwd, _ = taskWorktree(t)
-	in.Author, in.SessionID, in.StateDir = author, "sess-1", t.TempDir()
-	in.TaskPrompt, in.DiffPatch = "make add return the sum", "+return a"
-	answers := 0
-	computer := runnertest.Ready()
-	computer.Binaries = runnertest.Programs(programs...)
-	res, err := adversarial.NewReviewVerifier(&runnertest.MockRunner{
-		On: computer,
-		ReviewFn: func(_ context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
-			turns = append(turns, turn)
-			said := runner.ReviewAnswer{InputTokens: 10, OutputTokens: 5, CacheReadTokens: 9000, CacheCreateTokens: 700}
-			switch {
-			case turn.Reads:
-				answers++
-				said.Text = fmt.Sprintf("rebut c1-1: main.go:7 adds it, answer %d", answers)
-			case strings.Contains(turn.Prompt, "# Prior rounds"):
-				said.Text = again
-			default:
-				said.Text = oneAttack
-			}
-			return said, nil
+	if !adversarial.Supported {
+		t.Skip("the engine does not run on this system")
+	}
+	return adversarial.Debate(t.Context(), set, review.Work{
+		Task: "make add return the sum", Criteria: "add(1, 2) is 3", Requirements: []string{"Zero is added too"}, Dir: t.TempDir(),
+		Patch: func(context.Context) (string, error) { return "+return a", nil },
+	}, s)
+}
+
+// What each side has said is one sentence for the person, and a fault stands unless its reviewer
+// takes it back.
+func TestDebate_WhatAFaultComesTo(t *testing.T) {
+	t.Parallel()
+	first := fmt.Sprintf(attacks, 1)
+	for name, c := range map[string]struct {
+		reviewer, author []string
+		want             hooks.Outcome
+		fault            review.Fault
+	}{
+		"nothing was found": {reviewer: []string{nothing}, want: hooks.Passed},
+		"the agent admits it": {
+			reviewer: []string{first, nothing}, author: []string{"agree c1-1: add has to use both"}, want: hooks.Failed,
+			fault: review.Fault{Says: "The sum ignores its second operand.", Answer: "Add has to use both.", State: review.Agreed},
 		},
-	}).Verify(t.Context(), in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range turns {
-		if turns[i].Dir != in.Cwd {
-			if filepath.Dir(turns[i].Dir) != filepath.Dir(in.Cwd) {
-				t.Errorf("turn %d is in %q, neither the work nor a copy beside it", i, turns[i].Dir)
-			}
-			turns[i].Dir = "a copy"
-		} else {
-			turns[i].Dir = "the work"
-		}
-	}
-	return turns, res
-}
-
-func ofAuthor(turns []runner.ReviewTurn) []runner.ReviewTurn {
-	return slices.DeleteFunc(slices.Clone(turns), func(t runner.ReviewTurn) bool { return !t.Reads })
-}
-
-// The author of the work reads what the critic has written, and later also what both have
-// said since. It answers in a copy of its session where that is possible, and in any other
-// case it is told the task and the change.
-func TestReview_TheAuthorAnswersTheCritic(t *testing.T) {
-	for on, want := range map[harness.ID]struct{ session, dir string }{
-		harness.Claude: {"sess-1", "the work"},
-		harness.Codex:  {"", "a copy"},
-		harness.Pi:     {"", "a copy"},
+		"the reviewer insists": {
+			reviewer: []string{first, insists}, author: []string{"Here is my answer.\n\n**rebut c1-1:** main.go:7 adds it\nin a second step"}, want: hooks.Failed,
+			fault: review.Fault{Says: "The second operand is read and thrown away.", Answer: "main.go:7 adds it in a second step.", State: review.Disputed},
+		},
+		"the reviewer takes it back": {
+			reviewer: []string{first, withdraws}, author: []string{"rebut c1-1: main.go:7 adds it"}, want: hooks.Passed,
+			fault: review.Fault{Says: "The sum ignores its second operand.", Answer: "main.go:7 adds it.", State: review.Withdrawn},
+		},
+		"the agent leaves it out": {
+			reviewer: []string{first, insists}, author: []string{"I do not know."}, want: hooks.Failed,
+			fault: review.Fault{Says: "The second operand is read and thrown away."},
+		},
 	} {
-		t.Run(string(on), func(t *testing.T) {
-			turns, _ := review(t, on, adversarial.VerifyInput{MaxRounds: 4, Model: "of the work"})
-			answers := ofAuthor(turns)
-			if len(turns) != 4 || len(answers) != 2 {
-				t.Fatalf("%d turns with %d of the author, want 4 with 2", len(turns), len(answers))
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			v, err := debate(t, &sides{reviewers: [][]string{c.reviewer}, author: c.author}, hooks.Hook{Review: hooks.Debate})
+			if err != nil {
+				t.Fatal(err)
 			}
-			for i, a := range answers {
-				if a.On != on || a.Session != want.session || a.Dir != want.dir {
-					t.Errorf("answer %d on %q in session %q and %s, want %q in session %q and %s", i, a.On, a.Session, a.Dir, on, want.session, want.dir)
+			want := review.Verdict{Outcome: c.want, Votes: []review.Vote{{Model: "model 1", Outcome: c.want}}}
+			if c.fault.Says != "" {
+				c.fault.File, c.fault.Line = "main.go", 3
+				want.Votes[0].Faults = []review.Fault{c.fault}
+			}
+			for i := range v.Votes[0].Faults {
+				if shown := &v.Votes[0].Faults[i].Shown; !strings.Contains(*shown, "add(1, 2) returns 1") || !strings.Contains(*shown, "TestAdd") {
+					t.Errorf("the agent does not learn how the fault is seen: %q", *shown)
+				} else {
+					*shown = ""
 				}
-				if inSession := a.Model == "of the work"; inSession != (a.Session != "") {
-					t.Errorf("answer %d on the model %q", i, a.Model)
+			}
+			if !reflect.DeepEqual(v, want) {
+				t.Errorf("got  %+v\nwant %+v", v, want)
+			}
+		})
+	}
+}
+
+// The author reads what the reviewer has written, and later also what both have said since. The
+// reviewer remembers nothing, so it gets that too. Without its session the author is told the task
+// and the change.
+func TestDebate_WhoKnowsWhat(t *testing.T) {
+	t.Parallel()
+	for name, knows := range map[string]bool{"in its session": true, "in a new one": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := &sides{reviewers: [][]string{{fmt.Sprintf(attacks, 1), insists, insists}}, author: []string{"rebut c1-1: answer 1", "rebut c1-1: answer 2"}, knows: knows}
+			if _, err := debate(t, s, hooks.Hook{Review: hooks.Debate, Rounds: 2}); err != nil {
+				t.Fatal(err)
+			}
+			if len(s.asked) != 2 || len(s.told) != 3 {
+				t.Fatalf("the author answered %d times to %d turns of the reviewer, want 2 to 3", len(s.asked), len(s.told))
+			}
+			for i, prompt := range s.asked {
+				if told := strings.Contains(prompt, "make add return the sum") && strings.Contains(prompt, "+return a"); told == knows {
+					t.Errorf("answer %d has the task and the change in its prompt: %v", i+1, told)
 				}
-				told := strings.Contains(a.Prompt, "make add return the sum") && strings.Contains(a.Prompt, "+return a")
-				if knows := a.Session != ""; told == knows {
-					t.Errorf("answer %d has the task and the change in its prompt: %v, in the session: %v", i, told, knows)
-				}
-				if !strings.Contains(a.Prompt, "the sum ignores its second operand") || !strings.Contains(a.Prompt, `"rebut c1-2:"`) {
-					t.Errorf("answer %d does not know what the critic wrote, or in which form to answer:\n%s", i, a.Prompt)
+				if !strings.Contains(prompt, "the sum ignores its second operand") || !strings.Contains(prompt, `"rebut c1-2:"`) {
+					t.Errorf("answer %d does not know what the reviewer wrote, or in which form to answer:\n%s", i+1, prompt)
 				}
 			}
 			for _, said := range []string{"answer 1", "read and thrown away"} {
-				if strings.Contains(answers[0].Prompt, said) || !strings.Contains(answers[1].Prompt, said) {
-					t.Errorf("%q is not in the second prompt alone", said)
+				if strings.Contains(s.asked[0], said) || !strings.Contains(s.asked[1], said) {
+					t.Errorf("%q is not in the second prompt of the author alone", said)
 				}
+			}
+			for _, needed := range []string{"add(1, 2) is 3", "Zero is added too", "+return a"} {
+				if !strings.Contains(s.told[0], needed) {
+					t.Errorf("the reviewer is not told %q", needed)
+				}
+			}
+			if !strings.Contains(s.told[1], "answer 1") || !strings.Contains(s.told[2], "answer 2") {
+				t.Error("the reviewer does not get what the author has answered")
 			}
 		})
 	}
 }
 
-// Critics speak on the account that did the work, and in turns on the one that takes over
-// for it, when that is ready. The author answers each of them for itself.
-func TestReview_WhoTheCriticsAre(t *testing.T) {
-	for name, tc := range map[string]struct {
-		author   harness.ID
-		programs []harness.ID
-		want     []harness.ID
-	}{
-		"two accounts":        {harness.Claude, []harness.ID{harness.Claude, harness.Codex}, []harness.ID{harness.Claude, harness.Codex}},
-		"only the author's":   {harness.Claude, []harness.ID{harness.Claude}, []harness.ID{harness.Claude, harness.Claude}},
-		"none takes over":     {harness.Codex, []harness.ID{harness.Claude, harness.Codex}, []harness.ID{harness.Codex, harness.Codex}},
-		"a program of others": {harness.OpenCode, []harness.ID{harness.OpenCode}, []harness.ID{harness.OpenCode, harness.OpenCode}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			turns, _ := review(t, tc.author, adversarial.VerifyInput{ForkCount: 2, MaxRounds: 2}, tc.programs...)
-			var critics []harness.ID
-			for _, turn := range turns {
-				if !turn.Reads {
-					critics = append(critics, turn.On)
-				}
-			}
-			if !slices.Equal(critics, tc.want) {
-				t.Errorf("the critics are on %q, want %q", critics, tc.want)
-			}
-			if second := ofAuthor(turns)[1]; second.On != tc.author || strings.Contains(second.Prompt, "answer 1") {
-				t.Errorf("the second critic is answered on %q with what was said to the first:\n%s", second.On, second.Prompt)
-			}
-		})
+// Each reviewer has a vote, and the second hears nothing of what was said to the first.
+func TestDebate_EachReviewerHasAVote(t *testing.T) {
+	t.Parallel()
+	s := &sides{reviewers: [][]string{{nothing}, {fmt.Sprintf(attacks, 2), nothing}}, author: []string{"rebut c2-1: it adds both"}}
+	v, err := debate(t, s, hooks.Hook{Review: hooks.Debate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Outcome != hooks.Failed || len(v.Votes) != 2 || v.Votes[0].Outcome != hooks.Passed || v.Votes[1].Outcome != hooks.Failed || v.Votes[1].Model != "model 2" {
+		t.Errorf("got %+v", v)
 	}
 }
 
-// The author answers in a long session that is read from the cache each time.
-// The token budget counts that no more than it does for the critics, and the
-// caller still learns of it.
-func TestReview_CacheTokensAreNotInTheBudget(t *testing.T) {
-	_, res := review(t, harness.Claude, adversarial.VerifyInput{MaxRounds: 4, CostCapTokens: 500})
-	if res.Stopped != "" {
-		t.Errorf("stopped by %q after a few new tokens, want a finished review", res.Stopped)
+// Work about which nobody knows enough does not pass, and the person learns why.
+func TestDebate_NoResult(t *testing.T) {
+	t.Parallel()
+	v, err := debate(t, &sides{reviewers: [][]string{{fmt.Sprintf(attacks, 1), withdraws}, {nothing}}, author: []string{"rebut c1-1: no"}, tokens: 400}, hooks.Hook{Review: hooks.Debate, Tokens: 1000})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if want := (adversarial.CacheTokens{Read: 2 * 9000, Creation: 2 * 700}); res.Unbudgeted != want {
-		t.Errorf("left out of the budget: %+v, want the two answers, %+v", res.Unbudgeted, want)
+	if v.Outcome != hooks.Impossible || v.Votes[1].Outcome != hooks.Impossible || v.Votes[1].Says != "The token limit was reached before the reviewers were done." {
+		t.Errorf("at the limit: %+v", v)
+	}
+
+	gone := errors.New("the account is gone")
+	if _, err := debate(t, &sides{reviewers: [][]string{{}}, gone: gone}, hooks.Hook{Review: hooks.Debate}); !errors.Is(err, gone) {
+		t.Errorf("without a reviewer: %v", err)
+	}
+	if _, err := debate(t, &sides{reviewers: [][]string{{"It looks fine to me."}}}, hooks.Hook{Review: hooks.Debate}); err == nil || err.Error() != "A reviewer did not answer in the expected form." {
+		t.Errorf("in another form: %v", err)
 	}
 }

@@ -229,11 +229,6 @@ func (r *Runner) RunBackground(taskID uuid.UUID) {
 	r.taskBackground("run", taskID, func() { r.Run(taskID) })
 }
 
-// TestBackground starts the test of a task and returns at once. See [Runner.Test].
-func (r *Runner) TestBackground(taskID uuid.UUID, prompt string) {
-	r.taskBackground("run", taskID, func() { r.Test(taskID, prompt) })
-}
-
 // HooksBackground runs the hooks of finished work and returns at once. See [Runner.RunHooks].
 func (r *Runner) HooksBackground(taskID uuid.UUID, again string) {
 	r.taskBackground("run", taskID, func() { r.RunHooks(taskID, again) })
