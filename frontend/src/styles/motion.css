@@ -49,13 +49,13 @@ details[open] > :not(summary) {
 .seg-btn,
 .tab,
 .nav-btn,
-.bottom-bar__entry {
+.page-tile {
   position: relative;
   isolation: isolate;
 }
 :is(.seg-btn, .tab).on::before,
 .nav-btn.active::before,
-.bottom-bar__entry[aria-current]::before {
+.page-tile[aria-current]::before {
   content: "";
   position: absolute;
   inset: 0;
