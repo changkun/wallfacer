@@ -126,8 +126,8 @@ describe('the notes on a card', () => {
   });
 
   it('say why accepted work did not land', () => {
-    const [note] = notesOf(aTask({ status: 'waiting', landing: { accepted_at: '', stop: { problem: 'in_the_way', text: 'main of app cannot move, because of greet.go.' } } }), { now, dependencies: [] });
-    expect(note).toEqual({ text: 'Uncommitted changes', tone: 'err', title: 'main of app cannot move, because of greet.go.' });
+    const [note] = notesOf(aTask({ status: 'waiting', landing: { accepted_at: '', stop: { problem: 'in_the_way', text: 'main of app cannot move, because of `__init__.py`.' } } }), { now, dependencies: [] });
+    expect(note).toEqual({ text: 'Uncommitted changes', tone: 'err', title: 'main of app cannot move, because of __init__.py.' });
   });
 
   it('say how it ended', () => {

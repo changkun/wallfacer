@@ -417,7 +417,7 @@ func TestLine_ThePersonsChangesAreCommitted(t *testing.T) {
 	git(t, repo, "config", "user.name", "Ada")
 
 	got := b.land(task)
-	wantStop(t, got, store.ProblemInTheWay, "docs/new.txt, work.txt. Commit or stash them, then select Merge again.")
+	wantStop(t, got, store.ProblemInTheWay, "`docs/new.txt`, `work.txt`. Commit or stash them, then select Merge again.")
 	files := got.Landing.Stop.Uncommitted
 	if len(files) != 1 || !slices.Equal(files[0].Files, []string{"docs/new.txt", "work.txt"}) {
 		t.Fatalf("the files are %+v", files)
@@ -445,7 +445,7 @@ func TestLine_WhatCannotBeCommittedIsNotOffered(t *testing.T) {
 	writeFile(t, filepath.Join(repo, "secret.env"), "mine")
 	writeFile(t, filepath.Join(repo, "README.md"), "mine")
 	got := b.land(task)
-	wantStop(t, got, store.ProblemInTheWay, "README.md, secret.env. Move them out of the folder, then select Merge again.")
+	wantStop(t, got, store.ProblemInTheWay, "`README.md`, `secret.env`. Move them out of the folder, then select Merge again.")
 	if files := got.Landing.Stop.Uncommitted; files != nil {
 		t.Errorf("the files %+v are offered", files)
 	}

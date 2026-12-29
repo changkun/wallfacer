@@ -8,6 +8,7 @@ import { openPulls, waitsForHost } from '../landing/line';
 import type { Way } from '../landing/way';
 import { HOOK_FILE } from '../hooks/hookFiles';
 import { basename } from '../lib/paths';
+import { plainText } from '../lib/plainText';
 import { EVIDENCE, FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
 import { isOver } from '../lib/taskStatus';
 import type { TaskPull } from '../shipping/state';
@@ -214,7 +215,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       break;
     case 'waiting':
       if (task.held_hooks) notes.push(toAllow(task));
-      else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
+      else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: plainText(task.landing.stop.text) });
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${listed(openPulls(task)) || 'pull request'}`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: look.map((f) => f.path).join(', ') });

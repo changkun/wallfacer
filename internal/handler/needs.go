@@ -279,7 +279,7 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	case ready && b.AutosubmitEnabled():
 		return stop{why: "The work is ready, but was not merged automatically", do: "Review and merge it", after: endsByItself}
 	case t.Landing != nil && t.Landing.Stop != nil:
-		return stop{why: t.Landing.Stop.Text}
+		return stop{why: strings.ReplaceAll(t.Landing.Stop.Text, "`", "")} // a notice has no Markdown
 	}
 	return answered
 }

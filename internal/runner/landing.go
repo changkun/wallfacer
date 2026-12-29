@@ -648,13 +648,23 @@ func (r *Runner) conflictMessage(ctx context.Context, p *share, with incoming, f
 	}
 }
 
-// few names some of the files.
+// few names some of the files in a sentence, which is Markdown: a name such as __init__.py
+// would be bold otherwise.
 func few(files []string) string {
-	const most = 3
-	if len(files) <= most {
-		return strings.Join(files, ", ")
+	names := make([]string, len(files))
+	for i, file := range files {
+		names[i] = "`" + file + "`"
 	}
-	return fmt.Sprintf("%s and %d more", strings.Join(files[:most], ", "), len(files)-most)
+	return first(names)
+}
+
+// first lists the first few of the names, and says how many more there are.
+func first(names []string) string {
+	const most = 3
+	if len(names) <= most {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:most], ", "), len(names)-most)
 }
 
 // compareCopy finds what a plain folder does not have yet. It has no history that

@@ -184,7 +184,7 @@ func TestDone_AFormatterChangesTheWork(t *testing.T) {
 	if got := readFile(filepath.Join(task.WorktreePaths[repo], "work.txt")); got != "tidy\n" {
 		t.Errorf("the file has %q", got)
 	}
-	if said := b.events(task, store.EventTypeSystem); !strings.Contains(said, "`Format` changed more.txt, work.txt.") {
+	if said := b.events(task, store.EventTypeSystem); !strings.Contains(said, "`Format` changed `more.txt`, `work.txt`.") {
 		t.Errorf("the history does not name the files: %s", said)
 	}
 	if b.tell(task, "why?"); ran() != "format,unit" {
@@ -316,7 +316,7 @@ func TestDone_AnAgentChangesTheWork(t *testing.T) {
 	if got := readFile(filepath.Join(task.WorktreePaths[repo], "work.txt")); got != "short" {
 		t.Errorf("the file has %q", got)
 	}
-	if said := b.events(task, store.EventTypeSystem); !strings.Contains(said, "`Simplify` changed work.txt.") {
+	if said := b.events(task, store.EventTypeSystem); !strings.Contains(said, "`Simplify` changed `work.txt`.") {
 		t.Errorf("the history does not name the files: %s", said)
 	}
 	if b.tell(task, "why?"); ran() != "unit" || len(b.taskLaunches()) != 5 {

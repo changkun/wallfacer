@@ -203,7 +203,7 @@ func TestLine_AConflictInManyFiles(t *testing.T) {
 	commit(t, wt, "e.txt", "of the task\n")
 	commit(t, repo, "e.txt", "of others\n")
 	b.land(task)
-	if notes := b.events(task, store.EventTypeSystem); !strings.Contains(notes, "The work conflicts with main of shop in a.txt, b.txt, c.txt and 2 more.") {
+	if notes := b.events(task, store.EventTypeSystem); !strings.Contains(notes, "The work conflicts with main of shop in `a.txt`, `b.txt`, `c.txt` and 2 more.") {
 		t.Errorf("the timeline does not name the files:\n%s", notes)
 	}
 	if told := strings.Join(b.taskLaunches()[0].Args, " "); !strings.Contains(told, "d.txt") || !strings.Contains(told, "e.txt") {

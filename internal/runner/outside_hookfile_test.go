@@ -245,7 +245,7 @@ func TestRepositoryHooks_ATaskThatChangesThem(t *testing.T) {
 	if ran() != "done-old" || task.HeldHooks != nil {
 		t.Fatalf("ran %s, and it is held at %+v", ran(), task.HeldHooks)
 	}
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), hookfile.Name+" must be reviewed by a person before the merge.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "`"+hookfile.Name+"` must be reviewed by a person before the merge.")
 	seen := b.toLookAt(task)
 	if len(seen) != 1 || seen[0].Path != hookfile.Name {
 		t.Fatalf("to be looked at is %+v", seen)

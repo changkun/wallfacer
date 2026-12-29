@@ -63,13 +63,13 @@ func TestLook_WorkWaitsUntilAPersonHasLooked(t *testing.T) {
 	commit(t, wt, "db/a.sql", "create table a;")
 	first := testrepo.Tip(t, repo, "main")
 
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "db/a.sql must be reviewed by a person before the merge.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "`db/a.sql` must be reviewed by a person before the merge.")
 	seen := b.toLookAt(task)
 	if len(seen) != 1 || seen[0].Path != "db/a.sql" || seen[0].Folder != repo {
 		t.Fatalf("to be looked at is %+v", seen)
 	}
 	commit(t, wt, "db/a.sql", "drop table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: seen}), "db/a.sql has changed since your review. Review it, then select Merge again.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: seen}), "`db/a.sql` has changed since your review. Review it, then select Merge again.")
 	if testrepo.Tip(t, repo, "main") != first {
 		t.Fatal("work has landed that nobody has looked at")
 	}
@@ -102,7 +102,7 @@ func TestLook_InAFolderWithoutGit(t *testing.T) {
 	b := looksAt(t, shipchoice.Shipping{Land: shipchoice.LandHere}, folder)
 	task := b.addWork("work.txt", "work")
 	commit(t, task.WorktreePaths[folder], "db/a.sql", "create table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "db/a.sql must be reviewed by a person before the merge.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "`db/a.sql` must be reviewed by a person before the merge.")
 	wantDone(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: b.toLookAt(task)}))
 	if _, err := os.Stat(filepath.Join(folder, "db", "a.sql")); err != nil {
 		t.Error(err)
@@ -127,5 +127,5 @@ func TestLook_StaysInAPullRequest(t *testing.T) {
 		t.Fatalf("after it was brought up to date: status %q, landing %+v", got.Status, got.Landing)
 	}
 	commit(t, wt, "db/a.sql", "drop table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerSync}), "db/a.sql has changed since your review. Review it, then select Create pull request again.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerSync}), "`db/a.sql` has changed since your review. Review it, then select Create pull request again.")
 }

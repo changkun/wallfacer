@@ -191,7 +191,7 @@ func TestMadeHooks_ChangeNoFileOfTheWork(t *testing.T) {
 		t.Errorf("the working copy has %q in the lock file, and %s", readFile(filepath.Join(wt, "lock")), git(t, wt, "status", "--porcelain"))
 	}
 	notes := b.events(got, store.EventTypeSystem)
-	if !strings.Contains(notes, "README.md, lock. The change was undone") || !strings.Contains(notes, "made.txt") {
+	if !strings.Contains(notes, "`README.md`, `lock`. The change was undone") || !strings.Contains(notes, "made.txt") {
 		t.Errorf("the history is %s", notes)
 	}
 }

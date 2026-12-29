@@ -115,7 +115,7 @@ func (l *landing) commitForPerson() error {
 				}}
 			}
 			if len(done) > 0 {
-				l.note(fmt.Sprintf("Your changes in %s were committed: %s.", filepath.Base(in.Folder), strings.Join(done, ", ")))
+				l.note(fmt.Sprintf("Your changes in %s were committed: %s.", filepath.Base(in.Folder), few(done)))
 			}
 		}
 		return nil
@@ -131,5 +131,5 @@ func messageFor(files []string) string {
 	for i, file := range files {
 		names[i] = path.Base(file)
 	}
-	return "Update " + few(names)
+	return "Update " + first(names)
 }

@@ -84,7 +84,7 @@ func TestPublish_ThePersonsFolder(t *testing.T) {
 	if readFile(filepath.Join(repo, "README.md")) != "my side \r\n\x00" || testrepo.Tip(t, repo, "main") != before || git(t, repo, "stash", "list") != "" {
 		t.Error("the folder of the person is not as it was")
 	}
-	if notes := b.events(task, store.EventTypeSystem); !strings.Contains(notes, "was not updated because of your uncommitted changes in README.md") {
+	if notes := b.events(task, store.EventTypeSystem); !strings.Contains(notes, "was not updated because of your uncommitted changes in `README.md`") {
 		t.Errorf("the timeline does not say what became of the branch here:\n%s", notes)
 	}
 }
