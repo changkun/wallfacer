@@ -59,7 +59,7 @@ button {
   color: var(--bg);
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  line-height: 1;
+  line-height: 1.4;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
