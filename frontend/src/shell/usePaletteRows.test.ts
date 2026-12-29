@@ -326,7 +326,7 @@ describe('the search for a text', () => {
     const broken = new Refusal(500, 'broken');
     await openSearch({ answers: { 'GET /tasks/search': broken, 'GET /notes': broken, 'GET /api/schedule/search': broken, 'GET /api/docs-search': broken } });
     await look('rail');
-    expect(alerts()).toEqual(['Could not search archived tasks, notes, events, and docs. The server did not respond.']);
+    expect(alerts()).toEqual(['Could not search archived tasks, notes, events and docs. The server did not respond.']);
   });
 
   it('shows the tags of a task found by them as the board does', async () => {

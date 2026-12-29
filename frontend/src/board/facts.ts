@@ -3,6 +3,7 @@
 // all cards have in common. No person chooses single facts.
 import type { ChangeSize, Task } from '../api/types.gen';
 import { openPulls, waitsForHost } from '../landing/line';
+import { listed } from '../lib/format';
 import { plainText } from '../lib/plainText';
 import { isWorking } from '../lib/taskStatus';
 import { mainActionFor, type TaskAction } from '../task/actions';
@@ -75,7 +76,7 @@ function landedOf(task: Task): CardFacts['landed'] {
   const landed = landedIn(task);
   if (landed.length) {
     const branches = [...new Set(landed.flatMap((folder) => task.targets?.[folder] ?? []))];
-    return branches.length ? { text: branches.join(', '), title: `Merged into ${branches.join(' and ')}`, branch: true } : { text: 'Merged' };
+    return branches.length ? { text: branches.join(', '), title: `Merged into ${listed(branches)}`, branch: true } : { text: 'Merged' };
   }
   if (task.unchanged) return { text: 'No changes' };
   return openPulls(task).length ? { text: 'Not merged', title: openPulls(task).join(', ') } : null;

@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { ApiError } from '../api/client';
 import type { Agent, Flow } from '../api/types';
+import { listed, quoted } from '../lib/format';
 import { workflowLink } from '../lib/links';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel, readsAnyway } from '../models/models';
@@ -61,14 +62,13 @@ const model = computed({
 });
 const readers = computed(() => (form.value.files === 'none' ? readsAnyway(config.server, model.value) : []));
 
-const listed = (names: string[]) => new Intl.ListFormat('en').format(names.map((n) => `“${n}”`));
 /** The page can be older than the workflows, so a refusal names those that use the agent now. */
 async function deleteIt() {
   try {
     await call('DELETE /api/agents/{slug}', { slug });
   } catch (e) {
     const users = e instanceof ApiError && e.code === 'agent_in_use' && Array.isArray(e.details.flows) ? e.details.flows.map(String) : [];
-    throw users.length ? new Error(`It is used by ${listed(users)}. Remove it there first.`) : e;
+    throw users.length ? new Error(`It is used by ${quoted(users)}. Remove it there first.`) : e;
   }
 }
 const deleting = useAction(deleteIt, { failed: 'The agent was not deleted.' });
@@ -103,7 +103,7 @@ const menu = computed(() => [
         <section>
           <h2>Files</h2>
           <AppSegments v-model="form.files" :options="FILES" label="Files" />
-          <p v-if="readers.length" class="agent__reads">{{ new Intl.ListFormat('en').format(readers) }} can still read files</p>
+          <p v-if="readers.length" class="agent__reads">{{ listed(readers) }} can still read files</p>
         </section>
         <section>
           <h2>Model</h2>
