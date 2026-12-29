@@ -63,11 +63,11 @@ export const useThreadStore = defineStore('commentThreads', () => {
   /** Why they could not be loaded, or ''. */
   const failed = (what: string) => list(what).failed;
   async function load(what: string) {
-    const turn = asked + 1;
+    const [at, turn] = [keyOf(what), asked + 1]; // Another workspace may be open when it fails.
     try {
       await answered(what, about(what).list());
     } catch (e) {
-      put(keyOf(what), turn, { ...list(what), failed: reason(e) });
+      put(at, turn, { ...lists.value[at] ?? NOTHING, failed: reason(e) });
     }
   }
 
