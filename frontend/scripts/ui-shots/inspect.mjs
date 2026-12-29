@@ -71,6 +71,8 @@ export function inspect({ foreign }) {
     const by = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join('');
     const name = [el.getAttribute('aria-label'), by, label, el.textContent, el.title, el.placeholder, el.querySelector('img')?.alt].find((t) => t?.trim());
     if (!name) say('a control without a name', el, el.outerHTML.slice(0, 120));
+    // The line around it does not make room for its padding, which lies over what is above and below.
+    if (style(el).display === 'inline' && parseFloat(style(el).paddingTop) >= 4) say('a control in a line has padding', el);
     const real = el.getBoundingClientRect();
     if (lost(el, real)) say('a control lies below the edge of a box that does not scroll', el);
     const box = shown(el);

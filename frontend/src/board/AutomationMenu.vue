@@ -57,6 +57,7 @@ const { open, button, anchor } = useBarPanel(() => ({
   max-width: calc(100vw - 18px); /* the panel has a border */
 }
 .automation-panel > a {
+  display: block;
   padding: 10px 14px;
   border-top: 1px solid var(--rule);
   color: var(--accent-ink);
