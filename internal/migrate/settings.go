@@ -32,11 +32,12 @@ const (
 	oldCommits     = "WALLFACER_SANDBOX_COMMIT_MESSAGE"
 	oldClaudeSmall = "CLAUDE_TITLE_MODEL"
 	oldOpenAISmall = "CODEX_TITLE_MODEL"
+	oldSummaries   = "WALLFACER_OVERSIGHT_INTERVAL" // minutes between two of a task that ran
 )
 
 var earlierSettings = map[string]bool{
 	oldWindow: true, oldPush: true, oldPushAfter: true, oldProgram: true, oldWorks: true, oldTests: true,
-	oldTitles: true, oldOversight: true, oldCommits: true, oldClaudeSmall: true, oldOpenAISmall: true,
+	oldTitles: true, oldOversight: true, oldCommits: true, oldClaudeSmall: true, oldOpenAISmall: true, oldSummaries: true,
 }
 
 // The template of a first version had a word in the place of a token.

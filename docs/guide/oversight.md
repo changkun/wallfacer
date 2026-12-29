@@ -23,7 +23,6 @@ Attempts that failed before are folded at the beginning.
 
 The phases come from a summary. When an agent stops and the task waits for you, another agent reads its output and writes in a sentence or two what was done in each phase of the work. A test gets a summary of its own.
 
-- A task that runs for long can be summarized while it works. **Minutes between summaries** under Settings › Execution says how often; 0 means only at the end.
 - A failed task gets no summary by itself. **Generate missing summaries** under Settings › Execution writes them for all finished, waiting and failed tasks that have none.
 - What the summarizing agent is told can be changed under Settings › Execution › **System prompts**, *Summarize a task*.
 

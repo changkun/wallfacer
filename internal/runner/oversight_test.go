@@ -7,8 +7,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -499,99 +497,6 @@ func TestGenerateOversightEmptyResult(t *testing.T) {
 	}
 	if oversight.Error != "" {
 		t.Fatalf("expected empty error field, got %q", oversight.Error)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// oversightIntervalFromEnv
-// ---------------------------------------------------------------------------
-
-// TestOversightIntervalFromEnv checks that the summaries are written on an interval only
-// when the env file names a valid one.
-func TestOversightIntervalFromEnv(t *testing.T) {
-	t.Parallel()
-	envFile := func(line string) string {
-		path := filepath.Join(t.TempDir(), ".env")
-		if err := os.WriteFile(path, []byte(line+"\n"), 0600); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-	for name, tc := range map[string]struct {
-		envFile string
-		want    time.Duration
-	}{
-		"no env file":            {"", 0},
-		"a file that is gone":    {"/nonexistent/path/.env", 0},
-		"no interval":            {envFile("CLAUDE_CODE_OAUTH_TOKEN=tok"), 0},
-		"not a number":           {envFile("WALLFACER_OVERSIGHT_INTERVAL=notanumber"), 0},
-		"an interval in minutes": {envFile("WALLFACER_OVERSIGHT_INTERVAL=5"), 5 * time.Minute},
-	} {
-		t.Run(name, func(t *testing.T) {
-			r := NewRunner(nil, RunnerConfig{EnvFile: tc.envFile})
-			t.Cleanup(func() { r.Shutdown() })
-			if got := r.oversightIntervalFromEnv(); got != tc.want {
-				t.Errorf("interval = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-// ---------------------------------------------------------------------------
-// periodicOversightWorker
-// ---------------------------------------------------------------------------
-
-// TestPeriodicOversightWorkerExitsOnContextCancel verifies that
-// periodicOversightWorker exits promptly when its context is cancelled.
-func TestPeriodicOversightWorkerExitsOnContextCancel(t *testing.T) {
-	t.Parallel()
-	envPath := filepath.Join(t.TempDir(), ".env")
-	// Use a 1-minute interval — worker should exit before the first tick.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=1\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	r := NewRunner(nil, RunnerConfig{EnvFile: envPath})
-	t.Cleanup(func() { r.Shutdown() })
-
-	ctx, cancel := context.WithCancel(context.Background())
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		r.periodicOversightWorker(ctx, uuid.New())
-	}()
-
-	cancel()
-	select {
-	case <-done:
-		// expected
-	case <-time.After(20 * time.Second):
-		t.Fatal("periodicOversightWorker did not exit after context cancel")
-	}
-}
-
-// TestPeriodicOversightWorkerDisabledExitsImmediately verifies that the worker
-// exits immediately when the interval is 0 (disabled).
-func TestPeriodicOversightWorkerDisabledExitsImmediately(t *testing.T) {
-	t.Parallel()
-	envPath := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=0\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	r := NewRunner(nil, RunnerConfig{EnvFile: envPath})
-	t.Cleanup(func() { r.Shutdown() })
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		r.periodicOversightWorker(context.Background(), uuid.New())
-	}()
-
-	select {
-	case <-done:
-		// expected — exits immediately for interval=0
-	case <-time.After(20 * time.Second):
-		t.Fatal("periodicOversightWorker should exit immediately when disabled")
 	}
 }
 

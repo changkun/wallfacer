@@ -822,7 +822,6 @@ export interface Routes {
       review_forks?: number | null;
       review_rounds?: number | null;
       review_cost_cap?: number | null;
-      oversight_interval?: number | null;
       terminal_enabled?: boolean | null;
       keep_awake?: boolean | null;
       look_for_updates?: boolean | null;

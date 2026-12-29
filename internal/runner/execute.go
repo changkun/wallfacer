@@ -184,17 +184,11 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	return run, nil
 }
 
-// setUp prepares the task's worktrees and has its work summarized while it goes
-// on. It reports false when the task has failed because of that. finish cleans
-// up after the run.
+// setUp prepares the task's worktrees. It reports false when the task has failed because of
+// that. finish cleans up after the run.
 func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
-	stop, works := func() {}, !x.testing && !x.hooks
-	if works {
-		ctx, stop = context.WithCancel(ctx)
-		x.r.taskBackground("oversight watch", x.id, func() { x.r.periodicOversightWorker(ctx, x.id) })
-	}
+	works := !x.testing && !x.hooks
 	if err := x.prepareWorktrees(); err != nil {
-		stop()
 		x.r.failTask(x.taskRecord, failure{
 			err: err, category: store.FailureCategoryWorktree, session: x.session,
 			keep: !works && x.task.Result != nil,
@@ -203,18 +197,16 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 	}
 	x.stepsStopped()
 	if !x.hooks && !x.makeReady(ctx) {
-		stop()
 		return nil, false
 	}
 	if x.testing {
 		x.testedOn(x.r.builtOn(ctx, x.id))
 	}
 	if !works {
-		return stop, true
+		return func() {}, true
 	}
 	remove, err := x.makeScratch()
 	if err != nil {
-		stop()
 		x.r.failTask(x.taskRecord, failure{err: err})
 		return nil, false
 	}
@@ -224,7 +216,6 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 		x.judged = new(x.shows.begin)
 	}
 	return func() {
-		stop()
 		closeMail()
 		remove()
 	}, true

@@ -4,7 +4,6 @@
 package runner
 
 import (
-	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -16,7 +15,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/material"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -77,66 +75,6 @@ func (r *Runner) summaryOf(taskID uuid.UUID, activity store.SandboxActivity, fir
 		return nil, fmt.Errorf("oversight agent: %w", err)
 	}
 	return phases, nil
-}
-
-// oversightIntervalFromEnv reads WALLFACER_OVERSIGHT_INTERVAL from the env file
-// and returns it as a time.Duration. Returns 0 if the file is missing, unset,
-// or set to 0 (disabled).
-func (r *Runner) oversightIntervalFromEnv() time.Duration {
-	if r.envFile == "" {
-		return 0
-	}
-	cfg, err := envconfig.Parse(r.envFile)
-	if err != nil {
-		return 0
-	}
-	if cfg.OversightInterval <= 0 {
-		return 0
-	}
-	return time.Duration(cfg.OversightInterval) * time.Minute
-}
-
-// periodicOversightWorker generates oversight summaries on a fixed interval
-// while the task context (Run's execution context) is alive. It skips a tick
-// if generation is already in progress (TryLock fails) and re-reads the
-// configured interval on each tick so operator changes take effect live.
-func (r *Runner) periodicOversightWorker(ctx context.Context, taskID uuid.UUID) {
-	interval := r.oversightIntervalFromEnv()
-	if interval == 0 {
-		return // disabled; exit immediately
-	}
-
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			newInterval := r.oversightIntervalFromEnv()
-			if newInterval == 0 {
-				return // disabled at runtime; stop
-			}
-			if newInterval != interval {
-				interval = newInterval
-				ticker.Reset(interval)
-			}
-
-			// Skip if a generation is already in progress for this task.
-			mu := r.oversightLock(taskID)
-			if !mu.TryLock() {
-				continue
-			}
-
-			// Skip if there is no agent output yet.
-			keys, err := r.taskStore(taskID).ListBlobs(taskID, "outputs/turn-")
-			if err == nil && len(keys) > 0 {
-				r.summarize(taskID, store.SandboxActivityOversight, 1)
-			}
-			mu.Unlock()
-		}
-	}
 }
 
 // oversightPhaseRaw is the JSON shape for a single phase as the agent produces it.

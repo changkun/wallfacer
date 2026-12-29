@@ -1268,7 +1268,6 @@ export interface EnvConfig {
   review_forks: number;
   review_rounds: number;
   review_cost_cap: number;
-  oversight_interval: number;
   /** whether the computer is kept awake now */
   keep_awake: boolean;
   /** whether wallfacer looks for a newer release of itself */

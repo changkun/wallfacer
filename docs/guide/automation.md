@@ -43,7 +43,7 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 ### Merging
 
-A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be free of conflicts. When the branch has moved on, the work is synced with it on its way there, and the [hooks](workspaces.md) before the merge check the result. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
+A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be free of conflicts. When the branch has moved on, the work is synced with it on its way there, and the [hooks](workspaces.md#hooks) before the merge check the result. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
 
 A task with a [requirement](board.md#checks) that is **Not checked** waits for you as well, also when its test passed. Its card has "1 not checked". Accept the work yourself, or have the agent check the rest.
 
