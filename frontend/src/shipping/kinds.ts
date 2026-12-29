@@ -11,11 +11,11 @@ const NAMES: Record<string, string> = {
 /** What a kind is called: the word of the commits, where it has no usual name. */
 export const kindName = (name: string) => (name ? NAMES[name] ?? name : 'Other');
 
-// Neighbours in a bar can be told apart by people who do not see red and green as well.
-const HUES = ['var(--hue-1)', 'var(--hue-4)', 'var(--hue-5)', 'var(--hue-3)'];
+// The colors of the wall above them, in an order in which neighbours are told apart by people who do not see red and green as well.
+const HUES = ['var(--wall-1)', 'var(--wall-4)', 'var(--wall-2)', 'var(--wall-3)'];
 const REST = 'color-mix(in srgb, var(--ink) 22%, transparent)';
 /** One color, where the commits name no kinds. */
-const ALL = 'var(--hue-1)';
+const ALL = 'var(--wall-1)';
 
 export type HueOfKind = (kind: string) => string;
 
