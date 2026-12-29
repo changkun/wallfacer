@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/migrate"
 )
 
@@ -40,20 +41,23 @@ func TestStart_WhileAnEarlierVersionRuns(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			env := filepath.Join(dir, ".env")
-			files := map[string]string{".env": tt.env, serverAPIKeyFile: tt.key}
-			if tt.env == "" {
-				files["format.json"], files["data/format.json"] = `{"format":1}`, `{"format":1}`
-			}
-			if tt.newTasks {
-				delete(files, "data/format.json")
-			}
-			for name, content := range files {
-				path := filepath.Join(dir, name)
-				if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, []byte(content), 0o600)); err != nil {
+			tasks := filepath.Join(dir, "data")
+			for path, content := range map[string]string{env: tt.env, filepath.Join(dir, serverAPIKeyFile): tt.key} {
+				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
-			sc, err := Start(dir, ServerConfig{LogFormat: "text", Addr: other.Listener.Addr().String(), DataDir: filepath.Join(dir, "data"), EnvFile: env}, testFS(t), testFS(t))
+			if tt.env == "" { // it has the present form
+				if err := errors.Join(os.Mkdir(tasks, 0o755), migrate.Run(backup.Place{Config: dir, Data: tasks, EnvFile: env})); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.newTasks {
+				if err := os.RemoveAll(tasks); err != nil {
+					t.Fatal(err)
+				}
+			}
+			sc, err := Start(dir, ServerConfig{LogFormat: "text", Addr: other.Listener.Addr().String(), DataDir: tasks, EnvFile: env}, testFS(t), testFS(t))
 			if err == nil {
 				sc.Shutdown()
 			}
