@@ -156,5 +156,23 @@ export function placed(entries: Entry[], day: number, shortest = 0.45, last = 24
   return all;
 }
 
+export interface Mark {
+  /** Hours since midnight, by the clock. */
+  from: number;
+  entries: Entry[];
+}
+
+/** What begins by itself on a day and has no length. Those between whose marks there is no room, which is so many hours, are one. */
+export function marksOf(entries: Entry[], day: number, room = 0.45): Mark[] {
+  const marks: Mark[] = [];
+  for (const entry of entries) {
+    const [from] = hoursOn(entry, day);
+    const last = marks.at(-1);
+    if (last && from < last.from + room) last.entries.push(entry);
+    else marks.push({ from, entries: [entry] });
+  }
+  return marks;
+}
+
 /** Whether its call is worth a button now: from ten minutes before it begins until it ends. */
 export const callIsOn = (e: Entry, now: number) => !!e.event?.call && e.start - now < HOUR / 6 && e.end > now;

@@ -659,14 +659,25 @@ test('the week folds whole days when there are many', async () => {
   expect(() => inWeek(/Fair 3/)).toThrow();
 });
 
-test('a narrow screen has three days of the week, from the one that was asked for', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 560px)', addEventListener() {}, removeEventListener() {} }));
-  const { server, router } = await open([], {}, { at: '/schedule?tab=week&day=2027-01-06' });
+test('a phone has one day of the week, below a line with all seven', async () => {
+  windowIs(390);
+  const review = anEvent({ start: '2027-01-06T10:00:00Z', end: '2027-01-06T11:00:00Z' });
+  const { server, router } = await open([review], {}, { at: '/schedule?tab=week&day=2027-01-05' });
   const asked = () => { const { from, to } = server.calls.filter((c) => c.call === 'GET /api/schedule').at(-1)!.query; return [from.slice(0, 10), to.slice(0, 10)]; };
-  expect(asked()).toEqual(['2027-01-06', '2027-01-09']);
-  expect(document.querySelectorAll('.week__column')).toHaveLength(3);
-  await press('Next days');
-  expect(asked()).toEqual(['2027-01-09', '2027-01-12']);
+  const [first, last] = asked();
+  expect(Date.parse(last) - Date.parse(first)).toBe(7 * 86_400_000);
+  expect(document.querySelectorAll('.week__column')).toHaveLength(1);
+  const strip = [...document.querySelectorAll('[aria-label="Days"] button')];
+  expect(strip).toHaveLength(7);
+  expect(strip.filter((d) => d.getAttribute('aria-pressed') === 'true').map((d) => d.getAttribute('aria-label'))).toEqual(['Tuesday, Jan 5']);
+  expect(strip.filter((d) => d.classList.contains('busy')).map((d) => d.getAttribute('aria-label'))).toEqual(['Wednesday, Jan 6']);
+  expect(() => inWeek(/Review/)).toThrow();
+  await press('Wednesday, Jan 6');
+  expect(inWeek(/Review/)).toBeTruthy();
+  // The other days of the week are there already.
+  expect(asked()).toEqual([first, last]);
+  await press('Next week');
+  expect(router.currentRoute.value.query.day).toBe('2027-01-13');
   await press('Today');
   expect(router.currentRoute.value.query.day).toBe(dateField(today));
 });
@@ -675,7 +686,7 @@ test.each([[1200, true], [700, false]])('the days of the week are in a bar of %i
   windowIs(width);
   serve({ 'GET /api/schedule': { calendars: CALENDARS, events: [], problems: [] } satisfies Schedule, 'GET /api/flows': [], 'GET /routines/runs': { runs: [] } });
   await show({ render: () => [h(Topbar), h(SchedulePage)] }, { pinia, at: '/schedule?tab=week' });
-  expect(document.querySelector('header')!.contains(control(/^(Next week|Next days)$/))).toBe(inBar);
+  expect(document.querySelector('header')!.contains(control('Next week'))).toBe(inBar);
 });
 
 test('the agenda goes on with the next day that has something, and says when nothing follows', async () => {
@@ -703,11 +714,26 @@ test('the agenda has the next run of each routine, and follows what is changed a
   expect(days().filter((day) => day.includes('Audit'))).toEqual([expect.stringContaining(date(at(3, 0), at(3, 0)))]);
 });
 
-test('the week has every run of a routine', async () => {
+test('the week has every run of a routine as a mark, which takes no room from the events', async () => {
   const next = addDays(startOfWeek(today), 7);
-  const runs = [0, 1, 2].map((day) => ({ routine: 'r1', at: withOffset(addDays(next, day)) }));
-  await open([], { 'GET /routines/runs': { runs } }, { at: `/schedule?tab=week&day=${dateField(next)}`, tasks: [audit()] });
-  expect(document.body.textContent!.split('Audit')).toHaveLength(runs.length + 1);
+  const nine = (day: number) => withOffset(new Date(addDays(next, day)).setHours(9));
+  const runs = [{ routine: 'r1', at: nine(0) }, { routine: 'r1', at: nine(1) }, { routine: 'r2', at: nine(1) }, { routine: 'r3', at: nine(2) }];
+  const { router } = await open([anEvent({ start: nine(0), end: withOffset(new Date(next).setHours(10)) })], { 'GET /routines/runs': { runs } }, {
+    at: `/schedule?tab=week&day=${dateField(next)}`,
+    tasks: [audit(), audit({ id: 'r2', title: 'Report' }), audit({ id: 'r3', title: 'Watch', routine_daily: undefined, routine_interval_seconds: 3600 })],
+  });
+  expect(inWeek(/Review/).style.width).toContain('/ 1 ');
+  const columns = [...document.querySelectorAll('.week__column')];
+  const marks = (of: Element) => [...of.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')).filter(Boolean);
+  const start = time(nine(0));
+  expect(marks(columns[0])).toEqual([`${start} Audit`]);
+  expect(marks(columns[1])).toEqual(['2 runs']);
+  // One that runs all day long is at the name of the day.
+  expect(marks(document.querySelectorAll('.week__day')[2])).toEqual(['Watch']);
+  await press('2 runs');
+  await press(`${start} Report`);
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit routine');
+  expect(router.currentRoute.value.query.event).toBeUndefined();
 });
 
 test('the events are there when the runs of the routines cannot be loaded', async () => {

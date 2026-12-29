@@ -24,6 +24,7 @@ import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import AgendaView from './AgendaView.vue';
 import { loadEvent, type Reach } from './changes';
+import DayStrip from './DayStrip.vue';
 import { eventEntries, eventKey, nextRuns, OWN, runEntries, taskEntries, type Entry } from './entries';
 import EntryDialog from './EntryDialog.vue';
 import EventDetails from './EventDetails.vue';
@@ -50,16 +51,17 @@ const tasks = useTaskStore();
 const today = computed(() => startOfDay(now.value));
 const inWeek = computed(() => route.query.tab === 'week');
 
-// A narrow screen has room for three days of the week.
-const few = useMedia('(max-width: 560px)');
-const span = computed(() => (few.value ? 3 : 7));
-const weekOf = (day: number) => (few.value ? startOfDay(day) : startOfWeek(day));
+// A narrow screen has room for one day of the week, below a line with all of them.
+const oneDay = useMedia('(max-width: 560px)');
 /** The day in the address, or else that of the open event. */
 const asked = computed(() => new Date(route.query.day ? `${String(route.query.day)}T00:00` : String(route.query.at ?? '')).getTime() || today.value);
-const week = computed(() => weekOf(asked.value));
-const toWeek = (day: number) => router.replace({ query: { ...route.query, event: undefined, at: undefined, day: dateField(day) } });
+const day = computed(() => startOfDay(asked.value));
+const week = computed(() => startOfWeek(day.value));
+/** The first of the days that are shown. */
+const shownFrom = computed(() => (oneDay.value ? day.value : week.value));
+const toDay = (day: number) => router.replace({ query: { ...route.query, event: undefined, at: undefined, day: dateField(day) } });
 
-const range = () => (inWeek.value ? [week.value, addDays(week.value, span.value)] : [today.value, addDays(today.value, KNOWN_DAYS)]) as [number, number];
+const range = () => (inWeek.value ? [week.value, addDays(week.value, 7)] : [today.value, addDays(today.value, KNOWN_DAYS)]) as [number, number];
 const schedule = useSchedule(range);
 const runs = useRuns(range);
 const forYou = useForYou();
@@ -98,8 +100,8 @@ const chosen = computed(() => {
 const connected = computed(() => schedule.data.value?.problems.length || schedule.data.value?.calendars.some((c) => c.id !== OWN));
 const chosenKey = computed(() => (chosen.value ? eventKey(chosen.value) : ''));
 const details = computed(() => ({ event: chosen.value!, calendar: schedule.data.value?.calendars.find((c) => c.id === chosen.value?.calendar), now: now.value }));
-const show = (query: { event?: string; at?: string }, day = week.value) =>
-  router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query, day: inWeek.value ? dateField(day) : undefined } });
+const show = (query: { event?: string; at?: string }, from = shownFrom.value) =>
+  router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query, day: inWeek.value ? dateField(from) : undefined } });
 
 /** The dialog for a new routine, for one that is changed, or null. */
 const routine = ref<Task | 'new' | null>(null);
@@ -136,11 +138,11 @@ function saved(at: number, event?: EditableEvent) {
   if (writing.value?.event && (event?.repeat || event?.other_repeat)) return;
   const query = event && { event: event.uid, at: event.start };
   const [from, to] = range();
-  const day = startOfDay(at);
+  const on = startOfDay(at);
   // The agenda begins today and ends where calendars are not read any more.
-  if (!inWeek.value && (at < from || at >= to)) void router.push({ query: { tab: 'week', day: dateField(day), ...query } });
-  else void show(query ?? {}, at >= from && at < to ? undefined : day);
-  shown.value = Math.max(shown.value, Math.round((day - today.value) / 86_400_000) + 1);
+  if (!inWeek.value && (at < from || at >= to)) void router.push({ query: { tab: 'week', day: dateField(on), ...query } });
+  else void show(query ?? {}, !oneDay.value && at >= from && at < to ? undefined : on);
+  shown.value = Math.max(shown.value, Math.round((on - today.value) / 86_400_000) + 1);
 }
 </script>
 
@@ -157,10 +159,10 @@ function saved(at: number, event?: EditableEvent) {
         <div ref="calendar" class="schedule__list">
           <InBar v-if="tab === 'week'" place="beside" :off="barWidth < WEEK_IN_BAR">
             <div class="schedule__week">
-              <button type="button" class="icon-btn sm" :title="few ? 'Previous days' : 'Previous week'" :aria-label="few ? 'Previous days' : 'Previous week'" @click="toWeek(addDays(week, -span))"><AppIcon name="chevron-left" :size="15" /></button>
-              <button type="button" class="icon-btn sm" :title="few ? 'Next days' : 'Next week'" :aria-label="few ? 'Next days' : 'Next week'" @click="toWeek(addDays(week, span))"><AppIcon name="chevron-right" :size="15" /></button>
-              <span>{{ date(week, now) }} to {{ date(addDays(week, span - 1), now) }}</span>
-              <button v-if="week !== weekOf(today)" type="button" class="btn quiet" @click="toWeek(today)">Today</button>
+              <button type="button" class="icon-btn sm" title="Previous week" aria-label="Previous week" @click="toDay(addDays(shownFrom, -7))"><AppIcon name="chevron-left" :size="15" /></button>
+              <button type="button" class="icon-btn sm" title="Next week" aria-label="Next week" @click="toDay(addDays(shownFrom, 7))"><AppIcon name="chevron-right" :size="15" /></button>
+              <span>{{ date(week, now) }} to {{ date(addDays(week, 6), week) }}</span>
+              <button v-if="oneDay ? day !== today : week !== startOfWeek(today)" type="button" class="btn quiet" @click="toDay(today)">Today</button>
             </div>
           </InBar>
           <LoadState v-if="runs.error.value" :of="runs" failed="The routines could not be loaded." />
@@ -169,7 +171,10 @@ function saved(at: number, event?: EditableEvent) {
               <AppIcon name="alert" :size="13" />
               <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings</RouterLink></span>
             </p>
-            <WeekView v-if="tab === 'week'" :entries="entries" :from="week" :span="span" :now="now" :chosen="chosenKey" @open="open" @begin="begin" />
+            <template v-if="tab === 'week'">
+              <DayStrip v-if="oneDay" :from="week" :chosen="day" :entries="entries" :now="now" @choose="toDay" />
+              <WeekView :entries="entries" :from="shownFrom" :span="oneDay ? 1 : 7" :now="now" :chosen="chosenKey" @open="open" @begin="begin" />
+            </template>
             <template v-else>
               <AgendaView :entries="entries" :from="today" :to="agendaEnd" :now="now" :chosen="chosenKey" @open="open" />
               <p v-if="!entries.length && !connected" class="schedule__connect">
