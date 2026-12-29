@@ -224,16 +224,6 @@ func buildSnippet(src string, idx, matchLen int) string {
 	return html.EscapeString(prefix + src[start:end] + suffix)
 }
 
-// MarkTurnTruncated appends turn to the task's TruncatedTurns list, recording
-// that the output file for that turn was truncated by the server-side size
-// budget. It is called by SaveTurnOutput when truncation occurs.
-func (s *Store) MarkTurnTruncated(_ context.Context, taskID uuid.UUID, turn int) error {
-	return s.mutateTask(taskID, func(t *Task) error {
-		t.TruncatedTurns = append(t.TruncatedTurns, turn)
-		return nil
-	})
-}
-
 // RecordFetchFailure sets LastFetchError and LastFetchErrorAt on a task to
 // record the most recent git fetch failure. While a recent fetch failure is
 // recorded the task is excluded from CommitsBehind checks and auto-submission

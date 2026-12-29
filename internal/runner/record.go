@@ -142,7 +142,7 @@ func (t taskRecord) messagesRead() {
 // saveTurn stores what an agent printed in a turn. The event for what it wrote
 // to stderr also carries the given fields.
 func (t taskRecord) saveTurn(turn int, res *agentResult, fields map[string]string) {
-	t.check("the output of a turn", t.store.SaveTurnOutput(t.ctx, t.id, turn, store.TurnOutput{Stdout: res.RawStdout, Stderr: res.RawStderr, Events: res.Events}))
+	t.check("the output of a turn", t.store.SaveTurnOutput(t.id, turn, store.TurnOutput{Stdout: res.RawStdout, Stderr: res.RawStderr, Events: res.Events}))
 	if len(res.RawStderr) == 0 {
 		return
 	}

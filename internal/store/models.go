@@ -236,14 +236,6 @@ var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusCancelled:  {TaskStatusBacklog},
 })
 
-// PayloadLimits holds the effective pruning limits for the two
-// unboundedly-growing task slice fields. Values are exposed via GET /api/config
-// so the UI can display "showing last N entries" contextual messages.
-type PayloadLimits struct {
-	RetryHistory  int `json:"retry_history"`
-	PromptHistory int `json:"prompt_history"`
-}
-
 //go:generate go run ../../scripts/gen-clone.go
 
 // Task is the core domain model: a unit of work executed by an agent.
@@ -424,11 +416,6 @@ type Task struct {
 	// becomes TaskStatusFailed, because a retry is decided by it at that moment.
 	// Empty when the task has not failed.
 	FailureCategory FailureCategory `json:"failure_category,omitempty"`
-
-	// TruncatedTurns records turn numbers whose stdout or stderr was truncated
-	// by the server-side WALLFACER_MAX_TURN_OUTPUT_BYTES budget. Set
-	// automatically by SaveTurnOutput when truncation occurs.
-	TruncatedTurns []int `json:"truncated_turns,omitempty"`
 
 	// AutoRetryBudget maps each FailureCategory to the number of automatic
 	// retries remaining for that category. Spent by AutoRetryTask.

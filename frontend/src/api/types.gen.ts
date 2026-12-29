@@ -95,12 +95,6 @@ export interface AccountTestResponse {
   at: string;
 }
 
-/** ActivityCounter holds per-activity create/exec counts. */
-export interface ActivityCounter {
-  creates: number;
-  execs: number;
-}
-
 /** Choice is what was chosen for an agent. The zero value leaves it to the settings. */
 export interface AgentChoice {
   /** see [AccountOf] */
@@ -194,7 +188,6 @@ export interface AgentSessionGroupStat {
   label: string;
   paths: string[];
   usage: UsageStat;
-  round_count: number;
   timeline: RoundPoint[];
 }
 
@@ -2378,16 +2371,6 @@ export interface PageList {
  */
 export type Paths = string[];
 
-/**
- * PayloadLimits holds the effective pruning limits for the two
- * unboundedly-growing task slice fields. Values are exposed via GET /api/config
- * so the UI can display "showing last N entries" contextual messages.
- */
-export interface PayloadLimits {
-  retry_history: number;
-  prompt_history: number;
-}
-
 /** phaseStats holds aggregate latency statistics for a single execution phase. */
 export interface PhaseStats {
   count: number;
@@ -3096,7 +3079,6 @@ export interface RulesChange {
 export interface RunningAgent {
   task_id: string;
   name: string;
-  state: string;
 }
 
 /**
@@ -3116,7 +3098,6 @@ export interface RuntimeStatusResponse {
   task_states: Record<string, number>;
   active_containers: number;
   container_circuit: LaunchBreakerStatus;
-  worker_stats: WorkerStatsInfo;
   timestamp: string;
 }
 
@@ -4288,12 +4269,6 @@ export interface Task {
    */
   failure_category?: FailureCategory;
   /**
-   * TruncatedTurns records turn numbers whose stdout or stderr was truncated
-   * by the server-side WALLFACER_MAX_TURN_OUTPUT_BYTES budget. Set
-   * automatically by SaveTurnOutput when truncation occurs.
-   */
-  truncated_turns?: number[];
-  /**
    * AutoRetryBudget maps each FailureCategory to the number of automatic
    * retries remaining for that category. Spent by AutoRetryTask.
    * Nil or missing key means zero budget (no auto-retry for that category).
@@ -4876,19 +4851,6 @@ export interface WatcherHealth {
   last_reason?: string;
 }
 
-/**
- * WorkerStatsInfo is a part of the answer of the runtime endpoint. Agents have
- * no workers, so it is always zero.
- */
-export interface WorkerStatsInfo {
-  enabled: boolean;
-  active_workers: number;
-  creates: number;
-  execs: number;
-  fallbacks: number;
-  by_activity?: Record<string, ActivityCounter>;
-}
-
 /** A Run is one run of a workflow in Actions. */
 export interface WorkflowRun {
   name: string;
@@ -4985,7 +4947,6 @@ export interface WorkspaceState {
   /** Linear is whether the person has connected it, also when Linear no longer accepts that. */
   linear: boolean;
   watcher_health: WatcherHealth[];
-  payload_limits: PayloadLimits;
   /**
    * UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
    * list has them.

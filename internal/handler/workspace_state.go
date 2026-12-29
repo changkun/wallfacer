@@ -11,7 +11,6 @@ import (
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -28,7 +27,6 @@ type workspaceState struct {
 	// Linear is whether the person has connected it, also when Linear no longer accepts that.
 	Linear        bool                 `json:"linear"`
 	WatcherHealth []watcherHealthEntry `json:"watcher_health"`
-	PayloadLimits store.PayloadLimits  `json:"payload_limits"`
 	// UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
 	// list has them.
 	UnreadTasks []string `json:"unread_tasks"`
@@ -60,7 +58,6 @@ func (b *Board) state(r *http.Request) workspaceState {
 		Automation:    b.automationSwitches(),
 		GitHub:        b.pagesOnGitHub(),
 		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
-		PayloadLimits: b.store.GetPayloadLimits(),
 		UnreadTasks:   b.store.UnreadTasks(),
 		Pages:         b.pages().Dir(),
 	}

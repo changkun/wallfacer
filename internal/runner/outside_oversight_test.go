@@ -28,7 +28,7 @@ func (b *bench) did(task *store.Task, on harness.ID, turns ...[]string) {
 		agent := harness.Listen(on, &events)
 		_, _ = agent.Write([]byte(strings.Join(lines, "\n"))) // into a buffer
 		agent.End()
-		if err := b.store.SaveTurnOutput(b.t.Context(), task.ID, i+1, store.TurnOutput{Events: events.Bytes()}); err != nil {
+		if err := b.store.SaveTurnOutput(task.ID, i+1, store.TurnOutput{Events: events.Bytes()}); err != nil {
 			b.t.Fatal(err)
 		}
 	}

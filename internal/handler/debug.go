@@ -25,7 +25,6 @@ import (
 type runningAgent struct {
 	TaskID string `json:"task_id"`
 	Name   string `json:"name"`
-	State  string `json:"state"`
 }
 
 // runningAgents holds how many agent processes run, and those among them that
@@ -274,7 +273,7 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	runningItems := make([]runningAgent, 0)
 	for _, c := range running {
 		if named.has(c.TaskID) {
-			runningItems = append(runningItems, runningAgent{TaskID: c.TaskID, Name: c.Name, State: c.State})
+			runningItems = append(runningItems, runningAgent{TaskID: c.TaskID, Name: c.Name})
 		}
 	}
 
