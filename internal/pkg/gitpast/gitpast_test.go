@@ -109,3 +109,57 @@ func TestAsk_InAFolderOfARepository(t *testing.T) {
 		t.Errorf("without a repository the answer is %q", got)
 	}
 }
+
+// Git is asked again when one of the refs has changed, and not for any other.
+func TestAskWith(t *testing.T) {
+	repo := testrepo.New(t, "a.txt", "a\n")
+	git(t, repo, "tag", "v1")
+	tags := func(t *testing.T) (string, error) {
+		return gitpast.AskWith(t.Context(), repo, "refs/tags", "for-each-ref", "--format=%(refname:short)", "refs/tags")
+	}
+	want := func(when, want string, withGit bool) {
+		t.Helper()
+		t.Run(when, func(t *testing.T) {
+			if !withGit {
+				t.Setenv("PATH", "")
+			}
+			if got, err := tags(t); err != nil || got != want {
+				t.Errorf("the tags are %q, %v, want %q", got, err, want)
+			}
+		})
+	}
+	want("asked", "v1\n", true)
+	git(t, repo, "branch", "other")
+	want("asked again", "v1\n", false)
+	git(t, repo, "tag", "-a", "-m", "with a text", "v2")
+	want("with one more", "v1\nv2\n", true)
+	git(t, repo, "tag", "-d", "v1")
+	want("with one less", "v2\n", true)
+	want("asked at the end", "v2\n", false)
+
+	if got, err := gitpast.AskWith(t.Context(), t.TempDir(), "refs/tags", "for-each-ref"); err == nil {
+		t.Errorf("in no repository the answer is %q", got)
+	}
+}
+
+// What git says while a ref changes can be about the refs before or after it.
+func TestAskWith_WhileARefChanges(t *testing.T) {
+	repo := testrepo.New(t, "a.txt", "a\n")
+	first := testrepo.Tip(t, repo, "HEAD")
+	git(t, repo, "config", "alias.late", "!git update-ref refs/tags/v1 "+first+" && git for-each-ref refs/tags --format='%(refname:short)' && :")
+	late := func() string {
+		out, err := gitpast.AskWith(t.Context(), repo, "refs/tags", "late")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := late(); got != "v1\n" {
+		t.Fatalf("git answers %q", got)
+	}
+	git(t, repo, "tag", "-d", "v1")
+	git(t, repo, "config", "alias.late", "!echo none")
+	if got := late(); got != "none\n" {
+		t.Errorf("without the tag again, the answer is %q", got)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -176,6 +177,26 @@ func TestReadSplitsTheCommitsByRelease(t *testing.T) {
 	}
 	if h := r.read(1); len(h.Releases) != 1 || subjects(h.Releases[0].Commits) != "three, two" {
 		t.Errorf("read(1) = %+v", h.Releases)
+	}
+}
+
+// The page of the releases is read again and again, so git is started only after a change.
+func TestReadAgainWithoutAStartOfGit(t *testing.T) {
+	r := newRepo(t)
+	r.git("tag", "v1.0.0")
+	r.commit("two")
+	first, newest := r.read(3), testrepo.Tip(t, r.dir, "HEAD")
+	if got := testrepo.Starts(t, func(t *testing.T) {
+		if again, err := release.Read(t.Context(), r.dir, newest, 3); err != nil || !reflect.DeepEqual(again, first) {
+			t.Errorf("read again, it is %+v, %v, was %+v", again, err, first)
+		}
+	}); len(got) != 0 {
+		t.Errorf("it took %q", got)
+	}
+	r.git("tag", "v1.1.0")
+	r.commit("three")
+	if now := r.read(3); len(first.Releases) != 1 || len(now.Releases) != 2 || subjects(now.Waiting) != "three" {
+		t.Errorf("there are %d releases, then %d, and %q waits", len(first.Releases), len(now.Releases), subjects(now.Waiting))
 	}
 }
 

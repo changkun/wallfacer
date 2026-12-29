@@ -127,20 +127,15 @@ func TestSince_AsksGitOnce(t *testing.T) {
 	write(t, dir, "a.txt", "committed\n")
 	git(t, dir, "commit", "-qam", "work")
 	write(t, dir, "new.txt", "new\n")
-	since := func() {
+	since := func(t *testing.T) {
 		t.Helper()
 		if got, err := gitchanges.Since(t.Context(), dir, base); err != nil || inOrder(got.Tracked) != "a.txt" || inOrder(got.Untracked) != "new.txt" {
 			t.Fatalf("the files are %+v, %v", got, err)
 		}
 	}
-	since() // which keeps what is in the commit
-	trace := filepath.Join(t.TempDir(), "trace")
-	t.Setenv("GIT_TRACE2_EVENT", trace)
-	since()
-	said, err := os.ReadFile(trace)
-	must(t, err)
-	if starts := strings.Count(string(said), `"event":"start"`); starts != 1 {
-		t.Errorf("git was started %d times", starts)
+	since(t) // which keeps what is in the commit
+	if got := testrepo.Starts(t, since); len(got) != 1 {
+		t.Errorf("it took %q", got)
 	}
 }
 

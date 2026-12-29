@@ -11,16 +11,21 @@ package gitpast
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
@@ -39,9 +44,45 @@ var answers struct {
 // They are there by their hashes, because a name can be at another commit the next time. The answer
 // is "" when git ends with 1, which is how it says that there is none.
 func Ask(ctx context.Context, dir string, args ...string) (string, error) {
-	key := dir + "\x00" + strings.Join(args, "\x00")
+	out, _, err := ask(ctx, dir, args)
+	return out, err
+}
+
+// AskWith is Ask for an answer that follows from the refs below a name too, such as "refs/tags".
+func AskWith(ctx context.Context, dir, refs string, args ...string) (string, error) {
+	are, err := gitref.Below(ctx, dir, refs)
+	if err != nil {
+		return "", err
+	}
+	out, asked, err := ask(ctx, dir, args, digest(are))
+	if err != nil || !asked {
+		return out, err
+	}
+	// When a ref has changed meanwhile, it is not known which of them git has seen.
+	if now, err := gitref.Below(ctx, dir, refs); err != nil || !slices.Equal(now, are) {
+		forget(keyOf(dir, args, digest(are)))
+	}
+	return out, nil
+}
+
+func digest(refs []gitref.Ref) string {
+	all := sha256.New()
+	for _, ref := range refs {
+		fmt.Fprintf(all, "%s %s %s\n", ref.Name, ref.Object, ref.SameAs) // which never fails
+	}
+	return hex.EncodeToString(all.Sum(nil))
+}
+
+func keyOf(dir string, args []string, given ...string) string {
+	return strings.Join(slices.Concat([]string{dir}, args, given), "\x00")
+}
+
+// ask also says whether git was asked, and not the memory. The answer is kept for the same command
+// in the same repository, given the same.
+func ask(ctx context.Context, dir string, args []string, given ...string) (answer string, asked bool, err error) {
+	key := keyOf(dir, args, given...)
 	if known, ok := remembered(key); ok {
-		return known, nil
+		return known, false, nil
 	}
 	whole := hasWholeHistory(dir) // before git looks, in case that more is fetched meanwhile
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
@@ -49,12 +90,12 @@ func Ask(ctx context.Context, dir string, args ...string) (string, error) {
 		out, err = nil, nil
 	}
 	if err != nil {
-		return "", err
+		return "", true, err
 	}
 	if whole {
 		remember(key, string(out))
 	}
-	return string(out), nil
+	return string(out), true, nil
 }
 
 func remembered(key string) (answer string, ok bool) {
@@ -79,6 +120,15 @@ func remember(key, answer string) {
 	}
 	answers.of[key] = answer
 	answers.size += size
+}
+
+func forget(key string) {
+	answers.mu.Lock()
+	defer answers.mu.Unlock()
+	if answer, ok := answers.of[key]; ok {
+		delete(answers.of, key)
+		answers.size -= len(key) + len(answer)
+	}
 }
 
 // hasWholeHistory reports whether the history in a repository cannot become longer at its

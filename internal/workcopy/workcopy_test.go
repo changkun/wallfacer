@@ -433,28 +433,6 @@ func TestDeliver_LeavesNoRef(t *testing.T) {
 	}
 }
 
-// starts returns the commands of git that something starts, those that git starts itself included.
-func starts(t *testing.T, do func(t *testing.T)) (commands []string) {
-	t.Helper()
-	trace := filepath.Join(t.TempDir(), "trace")
-	t.Run("traced", func(t *testing.T) {
-		t.Setenv("GIT_TRACE2_EVENT", trace)
-		do(t)
-	})
-	said, err := os.ReadFile(trace)
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	for line := range strings.Lines(string(said)) {
-		if _, name, ok := strings.Cut(line, `"event":"cmd_name"`); ok {
-			_, name, _ = strings.Cut(name, `"name":"`)
-			name, _, _ = strings.Cut(name, `"`)
-			commands = append(commands, name)
-		}
-	}
-	return commands
-}
-
 // The settings are read, what the copy borrows is kept, and the files are written. A repository is made
 // without git, with what git itself would put into it.
 func TestMake_WithFewStartsOfGit(t *testing.T) {
@@ -464,7 +442,7 @@ func TestMake_WithFewStartsOfGit(t *testing.T) {
 	git(t, folder, "update-ref", "refs/remotes/origin/main", "HEAD")
 	git(t, folder, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	c, start := workcopy.Copy{Folder: folder, Dir: filepath.Join(t.TempDir(), "app")}, git(t, folder, "rev-parse", "HEAD")
-	if got := starts(t, func(t *testing.T) { must(t, c.Make(t.Context(), "task/one", start)) }); !slices.Equal(got, []string{"config", "update-ref", "checkout"}) {
+	if got := testrepo.Starts(t, func(t *testing.T) { must(t, c.Make(t.Context(), "task/one", start)) }); !slices.Equal(got, []string{"config", "update-ref", "checkout"}) {
 		t.Errorf("it took %q", got)
 	}
 	git(t, c.Dir, "fsck", "--strict")
@@ -498,13 +476,13 @@ func TestDeliver_WithFewStartsOfGit(t *testing.T) {
 				head, err = c.Deliver(t.Context())
 				must(t, err)
 			}
-			if got := starts(t, deliver); len(got) != 2 {
+			if got := testrepo.Starts(t, deliver); len(got) != 2 {
 				t.Errorf("it took %q, want two commands", got)
 			}
 			git(t, folder, "fsck", "--full", "--strict", "--no-dangling", head)
 			git(t, folder, "update-ref", "refs/heads/task/one", head)
 			same(t, "the files", git(t, folder, "ls-tree", "-r", "--name-only", head, "dir"), git(t, c.Dir, "ls-files", "dir"))
-			if got := starts(t, deliver); len(got) != 0 {
+			if got := testrepo.Starts(t, deliver); len(got) != 0 {
 				t.Errorf("a branch has the work already, and it took %q", got)
 			}
 			if left, err := filepath.Glob(filepath.Join(filepath.Dir(c.Dir), workcopy.Repositories, "*", "wallfacer-pack-*")); err != nil || len(left) != 0 {
