@@ -112,3 +112,8 @@
   overflow-x: auto;
   cursor: text;
 }
+/* What the screen draws in place of an entry: its mark hangs where the bullets do. */
+.md-part {
+  padding: 0 var(--md-side);
+  cursor: default;
+}

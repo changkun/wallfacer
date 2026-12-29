@@ -13,6 +13,7 @@ import { SHORTCUTS } from '../shortcuts';
 import { toggle, type Format } from './formats';
 import { markdownKeys } from './keys';
 import { live } from './live';
+import { parts, type Parts } from './parts';
 
 // What the console reads as Markdown; see renderMarkdown. A tag is text there.
 const language = markdown({
@@ -37,6 +38,7 @@ const lineKeys = defaultKeymap.filter((k) => k.key === 'Alt-ArrowUp' || k.key ==
 export interface FieldOptions {
   label: string;
   placeholder?: string;
+  parts?: Parts;
   /** Sees a key before the text does; true when it was used. */
   onKeydown: (e: KeyboardEvent) => boolean;
   onUpdate: (update: ViewUpdate) => void;
@@ -51,7 +53,7 @@ export function stateOf(text: string, focused: boolean, options: FieldOptions): 
     })),
     history(),
     keymap.of([...markdownKeys, ...formatKeys, ...historyKeymap, ...lineKeys, ...standardKeymap]),
-    language, colors, live(focused),
+    language, colors, parts(options.parts), live(focused),
     EditorView.lineWrapping,
     EditorView.contentAttributes.of({ 'aria-label': options.label, spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' }),
     options.placeholder ? placeholder(options.placeholder) : [],

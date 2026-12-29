@@ -25,6 +25,7 @@ import { useDictationStore } from '../dictation';
 import { useIsAtFoot } from '../foot';
 import { usePlace } from '../place';
 import { stateOf } from './editor';
+import { setParts, type Part } from './parts';
 import FormatBar from './FormatBar.vue';
 import { formatsAt, toggle, type Format } from './formats';
 import SpeakButton from './SpeakButton.vue';
@@ -48,7 +49,11 @@ const props = withDefaults(defineProps<{
   adds?: MenuItem[];
   /** Without a frame: the text is what the window around it is for, and takes the room in it. */
   bare?: boolean;
-}>(), { placeholder: undefined, rows: 3, sources: () => [], adds: () => [] });
+  /** Entries of a list in the text that the screen draws itself, in the slot of that name. */
+  parts?: Part[];
+  /** The heading below which one stands whose entry is not in the text. */
+  partsUnder?: string;
+}>(), { placeholder: undefined, rows: 3, sources: () => [], adds: () => [], parts: () => [], partsUnder: '' });
 const emit = defineEmits<{
   'update:modelValue': [string];
   /** Before the field uses the key. It does not when the default is prevented. */
@@ -62,6 +67,7 @@ defineSlots<{
   under?: () => unknown;
   /** At the foot of a phone, what stands in place of the microphone while nobody writes. */
   rest?: () => unknown;
+  part?: (props: { id: string }) => unknown;
 }>();
 
 const box = ref<HTMLElement | null>(null);
@@ -101,8 +107,15 @@ function onKeydown(e: KeyboardEvent): boolean {
   emit('keydown', e);
   return e.defaultPrevented;
 }
+const hosts = new Map<string, HTMLElement>();
+function hostOf(id: string) {
+  const host = hosts.get(id) ?? Object.assign(document.createElement('div'), { className: 'md-part' });
+  hosts.set(id, host);
+  return host;
+}
+const partsNow = () => ({ list: props.parts, heading: props.partsUnder, host: hostOf });
 const fresh = (focused: boolean) => stateOf(props.modelValue, focused, {
-  label: props.label, placeholder: props.placeholder, onKeydown, onUpdate, onBlur: menu.close,
+  label: props.label, placeholder: props.placeholder, parts: partsNow(), onKeydown, onUpdate, onBlur: menu.close,
 });
 
 onMounted(() => {
@@ -128,6 +141,7 @@ watch(() => props.modelValue, (to) => {
   else begin();
 });
 watch(() => [props.label, props.placeholder], begin);
+watch(() => props.parts, () => view.dispatch({ effects: setParts.of(partsNow()) }));
 
 function use(format: Format) {
   toggle(format)(view);
@@ -216,6 +230,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
       </template>
       <slot :resting="resting" />
     </div>
+    <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>
     <Teleport to="body">
       <ul v-if="open" :id="listId" ref="list" class="suggestions" role="listbox" aria-label="Suggestions" :style="place">
         <li v-if="error" class="suggestions__error" role="alert">{{ error }}</li>
