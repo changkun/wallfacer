@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { aFile, drop, keeping, listed, paste } from '../../tests/files';
+import { aFile, drop, keeper, keeping, listed, paste } from '../../tests/files';
 import { alerts, control, field, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import type { AttachedFile } from '../api/types';
 import FilesField from './FilesField.vue';
@@ -82,7 +82,7 @@ describe('files for an agent', () => {
   });
 
   it('that the server refuses do not hold up the others', async () => {
-    const { 'POST /attachments': keep } = keeping();
+    const keep = keeper();
     serve({ 'POST /attachments': (file: File, url: URL) => (url.searchParams.get('name') === 'a.txt' ? new Refusal(500, 'The disk is full.') : keep(file, url)) });
     await open();
     await drop(text(), { files: [aFile('a.txt'), aFile('b.txt')] });
@@ -91,7 +91,7 @@ describe('files for an agent', () => {
   });
 
   it('that arrive after the field is about something else stay away from it', async () => {
-    let arrive = (_: unknown) => {};
+    let arrive = (_: AttachedFile) => {};
     serve({ 'POST /attachments': () => new Promise((r) => { arrive = r; }) });
     const { files, of } = await open();
     await drop(text(), { files: [aFile('a.txt')] });

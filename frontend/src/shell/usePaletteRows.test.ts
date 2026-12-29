@@ -3,7 +3,7 @@ import type { Task } from '../api/types';
 import { useSpecStore } from '../stores/specs';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import { Refusal, alerts, fill, key, press, settle } from '../../tests/page';
+import { alerts, fill, key, press, Refusal, settle } from '../../tests/page';
 import { TASKS, chat, event, field, groups, look, menu, note, openSearch, rowOf, says, selected, task } from '../../tests/search';
 
 const state = (title: string) => rowOf(title).querySelector('[data-state]')?.getAttribute('data-state');
@@ -118,7 +118,7 @@ describe('a type without a text', () => {
   });
 
   it('says that its things are on their way', async () => {
-    const never = new Promise(() => {});
+    const never = () => new Promise<never>(() => {});
     await openSearch({ answers: { 'GET /files': never, 'GET /notes': never } });
     for (const name of ['Files', 'Notes']) {
       await choose(name);
@@ -177,7 +177,7 @@ describe('the search for a text', () => {
   });
 
   it('names the folder of a spec when two folders have one at the same path', async () => {
-    const spec = (title: string) => ({ path: 'specs/a.md', spec: { title, status: 'drafted' }, children: [] });
+    const spec = (title: string) => ({ path: 'specs/a.md', spec: { title, status: 'drafted' as const }, children: [] });
     const { router } = await openSearch({ answers: { 'GET /specs/tree': { groups: [
       { workspace: '/srv/app', label: 'app', nodes: [spec('Alpha')] }, { workspace: '/srv/web', label: 'web', nodes: [spec('Alpine')] },
     ] } } });

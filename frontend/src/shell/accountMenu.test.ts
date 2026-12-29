@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
+import type { DeviceSignInProgress } from '../api/types.gen';
 import { en } from '../i18n/en';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { useToastStore } from '../ui/toast';
-import { Refusal, control, press, serve, settle, show, stores } from '../../tests/page';
+import { control, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
 import AccountMenu from './AccountMenu.vue';
 
 const ada = {
@@ -20,9 +21,9 @@ const noCode = new Refusal(503, 'device-code auth not configured');
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
-async function menu(config: Partial<ServerConfig>, answers: Record<string, unknown> = {}, at = '/board') {
+async function menu<Call extends string>(config: Partial<ServerConfig>, answers?: Answers<Call>, at = '/board') {
   useConfigStore().server = { auth_enabled: true, auth_redirect_enabled: true, ...config } as ServerConfig;
-  const server = serve({ 'GET /api/me': new Refusal(401, 'not signed in'), 'GET /stats': { total_cost_usd: 6.871 }, ...answers });
+  const server = serve({ 'GET /api/me': new Refusal(401, 'not signed in'), 'GET /stats': { total_cost_usd: 6.871 } }, answers);
   const page = await show(AccountMenu, { pinia, props: { collapsed: false }, at });
   return { server, ...page };
 }
@@ -179,7 +180,7 @@ describe('the account in the menu', () => {
     };
 
     it('on every port, and starts anew when the code was confirmed', async () => {
-      let how: unknown = { status: 'pending' };
+      let how: DeviceSignInProgress = { status: 'pending' };
       const { server } = await menu({ auth_redirect_enabled: false }, { 'GET /api/me': ada, [START]: code, [POLL]: () => how });
       await press(/^Ada Lovelace/);
       expect(control('Personal', panel()!).getAttribute('aria-pressed')).toBe('true');

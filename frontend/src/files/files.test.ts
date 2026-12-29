@@ -1,6 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { alerts, control, FakeStream, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { notText } from '../../tests/files';
+import { alerts, control, FakeStream, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders, type Answers } from '../../tests/page';
 import { useDialogStore } from '../ui/dialog';
 import FilesPage from './FilesPage.vue';
 import { useEditorTabsStore } from './editorTabs';
@@ -11,7 +12,7 @@ let disk: Record<string, string | Refused>;
 let pinia: ReturnType<typeof stores>;
 const version = (text: string) => `"${text.length}-${text}"`.replace(/[^\x20-\x7e]/g, '?');
 
-function start(more: Parameters<typeof serve>[0] = {}) {
+function start<Call extends string>(more?: Answers<Call>) {
   return serve({
     'GET /explorer/tree': (_: never, url: URL) => {
       const folder = url.searchParams.get('path')!;
@@ -27,21 +28,20 @@ function start(more: Parameters<typeof serve>[0] = {}) {
       if (file === undefined) return new Refusal(404, 'This file does not exist any more.', 'file_not_found');
       if (file instanceof Refusal) return file;
       if (typeof file !== 'string') return new Response(file as BodyInit, { headers: { 'Content-Type': 'text/plain', ETag: '"b"' } });
-      if (file.includes('\0')) return Response.json({ binary: true, size: 7 }, { headers: { 'X-File-Binary': 'true', 'X-File-Size': '7' } });
+      if (file.includes('\0')) return notText();
       return new Response(file, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: version(file) } });
     },
     'GET /git/status': [{ path: '/w/app', is_git_repo: true }],
     'GET /artifacts': { artifacts: [] },
     'GET /comments': { threads: [] },
-    ...more,
-  });
+  }, more);
 }
 /** Saves as the server does: only over the version that the save names. */
 const saving = (calls: () => ReturnType<typeof start>) => (body: { path: string; content: string }) => {
   const asked = calls().calls.at(-1)!.headers['If-Match'];
   if (asked && asked !== version(disk[body.path] as string ?? '')) return new Refusal(409, 'This file was changed.', 'file_changed');
   disk[body.path] = body.content;
-  return Response.json({ status: 'ok', size: body.content.length }, { headers: { ETag: version(body.content) } });
+  return new WithHeaders({ status: 'ok', size: body.content.length }, { ETag: version(body.content) });
 };
 
 beforeEach(() => {
@@ -240,7 +240,7 @@ describe('the editor', () => {
 
   it('says that a save makes a commit, what went wrong, and when it is saved', async () => {
     let fails = true;
-    start({ 'PUT /explorer/file': () => (fails ? new Refusal(500, 'The disk is full.') : Response.json({}, { headers: { ETag: '"new"' } })) });
+    start({ 'PUT /explorer/file': () => (fails ? new Refusal(500, 'The disk is full.') : new WithHeaders({ status: 'ok', size: 1 }, { ETag: '"new"' })) });
     await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine');
@@ -255,7 +255,7 @@ describe('the editor', () => {
 
   it('still counts as not saved what was written during the save', async () => {
     let answer = () => {};
-    start({ 'PUT /explorer/file': () => new Promise((done) => { answer = () => done(Response.json({}, { headers: { ETag: '"new"' } })); }) });
+    start({ 'PUT /explorer/file': () => new Promise((done) => { answer = () => done(new WithHeaders({ status: 'ok', size: 1 }, { ETag: '"new"' })); }) });
     await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('one');

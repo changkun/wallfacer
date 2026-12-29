@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aChat, message, said, serveChats } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
-import { control, field, fill, press, Refusal, settle, show, stores } from '../../tests/page';
+import { control, field, fill, press, Refusal, settle, show, stores, type Answers } from '../../tests/page';
 import type { Task } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -56,7 +56,7 @@ describe('a proposed task', () => {
   } as Task);
   const row = () => document.querySelector('.proposed')!;
 
-  async function open(answers: Record<string, unknown> = {}) {
+  async function open<Call extends string>(answers?: Answers<Call>) {
     const server = serveChats([aChat('a')], answers);
     server.state.messages.a = [message('user', 'Look'), message('assistant', answer)];
     const page = await show(ChatPage, { pinia, at: '/chat' });
@@ -64,7 +64,7 @@ describe('a proposed task', () => {
   }
 
   it('is made and started by one press, and then shows how it is', async () => {
-    const { server } = await open({ 'POST /tasks': made(), 'POST /tasks/t1/start': made({ status: 'in_progress' }), 'PATCH /tasks/t1': made({ status: 'in_progress' }) });
+    const { server } = await open({ 'POST /tasks': made(), 'PATCH /tasks/t1': made({ status: 'in_progress' }) });
     expect(row().textContent).toContain('Reject an empty title');
     expect(row().querySelector('details')!.open).toBe(false);
     await press('Start');

@@ -24,7 +24,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe('following an answer', () => {
   it('goes on after the connection was lost, and never shows less than before', async () => {
     const answers = [output(line('One two'), 'break'), output(line('One two') + line('Three'), 'end')];
-    serve({ 'GET /agent/messages/stream': () => answers.shift() });
+    serve({ 'GET /agent/messages/stream': () => answers.shift()! });
     const turns: string[] = [];
     const ended = vi.fn();
     followTurn('a', { onTurn: (turn) => turns.push(shown(turn)), onEnd: ended });
@@ -37,7 +37,7 @@ describe('following an answer', () => {
 
   it('ends when the agent is no longer at work after the connection was lost', async () => {
     const answers = [output('', 'break'), none()];
-    const { calls } = serve({ 'GET /agent/messages/stream': () => answers.shift() });
+    const { calls } = serve({ 'GET /agent/messages/stream': () => answers.shift()! });
     const ended = vi.fn();
     followTurn('a', { onTurn: () => {}, onEnd: ended });
     await vi.advanceTimersByTimeAsync(5000);

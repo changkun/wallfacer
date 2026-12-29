@@ -6,7 +6,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Said } from '../../tests/page';
 import FirstRunPage from './FirstRunPage.vue';
 import WhoseWorkspace from './WhoseWorkspace.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
@@ -221,7 +221,7 @@ describe('the first page', () => {
   });
 
   it('opens a path that is typed, or says what is wrong with it', async () => {
-    let answer: unknown = new Refusal(400, 'This path leads to a file.', 'folder_is_file');
+    let answer: Said<'POST /api/workspaces/open'> = new Refusal(400, 'This path leads to a file.', 'folder_is_file');
     const server = serve({ 'POST /api/workspaces/open': () => answer, 'GET /tasks': [] });
     await show(FirstRunPage, { pinia });
     expect((control('Open') as HTMLButtonElement).disabled).toBe(true);

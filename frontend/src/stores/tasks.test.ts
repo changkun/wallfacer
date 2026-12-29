@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { openWorkspace, Refusal, serve, settle, stores } from '../../tests/page';
+import { later, openWorkspace, Refusal, serve, settle, stores } from '../../tests/page';
 import type { Task } from '../api/types';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from './tasks';
@@ -10,13 +10,6 @@ beforeEach(() => {
   tasks = useTaskStore();
 });
 const ids = () => tasks.tasks.map((t) => t.id).join(' ');
-
-/** An answer that the test gives when it wants to. */
-function later<T>() {
-  let give!: (value: T) => void;
-  const answer = new Promise<T>((resolve) => { give = resolve; });
-  return { answer, give };
-}
 
 describe('the list', () => {
   it('follows the stream', () => {
@@ -48,7 +41,7 @@ describe('the list', () => {
   });
 
   it('takes what the stream brought over an older answer', async () => {
-    const { answer, give } = later<unknown>();
+    const { answer, give } = later<Task[]>();
     serve({ 'GET /tasks': () => answer });
     tasks.replace([aTask({ id: 'a' }), aTask({ id: 'gone' })]);
     const done = tasks.refresh();
@@ -62,7 +55,7 @@ describe('the list', () => {
   });
 
   it('drops the answer of a workspace that is no longer open', async () => {
-    const { answer, give } = later<unknown>();
+    const { answer, give } = later<Task[]>();
     serve({ 'GET /tasks': () => answer });
     const done = tasks.refresh();
     openWorkspace('two');
@@ -93,7 +86,7 @@ describe('a task that is asked for', () => {
   });
 
   it('keeps a newer state that the stream brought meanwhile', async () => {
-    const { answer, give } = later<unknown>();
+    const { answer, give } = later<Task>();
     serve({ 'GET /tasks/a': () => answer });
     const asked = tasks.load('a');
     tasks.put(aTask({ id: 'a', status: 'waiting' }));

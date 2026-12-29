@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import { theText } from '../../../tests/files';
-import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores } from '../../../tests/page';
-import { aSpec } from '../../../tests/specs';
+import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores, type Answers } from '../../../tests/page';
+import { aSpec, aTree } from '../../../tests/specs';
 import { aTask, historyOf } from '../../../tests/task';
 import type { Graph, GraphNode, SpecHeader, SpecNode, SpecStatus, Task } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
@@ -15,9 +15,9 @@ const spec = (name: string, status: string, over: Partial<GraphNode> = {}): Grap
   ({ id: `spec:specs/${name}.md`, kind: 'spec', ref: `specs/${name}.md`, label: name, status, depth: 0, ...over });
 const node = (task: Task, over: Partial<GraphNode> = {}): GraphNode =>
   ({ id: `task:${task.id}`, kind: 'task', ref: task.id, label: task.title ?? '', status: task.status, depth: 0, ...over });
-const treeOf = (...nodes: unknown[]) => ({ nodes, groups: [{ workspace: '/repo', label: 'repo', nodes, progress: {} }] });
+const treeOf = (...nodes: SpecNode[]) => aTree({ '/repo': nodes });
 const treeNode = (name: string, header: Partial<SpecHeader> = {}, node: Partial<SpecNode> = {}) =>
-  aSpec(`specs/${name}.md`, { title: name, status: 'validated', ...header }, { workspace: '/repo', dispatchable: true, ...node });
+  aSpec(`specs/${name}.md`, { title: name, status: 'validated', ...header }, { dispatchable: true, ...node });
 
 const backlog = aTask({ id: 't1', title: 'Add the page' });
 const finished = aTask({ id: 't2', title: 'Old work', status: 'done' });
@@ -31,8 +31,8 @@ const GRAPH: Graph = {
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
-async function open(answers: Parameters<typeof serve>[0] = {}, tasks = [backlog, finished, routine]) {
-  const server = serve({ 'GET /graph': GRAPH, 'GET /api/config': {}, 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /specs/transition': {}, ...answers });
+async function open<Call extends string>(answers?: Answers<Call>, tasks = [backlog, finished, routine]) {
+  const server = serve({ 'GET /graph': GRAPH, 'GET /api/config': {}, 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /specs/transition': {} }, answers);
   useTaskStore().replace(tasks);
   const page = await show(PlanPage, { pinia, at: '/plan?view=map' });
   return { ...page, server };
@@ -115,10 +115,9 @@ test('dispatching asks, makes a task and leads to it', async () => {
 
 test('of two specs at the same path, the one that was selected is changed and opened', async () => {
   const at = (folder: string) => spec('Login', 'drafted', { id: `spec:${folder}/specs/Login.md`, label: `Login of ${folder}`, workspace: folder, available_actions: ['validate'] });
-  const group = (workspace: string) => ({ workspace, label: workspace.slice(1), nodes: [treeNode('Login', {}, { workspace })], progress: {} });
   const { server, router } = await open({
     'GET /graph': { nodes: [at('/api'), at('/web')], edges: [], critical_path: [], blocked: [] },
-    'GET /specs/tree': { nodes: [], groups: [group('/api'), group('/web')] },
+    'GET /specs/tree': aTree({ '/api': [treeNode('Login')], '/web': [treeNode('Login')] }),
   });
   await select('Login of /web');
   await press('Validate', details());

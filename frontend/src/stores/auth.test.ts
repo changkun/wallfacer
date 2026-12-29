@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Refusal, serve, stores } from '../../tests/page';
+import { Refusal, serve, stores, type Answer } from '../../tests/page';
 import { useAuthStore } from './auth';
 
 let auth: ReturnType<typeof useAuthStore>;
@@ -10,7 +10,7 @@ beforeEach(() => {
 
 describe('who is signed in', () => {
   const ada = { principal_id: 'u1', name: 'Ada Lovelace' };
-  const asked = async (answer: unknown) => {
+  const asked = async (answer: Answer<'GET /api/me'>) => {
     serve({ 'GET /api/me': answer });
     await auth.fetchMe();
     return auth.me?.name;

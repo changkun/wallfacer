@@ -7,7 +7,7 @@ describe('call', () => {
   it('asks in the open workspace, with the parts of the address and the query', async () => {
     stores();
     openWorkspace('one');
-    const server = serve({ 'GET /agent/sessions/a%2Fb': { id: 'a/b' }, 'PATCH /agent/sessions/a%2Fb': { id: 'a/b' }, 'GET /tasks': [], 'GET ': null });
+    const server = serve({ 'PATCH /agent/sessions/{id}': { id: 'a/b' }, 'GET /tasks': [] });
     await call('PATCH /agent/sessions/{id}', { id: 'a/b', body: { name: 'Tests', state: '' } });
     expect(server.sent('PATCH /agent/sessions/a%2Fb')).toEqual([{ name: 'Tests', state: '' }]);
     expect(await call('GET /tasks', { query: { q: 'a b', page: 2, archived: true, after: undefined } })).toEqual([]);

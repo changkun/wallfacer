@@ -5,7 +5,8 @@ import type { ArtifactInfo } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { fileLink } from '../lib/links';
 import { routes } from '../router';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { notText } from '../../tests/files';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders, wordsOf, type Answers } from '../../tests/page';
 import FilesPage from './FilesPage.vue';
 import { useFileTreeStore } from './fileTree';
 
@@ -30,7 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
-function open(address = '/files', more: Parameters<typeof serve>[0] = {}) {
+function open<Call extends string>(address = '/files', more?: Answers<Call>) {
   const server = serve({
     'GET /artifacts': () => (pages instanceof Refusal ? pages : { artifacts: pages }),
     'GET /files': { files: NAMES },
@@ -40,11 +41,10 @@ function open(address = '/files', more: Parameters<typeof serve>[0] = {}) {
     'GET /explorer/file': (_: never, url: URL) => {
       const path = url.searchParams.get('path')!;
       if (path.includes('gone')) return new Refusal(404, 'This file does not exist any more.', 'file_not_found');
-      if (path.endsWith('.png')) return Response.json({ binary: true, size: 7 }, { headers: { 'X-File-Binary': 'true', 'X-File-Size': '7' } });
+      if (path.endsWith('.png')) return notText();
       return new Response(`one\ntwo\n${path}\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: '"1"' } });
     },
-    ...more,
-  });
+  }, more);
   return show(FilesPage, { pinia, at: address }).then((shown) => ({ ...shown, server }));
 }
 const later = async () => { vi.advanceTimersByTime(5000); await settle(); };
@@ -174,7 +174,7 @@ describe('the pages of the workspace', () => {
   });
 
   it('show their source', async () => {
-    const { server } = await open('/files?file=artifacts/deck.html', { 'PUT /explorer/file': () => Response.json({}, { headers: { ETag: '"2"' } }) });
+    const { server } = await open('/files?file=artifacts/deck.html', { 'PUT /explorer/file': new WithHeaders({ status: 'ok', size: 1 }, { ETag: '"2"' }) });
     expect(document.querySelector('.cm-editor')).toBeNull();
     expect(says()).not.toContain('Save');
     await press('Source');

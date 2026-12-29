@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import type { Task, Workspace } from '../api/types';
+import type { Task, Workspace, WorkspaceList, WorkspaceState } from '../api/types';
 import { useFileTreeStore } from '../files/fileTree';
 import { useConnection } from '../lib/connection';
 import { usePreviews } from '../preview/previews';
@@ -14,7 +14,7 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { enlarged } from '../ui/diagram/enlarged';
 import { useToastStore } from '../ui/toast';
 import { aDrawing } from '../../tests/diagrams';
-import { aWorkspace, FakeSocket, FakeStream, openWorkspace, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { aWorkspace, FakeSocket, FakeStream, later, openWorkspace, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import AppLayout from './AppLayout.vue';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
@@ -143,8 +143,8 @@ describe('the live tasks', () => {
   it('come with the workspace itself, which a slower answer to a request does not take back', async () => {
     const limit = () => useOpenWorkspaceStore().state?.parallel_limit;
     const asOf = (parallel_limit: number, id = 'one') => aWorkspace(id, ['/srv/app'], { parallel_limit });
-    let answer = (_: unknown) => {};
-    serve({ 'GET /': () => new Promise((r) => { answer = r; }) });
+    const { answer, give } = later<WorkspaceState>();
+    serve({ 'GET /': () => answer });
     await use(useLiveTasks);
     const stream = FakeStream.of('/tasks/stream');
     stream.send('workspace', asOf(7));
@@ -152,7 +152,7 @@ describe('the live tasks', () => {
 
     const loading = useOpenWorkspaceStore().load();
     stream.send('workspace', asOf(9));
-    answer(asOf(8));
+    give(asOf(8));
     await loading;
     expect(limit()).toBe(9);
     stream.send('workspace', asOf(3, 'two'));
@@ -162,10 +162,13 @@ describe('the live tasks', () => {
 
 describe('the address', () => {
   const list = () => ({ 'GET /api/workspaces': { workspaces: useWorkspacesStore().workspaces, folder_window: true } });
-  const opens = (id: string) => ({ [`POST /api/workspaces/${id}/open`]: aWorkspace(id, [`/srv/${id}`]), 'GET /tasks': [] });
-  const start = async (at: string, answers: Parameters<typeof serve>[0]) => {
+  const opens = {
+    'POST /api/workspaces/{id}/open': (_: unknown, url: URL) => { const id = url.pathname.split('/').at(-2)!; return aWorkspace(id, [`/srv/${id}`]); },
+    'GET /tasks': [],
+  };
+  const start = async <Call extends string>(at: string, answers: Answers<Call>) => {
     openWorkspace('');
-    const server = serve({ ...list(), ...answers });
+    const server = serve({ ...list() }, answers);
     const page = await use(useWorkspaceAddress, at);
     expect(page.got.value).toBe(false);
     await useWorkspacesStore().list();
@@ -184,7 +187,7 @@ describe('the address', () => {
   });
 
   it('opens the workspace of a link', async () => {
-    const { got, router, opened } = await start('/board?task=a&ws=two', opens('two'));
+    const { got, router, opened } = await start('/board?task=a&ws=two', opens);
     expect(opened).toEqual(['POST /api/workspaces/two/open']);
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a&ws=two');
     expect(got.value).toBe(true);
@@ -192,14 +195,14 @@ describe('the address', () => {
 
   it('opens the one that was opened last when it names none, and leaves out those without a folder', async () => {
     useWorkspacesStore().workspaces.unshift({ id: 'old', name: 'old', folders: [] as string[] } as Workspace);
-    const { router } = await start('/board', opens('one'));
+    const { router } = await start('/board', opens);
     expect(useWorkspacesStore().activeId).toBe('one');
     expect(router.currentRoute.value.fullPath).toBe('/board?ws=one');
   });
 
   it('keeps what a link names, although a page empties itself for another workspace', async () => {
     openWorkspace('');
-    serve({ ...list(), ...opens('two') });
+    serve({ ...list(), ...opens });
     const page = { setup() {
       const router = useRouter();
       watch(() => useOpenWorkspaceStore().foldersKey, () => { void router.push('/plan'); });
@@ -215,13 +218,13 @@ describe('the address', () => {
   });
 
   it('says when a link names a workspace that is not here, and opens the last one', async () => {
-    await start('/board?ws=gone', opens('one'));
+    await start('/board?ws=gone', opens);
     expect(toasts()).toEqual(['The workspace of this link does not exist here.']);
     expect(useWorkspacesStore().activeId).toBe('one');
   });
 
   it('says when the workspace cannot be opened, and leaves the choice to the person', async () => {
-    const { got } = await start('/board?ws=two', { ...opens('one'), 'POST /api/workspaces/two/open': new Refusal(500, 'The disk is gone.') });
+    const { got } = await start('/board?ws=two', { ...opens, 'POST /api/workspaces/two/open': new Refusal(500, 'The disk is gone.') });
     expect(toasts()).toEqual(['The workspace of this link was not opened. The disk is gone.']);
     expect([useWorkspacesStore().activeId, got.value]).toEqual(['one', true]);
   });
@@ -229,7 +232,7 @@ describe('the address', () => {
   it('waits for the list, and shows a page when it cannot be had', async () => {
     let up = false;
     openWorkspace('');
-    serve({ ...opens('one'), 'GET /api/workspaces': () => (up ? { workspaces: [{ id: 'one', name: 'app', folders: ['/srv/app'] }] } : new Refusal(500, 'broken')) });
+    serve({ ...opens, 'GET /api/workspaces': () => (up ? { workspaces: [aWorkspace('one', ['/srv/app']).workspace] } : new Refusal(500, 'broken')) });
     const { got } = await use(useWorkspaceAddress, '/board');
     await useWorkspacesStore().list();
     expect(got.value).toBe(true);
@@ -250,20 +253,19 @@ it('the title counts the running tasks and names the page and the workspace', as
 });
 
 it('the page is busy from the start until its first workspace is open', async () => {
-  let listed!: (list: unknown) => void;
-  let opened!: (state: unknown) => void;
+  const [listed, opened] = [later<Partial<WorkspaceList>>(), later<WorkspaceState>()];
   serve({
-    'GET /api/workspaces': () => new Promise((done) => { listed = done; }),
-    'POST /api/workspaces/one/open': () => new Promise((done) => { opened = done; }), 'GET /tasks': [],
+    'GET /api/workspaces': () => listed.answer,
+    'POST /api/workspaces/one/open': () => opened.answer, 'GET /tasks': [],
   });
   openWorkspace('');
   await show(AppLayout, { pinia });
   const busy = () => document.querySelector('.app-main')!.getAttribute('aria-busy');
   expect(busy()).toBe('true');
-  listed({ workspaces: [{ id: 'one', name: 'app', folders: ['/srv/app'] }] });
+  listed.give({ workspaces: [aWorkspace('one', ['/srv/app']).workspace] });
   await settle();
   expect(busy()).toBe('true');
-  opened(aWorkspace('one', ['/srv/app']));
+  opened.give(aWorkspace('one', ['/srv/app']));
   await settle();
   expect(busy()).toBeNull();
 });
@@ -290,8 +292,8 @@ it('the key of the files leads to them, and into their list', async () => {
 });
 
 it('the page is busy and covered while another workspace is opened', async () => {
-  let opened!: (state: unknown) => void;
-  serve({ 'POST /api/workspaces/two/open': () => new Promise((done) => { opened = done; }), 'GET /tasks': [] });
+  const opened = later<WorkspaceState>();
+  serve({ 'POST /api/workspaces/two/open': () => opened.answer, 'GET /tasks': [] });
   await show(AppLayout, { pinia });
   const main = () => document.querySelector('.app-main')!;
   expect(main().getAttribute('aria-busy')).toBeNull();
@@ -299,7 +301,7 @@ it('the page is busy and covered while another workspace is opened', async () =>
   await settle();
   expect(main().getAttribute('aria-busy')).toBe('true');
   expect(wordsOf(main())).toContain('Opening the workspace…');
-  opened(aWorkspace('two', ['/srv/site']));
+  opened.give(aWorkspace('two', ['/srv/site']));
   await switching;
   await settle();
   expect(main().getAttribute('aria-busy')).toBeNull();

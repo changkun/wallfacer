@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Refusal, alerts, control, press, serve, settle, show, stores } from '../../tests/page';
+import type { DocEntry } from '../api/types.gen';
+import { alerts, control, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
 import LocalDocsPage from './LocalDocsPage.vue';
 import { docPage, headingRead } from './page';
 
 const { enhanceMermaid, watchThemeReinit } = vi.hoisted(() => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
 vi.mock('../ui/diagram/diagrams', () => ({ enhanceMermaid, watchThemeReinit }));
 
-const LIST = [
+const LIST: DocEntry[] = [
   { slug: 'guide/usage', title: 'Usage Guide', category: 'guide', section: 'Get Started', order: 0 },
   { slug: 'guide/board', title: 'Board', category: 'guide', section: 'Use Wallfacer', order: 3 },
   { slug: 'internals/internals', title: 'Internals', category: 'internals', order: 0 },
@@ -24,11 +25,10 @@ beforeEach(() => {
   scrolledTo = [];
   Element.prototype.scrollIntoView = function (this: Element) { scrolledTo.push(this.id); };
 });
-const start = (more: Parameters<typeof serve>[0] = {}) => serve({
+const start = <Call extends string>(more?: Answers<Call>) => serve({
   'GET /api/docs': LIST,
-  ...Object.fromEntries(Object.entries(PAGES).map(([slug, text]) => [`GET /api/docs/${slug}`, () => new Response(text)])),
-  ...more,
-});
+  'GET /api/docs/{slug...}': (_: unknown, url: URL) => new Response(PAGES[url.pathname.replace('/api/docs/', '')]),
+}, more);
 const heading = () => document.querySelector('h1')!.textContent;
 const list = () => document.querySelector<HTMLElement>('nav[aria-label="Docs"]')!;
 const marked = () => document.querySelector('nav[aria-label="Contents"] [aria-current]')?.textContent;

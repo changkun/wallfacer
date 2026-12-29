@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { aWorkspace, Refusal, serve, settle, stores } from '../../tests/page';
+import { aWorkspace, later, Refusal, serve, settle, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import type { Workspace } from '../api/types';
+import type { ServerConfig, Task, Workspace, WorkspaceState } from '../api/types';
 import { useConfigStore } from './config';
 import { inWorkspace, useOpenWorkspaceStore } from './openWorkspace';
 import { useTaskStore } from './tasks';
@@ -10,19 +10,13 @@ import { useWorkspacesStore } from './workspaces';
 
 const ws = (id: string, over: Partial<Workspace> = {}): Workspace => ({ ...aWorkspace(id, [`/${id}`]).workspace, name: id, ...over });
 const list = (...workspaces: Workspace[]) => ({ 'GET /api/workspaces': { workspaces, folder_window: true } });
-/** An answer that is given later. */
-function later<T>() {
-  let give!: (value: T) => void;
-  const answer = new Promise<T>((resolve) => { give = resolve; });
-  return { answer, give };
-}
 
 beforeEach(() => { stores(); });
 
 describe('what the server says about itself and the open workspace', () => {
   it('is not set back by an answer that a later one has overtaken', async () => {
     const config = useConfigStore();
-    const answers = [later<unknown>(), later<unknown>()];
+    const answers = [later<Partial<ServerConfig>>(), later<Partial<ServerConfig>>()];
     let asked = 0;
     serve({ 'GET /api/config': () => answers[asked++].answer });
     const loads = [config.load(), config.load()];
@@ -34,7 +28,7 @@ describe('what the server says about itself and the open workspace', () => {
 
   it('is not taken for that of another workspace opened meanwhile', async () => {
     const opened = useOpenWorkspaceStore();
-    const { answer, give } = later<unknown>();
+    const { answer, give } = later<WorkspaceState>();
     serve({ 'GET /': () => answer });
     const late = opened.load();
     opened.state = aWorkspace('two', ['/two']);
@@ -82,7 +76,7 @@ describe('going to another workspace', () => {
 
   it('shows none of the tasks of the one before while the new ones load', async () => {
     useTaskStore().replace([aTask({ id: 'old' })]);
-    const { answer, give } = later<unknown>();
+    const { answer, give } = later<Task[]>();
     serve({ 'POST /api/workspaces/two/open': aWorkspace('two', ['/two']), 'GET /tasks': () => answer });
     const store = useWorkspacesStore();
     const switching = store.activate('two');
@@ -95,7 +89,7 @@ describe('going to another workspace', () => {
 
   // Or the page would show the new name over the old content.
   it('covers the page until it is done', async () => {
-    const { answer, give } = later<unknown>();
+    const { answer, give } = later<WorkspaceState>();
     serve({ 'POST /api/workspaces/two/open': () => answer, 'GET /tasks': [] });
     const switching = useWorkspacesStore().activate('two');
     expect(useUiStore().switchingWorkspace).toBe(true);
@@ -115,7 +109,7 @@ describe('going to another workspace', () => {
 
 describe('a workspace that is deleted', () => {
   const remove = async (id: string, workspaces: Workspace[]) => {
-    const server = serve({ [`DELETE /api/workspaces/${id}`]: {}, 'POST /api/workspaces/three/open': aWorkspace('three', ['/three']), 'GET /tasks': [], ...list() });
+    const server = serve({ 'DELETE /api/workspaces/{id}': { status: 'ok' }, 'POST /api/workspaces/three/open': aWorkspace('three', ['/three']), 'GET /tasks': [], ...list() });
     const store = useWorkspacesStore();
     store.workspaces = workspaces;
     await store.remove(id);

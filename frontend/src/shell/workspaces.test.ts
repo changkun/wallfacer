@@ -1,13 +1,14 @@
 // The controls around workspaces: changing, setting up, and their branches.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Workspace } from '../api/types';
+import type { LandingIn, LineQuestions } from '../api/types.gen';
 import { useConnection } from '../lib/connection';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
@@ -195,13 +196,13 @@ describe('the branches', () => {
     expect(toasts()).toEqual([expect.stringContaining('The work of a task is landing in this repository now.')]);
   });
 
-  const landing = (id: string, title: string, over: object) => aTask({
+  const landing = (id: string, title: string, over: LandingIn) => aTask({
     id, title, status: 'committing', targets: { [folder.path]: 'main' }, landing: { accepted_at: '', in: { [folder.path]: over } },
   });
 
   it('say why nothing lands on one, and get it going again', async () => {
     useTaskStore().replace([landing('a', 'Greet', { place: 1, held: true })]);
-    let answer: unknown = { questions: [{ folder: folder.path, branch: 'main', here: 0, remote: 0, no_answer: 'fatal: could not resolve host' }] };
+    let answer: LineQuestions = { questions: [{ folder: folder.path, branch: 'main', here: 0, remote: 0, no_answer: 'fatal: could not resolve host' }] };
     const server = serve({
       'GET /git/status': [folder], 'GET /git/line-questions': () => answer,
       'POST /git/line-questions': new Refusal(409, 'Your commits change the same lines as those of the remote.', 'conflict', { files: ['greet.go', 'wave.go'] }),
@@ -231,8 +232,8 @@ describe('the branches', () => {
     expect(line[0].getAttribute('href')).toBe('/board?task=a');
   });
 
-  const branches = async (answers: Parameters<typeof serve>[0] = {}) => {
-    const server = serve({ 'GET /git/branches': { branches: ['main', 'topic'], current: 'topic' }, ...answers });
+  const branches = async <Call extends string>(answers?: Answers<Call>) => {
+    const server = serve({ 'GET /git/branches': { branches: ['main', 'topic'], current: 'topic' } }, answers);
     let changed = 0;
     await show(BranchMenu, { pinia, props: { folder: '/Users/me/app', branch: 'topic', label: 'topic', onChanged: () => { changed++; } } });
     await press('topic');
@@ -291,8 +292,8 @@ describe('the branches', () => {
 });
 
 describe('the settings of a workspace', () => {
-  const dialog = async (answers: Parameters<typeof serve>[0]) => {
-    const server = serve({ 'GET /api/organizations': joined([]), ...answers });
+  const dialog = async <Call extends string>(answers: Answers<Call>) => {
+    const server = serve({ 'GET /api/organizations': joined([]) }, answers);
     await show(WorkspaceDialog, { pinia });
     useUiStore().editWorkspaceId = 'two';
     await settle();
