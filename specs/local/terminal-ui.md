@@ -529,7 +529,7 @@ The TUI should render the first frame within 200ms. This means:
 
 2. **Notification support?** When a task completes or needs feedback, the TUI could send a desktop notification (via `notify-send` on Linux, `osascript` on macOS, `toast` on Windows). Useful when the TUI is in a background tmux pane. Low effort but platform-specific.
 
-3. **Theme customization?** The Lip Gloss styles could be configurable via a `~/.wallfacer/tui-theme.toml` file. Power users expect this from terminal tools, but it adds scope. Could ship with a sensible default and add theming later.
+3. **Theme customization?** The Lip Gloss styles could be configurable via a `~/.neutron/tui-theme.toml` file. Power users expect this from terminal tools, but it adds scope. Could ship with a sensible default and add theming later.
 
 4. **Batch task creation?** The web UI supports batch task creation with dependency wiring (`POST …/tasks/batch`). Replicating the full batch UI in a terminal is complex. Options: support a simpler single-task-at-a-time flow, or allow pasting/piping a JSON batch spec. The `$EDITOR` integration could open a YAML/JSON template for batch creation.
 

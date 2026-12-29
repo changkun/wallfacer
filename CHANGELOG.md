@@ -386,7 +386,7 @@ Before you update:
   said and did not count its cost.
 
 - `CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` still say which model stands for an account
-  when none is chosen, but only in `~/.wallfacer/.env`: they have no field in the settings.
+  when none is chosen, but only in `~/.neutron/.env`: they have no field in the settings.
 
 - API: `GET /api/config` has `models`, the accounts with their models, and `model` in place
   of `sandboxes`, `sandbox_usable`, `sandbox_reasons`, `default_sandbox`, `default_model`
@@ -916,7 +916,7 @@ Before you update:
   `git config` changed your settings.
 
 - **The branch of a task is only in its copy.** To look at it or push it yourself, run git in the
-  copy, `~/.wallfacer/worktrees/<task>/<folder>`. The first start removes the branches `task/…`
+  copy, `~/.neutron/worktrees/<task>/<folder>`. The first start removes the branches `task/…`
   that Neutron had made in your repository. One that you have checked out stays, and so does
   one with commits that are nowhere else.
 
@@ -980,14 +980,14 @@ Before you update:
 - **The computer stays awake while Neutron runs**, so that agents work on while you are
   away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
   off under **Prevent sleep** in **Settings › Execution**, or with
-  `NEUTRON_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
+  `NEUTRON_KEEP_AWAKE=false` in `~/.neutron/.env`. On Linux it needs GNOME or systemd.
 
 - **Neutron says when there is a newer version.** **Settings › About** names it, with a link
   to what is new and, on macOS and Linux, the command that installs it. The menu at the bottom
   of the navigation has a dot. For this, Neutron asks GitHub when it starts and then once a
   day which version is the newest. It sends nothing about you, your computer or your version.
   Switch it off under **Check for updates daily** on the same page, or with
-  `NEUTRON_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
+  `NEUTRON_LOOK_FOR_UPDATES=false` in `~/.neutron/.env`.
 
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
   `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
@@ -996,7 +996,7 @@ Before you update:
 
 - **What earlier versions have stored is converted once**, the first time you start this
   version: tasks, chats, drawings, workspaces and settings. Until now old files were read in their old
-  form each time. The files that changed are kept in `~/.wallfacer/before-migration-…`, and
+  form each time. The files that changed are kept in `~/.neutron/before-migration-…`, and
   the guide says [how to go back](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update).
 
 - **Stop Neutron before you start this version for the first time.** An earlier one that
@@ -1168,7 +1168,7 @@ Before you update:
   console through a proxy or a tunnel on your computer got it with the page, and so could a
   website whose name was made to lead there. With the key, one can start agents. If you have
   opened your console to others in this way, stop Neutron, delete
-  `~/.wallfacer/server-api-key` and start it again: it makes a new key. If you set
+  `~/.neutron/server-api-key` and start it again: it makes a new key. If you set
   `NEUTRON_SERVER_API_KEY` yourself, change that instead. The proxy has to pass on the name
   that was asked for in `Host`, or add `X-Forwarded-For`, as most do. Behind one that does
   neither, everybody still gets the key.

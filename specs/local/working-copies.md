@@ -92,8 +92,8 @@ The copy has two parts, beside each other in the folder of the task:
 
 | Part | Where | Has |
 |---|---|---|
-| The files | `~/.wallfacer/worktrees/<task>/<name>` | What the agent works with. `.git` in it is a file that names the repository |
-| The repository | `~/.wallfacer/worktrees/<task>/.repositories/<name>.git` | The commits, the branch, the stash, the configuration |
+| The files | `~/.neutron/worktrees/<task>/<name>` | What the agent works with. `.git` in it is a file that names the repository |
+| The repository | `~/.neutron/worktrees/<task>/.repositories/<name>.git` | The commits, the branch, the stash, the configuration |
 
 So the files can go without the work: by a mistake of an agent, or on purpose when nobody needs
 them. They are written again from the repository.

@@ -194,7 +194,7 @@ beside the copies, so nothing in it can be committed.
 `{"question": "…"}` in its place says that the agent waits for an answer. Then no hook runs. Claude, OpenCode,
 Pi and Topos can write to the folder; Codex gets it with `--add-dir`, as for messages. The sandbox of Cursor
 writes only in the copy: there the answer ends with the line `--- evidence` and the same JSON, the pictures are
-in `.wallfacer-evidence` of the copy, which its git ignores, and Neutron takes them out after each turn, before
+in `.neutron-evidence` of the copy, which its git ignores, and Neutron takes them out after each turn, before
 anything is committed. Every agent is told both ways, so no code knows the programs apart.
 
 **What a requirement is.** The lines of *Requirements* in the form of the task (`Task.Criteria`, before
@@ -251,7 +251,7 @@ not repeated after a rebase, and then says "before 3 other changes came in".
 - **What is shown**: each command and instruction in full, by moment, and what differs from the version
   confirmed last. A file with characters that cannot be seen is refused, as in `shipchoice.Proposal`.
 - **The answers**: *Allow*, or *Never for this repository*; then the list of the workspace counts. They are in
-  `~/.wallfacer/hook-trust.json`, are about this computer and in no backup.
+  `~/.neutron/hook-trust.json`, are about this computer and in no backup.
 - **Until then** nothing is skipped in silence. Automation starts no task there, a task at a moment waits, a
   landing leaves the line with the new problem `hooks`. One notice says so, also on a phone. The version
   confirmed before does not run instead: it is not the check that the repository asks for.

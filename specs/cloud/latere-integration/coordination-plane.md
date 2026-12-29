@@ -204,7 +204,7 @@ git-export later** (decided).
   *data*, which stays projection-only. The exception is bounded to this one
   type and is paid down by:
 - **later, git-export.** A follow-up adds export/import so comment threads can be
-  materialized into the repo (e.g. `.wallfacer/comments/<spec>.ndjson`) and
+  materialized into the repo (e.g. `.neutron/comments/<spec>.ndjson`) and
   travel with the project, restoring portability and offline access. Specced as
   its own leaf; the v1 schema is designed export-friendly from the start (stable
   ids, content-hash anchors) so the later path is not a rewrite.

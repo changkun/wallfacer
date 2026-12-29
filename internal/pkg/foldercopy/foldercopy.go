@@ -299,7 +299,7 @@ func put(src, dst string, is entry) error {
 			return err
 		}
 	}
-	tmp := filepath.Join(filepath.Dir(dst), ".wallfacer-"+filepath.Base(dst))
+	tmp := filepath.Join(filepath.Dir(dst), ".neutron-"+filepath.Base(dst))
 	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) { // of a run that was cut short
 		return err
 	}

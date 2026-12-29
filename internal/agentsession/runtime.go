@@ -35,7 +35,7 @@ type Config struct {
 	Folders     func() []string  // the folders of the workspace as they are now; nil when there is no workspace
 	EnvFile     string           // path to .env file for the agent process
 	Fingerprint string           // workspace fingerprint for keying the agent-session workspace
-	ConfigDir   string           // base config directory (~/.wallfacer/) for conversation persistence
+	ConfigDir   string           // base config directory (~/.neutron/) for conversation persistence
 }
 
 // Runtime manages the singleton agent process for a workspace.

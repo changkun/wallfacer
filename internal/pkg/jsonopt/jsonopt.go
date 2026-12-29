@@ -5,7 +5,7 @@
 //
 // The tree wrote and read JSON with encoding/json before it moved to v2, and
 // what it wrote is on disk and on the wire: task and event files under the
-// data directory, workspace and session files under ~/.wallfacer, the frames
+// data directory, workspace and session files under ~/.neutron, the frames
 // of the event streams, and the bodies the web app parses. v2 changes several
 // defaults those bytes depend on. Write and Read name the v1 behaviour for
 // each default that can be named from v2, so a file written before the move

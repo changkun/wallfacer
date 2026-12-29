@@ -60,7 +60,7 @@ Constraints:
 
 ## The number
 
-`format.json` in `~/.wallfacer` and in the folder of the tasks holds the number of the form, such as
+`format.json` in `~/.neutron` and in the folder of the tasks holds the number of the form, such as
 `{"format": 1}`. It is written last.
 
 | The number | What a start does |

@@ -8,7 +8,7 @@
 //
 // Code under test resolves per-user locations from the environment: the latere
 // sign-in token at <os.UserConfigDir>/latere/token.json, which is shared with
-// the latere command line; ~/.wallfacer, where the runner keeps user-authored
+// the latere command line; ~/.neutron, where the runner keeps user-authored
 // agents and flows; and whatever the shells a test spawns write under HOME. On
 // macOS os.UserConfigDir ignores XDG_CONFIG_HOME and resolves under HOME, so
 // overriding a single variable inside one test is not enough. RunIsolated

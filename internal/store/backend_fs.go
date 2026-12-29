@@ -26,7 +26,7 @@ import (
 // on the local filesystem. Each task gets a directory named by its UUID
 // under the root data directory.
 type FilesystemBackend struct {
-	dir string // root data directory, e.g. ~/.wallfacer/data/<workspace-key>/
+	dir string // root data directory, e.g. ~/.neutron/data/<workspace-key>/
 }
 
 // NewFilesystemBackend creates a FilesystemBackend rooted at dir.

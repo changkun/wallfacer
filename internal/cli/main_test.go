@@ -103,14 +103,14 @@ func TestOpenBrowser_ReportsMissingLauncher(t *testing.T) {
 }
 
 // TestConfigDir_ReturnsPath verifies that ConfigDir returns a path ending
-// in .wallfacer under the user's home directory.
+// in .neutron under the user's home directory.
 func TestConfigDir_ReturnsPath(t *testing.T) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Skipf("cannot determine home dir: %v", err)
 	}
 	got := ConfigDir()
-	want := filepath.Join(home, ".wallfacer")
+	want := filepath.Join(home, ".neutron")
 	if got != want {
 		t.Fatalf("ConfigDir() = %q, want %q", got, want)
 	}

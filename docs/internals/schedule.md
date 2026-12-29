@@ -23,7 +23,7 @@ An `Event` takes place once. A series is read as one event for each occurrence, 
 
 A `Plan` says what should happen at an event. It names the event by calendar and `uid` and is kept apart from it, so that events of other sources can have one, and so that a moved event keeps it. A plan with an `occurrence` is for that one alone and counts in place of the plan for the series. A new plan for the series removes those for single occurrences, because it says "every time". An event without a plan has nothing happen.
 
-Two files in `~/.wallfacer/calendars/` keep them:
+Two files in `~/.neutron/calendars/` keep them:
 
 | File | What it has |
 |---|---|
@@ -45,7 +45,7 @@ A connected account is a `Source`, which lists its calendars and reads the event
 - **An event in two calendars is there once**, known by UID and start. The one that can be written wins, then the one that says more. Cancelled events are left out, and declined ones where the calendar says which of the people it belongs to.
 - **A whole day is a date.** It begins at midnight where the person is, but the occurrence that names it is midnight UTC, so a plan is found again in another zone.
 
-| File in `~/.wallfacer/calendars/` | What it has |
+| File in `~/.neutron/calendars/` | What it has |
 |---|---|
 | `accounts.json` | The accounts with their names and hidden calendars, and no secret |
 | `read-<id>.json` | What was read from one last. A damaged one is read again from its source |

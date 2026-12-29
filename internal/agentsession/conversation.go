@@ -78,7 +78,7 @@ func (i ResumeInfo) KnownTo(id harness.ID) string {
 }
 
 // ConversationStore persists agent-session chat messages and session state
-// to ~/.wallfacer/agent-sessions/<fingerprint>/. Messages are stored as
+// to ~/.neutron/agent-sessions/<fingerprint>/. Messages are stored as
 // newline-delimited JSON for append efficiency; session info is stored
 // as a single JSON file written atomically.
 type ConversationStore struct {

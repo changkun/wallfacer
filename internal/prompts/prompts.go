@@ -94,7 +94,7 @@ var knownNames = []string{
 // back to the embedded template so that a bad override never breaks production.
 type Manager struct {
 	embedded *template.Template
-	userDir  string // ~/.wallfacer/prompts; empty = no overrides
+	userDir  string // ~/.neutron/prompts; empty = no overrides
 }
 
 // NewManager creates a Manager with the given user override directory.

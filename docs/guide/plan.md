@@ -206,7 +206,7 @@ The page of the organization has four tabs. **Board** has the [boards of the tea
 
 People with an account at latere.ai can connect to a server without signing in on it. This works on each `neutron web`, also on one without `NEUTRON_SIGNIN`:
 
-1. Add the address of the server to `~/.wallfacer/.env` and start Neutron again:
+1. Add the address of the server to `~/.neutron/.env` and start Neutron again:
 
    ```bash
    NEUTRON_COORDINATION_URL=wss://neutron.example.com/api/coordination/ws

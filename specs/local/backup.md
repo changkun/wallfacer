@@ -71,7 +71,7 @@ Not in the folder, and so not in a backup:
 
 A zip, since every system opens one, a file of it can be taken out by hand, and its list
 of contents comes last: a file that was cut off is not a zip. In it, the files are where
-they are in `~/.wallfacer`, whatever the folders are called on the computer. The first
+they are in `~/.neutron`, whatever the folders are called on the computer. The first
 file, `wallfacer-backup.json`, has the number of the format, the time, the version of
 Neutron and whether secrets are in it. The number changes when an older version could
 not restore the file correctly. A version that meets a higher one refuses it.

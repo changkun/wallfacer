@@ -100,7 +100,7 @@ func TestEdge_Evidence(t *testing.T) {
 func TestEdge_EvidenceInAnAnswer(t *testing.T) {
 	t.Parallel()
 	const shown = "\n--- evidence\n```json\n" + `{"requirements": [{"says": "It is dark", "by": "picture", "file": "dark.gif"}]}` + "\n```\n"
-	files := map[string]string{"theme.css": "dark", ".wallfacer-evidence/dark.gif": aPicture}
+	files := map[string]string{"theme.css": "dark", ".neutron-evidence/dark.gif": aPicture}
 
 	t.Run("in a repository", func(t *testing.T) {
 		t.Parallel()
@@ -134,8 +134,8 @@ func TestEdge_EvidenceInAnAnswer(t *testing.T) {
 		b := newBench(t, []string{folder}, among(rule{Match: "", Replies: []reply{rep}}))
 		task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
 		wantDone(t, b.land(task))
-		if got := b.evidenceOf(task); got != "picture: It is dark\n" || exists(filepath.Join(folder, ".wallfacer-evidence")) || !exists(filepath.Join(folder, "theme.css")) {
-			t.Errorf("stored is %q, and the folder has the pictures: %v", got, exists(filepath.Join(folder, ".wallfacer-evidence")))
+		if got := b.evidenceOf(task); got != "picture: It is dark\n" || exists(filepath.Join(folder, ".neutron-evidence")) || !exists(filepath.Join(folder, "theme.css")) {
+			t.Errorf("stored is %q, and the folder has the pictures: %v", got, exists(filepath.Join(folder, ".neutron-evidence")))
 		}
 	})
 }
@@ -175,7 +175,7 @@ func TestEdge_EvidenceAfterACrash(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{showing("dark", someEvidence, map[string]string{"theme.css": "dark"})}}))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	picture := filepath.Join(task.WorktreePaths[b.cfg.Workspaces[0]], ".wallfacer-evidence", "dark.gif")
+	picture := filepath.Join(task.WorktreePaths[b.cfg.Workspaces[0]], ".neutron-evidence", "dark.gif")
 	writeFile(t, picture, aPicture)
 	if err := b.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)

@@ -347,7 +347,7 @@ func TestApplyThatFails(t *testing.T) {
 	}{
 		{"the file of the copy is gone", func(t *testing.T, _, copied string) { remove(t, copied, "b") }},
 		{"something of the person is where the file is prepared", func(t *testing.T, folder, _ string) {
-			files{".wallfacer-b/theirs": "person"}.write(t, folder)
+			files{".neutron-b/theirs": "person"}.write(t, folder)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

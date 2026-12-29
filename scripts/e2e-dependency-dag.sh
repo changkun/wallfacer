@@ -36,8 +36,8 @@ BASE_URL="${NEUTRON_URL:-http://localhost:8080}"
 API_KEY="${NEUTRON_SERVER_API_KEY:-}"
 # A local instance generates a key when none is configured and persists it
 # under the config dir for same-machine clients.
-if [ -z "$API_KEY" ] && [ -r "$HOME/.wallfacer/server-api-key" ]; then
-    API_KEY="$(cat "$HOME/.wallfacer/server-api-key")"
+if [ -z "$API_KEY" ] && [ -r "$HOME/.neutron/server-api-key" ]; then
+    API_KEY="$(cat "$HOME/.neutron/server-api-key")"
 fi
 TIMEOUT="${NEUTRON_TEST_TIMEOUT:-300}"
 FAILURES=0

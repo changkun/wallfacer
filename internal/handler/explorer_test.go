@@ -451,7 +451,7 @@ func TestExplorerWriteFile_AtomicWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), ".wallfacer-write-") {
+		if strings.HasPrefix(e.Name(), ".neutron-write-") {
 			t.Errorf("leftover temp file: %s", e.Name())
 		}
 	}

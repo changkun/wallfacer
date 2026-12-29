@@ -48,7 +48,7 @@ it('needs a folder before anything else', async () => {
 it('says beside the field why a folder is not taken, and keeps the one before', async () => {
   await open({ folder: '/Volumes/Safe' }, { 'PATCH /api/backup': new Refusal(422, 'This folder is part of the backup. Choose one outside of it.') });
   await press('Change…');
-  await fill(field('Or enter a path'), '~/.wallfacer');
+  await fill(field('Or enter a path'), '~/.neutron');
   await press('Use');
   expect(alerts().join()).toContain('This folder is part of the backup.');
   await press('Cancel');

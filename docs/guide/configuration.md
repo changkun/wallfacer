@@ -1,6 +1,6 @@
 # Configuration
 
-Neutron is configured through the Settings page, environment variables in `~/.wallfacer/.env`, CLI flags, and file-based overrides for system prompt templates. The `.env` file is created with a commented template on first run; edit it directly or through the Settings UI. The server re-reads it before each task run, so most changes take effect on the next task without a restart.
+Neutron is configured through the Settings page, environment variables in `~/.neutron/.env`, CLI flags, and file-based overrides for system prompt templates. The `.env` file is created with a commented template on first run; edit it directly or through the Settings UI. The server re-reads it before each task run, so most changes take effect on the next task without a restart.
 
 ## Settings page
 
@@ -232,7 +232,7 @@ Built-in Go templates tell each agent what to do. There are eight. Settings → 
 | Plan, without specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
 | Plan, with specs | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
 
-A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed, and refuses one that is not a valid template. **Reset to default** deletes the file.
+A changed prompt is a file with that name in `~/.neutron/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed, and refuses one that is not a valid template. **Reset to default** deletes the file.
 
 ## CLI reference
 
@@ -247,7 +247,7 @@ neutron run [flags]
 | Flag | Env var | Default | Description |
 |---|---|---|---|
 | `-addr` | `ADDR` | `:8080` | Listen address |
-| `-home` | `NEUTRON_HOME` | `~/.wallfacer` | Folder for everything that Neutron keeps |
+| `-home` | `NEUTRON_HOME` | `~/.neutron` | Folder for everything that Neutron keeps |
 | `-data` | `DATA_DIR` | `data` in that folder | Folder of the tasks and notes only |
 | `-env-file` | `ENV_FILE` | `.env` in that folder | Env file with credentials and runtime settings |
 | `-no-browser` | | `false` | Skip auto-opening the browser |
@@ -286,7 +286,7 @@ neutron status [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `-addr` | `http://localhost:8080` | Server address |
-| `-home` | `~/.wallfacer` | Folder of the Neutron that is asked, as for `neutron run` |
+| `-home` | `~/.neutron` | Folder of the Neutron that is asked, as for `neutron run` |
 | `-workspace` | the one opened last | Name or id of the workspace |
 | `-watch` | `false` | Re-render every 2 seconds until Ctrl-C |
 | `-json` | `false` | Print the tasks of the workspace as JSON, for scripts |
@@ -306,7 +306,7 @@ Without a name, or with that of a folder, the file is called `neutron-<computer>
 | Flag | Default | Description |
 |---|---|---|
 | `-with-secrets` | `false` | Add keys, tokens and sign-ins, also those in the keyring |
-| `-home`, `-data`, `-env-file` | `~/.wallfacer` | Where the things are, as for `neutron run` |
+| `-home`, `-data`, `-env-file` | `~/.neutron` | Where the things are, as for `neutron run` |
 
 Exit codes: `0` saved, `1` not saved, `2` on a wrong flag.
 
@@ -383,7 +383,7 @@ neutron web restore <file>
 |---|---|---|---|
 | `-addr` | `NEUTRON_WEB_ADDR` | `:8080` | Listen address |
 
-It reads its settings from the environment only, not from `~/.wallfacer/.env`:
+It reads its settings from the environment only, not from `~/.neutron/.env`:
 
 | Variable | Default | Description |
 |---|---|---|
@@ -500,7 +500,7 @@ Where a variable is read from depends on what it is for:
 
 | Variables | Read from |
 |---|---|
-| Credentials, models and runtime knobs, and `NEUTRON_SERVER_API_KEY` | `~/.wallfacer/.env` only |
+| Credentials, models and runtime knobs, and `NEUTRON_SERVER_API_KEY` | `~/.neutron/.env` only |
 | `AUTH_…` and `NEUTRON_COORDINATION…` | The environment that Neutron is started in, and then the file |
 | The other operational ones, and those of the [flags](#flags-as-environment-variables) | The environment only |
 
@@ -557,15 +557,15 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 | Variable | Default | Description |
 |---|---|---|
-| `NEUTRON_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine only; a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `neutron status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
+| `NEUTRON_SERVER_API_KEY` | generated at `~/.neutron/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine only; a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `neutron status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
 | `NEUTRON_DRIFT_TESTER` | off | Experimental spec drift pipeline: on task completion, an assessment agent classifies the linked spec as complete or stale instead of completing it directly |
 | `NEUTRON_TOMBSTONE_RETENTION_DAYS` | `7` | Days soft-deleted tasks remain restorable from the Trash |
 | `NEUTRON_MAX_TURN_OUTPUT_BYTES` | `8388608` | Per-turn output budget; longer output is truncated (0 = unlimited) |
 | `NEUTRON_CONTAINER_CB_THRESHOLD` | `5` | Consecutive agent launch failures before the circuit breaker opens |
 | `NEUTRON_CONTAINER_CB_OPEN_SECONDS` | `30` | Seconds the circuit breaker stays open before probing |
 | `NEUTRON_WORKTREE_GC_INTERVAL` | `24h` | How often working copies that no task needs are removed, and files that were not used for 7 days are deleted (such as `6h`) |
-| `NEUTRON_FLOWS_DIR` | `~/.wallfacer/flows` | Directory scanned for user flow descriptors; loaded at startup, merged with the built-ins, and reloaded when the directory changes |
-| `NEUTRON_AGENTS_DIR` | `~/.wallfacer/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
+| `NEUTRON_FLOWS_DIR` | `~/.neutron/flows` | Directory scanned for user flow descriptors; loaded at startup, merged with the built-ins, and reloaded when the directory changes |
+| `NEUTRON_AGENTS_DIR` | `~/.neutron/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
 | `NEUTRON_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
 | `NEUTRON_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
 | `NEUTRON_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations) |
@@ -573,7 +573,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ### Sign-in (OIDC)
 
-`neutron run` offers no sign-in unless one of these variables or `NEUTRON_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
+`neutron run` offers no sign-in unless one of these variables or `NEUTRON_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.neutron/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
 
 `AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Neutron instance on the same machine, `neutron run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, and `/login` answers the error `redirect_sign_in_unavailable`. The console signs in and changes the organization with a code, which works on any port, as `neutron auth login` does. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
 
@@ -583,40 +583,40 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ## Files and locations
 
-With `-home` or `NEUTRON_HOME`, that folder takes the place of `~/.wallfacer`.
+With `-home` or `NEUTRON_HOME`, that folder takes the place of `~/.neutron`.
 
 | Path | Contents |
 |---|---|
-| `~/.wallfacer/.env` | Credentials and runtime settings |
-| `~/.wallfacer/data/` | Task board state and events, and the [notes](notes.md) |
-| `~/.wallfacer/workspaces.json` | Workspace definitions |
-| `~/.wallfacer/worktrees/` | The [working copies](workspaces.md#the-working-copy-of-a-task) of the tasks |
-| `~/.wallfacer/prompts/` | System prompt template overrides |
-| `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
-| `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
-| `~/.wallfacer/devices.json` | The [other devices](other-devices.md) that may use the console, without their keys |
-| `~/.wallfacer/linear.secret` | The key for Linear, unless it is in the keyring |
-| `~/.wallfacer/slack.secret` | The address in Slack that takes notifications, unless it is in the keyring |
-| `~/.wallfacer/server.json` | The organizations that this computer has joined, with their servers, and as whom |
-| `~/.wallfacer/server-….secret` | The token for each of them, unless it is in the keyring |
-| `~/.wallfacer/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
-| `~/.wallfacer/calendar-….secret` | The addresses of calendars and connections to Google, unless they are in the keyring |
-| `~/.wallfacer/recording.json` | How recordings are transcribed, and how long they are kept |
-| `~/.wallfacer/speech-service.secret` | The transcription service, with its key, unless it is in the keyring |
-| `~/.wallfacer/backup.json` | The folder for [backups](backup.md), and how the last ones went |
-| `~/.wallfacer/before-restore-…/` | What a restored backup has replaced. You can delete it |
-| `~/.wallfacer/before-migration-…/` | What an [update](#after-an-update) has converted, as it was. You can delete it |
-| `~/.wallfacer/format.json`, `~/.wallfacer/data/format.json` | In which form the files are stored |
-| `~/.wallfacer/server.lock` | Keeps a backup from being restored while Neutron runs |
-| `~/.wallfacer/data/running/` | Which Neutron has these tasks, and its address while it runs |
-| `~/.wallfacer/cookie-key` | Session cookie encryption key |
-| `~/.wallfacer/processes/` | Which agents run at the moment, so that none of them goes on when Neutron is killed |
-| `~/.wallfacer/tmp/` | Scratch space |
+| `~/.neutron/.env` | Credentials and runtime settings |
+| `~/.neutron/data/` | Task board state and events, and the [notes](notes.md) |
+| `~/.neutron/workspaces.json` | Workspace definitions |
+| `~/.neutron/worktrees/` | The [working copies](workspaces.md#the-working-copy-of-a-task) of the tasks |
+| `~/.neutron/prompts/` | System prompt template overrides |
+| `~/.neutron/agent-sessions/` | Chat and Plan session history |
+| `~/.neutron/github.secret` | The connection to GitHub, unless it is in the keyring |
+| `~/.neutron/devices.json` | The [other devices](other-devices.md) that may use the console, without their keys |
+| `~/.neutron/linear.secret` | The key for Linear, unless it is in the keyring |
+| `~/.neutron/slack.secret` | The address in Slack that takes notifications, unless it is in the keyring |
+| `~/.neutron/server.json` | The organizations that this computer has joined, with their servers, and as whom |
+| `~/.neutron/server-….secret` | The token for each of them, unless it is in the keyring |
+| `~/.neutron/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
+| `~/.neutron/calendar-….secret` | The addresses of calendars and connections to Google, unless they are in the keyring |
+| `~/.neutron/recording.json` | How recordings are transcribed, and how long they are kept |
+| `~/.neutron/speech-service.secret` | The transcription service, with its key, unless it is in the keyring |
+| `~/.neutron/backup.json` | The folder for [backups](backup.md), and how the last ones went |
+| `~/.neutron/before-restore-…/` | What a restored backup has replaced. You can delete it |
+| `~/.neutron/before-migration-…/` | What an [update](#after-an-update) has converted, as it was. You can delete it |
+| `~/.neutron/format.json`, `~/.neutron/data/format.json` | In which form the files are stored |
+| `~/.neutron/server.lock` | Keeps a backup from being restored while Neutron runs |
+| `~/.neutron/data/running/` | Which Neutron has these tasks, and its address while it runs |
+| `~/.neutron/cookie-key` | Session cookie encryption key |
+| `~/.neutron/processes/` | Which agents run at the moment, so that none of them goes on when Neutron is killed |
+| `~/.neutron/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |
 
 ### After an update
 
-When a new version stores something in another form, it converts your tasks, chats and settings once, the first time you start it. A folder that has tasks outside of `~/.wallfacer`, set with `-data` or `DATA_DIR`, is converted when you first start with it.
+When a new version stores something in another form, it converts your tasks, chats and settings once, the first time you start it. A folder that has tasks outside of `~/.neutron`, set with `-data` or `DATA_DIR`, is converted when you first start with it.
 
 Each file that was changed is kept as it was in `before-migration-` and the time, in the same folder. Delete it when everything is as you expect.
 
@@ -628,7 +628,7 @@ To go back to the earlier version:
 
 1. Stop Neutron.
 2. Copy what is in `before-migration-…` to where it was. Of the settings it has only the lines that were changed: add them to your `.env`.
-3. Delete `format.json` in `~/.wallfacer` and in `~/.wallfacer/data`, so that the next update converts the files again.
+3. Delete `format.json` in `~/.neutron` and in `~/.neutron/data`, so that the next update converts the files again.
 4. Install and start the earlier version.
 
 Tasks and chats that went on after the update are then as they were before it.

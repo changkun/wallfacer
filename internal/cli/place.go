@@ -42,7 +42,7 @@ func placeFlags(fs *flag.FlagSet, configDir string) func() backup.Place {
 }
 
 func homeFlag(fs *flag.FlagSet) *string {
-	return fs.String("home", "", "`folder` for everything that Neutron keeps, or NEUTRON_HOME (default ~/.wallfacer)")
+	return fs.String("home", "", "`folder` for everything that Neutron keeps, or NEUTRON_HOME (default ~/.neutron)")
 }
 
 func envFileFlag(fs *flag.FlagSet) *string {

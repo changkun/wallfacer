@@ -52,7 +52,7 @@ Larger work starts as a [spec](docs/guide/plan.md), which an agent can improve, 
 
 ## Status
 
-Neutron is not at 1.0 yet. Commands, settings, the HTTP API and the files under `~/.wallfacer/` can change between releases; the [changelog](CHANGELOG.md) says what did.
+Neutron is not at 1.0 yet. Commands, settings, the HTTP API and the files under `~/.neutron/` can change between releases; the [changelog](CHANGELOG.md) says what did.
 
 ## License
 

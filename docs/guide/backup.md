@@ -48,7 +48,7 @@ Keep that file like a password, and delete it when you need it no more. Backups 
 2. Run the command that **Settings › Backup** shows for your last one, or `neutron restore <file>` for another.
 3. Start Neutron again.
 
-Nothing is deleted. What was there before is moved into a folder of its own, `before-restore-` and the time, in `~/.wallfacer`, and the command prints its path. Delete it when everything is as you want it. To go back, stop Neutron again and move what is in that folder to where it was.
+Nothing is deleted. What was there before is moved into a folder of its own, `before-restore-` and the time, in `~/.neutron`, and the command prints its path. Delete it when everything is as you want it. To go back, stop Neutron again and move what is in that folder to where it was.
 
 The keys, the sign-ins and the working copies of this computer stay as they are.
 

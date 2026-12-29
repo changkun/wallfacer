@@ -10,7 +10,7 @@ Three things work together:
 
 ## Where the definitions are
 
-Agents and workflows are built into the server (`internal/agents/builtins.go`, `internal/flow/builtins.go`), and a user adds more as YAML files, one for each, in `~/.wallfacer/agents` and `~/.wallfacer/flows`. The console writes the same files. The server watches both folders and reads them again when something changes.
+Agents and workflows are built into the server (`internal/agents/builtins.go`, `internal/flow/builtins.go`), and a user adds more as YAML files, one for each, in `~/.neutron/agents` and `~/.neutron/flows`. The console writes the same files. The server watches both folders and reads them again when something changes.
 
 - A name (`slug`) is unique. A file cannot replace a built-in agent or workflow, and of two files with the same name the first counts.
 - A broken file defines nothing and harms no other. `GET /api/definitions/problems` lists such files with the reason.
@@ -71,7 +71,7 @@ This happens once, where the output is read (`harness.Listener`). From the event
 - It has a lower priority than other programs (`NEUTRON_AGENT_NICE`), and no more than `NEUTRON_MAX_AGENTS` run at once in the whole server, see [Parallel Tasks](automation.md#parallel-tasks). A run over the limit waits.
 - It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later.
 - When it has ended, its output is read for two more seconds at most, because a program it left behind can hold the output open for good. Then what is left of its group is ended in the same way, before the run counts as over, so that nothing changes the working copy while it is committed. The terminal and a [preview](preview.md) start their programs in other groups, and these stay.
-- While something of the group runs, a file in `~/.wallfacer/processes` says so (`record` in `record.go`). It has the mark of the agent and that of the server. A mark (`procgroup.Mark`) is the process ID with what tells the process from a later one that has the same ID: its start time, its session, and on Linux the ID of the start of the system. A new server ends the groups whose server is gone (`EndLeftovers`), before it opens any workspace. It leaves the others alone, because a server with tasks of its own can share the folder.
+- While something of the group runs, a file in `~/.neutron/processes` says so (`record` in `record.go`). It has the mark of the agent and that of the server. A mark (`procgroup.Mark`) is the process ID with what tells the process from a later one that has the same ID: its start time, its session, and on Linux the ID of the start of the system. A new server ends the groups whose server is gone (`EndLeftovers`), before it opens any workspace. It leaves the others alone, because a server with tasks of its own can share the folder.
 
 An agent whose file cannot be written is not started. A server that is killed in the few milliseconds between the start of an agent and its file leaves an agent that no other server finds. The same is true of a program that has left the group of its agent, for instance with `setsid`. Only the agent itself can end one, and it has the time for that when it alone is stopped, but not when the server ends, which kills its agents at once. Windows has no marks yet: there an agent goes on when its server is killed.
 

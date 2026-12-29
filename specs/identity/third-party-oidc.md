@@ -134,7 +134,7 @@ this ships, a third issuer row opens up:
   against at least one real provider (likely Authelia or Dex for local
   dev) before committing.
 - How to surface the claim-mapping config: env vars vs. a YAML file
-  under `~/.wallfacer/` vs. a UI screen.
+  under `~/.neutron/` vs. a UI screen.
 - Whether per-provider refresh semantics differ enough to require
   provider-specific refresh code.
 

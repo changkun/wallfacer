@@ -32,8 +32,8 @@ func TestAnswer(t *testing.T) {
 // beside it.
 func TestAnswerWith_KeepsTheCauseOutOfTheSentence(t *testing.T) {
 	w := httptest.NewRecorder()
-	failure.InvalidBody.AnswerWith(w, httptest.NewRequest("GET", "/", nil), errors.New("open /home/me/.wallfacer: no such file"), map[string]any{"task": "x"})
-	const want = `{"error":{"code":"invalid_body","message":"The request is not valid.","details":{"reason":"open /home/me/.wallfacer: no such file","task":"x"}}}`
+	failure.InvalidBody.AnswerWith(w, httptest.NewRequest("GET", "/", nil), errors.New("open /home/me/.neutron: no such file"), map[string]any{"task": "x"})
+	const want = `{"error":{"code":"invalid_body","message":"The request is not valid.","details":{"reason":"open /home/me/.neutron: no such file","task":"x"}}}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusBadRequest || got != want {
 		t.Errorf("%d %s", w.Code, got)
 	}

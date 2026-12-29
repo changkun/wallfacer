@@ -147,7 +147,7 @@ A comment on a spec goes to the last chat about it. They are not in the reposito
 
 ## The Chat
 
-A chat is a conversation with an agent that works in the first folder of the workspace and can read and change files there. The agent has no working copy of its own: what it writes is in the user's folders at once. Chats are called threads in the code and are stored in `~/.wallfacer/agent-sessions/<data key>/threads/<id>/`.
+A chat is a conversation with an agent that works in the first folder of the workspace and can read and change files there. The agent has no working copy of its own: what it writes is in the user's folders at once. Chats are called threads in the code and are stored in `~/.neutron/agent-sessions/<data key>/threads/<id>/`.
 
 `Runtime` holds the agent of each open workspace. **One message is answered at a time in a workspace.** `Runtime.Begin` claims the turn before anything is read or written. The agents of different workspaces answer at the same time. An answer goes on when the page shows another workspace, and keeps its own open until it is stored.
 

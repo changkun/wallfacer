@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package envconfig reads and writes the settings file, ~/.wallfacer/.env: the
+// Package envconfig reads and writes the settings file, ~/.neutron/.env: the
 // credentials, the models, the harness of each activity and the limits.
 //
 // [Parse] reads the file into a [Config]. [Update] changes the settings that an

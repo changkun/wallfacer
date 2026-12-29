@@ -261,7 +261,7 @@ func ReadRaw(path string) (map[string]string, error) {
 // Lookup returns the value for key from shell env (os.Getenv) when set,
 // otherwise the value from the .env file map. Used at server boot to
 // honor a user's expectation that `AUTH_URL=foo neutron run`
-// takes precedence over the same key in ~/.wallfacer/.env while also
+// takes precedence over the same key in ~/.neutron/.env while also
 // letting users drop the key in the file and leave the shell clean.
 func Lookup(envFile map[string]string, key string) string {
 	if v := os.Getenv(key); v != "" {

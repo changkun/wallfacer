@@ -4,7 +4,7 @@ This page explains what a workspace is and when the server keeps one open, how i
 
 ## Workspaces
 
-A **workspace** is a set of folders with a board, chats and settings of their own. The records are in `~/.wallfacer/workspaces.json`. The code is in `internal/workspace`: `groups.go` has the record, `manager.go` opens the tasks, `manager_crud.go` changes records. In names such as `LoadGroups`, a group is a workspace.
+A **workspace** is a set of folders with a board, chats and settings of their own. The records are in `~/.neutron/workspaces.json`. The code is in `internal/workspace`: `groups.go` has the record, `manager.go` opens the tasks, `manager_crud.go` changes records. In names such as `LoadGroups`, a group is a workspace.
 
 A record keeps three things apart:
 
@@ -130,7 +130,7 @@ An account is ready when a harness of it has its program and can use the account
 
 ## Settings
 
-Settings are in `~/.wallfacer/.env`, one `KEY=value` on each line. The console writes the same file. All variables are listed in the guide [Configuration](../guide/configuration.md). `internal/envconfig` reads and writes it:
+Settings are in `~/.neutron/.env`, one `KEY=value` on each line. The console writes the same file. All variables are listed in the guide [Configuration](../guide/configuration.md). `internal/envconfig` reads and writes it:
 
 - `Parse` returns a typed `Config`. It ignores what it does not know. A number that cannot be read counts as not set.
 - `Update` changes the given keys and leaves all other lines, comments included. For each key, no value (`nil`) keeps the line, an empty value removes it, and anything else replaces it. `PUT /api/env` uses this so that a form can leave out a secret without deleting it.
@@ -142,11 +142,11 @@ Settings are in `~/.wallfacer/.env`, one `KEY=value` on each line. The console w
 
 **The credentials of the providers can be in the system keyring** instead of the file, with `NEUTRON_SECRET_STORE=keyring`. The file then holds only a reference to a bundle in the keyring. A change writes a new bundle, checks it and then replaces the reference, so a failure leaves the old one valid. If the keyring cannot be read, no agent starts.
 
-If the file was given with `--env-file` or `ENV_FILE` and is gone when an agent starts, `~/.wallfacer/.env` is used in its place. Without that file too, the start fails with an error that names the file.
+If the file was given with `--env-file` or `ENV_FILE` and is gone when an agent starts, `~/.neutron/.env` is used in its place. Without that file too, the start fails with an error that names the file.
 
 ## Prompts
 
-What the agents are told is in templates (`internal/prompts/*.tmpl`), which are compiled into the program. A user can replace eight of them with a file `~/.wallfacer/prompts/<name>.tmpl`, or in the console under Settings:
+What the agents are told is in templates (`internal/prompts/*.tmpl`), which are compiled into the program. A user can replace eight of them with a file `~/.neutron/prompts/<name>.tmpl`, or in the console under Settings:
 
 | Name | Used for |
 |---|---|

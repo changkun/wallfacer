@@ -35,7 +35,7 @@ const (
 	// write into the folder of its task hands it in like this.
 	evidenceMark = "--- evidence"
 	// evidenceInCopy is where such an agent puts pictures, in its working copy.
-	evidenceInCopy = ".wallfacer-evidence"
+	evidenceInCopy = ".neutron-evidence"
 	// mostEvidenceFile is how many bytes of the file of an agent are read.
 	mostEvidenceFile = 1 << 20
 )

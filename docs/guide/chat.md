@@ -20,7 +20,7 @@ Without an account that is ready there is a button instead that leads to the set
 
 The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list lies over the chat and closes when you choose one.
 
-Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessions/`, and are there again after a restart.
+Chats belong to their workspace. They are stored under `~/.neutron/agent-sessions/`, and are there again after a restart.
 
 ## Writing a message
 

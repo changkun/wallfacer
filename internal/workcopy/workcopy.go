@@ -115,7 +115,7 @@ func (c Copy) link() error {
 
 // replace writes a file as a whole or not at all.
 func replace(path string, content []byte) error {
-	next := path + ".wallfacer"
+	next := path + ".neutron"
 	if err := os.WriteFile(next, content, 0o644); err != nil {
 		return err
 	}

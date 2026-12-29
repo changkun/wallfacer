@@ -402,7 +402,7 @@ What **Changes**, the files and landing show for a task without a working copy i
 ## Comments of a team
 
 ### Comments that are also kept in the repository
-**Open.** The threads on a spec could be written to a file such as `.wallfacer/comments/<spec>.ndjson`, one record on each line, and read back from it. A team could then take its comments to another server, and write comments without a connection, which fails today. Records have fixed ids and places are stored as hashes, so reading the same file twice changes nothing. The first version should export only when a person asks. What happens when one comment was edited on both sides is open. [The coordination plane](cloud/latere-integration/coordination-plane.md) promises this step.
+**Open.** The threads on a spec could be written to a file such as `.neutron/comments/<spec>.ndjson`, one record on each line, and read back from it. A team could then take its comments to another server, and write comments without a connection, which fails today. Records have fixed ids and places are stored as hashes, so reading the same file twice changes nothing. The first version should export only when a person asks. What happens when one comment was edited on both sides is open. [The coordination plane](cloud/latere-integration/coordination-plane.md) promises this step.
 *From* `cloud/latere-integration/coordination-plane/spec-comments/git-export.md`
 
 ### A lost comment that can be put back

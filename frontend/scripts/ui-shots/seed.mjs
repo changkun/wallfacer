@@ -40,7 +40,7 @@ const [data, home, workspace] = ['data', 'home', 'ws'].map(folder);
 // The name of a workspace's data: prompts.InstructionsKey in the server.
 const key = createHash('sha256').update(workspace).digest('hex').slice(0, 16);
 const store = join(data, key);
-const config = join(home, '.wallfacer');
+const config = join(home, '.neutron');
 const worktrees = join(config, 'worktrees');
 mkdirSync(store, { recursive: true });
 mkdirSync(worktrees, { recursive: true });

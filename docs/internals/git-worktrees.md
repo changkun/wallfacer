@@ -9,7 +9,7 @@ graph LR
     subgraph Main["The user's folder (~/projects/myapp)"]
         MB["branch: main"]
     end
-    subgraph Worktree["The working copy (~/.wallfacer/worktrees/&lt;task id&gt;/myapp)"]
+    subgraph Worktree["The working copy (~/.neutron/worktrees/&lt;task id&gt;/myapp)"]
         TB["branch: task/a1b2c3d4<br/>the agent runs here"]
     end
     Main -->|"commits are read from it"| Worktree
@@ -22,7 +22,7 @@ The copies themselves are made, opened, put away and removed by `internal/workco
 
 A git worktree has its own files, index and `HEAD`. Everything else belongs to the repository of the user: the branches, the stash, the configuration, the locks. So `git stash pop` of one agent could take the changes of another, and a branch of a task was in the user's list. A working copy shares none of this:
 
-| Path in `~/.wallfacer/worktrees/<task id>/` | What it holds |
+| Path in `~/.neutron/worktrees/<task id>/` | What it holds |
 |---|---|
 | `<name>/` | The files. `.git` in it is a file that names the repository |
 | `.repositories/<name>.git/` | The repository of the copy: its branches, index, configuration and the objects that were made in it. `objects/info/alternates` names the objects of the user's repository, which are only read |
@@ -37,7 +37,7 @@ The work is known by the commit at which it begins, which is a ref in the copy. 
 
 ## Creating a Working Copy
 
-A run begins with `EnsureTaskWorktrees`. For each folder it creates `~/.wallfacer/worktrees/<task id>/<folder name>` on the branch `task/<first 8 characters of the task id>`, which exists in the copy alone. Two folders with the same name get a number, such as `api-2`. Two folders in one repository get one copy, which has all of the repository. The paths and the branch are stored on the task, and later runs use the same copies.
+A run begins with `EnsureTaskWorktrees`. For each folder it creates `~/.neutron/worktrees/<task id>/<folder name>` on the branch `task/<first 8 characters of the task id>`, which exists in the copy alone. Two folders with the same name get a number, such as `api-2`. Two folders in one repository get one copy, which has all of the repository. The paths and the branch are stored on the task, and later runs use the same copies.
 
 When a stored working copy is not in order, the function repairs it and never replaces it with an empty one:
 
@@ -194,7 +194,7 @@ Files that git ignores, such as installed packages, are not saved. The timeline 
 
 ## Repair and Removal
 
-A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Its folder is moved aside at once, to `.removed-…` in `~/.wallfacer/worktrees`, and deleted in the background; the next start deletes what is left of it. Processes that still run in it are stopped first. The folders beside it go with it: [`.task`](task-lifecycle.md#the-folder-of-a-task) and the records of a [review](automation.md#review). The records of the task stay (see [Data and Storage](data-and-storage.md)).
+A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Its folder is moved aside at once, to `.removed-…` in `~/.neutron/worktrees`, and deleted in the background; the next start deletes what is left of it. Processes that still run in it are stopped first. The folders beside it go with it: [`.task`](task-lifecycle.md#the-folder-of-a-task) and the records of a [review](automation.md#review). The records of the task stay (see [Data and Storage](data-and-storage.md)).
 
 Two background jobs cover what a crash or a stray command leaves behind.
 
@@ -227,7 +227,7 @@ A task can be allowed to read the working copies of other tasks. This is the fie
 ```json
 {
   "abcd1234": {
-    "/Users/me/projects/myapp": "/Users/me/.wallfacer/worktrees/<task id>/myapp"
+    "/Users/me/projects/myapp": "/Users/me/.neutron/worktrees/<task id>/myapp"
   }
 }
 ```

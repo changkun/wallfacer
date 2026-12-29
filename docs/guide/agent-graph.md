@@ -118,7 +118,7 @@ When a workflow is deleted, the tasks and routines that name it run Implement.
 
 ## The files
 
-Your agents are YAML files in `~/.wallfacer/agents/`, and your workflows in `~/.wallfacer/flows/`. `NEUTRON_AGENTS_DIR` and `NEUTRON_FLOWS_DIR` set other places. You can edit the files yourself; Neutron reads them again when they change.
+Your agents are YAML files in `~/.neutron/agents/`, and your workflows in `~/.neutron/flows/`. `NEUTRON_AGENTS_DIR` and `NEUTRON_FLOWS_DIR` set other places. You can edit the files yourself; Neutron reads them again when they change.
 
 This is the workflow of the steps above:
 

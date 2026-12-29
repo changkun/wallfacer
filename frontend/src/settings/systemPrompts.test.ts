@@ -19,7 +19,7 @@ async function open<Call extends string>(answers?: Answers<Call>) {
     'DELETE /api/system-prompts/title': () => { Object.assign(prompts[1], { has_override: false, content: 'The original' }); return SAVED; },
   }, answers);
   const pinia = stores();
-  useConfigStore().server = { prompts_dir: '/home/me/.wallfacer/prompts' } as ServerConfig;
+  useConfigStore().server = { prompts_dir: '/home/me/.neutron/prompts' } as ServerConfig;
   const shown = ref(false);
   const { router } = await show({ render: () => h(SystemPromptsManager, { modelValue: shown.value, 'onUpdate:modelValue': (v: boolean) => { shown.value = v; } }) }, { pinia });
   expect(server.calls).toEqual([]);

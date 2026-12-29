@@ -8,9 +8,9 @@ Two kinds of data live elsewhere. The coordination server, which a team can shar
 
 ## Where the Files Are
 
-`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `NEUTRON_HOME`, else `~/.wallfacer`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Neutron. On these pages `~/.wallfacer` stands for that folder.
+`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `NEUTRON_HOME`, else `~/.neutron`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Neutron. On these pages `~/.neutron` stands for that folder.
 
-Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.wallfacer/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.wallfacer`.
+Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.neutron/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.neutron`.
 
 ```
 data/<data-key>/
@@ -37,7 +37,7 @@ data/<data-key>/
 
 A file exists only when there is something to put in it. A directory with a UUID as its name and no `task.json` is skipped. A `task.json` that cannot be read is logged, and the other tasks still load. `Store.UnreadTasks` has the folders of these tasks from the start of the store, the answer about the workspace returns them as `unread_tasks`, and the board shows them.
 
-The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
+The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.neutron/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 
 Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
@@ -263,7 +263,7 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 ## Backups
 
-`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `neutron backup`, `neutron restore` and **Settings › Backup** use it. The reasons are in `specs/local/backup.md`.
+`internal/backup` saves the whole of `~/.neutron` in one zip and puts it back. `neutron backup`, `neutron restore` and **Settings › Backup** use it. The reasons are in `specs/local/backup.md`.
 
 **A new file is saved by default.** `leftOut` in `place.go` names what stays out: what can be made again, what belongs to this computer, and secrets. Whoever adds a file with a secret to the folder either gives it the ending `.secret`, which `envconfig.Secret` does, or names it there. Only then is it in no backup. For a secret in the keyring, add its name to `SecretNames` in `internal/edge/secretnames.go`; the keyring cannot be listed, so `--with-secrets` would miss it.
 
@@ -273,7 +273,7 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 **Complete or absent.** The zip is written beside its place as `.….part`, synchronized and renamed. The number `format` in its first file grows when an earlier version could not restore it correctly. That version then refuses it.
 
-**The daily one.** `backup.Keeper` belongs to the server. It looks every minute whether there is one of this day, keeps the latest seven, tries again an hour after a failure, and tells the person once a day. Its state is in `~/.wallfacer/backup.json`.
+**The daily one.** `backup.Keeper` belongs to the server. It looks every minute whether there is one of this day, keeps the latest seven, tries again an hour after a failure, and tells the person once a day. Its state is in `~/.neutron/backup.json`.
 
 **The files** of both kinds of backup, that of a computer and that of a server, are written, named and deleted by `internal/pkg/backupfile`.
 
@@ -281,7 +281,7 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 `Restore` checks the list of files, unpacks beside the present ones, and only then moves: what is there into `before-restore-<time>/`, what was unpacked into its place. If a move fails, those before it are taken back. What a backup leaves out is not touched, so the working copies stay where git knows them.
 
-The server holds a shared lock on `~/.wallfacer/server.lock` from its start to its end (`internal/pkg/folderlock`), and `Restore` needs it alone. The system releases the lock of a process that dies, so the file being there says nothing. A backup and other servers with tasks of their own share the lock, so it says nothing about a second server; see [One Server for Each Data Folder](#one-server-for-each-data-folder).
+The server holds a shared lock on `~/.neutron/server.lock` from its start to its end (`internal/pkg/folderlock`), and `Restore` needs it alone. The system releases the lock of a process that dies, so the file being there says nothing. A backup and other servers with tasks of their own share the lock, so it says nothing about a second server; see [One Server for Each Data Folder](#one-server-for-each-data-folder).
 
 ### A server for several people
 
@@ -298,7 +298,7 @@ Only `internal/migrate` knows the forms of earlier versions. It converts everyth
 
 `edge.Convert` runs it, before the server reads anything and before `neutron backup` does. `neutron auth` converts only which organizations the computer has joined. `neutron doctor` changes nothing and says when a conversion is due.
 
-**What says that it is done.** `format.json` in `~/.wallfacer` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form. The drawings are, when there is a file `whiteboard.json`.
+**What says that it is done.** `format.json` in `~/.neutron` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form. The drawings are, when there is a file `whiteboard.json`.
 
 **What always holds:**
 

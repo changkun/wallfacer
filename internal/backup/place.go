@@ -14,7 +14,7 @@ import (
 
 // A Place is where Neutron keeps its things on this computer.
 type Place struct {
-	Config  string // the folder, as in ~/.wallfacer
+	Config  string // the folder, as in ~/.neutron
 	Data    string // the tasks and notes: data in that folder, unless the person moved them
 	EnvFile string // the settings: .env in that folder, unless the person moved them
 }
