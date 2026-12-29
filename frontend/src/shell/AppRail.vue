@@ -23,6 +23,7 @@ import RailLink from './RailLink.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 import { SHELF_PAGES, WAY_PAGES, pageOf } from './nav';
+import { atWorkOnWall } from '../wall/work';
 import { derivePresence } from './presence';
 import { useNewTasks } from './useNewTasks';
 
@@ -48,7 +49,7 @@ const boardCount = computed(() => {
 const chats = useChatStore();
 const folded = computed(() => props.collapsed && !ui.railOpen);
 const presence = computed(() => derivePresence({
-  tasks: tasks.tasks,
+  tasks: tasks.tasks.filter((t) => !atWorkOnWall.value.includes(t.id)),
   chat: chats.running ? { id: chats.running, name: chats.nameOf(chats.running) } : null,
   me: auth.me,
   settings: config.server,

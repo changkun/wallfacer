@@ -27,6 +27,9 @@ import { useChatPrefs } from './prefs';
 import { proposes, useProposed } from './proposals';
 import { chatFiles } from './talks';
 import WaitingList from './WaitingList.vue';
+import NeedsYou from '../wall/NeedsYou.vue';
+import { useNeedsYou } from '../wall/work';
+import WorkWall from '../wall/WorkWall.vue';
 
 const props = withDefaults(defineProps<{
   chat: string;
@@ -34,6 +37,8 @@ const props = withDefaults(defineProps<{
   visible?: boolean;
   /** What an empty chat asks. */
   start?: string;
+  /** Whether what has been built stands above an empty chat, and what needs the person below its field. */
+  wall?: boolean;
 }>(), { visible: true });
 
 const chats = useChatStore();
@@ -53,6 +58,8 @@ const entries = computed(() => entriesOf(talk.value.history.data.value ?? [], ch
 const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.turn!.startedWith ?? talk.value.answer?.turn.startedWith ?? '');
 const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.value.answer && !chats.waiting(props.chat).length
   && !talk.value.history.error.value && (talk.value.history.data.value !== undefined));
+
+const needs = useNeedsYou();
 
 const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e.turn && proposes(e.turn.answer)));
 
@@ -106,8 +113,9 @@ defineExpose({ focus: () => composer.value?.focus() });
 </script>
 
 <template>
-  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }" @scroll.passive="onScroll">
-    <h2 v-if="empty && start" class="talk__line talk__title">{{ start }}</h2>
+  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty, 'talk--wall': empty && wall }" @scroll.passive="onScroll">
+    <WorkWall v-if="empty && wall" class="talk__wall" />
+    <h2 v-if="empty && start && !wall" class="talk__line talk__title">{{ start }}</h2>
     <div v-show="!empty" class="talk__log" tabindex="0" role="log" aria-label="Messages">
       <div ref="content" class="talk__line talk__content">
         <LoadState :of="talk.history" failed="The messages could not be loaded.">
@@ -137,11 +145,12 @@ defineExpose({ focus: () => composer.value?.focus() });
     <div ref="foot" data-field="write" class="talk__foot" :class="{ 'frost frost--foot': !empty }">
       <div class="talk__line talk__write">
         <WaitingList :chat="chat" @edit="composer?.focus()" />
-        <ChatComposer ref="composer" :chat="chat" @sent="follow" />
+        <ChatComposer ref="composer" :chat="chat" :asks="empty && wall ? start : undefined" @sent="follow" />
       </div>
     </div>
+    <NeedsYou v-if="empty && wall && needs.length" class="talk__line talk__start" />
     <ChatStart
-      v-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value"
+      v-else-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value"
       @begin="(text) => composer?.start(text)" @send="(text) => composer?.say(text)"
     />
   </div>
@@ -197,8 +206,15 @@ defineExpose({ focus: () => composer.value?.focus() });
   gap: 8px;
   padding-bottom: var(--side);
 }
+/* The wall goes from one edge of the page to the other. */
+.talk--wall {
+  scrollbar-gutter: auto;
+}
+.talk__wall {
+  margin-bottom: 28px;
+}
 /* In an empty chat the field stands a little above the middle. */
-.talk--empty::before {
+.talk--empty:not(.talk--wall)::before {
   content: "";
   flex: 1 1 0;
 }

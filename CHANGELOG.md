@@ -680,10 +680,20 @@ Before you update:
 
 ### A plainer console
 
-- **The sidebar, the page and the cards are told apart at a glance**, in light and in dark. With
-  **Graphite**, the usual colors, the light theme was close to white all over, and in dark the
-  sidebar had almost the grey of a card. The other colors have wider steps in dark too, and
-  **Amber** and **Rose** also in light.
+- **Your work is a wall.** Above a new chat every task that has landed is a brick, wider the longer
+  agents worked on it. Agents lay the next ones, an amber brick hangs above its place until you have
+  decided, and a broken red one has failed. Below the message field is what needs you.
+
+- **New colors.** **Wall** is what you see at first: the sidebar has the colors of the logo, from
+  dark blue to brick red, beside a plain page. **Midnight** and **Wine** have one of them, and
+  **Graphite** stays for greys only. Paper, Amber, Rose and Copper are gone; whoever had chosen one
+  of them sees Wall. Choose in **Settings › Appearance**.
+
+- **The sidebar, the page and the cards are told apart at a glance**, in light and in dark. The
+  light theme was close to white all over, and in dark the sidebar had almost the grey of a card.
+
+- **A state has a clear color**: blue is at work, amber waits for you, green is done, red has
+  failed. They are the same with all colors that you can choose.
 
 - The theme and the colors that you choose in one tab hold in the other tabs of the browser at
   once. Before, a tab that was open kept its theme until you loaded it again, also after you

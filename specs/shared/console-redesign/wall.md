@@ -1,6 +1,6 @@
 ---
 title: The Wall
-status: validated
+status: complete
 depends_on:
   - specs/shared/console-redesign/chat.md
   - specs/shared/console-redesign/tokens-and-primitives.md
@@ -36,19 +36,20 @@ opens it.
 | On the wall | Means |
 |---|---|
 | A brick | A task that has landed. The longer the agents worked on it, the wider it is. |
-| A brick that is filled from the left, with the logo of the model above it | An agent works on it. |
+| A brick through which light runs, with the name of the task above it | An agent works on it. How far it is nobody knows, so nothing says so. |
 | An amber brick that hangs above an empty place | It waits for the person: a review, a question. |
 | A broken red brick at an empty place | It failed. |
 | The blue circle | The person. It stands at the lowest open place, and the wall grows towards it from both sides. |
 
-The number at the upper left counts the tasks that landed in the last seven days. A
-workspace in which nothing has landed shows the person on the ground, and no number.
+The number above the person, where the sky is always free, counts the tasks that landed in the last seven days. In a
+workspace in which nothing has landed the person stands on the ground before the outline
+of a wall, and one sentence in the place of the number says what a brick will be.
 
-Below the field are the tasks that need the person, at most four, each a row with its
-reason and one button. When there are none, the ways to begin a chat are there
-instead. Names are said once: a task that is at work has its title on the wall, one
-that waits has it in the list, and the list of agents at work in the rail is not shown
-while the wall is.
+The field asks what to work on, so the page has no title above it. Below the field are the
+tasks that need the person, at most four, each a row with its reason that opens it. When
+there are none, the ways to begin a chat are there instead. Names are said once: a task
+that is at work has its title on the wall and is not in the list of the rail while it is
+there, and one that waits has it in the list.
 
 ## How bricks are laid
 
@@ -66,6 +67,11 @@ the tasks landed, and the width of the page.
 The server sends the last 100 to 200 tasks that landed. They begin at a multiple of
 100, so that the wall stays the same until 100 more have landed. A change of the
 width lays it anew.
+
+What waits longest for the person hangs nearest to them. A task at work does not stand in
+the course of the person, where its name would lie over them. The name begins at the brick
+and goes on towards the middle, where nothing is above the wall, and a brick hangs less
+high than a name, so that nothing lies over another thing.
 
 ## Server
 

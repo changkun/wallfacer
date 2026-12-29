@@ -111,3 +111,18 @@ details[open] > :not(summary) {
   52% { transform: translateY(-4px); animation-timing-function: ease-in-out; }
   66% { transform: none; }
 }
+
+/* ---- the wall of what has been built ---- */
+@keyframes brick-falls {
+  from { opacity: 0; transform: translateY(-160px); }
+  72% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  84% { transform: translateY(-5px); animation-timing-function: ease-in; }
+  to { transform: none; }
+}
+@keyframes at-work {
+  to { transform: translateX(330%); }
+}
+@keyframes hangs {
+  from { transform: translateY(-34px) rotate(-3deg); }
+  to { transform: translateY(-34px) rotate(3deg); }
+}

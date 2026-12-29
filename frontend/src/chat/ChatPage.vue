@@ -47,7 +47,7 @@ useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { 
         <button v-if="canShow" type="button" class="icon-btn sm" aria-label="Show the chats" title="Show the chats" @click="shown = true"><AppIcon name="sidebar" /></button>
         <ChatTitle v-if="!isNew(chats.open)" :chat="chats.open" />
       </header>
-      <ConversationView :chat="chats.open" start="What should we work on?" />
+      <ConversationView :chat="chats.open" start="What should we work on?" wall />
     </section>
   </main>
 </template>
