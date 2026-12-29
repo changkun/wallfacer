@@ -4,17 +4,12 @@
 package workcopy
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"latere.ai/x/pkg/cmdexec"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // settingsFile is what the configuration of a copy includes: the settings of the person's
@@ -214,41 +209,4 @@ func (s setting) write(file *strings.Builder) {
 		return
 	}
 	fmt.Fprintf(file, "\t%s = \"%s\"\n", key, quoted.Replace(s.value))
-}
-
-// Identity returns the options of git with which a commit in a copy has the name and address
-// that the person has in their folder, whatever an agent has set in the copy. Elsewhere there
-// are none, because git knows the person there.
-func Identity(ctx context.Context, dir string) []string {
-	at, err := gitfolder.Of(ctx, dir)
-	settings := filepath.Join(at.Own, settingsFile)
-	if err != nil || !there(settings) {
-		return nil
-	}
-	person := personIn(ctx, dir, "--file", settings)
-	if person["user.name"] == "" || person["user.email"] == "" { // it is not of the repository, but of the account
-		account := personIn(ctx, dir, "--global")
-		for name := range account {
-			person[name] = cmp.Or(person[name], account[name])
-		}
-	}
-	var options []string
-	for _, name := range []string{"user.name", "user.email"} {
-		if value := person[name]; value != "" {
-			options = append(options, "-c", name+"="+value)
-		}
-	}
-	return options
-}
-
-// personIn returns the name and the address that a file of settings has for the person.
-func personIn(ctx context.Context, dir string, file ...string) map[string]string {
-	args := slices.Concat([]string{"config"}, file, []string{"--includes", "-z", "--get-regexp", `^user\.(name|email)$`})
-	out, _ := cmdexec.Git(dir, args...).WithContext(ctx).Output() // it fails when there is neither
-	person := map[string]string{}
-	for entry := range strings.SplitSeq(out, "\x00") {
-		name, value, _ := strings.Cut(entry, "\n")
-		person[name] = strings.TrimSpace(value) // the last one counts
-	}
-	return person
 }

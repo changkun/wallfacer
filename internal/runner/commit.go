@@ -217,11 +217,11 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 	}
 
 	for _, c := range staged {
-		identity := workcopy.Identity(ctx, c.worktree)
-		if foldercopy.Is(c.worktree) { // which has a made-up name, in case that the person has none
-			identity = gitutil.GlobalIdentityOverrides(ctx)
+		from := c.worktree
+		if foldercopy.Is(from) { // which has a made-up name, in case that the person has none
+			from = c.repo
 		}
-		args := append(append([]string{"-C", c.worktree}, identity...), "commit", "-m", msg)
+		args := append(append([]string{"-C", c.worktree}, workcopy.Identity(ctx, from)...), "commit", "-m", msg)
 		if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
 			return &commitRefused{c.repo, gitFailure("git commit", c.repo, err, out)}
 		}
