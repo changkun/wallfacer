@@ -26,7 +26,7 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 **Enter** sends the message, **Shift+Enter** begins a new line. **Settings › Appearance** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
-The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older versions**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
+The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
 - `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
 - `/` at the beginning of a message offers the commands below that fit what the message is about.

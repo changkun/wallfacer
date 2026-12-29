@@ -1,6 +1,4 @@
 # Labels of more than two words, see labels.test.ts. A line here needs a reason: a name of its own, or a choice that two words would leave open.
-analytics/CostTab.vue: By task status
-analytics/NothingYet.vue: Show all time
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
 chat/ChatList.vue: Answering New answer
 chat/ChatList.vue: Delete this chat?
@@ -38,15 +36,6 @@ plan/map/specActions.ts: Create a task from it
 plan/map/specActions.ts: Mark as complete
 plan/map/specActions.ts: Mark it as ready to dispatch
 plan/map/specActions.ts: Reopen as draft
-preview/AppPage.vue: Open in new tab
-preview/ProgramForm.vue: Start command Must listen on the port in PORT or {port}
-preview/RunningApp.vue: Edit start command…
-preview/RunningApp.vue: Run hooks and restart
-production/RepairDialog.vue: Discard this task?
-production/SourceForm.vue: App URL Reported as down when it fails to respond twice in a row, or returns an error.
-production/SourceForm.vue: Auth token Create one in Sentry under Personal Tokens, with read access to issues and events.
-production/SourceForm.vue: Command Prints one line of JSON per error, with an id and a title See the guide
-production/SourceForm.vue: Organization The organization slug. For a self-hosted Sentry, its full URL.
 routines/RoutineDialog.vue: Use an example
 routines/RunTimes.vue: Time of day
 schedule/EntryDialog.vue: Does not repeat
@@ -58,64 +47,8 @@ schedule/PlanSteps.vue: Create a note at the start
 schedule/PlanSteps.vue: Start a task at the start
 schedule/PlanSteps.vue: Summarize the note afterwards
 schedule/PlanSteps.vue: Write a brief before
-settings/AboutTab.vue: Check for updates daily
-settings/AboutTab.vue: New agents are paused
-settings/AboutTab.vue: Tasks in open workspaces
-settings/AccountAccess.vue: Continue in your browser
-settings/AppearanceTab.vue: Send chat messages with
-settings/BackupTab.vue: Last backup failed
-settings/BackupTab.vue: To restore, stop Wallfacer and run
-settings/CalendarGoogleApp.vue: Create a client
-settings/ConnectDevice.vue: Connect a device
-settings/ConnectDevice.vue: Scan with your phone
-settings/ConnectDevice.vue: To connect over the network, stop Wallfacer and run
-settings/ExecutionTab.vue: Parallel tasks per workspace
-settings/ExecutionTab.vue: Parallel tests per workspace
-settings/GithubApp.vue: App name in its URL
-settings/GithubApp.vue: Create a GitHub app with device flow
-settings/GithubApp.vue: GitHub Enterprise Server
-settings/GithubTab.vue: remove the app on GitHub
-settings/LinearTab.vue: Create a key with read and write access
-settings/LinearTab.vue: delete the key in Linear
-settings/ModelsTab.vue: Model for tests
-settings/ModelsTab.vue: Model for titles and summaries
-settings/NotificationsTab.vue: Errors and outages in production
-settings/NotificationsTab.vue: Failing checks on GitHub
-settings/NotificationsTab.vue: Notify me about
-settings/NotificationsTab.vue: Tasks waiting for you
-settings/SlackRow.vue: Create Slack app
-settings/SlackRow.vue: delete the app in Slack
-settings/SpeechProgram.vue: Download a model
-settings/SpeechService.vue: API base URL
-settings/StorageTab.vue: In other workspaces
-settings/SystemPromptsEditor.vue: Reset to default
-settings/SystemPromptsEditor.vue: Reset to default?
-settings/SystemPromptsEditor.vue: Write a title
-settings/accountFields.ts: API base URL
-settings/accountFields.ts: Sign in with Claude
-settings/accountFields.ts: Sign in with OpenAI
-settings/accountFields.ts: Token from claude setup-token
-settings/accountFields.ts: Uses your Cursor CLI sign-in
-settings/accountFields.ts: Uses your OpenCode or Pi providers
-settings/accountState.ts: Uses an API key from your environment
-settings/accountState.ts: Uses the saved API key
-settings/accountState.ts: Uses the saved token
 # A tooltip: what "Unattended turns" counts.
 settings/workspace/WorkspaceAgents.vue: Turns in a row before a task waits for you
-shell/AccountMenu.vue: Sign in via latere.ai
-shell/BranchMenu.vue: Create the branch
-shell/BranchMenu.vue: Open the folder
-shell/ConnectPage.vue: Connect this device
-shell/FirstRunPage.vue: Open a folder to get started
-shell/UnknownPage.vue: Page not found
-shell/WhoseWorkspace.vue: Choose an owner
-shipping/ReleaseDialog.vue: Reason Only owners can release. Your reason is recorded in the tag.
-shipping/ShipFlow.vue: Command that must pass before a merge
-shipping/ShipFlow.vue: Release command Optional. Without one, Wallfacer pushes the tag. {version} becomes the version.
-shipping/UnreleasedTab.vue: Show more left
-shipping/record.ts: Not approved by a person
-shipping/record.ts: With an exception
-shipping/review/ReadingPart.vue: Review with agents
 # "Plan" alone could be another page: it is the prompt, edited in a chat.
 task/actions.ts: Edit in chat
 # Beside Cancel, which discards them.
@@ -124,9 +57,9 @@ task/actions.ts: Changes are kept
 task/actions.ts: Merge despite the organization’s rule
 task/actions.ts: Commit and merge
 # "Sync" does not say in which direction.
+task/actions.ts: Create pull request
 task/actions.ts: Rebase on the base branch
 # Names of GitHub.
-task/actions.ts: Create pull request
 task/actions.ts: Update pull request
 # Goes with the reviews that are hooks.
 task/actions.ts: Test the result

@@ -63,7 +63,7 @@ describe('a new task', () => {
     expect(document.activeElement).toBe(field('Requirements'));
     await fill(field('Requirements'), 'It says hello');
     await press(/^Model:/);
-    await press('Older versions');
+    await press('Older');
     await press('Opus 4.6');
     expect(line()).toEqual(['Implement', 'Opus 4.6', 'Manual', 'ui, docs', '45 min, $5']);
     expect(closed).toBe(0);

@@ -69,7 +69,7 @@ describe('DeviceSignInModal', () => {
     const err = document.body.querySelector('.device-error') as HTMLElement;
     expect(err.textContent).toContain('expired');
 
-    control('Try again').click();
+    control('Retry').click();
     await nextTick();
     expect(events.retry).toBe(1);
   });

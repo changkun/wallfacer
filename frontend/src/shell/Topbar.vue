@@ -54,7 +54,7 @@ const commands = computed<BarCommand[]>(() => [
         aria-label="Terminal" :title="`Terminal (${hint('terminal')})`" @click="dock.toggleTerminal()"
       ><AppIcon name="terminal" /></button>
       <button
-        v-if="!phone" type="button" class="icon-btn" aria-label="Keyboard shortcuts" :title="`Keyboard shortcuts (${hint('help')})`"
+        v-if="!phone" type="button" class="icon-btn" aria-label="Shortcuts" :title="`Shortcuts (${hint('help')})`"
         @click="ui.showShortcuts = true"
       ><AppIcon name="keyboard" /></button>
     </template>

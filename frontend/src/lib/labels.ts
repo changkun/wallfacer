@@ -212,7 +212,7 @@ export const SPEECH_PROBLEM: Record<SpeechProblem, string> = {
 };
 
 /** What transcribes recordings. */
-export const SPEECH_BY: Record<SpeechBy, string> = { nobody: 'Off', program: 'This computer', service: 'Transcription service' };
+export const SPEECH_BY: Record<SpeechBy, string> = { nobody: 'Off', program: 'This computer', service: 'Service' };
 
 /** Why there is no backup. */
 export const BACKUP_FAULT: Record<BackupFault, string> = {

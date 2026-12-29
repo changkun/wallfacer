@@ -55,15 +55,15 @@ const recorded = computed(() => open.state?.workspace.recorded ?? true);
     <AppSelect v-model="only" class="activity__only" small aria-label="Changes" :options="ONLY" />
   </div>
   <LoadState :of="first" failed="The activity could not be loaded.">
-    <section v-for="(group, i) in groups" :key="`${group.release} ${i}`" class="activity__group" :aria-label="group.release || 'Not released'">
+    <section v-for="(group, i) in groups" :key="`${group.release} ${i}`" class="activity__group" :aria-label="group.release || 'Unreleased'">
       <h2 v-if="releases(repository)">
         <template v-if="group.release"><AppIcon name="tag" :size="14" />{{ group.release }}<span v-if="group.at">{{ date(group.at, now) }}</span></template>
-        <template v-else>Not released</template>
+        <template v-else>Unreleased</template>
       </h2>
       <ul><ActivityRow v-for="change in group.changes" :key="change.commit" :change="change" :folder="repository.folder" :url="repository.url" /></ul>
     </section>
     <p v-if="!groups.length" class="activity__none">{{ next ? 'None among the newest changes.' : NONE_FOUND[only] }}</p>
-    <button v-if="next" type="button" class="btn quiet at-edge" :disabled="more.busy()" @click="more.run(next)">Show more</button>
+    <button v-if="next" type="button" class="btn quiet at-edge" :disabled="more.busy()" @click="more.run(next)">More</button>
   </LoadState>
 </template>
 
