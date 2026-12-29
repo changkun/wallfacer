@@ -73,7 +73,8 @@ test('beside the agenda is what waits for the person in any workspace, and it op
       landed: [1, 2, 3, 4].map((n) => anItem({ title: `Change ${n}`, text: '', path: `/board?task=l${n}` })),
     } satisfies Day,
   });
-  expect(wordsOf(group('Waiting for you')!)).toMatch(/^Waiting for you 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Waiting for you · Website$/);
+  // The reason of the second is no more than what the group is called.
+  expect(wordsOf(group('Waiting for you')!)).toMatch(/^Waiting for you 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Website$/);
   expect(group('Proposals')).toBeNull();
   expect(wordsOf(group('Merged since yesterday')!)).not.toContain('Change 4');
   await press('Show all 4');
