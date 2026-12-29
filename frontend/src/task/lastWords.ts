@@ -24,8 +24,10 @@ const unhide = (text: string) => text.replace(/[\ue000-\ue005]/g, (c) => ENDS[c.
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' });
 const sentencesOf = (markdown: string) => [...segmenter.segment(plainText(hide(markdown)))].map((s) => s.segment.trim()).filter(Boolean);
 
-/** The first sentence that says something: "Done!" and what introduces a list do not. */
-const beginning = (blocks: readonly string[]) => blocks.filter((b) => !HEADING.test(b)).flatMap(sentencesOf).find((s) => !/[:：]$/.test(s) && (s.includes(' ') || s.length > 12));
+/** "Done!", "Task complete!" */
+const CHEER = /^\P{L}*[\p{L}'’]+(?:\s[\p{L}'’]+){0,2}\s?!$/u;
+/** The first sentence that says something: a cheer and what introduces a list do not. */
+const beginning = (blocks: readonly string[]) => blocks.filter((b) => !HEADING.test(b)).flatMap((b) => sentencesOf(b).map(unhide)).find((s) => !/[:：]$/.test(s) && !CHEER.test(s) && (s.includes(' ') || s.length > 12));
 
 /**
  * The last question of an answer, when it ends with one, also when the choices are listed after
