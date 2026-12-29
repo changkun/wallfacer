@@ -143,13 +143,17 @@ and evidence.
 **The file has only what changes.** Parts that it leaves out stay as they are, so a forgotten line cancels nothing.
 A part that is there under its name gets the new text: one that has not begun is replaced, one at work gets it as a
 message, one that is blocked, failed or stopped goes on with it, in its copy and its conversation. What the file
-leaves out of such a part stays too. The same text again changes nothing. A field that nobody knows is left out.
+leaves out of such a part stays too. The same text again changes nothing.
+
+**A field that nobody knows is a mistake.** Left out without a word, a `depends_on` in place of `after` would start a
+part too early, and only its work would show it.
 
 A file is taken whole or not at all. Its mistakes go to the lead in one message, each with one sentence:
 
 | When | Sentence |
 |---|---|
 | No JSON | The plan could not be read: *line 4: invalid character '{' after array element (expecting ',' or ']')*. |
+| A field that nobody knows | There is no field "depends_on" in "export". There are: "name", "do", "done", "after", "reads", "size", "review", "agent". / There is no field "tasks" in the plan. There are: "why", "parts", "cancel". |
 | Neither a part nor a name to cancel | The plan is empty. |
 | A first plan of one part that changes files, or whose parts all wait for each other | No two parts can run at the same time. Do it yourself, or split it so that two can. |
 | More than 20 parts | The plan has 24 parts. One file can have 20. |

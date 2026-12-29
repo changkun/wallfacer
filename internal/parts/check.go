@@ -5,7 +5,9 @@ package parts
 
 import (
 	"cmp"
+	"encoding/json/jsontext"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -72,8 +74,11 @@ func allQuoted(names []string) []string {
 }
 
 func (c *check) all() {
+	c.unknown("the plan", c.is.Unknown, fieldsOf(c.is))
 	if len(c.is.Parts)+len(c.is.Cancel) == 0 {
-		c.say("The plan is empty.")
+		if len(c.mistakes) == 0 {
+			c.say("The plan is empty.")
+		}
 		return
 	}
 	if n := len(c.is.Parts); n > Most { // the rest is not looked at: a file can have any length
@@ -89,6 +94,14 @@ func (c *check) all() {
 	}
 	if !c.unclear && len(c.lead.Parts) == 0 && len(c.plan.Parts) > 0 && !c.twoAtOnce() {
 		c.say("No two parts can run at the same time. Do it yourself, or split it so that two can.")
+	}
+}
+
+// unknown names the fields that nobody reads. Without this, a part whose "after" was called
+// something else would start too early, and only its work would show it.
+func (c *check) unknown(where string, fields map[string]jsontext.Value, known []string) {
+	for _, field := range slices.Sorted(maps.Keys(fields)) {
+		c.say("There is no field %s in %s. There are: %s.", quoted(field), where, strings.Join(allQuoted(known), ", "))
 	}
 }
 
@@ -113,6 +126,7 @@ func (c *check) part(e entry) {
 	case !goodName.MatchString(n):
 		c.say(`%s cannot be a name. Use 1 to 40 of the characters a–z, 0–9 and "-".`, quoted(n))
 	}
+	c.unknown(quoted(n), e.Unknown, fieldsOf(e))
 	p := e.over(before.Part)
 	c.reviewed(&p, e)
 	c.worker(&p)

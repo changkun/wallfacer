@@ -64,7 +64,6 @@ func TestTake(t *testing.T) {
 		"as it is":               split,
 		"in a fence":             "```json\n" + split + "\n```\nI wait now.",
 		"with broken lines":      strings.ReplaceAll(split, `\n`, "\n"),
-		"with unknown fields":    strings.ReplaceAll(split, `"do"`, `"note": {"by": 1}, "do"`),
 		"with names in capitals": strings.ReplaceAll(split, `"do"`, `"Do"`),
 	} {
 		if got := taken(t, content, lead()); !reflect.DeepEqual(got, want) {
@@ -132,6 +131,10 @@ var refusals = map[string]struct {
 
 	"nothing":         {"", lead(), "The plan is empty."},
 	"neither of both": {`{"why": "So.", "parts": [], "cancel": []}`, lead(), "The plan is empty."},
+
+	"an unknown field": {`{"tasks": [{"name": "a"}]}`, lead(), `There is no field "tasks" in the plan. There are: "why", "parts", "cancel".`},
+	"an unknown field of a part": {plan(changes("a"), `"name": "b", "do": "B", "reads": true, "depends_on": ["a"]`), lead(),
+		`There is no field "depends_on" in "b". There are: "name", "do", "done", "after", "reads", "size", "review", "agent".`},
 
 	"one part":          {plan(changes("a")), lead(), "No two parts can run at the same time. Do it yourself, or split it so that two can."},
 	"one after another": {plan(changes("a"), changes("b", "a"), changes("c", "b")), lead(), "No two parts can run at the same time. Do it yourself, or split it so that two can."},
@@ -219,11 +222,14 @@ func TestTake_Refuses(t *testing.T) {
 // The lead hears of everything at once, in the order of its file.
 func TestTake_AllMistakesAtOnce(t *testing.T) {
 	t.Parallel()
-	_, mistakes := parts.Take(`{"parts": [
-		{"name": "a", "size": "large", "agent": "painter"},
+	_, mistakes := parts.Take(`{"note": "", "parts": [
+		{"name": "a", "size": "large", "agent": "painter", "to": 1, "by": {"c": 2}},
 		{"name": "b", "do": "B", "reads": true, "after": ["c"]}
 	], "cancel": ["d"]}`, lead())
 	want := []string{
+		`There is no field "note" in the plan. There are: "why", "parts", "cancel".`,
+		`There is no field "by" in "a". There are: "name", "do", "done", "after", "reads", "size", "review", "agent".`,
+		`There is no field "to" in "a". There are: "name", "do", "done", "after", "reads", "size", "review", "agent".`,
 		`"a" has the agent "painter". There are: "implement", "writer", "critic".`,
 		`"a" has no "do".`,
 		`"a" changes files and has no "done". Add at least one requirement.`,
