@@ -2,9 +2,9 @@
 // server asks them.
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
-import { api } from '../api/client';
 import type { Production, ProductionError, ProductionSource } from '../api/types.gen';
 import { ago, plural, shortAddress } from '../lib/format';
+import { call } from '../stores/call';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import type { Fact } from '../shipping/facts';
@@ -22,7 +22,7 @@ export const useProductionStore = defineStore('production', () => {
   // A task that is for an error, lands or is taken back changes the answer.
   const states = computed(() => tasks.tasks.map((t) => `${t.id}:${t.status}`).join());
   const now = useResource(
-    (signal) => api<State>('GET', inWorkspace('/production'), undefined, signal),
+    (signal) => call('GET /production', { signal }),
     { reloadOn: [states, () => waiting.count], forgetOn: [() => workspace.id] },
   );
   // Its parts are refs, which the store would take out.

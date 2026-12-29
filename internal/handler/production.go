@@ -142,14 +142,15 @@ func (b *Board) whatShipped(r *http.Request) ([]shipping.Source, []shipping.Work
 // ConnectProduction connects a source to the workspace when it answers.
 func (b *Board) ConnectProduction(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Kind         production.Kind `json:"kind"`
-		Address      string          `json:"address"`
-		Organization string          `json:"organization"`
-		Project      string          `json:"project"`
-		Environment  string          `json:"environment"`
-		Command      string          `json:"command"`
-		Folder       string          `json:"folder"`
-		Key          string          `json:"key"`
+		Kind production.Kind `json:"kind"`
+		// Each kind has some of the others.
+		Address      string `json:"address,omitzero"`
+		Organization string `json:"organization,omitzero"`
+		Project      string `json:"project,omitzero"`
+		Environment  string `json:"environment,omitzero"`
+		Command      string `json:"command,omitzero"`
+		Folder       string `json:"folder,omitzero"`
+		Key          string `json:"key,omitzero"`
 	}](w, r)
 	if !ok {
 		return

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Connects a source of errors. The server asks it once, and keeps it when it answers.
 import { computed, reactive, ref } from 'vue';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
 import type { ProductionKind } from '../api/types.gen';
 import { PRODUCTION_KIND } from '../lib/labels';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call, type BodyOf } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -14,12 +15,14 @@ const workspace = useOpenWorkspaceStore();
 
 const KINDS = (['address', 'sentry', 'command'] as const).map((value) => ({ value, label: PRODUCTION_KIND[value] }));
 const kind = ref<ProductionKind>('address');
-const form = reactive({ address: '', organization: '', project: '', environment: '', key: '', command: '', folder: workspace.folders[0] ?? '' });
+/** What a person can say about a source, of any kind. */
+type Entered = Required<Omit<BodyOf<'POST /production/sources'>, 'kind'>>;
+const form = reactive<Entered>({ address: '', organization: '', project: '', environment: '', key: '', command: '', folder: workspace.folders[0] ?? '' });
 const folders = computed(() => workspace.folders.map((f) => ({ value: f, label: f.split('/').pop() || f, hint: f })));
-const FIELDS: Record<ProductionKind, (keyof typeof form)[]> = {
+const FIELDS: Record<ProductionKind, (keyof Entered)[]> = {
   address: ['address'], sentry: ['organization', 'project', 'environment', 'key'], command: ['command', 'folder'],
 };
-const NEEDED: Record<ProductionKind, (keyof typeof form)[]> = { address: ['address'], sentry: ['organization', 'key'], command: ['command'] };
+const NEEDED: Record<ProductionKind, (keyof Entered)[]> = { address: ['address'], sentry: ['organization', 'key'], command: ['command'] };
 const ready = computed(() => NEEDED[kind.value].every((field) => form[field].trim()));
 
 /** What the command printed when it failed. */
@@ -28,7 +31,7 @@ const connecting = useAction(async () => {
   said.value = '';
   const fields = Object.fromEntries(FIELDS[kind.value].map((field) => [field, form[field].trim()]));
   try {
-    await api('POST', inWorkspace('/production/sources'), { kind: kind.value, ...fields });
+    await call('POST /production/sources', { body: { kind: kind.value, ...fields } });
   } catch (e) {
     if (e instanceof ApiError && typeof e.details.said === 'string') said.value = e.details.said;
     throw e;

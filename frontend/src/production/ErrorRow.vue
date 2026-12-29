@@ -1,15 +1,15 @@
 <script setup lang="ts">
 // One error of production: how often it happens, where it comes from, and what can be done.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
 import { ago, count, dateTime, plural } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import ShippingRow from '../shipping/ShippingRow.vue';
 import TakeBackButton from '../shipping/TakeBackButton.vue';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import RepairDialog from './RepairDialog.vue';
-import { culpritOf, errorFact, errorPath, originOf, waitsForMe, type ErrorNote } from './production';
+import { culpritOf, errorFact, originOf, waitsForMe, type ErrorNote } from './production';
 
 const props = defineProps<{ note: ErrorNote; /** It is among those that nobody has to look at. */ old?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -26,7 +26,8 @@ const often = computed(() => {
 const culprit = computed(() => culpritOf(props.note));
 
 const puttingAside = useAction(async () => {
-  await api('POST', `${errorPath(props.note)}/aside`);
+  const { source, fault } = props.note;
+  await call('POST /production/sources/{source}/errors/{error}/aside', { source, error: fault.id });
   emit('changed');
 }, { failed: 'The error is still in the list.' });
 </script>

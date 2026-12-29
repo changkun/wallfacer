@@ -1056,13 +1056,14 @@ export interface Routes {
   'POST /production/sources': {
     body: {
       kind: ProductionKind;
-      address: string;
-      organization: string;
-      project: string;
-      environment: string;
-      command: string;
-      folder: string;
-      key: string;
+      /** Each kind has some of the others. */
+      address?: string;
+      organization?: string;
+      project?: string;
+      environment?: string;
+      command?: string;
+      folder?: string;
+      key?: string;
     };
     answer: ProductionSource;
   };

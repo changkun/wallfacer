@@ -2,11 +2,10 @@
 // Who says what is wrong in production: the sources that are connected, and a form for
 // another one.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
 import { ago } from '../lib/format';
 import { PRODUCTION_KIND, PRODUCTION_PROBLEM } from '../lib/labels';
 import { useNow } from '../lib/useNow';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
@@ -28,7 +27,7 @@ function about({ source, problem, known_at }: Connected): string {
 }
 
 const removing = useAction(async ({ source }: Connected) => {
-  await api('DELETE', inWorkspace(`/production/sources/${source.id}`));
+  await call('DELETE /production/sources/{source}', { source: source.id });
   await resource.reload();
 }, { failed: 'The source is still connected.', key: ({ source }) => source.id });
 async function remove(of: Connected) {
