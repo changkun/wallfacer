@@ -119,7 +119,13 @@ export function inspect({ foreign }) {
     const words = document.createTreeWalker(button, NodeFilter.SHOW_TEXT, (n) => (n.data.trim().length > 2 && visible(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
     const range = document.createRange();
     const lines = [];
-    while (words.nextNode()) { range.selectNodeContents(words.currentNode); lines.push(...range.getClientRects()); }
+    while (words.nextNode()) {
+      range.selectNodeContents(words.currentNode);
+      // What the end of a line cuts off is not seen.
+      const from = words.currentNode.parentElement.closest('button, a, [role=button], span, code');
+      const edge = from !== button && style(from).overflowX === 'hidden' ? from.getBoundingClientRect().right : Infinity;
+      lines.push(...[...range.getClientRects()].filter((r) => r.left < edge).map((r) => new DOMRect(r.left, r.top, Math.min(r.right, edge) - r.left, r.height)));
+    }
     if (!drawn || !lines.length || height > 48 || width > 320 || Math.max(...lines.map((r) => r.top)) >= Math.min(...lines.map((r) => r.bottom))) continue;
     const content = [...lines, ...[...button.querySelectorAll('svg, img')].filter(visible).map((e) => e.getBoundingClientRect())];
     const above = (height - Math.max(...lines.map((r) => r.height))) / 2;
