@@ -13,12 +13,50 @@ import DOMPurify from 'dompurify';
 import { withAuthToken } from '../api/client';
 import { highlightCode } from './highlight';
 import { escapeHtml } from './html';
+import { namedBy, wouldName } from './named';
+
+type State = Parameters<Parameters<MarkdownIt['core']['ruler']['push']>[1]>[0];
+type Token = State['tokens'][number];
+
+/** What stands right before or after a chip in the text, and does not go to another line without it. */
+const BEFORE = /[(\[“„‘«]+$/;
+const AFTER = /^[.,;:!?)\]”’»…]+/;
+
+/**
+ * A link that names a task or a spec becomes a place for its chip, with the words that it had; see
+ * ui/named.ts. One that only looks like it has the words alone: these two words are no scheme of
+ * the browser, so there is nothing that it could lead to.
+ */
+function placeNamed({ tokens, Token: Made, md }: State) {
+  const tag = (nesting: 1 | -1, attrs: [string, string][] = []) => Object.assign(new Made('named', 'span', nesting), { attrs });
+  /** Cuts what fits off a text, at its end or at its beginning. */
+  const cut = (text: Token | undefined, fits: RegExp): Token[] => {
+    const [part = ''] = (text?.type === 'text' && fits.exec(text.content)) || [];
+    if (!part) return [];
+    text!.content = text!.content.replace(fits, '');
+    return [Object.assign(new Made('text', '', 0), { content: part })];
+  };
+  for (const { children } of tokens) {
+    for (let i = 0; children && i < children.length; i++) {
+      const address = children[i].type === 'link_open' ? md.utils.lib.mdurl.decode(children[i].attrGet('href') ?? '') : '';
+      if (!wouldName(address)) continue;
+      const end = children.findIndex((t, at) => at > i && t.type === 'link_close');
+      const words = children.slice(i + 1, end);
+      const chip = namedBy(address)
+        ? [tag(1, [['class', 'named-line']]), ...cut(children[i - 1], BEFORE), tag(1, [['data-named', address]]), ...words, tag(-1), ...cut(children[end + 1], AFTER), tag(-1)]
+        : words;
+      children.splice(i, end - i + 1, ...chip);
+      i += chip.length - 1;
+    }
+  }
+}
 
 function markdown(html: boolean): MarkdownIt {
   const md = new MarkdownIt({ html, linkify: true, highlight: (code, name) => highlightCode(code, name) ?? '' });
   // Only an address that is written with its https:// is a link. README.md and main.rs look like
   // websites as well, and git@github.com like somebody's mail.
   md.linkify.set({ fuzzyLink: false, fuzzyEmail: false }).add('//', null);
+  md.core.ruler.push('named', placeNamed);
 
   // A diagram is drawn later, from the source in the page; see ui/diagram/diagrams.ts. As in the
   // rest of the text, only one in a file loads pictures of other websites.

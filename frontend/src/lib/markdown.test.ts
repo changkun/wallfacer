@@ -78,6 +78,37 @@ describe('what people and agents say', () => {
   });
 });
 
+describe('a link that names a task or a spec', () => {
+  const named = (html: string) => [...page(html).querySelectorAll<HTMLElement>('[data-named]')].map((el) => [el.dataset.named, el.textContent]);
+  const ID = '1a2b3c4d-1111-4111-8111-111111111111';
+
+  it('is a place for its chip, in what is said and in a file', () => {
+    const text = `[A](task:1a2b3c4d) [B](task:${ID}) [C](spec:docs/a.md) [D *d*](<spec:my docs/a (1).md>)`;
+    const places = [['task:1a2b3c4d', 'A'], [`task:${ID}`, 'B'], ['spec:docs/a.md', 'C'], ['spec:my docs/a (1).md', 'D d']];
+    expect(named(renderMarkdown(text))).toEqual(places);
+    expect(named(renderDocument(text))).toEqual(places);
+    expect(page(renderMarkdown(text)).querySelector('a')).toBeNull();
+  });
+
+  it.each([
+    'task:javascript:alert(1)', 'task:1a2b3c4', 'task:1a2b3c4d5', 'task:1a2b3c4d/x', 'task:1a2b3c4d#x', 'TASK:1a2b3c4d', 'task://1a2b3c4d', 'task:data:text/html,x',
+    'spec:javascript:alert(1).md', 'spec:https://example.com/a.md', 'spec://example.com/a.md', 'spec:/etc/a.md', 'spec:../a.md', 'spec:a/../b.md', 'spec:a/%2e%2e/b.md',
+    'spec:a//b.md', 'spec:a.md?x', 'spec:a.html', 'spec:C:\\\\a.md',
+  ])('is only its words with an address like %s', (address) => {
+    for (const html of [renderMarkdown(`See [it](${address}).`), renderDocument(`See [it](${address}).`)]) {
+      const root = page(html);
+      expect(root.querySelectorAll('a, [data-named]')).toHaveLength(0);
+      expect(root.textContent!.trim()).toBe('See it.');
+    }
+  });
+
+  it('keeps what stands right beside it on its line', () => {
+    const line = page(renderMarkdown('Now ([A](task:1a2b3c4d)), then')).querySelector('.named-line')!;
+    expect(line.textContent).toBe('(A),');
+    expect(line.parentElement!.textContent).toBe('Now (A), then');
+  });
+});
+
 describe('files', () => {
   it('keep the harmless part of their HTML', () => {
     const root = page(renderDocument('<details><summary>More</summary>\n\n**bold**\n\n</details>\n\nPress <kbd>K</kbd>'));

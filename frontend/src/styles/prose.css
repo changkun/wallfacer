@@ -180,6 +180,11 @@
   text-decoration-color: currentColor;
 }
 
+/* What a text names is shown as a chip (ui/named.ts), and the comma after it stays with it. */
+.named-line {
+  white-space: nowrap;
+}
+
 .prose-content img {
   max-width: 100%;
   border-radius: var(--r-sm);
