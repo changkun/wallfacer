@@ -277,7 +277,7 @@ An agent that has changed files shows how it checked each requirement: those tha
 | **Screenshot** | A picture of something that is seen on a screen |
 | **Test** | A command that runs a test, and what it printed. For a fault, there is also what it printed before the change |
 | **Output** | Another command, and what it printed |
-| **Not checked** | Nothing. The reason is beside it if the agent has given one |
+| **Not checked** | Nothing. The reason is beside it if the agent has given one. A test that fails is not a check either: its last line is the reason |
 | **Outdated** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
 What the agent shows counts as checked and not as passed, because Wallfacer has not run it. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task shows how many are checked, such as "1 of 3", or "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merge) never merges such a task. You can merge it all the same, or write to the agent what it should check.

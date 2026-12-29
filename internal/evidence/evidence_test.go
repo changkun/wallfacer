@@ -78,6 +78,7 @@ func TestRead_WhatIsNotShownIsNotChecked(t *testing.T) {
 		{"a file that is no picture", `"by": "picture", "file": "notes.png"`, "notes.png is no PNG, JPEG, WebP or GIF.", "notes.png is no PNG, JPEG, WebP or GIF."},
 		{"a test without its end", `"by": "test", "run": "go test"`, "The command or its output is missing.", "The command or its output is missing."},
 		{"an output of nothing", `"by": "output", "after": "ok"`, "The command or its output is missing.", "The command or its output is missing."},
+		{"a test that fails", `"by": "test", "run": "pytest", "after": "FAILED test_slug.py::test_dots\n===== 1 failed, 3 passed in 0.05s ====="`, "The test fails: 1 failed, 3 passed in 0.05s", "The test fails: 1 failed, 3 passed in 0.05s"},
 		{"no reason", `"by": "none"`, "", "It does not say why it was not checked."},
 		{"another kind", `"by": "trust"`, "", `There is no "trust" for "by".`},
 	} {
@@ -91,6 +92,44 @@ func TestRead_WhatIsNotShownIsNotChecked(t *testing.T) {
 				t.Errorf("missing %q, want %q", handed.Missing, want)
 			}
 		})
+	}
+}
+
+// TestRead_WhetherATestFails has what programs print that run tests.
+func TestRead_WhetherATestFails(t *testing.T) {
+	t.Parallel()
+	for prints, fails := range map[string]bool{
+		"--- FAIL: TestSlug (0.00s)\\n    slug_test.go:9: no": true,
+		"FAIL\\tinternal/csv 0.02s":                           true,
+		"ok  \\tinternal/csv\\t0.02s":                         false,
+		"--- PASS: TestFAIL\\nPASS":                           false,
+		"5 failed in":                                         true,
+		"3 failed, 21 passed in 0.02s":                        true,
+		"20 passed, 1 xfailed in 0.02s":                       false,
+		"test_slug.py::test_2_failed PASSED":                  false,
+		"===== 1 error in 0.04s =====":                        true,
+		"FAILED (failures=1)":                                 true,
+		"OK (expected failures=1)":                            false,
+		"Tests  1 failed | 609 passed (610)":                  true,
+		"✓ shows 3 failed tasks\\nTests  610 passed (610)":    false,
+		"Tests: 2 failed, 3 passed, 5 total":                  true,
+		"  12 passing\\n  2 failing":                          true,
+		"test result: FAILED. 1 passed; 1 failed; 0 ignored":  true,
+		"test result: ok. 4 passed; 0 failed; 0 ignored":      false,
+		"test t::fails_on_dots ... ok":                        false,
+		"5 examples, 2 failures":                              true,
+		"5 examples, 0 failures":                              false,
+		"Tests run: 5, Failures: 2, Errors: 0":                true,
+		"Tests run: 5, Failures: 0, Errors: 0":                false,
+		"not ok 2 - dots":                                     true,
+		"exit code 0":                                         false,
+		"exit code 1":                                         true,
+		"make: *** [Makefile:3: test] Error 2":                true,
+	} {
+		count := evidence.CountOf(read(t, `{"requirements": [{"says": "It holds", "by": "test", "run": "it", "after": "`+prints+`"}]}`).Entries)
+		if (count.NotChecked == 1) != fails {
+			t.Errorf("a test that prints %q counts as %+v", prints, count)
+		}
 	}
 }
 

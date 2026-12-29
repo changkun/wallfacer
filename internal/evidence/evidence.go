@@ -237,6 +237,10 @@ func (r *reader) add(e Entry) {
 		}
 		if is.By == Test {
 			is.Before = end(e.Before)
+			if fails := failsWith(is.After); fails != "" {
+				r.lacks(is, "The test fails: "+short(fails))
+				return
+			}
 		}
 	case None:
 		if is.Why = short(e.Why); is.Why == "" {
