@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // The deleted tasks, which can come back until the server clears them away.
-import { api } from '../api/client';
-import type { TaskRecord } from '../api/types';
+import type { TaskRecord } from '../api/types.gen';
 import { ago, dateTime, until } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
@@ -20,11 +20,11 @@ const workspace = useOpenWorkspaceStore();
 const now = useNow();
 
 const deleted = useResource(
-  async (signal) => (props.open ? await api<TaskRecord[] | null>('GET', inWorkspace('/tasks/deleted'), undefined, signal) ?? [] : []),
+  async (signal) => (props.open ? await call('GET /tasks/deleted', { signal }) : []),
   { reloadOn: [() => props.open], forgetOn: [() => workspace.id] },
 );
 const restoring = useAction(async (task: TaskRecord) => {
-  await tasks.send(task.id, api('PATCH', inWorkspace(`/tasks/${task.id}`), { deleted: false }));
+  await tasks.send(task.id, call('PATCH /tasks/{id}', { id: task.id, body: { deleted: false } }));
   await deleted.reload();
 }, { failed: 'The task was not restored.', done: (_, task) => `“${taskName(task)}” is back on the board.`, key: (task) => task.id });
 </script>

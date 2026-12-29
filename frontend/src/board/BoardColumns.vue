@@ -4,10 +4,10 @@
 // it, or to take it when nobody has it.
 import { computed, nextTick, ref } from 'vue';
 import draggable from 'vuedraggable';
-import type { TasksArchived, TasksUnarchived, TaskUsage } from '../api/types';
-import { api } from '../api/client';
+import type { TaskUsage } from '../api/types';
 import { cost, count, plural } from '../lib/format';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useRoutineActions } from '../routines/schedule';
 import { useTaskActions } from '../task/actions';
@@ -90,11 +90,11 @@ const spent = computed(() => {
   return total ? `${cost(total)}: ${count(sum(inputTokens))} tokens in, ${count(sum((u) => u.output_tokens))} out` : undefined;
 });
 const archiving = useAction(
-  async () => (await api<TasksArchived>('POST', inWorkspace('/tasks/archive-done'), { ids: done.value.map((t) => t.id) })).archived,
+  async () => (await call('POST /tasks/archive-done', { body: { ids: done.value.map((t) => t.id) } })).archived,
   {
     failed: 'Not all tasks were archived.',
     done: (ids) => (ids.length ? `${plural(ids.length, 'task')} archived.` : ''),
-    undo: async (ids) => { await api<TasksUnarchived>('POST', inWorkspace('/tasks/unarchive'), { ids }); },
+    undo: async (ids) => { await call('POST /tasks/unarchive', { body: { ids } }); },
   },
 );
 </script>

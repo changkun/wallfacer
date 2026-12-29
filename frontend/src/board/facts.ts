@@ -1,9 +1,8 @@
 // What a card shows of its task's branch: how far the base branch has gone on,
 // and what holds up its pull request. The server answers for the whole board at once.
 import { computed } from 'vue';
-import { api } from '../api/client';
-import type { TasksToLookAt } from '../api/types.gen';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useShippingStore } from '../shipping/state';
 import { useResource } from '../ui/resource';
@@ -19,12 +18,12 @@ export function useBranchFacts() {
   const here = () => workspace.id;
 
   const behind = useResource(
-    async (signal) => (waiting.value ? (await api<{ behind: Record<string, number> | null }>('GET', inWorkspace('/tasks/behind'), undefined, signal)).behind ?? {} : {}),
+    async (signal) => (waiting.value ? (await call('GET /tasks/behind', { signal })).behind : {}),
     { reloadOn: [waiting, done], forgetOn: [here] },
   );
   const asks = computed(() => (workspace.state?.workspace.look_at.length ? waiting.value : ''));
   const look = useResource(
-    async (signal) => (asks.value ? (await api<TasksToLookAt>('GET', inWorkspace('/tasks/to-look-at'), undefined, signal)).files : {}),
+    async (signal) => (asks.value ? (await call('GET /tasks/to-look-at', { signal })).files : {}),
     { reloadOn: [asks], forgetOn: [here] },
   );
   // A card says nothing of what could not be found out; the open task does.

@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // What Wallfacer does by itself in the open workspace, each with its switch.
 import { computed } from 'vue';
-import { api } from '../api/client';
+import { call } from '../stores/call';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
-import type { AutomationSwitches as Switches } from '../api/types.gen';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { AUTOMATION, useAutomation, useStopped, type Automation } from './automation';
 
 const config = useConfigStore();
@@ -22,7 +21,7 @@ const possible = computed(() => AUTOMATION.filter(({ id }) => {
 }));
 const saving = useAction(async (id: Automation, on: boolean) => {
   const before = workspace.state;
-  const now = await api<Switches>('PUT', inWorkspace('/automation'), { [id]: on });
+  const now = await call('PUT /automation', { body: { [id]: on } });
   // Into the state that was changed: another one that the stream has told meanwhile is as new.
   if (before) before.automation = now;
 }, { failed: 'The switch was not changed.', key: (id) => id });

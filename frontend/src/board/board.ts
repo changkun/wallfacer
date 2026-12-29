@@ -2,11 +2,9 @@
 // shows, in four columns, through the filter of the person.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { api } from '../api/client';
-import type { Task } from '../api/types';
 import { steady } from '../lib/steady';
 import { ALL, useProjectsStore } from '../projects/projects';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { EVERYBODY, isOf, whoseChoices } from '../team/board';
 import { useTeamStore } from '../team/team';
@@ -111,7 +109,7 @@ export const useBoardStore = defineStore('board', () => {
     }
     order.filter((id) => alone(backlog.get(id)!)).forEach((id, position) => tasks.patch(id, { position }));
     const after = before.findLast(alone)?.id ?? null;
-    return moving.run(card.id, () => tasks.send(card.id, api<Task>('POST', inWorkspace(`/tasks/${card.id}/move`), { after })));
+    return moving.run(card.id, () => tasks.send(card.id, call('POST /tasks/{id}/move', { id: card.id, body: { after } })));
   }
 
   const first = steady(() => {
