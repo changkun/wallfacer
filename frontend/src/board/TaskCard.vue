@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // One task on the board, as a card or as a line of a list. The title is a link to the open task
 // and covers all of it, so a press anywhere opens it; what else can be pressed lies above it.
+// A line has room for only some of the notes, so nothing in them can be pressed there: what is
+// cut off would still get the focus. The menu and the open task have the same.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { plural } from '../lib/format';
@@ -47,10 +49,10 @@ const hasFacts = computed(() => !!(project.value || tags.value.length || spec.va
 
     <span v-if="!marked && live" class="task-card__live">{{ live }}</span>
     <TaskNotes v-if="notes.length || late || app" class="task-card__notes" :notes="notes">
-      <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><RouterLink class="task-card__inline task-card__inline--quiet" :to="taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</RouterLink></NoteLine>
+      <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><component :is="row ? 'span' : RouterLink" :class="!row && 'task-card__inline task-card__inline--quiet'" :to="row ? undefined : taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</component></NoteLine>
       <NoteLine v-if="late" tone="neutral">
         {{ plural(late, 'commit') }} behind
-        <button type="button" class="task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
+        <button v-if="!row" type="button" class="task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
       </NoteLine>
     </TaskNotes>
     <p v-if="excerpt" class="task-card__excerpt" :class="{ 'task-card__excerpt--err': task.status === 'failed' }">

@@ -84,6 +84,15 @@ describe('a card', () => {
     expect(server.calls.map((c) => c.call)).toContain('POST /tasks/t1/sync');
   });
 
+  it('has nothing to press in the notes of a line, where they can be cut off, and offers it in the menu', async () => {
+    serve({});
+    const { host } = await card({ status: 'waiting', worktree_paths: { '/r': '/w' } }, { behind: 3, row: true });
+    expect(text(host, '.task-notes > li').at(-1)).toBe('3 commits behind');
+    expect(host.querySelectorAll('.task-notes :is(a, button)')).toHaveLength(0);
+    await press(/^More for/);
+    expect(control('Sync')).toBeTruthy();
+  });
+
   it('waits for GitHub without a step for the person', async () => {
     serve({});
     // A pull request is only brought up to date when its repository wants it so.
