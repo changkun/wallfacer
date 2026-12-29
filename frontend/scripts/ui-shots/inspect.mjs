@@ -146,6 +146,16 @@ export function inspect({ foreign }) {
     if ([null, '::before', '::after'].some((part) => !['none', '', undefined].includes(getComputedStyle(el, part).backdropFilter))) say('an element blurs what is behind it', el);
   }
 
+  //    The frame around what has the focus is for keys, and nothing cuts it off.
+  for (const el of [...document.querySelectorAll('*')].filter((e) => visible(e) && outside(e) && style(e).outlineStyle === 'solid' && rgba(style(e).outlineColor)[3] > 0)) {
+    if (!('keys' in document.documentElement.dataset)) say('a frame is around a control that no key has gone to', el);
+    const reach = parseFloat(style(el).outlineOffset) + parseFloat(style(el).outlineWidth);
+    const { left, right, top: upper, bottom } = el.getBoundingClientRect();
+    const cuts = [...parents(el)].filter((p) => style(p).overflow !== 'visible').map((p) => p.getBoundingClientRect())
+      .some((p) => p.left > left - reach + 0.5 || p.right < right + reach - 0.5 || p.top > upper - reach + 0.5 || p.bottom < bottom + reach - 0.5);
+    if (reach > 0 && cuts) say('the frame around a control is cut off', el);
+  }
+
   // 6. A state is a dot or a word. No box has a colored line at its left.
   const colored = (color) => { const [r, g, b, a] = rgba(color); return a > 0.2 && Math.max(r, g, b) - Math.min(r, g, b) > 40; };
   for (const el of all) {

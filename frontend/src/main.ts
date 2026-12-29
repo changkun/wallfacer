@@ -22,6 +22,7 @@ import './styles/docs.css';
 import './styles/syntax.css';
 import './styles/scroll-fade.css';
 import { vScrollFade } from './lib/scrollFade';
+import { ringForKeys } from './ui/focusRing';
 import { keepFocus } from './ui/keptFocus';
 
 async function start() {
@@ -36,5 +37,6 @@ async function start() {
   await router.isReady();
   app.mount('#app');
   keepFocus();
+  ringForKeys();
 }
 void start();

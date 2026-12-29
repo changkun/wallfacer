@@ -93,7 +93,7 @@ h2 {
   color: var(--ink);
 }
 .pages__row:focus-visible {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .pages__row > svg {

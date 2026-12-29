@@ -177,7 +177,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   flex: 1 0 auto;
 }
 .talk__log:focus-visible {
-  outline: 2px solid var(--accent-line);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .talk__content {

@@ -21,24 +21,25 @@ html {
   overflow: hidden;
 }
 
-/* --- Focus rings ---
- * Suppress the browser's default focus outline when focus did NOT arrive from
- * the keyboard — i.e. mouse clicks and programmatic focus. Keyboard navigation
- * still shows a ring via :focus-visible (components style it with the accent),
- * so this only removes the stray UA blue outline that appeared on task cards
- * and other tabindex elements after a click. Defined early in base.css at the
- * same specificity components use, so an intentional component :focus ring,
- * declared later, still wins. */
+/* --- The frame of the focus ---
+ * One frame for every control, so that whoever moves the focus with keys can
+ * follow it. Its color is there only for them (ui/focusRing.ts), and a rule that
+ * draws a frame of its own takes the same color. It lies inside the control: a
+ * list, a column or a row of tabs cuts off what is around its entries. A filled
+ * button has it around itself, where it can be seen. */
 :focus:not(:focus-visible) {
   outline: none;
 }
-
-/* One focus ring for every control, accent-colored, so keyboard travel is
- * traceable across the app instead of each widget inventing its own. */
-:where(input, button, select, a, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent-ring);
-  outline-offset: 2px;
+:where(input, button, select, summary, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
   border-radius: var(--r-sm);
+}
+:root[data-keys] {
+  --focus-ring: var(--accent-ring);
+}
+.btn:not(.ghost, .quiet, .dashed, .danger):focus-visible {
+  outline-offset: 1px;
 }
 /* Checkboxes and radio buttons, which the browser draws, are ink like a switch. */
 input {

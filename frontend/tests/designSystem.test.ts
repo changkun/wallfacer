@@ -115,6 +115,13 @@ describe('only bars are glass', () => {
 
   // A control that is reached with the keyboard has the ring of base.css, and a
   // text field a darker line.
+  it('the frame of the focus has the color that is there only for keys', () => {
+    const others = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].flatMap((file) =>
+      [...stylesOf(rel(file)).matchAll(/([^{}]*:focus-(?:visible|within)[^{}]*)\{([^{}]*)\}/g)]
+        .filter(([, , does]) => /(outline|box-shadow|border[a-z-]*):[^;]*--accent/.test(does)).map(([, on]) => `${rel(file)} ${on.trim()}`));
+    expect(others).toEqual([]);
+  });
+
   it('no focus paints a glow around a control', () => {
     const glows = [...walk('src', '.vue'), ...walk('src', '.css')].filter((f) =>
       [...read(rel(resolve(root, f))).matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(([, on, does]) => on.includes(':focus') && /box-shadow: 0 0 0 [2-9]/.test(does)));

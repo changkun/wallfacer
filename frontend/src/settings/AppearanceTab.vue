@@ -91,7 +91,7 @@ const SEND_WITH = [
   background: var(--bg-active);
 }
 .palette:focus-within:has(:focus-visible) {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .palette > input {

@@ -114,7 +114,7 @@ async function onKey(e: KeyboardEvent, id: string) {
   cursor: pointer;
 }
 .editor-tab__name:focus-visible {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -4px;
 }
 .editor-tab__label {

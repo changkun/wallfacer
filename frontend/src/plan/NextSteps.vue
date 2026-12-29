@@ -140,7 +140,7 @@ ul {
   outline: none;
 }
 .next__name:focus-visible::after {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
 }
 .next__state {
   color: var(--ink-3);

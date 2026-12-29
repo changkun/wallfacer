@@ -67,7 +67,7 @@ const emit = defineEmits<{ change: [boolean] }>();
   outline: none;
 }
 .app-switch:focus-visible .app-switch__track {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 </style>

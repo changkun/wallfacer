@@ -22,7 +22,7 @@
   box-shadow: var(--sh-2);
 }
 .task-card:has(.task-card__link:focus-visible) {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .task-card--over {

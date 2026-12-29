@@ -73,8 +73,4 @@ async function onKey(e: KeyboardEvent) {
 .palette-type[aria-checked='true'] {
   color: var(--ink);
 }
-/* Inside, because the row cuts off what is around it. */
-.palette-type:focus-visible {
-  outline-offset: -2px;
-}
 </style>

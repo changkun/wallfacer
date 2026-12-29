@@ -49,7 +49,7 @@ watch(open, (on) => setStored(props.kept, on ? '1' : '0'));
   color: var(--ink-3);
 }
 .panel-section__head:focus-visible {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .panel-section__head > .count {

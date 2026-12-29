@@ -109,6 +109,7 @@
   --accent-soft: rgba(23, 23, 26, 0.1);
   --accent-line: rgba(23, 23, 26, 0.3);
   --accent-ring: rgba(23, 23, 26, 0.5);
+  --focus-ring: transparent; /* the frame of the focus, until it is moved with keys */
 
   --thumb: #ffffff; /* what slides in a switch, in both themes */
 

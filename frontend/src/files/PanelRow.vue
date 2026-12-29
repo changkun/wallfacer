@@ -29,7 +29,7 @@ defineProps<{ name: string; facts: string; /** Said when the pointer rests on th
   color: var(--ink);
 }
 .panel-row:focus-visible {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .panel-row > span {

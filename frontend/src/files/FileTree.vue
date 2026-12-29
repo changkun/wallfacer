@@ -124,7 +124,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   color: var(--ink);
 }
 .file-row:focus-visible {
-  outline: 2px solid var(--accent-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .file-row__turn {

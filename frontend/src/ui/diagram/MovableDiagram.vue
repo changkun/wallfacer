@@ -57,7 +57,4 @@ function onKeydown(e: KeyboardEvent) {
 .movable-diagram:active {
   cursor: grabbing;
 }
-.movable-diagram:focus-visible {
-  outline-offset: -2px;
-}
 </style>

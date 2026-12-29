@@ -234,7 +234,7 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
 .graph__node--blocked .graph__mark {
   opacity: 0.45;
 }
-.graph__node:focus-visible .graph__reach {
+[data-keys] .graph__node:focus-visible .graph__reach {
   fill: var(--accent-soft);
   stroke: var(--accent);
   stroke-width: 1.5;
