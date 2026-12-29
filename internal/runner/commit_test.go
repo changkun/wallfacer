@@ -6,6 +6,7 @@ package runner
 import (
 	"context"
 	"encoding/json/v2"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -226,14 +227,16 @@ func TestTheStepsOfALandingAreOnTheTimeline(t *testing.T) {
 	}
 	started, ended := collectSpanKeys(events)
 
-	for _, wantKey := range [][2]string{
-		{"commit", "commit"}, {"commit", "base"}, {"commit", "rebase"}, {"commit", "publish"}, {"commit", "here"}, {"commit", "cleanup"},
-	} {
-		if !started[wantKey] {
-			t.Errorf("missing span_start for phase=%q label=%q", wantKey[0], wantKey[1])
-		}
-		if !ended[wantKey] {
-			t.Errorf("missing span_end for phase=%q label=%q", wantKey[0], wantKey[1])
+	// The timeline of the console reads these names (frontend/src/task/open/spans.ts).
+	want := map[[2]string]bool{{"commit", "cleanup"}: true}
+	for _, step := range []store.LandingStep{store.StepCommit, store.StepBase, store.StepRebase, store.StepPublish, store.StepHere} {
+		want[[2]string{"commit", string(step)}] = true
+	}
+	for what, got := range map[string]map[[2]string]bool{"span_start": started, "span_end": ended} {
+		steps := maps.Clone(got)
+		maps.DeleteFunc(steps, func(key [2]string, _ bool) bool { return key[0] != "commit" })
+		if !maps.Equal(steps, want) {
+			t.Errorf("%s of the landing: got %v, want %v", what, steps, want)
 		}
 	}
 
