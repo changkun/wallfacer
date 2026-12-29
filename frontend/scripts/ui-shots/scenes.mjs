@@ -732,7 +732,7 @@ export const SCENES = {
   'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(proven, opened(/^Review/)) },
   'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^app\.js:31/) },
   'task-prompt': { at: task(TASK.csv), open: steps(opened(/^Prompt/), opened(/^Details/)) },
-  'task-review-ways': { at: task(TASK.csv), open: steps(pressIfShown('Review method'), pressIfShown('Actions')) },
+  'task-review-ways': { at: task(TASK.csv), open: (page) => press(page.viewportSize().width > 860 ? 'Review method' : 'More actions')(page) },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
   'task-failed': { at: task(TASK.tags) },
