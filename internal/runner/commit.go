@@ -319,7 +319,9 @@ func checkWorktree(ctx context.Context, repo, worktree string) error {
 // stageWorktree stages everything in worktree. It returns nil when there is
 // nothing to commit.
 func stageWorktree(ctx context.Context, repo, worktree string) (*stagedChange, error) {
-	changed, err := gitchanges.Any(ctx, worktree) // first, because most work is committed by its agent
+	// A setting can leave out submodules, and git adds a commit that one has moved to all the same.
+	const all = "--ignore-submodules=none"
+	changed, err := gitchanges.Any(ctx, worktree, all) // first, because most work is committed by its agent
 	if err != nil {
 		return nil, gitFailure("git status", repo, err, "")
 	}
@@ -329,7 +331,7 @@ func stageWorktree(ctx context.Context, repo, worktree string) (*stagedChange, e
 	if out, err := cmdexec.Git(worktree, "add", "-A").WithContext(ctx).Combined(); err != nil {
 		return nil, gitFailure("git add", repo, err, out)
 	}
-	stat, err := cmdexec.Git(worktree, "diff", "--cached", "--stat").WithContext(ctx).Output()
+	stat, err := cmdexec.Git(worktree, "diff", "--cached", "--stat", all).WithContext(ctx).Output()
 	if err != nil {
 		return nil, gitFailure("git diff", repo, err, "")
 	}

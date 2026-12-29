@@ -107,6 +107,26 @@ func TestEdge_CommitWithoutChanges(t *testing.T) {
 	}
 }
 
+// TestEdge_CommitOfASubmoduleThatIsLeftOut checks a repository whose settings leave a submodule out of
+// what git shows. The commit that the agent has moved it to is a part of the work.
+func TestEdge_CommitOfASubmoduleThatIsLeftOut(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	git(t, repo, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", filepath.ToSlash(runner.NewRepo(t)), "module")
+	git(t, repo, "config", "-f", ".gitmodules", "submodule.module.ignore", "all")
+	git(t, repo, "commit", "-q", "-a", "-m", "a module")
+	b := newBench(t, []string{repo}, []rule{{Match: commitPrompt, Replies: []reply{says("move the module")}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	git(t, wt, "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init")
+	module := filepath.Join(wt, "module")
+	git(t, module, "-c", "user.name=Agent", "-c", "user.email=agent@example.com", "commit", "-q", "--allow-empty", "-m", "moved")
+	moved := testrepo.Tip(t, module, "HEAD")
+	wantDone(t, b.land(task))
+	if got := git(t, repo, "rev-parse", "main:module"); got != moved {
+		t.Errorf("the module is at %s, want %s", got, moved)
+	}
+}
+
 // TestEdge_CommitIntoAFolder checks a workspace that is no repository: the
 // edits, a new and a deleted file, reach the folder, which stays a plain one.
 func TestEdge_CommitIntoAFolder(t *testing.T) {
