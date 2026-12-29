@@ -694,7 +694,7 @@ export const SCENES = {
   'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
   'workspace-for-whom': {
     at: '/board', before: inTwo, wide: true, refused: 409,
-    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally'), keys('Enter')),
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally'), keys('Enter')),
   },
   'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
@@ -704,7 +704,7 @@ export const SCENES = {
   },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
-    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally')),
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),
   },
   'first-start': {
     at: '/board', before: answers('**/api/workspaces', { workspaces: [] }),
