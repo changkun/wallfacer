@@ -19,3 +19,6 @@ export function plainText(markdown: string | null | undefined): string {
   for (const [mark, words] of RULES) text = text.replace(mark, words);
   return text.replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim();
 }
+
+/** The line that names a text without a title. */
+export const firstLine = (text: string) => text.trim().split('\n', 1)[0];
