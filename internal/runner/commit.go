@@ -33,9 +33,9 @@ var errNoMessage = errors.New("commit message generation failed")
 
 // commit commits the changes in the worktrees of a task that lands. It needs no
 // turn, because nothing outside the worktrees is touched.
-func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) error {
+func (l *landing) commit(ctx context.Context, task *store.Task, shares []*share) error {
 	worktrees := map[string]string{}
-	for _, p := range parts {
+	for _, p := range shares {
 		if !p.landed {
 			worktrees[p.folder] = p.worktree
 		}
@@ -48,7 +48,7 @@ func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) e
 	} else if err != nil {
 		return err
 	}
-	for _, p := range parts {
+	for _, p := range shares {
 		if err := l.putInOrder(ctx, task, p); err != nil {
 			return err
 		}
@@ -67,7 +67,7 @@ func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) e
 }
 
 // putInOrder readies a worktree for its commit.
-func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *part) error {
+func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *share) error {
 	if p.landed {
 		return nil
 	}

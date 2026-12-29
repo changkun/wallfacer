@@ -66,7 +66,7 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 // wantLooks hands the work to its person when it has changes that they look at before it
 // lands and have not looked at as they are now: no person has accepted the work, or its
 // agent has changed it since.
-func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) error {
+func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *share) error {
 	paths := l.r.lookPaths(l.home, p.folder)
 	if p.empty || p.published || l.byMerge { // whoever merged it on the host has looked there
 		return nil
@@ -95,7 +95,7 @@ func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) erro
 // allowLookedAt allows the hooks of a repository as the work has them, when its person has
 // looked at that change. It does so only on top of a version that they know: the change says
 // nothing about commands that were there before.
-func (l *landing) allowLookedAt(ctx context.Context, p *part, files []look.File) error {
+func (l *landing) allowLookedAt(ctx context.Context, p *share, files []look.File) error {
 	if !slices.ContainsFunc(files, func(f look.File) bool { return f.Path == hookfile.Name }) {
 		return nil
 	}

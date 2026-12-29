@@ -18,10 +18,10 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// finishMessages writes into the commits of a part what no agent can know: the issue that
+// finishMessages writes into the commits of a share what no agent can know: the issue that
 // the work resolves, and the record of who accepted it. A record that an agent wrote is
 // taken out, also where none is kept, because it could be taken for one.
-func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *part) error {
+func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *share) error {
 	others := []string{p.base}
 	if p.way.ByPull() {
 		published, err := gitref.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
@@ -58,7 +58,7 @@ func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *part)
 // closes returns the line that names the issue which the work resolves, so that the host
 // closes the issue when the commit is on the branch there. Work in a pull request says it in
 // the text of that.
-func (l *landing) closes(ctx context.Context, task *store.Task, p *part) string {
+func (l *landing) closes(ctx context.Context, task *store.Task, p *share) string {
 	repo, known := l.r.repoOnHost(p.folder)
 	if !known || p.way.ByPull() {
 		return ""
@@ -66,8 +66,8 @@ func (l *landing) closes(ctx context.Context, task *store.Task, p *part) string 
 	return shipping.Closing(ctx, task, repo, p.folder, p.onto)
 }
 
-// keeps returns the record of the work in a part, or nil when none is kept.
-func (l *landing) keeps(ctx context.Context, task *store.Task, p *part) *record.Entry {
+// keeps returns the record of the work in a share, or nil when none is kept.
+func (l *landing) keeps(ctx context.Context, task *store.Task, p *share) *record.Entry {
 	if !l.r.choicesOf(l.home).Recorded && !l.r.rules.Of(p.folder).Recorded && len(task.Exceptions) == 0 {
 		return nil
 	}

@@ -222,8 +222,8 @@ func (l *landing) step(name store.LandingStep, limit time.Duration, do func(cont
 	return err
 }
 
-// part is the work of a task in one folder of its workspace.
-type part struct {
+// share is the work of a task in one folder of its workspace.
+type share struct {
 	folder   string
 	worktree string
 	plain    bool   // the folder is no repository, and the worktree a copy of it
@@ -250,18 +250,18 @@ type part struct {
 	away      bool // it is in a pull request now, and nothing is left to do here
 }
 
-func (p *part) name() string { return filepath.Base(p.folder) }
+func (p *share) name() string { return filepath.Base(p.folder) }
 
-// copy returns the working copy of a part that is not plain. The remote and the branches are
+// copy returns the working copy of a share that is not plain. The remote and the branches are
 // reached from the person's folder, which has the commits of the work once they are delivered.
-func (p *part) copy() workcopy.Copy { return workcopy.Copy{Folder: p.folder, Dir: p.worktree} }
+func (p *share) copy() workcopy.Copy { return workcopy.Copy{Folder: p.folder, Dir: p.worktree} }
 
 // land does all steps, and waits for its turn after the first.
 func (l *landing) land(task *store.Task) error {
 	if len(task.WorktreePaths) == 0 {
 		return nil // a task without a folder has nothing to bring
 	}
-	parts, err := l.parts(task)
+	shares, err := l.shares(task)
 	if err != nil {
 		return err
 	}
@@ -269,7 +269,7 @@ func (l *landing) land(task *store.Task) error {
 		return err
 	}
 	if err := l.step(store.StepCommit, constants.LandingStepTimeout, func(ctx context.Context) error {
-		return l.commit(ctx, task, parts)
+		return l.commit(ctx, task, shares)
 	}); err != nil {
 		return err
 	}
@@ -289,25 +289,25 @@ func (l *landing) land(task *store.Task) error {
 		if err := l.commitForPerson(); err != nil {
 			return err
 		}
-		err := l.bringAll(task, parts)
+		err := l.bringAll(task, shares)
 		if still, ok := errors.AsType[*standstill](err); ok {
 			logger.Runner.Warn("the line of a repository stands still", "task", l.id, "folder", still.Folder, "why", err)
 			l.r.line.stop(l, still.Question)
 			continue
 		}
-		if err == nil && slices.ContainsFunc(parts, func(p *part) bool { return p.away }) {
+		if err == nil && slices.ContainsFunc(shares, func(p *share) bool { return p.away }) {
 			return errOnHost
 		}
 		return err
 	}
 }
 
-// parts returns the work of the task by folder, with that which a landing before
+// shares returns the work of the task by folder, with that which a landing before
 // a restart has brought to its place already.
-func (l *landing) parts(task *store.Task) ([]*part, error) {
-	var parts []*part
+func (l *landing) shares(task *store.Task) ([]*share, error) {
+	var shares []*share
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		p := &part{
+		p := &share{
 			folder: folder, worktree: task.WorktreePaths[folder], branch: task.BranchName, pull: task.Pulls[folder], wanted: task.WantsPull(folder),
 			landed: task.Landing.In[folder].Done, recorded: cmp.Or(task.CommitHashes[folder], task.BaseCommitHashes[folder]),
 		}
@@ -329,17 +329,17 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 			}
 		}
 		l.arrived = l.arrived || p.landed
-		parts = append(parts, p)
+		shares = append(shares, p)
 	}
-	return parts, nil
+	return shares, nil
 }
 
-func (p *part) hasNoTarget() error { return &gitbranch.Gone{Repo: p.folder, Branch: p.target} }
+func (p *share) hasNoTarget() error { return &gitbranch.Gone{Repo: p.folder, Branch: p.target} }
 
 // isThere reports whether a target, which is at the commit here, has the recorded
 // work of a task whose working copy is gone. That is the last thing that a
 // landing removes.
-func (l *landing) isThere(task *store.Task, p *part, here string) (bool, error) {
+func (l *landing) isThere(task *store.Task, p *share, here string) (bool, error) {
 	recorded := cmp.Or(task.CommitHashes[p.folder], task.BaseCommitHashes[p.folder])
 	if recorded == "" || here == "" || onDisk(p.worktree) {
 		return false, nil
@@ -353,11 +353,11 @@ func (l *landing) isThere(task *store.Task, p *part, here string) (bool, error) 
 // errMoved reports that a target has got commits after its base was found.
 var errMoved = errors.New("the target has moved")
 
-// bringAll does the steps after the first for all parts, again when a target
+// bringAll does the steps after the first for all shares, again when a target
 // moves meanwhile. What has reached its place stays there.
-func (l *landing) bringAll(task *store.Task, parts []*part) error {
+func (l *landing) bringAll(task *store.Task, shares []*share) error {
 	for try := 1; ; try++ {
-		open := slices.DeleteFunc(slices.Clone(parts), func(p *part) bool { return p.landed || p.away })
+		open := slices.DeleteFunc(slices.Clone(shares), func(p *share) bool { return p.landed || p.away })
 		err := l.bring(task, open)
 		if !errors.Is(err, errMoved) {
 			return err
@@ -369,17 +369,17 @@ func (l *landing) bringAll(task *store.Task, parts []*part) error {
 }
 
 // bring does the steps after the first once. Nothing is published before all
-// parts are ready, because there is no way to publish to two places at once.
-func (l *landing) bring(task *store.Task, parts []*part) error {
-	each := func(name store.LandingStep, limit time.Duration, do func(context.Context, *part) error) error {
-		for _, p := range parts {
+// shares are ready, because there is no way to publish to two places at once.
+func (l *landing) bring(task *store.Task, shares []*share) error {
+	each := func(name store.LandingStep, limit time.Duration, do func(context.Context, *share) error) error {
+		for _, p := range shares {
 			if err := l.step(name, limit, func(ctx context.Context) error { return do(ctx, p) }); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := each(store.StepBase, constants.LandingStepTimeout, func(ctx context.Context, p *part) error {
+	if err := each(store.StepBase, constants.LandingStepTimeout, func(ctx context.Context, p *share) error {
 		if err := l.findBase(ctx, p); err != nil {
 			return err
 		}
@@ -388,11 +388,11 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		return err
 	}
 	if l.byMerge {
-		if err := nothingElse(parts); err != nil {
+		if err := nothingElse(shares); err != nil {
 			return err
 		}
 	}
-	if err := each(store.StepRebase, constants.LandingStepTimeout, func(ctx context.Context, p *part) error {
+	if err := each(store.StepRebase, constants.LandingStepTimeout, func(ctx context.Context, p *share) error {
 		if err := l.putOnBase(ctx, task, p); err != nil {
 			return err
 		}
@@ -400,7 +400,7 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	}); err != nil {
 		return err
 	}
-	for _, p := range parts {
+	for _, p := range shares {
 		if p.empty || p.published {
 			continue
 		}
@@ -413,13 +413,13 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 			}
 		}
 	}
-	if err := l.canPublish(parts); err != nil {
+	if err := l.canPublish(shares); err != nil {
 		return err
 	}
 	if err := l.r.captureTaskCommits(l.ctx, l.id, task.Turns); err != nil { // as the targets get them
 		return err
 	}
-	for _, p := range parts {
+	for _, p := range shares {
 		if err := l.step(store.StepPublish, constants.LandingStepTimeout, func(ctx context.Context) error {
 			return l.publish(ctx, p)
 		}); err != nil {
@@ -439,10 +439,10 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	return nil
 }
 
-// findHooks finds the commands that run before the work of a part is published. The file of
+// findHooks finds the commands that run before the work of a share is published. The file of
 // the repository counts as it is in the base, and never as the work has it. For the
 // instructions see [landing.followInstructions].
-func (l *landing) findHooks(ctx context.Context, p *part) error {
+func (l *landing) findHooks(ctx context.Context, p *share) error {
 	p.made, p.hooks = nil, nil
 	if p.empty || p.published || p.merged {
 		return nil
@@ -463,9 +463,9 @@ func (l *landing) findHooks(ctx context.Context, p *part) error {
 	return err
 }
 
-// commands returns the commands of the hooks of a part as they are typed. Nothing is published
+// commands returns the commands of the hooks of a share as they are typed. Nothing is published
 // before they have passed.
-func (p *part) commands() []string {
+func (p *share) commands() []string {
 	var lines []string
 	for _, hook := range p.hooks {
 		lines = append(lines, hook.Line())
@@ -473,9 +473,9 @@ func (p *part) commands() []string {
 	return lines
 }
 
-// findBase finds the commit that the work of a part is put on, and whether an
+// findBase finds the commit that the work of a share is put on, and whether an
 // earlier try has published it.
-func (l *landing) findBase(ctx context.Context, p *part) error {
+func (l *landing) findBase(ctx context.Context, p *share) error {
 	p.way = shipchoice.LandHere
 	if p.plain {
 		return nil
@@ -553,8 +553,8 @@ func baseOf(ctx context.Context, folder, branch string, at tips, way shipchoice.
 	}
 }
 
-// putOnBase puts the work of a part on the base that was found for it.
-func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) error {
+// putOnBase puts the work of a share on the base that was found for it.
+func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *share) error {
 	if p.plain {
 		return l.compareCopy(ctx, p)
 	}
@@ -587,9 +587,9 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	return err
 }
 
-// build puts the commits of a part on its base, in one line unless others can have
+// build puts the commits of a share on its base, in one line unless others can have
 // them already.
-func (r *Runner) build(ctx context.Context, p *part, way shipchoice.Land) error {
+func (r *Runner) build(ctx context.Context, p *share, way shipchoice.Land) error {
 	if err := r.goOn(ctx, p); err != nil {
 		return err
 	}
@@ -605,7 +605,7 @@ func (r *Runner) build(ctx context.Context, p *part, way shipchoice.Land) error 
 	return r.rebase(ctx, p)
 }
 
-func (r *Runner) rebase(ctx context.Context, p *part) error {
+func (r *Runner) rebase(ctx context.Context, p *share) error {
 	start, err := workcopy.Start(ctx, p.worktree)
 	if err != nil {
 		return err
@@ -632,7 +632,7 @@ type incoming struct {
 }
 
 // conflictMessage tells the agent of a task that its work does not fit any more.
-func (r *Runner) conflictMessage(ctx context.Context, p *part, with incoming, files []string) error {
+func (r *Runner) conflictMessage(ctx context.Context, p *share, with incoming, files []string) error {
 	fork, err := gitbranch.Fork(ctx, p.worktree, "HEAD", with.commit)
 	if err != nil {
 		return err
@@ -667,7 +667,7 @@ func few(files []string) string {
 // compareCopy finds what a plain folder does not have yet. It has no history that
 // would keep what a person changed there, so their agent brings the two together
 // and they see the result before it is written over their files.
-func (l *landing) compareCopy(ctx context.Context, p *part) error {
+func (l *landing) compareCopy(ctx context.Context, p *share) error {
 	var err error
 	if p.tip, err = gitref.Tip(ctx, p.worktree, "HEAD"); err != nil {
 		return err
@@ -700,7 +700,7 @@ func (l *landing) compareCopy(ctx context.Context, p *part) error {
 }
 
 // runHook runs a hook on exactly what will be published.
-func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
+func (l *landing) runHook(ctx context.Context, p *share, hook hooks.Hook) error {
 	base := p.base
 	if p.plain {
 		var err error
@@ -718,9 +718,9 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 	return l.judge(p, hook, end)
 }
 
-// makeReady has the working copy of a part ready for the hooks that run before it is published.
+// makeReady has the working copy of a share ready for the hooks that run before it is published.
 // The commits that came in can ask for other packages, and the files can have been away.
-func (l *landing) makeReady(p *part) error {
+func (l *landing) makeReady(p *share) error {
 	limit := time.Duration(0)
 	for _, hook := range p.made {
 		limit += hook.Limit(hooks.Made)
@@ -743,9 +743,9 @@ func (l *landing) makeReady(p *part) error {
 	})
 }
 
-// judge returns what follows from how a hook has ended on the work of a part, which is nothing
+// judge returns what follows from how a hook has ended on the work of a share, which is nothing
 // when it has passed.
-func (l *landing) judge(p *part, hook hooks.Hook, end hookEnd) error {
+func (l *landing) judge(p *share, hook hooks.Hook, end hookEnd) error {
 	line := hook.Line()
 	switch end.Outcome {
 	case hooks.Passed:
@@ -780,12 +780,12 @@ func lastPart(text string, limit int) string {
 	return strings.ToValidUTF8(text, "")
 }
 
-// canPublish finds out what a person has in the way before the first part is
+// canPublish finds out what a person has in the way before the first share is
 // published, so that a task does not land by halves for a reason that was there
 // from the beginning. It then stores what is about to be published.
-func (l *landing) canPublish(parts []*part) error {
+func (l *landing) canPublish(shares []*share) error {
 	var blocked []error
-	for _, p := range parts {
+	for _, p := range shares {
 		if p.plain || p.empty || p.merged || p.way != shipchoice.LandHere {
 			continue
 		}
@@ -799,7 +799,7 @@ func (l *landing) canPublish(parts []*part) error {
 	if len(blocked) > 0 {
 		return allBlocked(blocked)
 	}
-	for _, p := range parts {
+	for _, p := range shares {
 		if p.empty || p.published {
 			continue
 		}
@@ -812,21 +812,21 @@ func (l *landing) canPublish(parts []*part) error {
 
 // publishers has one function for each way in which work gets to others. The
 // steps before are the same for all of them.
-var publishers = map[shipchoice.Land]func(*landing, context.Context, *part) error{
-	shipchoice.LandHere:     func(*landing, context.Context, *part) error { return nil }, // there are no others
+var publishers = map[shipchoice.Land]func(*landing, context.Context, *share) error{
+	shipchoice.LandHere:     func(*landing, context.Context, *share) error { return nil }, // there are no others
 	shipchoice.LandPush:     (*landing).push,
 	shipchoice.LandPull:     (*landing).propose,
 	shipchoice.LandPullAuto: (*landing).propose, // whoever watches the host has it merged
 }
 
-func (l *landing) publish(ctx context.Context, p *part) error {
+func (l *landing) publish(ctx context.Context, p *share) error {
 	if p.empty || p.published {
 		return nil
 	}
 	return publishers[p.way](l, ctx, p)
 }
 
-func (l *landing) push(ctx context.Context, p *part) error {
+func (l *landing) push(ctx context.Context, p *share) error {
 	if err := l.send(ctx, p, p.onto); err != nil {
 		return err
 	}
@@ -834,8 +834,8 @@ func (l *landing) push(ctx context.Context, p *part) error {
 	return nil
 }
 
-// send pushes the work of a part to a branch of the remote.
-func (l *landing) send(ctx context.Context, p *part, onto string) error {
+// send pushes the work of a share to a branch of the remote.
+func (l *landing) send(ctx context.Context, p *share, onto string) error {
 	err := gitremote.Push(ctx, p.folder, p.tip+":refs/heads/"+onto)
 	refused, isRefusal := errors.AsType[*gitremote.Refused](err)
 	switch {
@@ -857,7 +857,7 @@ func (l *landing) send(ctx context.Context, p *part, onto string) error {
 }
 
 // moveHere gives the folder of the person the work, and stores that it has it.
-func (l *landing) moveHere(ctx context.Context, p *part) error {
+func (l *landing) moveHere(ctx context.Context, p *share) error {
 	got := store.LandedCommits{Base: p.base, Tip: p.tip}
 	switch {
 	case p.plain:
@@ -896,7 +896,7 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 
 // leavePull tells of a pull request that the work has landed without. It is left as
 // it is: others may talk about it there.
-func (l *landing) leavePull(p *part) {
+func (l *landing) leavePull(p *share) {
 	if p.pull.IsOpen() {
 		l.note(fmt.Sprintf("The work is on %s, but the pull request #%d of %s was not merged. Close it on GitHub if it is still open.", p.target, p.pull.Number, p.name()))
 	}
@@ -904,7 +904,7 @@ func (l *landing) leavePull(p *part) {
 
 // followMerge is follow for a pull request, which somebody can have merged into
 // another branch.
-func (l *landing) followMerge(ctx context.Context, p *part) error {
+func (l *landing) followMerge(ctx context.Context, p *share) error {
 	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
 	if err != nil || at.remote == "" {
 		return err
@@ -918,7 +918,7 @@ func (l *landing) followMerge(ctx context.Context, p *part) error {
 
 // follow moves the branch of this computer to what was published. The work is
 // safe by now, so what keeps the branch where it is does not hold up the task.
-func (l *landing) follow(ctx context.Context, p *part) {
+func (l *landing) follow(ctx context.Context, p *share) {
 	if here, err := gitref.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
 		return // the person has no such branch
 	}
