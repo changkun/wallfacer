@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -165,7 +166,7 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(minutes)*time.Minute)
 	defer cancel()
 	check, err := h.runner.CheckAccount(ctx, req.Account, entered, accountQuestion)
-	resp := accountTestResponse{Works: err == nil && check.Verdict == "pass", Answer: check.Answer, At: time.Now()}
+	resp := accountTestResponse{Works: err == nil && check.Verdict == hooks.Passed, Answer: check.Answer, At: time.Now()}
 	var missing *harness.NotInstalledError
 	switch {
 	case errors.As(err, &missing):

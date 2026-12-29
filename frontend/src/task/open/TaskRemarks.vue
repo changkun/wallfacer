@@ -46,16 +46,10 @@ function pass(s: Said) {
     >
       <template #default="{ of }">
         <button
-          v-if="ofOthers.has(of.id) && takesMessages(task)" type="button" class="btn quiet task-remarks__pass"
+          v-if="ofOthers.has(of.id) && takesMessages(task)" type="button" class="btn quiet at-edge"
           title="Add to message" @click="pass(of)"
         >Quote</button>
       </template>
     </RemarkThread>
   </OpenSection>
 </template>
-
-<style scoped>
-.task-remarks__pass {
-  margin-left: calc(-1 * var(--beside));
-}
-</style>

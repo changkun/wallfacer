@@ -84,7 +84,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
         <AppSwitch class="row-end" :on="step.optional" label="Optional" hide-label @change="change({ optional: $event })" />
       </div>
     </template>
-    <div v-if="!fixed" class="row step__tools">
+    <div v-if="!fixed" class="row">
       <RouterLink v-if="agent && !agent.builtin" class="btn quiet at-edge" :to="agentLink(slug)" aria-label="Open agent">Open</RouterLink>
       <span class="row-end">
         <template v-if="inOrder">
@@ -92,7 +92,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
           <button type="button" class="icon-btn sm" aria-label="Move later" title="Move later" :disabled="!canMove(1)" @click="move(1, $event)"><AppIcon name="down" :size="13" /></button>
         </template>
         <button v-else-if="!isFirst" type="button" class="btn quiet" @click="stages = leading(stages, slug)">Make first</button>
-        <button type="button" class="btn quiet" @click="stages = removed(stages, slug)">Remove</button>
+        <button type="button" class="btn quiet at-end" @click="stages = removed(stages, slug)">Remove</button>
       </span>
     </div>
   </div>
@@ -113,10 +113,6 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
 /* What belongs to the switch above it. */
 .step > .step__of {
   padding-left: 64px;
-}
-/* The last words end where the switches do. */
-.step__tools .btn:last-child {
-  margin-right: calc(-1 * var(--beside));
 }
 @media (max-width: 720px) {
   .step > :deep(.row) {

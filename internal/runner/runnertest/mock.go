@@ -557,7 +557,7 @@ func (m *MockRunner) CheckAccount(ctx context.Context, account account.ID, envFi
 	if m.CheckAccountFn != nil {
 		return m.CheckAccountFn(ctx, account, envFile, prompt)
 	}
-	return runner.AccountCheck{Answer: "PASS", Verdict: "pass"}, nil
+	return runner.AccountCheck{Answer: "PASS", Verdict: hooks.Passed}, nil
 }
 
 // Answer delegates to AnswerFn when set; otherwise the agent says nothing.

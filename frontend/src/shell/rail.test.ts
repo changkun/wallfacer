@@ -68,7 +68,7 @@ describe('the rail', () => {
     useConfigStore().server = settingsWith();
     useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave', status: 'in_progress' }), aTask({ id: 'c', title: 'Sing', status: 'committing' })]);
     await rail({ collapsed: false }, '/plan');
-    expect(textsIn(document.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet Wave Testing Sing Merging');
+    expect(textsIn(document.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet Wave Sing Merging');
   });
 
   it('counts what waits for the person at Board and Shipping, and not what runs', async () => {

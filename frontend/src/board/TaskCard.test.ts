@@ -239,8 +239,8 @@ describe('a card says what matters in its state', () => {
     expect(below(host)).toBe('“make test” failed 1h');
     const stopped = (problem: LandingProblem) => ({ accepted_at: '', stop: { problem, text: 'See the output.' } });
     expect(below((await card({ status: 'waiting', updated_at: hoursAgo(1), landing: stopped('check') }, inColumn)).host)).toBe('Check failed 1h');
-    // It is not the work that is in the way here, and to merge again is what follows.
-    expect(below((await card({ status: 'waiting', updated_at: hoursAgo(1), landing: stopped('in_the_way') }, inColumn)).host)).toBe('Uncommitted changes 1h Merge');
+    // To merge again follows on something that the person does first, which the task names.
+    expect(below((await card({ status: 'waiting', updated_at: hoursAgo(1), landing: stopped('in_the_way') }, inColumn)).host)).toBe('Uncommitted changes 1h');
   });
 
   it('waiting for GitHub: that alone, as the person is not waited for', async () => {
