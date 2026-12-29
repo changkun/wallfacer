@@ -1,5 +1,5 @@
 // The hooks that a repository brings in its file, and how a person allows them.
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { HookFile, Hooks } from '../api/types.gen';
 import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useUiStore } from '../stores/ui';
@@ -127,11 +127,11 @@ it('keeps the part open with the reason and shows the new version when the file 
 });
 
 it('says why a file cannot be used, and does not offer to allow it', async () => {
-  await settings(fileOf({ hooks: {}, fault: 'neutron.yaml is not valid YAML, see line 2.' }));
+  await settings(fileOf({ hooks: {}, before: { made: [{ run: 'npm ci' }] }, fault: 'neutron.yaml is not valid YAML, see line 2.' }));
   expect(texts(row())).toBe('neutron.yaml Not valid');
   expect(at('After checkout')).toBe('Not allowed yet');
   await press(/^neutron\.yaml/);
-  expect(part()!.textContent).toContain('neutron.yaml is not valid YAML, see line 2.');
+  expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Never for this repository'); // and not that all of it was removed
   expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Never for this repository']);
 });
 
@@ -157,9 +157,11 @@ it('names the repository where there are several, and shows its lists only for i
 });
 
 it('opens the file that a notice or a card leads to', async () => {
+  const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
   useUiStore().hooksToRead = '/srv/api';
   await settings(fileOf());
   expect(part()).not.toBeNull();
+  expect(shown.mock.contexts).toContain(part()); // the settings above it are longer than a screen
   expect(document.activeElement).toBe(row());
   await press('Done');
   expect(useUiStore().hooksToRead).toBe('');

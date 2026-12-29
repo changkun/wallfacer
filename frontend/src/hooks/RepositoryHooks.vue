@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The file with hooks that a repository brings: whether it is allowed, and below it, after a
 // press, all that it has run. Nothing of it runs before a person has read and allowed it.
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { HookFile } from '../api/types.gen';
 import { HOOK_MOMENT } from '../lib/labels';
 import { useAction } from '../ui/action';
@@ -19,10 +19,13 @@ const props = defineProps<{
 
 const open = ref(!!props.wanted);
 const row = ref<HTMLButtonElement | null>(null);
+const part = ref<HTMLElement | null>(null);
 onMounted(() => { if (props.wanted) row.value?.focus(); });
+// The settings are long, and the part opens at their end.
+watch(part, (opened) => opened?.scrollIntoView({ block: 'nearest' }));
 
 const asks = computed(() => props.file.state === 'asks');
-const sections = computed(() => sectionsOf(props.file));
+const sections = computed(() => (props.file.fault ? [] : sectionsOf(props.file)));
 const answering = useAction((answer: 'allowed' | 'never') => props.answer(answer), { failed: 'Your answer was not saved.', inline: true });
 async function answer(what: 'allowed' | 'never') {
   if (!await answering.run(what)) return;
@@ -41,7 +44,7 @@ async function answer(what: 'allowed' | 'never') {
     <span v-else class="repo-hooks__state">{{ file.state === 'allowed' ? 'Allowed' : 'Ignored' }}</span>
     <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />
   </button>
-  <div v-if="open" class="row repo-hooks__part" role="group" :aria-label="`${HOOK_FILE}${name ? ` of ${name}` : ''}`">
+  <div v-if="open" ref="part" class="row repo-hooks__part" role="group" :aria-label="`${HOOK_FILE}${name ? ` of ${name}` : ''}`">
     <p v-if="file.fault" class="repo-hooks__fault">{{ file.fault }}</p>
     <section v-for="s in sections" :key="s.moment">
       <h4>{{ HOOK_MOMENT[s.moment] }}</h4>
@@ -97,6 +100,7 @@ async function answer(what: 'allowed' | 'never') {
   gap: 12px;
   border-top: 0;
   font-size: var(--fs-base);
+  scroll-margin-top: 40px; /* the row */
 }
 h4 {
   margin: 0 0 4px;
