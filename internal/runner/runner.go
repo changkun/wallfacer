@@ -7,7 +7,6 @@ import (
 	"context"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -38,15 +37,6 @@ import (
 // ListProcesses describes the agents that run.
 func (r *Runner) ListProcesses() ([]executor.Process, error) {
 	return r.backend.List(context.Background())
-}
-
-// AgentsWork is whether an agent works now, for a task, in a chat or on its own.
-func (r *Runner) AgentsWork() bool {
-	processes, err := r.ListProcesses()
-	if err != nil {
-		return true // they may
-	}
-	return len(processes) > 0 || r.inProcess.Load() > 0
 }
 
 // TaskLogReader reads what the agents that work on the task print, from the
@@ -117,7 +107,6 @@ type Runner struct {
 	line             line                             // the accepted work and its turn to land
 	changed          changedFiles                     // what the tasks have changed
 	working          workingAgents                    // the agents that work on a task right now
-	inProcess        atomic.Int32                     // how many agents run that have no process
 	hooking          hooking                          // the hooks that run right now
 	after            afterwards                       // the turns of those that come after a landing or a release
 	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation

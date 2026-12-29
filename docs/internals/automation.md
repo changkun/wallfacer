@@ -161,9 +161,9 @@ Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinishe
 
 ## Keeping the Computer Awake
 
-`internal/awake` keeps the computer from going to sleep by itself while an agent works. `Keeper.Follow` asks `Runner.AgentsWork` every 5 seconds, which counts the processes of agents, those of chats included, and the agents that run in this process. It lets go two minutes after the last one, because the steps of a task follow each other within that time and a computer that has been idle for long could go to sleep in between. A `Keeper` holds what the system gives: `caffeinate` on macOS, `gnome-session-inhibit` in GNOME, `systemd-inhibit` elsewhere on Linux, and a thread with `SetThreadExecutionState` on Windows. The programs run a `cat` whose input is a pipe of this process, so a hold ends with the server also when that is killed. A program that begins and is then refused is an error, because `run` waits until the `cat` has been reached.
+`internal/awake` keeps the computer from going to sleep by itself while the server runs. A `Keeper` holds what the system gives: `caffeinate` on macOS, `gnome-session-inhibit` in GNOME, `systemd-inhibit` elsewhere on Linux, and a thread with `SetThreadExecutionState` on Windows. The programs run a `cat` whose input is a pipe of this process, so a hold ends with the server also when that is killed. A program that begins and is then refused is an error, because `run` waits until the `cat` has been reached.
 
-`WALLFACER_KEEP_AWAKE` is `true` for as long as the server runs and `false` for never. `GET /api/env` has it as `always`, `never` or `working`, and the console shows it only when it is not `working`. Where nothing can keep the computer awake, `always` is refused, and an agent that begins leaves a line in the log.
+`GET /api/env` says whether the computer is kept awake now, and not what the setting wants. So the switch is off where nothing can keep it awake.
 
 ## Looking for a Newer Release
 

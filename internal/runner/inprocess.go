@@ -92,8 +92,6 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 	defer end(nil)
 	heard := hear(r.silence, end)
 	defer heard.stop()
-	r.inProcess.Add(1)
-	defer r.inProcess.Add(-1)
 	run.shift.begin()
 	output := tee(&printed, run.live, listen(agent, run.shift), heard)
 	work := inprocess.Work{

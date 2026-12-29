@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
@@ -130,7 +129,7 @@ type envConfigResponse struct {
 	ReviewForks          int               `json:"review_forks"`
 	ReviewRounds         int               `json:"review_rounds"`
 	ReviewCostCap        int               `json:"review_cost_cap"`
-	KeepAwake            awake.When        `json:"keep_awake"`
+	KeepAwake            bool              `json:"keep_awake"`        // whether the computer is kept awake now
 	LookForUpdates       bool              `json:"look_for_updates"`  // whether wallfacer looks for a newer release of itself
 	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
 	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
@@ -190,7 +189,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewForks:          reviewForks,
 		ReviewRounds:         reviewRounds,
 		ReviewCostCap:        reviewCap,
-		KeepAwake:            cfg.KeepAwake,
+		KeepAwake:            h.host.Awake(),
 		LookForUpdates:       cfg.LookForUpdates,
 		NotifyWaiting:        cfg.NotifyWaiting,
 		NotifyFailing:        cfg.NotifyFailing,
@@ -229,7 +228,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewRounds         *float64           `json:"review_rounds"`
 		ReviewCostCap        *float64           `json:"review_cost_cap"`
 		TerminalEnabled      *bool              `json:"terminal_enabled"`
-		KeepAwake            *awake.When        `json:"keep_awake"`
+		KeepAwake            *bool              `json:"keep_awake"`
 		LookForUpdates       *bool              `json:"look_for_updates"`
 		NotifyWaiting        *bool              `json:"notify_waiting"`
 		NotifyFailing        *bool              `json:"notify_failing"`
@@ -252,7 +251,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		TestModel:        trimmed(req.TestModel),
 		SmallModel:       trimmed(req.SmallModel),
 		TerminalEnabled:  envBool(req.TerminalEnabled),
-		KeepAwake:        req.KeepAwake,
+		KeepAwake:        envBool(req.KeepAwake),
 		LookForUpdates:   envBool(req.LookForUpdates),
 		NotifyWaiting:    envBool(req.NotifyWaiting),
 		NotifyFailing:    envBool(req.NotifyFailing),

@@ -433,9 +433,6 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the model was not asked")
 	}
-	if !r.AgentsWork() {
-		t.Error("an agent runs in this process, and none is said to work")
-	}
 	if err := s.CancelTask(t.Context(), task.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -448,8 +445,5 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 	r.backgroundWg.Wait()
 	if got, err := s.GetTask(t.Context(), task.ID); err != nil || got.Status != store.TaskStatusCancelled {
 		t.Errorf("status = %v, %v, want cancelled", got.Status, err)
-	}
-	if r.AgentsWork() {
-		t.Error("an agent is said to work after the last one has ended")
 	}
 }

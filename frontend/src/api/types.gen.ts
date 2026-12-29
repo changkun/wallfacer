@@ -285,9 +285,6 @@ export interface AutomationSwitches {
   issue_label: string;
 }
 
-/** When is how long the computer is kept awake. */
-export type AwakeWhen = 'always' | 'never' | 'working';
-
 /** A Fault is why there is no backup. */
 export type BackupFault = 'denied' | 'failed' | 'full' | 'gone';
 
@@ -1148,7 +1145,8 @@ export interface EnvConfig {
   review_forks: number;
   review_rounds: number;
   review_cost_cap: number;
-  keep_awake: AwakeWhen;
+  /** whether the computer is kept awake now */
+  keep_awake: boolean;
   /** whether wallfacer looks for a newer release of itself */
   look_for_updates: boolean;
   /** tells the person when a task waits for them */

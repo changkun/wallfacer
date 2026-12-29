@@ -39,7 +39,7 @@ The card of a routine on the board says when it runs next. Its menu ⋯ has **Ru
 
 ## When it runs
 
-A routine runs whether you look at its workspace or not, as long as Wallfacer runs. What happens to a run that was missed, because Wallfacer was not running or the computer was asleep (it is [kept awake](configuration.md#execution) only while an agent runs), depends on how it is set:
+A routine runs whether you look at its workspace or not, as long as Wallfacer runs. What happens to a run that was missed, because Wallfacer was not running or the computer was asleep, depends on how it is set:
 
 - **Daily**: it is made up for once, unless the next run is nearer. A run that was due at 9 in the morning is made up for until 9 in the evening when it runs every day.
 - **Interval**: it runs once as soon as it can, also after the routine was paused. The next run is one interval later.

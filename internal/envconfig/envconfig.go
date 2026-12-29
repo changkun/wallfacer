@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/dotenv"
@@ -52,9 +51,8 @@ type Config struct {
 	// each by the variable that its [harness.Program] names.
 	Binaries        harness.Binaries
 	TerminalEnabled bool // WALLFACER_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
-	// KeepAwake is WALLFACER_KEEP_AWAKE: always for "true", never for "false", and while an
-	// agent works when unset.
-	KeepAwake awake.When
+	// KeepAwake keeps the computer from going to sleep by itself while the server runs.
+	KeepAwake bool // WALLFACER_KEEP_AWAKE, true when unset
 	// LookForUpdates asks once a day whether there is a newer release.
 	LookForUpdates bool // WALLFACER_LOOK_FOR_UPDATES, true when unset
 
@@ -136,7 +134,7 @@ func Parse(path string) (Config, error) {
 	cfg := Config{
 		SecretStore:            "file",
 		TerminalEnabled:        true,
-		KeepAwake:              awake.WhileWorking,
+		KeepAwake:              true,
 		LookForUpdates:         true,
 		AgentSessionWindowDays: 30,
 		MaxAgents:              constants.DefaultMaxAgents,
@@ -218,7 +216,7 @@ func Parse(path string) (Config, error) {
 		case "WALLFACER_TERMINAL_ENABLED":
 			cfg.TerminalEnabled = v != "false"
 		case "WALLFACER_KEEP_AWAKE":
-			cfg.KeepAwake = awakeFor(v)
+			cfg.KeepAwake = v != "false"
 		case "WALLFACER_LOOK_FOR_UPDATES":
 			cfg.LookForUpdates = v != "false"
 		case "WALLFACER_NOTIFY_WAITING":
@@ -308,7 +306,7 @@ type Updates struct {
 	ReviewRounds     *string
 	ReviewCostCap    *string
 	TerminalEnabled  *string
-	KeepAwake        *awake.When
+	KeepAwake        *string
 	LookForUpdates   *string
 	NotifyWaiting    *string
 	NotifyFailing    *string
@@ -343,7 +341,7 @@ func Update(path string, u Updates) error {
 		"WALLFACER_REVIEW_ROUNDS":     u.ReviewRounds,
 		"WALLFACER_REVIEW_COST_CAP":   u.ReviewCostCap,
 		"WALLFACER_TERMINAL_ENABLED":  u.TerminalEnabled,
-		"WALLFACER_KEEP_AWAKE":        awakeAs(u.KeepAwake),
+		"WALLFACER_KEEP_AWAKE":        u.KeepAwake,
 		"WALLFACER_LOOK_FOR_UPDATES":  u.LookForUpdates,
 		"WALLFACER_NOTIFY_WAITING":    u.NotifyWaiting,
 		"WALLFACER_NOTIFY_FAILING":    u.NotifyFailing,
@@ -354,24 +352,6 @@ func Update(path string, u Updates) error {
 		"WALLFACER_GITHUB_APP":        u.GitHubApp,
 	}
 	return updateFile(path, updates)
-}
-
-// awakeFor reads WALLFACER_KEEP_AWAKE, and awakeAs writes it.
-func awakeFor(value string) awake.When {
-	switch value {
-	case "":
-		return awake.WhileWorking
-	case "false":
-		return awake.Never
-	}
-	return awake.Always
-}
-
-func awakeAs(when *awake.When) *string {
-	if when == nil {
-		return nil
-	}
-	return new(map[awake.When]string{awake.Always: "true", awake.Never: "false"}[*when])
 }
 
 // Set changes settings by their names. An empty value takes the line of one out, also when

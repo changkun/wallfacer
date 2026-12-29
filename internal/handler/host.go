@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 
-	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/newer"
 )
 
@@ -21,8 +20,10 @@ type Host interface {
 	FolderWindow(r *http.Request) bool
 	// StartedIn is the repository in which the person started wallfacer, or empty.
 	StartedIn() string
-	// KeepAwake sets when the computer is kept from going to sleep by itself.
-	KeepAwake(when awake.When) error
+	// Awake reports whether the computer is kept from going to sleep by itself.
+	Awake() bool
+	// KeepAwake begins to do so, or stops to.
+	KeepAwake(on bool) error
 	// ShowsNotices reports whether the computer shows a notice while no page can.
 	ShowsNotices() bool
 	// Newer is the release that is newer than this program, or nil when none is known.
@@ -51,8 +52,9 @@ type noHost struct{}
 func (noHost) SignIn() SignIn                  { return SignIn{} }
 func (noHost) FolderWindow(*http.Request) bool { return false }
 func (noHost) StartedIn() string               { return "" }
-func (noHost) KeepAwake(when awake.When) error {
-	if when == awake.Always {
+func (noHost) Awake() bool                     { return false }
+func (noHost) KeepAwake(on bool) error {
+	if on {
 		return errors.New("the computer is not known here")
 	}
 	return nil

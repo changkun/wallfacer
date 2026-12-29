@@ -74,7 +74,7 @@ func TestServer_SaysThatThereIsANewerRelease(t *testing.T) {
 	before := asked.Load()
 	start()
 	wantResponse(t, ask(http.MethodGet, "/api/env", ""), http.StatusOK, `"look_for_updates":false`)
-	wantResponse(t, ask(http.MethodPut, "/api/env", `{"keep_awake":"never"}`), http.StatusNoContent, "")
+	wantResponse(t, ask(http.MethodPut, "/api/env", `{"keep_awake":false}`), http.StatusNoContent, "")
 	sc.Shutdown() // it would end a question that was on its way
 	if got := asked.Load(); got != before {
 		t.Errorf("%d requests by a server that was started with the setting off", got-before)

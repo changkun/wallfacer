@@ -18,7 +18,7 @@ const ENV: Partial<EnvConfig> = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
   model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000,
-  keep_awake: 'working', look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
+  keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };
 const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, workspaces: [], models: [] };
 
@@ -79,16 +79,31 @@ it('has the name of a setting and its value in a row', async () => {
 
 it('has what nearly nobody changes only where somebody has, with the way back', async () => {
   const agents = () => [...document.querySelectorAll('section[aria-label="Agents"] .row')].map(textsIn);
-  let env: Partial<EnvConfig> = { ...ENV, max_test_parallel_tasks: 4, keep_awake: 'always' };
+  let env: Partial<EnvConfig> = { ...ENV, max_test_parallel_tasks: 4 };
   const { saved } = await open('/settings', { 'GET /api/env': () => env });
-  expect(agents()).toEqual(['Parallel tasks', 'Prompts Edit…', 'Parallel tests 4 Reset', 'Prevent sleep Always Reset']);
-  env = { ...ENV, keep_awake: 'never' };
-  await press('Reset Parallel tests');
-  expect(agents()).toEqual(['Parallel tasks', 'Prompts Edit…', 'Prevent sleep Never Reset']);
+  expect(agents()).toEqual(['Parallel tasks', 'Prompts Edit…', 'Prevent sleep', 'Parallel tests 4 Reset']);
   env = ENV;
-  await press('Reset Prevent sleep');
-  expect(agents()).toEqual(['Parallel tasks', 'Prompts Edit…']);
-  expect(saved()).toEqual([{ max_test_parallel_tasks: 0 }, { keep_awake: 'working' }]);
+  await press('Reset Parallel tests');
+  expect(agents()).toEqual(['Parallel tasks', 'Prompts Edit…', 'Prevent sleep']);
+  expect(saved()).toEqual([{ max_test_parallel_tasks: 0 }]);
+});
+
+it('keeps the computer awake or not, and says why it cannot', async () => {
+  const { saved } = await open();
+  const keeps = () => control('Prevent sleep').getAttribute('aria-checked');
+  expect(keeps()).toBe('true');
+  await press('Prevent sleep');
+  expect(saved()).toEqual([{ keep_awake: false }]);
+  expect(keeps()).toBe('false');
+});
+
+it('leaves the switch off where the computer cannot be kept awake', async () => {
+  await open('/settings', {
+    'GET /api/env': { ...ENV, keep_awake: false }, 'PUT /api/env': new Refusal(503, 'This computer cannot be kept awake by Wallfacer.', 'settings_awake'),
+  });
+  await press('Prevent sleep');
+  expect(control('Prevent sleep').getAttribute('aria-checked')).toBe('false');
+  expect(useToastStore().toasts.map((t) => t.message).join()).toContain('This computer cannot be kept awake by Wallfacer.');
 });
 
 it.each([

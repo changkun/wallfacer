@@ -279,9 +279,6 @@ func TestGenerateCommitMessageRespectsCallerContext(t *testing.T) {
 		infos, err := runner.ListProcesses()
 		return err == nil && len(infos) == 1
 	})
-	if !runner.AgentsWork() {
-		t.Error("an agent runs, and none is said to work")
-	}
 	cancel()
 
 	select {

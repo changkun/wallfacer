@@ -2,7 +2,7 @@
 // written out to come from types.gen.ts, here under the names the console uses.
 export type {
   Account, AccountTestResponse, AgentDefinition as Agent, AgentEvent, AgentToolCall, AgentUsage,
-  AttachedFile, AwakeWhen, BackupSettings, BoardAct, BoardPart, BoardPerson, BoardRules, BoardTask, BoardTaskDetail, Calendar,
+  AttachedFile, BackupSettings, BoardAct, BoardPart, BoardPerson, BoardRules, BoardTask, BoardTaskDetail, Calendar,
   CalendarAccount, CalendarConnecting, CalendarEvent, CalendarSettings, ChatAcknowledgement, ChatCommand, ChatMessage,
   ChatSession, ChatStart, Computer, ConnectionState, Daily, Day, DefinitionProblem, DeviceBy, DeviceCode,
   DeviceSignIn as DeviceStartResponse, DeviceSignInProgress as DevicePollResponse, DeviceWay, DocEntry, EditableEvent,

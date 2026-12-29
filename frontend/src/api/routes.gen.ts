@@ -8,7 +8,6 @@ import type {
   AppProgram,
   AttachedFile,
   AutomationSwitches,
-  AwakeWhen,
   BackupSettings,
   BatchCreateResponse,
   BatchTaskInput,
@@ -819,7 +818,7 @@ export interface Routes {
       review_rounds?: number | null;
       review_cost_cap?: number | null;
       terminal_enabled?: boolean | null;
-      keep_awake?: AwakeWhen | null;
+      keep_awake?: boolean | null;
       look_for_updates?: boolean | null;
       notify_waiting?: boolean | null;
       notify_failing?: boolean | null;

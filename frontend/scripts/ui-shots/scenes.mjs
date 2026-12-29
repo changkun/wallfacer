@@ -875,7 +875,7 @@ export const SCENES = {
   'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },
   settings: { at: '/settings' },
   'settings-execution': { at: '/settings?tab=execution', before: everySwitch },
-  'settings-execution-changed': { at: '/settings?tab=execution', before: answers('**/api/env', { max_test_parallel_tasks: 4, keep_awake: 'always' }) },
+  'settings-execution-changed': { at: '/settings?tab=execution', before: answers('**/api/env', { max_test_parallel_tasks: 4 }) },
   'settings-models': { at: '/settings?tab=models' },
   'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
   'settings-models-failed': {

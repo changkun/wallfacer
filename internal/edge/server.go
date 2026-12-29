@@ -120,7 +120,9 @@ func (sc *ServerComponents) Serve() error {
 func (sc *ServerComponents) Shutdown() {
 	sc.tasks.Leave()
 	sc.Stop()
-	_ = sc.awake.Keep(awake.Never) // fails only where it should be kept awake
+	if err := sc.awake.Keep(false); err != nil {
+		logger.Main.Warn("the computer is still kept awake", "error", err)
+	}
 	sc.looker.Look(false)
 
 	logger.Main.Info("shutting down http server")
