@@ -21,7 +21,7 @@ const opened = reactive(new Set<string>());
   <ul class="checks" :class="{ 'checks--plain': plain }" :aria-label="label">
     <li v-for="c in checks" :key="c.key" :class="{ 'checks__named': c.step }">
       <component :is="c.opens ? 'details' : 'div'" @toggle="opened.add(c.key)">
-        <component :is="c.opens ? 'summary' : 'div'" class="check" :class="{ 'check--text': c.text }">
+        <component :is="c.opens ? 'summary' : 'div'" class="check">
           <AppIcon v-if="c.opens" class="check__opens" name="chevron-right" :size="12" />
           <span v-if="c.standing && !plain" class="check__mark"><AppIcon v-if="c.standing === 'shown'" name="check" :size="14" /><StateGlyph v-else :glyph="GLYPH[c.standing]" label="" :size="14" /></span>
           <MarkdownText v-if="c.text" class="check__says" :text="c.text" />
@@ -45,12 +45,21 @@ const opened = reactive(new Set<string>());
 </template>
 
 <style scoped>
+/* A mark, an arrow and a button stand beside the first line, however many there are. */
 .checks {
+  --row: max(36px, var(--touch));
+  --line: 20px;
+  /* What the arrow takes before the mark. */
+  --arrow: 20px;
+  /* The ground of a line goes beyond the edge of the text, as that of a button does. */
+  --out: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .checks > li {
+  /* What the button at its end takes. */
+  --step: 0px;
   position: relative;
 }
 .checks > li + li {
@@ -58,50 +67,60 @@ const opened = reactive(new Set<string>());
 }
 .check {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  min-height: max(36px, var(--touch));
-  padding: 7px 8px 7px 26px;
+  margin-inline: calc(-1 * var(--out));
+  padding: calc((var(--row) - var(--line)) / 2) calc(var(--out) + var(--step)) calc((var(--row) - var(--line)) / 2) var(--out);
   border-radius: var(--r-sm);
+  line-height: var(--line);
   list-style: none;
 }
-.checks--plain .check {
-  padding-left: 0;
+div.check {
+  padding-left: calc(var(--out) + var(--arrow));
+}
+.checks--plain div.check {
+  padding-left: var(--out);
 }
 .check::-webkit-details-marker {
   display: none;
 }
 summary.check {
-  padding-left: 6px;
   cursor: pointer;
 }
 summary.check:hover {
   background: var(--bg-hover);
 }
 .check__opens {
-  flex: none;
   color: var(--ink-4);
 }
-details[open] > .check > .check__opens {
+.check > .check__opens {
+  margin-top: calc((var(--line) - 12px) / 2);
+}
+details[open] > .check .check__opens {
   rotate: 90deg;
 }
-/* Its mark stands beside the first line. */
-.check--text {
-  align-items: flex-start;
-}
-.check--text > .check__mark {
-  height: 1.6em;
-}
-.check__mark {
+.check__mark,
+.check__by {
   display: flex;
   flex: none;
   align-items: center;
+  height: var(--line);
+}
+.check__mark {
   color: var(--ink-3);
+}
+.check__by {
+  gap: 4px;
 }
 .check__says {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* Markdown is a line of the list like the others, and not a text of its own. */
+.check > .check__says {
+  font-size: inherit;
+  line-height: inherit;
 }
 .check__where {
   margin-right: 6px;
@@ -128,45 +147,41 @@ details[open] > .check .check__rest {
   flex: none;
   width: 34px;
   height: 22px;
+  margin-block: -1px;
   border: 1px solid var(--rule);
   border-radius: var(--r-xs);
   object-fit: cover;
   object-position: top;
 }
-.check__by {
-  display: flex;
-  flex: none;
-  gap: 4px;
-}
-/* It begins below the words of its line. */
+/* It begins below the mark of its line. */
 .check__shown {
-  padding: 4px 8px 14px 26px;
+  padding: 4px 0 14px var(--arrow);
 }
 .check__below {
-  padding: 0 8px 10px 26px;
+  padding: 0 0 10px var(--arrow);
 }
 /* A button is no part of what a press opens, so it lies over the end of the line. */
 .check__step {
   position: absolute;
   top: 0;
-  right: 4px;
+  right: 0;
   display: flex;
   align-items: center;
-  height: max(36px, var(--touch));
+  height: var(--row);
 }
-li:has(> .check__step > button) .check {
-  padding-right: 68px;
+.checks > li:has(> .check__step > button) {
+  --step: 64px;
 }
 /* Its button has two words. */
-.checks > .checks__named .check {
-  padding-right: 100px;
+.checks > li.checks__named:has(> .check__step > button) {
+  --step: 96px;
 }
 @media (max-width: 860px) {
-  li:has(> .check__step > button) .check {
-    padding-right: 80px;
+  .checks > li:has(> .check__step > button) {
+    --step: 76px;
   }
-  .checks > .checks__named .check {
-    padding-right: 116px;
+  .checks > li.checks__named:has(> .check__step > button) {
+    --step: 112px;
   }
 }
 </style>

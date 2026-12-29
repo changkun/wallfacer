@@ -18,6 +18,7 @@ defineProps<{ title: string }>();
   align-items: center;
   gap: 8px;
   min-height: max(36px, var(--touch));
+  margin-inline: -6px;
   padding: 0 6px;
   border-radius: var(--r-sm);
   list-style: none;
@@ -36,6 +37,6 @@ defineProps<{ title: string }>();
   rotate: 90deg;
 }
 .part__in {
-  padding: 4px 6px 18px 26px;
+  padding: 4px 0 18px 20px;
 }
 </style>
