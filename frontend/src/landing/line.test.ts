@@ -27,7 +27,7 @@ describe('a task that lands', () => {
 
   it('does without a branch where none is known', () => {
     const text = (at: object) => standing(aTask({ status: 'committing', landing: { accepted_at: '', in: { '/srv/notes': at } } })).text;
-    expect(text({ place: 2 })).toBe('2nd in line');
+    expect(text({ place: 2 })).toBe('2nd in queue');
     expect(text({ place: 1, held: true })).toBe('Merging paused');
   });
 

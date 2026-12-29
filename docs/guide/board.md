@@ -100,14 +100,14 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to the top**, **Delete** |
 | in progress | **Cancel**, **Delete** |
 | waiting | **Done**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
-| merging | **Take out** |
+| merging | **Remove from queue** |
 | failed | **Resume**, **Run again**, **Sync**, **Cancel**, **Delete** |
 | done | **Archive**, **Run again**, **Delete** |
 | cancelled | **Run again**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
 - **Done** accepts the work, so that it goes onto its branch; see [Merging](#merging).
-- **Take out** takes the work out of the line again. The task waits for you as before.
+- **Remove from queue** takes the work out of the queue again. The task waits for you as before.
 - **Resume** goes on in the same session of the agent.
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).

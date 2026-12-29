@@ -58,8 +58,8 @@ You can do all of this while tasks are at work, because each has a working copy 
 
 When accepted work cannot go onto a branch, the reason stands below it, and the tasks for this branch wait:
 
-- **It has commits here that are not on the remote, which has others.** Wallfacer does not change your commits without asking. **Rebase my commits** puts them on top of those of the remote. You can also do it yourself in a terminal; the tasks go on by themselves then.
-- **The remote does not answer.** It is asked again every 30 seconds, or at once with **Ask again**.
+- **Local and remote have diverged.** Both have commits that the other does not have, and Wallfacer does not change yours without asking. **Rebase local commits** puts them on top of those of the remote. You can also do it yourself in a terminal; the tasks go on by themselves then.
+- **The remote is unreachable.** Wallfacer tries again every 30 seconds, or at once with **Retry**.
 
 The list that opens with a press on the branch also names the tasks that are merged there, in their order.
 

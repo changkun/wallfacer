@@ -70,14 +70,14 @@ async function show(at: string) {
       <template #default="{ value }">
         <div class="pull">
           <aside class="pull__side">
-            <LoadState :of="reading" failed="What agents found could not be loaded.">
+            <LoadState :of="reading" failed="The agent review could not be loaded.">
               <template #default="{ value: got }"><ReadingPart :place="place" :reading="got.reading" :head="value.head" @begun="begun" /></template>
             </LoadState>
             <ReviewForm :place="place" :pull="value" :files="files" @show="show" @posted="router.push(SHIPPING)" />
           </aside>
           <div class="pull__changes">
             <div v-if="value.text.trim()" class="pull__text"><MarkdownText :text="value.text" /></div>
-            <p v-if="!files.length" class="pull__none">It changes no file.</p>
+            <p v-if="!files.length" class="pull__none">No files changed.</p>
             <DiffFileView
               v-for="f in files" :key="fileKey(f)" :file="f" :target="target" :below="below" commentable @comment="comment(f, $event)"
             >

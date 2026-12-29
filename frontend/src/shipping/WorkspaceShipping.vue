@@ -42,15 +42,15 @@ function save() {
   <ShipFlow :shipping="written.shipping" of="the workspace" @change="change({ shipping: $event })" />
   <section v-for="folder in own" :key="folder" class="own-way" :aria-label="nameOf(folder)">
     <h4 :title="folder">{{ nameOf(folder) }}</h4>
-    <button type="button" class="icon-btn sm" :aria-label="`Same as the others for ${nameOf(folder)}`" title="Same as the others" @click="follow(folder)">
+    <button type="button" class="icon-btn sm" :aria-label="`Use the workspace setup for ${nameOf(folder)}`" title="Use the workspace setup" @click="follow(folder)">
       <AppIcon name="close" :size="13" />
     </button>
     <ShipFlow :shipping="written.shipping_of[folder]!" :of="nameOf(folder)" @change="set(folder, $event)" />
   </section>
   <AppMenu
-    v-if="workspace.folders.length > 1 && others.length" label="Different for a repository" align="start" button-class="btn quiet at-edge own-way__add" :items="others"
+    v-if="workspace.folders.length > 1 && others.length" label="Override for a repository" align="start" button-class="btn quiet at-edge own-way__add" :items="others"
     @select="set($event, written.shipping)"
-  ><AppIcon name="add" :size="14" /> Different for a repository</AppMenu>
+  ><AppIcon name="add" :size="14" /> Override for a repository</AppMenu>
   <div v-if="draft" class="own-way__draft">
     <button type="button" class="btn" @click="save">Save</button>
     <button type="button" class="btn quiet" @click="draft = null">Cancel</button>

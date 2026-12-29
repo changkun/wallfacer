@@ -9,7 +9,7 @@ export const releases = (r: Repository) => r.by_tag || r.releases.length > 0;
 /** Why nothing of a repository can be released now, or ''. */
 export function whyNot(r: Repository): string {
   if (!r.by_tag || r.releasing || !r.waiting.length) return '';
-  if (r.by_owners === 'never') return 'Only owners of your organization make releases.';
+  if (r.by_owners === 'never') return 'Only owners of your organization can release.';
   if (r.releasable) return '';
   const last = r.releases[0]?.tag;
   return last ? `No commit after ${last} has passed its checks.` : 'No commit has passed its checks.';

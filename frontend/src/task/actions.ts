@@ -45,7 +45,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   unarchive: { label: 'Unarchive', icon: 'restore', title: 'Put it back on the board' },
   restore: { label: 'Restore', icon: 'restore', title: 'Take it out of the trash' },
   top: { label: 'Move to the top', icon: 'up', title: 'Put it first in the backlog' },
-  'take-out': { label: 'Take out', icon: 'back', title: 'Take it out of the line. It waits for you again' },
+  'take-out': { label: 'Remove from queue', icon: 'back', title: 'Do not merge it yet' },
   'take-back': { label: 'Revert', icon: 'back', title: 'Undo its changes with a new task' },
   'hand-over': { label: 'Hand over…', icon: 'team', title: 'Leave it to somebody else on the team' },
   cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and throw its changes away', danger: true },

@@ -26,7 +26,7 @@ interface Shown { id: Step; name: string; icon: IconName; hue: string; value: st
 const steps = computed<Shown[]>(() => {
   const { land, check, release, command } = props.shipping;
   return [
-    { id: 'check', name: 'Check', icon: 'test', hue: 'var(--hue-2)', value: check || (props.proposed ? 'As in each workspace' : 'No check'), code: !!check, off: !check },
+    { id: 'check', name: 'Check', icon: 'test', hue: 'var(--hue-2)', value: check || (props.proposed ? 'Set by each workspace' : 'No check'), code: !!check, off: !check },
     { id: 'merge', name: 'Merge', icon: MERGE[land].icon, hue: 'var(--hue-1)', value: MERGE[land].name },
     { id: 'release', name: 'Release', icon: RELEASE[release].icon, hue: 'var(--hue-5)', value: release === 'tag' && command ? command : RELEASE[release].name, code: release === 'tag' && !!command, off: release === 'none' },
   ];
@@ -65,8 +65,8 @@ const cards = computed(() => {
         </component>
         <div v-if="open === step.id && !fixed" class="flow__open" :style="{ '--of-step': step.hue }">
           <label v-if="step.id === 'check'" class="flow__field">
-            <span>Command that has to pass before a merge</span>
-            <input v-model="check" class="field flow__command" type="text" :placeholder="proposed ? 'The check of each workspace' : 'No check'" autocomplete="off" spellcheck="false" @change="change({ check: check.trim() })">
+            <span>Command that must pass before a merge</span>
+            <input v-model="check" class="field flow__command" type="text" :placeholder="proposed ? 'Set by each workspace' : 'No check'" autocomplete="off" spellcheck="false" @change="change({ check: check.trim() })">
           </label>
           <div v-else class="flow__cards">
             <button v-for="card in cards" :key="card.value" type="button" class="flow__card" :aria-pressed="card.on" @click="card.choose()">
@@ -76,9 +76,9 @@ const cards = computed(() => {
             </button>
           </div>
           <label v-if="step.id === 'release' && shipping.release === 'tag'" class="flow__field">
-            <span>Create the tag with</span>
-            <input v-model="command" class="field flow__command" type="text" :placeholder="proposed ? 'The command of each workspace' : 'Wallfacer'" autocomplete="off" spellcheck="false" @change="change({ command: command.trim() })">
-            <small>Or a command of the repository, with <code>{version}</code> where the version goes.</small>
+            <span>Release command</span>
+            <input v-model="command" class="field flow__command" type="text" :placeholder="proposed ? 'Set by each workspace' : 'make release VERSION={version}'" autocomplete="off" spellcheck="false" @change="change({ command: command.trim() })">
+            <small>Optional. Without one, Wallfacer pushes the tag. <code>{version}</code> becomes the version.</small>
           </label>
         </div>
       </template>

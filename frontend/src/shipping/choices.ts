@@ -14,15 +14,15 @@ export const LANDS: Record<ShippingLand, string> = {
 export interface Choice { icon: IconName; name: string; does: string }
 
 export const MERGE: Record<ShippingLand, Choice> = {
-  here: { icon: 'branch', name: 'On this computer', does: 'Into the branch here. Nothing is pushed.' },
-  push: { icon: 'up', name: 'Push', does: 'Into the branch, which is then pushed.' },
-  pull: { icon: 'pull', name: 'Pull request', does: 'Opens one, which you merge.' },
-  pull_auto: { icon: 'automation', name: 'Auto-merge', does: 'Opens a pull request. GitHub merges it when it may.' },
+  here: { icon: 'branch', name: 'On this computer', does: 'Merges into your local branch. Nothing is pushed.' },
+  push: { icon: 'up', name: 'Push', does: 'Merges into your local branch and pushes it.' },
+  pull: { icon: 'pull', name: 'Pull request', does: 'Opens a pull request that you merge.' },
+  pull_auto: { icon: 'automation', name: 'Auto-merge', does: 'Opens a pull request. GitHub merges it when it is ready.' },
 };
 export const RELEASE: Record<ShippingWhen, Choice> = {
-  none: { icon: 'minus', name: 'Not from here', does: 'Wallfacer releases nothing.' },
-  tag: { icon: 'tag', name: 'Version tag', does: 'You choose a version, and its tag is pushed.' },
-  landing: { icon: 'shipping', name: 'Every merge', does: 'Each merge goes out by itself.' },
+  none: { icon: 'minus', name: 'No releases', does: 'Wallfacer does not release anything.' },
+  tag: { icon: 'tag', name: 'Version tag', does: 'Pushes a tag for the version you choose.' },
+  landing: { icon: 'shipping', name: 'Every merge', does: 'Each merge is deployed or published automatically.' },
 };
 
 const FOUND: Record<Exclude<ShippingReason, 'organization'>, string> = {

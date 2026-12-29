@@ -12,7 +12,7 @@ export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 export type Glyph = 'todo' | 'ready' | 'part' | 'run' | 'wait' | 'done' | 'failed' | 'cancelled';
 
 export const GLYPH: Record<Glyph, string> = {
-  todo: 'Not begun', ready: 'Ready', part: 'Partly done', run: 'At work', wait: 'Waits for you', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
+  todo: 'Not started', ready: 'Ready', part: 'Partly done', run: 'Running', wait: 'Waiting for you', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
 };
 
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph: Glyph }> = {

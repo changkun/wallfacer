@@ -22,8 +22,8 @@ function send() {
   return call('POST /shipping/tell', { body: props.of });
 }
 const telling = useAction(send, {
-  failed: 'The agent was not told.',
-  done: ({ task, works }) => (works ? `The agent of “${task.title}” works on it` : `“${task.title}” has it, and works on it later`),
+  failed: 'The message was not sent.',
+  done: ({ task, works }) => (works ? `The agent of “${task.title}” is working on it` : `Sent to the agent of “${task.title}”`),
 });
 async function tell() {
   if (await telling.run()) emit('told');

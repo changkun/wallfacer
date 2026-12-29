@@ -25,7 +25,7 @@ export function standing(task: Landing): { text: string; tone: Tone } {
   const [folder, { place }] = placesOf(task).sort(([, a], [, b]) => (b.place ?? 0) - (a.place ?? 0))[0] ?? ['', {}];
   const text = goesOn(task, place);
   if (task.landing?.step || !place) return { text, tone: 'run' };
-  return { text: `${text}${branch(folder, 'for') || ' in line'}`, tone: 'neutral' };
+  return { text: `${text}${branch(folder, 'for') || ' in queue'}`, tone: 'neutral' };
 }
 
 /** Whether the work is in pull requests and has nothing to wait for but their merge. */

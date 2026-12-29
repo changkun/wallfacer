@@ -289,11 +289,11 @@ describe('the branches', () => {
     serve({ 'GET /git/status': [folder], 'GET /shipping': () => ({ repositories: [{ ...repository, ...state }], coming: [], others: [], others_total: 0 }) });
     await show(WorkspaceBranches, { pinia });
     const dot = () => document.querySelector('.branch-button [role="img"]')?.getAttribute('aria-label');
-    expect(dot()).toBe('main fails');
+    expect(dot()).toBe('main is failing');
     state = { checks: 'running' };
     document.dispatchEvent(new Event('visibilitychange'));
     await settle();
-    expect(dot()).toBe('The checks of main run');
+    expect(dot()).toBe('Checks on main are running');
     state = { checks: 'passed' };
     document.dispatchEvent(new Event('visibilitychange'));
     await settle();
@@ -323,7 +323,7 @@ describe('the settings of a workspace', () => {
     useUiStore().editWorkspaceId = 'one';
     await settle();
     await press(/^Check/);
-    const check = field('Command that has to pass before a merge') as HTMLInputElement;
+    const check = field('Command that must pass before a merge') as HTMLInputElement;
     check.value = 'make ch';
     check.dispatchEvent(new Event('input'));
     const open = useOpenWorkspaceStore();
@@ -405,10 +405,10 @@ describe('the settings of a workspace', () => {
     await press(/^Merge/);
     await press(/^Push/);
     await press(/^Check/);
-    await fill(field('Command that has to pass before a merge'), ' make check ');
+    await fill(field('Command that must pass before a merge'), ' make check ');
     await press(/^Release/);
     await press(/^Version tag/);
-    await fill(field('Create the tag with'), 'make release V={version}');
+    await fill(field('Release command'), 'make release V={version}');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([
       { shipping: { land: 'push', check: '', release: 'none', command: '' } },
       { shipping: { land: 'push', check: 'make check', release: 'none', command: '' } },
@@ -417,7 +417,7 @@ describe('the settings of a workspace', () => {
     ]);
     // Only the repositories of the workspace that is open can be asked.
     expect(server.calls.map((c) => c.call)).not.toContain('GET /shipping/proposals');
-    expect(() => control('Different for a repository')).toThrow();
+    expect(() => control('Override for a repository')).toThrow();
   });
 
   it('names the files that a person looks at, and has commits say who accepted the work', async () => {
@@ -471,21 +471,21 @@ describe('the settings of a workspace', () => {
     useWorkspacesStore().workspaces = [{ ...two, shipping: tag }];
     await dialog({ 'PUT /api/workspaces/two': new Refusal(422, 'The command needs {version}.') });
     await press(/^Release/);
-    await fill(field('Create the tag with'), 'make release');
+    await fill(field('Release command'), 'make release');
     expect(alerts().join()).toContain('The command needs {version}.');
-    expect((field('Create the tag with') as HTMLInputElement).value).toBe('make release');
+    expect((field('Release command') as HTMLInputElement).value).toBe('make release');
   });
 
   it('lets one repository differ, and follow the others again', async () => {
     const both = { ...two, folders: ['/srv/api', '/srv/web'], shipping: { land: 'push', check: '', release: 'none', command: '' } as const };
     useWorkspacesStore().workspaces = [both];
     const { server } = await dialog({ 'PUT /api/workspaces/two': ({ shipping_of }: Partial<Workspace>) => ({ ...both, shipping_of }) });
-    await press('Different for a repository');
+    await press('Override for a repository');
     await press(/^web/);
     const web = document.querySelector('section[aria-label="web"]')!;
     await press(/^Merge/, web);
     await press(/^Pull request/, web);
-    await press('Same as the others for web');
+    await press('Use the workspace setup for web');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([
       { shipping_of: { '/srv/web': both.shipping } },
       { shipping_of: { '/srv/web': { ...both.shipping, land: 'pull' } } },

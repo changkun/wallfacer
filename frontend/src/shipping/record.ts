@@ -50,10 +50,10 @@ export function signsOf({ entries }: Change): Sign[] {
 /** What an entry says, each with its name. */
 export function entryLines(entry: Entry): { name: string; text: string }[] {
   return [
-    { name: 'Accepted', text: entry.by === AUTOMATION ? 'by the automation, without a person' : entry.by && `by ${entry.by}` },
+    { name: 'Accepted', text: entry.by === AUTOMATION ? 'automatically, without a person' : entry.by && `by ${entry.by}` },
     { name: 'Tested', text: entry.tested.replaceAll('`', '') },
     { name: 'Reviewed', text: entry.reviewed },
-    { name: 'Looked at', text: entry.looked_at },
+    { name: 'Reviewed by a person', text: entry.looked_at },
     ...entry.except.map((text) => ({ name: 'Exception', text })),
   ].filter((l) => l.text);
 }

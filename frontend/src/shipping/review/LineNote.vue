@@ -12,12 +12,12 @@ const emit = defineEmits<{ write: [text: string]; edit: []; done: []; remove: []
 
 <template>
   <CommentForm
-    v-if="writing" :model-value="comment.text" :label="`Comment on line ${comment.line}`" placeholder="What should be different here?" verb="OK" undo="Remove"
+    v-if="writing" :model-value="comment.text" :label="`Comment on line ${comment.line}`" placeholder="Leave a comment" verb="OK" undo="Remove"
     :send="() => emit('done')" @update:model-value="emit('write', $event)" @undo="emit('remove')"
   />
   <div v-else class="line-note">
-    <MarkdownText typed :text="comment.text || 'Nothing written yet'" @click="emit('edit')" />
-    <button type="button" class="icon-btn sm" aria-label="Change the comment" title="Change the comment" @click="emit('edit')"><AppIcon name="edit" :size="13" /></button>
+    <MarkdownText typed :text="comment.text || 'Empty comment'" @click="emit('edit')" />
+    <button type="button" class="icon-btn sm" aria-label="Edit comment" title="Edit comment" @click="emit('edit')"><AppIcon name="edit" :size="13" /></button>
   </div>
 </template>
 

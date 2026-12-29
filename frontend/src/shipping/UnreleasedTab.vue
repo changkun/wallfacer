@@ -49,7 +49,7 @@ const problem = computed(() => props.repository.problem);
 </script>
 
 <template>
-  <CourseChart v-if="repository.course.kinds.some((k) => k.commits)" class="unreleased__course" :course="repository.course" :hue-of="hueOf" label="Commits by when they came" />
+  <CourseChart v-if="repository.course.kinds.some((k) => k.commits)" class="unreleased__course" :course="repository.course" :hue-of="hueOf" label="Commits over time" />
   <p v-if="problem" class="unreleased__host">
     <LogoMark v-if="problem !== 'not_read'" name="github" plain :size="15" />
     <span>{{ PROBLEM[problem] }}</span>

@@ -40,7 +40,7 @@ test('the page of a commit has its files, who accepted it and its checks', async
   expect(control('Open the file').getAttribute('href')).toBe('/files?file=/code/tally/a.go');
   expect([...part('Record')!.querySelectorAll('dl > *')].map(wordsOf)).toEqual([
     'Task', 'Retries', 'Accepted', 'by Anna Berg', 'Tested', 'by an agent, make check', 'Reviewed', 'by agents, 2 findings',
-    'Looked at', 'a.sql', 'Exception', 'not by a pull request (the site was down)',
+    'Reviewed by a person', 'a.sql', 'Exception', 'not by a pull request (the site was down)',
   ]);
   expect(control('Retries').getAttribute('href')).toBe(`/board?task=${TASK}`);
   expect(wordsOf(part('Checks')!)).toContain('lint');
@@ -56,14 +56,14 @@ test('a file that the commit deleted cannot be opened', async () => {
 test('a commit without a record, a host or a file says no more than it has', async () => {
   await open(aChange({ entries: [], tasks: [], text: '', patch: '', release: '', commits: 1 }), aPage({ repositories: [aRepository({ url: '', known_at: null })] }));
   expect([part('Record'), part('Checks')]).toEqual([null, null]);
-  expect(document.body.textContent).toContain('It changes no file.');
+  expect(document.body.textContent).toContain('No files changed.');
   expect(document.body.textContent).not.toContain('on GitHub');
 });
 
 test('the task is named where nothing is recorded, and a long change says that it is cut', async () => {
   await open(aChange({ entries: [], cut: true }));
   expect(wordsOf(part('Record')!)).toBe('TaskRetries');
-  expect(document.body.textContent).toContain('The rest is too long to be shown.');
+  expect(document.body.textContent).toContain('The rest is too large to show.');
 });
 
 test('a commit that is not there can be asked for again', async () => {

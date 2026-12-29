@@ -21,7 +21,7 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
 </script>
 
 <template>
-  <BrokenRow :title="`${branch} fails since ${since}`" :label="`${branch} fails`">
+  <BrokenRow :title="`${branch} has been failing since ${since}`" :label="`${branch} is failing`">
     <p>
       <code>{{ failure.commit.slice(0, 8) }}</code> {{ failure.subject }}
       <template v-if="failure.tasks.length">

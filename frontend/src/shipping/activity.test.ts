@@ -68,5 +68,5 @@ test('commits name who accepted them from the press of a button on', async () =>
   await press('Turn on');
   await settle();
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ recorded: true }]);
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['From now on, commits name who accepted the changes']);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['New commits record who accepted the work']);
 });

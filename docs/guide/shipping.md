@@ -55,11 +55,11 @@ The tab **Setup** shows the three steps from a finished task to a release. Press
 
 | Choice | What counts as released |
 |---|---|
-| **Not from here** | Wallfacer releases nothing. The task is finished once it is on its branch. |
+| **No releases** | Wallfacer releases nothing. The task is finished once it is on its branch. |
 | **Version tag** | You press **Release…**, and Wallfacer makes the tag. If your project has a command for it, such as `make release VERSION={version}`, enter it, and Wallfacer runs that. |
 | **Every merge** | The project is deployed or published from its branch, and Wallfacer has nothing to do. |
 
-The setup holds for all repositories of the workspace. **Different for a repository** gives one of them its own. A repository without a remote always merges on this computer.
+The setup holds for all repositories of the workspace. **Override for a repository** gives one of them its own. A repository without a remote always merges on this computer.
 
 A push is never forced, and a tag is never moved or deleted.
 
@@ -84,7 +84,7 @@ The work of a task goes into one pull request for each repository, with the titl
 - **Send to the agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switches **Repair** and **Revise** of the [automation](automation.md#the-switches) send it by themselves.
 - **Merge** merges it. If the repository has a merge queue, the button is **Add to queue**. If checks or reviews are missing and the repository allows it, it is **Merge when ready**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.
-- **Answer** replies to a review or to a comment on a line, and **Run again** starts failed checks once more.
+- **Reply** answers a review or to a comment on a line, and **Run again** starts failed checks once more.
 - **Continue in a task** stands on a pull request of somebody else that needs something. A new task goes on with its branch, and **Done** puts its work into the same pull request. This is not possible when the branch is in a fork.
 
 If the pull request is closed without a merge, the task waits for you. **Done** opens another one, and **Cancel** gives the work up. A task that you cancel leaves its pull request open; close it on GitHub.
@@ -97,13 +97,13 @@ When others are merged first and the repository wants the newest commits in each
 
 ### Reviewing a pull request
 
-A pull request that belongs to no task opens on a page with its description and all of its changes. Press the number of a line to comment on it. Beside the changes you write a text and choose what your review does: **Comment**, **Approve** or **Ask for changes**. **Post** sends all of it to GitHub as one review in your name.
+A pull request that belongs to no task opens on a page with its description and all of its changes. Press the number of a line to comment on it. Beside the changes you write a text and choose what your review does: **Comment**, **Approve** or **Request changes**. **Post** sends all of it to GitHub as one review in your name.
 
-**Have agents read it** asks two agents first. One looks for faults, and another one checks what it found. What holds up becomes a part of your review, each fault as a comment on its line. A fault in a line that GitHub does not show is named in the text instead. Change or remove what you do not want to say. Only you see any of it before you post.
+**Review with agents** asks two agents first. One looks for problems, and another one checks what it found. What holds up becomes a part of your review, each problem as a comment on its line. A problem in a line that GitHub does not show is named in the text instead. Change or remove what you do not want to say. Only you see any of it before you post.
 
 - The agents cannot change files or start programs, and they do not run the code of the pull request.
 - What you have written stays in your browser until you post it.
-- After new commits, **Read it again** has the agents look at the pull request as it is now. What they found before goes, unless you have changed it.
+- After new commits, **Review again** has the agents look at the pull request as it is now. What they found before goes, unless you have changed it.
 - GitHub lets nobody approve their own pull request, so a review of yours can only comment.
 
 ### A pull request for a single task
@@ -159,7 +159,7 @@ This is in git and nowhere else, so whoever can read the repository can read it,
 
 ## In production
 
-After a release, the Shipping page can also show the errors of your app. Open the tab **Setup**, press **Set up…** beside **Errors of the released app** and choose where they come from:
+After a release, the Shipping page can also show the errors of your app. Open the tab **Setup**, press **Set up…** beside **Error sources** and choose where they come from:
 
 | Source | What you enter | What counts as an error |
 |---|---|---|

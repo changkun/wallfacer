@@ -30,11 +30,11 @@ describe('the search before anything is typed', () => {
 
   it('says the state of a thing in words beside its mark', async () => {
     await openSearch({ tasks: [...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6), task('dddddddd', 'Sign out', 'in_progress', 1)], busy: 'one' });
-    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waits for you', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
+    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waiting for you', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
     expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['Failed', expect.stringContaining('· Failed ·')]);
-    expect([state('Sign out'), says('Sign out')]).toEqual(['At work', expect.stringContaining('· In progress ·')]);
-    expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['At work', 'Names of the parts · Answering']);
-    expect(state('Ship the sheet')).toBe('Not begun');
+    expect([state('Sign out'), says('Sign out')]).toEqual(['Running', expect.stringContaining('· In progress ·')]);
+    expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['Running', 'Names of the parts · Answering']);
+    expect(state('Ship the sheet')).toBe('Not started');
   });
 
   it('shows no group without rows, and nothing that needs a workspace while none is open', async () => {

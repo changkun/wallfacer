@@ -29,7 +29,7 @@ test('the stages of a pull request, each with its fact', async () => {
     pull: aPull({ checks, review: 'changes_requested', asked_by: ['anna'], reviews: 1 }),
     stages: [stage('pull', 'done'), stage('pull_checks', 'failed'), stage('review', 'failed'), stage('queue', 'ahead'), stage('branch', 'ahead'), stage('released', 'ahead')],
   })]);
-  expect(stages()).toEqual(['Pull request #8', 'Checks 1 of 5 failed', 'Review anna asked for changes', 'Merge queue', 'On main', 'Released']);
+  expect(stages()).toEqual(['Pull request #8', 'Checks 1 of 5 failed', 'Review anna requested changes', 'Merge queue', 'On main', 'Released']);
   expect(control('#8').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
   expect(says()).not.toContain('Open a pull request');
 });
@@ -47,12 +47,12 @@ test('what is on the branch, in a release and in an environment', async () => {
     aWay({ folder: '/code/api', repository: 'api', commit: commit(4), stages: [stage('branch', 'done'), stage('released', 'done', 'v0.8.0'), stage('deployed', 'done', 'production')] }),
   ], {}, { status: 'done' });
   expect([...document.querySelectorAll('h3')].map(wordsOf)).toEqual(['Shipping tally', 'Shipping api']);
-  expect(stages()).toEqual(['On main 33333333', 'Checks of main Running', 'Released Not yet', 'On main 44444444', 'Released v0.8.0', 'production Deployed']);
+  expect(stages()).toEqual(['On main 33333333', 'Checks on main Running', 'Released Not yet', 'On main 44444444', 'Released v0.8.0', 'production Deployed']);
 });
 
 test('its place in the line, and what is not known without GitHub', async () => {
   await open([aWay({ place: 2, problem: 'not_connected', stages: [stage('pull', 'ahead'), stage('branch', 'ahead')] })], {}, { status: 'committing' });
-  expect(stages()).toEqual(['Pull request', 'On main 2nd in line']);
+  expect(stages()).toEqual(['Pull request', 'On main 2nd in queue']);
   expect(says()).toContain('Connect GitHub to see checks and pull requests.');
 });
 
@@ -76,20 +76,20 @@ test('a review is read, sent to the agent and answered', async () => {
   expect(server.sent('POST /shipping/tell')).toEqual([{ folder: '/code/tally', number: 8 }]);
   expect(() => control('Send to the agent')).toThrow();
 
-  await press('Review: anna asked for changes');
+  await press('Review: anna requested changes');
   expect(says()).toContain('store.go:42');
   expect(says()).toContain('Use a map');
-  await press('Answer the comment on store.go');
-  await fill(document.querySelector('[aria-label="Answer to the comment on store.go"]')!, 'Done');
+  await press('Reply to the comment on store.go');
+  await fill(document.querySelector('[aria-label="Your reply to the comment on store.go"]')!, 'Done');
   await press('Post');
   // The answer to all of it begins with what the agent said about it.
-  await press('Answer anna');
+  await press('Reply to anna');
   await press('Post');
   expect(server.sent('POST /shipping/reviews/answer')).toEqual([
     { folder: '/code/tally', number: 8, thread: 'T1', text: 'Done' },
     { folder: '/code/tally', number: 8, text: 'It is a map now.' },
   ]);
-  expect(document.querySelector('[aria-label="Answer to anna"]')).toBeNull();
+  expect(document.querySelector('[aria-label="Your reply to anna"]')).toBeNull();
 });
 
 test('an answer that GitHub does not take stays in its field', async () => {
@@ -97,7 +97,7 @@ test('an answer that GitHub does not take stays in its field', async () => {
   await press('Comment');
   await fill(document.querySelector('[aria-label="Comment on the pull request"]')!, 'Ready');
   await press('Post');
-  expect(alerts()).toEqual(['It was not posted. GitHub did not take the answer.']);
+  expect(alerts()).toEqual(['The reply was not posted. GitHub did not take the answer.']);
   expect(document.querySelector('[aria-label="Comment on the pull request"]')!.textContent).toContain('Ready');
 });
 
@@ -115,7 +115,7 @@ test('work that is not accepted says why', async () => {
 
 test('one that was closed can be opened again', async () => {
   await open([aWay({ stages: [stage('pull', 'failed'), stage('branch', 'ahead')] })]);
-  expect(stages()[0]).toBe('Pull request Closed without a merge');
+  expect(stages()[0]).toBe('Pull request Closed without merging');
   expect(control('Open a pull request')).toBeTruthy();
 });
 

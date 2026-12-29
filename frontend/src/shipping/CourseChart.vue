@@ -47,7 +47,7 @@ function onKey(e: KeyboardEvent) {
 <template>
   <figure class="course">
     <div
-      class="course__plot" role="group" tabindex="0" :aria-label="`${label}. The arrow keys move from bar to bar.`"
+      class="course__plot" role="group" tabindex="0" :aria-label="`${label}. Use the arrow keys to move between bars.`"
       @keydown="onKey" @focus="at ??= bars.length - 1" @blur="at = null" @pointerleave="at = null"
     >
       <span v-for="(bar, i) in bars" :key="bar.at" class="course__slot" :class="{ 'course__slot--at': i === at }" @pointerenter="at = i">

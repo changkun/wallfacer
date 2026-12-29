@@ -176,7 +176,7 @@ describe('the comments of a team', () => {
     await open();
     control('Send 1 comment');
     await unfold();
-    expect(() => control('Change the comment', card())).toThrow();
+    expect(() => control('Edit comment', card())).toThrow();
     await press('Send to the agent', card());
     expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: false }]);
     control('Send 1 comment');

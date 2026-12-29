@@ -30,7 +30,7 @@ const AT = '/shipping/review?folder=/code/tally&number=8';
 const open = () => show(ReviewPage, { pinia, at: AT });
 const again = () => { document.body.replaceChildren(); pinia = stores(); return open(); };
 const parts = (el: Element) => [...el.children].map(wordsOf).filter(Boolean).join(' ');
-const said = () => parts(document.querySelector('[aria-label="What agents say"]')!);
+const said = () => parts(document.querySelector('[aria-label="Agent review"]')!);
 const comments = () => [...document.querySelectorAll('[aria-label="Comments"] li > :first-child')].map(parts);
 
 test('a person comments on a line, decides, and posts', async () => {
@@ -44,31 +44,31 @@ test('a person comments on a line, decides, and posts', async () => {
   await fill(field('Comment on line 8'), 'How often?');
   await press('OK');
   expect(comments()).toEqual(['How often? a.go:8']);
-  await fill(field('Text of the review'), 'One question.');
-  await press('Ask for changes');
+  await fill(field('Review text'), 'One question.');
+  await press('Request changes');
   await press('Post with 1 comment');
   expect(server.sent('POST /shipping/review')).toEqual([{
     folder: '/code/tally', number: 8, head: 'h1', verdict: 'changes', text: 'One question.', comments: [{ path: 'a.go', line: 8, removed: true, text: 'How often?' }],
   }]);
-  expect(useToastStore().toasts.at(-1)!.message).toBe('The review is on GitHub.');
+  expect(useToastStore().toasts.at(-1)!.message).toBe('Review posted on GitHub');
   expect(router.currentRoute.value.path).toBe('/shipping');
   await again();
-  expect(textIn(field('Text of the review'))).toBe('');
+  expect(textIn(field('Review text'))).toBe('');
   expect(comments()).toEqual([]);
 });
 
 test('what agents find becomes a part of the review once', async () => {
   server.answers({ 'GET /shipping/review/reading': { reading: aReading() } });
   await open();
-  expect(said()).toBe('A job runs again after it failed. 2 faults found, now in your review. 1 more did not hold up when another agent checked.');
+  expect(said()).toBe('A job runs again after it failed. 2 problems found and added to your review. A second check ruled out 1 more.');
   expect(comments()).toEqual(['It never ends a.go:8']);
-  expect(textIn(field('Text of the review'))).toBe('`c.go:40`: The caller expects one run\n\nIt counts them.');
+  expect(textIn(field('Review text'))).toBe('`c.go:40`: The caller expects one run\n\nIt counts them.');
 
   await press('Remove the comment on a.go, line 8');
-  await fill(field('Text of the review'), 'Fine.');
+  await fill(field('Review text'), 'Fine.');
   await again();
   expect(comments()).toEqual([]);
-  expect(textIn(field('Text of the review'))).toBe('Fine.');
+  expect(textIn(field('Review text'))).toBe('Fine.');
   await press('Approve');
   await press('Post');
   expect(server.sent('POST /shipping/review')).toEqual([{ folder: '/code/tally', number: 8, head: 'h1', verdict: 'approve', text: 'Fine.', comments: [] }]);
@@ -79,26 +79,26 @@ test('agents read it on request, and the page follows them', async () => {
   const working = aReading({ state: 'looking', since: new Date(Date.now() - 150_000).toISOString(), summary: '', findings: [], refuted: 0 });
   server.answers({ 'POST /shipping/review/reading': { reading: working } });
   await open();
-  await press('Have agents read it');
+  await press('Review with agents');
   expect(server.sent('POST /shipping/review/reading')).toEqual([{ folder: '/code/tally', number: 8 }]);
-  expect(said()).toBe('An agent looks for faults · 2m 30s');
+  expect(said()).toBe('An agent is reviewing the changes · 2m 30s');
 
   // What the person writes meanwhile stays.
   await press('Comment on line 9');
   await fill(field('Comment on line 9'), 'Mine');
   await press('OK');
-  await fill(field('Text of the review'), 'My text.');
+  await fill(field('Review text'), 'My text.');
   server.answers({ 'GET /shipping/review/reading': { reading: { ...working, state: 'checking' } } });
   vi.advanceTimersByTime(4000);
   await settle();
-  expect(said()).toContain('Another agent checks what was found');
+  expect(said()).toContain('Another agent is checking the findings');
   server.answers({ 'GET /shipping/review/reading': { reading: aReading({ refuted: 0 }) } });
   vi.advanceTimersByTime(4000);
   await settle();
-  expect(said()).toBe('A job runs again after it failed. 2 faults found, now in your review.');
+  expect(said()).toBe('A job runs again after it failed. 2 problems found and added to your review.');
   expect(comments()).toEqual(['It never ends a.go:8', 'Mine a.go:9']);
   // In front of it, so that whoever is writing can go on.
-  expect(textIn(field('Text of the review'))).toBe('`c.go:40`: The caller expects one run\n\nIt counts them.\n\nMy text.');
+  expect(textIn(field('Review text'))).toBe('`c.go:40`: The caller expects one run\n\nIt counts them.\n\nMy text.');
   const asked = server.calls.length;
   vi.advanceTimersByTime(8000);
   await settle();
@@ -115,7 +115,7 @@ test('after new commits, agents can read it again, and their old findings go', a
   server.answers({ 'GET /shipping/review': aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)').replace('var n = 3', 'var m = 3') }) });
   server.answers({ 'POST /shipping/review/reading': { reading: aReading({ head: 'h2', since: '2026-12-27T11:00:00Z', findings: [], refuted: 0, summary: 'It retries three times.' }) } });
   await again();
-  expect(said()).toContain('There are new commits since.');
+  expect(said()).toContain('New commits since this review.');
   // Both lines are other lines now, so what was said about them is posted with the text.
   expect((control(/^Why three/) as HTMLButtonElement).disabled).toBe(true);
   const changes = () => document.querySelector('.pull__changes')!.textContent;
@@ -127,8 +127,8 @@ test('after new commits, agents can read it again, and their old findings go', a
   expect(comments()).toEqual(['It never ends a.go:8', 'Why three? b.go:2', 'Why m? b.go:2']);
   await press(/^Why m/);
   await press('Remove the comment on b.go, line 2', document.querySelector('[aria-label="Comments"] li:last-child')!);
-  await press('Read it again');
-  expect(said()).toBe('It retries three times. No faults found.');
+  await press('Review again');
+  expect(said()).toBe('It retries three times. No problems found.');
   expect(comments()).toEqual(['Why three? b.go:2']);
   await press('Post');
   expect(server.sent('POST /shipping/review')).toMatchObject([{ head: 'h2', text: '`b.go:2`: Why three?', comments: [] }]);
@@ -141,13 +141,13 @@ test('agents who read once more do not say the same twice', async () => {
   await open();
   // The person adds something to what the agents say, on the line and in the text.
   await press(/^It never ends/);
-  await press('Change the comment');
+  await press('Edit comment');
   await fill(field('Comment on line 8'), 'It never ends\n\nNothing counts the tries.\n\nI saw it, too.');
   await press('OK');
-  await fill(field('Text of the review'), '`c.go:40`: The caller expects one run\n\nIt counts them.\n\nMy text.');
-  await press('Read it again');
-  expect(textIn(field('Text of the review'))).toBe('My text.');
-  await press('Change the comment');
+  await fill(field('Review text'), '`c.go:40`: The caller expects one run\n\nIt counts them.\n\nMy text.');
+  await press('Review again');
+  expect(textIn(field('Review text'))).toBe('My text.');
+  await press('Edit comment');
   expect(textIn(field('Comment on line 8'))).toBe('It never ends\n\nNothing counts the tries.\n\nI saw it, too.');
 });
 
@@ -155,16 +155,16 @@ test('agents read newer commits than the page shows', async () => {
   server.answers({ 'POST /shipping/review/reading': { reading: aReading({ head: 'h2', findings: [{ path: 'a.go', line: 8, title: 'Three are not enough', text: 'It gives up.' }] }) } });
   await open();
   server.answers({ 'GET /shipping/review': aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)') }) });
-  await press('Have agents read it');
-  expect(said()).not.toContain('There are new commits since.');
+  await press('Review with agents');
+  expect(said()).not.toContain('New commits since this review.');
   expect(comments()).toEqual(['Three are not enough a.go:8']);
-  expect(textIn(field('Text of the review'))).toBe('');
+  expect(textIn(field('Review text'))).toBe('');
 });
 
 test.each([
-  [aReading({ state: 'failed', problem: 'limit', findings: [], summary: '' }), 'It was not read. The agent is at its usage limit. Try again later. Read it again'],
-  [aReading({ problem: 'no_agent', refuted: 0 }), 'A job runs again after it failed. 2 faults found, now in your review. Nobody checked this a second time. The model is not connected. Choose another one in Settings › Models. Read it again'],
-  [aReading({ findings: [], refuted: 2 }), 'A job runs again after it failed. No faults found. 2 did not hold up when another agent checked.'],
+  [aReading({ state: 'failed', problem: 'limit', findings: [], summary: '' }), 'The agent review failed. The agent is at its usage limit. Try again later. Review again'],
+  [aReading({ problem: 'no_agent', refuted: 0 }), 'A job runs again after it failed. 2 problems found and added to your review. Not checked a second time. The model is not connected. Choose another one in Settings › Models. Review again'],
+  [aReading({ findings: [], refuted: 2 }), 'A job runs again after it failed. No problems found. A second check ruled out 2.'],
 ])('how a reading ended', async (reading, want) => {
   server.answers({ 'GET /shipping/review/reading': { reading } });
   await open();
@@ -175,12 +175,12 @@ test('what goes wrong is said, and nothing is lost', async () => {
   server.answers({ 'POST /shipping/review': new Refusal(409, 'GitHub did not take the review.', 'pull_review_not_posted', { output: 'Line could not be resolved' }) });
   server.answers({ 'POST /shipping/review/reading': new Refusal(429, 'GitHub takes no more requests for a while.') });
   await open();
-  await press('Have agents read it');
-  expect(alerts()).toEqual(['No agent reads it. GitHub takes no more requests for a while.']);
-  await fill(field('Text of the review'), 'Fine.');
+  await press('Review with agents');
+  expect(alerts()).toEqual(['The agent review was not started. GitHub takes no more requests for a while.']);
+  await fill(field('Review text'), 'Fine.');
   await press('Post');
   expect(alerts().at(-1)).toContain('The review was not posted. GitHub did not take the review.');
-  expect(textIn(field('Text of the review'))).toBe('Fine.');
+  expect(textIn(field('Review text'))).toBe('Fine.');
 });
 
 test('one of the person, and one that cannot be loaded', async () => {

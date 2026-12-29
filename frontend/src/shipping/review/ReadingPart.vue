@@ -18,35 +18,35 @@ const emit = defineEmits<{ begun: [PullReadingAnswer] }>();
 const now = useNow();
 const starting = useAction(async () => {
   emit('begun', await call('POST /shipping/review/reading', { body: props.place }));
-}, { failed: 'No agent reads it.', inline: true });
+}, { failed: 'The agent review was not started.', inline: true });
 
 const found = computed(() => {
   const { findings, refuted } = props.reading!;
-  if (findings.length) return `${plural(findings.length, 'fault')} found, now in your review.${refuted ? ` ${refuted} more did not hold up when another agent checked.` : ''}`;
-  return refuted ? `No faults found. ${refuted} did not hold up when another agent checked.` : 'No faults found.';
+  if (findings.length) return `${plural(findings.length, 'problem')} found and added to your review.${refuted ? ` A second check ruled out ${refuted} more.` : ''}`;
+  return refuted ? `No problems found. A second check ruled out ${refuted}.` : 'No problems found.';
 });
 const outdated = computed(() => props.reading?.state === 'done' && props.reading.head !== props.head);
 </script>
 
 <template>
-  <section class="reading" aria-label="What agents say">
+  <section class="reading" aria-label="Agent review">
     <template v-if="!reading">
-      <button type="button" class="btn sm" :disabled="starting.busy()" @click="starting.run()">Have agents read it</button>
-      <p class="reading__quiet">Only you see what they find.</p>
+      <button type="button" class="btn sm" :disabled="starting.busy()" @click="starting.run()">Review with agents</button>
+      <p class="reading__quiet">Only you see the result.</p>
     </template>
     <p v-else-if="reading.state === 'looking' || reading.state === 'checking'" class="reading__quiet" role="status">
       <AppIcon name="spinner" :size="13" />
-      {{ reading.state === 'looking' ? 'An agent looks for faults' : 'Another agent checks what was found' }} · {{ duration(Math.max(0, now - instant(reading.since))) }}
+      {{ reading.state === 'looking' ? 'An agent is reviewing the changes' : 'Another agent is checking the findings' }} · {{ duration(Math.max(0, now - instant(reading.since))) }}
     </p>
     <template v-else>
-      <p v-if="reading.state === 'failed'" role="alert">It was not read. {{ reading.problem ? ANSWER_PROBLEM[reading.problem] : '' }}</p>
+      <p v-if="reading.state === 'failed'" role="alert">The agent review failed. {{ reading.problem ? ANSWER_PROBLEM[reading.problem] : '' }}</p>
       <template v-else>
         <MarkdownText :text="reading.summary" />
         <p class="reading__quiet">{{ found }}</p>
-        <p v-if="reading.problem">Nobody checked this a second time. {{ ANSWER_PROBLEM[reading.problem] }}</p>
-        <p v-if="outdated">There are new commits since.</p>
+        <p v-if="reading.problem">Not checked a second time. {{ ANSWER_PROBLEM[reading.problem] }}</p>
+        <p v-if="outdated">New commits since this review.</p>
       </template>
-      <button v-if="reading.state === 'failed' || reading.problem || outdated" type="button" class="btn quiet" :disabled="starting.busy()" @click="starting.run()">Read it again</button>
+      <button v-if="reading.state === 'failed' || reading.problem || outdated" type="button" class="btn quiet" :disabled="starting.busy()" @click="starting.run()">Review again</button>
     </template>
     <p v-if="starting.error.value" class="reading__error" role="alert">{{ starting.error.value }}</p>
   </section>

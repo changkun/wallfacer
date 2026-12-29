@@ -38,13 +38,13 @@ const answering = ref('');
               <StateGlyph :size="14" :glyph="GLYPH_OF[says(review).dot]" label="" />
               <span class="said__who"><b>{{ review.author }}</b> {{ says(review).text }}</span>
               <a class="said__about" :href="review.url || undefined" target="_blank" rel="noopener" :title="dateTime(review.at, now)">{{ ago(review.at, now) }}</a>
-              <span v-if="told(review)" class="said__about">The agent has it</span>
+              <span v-if="told(review)" class="said__about">Sent to the agent</span>
             </header>
-            <button type="button" class="btn quiet" :aria-label="`Answer ${review.author}`" @click="answering = review.id">Answer</button>
+            <button type="button" class="btn quiet" :aria-label="`Reply to ${review.author}`" @click="answering = review.id">Reply</button>
             <MarkdownText v-if="review.text" class="said__text" :text="review.text" />
           </div>
           <AnswerField
-            v-if="answering === review.id" :folder="folder" :number="number" :label="`Answer to ${review.author}`"
+            v-if="answering === review.id" :folder="folder" :number="number" :label="`Your reply to ${review.author}`"
             :start="told(review) ? answer : ''" @close="answering = ''"
           />
           <div v-for="comment in review.comments" :key="comment.thread" class="comment" :class="{ 'comment--resolved': comment.resolved }">
@@ -53,17 +53,17 @@ const answering = ref('');
                 <a class="said__where" :href="comment.url" target="_blank" rel="noopener"><code>{{ comment.path }}{{ comment.line ? `:${comment.line}` : '' }}</code></a>
                 <span v-if="comment.resolved" class="said__about">Resolved</span>
               </p>
-              <button v-if="!comment.resolved" type="button" class="btn quiet" :aria-label="`Answer the comment on ${comment.path}`" @click="answering = comment.thread">Answer</button>
+              <button v-if="!comment.resolved" type="button" class="btn quiet" :aria-label="`Reply to the comment on ${comment.path}`" @click="answering = comment.thread">Reply</button>
               <MarkdownText class="said__text" :text="comment.text" />
             </div>
             <AnswerField
-              v-if="answering === comment.thread" :folder="folder" :number="number" :thread="comment.thread" :label="`Answer to the comment on ${comment.path}`" @close="answering = ''"
+              v-if="answering === comment.thread" :folder="folder" :number="number" :thread="comment.thread" :label="`Your reply to the comment on ${comment.path}`" @close="answering = ''"
             />
           </div>
         </li>
       </ul>
     </template>
-    <template #empty><p class="reviews__none">Nobody has written a review.</p></template>
+    <template #empty><p class="reviews__none">No reviews yet.</p></template>
   </LoadState>
 </template>
 

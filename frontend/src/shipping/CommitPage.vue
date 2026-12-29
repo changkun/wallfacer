@@ -60,8 +60,8 @@ const about = computed(() => {
           <div class="change__files">
             <div v-if="value.text" class="change__text"><MarkdownText :text="value.text" /></div>
             <DiffFileView v-for="file in files" :key="fileKey(file)" :file="file" :whole="file.change === 'deleted' ? undefined : fileLink(pathIn(folder, file.path))" />
-            <p v-if="!files.length" class="change__none">It changes no file.</p>
-            <p v-else-if="value.cut" class="change__none">The rest is too long to be shown.</p>
+            <p v-if="!files.length" class="change__none">No files changed.</p>
+            <p v-else-if="value.cut" class="change__none">The rest is too large to show.</p>
           </div>
         </div>
       </template>

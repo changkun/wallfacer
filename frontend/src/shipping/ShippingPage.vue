@@ -105,7 +105,7 @@ const nothing = (all: Page) => !all.repositories.length;
       <button v-if="offers.undecided && route.query.tab !== 'setup'" type="button" class="btn ghost" @click="show('setup')">Set up…</button>
       <ReleaseButton :repository="repository" :second="needs" @release="releasing = repository" />
     </template>
-    <LoadState :of="page" failed="The state of the repositories could not be loaded." :is-empty="nothing">
+    <LoadState :of="page" failed="The repositories could not be loaded." :is-empty="nothing">
       <template #default="{ value }">
         <template v-if="repository">
           <PageTabs v-slot="{ tab }" label="Shipping" :tabs="tabsOf(repository)">

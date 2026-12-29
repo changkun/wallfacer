@@ -37,7 +37,7 @@ test('the suggestion can be changed before it is saved', async () => {
   await press(/^Merge/);
   await press(/^Push/);
   await press(/^Check/);
-  await fill(field('Command that has to pass before a merge'), 'make check');
+  await fill(field('Command that must pass before a merge'), 'make check');
   // Something else of the workspace changes meanwhile.
   useOpenWorkspaceStore().tell(aWorkspace('one', ['/srv/app'], { parallel_limit: 9 }));
   await settle();

@@ -76,7 +76,7 @@ async function settle() {
               <template v-else-if="thread.state !== 'answered'">{{ threads.stateOf(thread) }}</template>
             </span>
             <button v-if="i === 0 && folds" type="button" class="icon-btn sm" aria-label="Fold the comment" title="Fold the comment" @click="unfolded = false"><AppIcon name="chevron-up" :size="13" /></button>
-            <button v-if="changeable(c, i)" type="button" class="icon-btn sm" aria-label="Change the comment" title="Change the comment" @click="write(c.id, c.text)"><AppIcon name="edit" :size="13" /></button>
+            <button v-if="changeable(c, i)" type="button" class="icon-btn sm" aria-label="Edit comment" title="Edit comment" @click="write(c.id, c.text)"><AppIcon name="edit" :size="13" /></button>
           </p>
           <MarkdownText v-if="c.text" typed :text="c.text" />
           <p v-else class="comment__quiet">Finished without a word about it</p>

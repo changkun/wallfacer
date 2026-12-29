@@ -114,7 +114,7 @@ describe('a card', () => {
     await card({ status: 'committing', targets: { '/r': 'main' }, landing: { accepted_at: '', in: { '/r': { place: 2 } } } });
     expect(text(document, '.task-notes > li')).toEqual(['2nd for main']);
     await press(/^More/);
-    await press('Take out');
+    await press('Remove from queue');
     expect(server.calls.map((c) => c.call)).toContain('POST /tasks/t1/take-out');
   });
 

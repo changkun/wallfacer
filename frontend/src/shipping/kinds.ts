@@ -5,7 +5,7 @@ import type { CommitKind } from '../api/types.gen';
 import type { Repository } from './facts';
 
 const NAMES: Record<string, string> = {
-  feat: 'Features', feature: 'Features', fix: 'Fixes', docs: 'Docs', doc: 'Docs', test: 'Tests', tests: 'Tests', refactor: 'Refactoring', perf: 'Speed',
+  feat: 'Features', feature: 'Features', fix: 'Fixes', docs: 'Docs', doc: 'Docs', test: 'Tests', tests: 'Tests', refactor: 'Refactoring', perf: 'Performance',
   chore: 'Chores', build: 'Build', ci: 'CI', style: 'Style', deps: 'Dependencies', revert: 'Reverts',
 };
 /** What a kind is called: the word of the commits, where it has no usual name. */

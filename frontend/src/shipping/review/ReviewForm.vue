@@ -17,7 +17,7 @@ const props = defineProps<{ place: PullPlace; pull: Pull; files: readonly DiffFi
 const emit = defineEmits<{ show: [at: string]; posted: [] }>();
 
 const VERDICTS: { value: ReviewVerdict; label: string }[] = [
-  { value: 'comment', label: 'Comment' }, { value: 'approve', label: 'Approve' }, { value: 'changes', label: 'Ask for changes' },
+  { value: 'comment', label: 'Comment' }, { value: 'approve', label: 'Approve' }, { value: 'changes', label: 'Request changes' },
 ];
 const reviews = useReviewStore();
 const id = computed(() => idOf(props.place));
@@ -28,9 +28,9 @@ const verdict = computed({ get: () => draft.value.verdict, set: (v) => reviews.w
 const order = computed(() => new Map(props.files.map((f, i) => [f.path, i])));
 const comments = computed(() => [...draft.value.comments].sort((a, b) => (order.value.get(a.path) ?? 0) - (order.value.get(b.path) ?? 0) || a.line - b.line));
 const review = computed(() => reviewOf(props.place, props.pull, props.files, draft.value));
-const problem = computed(() => (review.value.verdict === 'approve' || review.value.text || review.value.comments.length ? '' : 'Write something first.'));
+const problem = computed(() => (review.value.verdict === 'approve' || review.value.text || review.value.comments.length ? '' : 'Write a review or a comment first.'));
 
-const posting = useAction(() => reviews.post(props.place, props.pull, props.files), { failed: 'The review was not posted.', done: 'The review is on GitHub.', inline: true });
+const posting = useAction(() => reviews.post(props.place, props.pull, props.files), { failed: 'The review was not posted.', done: 'Review posted on GitHub', inline: true });
 async function post() {
   if (!problem.value && await posting.run()) emit('posted');
 }
@@ -46,14 +46,14 @@ function onKeydown(e: KeyboardEvent) {
     <ul v-if="comments.length" class="review__comments" aria-label="Comments">
       <li v-for="c in comments" :key="c.at">
         <button type="button" class="review__comment" :disabled="!isShown(files, c)" :title="isShown(files, c) ? `Show ${c.path}, line ${c.line}` : 'This line is no longer in the changes. The comment is posted with your text.'" @click="emit('show', c.at)">
-          <span class="review__says">{{ c.text.trim().split('\n')[0] || 'Nothing written yet' }}</span>
+          <span class="review__says">{{ c.text.trim().split('\n')[0] || 'Empty comment' }}</span>
           <span class="review__place">{{ c.path.split('/').at(-1) }}:{{ c.line }}</span>
         </button>
         <button type="button" class="icon-btn sm" :aria-label="`Remove the comment on ${c.path}, line ${c.line}`" title="Remove" @click="reviews.remove(id, c.at)"><AppIcon name="close" :size="12" /></button>
       </li>
     </ul>
-    <MarkdownField v-model="text" :rows="3" :sources="[fileSource]" label="Text of the review" placeholder="Write a review" />
-    <AppSegments v-if="!pull.mine" v-model="verdict" label="What the review decides" :options="VERDICTS" />
+    <MarkdownField v-model="text" :rows="3" :sources="[fileSource]" label="Review text" placeholder="Write a review" />
+    <AppSegments v-if="!pull.mine" v-model="verdict" label="Review decision" :options="VERDICTS" />
     <button type="submit" class="btn" :disabled="!!problem || posting.busy()" :title="problem || hint('submit')">
       {{ posting.busy() ? 'Posting…' : review.comments.length ? `Post with ${plural(review.comments.length, 'comment')}` : 'Post' }}
     </button>

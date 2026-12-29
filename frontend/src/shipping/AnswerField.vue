@@ -11,7 +11,7 @@ const emit = defineEmits<{ close: [] }>();
 
 const text = ref(props.start ?? '');
 const posting = useAction((body: BodyOf<'POST /shipping/reviews/answer'>) => call('POST /shipping/reviews/answer', { body }), {
-  failed: 'It was not posted.', done: 'It is on GitHub.', inline: true,
+  failed: 'The reply was not posted.', done: 'Reply posted on GitHub', inline: true,
 });
 async function post() {
   if (await posting.run({ folder: props.folder, number: props.number, thread: props.thread, text: text.value.trim() })) emit('close');

@@ -24,11 +24,11 @@ watch(log.data, async () => {
   <LoadState :of="log" :lines="3" failed="The log could not be loaded." :is-empty="(got) => !got.log">
     <template #default="{ value }">
       <div class="check-log">
-        <pre ref="text" tabindex="0" aria-label="The end of the log">{{ value.log }}</pre>
-        <CopyButton class="check-log__copy" :text="value.log" label="Copy the log" />
+        <pre ref="text" tabindex="0" aria-label="End of the log">{{ value.log }}</pre>
+        <CopyButton class="check-log__copy" :text="value.log" label="Copy log" />
       </div>
     </template>
-    <template #empty><p class="check-log__none">GitHub has no log of it.</p></template>
+    <template #empty><p class="check-log__none">GitHub has no log for this check.</p></template>
   </LoadState>
 </template>
 

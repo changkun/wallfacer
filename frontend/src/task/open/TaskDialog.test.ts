@@ -120,7 +120,7 @@ describe('the open task', () => {
       'GET /git/line-questions': () => ({ questions }), 'POST /git/line-questions': () => { questions = []; return {}; },
     });
     expect(says()).toContain('Accepted just now');
-    expect(actions()).toEqual(['Take out']);
+    expect(actions()).toEqual(['Remove from queue']);
     expect(says()).toContain('Merging into main is paused: local and remote have diverged (1 local commit, 2 remote commits).');
     await press('Rebase local commits');
     expect(server.sent('POST /git/line-questions')).toEqual([{ folder: '/code/tally' }]);
@@ -702,13 +702,13 @@ describe('the changes', () => {
 
   it('let a comment be changed until the agent has it', async () => {
     await open({}, changed(aThread('c1', 'open'), aThread('c2', 'given')), 'changes');
-    expect(document.querySelectorAll('[aria-label="Change the comment"]')).toHaveLength(1);
-    await press('Change the comment');
+    expect(document.querySelectorAll('[aria-label="Edit comment"]')).toHaveLength(1);
+    await press('Edit comment');
     expect(textIn(field('Comment'))).toBe('Words of c1');
     await fill(field('Comment'), 'Other words');
     await press('Save');
     expect(cards()[0]).toContain('Other words');
-    await press('Change the comment');
+    await press('Edit comment');
     await press('Remove');
     expect(cards()).toHaveLength(1);
   });

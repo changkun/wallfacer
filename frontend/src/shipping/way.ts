@@ -29,8 +29,8 @@ function reviewText({ pull }: Way): string {
   if (!pull) return '';
   if (pull.review === 'approved') return 'Approved';
   if (pull.review === 'changes_requested') return askedText(pull);
-  if (pull.waits_for_me) return 'Waits for you';
-  return pull.reviews ? plural(pull.reviews, 'review') : 'Is waited for';
+  if (pull.waits_for_me) return 'Waiting for you';
+  return pull.reviews ? plural(pull.reviews, 'review') : 'Waiting for a review';
 }
 
 /** The host does not merge the pull request before it has what is new on the branch. */
@@ -39,7 +39,7 @@ export const needsUpdate = (way: Way): boolean => !!factOf(way, way.branch).behi
 type Told = Pick<StageLine, 'name' | 'text'> & Partial<StageLine>;
 const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
   pull: ({ pull }, { state }) => ({
-    name: 'Pull request', text: pull ? `#${pull.number}` : { failed: 'Closed without a merge', done: 'Merged', ahead: '', waits: '', runs: '' }[state], href: pull?.url,
+    name: 'Pull request', text: pull ? `#${pull.number}` : { failed: 'Closed without merging', done: 'Merged', ahead: '', waits: '', runs: '' }[state], href: pull?.url,
   }),
   pull_checks: ({ pull }, { state }) => ({ name: 'Checks', text: checksText(pull?.checks, state), below: pull ? 'checks' : undefined }),
   review: (way, { state }) => ({
@@ -51,7 +51,7 @@ const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
     text: state === 'done' ? way.commit.slice(0, 8) : way.place ? factOf(way, way.branch).text : state === 'waits' ? 'Only on this computer' : needsUpdate(way) ? 'After an update' : '',
   }),
   checks: ({ branch }, { state }) => ({
-    name: `Checks of ${branch}`, text: { failed: 'Failed', done: 'Passed', runs: 'Running', waits: 'No result yet', ahead: '' }[state],
+    name: `Checks on ${branch}`, text: { failed: 'Failed', done: 'Passed', runs: 'Running', waits: 'No result yet', ahead: '' }[state],
     below: state === 'ahead' || state === 'waits' ? undefined : 'checks',
   }),
   released: (_, { state, of }) => ({ name: 'Released', text: of || (state === 'waits' ? 'Not yet' : '') }),

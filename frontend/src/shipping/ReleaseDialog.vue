@@ -64,10 +64,10 @@ async function release() {
         <p v-else class="release__text"><code>{{ commit.slice(0, 8) }}</code> {{ work[0]?.title }}</p>
       </div>
       <div v-if="repository.command" class="release__field">
-        <span class="release__label">What happens</span>
+        <span class="release__label">Release command</span>
         <p class="release__text">
-          <code>{{ repository.command.replaceAll('{version}', version || '{version}') }}</code> runs in <code>{{ repository.folder }}</code>.
-          It releases {{ plural(commitsIn(repository, commit), 'commit') }}.
+          <code>{{ repository.command.replaceAll('{version}', version || '{version}') }}</code> runs in <code>{{ repository.folder }}</code>
+          and releases {{ plural(commitsIn(repository, commit), 'commit') }}.
         </p>
       </div>
       <div v-else class="release__field">
@@ -75,9 +75,9 @@ async function release() {
         <MarkdownField v-model="notes" label="Notes" :rows="6" small />
       </div>
       <label v-if="repository.by_owners" class="release__field">
-        <span class="release__label">Why you release it</span>
+        <span class="release__label">Reason</span>
         <input v-model="reason" type="text" class="field" maxlength="300" placeholder="No owner answers, and the fix is urgent">
-        <span class="row-help">Only owners make releases here. The tag has your reason.</span>
+        <span class="row-help">Only owners can release. Your reason is recorded in the tag.</span>
       </label>
     </div>
     <template #foot>

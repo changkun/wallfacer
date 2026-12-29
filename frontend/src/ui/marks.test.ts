@@ -31,7 +31,7 @@ it('the size of a change is a bar and its numbers', async () => {
 
 it('the last runs are counted by how they ended', async () => {
   const strip = await draw(RunStrip, { runs: ['failed', 'done', 'wait', 'done'], most: 3 });
-  expect(strip.getAttribute('aria-label')).toBe('The last 3 runs: 2 done, 1 waits for you');
+  expect(strip.getAttribute('aria-label')).toBe('The last 3 runs: 2 done, 1 waiting for you');
   expect(strip.children).toHaveLength(3);
 });
 

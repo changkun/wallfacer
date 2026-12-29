@@ -22,11 +22,11 @@ export const CHECK: Record<CheckState, Fact> = {
 
 export const PROBLEM: Record<ShippingProblem, string> = {
   not_connected: 'Connect GitHub to see checks and pull requests.',
-  connection_ended: 'GitHub ended the connection. Connect again to see checks and pull requests.',
+  connection_ended: 'The connection to GitHub has expired. Connect again to see checks and pull requests.',
   no_access: 'The connection to GitHub has no access to this repository.',
-  limited: 'GitHub takes no more questions for a while. This is its last answer.',
-  no_answer: 'GitHub does not answer. This is its last answer.',
-  not_read: 'Git could not read this repository.',
+  limited: 'GitHub rate limit reached. Showing the last known state.',
+  no_answer: 'GitHub is unreachable. Showing the last known state.',
+  not_read: 'The repository could not be read.',
 };
 
 const all = (c: CheckCounts) => c.passed + c.failed + c.running + c.no_result;
@@ -39,7 +39,7 @@ export function people(names: string[]): string {
 
 /** ", about 6 min", or nothing when GitHub does not say how long it takes. */
 export const queueLeft = (seconds: number) => (seconds ? `, about ${duration(Math.max(1, Math.round(seconds / 60)) * 60_000)}` : '');
-export const askedText = (pull: ShippingPull) => (pull.asked_by.length ? `${people(pull.asked_by)} asked for changes` : 'Changes are asked for');
+export const askedText = (pull: ShippingPull) => (pull.asked_by.length ? `${people(pull.asked_by)} requested changes` : 'Changes requested');
 
 function ofPull(pull: ShippingPull, branch: string): Fact {
   const { checks } = pull;
@@ -51,20 +51,20 @@ function ofPull(pull: ShippingPull, branch: string): Fact {
   if (checks.failed) return { dot: 'err', text: `${checks.failed} of ${plural(all(checks), 'check')} failed` };
   if (pull.review === 'changes_requested') return { dot: 'warn', text: askedText(pull) };
   if (checks.running) return { dot: 'run', text: `${checks.passed} of ${plural(all(checks), 'check')} passed` };
-  if (pull.waits_for_me) return { dot: 'warn', text: 'Waits for your review' };
+  if (pull.waits_for_me) return { dot: 'warn', text: 'Waiting for your review' };
   if (pull.draft) return { dot: 'none', text: 'Draft' };
   // An update can take approvals back, so a review that is missing comes first.
   if (pull.behind && pull.review !== 'needed') return { dot: 'warn', text: `Behind ${branch}`, behind: true };
-  if (pull.auto) return { dot: 'run', text: 'Is merged when it is allowed' };
-  if (pull.review === 'needed') return { dot: 'none', text: 'Waits for a review' };
+  if (pull.auto) return { dot: 'run', text: 'Auto-merge enabled' };
+  if (pull.review === 'needed') return { dot: 'none', text: 'Waiting for a review' };
   const good = [pull.review === 'approved' && 'Approved', checks.passed && `${plural(checks.passed, 'check')} passed`].filter(Boolean).join(', ');
-  return { dot: pull.ready ? 'ok' : 'none', text: good || (pull.ready ? 'Can be merged' : 'Open') };
+  return { dot: pull.ready ? 'ok' : 'none', text: good || (pull.ready ? 'Ready to merge' : 'Open') };
 }
 
 /** What holds a piece of work up. branch is the one it is on its way to. */
 export function factOf(work: Pick<Coming, 'place' | 'step' | 'pull'>, branch: string): Fact {
   if (work.place === 1 && work.step) return { dot: 'run', text: LANDING_STEP[work.step] };
-  if (work.place) return { dot: 'none', text: `${nth(work.place)} in line` };
+  if (work.place) return { dot: 'none', text: `${nth(work.place)} in queue` };
   return work.pull ? ofPull(work.pull, branch) : { dot: 'none', text: '' };
 }
 
@@ -86,20 +86,20 @@ export function runsFact(runs: WorkflowRun[]): Fact | undefined {
   const [failed, passed] = [having('failed'), having('passed')];
   if (failed.length) return { dot: 'err', text: `${failed.map((r) => r.name).join(', ')} failed` };
   if (having('running').length) return { dot: 'run', text: `${passed.length} of ${plural(runs.length, 'workflow')} finished` };
-  return passed.length ? { dot: 'ok', text: `${runs.length === 1 ? runs[0].name : plural(passed.length, 'workflow')} passed` } : { dot: 'none', text: 'The workflows have no result' };
+  return passed.length ? { dot: 'ok', text: `${runs.length === 1 ? runs[0].name : plural(passed.length, 'workflow')} passed` } : { dot: 'none', text: 'No workflow result' };
 }
 
 /** What became of a deployment. */
 export function deployedFact(d: Pick<ShippingDeployment, 'state' | 'waits'>): Fact {
-  if (d.waits) return { dot: 'warn', text: 'Waits for an approval' };
+  if (d.waits) return { dot: 'warn', text: 'Waiting for approval' };
   if (d.state === 'failed') return { dot: 'err', text: 'Failed' };
   return d.state === 'passed' ? { dot: 'ok', text: 'Deployed' } : { dot: 'run', text: 'Started' };
 }
 
 /** What the state of a branch is called, for the dot beside its name. */
 export function branchFact(repository: Repository): Fact | undefined {
-  if (repository.failure) return { dot: 'err', text: `${repository.branch} fails` };
+  if (repository.failure) return { dot: 'err', text: `${repository.branch} is failing` };
   if (!repository.checks) return undefined;
-  if (repository.checks === 'running') return { dot: 'run', text: `The checks of ${repository.branch} run` };
-  return repository.checks === 'passed' ? { dot: 'ok', text: `${repository.branch} passes` } : { dot: 'none', text: `The checks of ${repository.branch} have no result` };
+  if (repository.checks === 'running') return { dot: 'run', text: `Checks on ${repository.branch} are running` };
+  return repository.checks === 'passed' ? { dot: 'ok', text: `Checks on ${repository.branch} passed` } : { dot: 'none', text: `Checks on ${repository.branch} have no result` };
 }
