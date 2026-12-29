@@ -6,6 +6,7 @@ import type { Task } from '../api/types';
 import { zoneHere } from '../lib/days';
 import { time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
+import { useNewTaskStore } from '../task/newTask';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import SchedulePage from '../schedule/SchedulePage.vue';
@@ -35,6 +36,8 @@ async function open<Call extends string>(routines: Task[], answers?: Answers<Cal
 }
 /** What a control in the form has opened. */
 const panel = () => document.querySelector('[role="dialog"][aria-label="Schedule"]')!;
+const dialog = () => document.querySelector('[role="dialog"]');
+const dialogTitle = () => dialog()!.querySelector('h2')!.textContent!.trim();
 const row = (name: string) => [...document.querySelectorAll('li')].find((el) => el.textContent!.includes(name))!;
 
 test('a routine shows its name and when it runs, and its workflow where it is not the one of new tasks', async () => {
@@ -144,17 +147,38 @@ test('a press anywhere on a routine opens it', async () => {
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit routine');
 });
 
-test('a new routine is written in the form of a task and has a name of its own', async () => {
-  const { server } = await open([]);
+test('a new routine is written in the window of a new task, which repeats', async () => {
+  const { server } = await open([aRoutine()]);
   await press('New routine');
-  expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
-  await press('Example');
-  await fill(field('Name'), 'Three ideas');
-  await press('Add');
-  expect(server.sent('POST /routines')).toEqual([
-    expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: zoneHere() } }),
-  ]);
-  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(dialogTitle()).toBe('New routine');
+  await fill(field('Prompt'), 'Look for three ideas.');
+  await press('Add', dialog()!);
+  expect(server.sent('POST /routines')).toEqual([expect.objectContaining({ prompt: 'Look for three ideas.', daily: { at: '09:00', days: [], zone: zoneHere() } })]);
+  expect(dialog()).toBeNull();
+});
+
+test('a routine that was begun is a draft, and the next new task does not repeat', async () => {
+  await open([aRoutine()]);
+  await press('New routine');
+  await fill(field('Prompt'), 'Look for three ideas.');
+  await press('Close');
+  expect([useNewTaskStore().form.prompt, useNewTaskStore().routine]).toEqual(['Look for three ideas.', false]);
+  await press('New routine');
+  expect([textIn(field('Prompt')), dialogTitle()]).toEqual(['Look for three ideas.', 'New routine']);
+});
+
+test('without routines there are examples, which leave the draft of a task as it was', async () => {
+  const { server } = await open([]);
+  useNewTaskStore().form.prompt = 'A task that was begun';
+  const example = () => press(/^Check the dependencies/, document.querySelector('section[aria-label="Examples"]')!);
+  await example();
+  expect(textIn(field('Prompt'))).toMatch(/^Check the dependencies/);
+  await press('Close');
+  expect(useNewTaskStore().form.prompt).toBe('A task that was begun');
+  await example();
+  await press('Add', dialog()!);
+  expect(server.sent('POST /routines')).toEqual([expect.objectContaining({ prompt: expect.stringMatching(/^Check the dependencies/) })]);
+  expect(useNewTaskStore().form.prompt).toBe('A task that was begun');
 });
 
 test('a new routine is written at the foot of a phone', async () => {
@@ -162,7 +186,7 @@ test('a new routine is written at the foot of a phone', async () => {
   windowIs(390);
   await press('New routine');
   expect(fieldAtFoot()).toBe(field('Prompt'));
-  await press('Example');
+  await fill(field('Prompt'), 'Look for three ideas.');
   await press('Add routine', atFoot()[0]);
   expect(server.sent('POST /routines')).toHaveLength(1);
 });
@@ -243,9 +267,9 @@ test('closing the dialog asks before the changes are lost', async () => {
   expect(textIn(field('Name'))).toBe('Other');
 });
 
-test('it asks before the page is left with a routine that is not saved', async () => {
-  const { router } = await open([]);
-  await press('New routine');
+test('it asks before the page is left with a routine that is changed', async () => {
+  const { router } = await open([aRoutine()]);
+  await press('Weekly cleanup');
   await fill(field('Name'), 'Three ideas');
   const leaving = router.push('/board');
   await settle();

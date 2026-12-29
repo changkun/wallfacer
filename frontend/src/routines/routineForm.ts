@@ -2,15 +2,13 @@
 // change of the form sends. The text and the limits go to one address, the times
 // at which it runs to another, see schedule.ts.
 import type { Task } from '../api/types';
-import { changesOf, emptyForm, formOf, timesOf, type TaskForm } from '../task/taskForm';
+import { changesOf, formOf, timesOf, type TaskForm } from '../task/taskForm';
 import { intervalOf } from './schedule';
 
 export interface RoutineForm {
   title: string;
   task: TaskForm;
 }
-
-export const emptyRoutine = (project: string): RoutineForm => ({ title: '', task: { ...emptyForm(project), begin: 'repeat' } });
 
 export function routineFormOf(routine: Task): RoutineForm {
   return { title: routine.title ?? '', task: { ...formOf(routine), workflow: routine.routine_spawn_flow ?? '', begin: 'repeat', every: intervalOf(routine), daily: routine.routine_daily ?? null } };

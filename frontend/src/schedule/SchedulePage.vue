@@ -11,6 +11,7 @@ import { CALENDAR_PROBLEM } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { useMedia } from '../lib/useSize';
+import NewRoutine from '../routines/NewRoutine.vue';
 import RoutineDialog from '../routines/RoutineDialog.vue';
 import RoutineList from '../routines/RoutineList.vue';
 import { useTaskStore } from '../stores/tasks';
@@ -90,8 +91,10 @@ const details = computed(() => ({ event: chosen.value!, calendar: schedule.data.
 const show = (query: { event?: string; at?: string }, day = week.value) =>
   router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query, day: inWeek.value ? dateField(day) : undefined } });
 
-/** The dialog for a new routine, for one that is changed, or null. */
-const routine = ref<Task | 'new' | null>(null);
+/** The routine that is changed. */
+const routine = ref<Task | null>(null);
+/** The window for a new one, with what it begins with. */
+const making = ref<{ prompt?: string } | null>(null);
 const calendar = ref<HTMLElement | null>(null);
 const pressed = ref<HTMLElement>();
 function open({ event, task }: Entry, at: HTMLElement) {
@@ -110,7 +113,7 @@ const editing = useAction(async (reach: Reach) => {
 }, { failed: 'The event was not opened.' });
 
 const adds = computed(() => (route.query.tab === 'routines'
-  ? { label: 'New routine', run: () => { routine.value = 'new'; } }
+  ? { label: 'New routine', run: () => { making.value = {}; } }
   : { label: 'New event', run: () => { writing.value = {}; } }));
 
 /** A press on a free place closes what is open first. */
@@ -141,7 +144,7 @@ function saved(at: number, event?: EditableEvent) {
       </FootButton>
     </template>
     <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS" of-page>
-      <RoutineList v-if="tab === 'routines'" @open="routine = $event" />
+      <RoutineList v-if="tab === 'routines'" @open="routine = $event" @make="making = { prompt: $event }" />
       <div v-else class="schedule" :class="tab">
         <div ref="calendar" class="schedule__list">
           <InBar v-if="tab === 'week'" place="beside" :off="barWidth < WEEK_IN_BAR">
@@ -176,7 +179,8 @@ function saved(at: number, event?: EditableEvent) {
       </div>
     </PageTabs>
     <EntryDialog v-if="writing" v-bind="writing" :calendars="schedule.data.value?.calendars" @close="writing = null" @saved="saved" />
-    <RoutineDialog v-if="routine" :routine="routine === 'new' ? undefined : routine" @close="routine = null" />
+    <RoutineDialog v-if="routine" :routine="routine" @close="routine = null" />
+    <NewRoutine v-if="making" v-bind="making" @close="making = null" />
   </PageFrame>
 </template>
 
