@@ -225,8 +225,11 @@ before you merge it.
   still open, and what is proven. **Fix** sends one line to the agent, and **Fix all** all of
   them.
 
-- **Merge is the main button only when nothing is open**, on the card and in the task. Until
-  then it is in the menu. A stopped merge has **Retry merge**, and a paused task **Resume**.
+- **Merge is at the top of every task that waits**, and is the main button when nothing is
+  open. A stopped merge has **Retry merge**, and a paused task **Resume**.
+
+- **`Enter` sends your message to the agent**, as in a chat, and `Shift+Enter` begins a new
+  line. **Settings › General** has the choice for both.
 
 - **Its tabs are Overview, Activity and Changes**, and **Preview** once there are changes.
   Activity has what was in History and Timeline, and Overview what was in Verification. The
@@ -579,6 +582,16 @@ before you merge it.
   before.
 
 - **A task whose merge met a conflict waits for you.** It could go back into the queue before.
+
+- **The cost of a task is right after you have written to it again.** With Claude, each turn
+  and each message of a chat added the cost of all before it. Costs from before the update stay
+  as they are.
+
+- **A task no longer goes on by itself because another task changes the same file.** Its agent
+  reads of that with its next turn.
+
+- **Files that Python compiles do not get into your commits.** Agents, hooks and previews no
+  longer write `__pycache__`, unless you have set `PYTHONDONTWRITEBYTECODE`.
 
 - **A loss of power no longer takes a new task** or the list of workspaces.
 
