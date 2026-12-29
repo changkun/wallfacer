@@ -8,7 +8,7 @@ import { isWorking } from '../lib/taskStatus';
 import { mainActionFor, type TaskAction } from '../task/actions';
 import { usedOf } from '../task/budget';
 import { lastWords } from '../task/lastWords';
-import { underState, type Note } from '../task/notes';
+import { leavesOpen, questionOf, underState, type Note } from '../task/notes';
 import { doingNow, needsPerson } from '../task/now';
 import { landedIn } from '../task/takeBack';
 
@@ -48,16 +48,18 @@ export interface CardFacts {
 /** The failures of which the agent, or the program around it, has written more than their name. */
 const EXPLAINED = new Set(['agent_error', 'unknown']);
 
-function wordsOf(task: Task, notes: readonly Note[]): (NonNullable<CardFacts['words']> & { asks?: boolean }) | null {
+function wordsOf(task: Task, notes: readonly Note[]): CardFacts['words'] {
   if (task.status === 'failed') {
     const text = EXPLAINED.has(task.failure_category ?? '') && plainText(task.result);
     return text ? { text, failed: true } : null;
   }
+  const question = questionOf(task);
+  if (question) return { text: question };
   // It waits for GitHub or another task, or a person has to allow it to begin.
   if (task.status !== 'waiting' || waitsForHost(task) || task.asked?.length || task.held_hooks) return null;
   const last = lastWords(task.result);
   // How it ended says nothing where the reason why it waits is another one.
-  return last && (last.asks || !notes.some((n) => !n.proof && (n.tone === 'err' || n.tone === 'warn'))) ? last : null;
+  return last && !notes.some((n) => !n.proof && (n.tone === 'err' || n.tone === 'warn')) ? { text: last.text } : null;
 }
 
 function provenOf({ status, evidence }: Task): CardFacts['proven'] {
@@ -87,9 +89,6 @@ function told(note: Note, counted: boolean): Note[] {
   return [note.names?.length ? { ...note, text: `${note.text} by ${note.names.join(', ')}` } : note];
 }
 
-/** What a person deals with before they accept the work: what has failed, what is not proven, and what is asked. */
-const isOpen = ({ tone, check, unfinished }: Note) => tone === 'err' || (tone === 'warn' && !!(check || unfinished));
-
 export function factsOf(task: Task, { notes: all, size, takenBack, large }: Around): CardFacts {
   const words = wordsOf(task, all);
   const proven = provenOf(task);
@@ -100,13 +99,13 @@ export function factsOf(task: Task, { notes: all, size, takenBack, large }: Arou
   return {
     notes: large ? notes : notes.slice(0, 1),
     doing,
-    words: words && { text: words.text, failed: words.failed },
+    words,
     proven,
     budget: budgetOf(task),
     size: task.status === 'done' && size ? size : null,
     landed: takenBack ? null : landedOf(task),
     waits: needsPerson(task),
     // To accept it all the same is in the menu then.
-    step: step === 'done' && (words?.asks || all.some(isOpen)) ? null : step,
+    step: step === 'done' && leavesOpen(task) ? null : step,
   };
 }
