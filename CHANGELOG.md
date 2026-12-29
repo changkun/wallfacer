@@ -134,12 +134,10 @@ Before you update:
 - **Every note has a name.** Without a title, it is its first sentence, and a recording is
   called by its day and time. A note that is still empty when you leave it is deleted.
 
-- **Shipping says in its heading what is not released.** Where a tag makes a release, **Release**
-  is beside it, or beside each repository when there are several. A repository without releases
-  shows what came in during the last 7 days. Below is what needs you, then what the next release
-  has. What needs nobody is in one line each: work on its way, the last releases and
-  deployments, the app in production once you have connected it, the record, and how the work
-  ships, which you can now change there.
+- **Shipping begins with what waits for you and with how much is not released.** Where a tag
+  makes a release, **Release** is beside it. A repository without releases shows what came in
+  during the last 7 days. The releases, the activity, the errors of the released app and the setup
+  are in tabs.
 
 - **Files is a page.** It has the files of the workspace, with a field that finds them by name,
   and the open files beside them. They stood beside the board until now, behind a small button.
@@ -147,10 +145,11 @@ Before you update:
   commit, and a file that a spec is behind open there, the address names the file, and the
   search finds files too. A picture is shown as one.
 
-- **Artifacts is a part of Files.** Web pages that agents have made stand above the list, and
-  **New page** begins a request for one in the chat. A page is shown as a browser shows it, and
-  **Source** has its text. Old addresses lead there. They are files in the folder `artifacts` of
-  the first folder of the workspace, as before.
+- **Artifacts is a part of Files, and is called Pages.** Pages that agents make for you, such as
+  slides, a report or a chart, stand above the list, and **New page** begins a request for one in
+  the chat. Old addresses lead there. Wallfacer keeps new pages for each workspace, so that they
+  are no files of your repository. You can download and delete them. Those in a folder `artifacts`
+  are still shown.
 
 - **A workspace has several drawings.** The name above the drawing leads to the others and to
   **New drawing**, and beside it you see when it was saved. A drawing can be downloaded as a
@@ -165,6 +164,9 @@ Before you update:
 
 - **Ask an agent** gives a drawing, or what is selected in it, to a chat, to write a spec, to
   propose tasks, or for a question of your own. The agent gets the picture and the words in it.
+
+- **Each page has one bar**, with its name, what is open and its tools. The chat button there takes
+  the open drawing, file or note along.
 
 - **Shipping asks once how your work reaches the people who use it**, with an answer that fits
   your repository and that you can change before you take it.
@@ -221,6 +223,9 @@ Before you update:
 
 - **A task with several agents shows the drawing on its page**, and its timeline names the agent of
   each turn.
+
+- **The page Agents shows workflows and agents as cards**, with templates to begin from, and an
+  agent can have an icon.
 
 - **What the drawing shows is what runs.** In a fixed order, every agent gets the task and the
   answers of all agents before it, unless you limit that. Until now it got only the task, or one
@@ -300,6 +305,12 @@ Before you update:
 - **A card of the board says one thing about its task**, which is what matters most. The open task
   has the rest.
 
+- **Code in an answer has the colors of its language.**
+
+- **Notifications come from your browser**, once for all tabs, and a press opens the task. On a Mac
+  they came in the name of Script Editor. The first one asks whether this browser may show them,
+  and **Settings › Notifications** says whether it does.
+
 - **An answer in a chat is over when the agent has ended.** In a new chat it went on for some
   seconds more, until the chat had its title.
 
@@ -316,6 +327,15 @@ Before you update:
 
 - One account is enough, whichever it is. Claude Code had to be installed even if you
   used another one. `wallfacer doctor` lists the accounts, and what is missing for each.
+
+- **A model is chosen from a short list**, with the logo of its company. Older versions and other
+  providers are one press further.
+
+- **Titles, summaries and commit messages cost a fraction of what they did.** They run on the
+  small model of your account, unless you choose another one. An agent reads long logs and changes
+  from files, where it was sent all of them.
+
+- **The summary of a long task leaves out no command.**
 
 - A program that you install or sign in to while Wallfacer runs can be used at once. An
   API key of OpenAI counts without a test first.
@@ -463,6 +483,9 @@ Before you update:
 - **A pull request that no task made opens in Wallfacer.** On the Shipping page, open **On the
   way** and choose it under **By others**. You see its description and its changes, comment on lines, and post one review in your
   name: a comment, an approval, or a request for changes.
+
+- An agent that reads a pull request goes by the rules of the repository, whichever program they
+  were written for. It read only `AGENTS.md` and `CLAUDE.md`.
 
 - **Have agents read it** has one agent look for faults and another one check them. What holds
   up is put into your review, where you change or remove it. Nothing reaches GitHub before you
@@ -704,11 +727,10 @@ Before you update:
   and buttons say what they do in a few words. Facts that few need are folded away: in an open
   task under **More**, and what is done rarely is in the menu **⋯**.
 
-- **A state is a dot and a word** in place of a filled badge. A badge is left for what is new,
-  has failed or waits for you.
+- **A state is one small round mark**, the same on every page, in place of a filled badge.
 
-- A card on the board shows its state, its tags of priority and impact, and its cost. The model
-  is in the open task. The budget is on the card only once it is used up.
+- A card on the board shows its state, its tags, its model, the size of its change and since when
+  it waits. The budget is on the card only once it is used up.
 
 - **One dialog is seen at a time.** One that opens another steps aside for it, and a question is
   asked inside the dialog that it belongs to. The cross and Escape close a dialog; a second
@@ -722,9 +744,18 @@ Before you update:
 
 - Archived specs are found with the status **Archived**. The switch for them is gone.
 
+- **Links to a spec still lead to it after you archive it** or bring it back, and the list of specs
+  in `specs/README.md` says its new status. They led nowhere, and the list kept the old status.
+
+- **A button that changes a spec commits only that change**, and pushes it where the workspace
+  pushes its work. What you had edited yourself went into the same commit.
+
 - What a chat has cost stands in its heading, and no longer below each answer.
 
 ### The board
+
+- **The board is a list or has columns**, as you like. **Display** in the bar groups the tasks by
+  status, project, person, tag or model, orders them, and chooses what a card shows.
 
 - **The backlog has an order without dragging.** **Move to the top** in the menu of a task puts
   it before all others, also those that the filter hides. With the focus on a card, **Alt** and
