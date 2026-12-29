@@ -134,9 +134,8 @@ const (
 	// SandboxActivityAgentSession is the interactive agent-session (chat) phase.
 	SandboxActivityAgentSession SandboxActivity = "agent-session"
 
-	// SandboxActivityReview is a usage-attribution-only activity for review
-	// adversarial verification (proposer + critics), so its cost is visible in
-	// the task's usage breakdown rather than untracked.
+	// SandboxActivityReview is a usage-attribution-only activity for the agents that review the
+	// work of others.
 	SandboxActivityReview SandboxActivity = "review"
 	// SandboxActivityRefinement was the work on a prompt before its task began, and the next
 	// three were the test of work by an agent of its own and the summary of it. No agent does

@@ -39,50 +39,50 @@ func settingsOf(t *testing.T, lines ...string) Config {
 func TestWhatAnActivityRunsOn(t *testing.T) {
 	const key = "OPENAI_API_KEY=k"
 	for name, tc := range map[string]struct {
-		settings                  []string
-		work, test, title, commit harness.Pick
+		settings            []string
+		work, title, commit harness.Pick
 	}{
 		"nothing is set": {
-			work: harness.Pick{Harness: "claude"}, test: harness.Pick{Harness: "claude"},
+			work:  harness.Pick{Harness: "claude"},
 			title: harness.Pick{Harness: "claude", Model: "haiku"}, commit: harness.Pick{Harness: "claude", Model: "haiku"},
 		},
 		"one model for everything": {
 			settings: []string{key, "WALLFACER_MODEL=gpt-5"},
-			work:     harness.Pick{Harness: "codex", Model: "gpt-5"}, test: harness.Pick{Harness: "codex", Model: "gpt-5"},
-			title: harness.Pick{Harness: "codex", Model: "gpt-6-luna"}, commit: harness.Pick{Harness: "codex", Model: "gpt-6-luna"},
+			work:     harness.Pick{Harness: "codex", Model: "gpt-5"},
+			title:    harness.Pick{Harness: "codex", Model: "gpt-6-luna"}, commit: harness.Pick{Harness: "codex", Model: "gpt-6-luna"},
 		},
 		"the default one of an account": {
-			settings: []string{key, "WALLFACER_MODEL=openai", "WALLFACER_REVIEW_MODEL=claude", "CODEX_DEFAULT_MODEL=gpt-5", "CLAUDE_DEFAULT_MODEL=sonnet"},
-			work:     harness.Pick{Harness: "codex", Model: "gpt-5"}, test: harness.Pick{Harness: "claude", Model: "sonnet"},
-			title: harness.Pick{Harness: "codex", Model: "gpt-6-luna"}, commit: harness.Pick{Harness: "codex", Model: "gpt-6-luna"},
+			settings: []string{key, "WALLFACER_MODEL=openai", "CODEX_DEFAULT_MODEL=gpt-5", "CLAUDE_DEFAULT_MODEL=sonnet"},
+			work:     harness.Pick{Harness: "codex", Model: "gpt-5"},
+			title:    harness.Pick{Harness: "codex", Model: "gpt-6-luna"}, commit: harness.Pick{Harness: "codex", Model: "gpt-6-luna"},
 		},
 		"one for each": {
-			settings: []string{key, "WALLFACER_MODEL=opus", "WALLFACER_REVIEW_MODEL=openai", "WALLFACER_SMALL_MODEL=haiku"},
-			work:     harness.Pick{Harness: "claude", Model: "opus"}, test: harness.Pick{Harness: "codex"},
-			title: harness.Pick{Harness: "claude", Model: "haiku"}, commit: harness.Pick{Harness: "claude", Model: "haiku"},
+			settings: []string{key, "WALLFACER_MODEL=opus", "WALLFACER_SMALL_MODEL=haiku"},
+			work:     harness.Pick{Harness: "claude", Model: "opus"},
+			title:    harness.Pick{Harness: "claude", Model: "haiku"}, commit: harness.Pick{Harness: "claude", Model: "haiku"},
 		},
 		"another one for small things": {
 			settings: []string{key, "WALLFACER_MODEL=opus", "WALLFACER_SMALL_MODEL=openai/gpt-5"},
-			work:     harness.Pick{Harness: "claude", Model: "opus"}, test: harness.Pick{Harness: "claude", Model: "opus"},
-			title: harness.Pick{Harness: "codex", Model: "gpt-5"}, commit: harness.Pick{Harness: "codex", Model: "gpt-5"},
+			work:     harness.Pick{Harness: "claude", Model: "opus"},
+			title:    harness.Pick{Harness: "codex", Model: "gpt-5"}, commit: harness.Pick{Harness: "codex", Model: "gpt-5"},
 		},
 		// Nobody knows which models there are at an address of the person's own.
 		"an address of one's own": {
 			settings: []string{"ANTHROPIC_BASE_URL=https://models.example.com", "CLAUDE_DEFAULT_MODEL=house"},
-			work:     harness.Pick{Harness: "claude", Model: "house"}, test: harness.Pick{Harness: "claude", Model: "house"},
-			title: harness.Pick{Harness: "claude", Model: "house"}, commit: harness.Pick{Harness: "claude", Model: "house"},
+			work:     harness.Pick{Harness: "claude", Model: "house"},
+			title:    harness.Pick{Harness: "claude", Model: "house"}, commit: harness.Pick{Harness: "claude", Model: "house"},
 		},
 		"the address of the provider": {
 			settings: []string{"ANTHROPIC_BASE_URL=https://api.anthropic.com"},
-			work:     harness.Pick{Harness: "claude"}, test: harness.Pick{Harness: "claude"},
-			title: harness.Pick{Harness: "claude", Model: "haiku"}, commit: harness.Pick{Harness: "claude", Model: "haiku"},
+			work:     harness.Pick{Harness: "claude"},
+			title:    harness.Pick{Harness: "claude", Model: "haiku"}, commit: harness.Pick{Harness: "claude", Model: "haiku"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg := settingsOf(t, tc.settings...)
 			for activity, want := range map[store.SandboxActivity]harness.Pick{
-				store.SandboxActivityImplementation: tc.work, store.SandboxActivityTesting: tc.test,
-				store.SandboxActivityTitle: tc.title, store.SandboxActivityCommitMessage: tc.commit,
+				store.SandboxActivityImplementation: tc.work,
+				store.SandboxActivityTitle:          tc.title, store.SandboxActivityCommitMessage: tc.commit,
 			} {
 				got, err := cfg.Computer().For(cfg.ChoiceFor(activity), harness.Need{Small: IsSmall(activity)})
 				if err != nil || got != want {

@@ -173,12 +173,12 @@ func TestSetSwitches(t *testing.T) {
 	m, _, _ := newCountingManager(t)
 	a, b := create(t, m, "a", t.TempDir()), create(t, m, "b", t.TempDir())
 	on, off := new(true), new(false)
-	for _, s := range []Switches{{Autoimplement: on, Autotest: on}, {Autotest: off, Review: on}} {
+	for _, s := range []Switches{{Autoimplement: on, Autosubmit: on}, {Autosubmit: off, Repair: on}} {
 		if err := m.SetSwitches(a.ID, s); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for id, want := range map[string]Switches{a.ID: {Autoimplement: on, Autotest: off, Review: on}, b.ID: {}} {
+	for id, want := range map[string]Switches{a.ID: {Autoimplement: on, Autosubmit: off, Repair: on}, b.ID: {}} {
 		ws, _, err := m.WorkspaceByID(id)
 		if err != nil || !reflect.DeepEqual(ws.Switches(), want) {
 			t.Errorf("switches of %s = %+v, %v; want %+v", ws.Name, ws.Switches(), err, want)
