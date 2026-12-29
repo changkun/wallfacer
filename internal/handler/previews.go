@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -112,7 +111,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failPreviewNoPrograms, nil)
 		return
 	}
-	app := preview.App{Label: "The folder of " + cmp.Or(ws.Name, filepath.Base(ws.Folders[0])), Prepare: preview.PrepareNever}
+	app := preview.App{Label: "The folder of " + ws.Label(), Prepare: preview.PrepareNever}
 	if task != nil {
 		app = preview.App{Label: cmp.Or(task.Title, task.ID.String()[:8]), Prepare: preview.PrepareOnce}
 	}

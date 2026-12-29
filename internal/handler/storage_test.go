@@ -6,6 +6,7 @@ package handler_test
 import (
 	"errors"
 	"net/http"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -29,7 +30,8 @@ type storage struct {
 
 func TestStorage_ListsTheLargestFirst(t *testing.T) {
 	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
+	one, two := t.TempDir(), t.TempDir()
+	a := newManagedAPI(t, one, two)
 	small, big := a.seed(t, store.TaskStatusWaiting, ""), a.seed(t, store.TaskStatusWaiting, "")
 	must(t, a.s.UpdateTaskTitle(t.Context(), big, "Export as CSV"))
 	a.r.Disk = []runner.TaskFiles{{Task: small, Bytes: 10}, {Task: big, Bytes: 2000, Here: true}, {Task: uuid.New(), Bytes: 5}}
@@ -39,8 +41,11 @@ func TestStorage_ListsTheLargestFirst(t *testing.T) {
 	if len(got.Copies) != 2 || got.Copies[0].Task != big || got.Copies[1].Task != small || got.Others != 5 {
 		t.Fatalf("the answer is %+v", got)
 	}
-	if first := got.Copies[0]; first.Title != "Export as CSV" || first.Bytes != 2000 || !first.Here || first.Workspace != a.ws || first.Name == "" {
+	if first := got.Copies[0]; first.Title != "Export as CSV" || first.Bytes != 2000 || !first.Here || first.Workspace != a.ws {
 		t.Errorf("the largest is %+v", first)
+	}
+	if want := filepath.Base(one) + " + " + filepath.Base(two); got.Copies[0].Name != want {
+		t.Errorf("a workspace without a name is called %q, want %q", got.Copies[0].Name, want)
 	}
 	if got.Copies[1].Here || got.Copies[1].Title != small.String()[:8] {
 		t.Errorf("the other is %+v", got.Copies[1])

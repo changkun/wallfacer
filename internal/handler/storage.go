@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -91,13 +90,10 @@ func (h *Handler) GetStorage(w http.ResponseWriter, r *http.Request) {
 
 // workspaceName returns how a person calls a workspace.
 func (h *Handler) workspaceName(id string, folders []string) string {
-	if ws, found, err := h.workspace.WorkspaceByID(id); err == nil && found && ws.Name != "" {
-		return ws.Name
+	if ws, found, err := h.workspace.WorkspaceByID(id); err == nil && found {
+		return ws.Label()
 	}
-	if len(folders) == 0 {
-		return id
-	}
-	return filepath.Base(folders[0])
+	return workspace.Workspace{Folders: folders}.Label()
 }
 
 // FreeStorage deletes the files of a task's working copies until something needs them again.

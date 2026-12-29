@@ -189,17 +189,22 @@ func TestPreviewOutput(t *testing.T) {
 
 func TestPreviewsAreNotWithoutEnd(t *testing.T) {
 	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
+	a := newManagedAPI(t, t.TempDir(), t.TempDir())
 	folder := a.folders(t)[0]
 	a.savePrograms(t, preview.Program{Name: "web", Folder: folder, Start: previewtest.App("silent")})
-	for i := range preview.AtOnce {
+	wantReply(t, a.do(http.MethodPost, "/previews/folder", `{}`), http.StatusAccepted, "")
+	for i := range preview.AtOnce - 1 {
 		id, _ := a.withCopy(t, folder, "Task "+string(rune('A'+i)))
 		wantReply(t, a.do(http.MethodPost, "/previews/"+id.String(), `{}`), http.StatusAccepted, "")
 	}
-	rec := a.do(http.MethodPost, "/previews/folder", `{}`)
+	late, _ := a.withCopy(t, folder, "Task Z")
+	rec := a.do(http.MethodPost, "/previews/"+late.String(), `{}`)
 	wantReply(t, rec, http.StatusConflict, "previews_too_many")
-	if body := rec.Body.String(); !strings.Contains(body, `"Task A"`) || !strings.Contains(body, `"Task F"`) {
-		t.Errorf("the answer does not name those that run: %s", body)
+	both := "The folder of " + filepath.Base(a.folders(t)[0]) + " + " + filepath.Base(a.folders(t)[1])
+	for _, name := range []string{"Task A", "Task E", both} {
+		if body := rec.Body.String(); !strings.Contains(body, `"`+name+`"`) {
+			t.Errorf("the answer does not name %s, which runs: %s", name, body)
+		}
 	}
 }
 
