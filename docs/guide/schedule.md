@@ -4,10 +4,10 @@ The schedule shows what is coming: your own events and those of the [calendars t
 
 ![The Schedule page with the agenda and an open event](images/schedule.png)
 
-It has three tabs:
+Click an event to open it beside its place. The page has three tabs:
 
 - **Agenda** lists the next two weeks. Days with nothing on them are left out. **Show more** goes on with the next day that has something. It is not there when nothing else is planned for the next 60 days.
-- **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there, and an event to open it beside its place.
+- **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there.
 - **Routines** lists the tasks that start again and again. See [Routines](routines.md).
 
 Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. A routine is on each day on which it will run, at its time. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
@@ -20,7 +20,7 @@ Beside the agenda is what you should look at besides your events. It covers all 
 - **Proposals**: [notes](notes.md) with a proposal that you have not decided on.
 - **Merged since yesterday**: the tasks that were merged today or yesterday.
 
-A part with nothing in it is not there. An event that you open in the agenda takes the place of all three.
+A part with nothing in it is not there. On a phone all of it is below the agenda.
 
 To be told of this once a day, together with the number of your events, switch on **Daily summary** in [Settings › Notifications](configuration.md#notifications).
 

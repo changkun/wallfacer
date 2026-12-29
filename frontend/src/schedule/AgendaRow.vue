@@ -7,7 +7,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import { coversDay, callIsOn, type Entry } from './entries';
 
 const props = defineProps<{ entry: Entry; day: number; now: number; chosen?: boolean }>();
-const emit = defineEmits<{ open: [] }>();
+const emit = defineEmits<{ open: [HTMLElement] }>();
 
 const whole = computed(() => coversDay(props.entry, props.day));
 const from = computed(() => (whole.value ? 'All day' : props.entry.start < props.day ? `until ${time(props.entry.end)}` : time(props.entry.start)));
@@ -33,7 +33,7 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
 
 <template>
   <li class="agenda-row" :class="{ over, chosen }">
-    <button type="button" class="agenda-row__open" :aria-current="chosen || undefined" @click="emit('open')">
+    <button type="button" class="agenda-row__open" :aria-current="chosen || undefined" @click="emit('open', $event.currentTarget as HTMLElement)">
       <span class="agenda-row__time"><span>{{ from }}</span><span v-if="until" class="agenda-row__until">{{ until }}</span></span>
       <span v-if="entry.task?.kind === 'routine'" class="agenda-row__mark" role="img" aria-label="Routine" title="Routine"><AppIcon name="routines" :size="13" /></span>
       <AppIcon v-else-if="entry.task" class="agenda-row__mark" name="play" :size="13" />

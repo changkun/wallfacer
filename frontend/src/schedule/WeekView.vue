@@ -1,20 +1,16 @@
 <script setup lang="ts">
 // Some days of the week: a column for each, with the hours from top to bottom. All
 // of it is in sight: the hours are those in which something takes place, and share
-// the height that there is. A press on a free hour begins a new entry there. What is
-// open lies beside its entry, so that no day moves or shrinks for it.
-import { computed, onMounted, onUpdated, ref } from 'vue';
+// the height that there is. A press on a free hour begins a new entry there.
+import { computed, ref } from 'vue';
 import { addDays, startOfDay } from '../lib/days';
 import { time, weekday } from '../lib/format';
 import { useSize } from '../lib/useSize';
 import AppIcon from '../ui/AppIcon.vue';
-import { useLayer } from '../ui/layers';
-import { usePlace } from '../ui/place';
 import { clock, coversDay, hoursOf, onDay, placed, type Entry } from './entries';
 
 const props = defineProps<{ entries: Entry[]; from: number; span: number; now: number; chosen: string }>();
-const emit = defineEmits<{ open: [Entry]; begin: [at: number]; close: [] }>();
-defineSlots<{ default(): unknown }>();
+const emit = defineEmits<{ open: [Entry, HTMLElement]; begin: [at: number] }>();
 
 /** The height of a line of text, below which no entry goes. */
 const LINE = 18;
@@ -45,23 +41,7 @@ const unfolded = ref(false);
 const shownOf = (whole: Entry[]) => (unfolded.value || whole.length <= MOST_WHOLE ? whole : whole.slice(0, MOST_WHOLE - 1));
 const isFolded = (whole: Entry[]) => whole.some((e) => e.key === props.chosen) && !shownOf(whole).some((e) => e.key === props.chosen);
 
-const week = ref<HTMLElement | null>(null);
-const panel = ref<HTMLElement | null>(null);
-/** The open entry on the page. One of several days is there more than once. */
-const anchor = ref<HTMLElement | null>(null);
-let pressed: EventTarget | null = null;
-function press(e: MouseEvent, entry: Entry) {
-  pressed = e.currentTarget;
-  emit('open', entry);
-}
-function findAnchor() {
-  const all = [...week.value!.querySelectorAll<HTMLElement>('.chosen')];
-  anchor.value = all.find((el) => el === pressed) ?? all[0] ?? null;
-}
-onMounted(findAnchor);
-onUpdated(findAnchor);
-const style = usePlace(anchor, panel, () => !!props.chosen, { beside: true });
-useLayer(panel, () => !!props.chosen, { modal: false, anchor: week, close: () => emit('close') });
+const press = (e: MouseEvent, entry: Entry) => emit('open', entry, e.currentTarget as HTMLElement);
 
 /** The half hour that was pressed. */
 function begin(e: MouseEvent, day: number) {
@@ -73,7 +53,7 @@ function begin(e: MouseEvent, day: number) {
 </script>
 
 <template>
-  <div ref="week" class="week" :style="{ '--days': span, '--hours': count }">
+  <div class="week" :style="{ '--days': span, '--hours': count }">
     <div class="week__head">
       <span />
       <div v-for="{ day, whole } in days" :key="day" class="week__day" :class="{ today: day === today }">
@@ -104,9 +84,6 @@ function begin(e: MouseEvent, day: number) {
         <span v-if="day === today" class="week__now" :style="at(clock(now))" aria-hidden="true" />
       </div>
     </div>
-    <Teleport to="body">
-      <div v-if="chosen" :key="chosen" ref="panel" class="week__open" :style="style"><slot /></div>
-    </Teleport>
   </div>
 </template>
 
@@ -231,14 +208,6 @@ function begin(e: MouseEvent, day: number) {
 .week__time {
   font-size: var(--fs-10);
   line-height: 14px;
-}
-.week__open {
-  z-index: var(--z-layer);
-  width: 320px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-pop);
 }
 .week__now {
   position: absolute;

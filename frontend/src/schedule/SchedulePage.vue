@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Everything that has a time: events, the runs of routines and tasks that start
-// later. As a list of the next days, with the open event beside it or else what the
-// person should look at, or as a week, with the open event beside its entry.
+// later. As a list of the next days, with what the person should look at beside it, or as
+// a week. An open event is beside its entry in both.
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { EditableEvent, EventPlan, Task } from '../api/types';
@@ -26,6 +26,7 @@ import { loadEvent, type Reach } from './changes';
 import { eventEntries, eventKey, OWN, runEntries, taskEntries, type Entry } from './entries';
 import EntryDialog from './EntryDialog.vue';
 import EventDetails from './EventDetails.vue';
+import EventWindow from './EventWindow.vue';
 import ForYou from './ForYou.vue';
 import { useRuns, useSchedule } from './useSchedule';
 import WeekView from './WeekView.vue';
@@ -88,7 +89,10 @@ const show = (query: { event?: string; at?: string }) =>
 
 /** The dialog for a new routine, for one that is changed, or null. */
 const routine = ref<Task | 'new' | null>(null);
-function open({ event, task }: Entry) {
+const calendar = ref<HTMLElement | null>(null);
+const pressed = ref<HTMLElement>();
+function open({ event, task }: Entry, at: HTMLElement) {
+  pressed.value = at;
   if (event) void show(event === chosen.value ? {} : { event: event.uid, at: event.start });
   else if (task?.kind === 'routine') routine.value = task;
   else if (task) void router.push(taskLink(task.id));
@@ -124,7 +128,7 @@ function saved(event?: EditableEvent) {
     <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS" of-page>
       <RoutineList v-if="tab === 'routines'" @open="routine = $event" />
       <div v-else class="schedule" :class="tab">
-        <div class="schedule__list">
+        <div ref="calendar" class="schedule__list">
           <InBar v-if="tab === 'week'" place="beside" :off="barWidth < WEEK_IN_BAR">
             <div class="schedule__week">
               <button type="button" class="icon-btn sm" :title="few ? 'Previous days' : 'Previous week'" :aria-label="few ? 'Previous days' : 'Previous week'" @click="toWeek(addDays(week, -span))"><AppIcon name="chevron-left" :size="15" /></button>
@@ -139,9 +143,7 @@ function saved(event?: EditableEvent) {
               <AppIcon name="alert" :size="13" />
               <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Calendar settings</RouterLink></span>
             </p>
-            <WeekView v-if="tab === 'week'" :entries="entries" :from="week" :span="span" :now="now" :chosen="chosenKey" @open="open" @begin="begin" @close="show({})">
-              <EventDetails v-bind="details" @close="show({})" @edit="editing.run" @changed="schedule.reload()" />
-            </WeekView>
+            <WeekView v-if="tab === 'week'" :entries="entries" :from="week" :span="span" :now="now" :chosen="chosenKey" @open="open" @begin="begin" />
             <template v-else>
               <AgendaView :entries="entries" :from="today" :to="agendaEnd" :now="now" :chosen="chosenKey" @open="open" />
               <p v-if="!entries.length && !connected" class="schedule__connect">
@@ -152,10 +154,10 @@ function saved(event?: EditableEvent) {
             </template>
           </LoadState>
         </div>
-        <div v-if="tab === 'agenda' && chosen" :key="chosenKey" class="schedule__side schedule__event">
+        <ForYou v-if="tab === 'agenda'" class="schedule__side" :now="now" />
+        <EventWindow v-if="chosen" :key="chosenKey" :within="calendar" :entries="entries" :pressed="pressed" :stays-within="inWeek" @close="show({})">
           <EventDetails v-bind="details" @close="show({})" @edit="editing.run" @changed="schedule.reload()" />
-        </div>
-        <ForYou v-else-if="tab === 'agenda'" class="schedule__side" :now="now" />
+        </EventWindow>
       </div>
     </PageTabs>
     <EntryDialog v-if="writing" v-bind="writing" :calendars="schedule.data.value?.calendars" @close="writing = null" @saved="saved" />
@@ -223,21 +225,14 @@ function saved(event?: EditableEvent) {
   flex: 0 0 320px;
   box-sizing: border-box;
 }
-.schedule__event {
-  position: sticky;
-  top: 16px;
-}
-/* What is beside the list comes over it where there is no room. */
+/* What is beside the list comes after it where there is no room, so that the list does not move when it is there. */
 @media (max-width: 860px) {
   .schedule.agenda {
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: stretch;
   }
   .schedule__side {
     flex: none;
-  }
-  .schedule.agenda > .schedule__event {
-    position: static;
   }
 }
 </style>

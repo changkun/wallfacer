@@ -188,7 +188,7 @@ test.each([
 ])('an event %s says why it is not changed here, and leads to its calendar', async (_, over, sentence) => {
   await open([{ ...YOGA, id: undefined, ...over }]);
   await press(/Yoga/);
-  expect(document.querySelector('aside')!.textContent).toContain(sentence);
+  expect(document.querySelector('.event-window')!.textContent).toContain(sentence);
   expect(control(/Open in Google Calendar/).getAttribute('href')).toBe(YOGA.link);
   expect(() => control('Edit event')).toThrow();
   expect(() => control('More actions')).toThrow();

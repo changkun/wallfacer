@@ -8,7 +8,7 @@ import AgendaRow from './AgendaRow.vue';
 import { onDay, type Entry } from './entries';
 
 const props = defineProps<{ entries: Entry[]; from: number; to: number; now: number; chosen: string }>();
-const emit = defineEmits<{ open: [Entry] }>();
+const emit = defineEmits<{ open: [Entry, HTMLElement] }>();
 
 const today = computed(() => startOfDay(props.now));
 const days = computed(() => {
@@ -29,7 +29,7 @@ const before = (entries: Entry[]) => entries.filter((e) => e.allDay || e.start <
     <ul class="agenda-day__list">
       <template v-for="(entry, i) in list" :key="entry.key">
         <li v-if="day === today && i === before(list)" class="agenda-day__now" aria-hidden="true"><span>{{ time(now) }}</span></li>
-        <AgendaRow :entry="entry" :day="day" :now="now" :chosen="entry.key === chosen" @open="emit('open', entry)" />
+        <AgendaRow :entry="entry" :day="day" :now="now" :chosen="entry.key === chosen" @open="emit('open', entry, $event)" />
       </template>
       <li v-if="day === today && before(list) === list.length && list.length" class="agenda-day__now" aria-hidden="true"><span>{{ time(now) }}</span></li>
       <li v-if="!list.length" class="agenda-day__none">No events today.</li>

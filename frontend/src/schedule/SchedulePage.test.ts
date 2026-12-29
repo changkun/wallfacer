@@ -37,7 +37,7 @@ async function open<Call extends string>(events: PlannedEvent[], answers?: Answe
   return { ...page, server };
 }
 const days = () => [...document.querySelectorAll('section h2')].map((h) => wordsOf(h.parentElement!));
-const details = () => document.querySelector<HTMLElement>('aside')!;
+const details = () => document.querySelector<HTMLElement>('aside:not([aria-label="For you"])')!;
 
 test('the agenda has the next days with what takes place, and today even when nothing does', async () => {
   await open([anEvent(), anEvent({ uid: 'e2', title: '', start: withOffset(at(3, 9)), end: withOffset(at(3, 9)) })], {}, {
@@ -94,13 +94,18 @@ test('the week has the events alone', async () => {
   expect(group('Proposals')).toBeNull();
 });
 
-test('an open event is in its place', async () => {
-  await open([anEvent()], { 'GET /api/day': DECIDE });
+test('an event of the agenda opens beside its row, over what waits', async () => {
+  await open([anEvent(), anEvent({ uid: 'e2', id: 'e2', title: 'Dinner' })], { 'GET /api/day': DECIDE });
+  lies({ '.agenda-row': { left: 100, top: 60, width: 500, height: 40 }, '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
   await press(/Review/);
   expect(details().getAttribute('aria-label')).toBe('Review');
-  expect(group('Proposals')).toBeNull();
-  await press('Close event');
+  expect([panel().left, panel().top]).toEqual(['604px', '60px']);
   expect(group('Proposals')).not.toBeNull();
+  await press(/Dinner/);
+  expect(details().getAttribute('aria-label')).toBe('Dinner');
+  document.querySelector('h2')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  await settle();
+  expect(details()).toBeNull();
 });
 
 test('a workspace that cannot be read is named', async () => {
@@ -450,7 +455,7 @@ const panel = () => details().parentElement!.style;
 test('an event of the week opens beside the place that was pressed', async () => {
   lies({
     '[title="First"]': { left: 100, top: 40, width: 80, height: 18 }, '[title="Second"]': { left: 400, top: 60, width: 80, height: 18 },
-    '.week__open': { left: 0, top: 0, width: 320, height: 200 },
+    '.event-window': { left: 0, top: 0, width: 320, height: 200 },
   });
   const whole = { start: dateField(today), end: dateField(addDays(today, 1)), all_day: true };
   await open([anEvent({ title: 'First', ...whole }), anEvent({ uid: 'e2', id: 'e2', title: 'Second', ...whole })], {}, { at: '/schedule?tab=week' });
@@ -466,7 +471,7 @@ test('an event of several days opens beside the day that was pressed', async () 
   await open([anEvent({ title: 'Fair', start: '2027-01-05', end: '2027-01-08', all_day: true })], {}, { at: '/schedule?tab=week&day=2027-01-06' });
   const fair = [...document.querySelectorAll<HTMLElement>('[title="Fair"]')];
   expect(fair).toHaveLength(3);
-  lies({ '.week__open': { left: 0, top: 0, width: 320, height: 200 } });
+  lies({ '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
   fair.forEach((el, i) => { el.getBoundingClientRect = () => ({ left: 100 * (i + 1), top: 40, right: 100 * (i + 1) + 80, bottom: 58, width: 80, height: 18, x: 0, y: 0, toJSON: () => '' }); });
   fair.at(-1)!.click();
   await settle();
