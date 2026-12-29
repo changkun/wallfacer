@@ -639,9 +639,7 @@ describe('the changes', () => {
     await press('Comment', document.querySelector('.diff-below')!);
     expect(cards()).toEqual(['You just now Not sent Not this word']);
     await press('Overview');
-    expect(document.querySelector('[aria-label="Attached comments"]')).toBeNull();
-    field('Message to the agent').focus();
-    await settle();
+    await press('With 1 comment');
     await press(/^greeting.go:2/);
     expect(tabs()[2]).toBe('*Changes');
     expect(document.querySelector('.diff-line.is-target')!.textContent).toContain('new');
@@ -664,15 +662,12 @@ describe('the changes', () => {
 
   it('stand at their lines and not a second time at the field, which stays as it is', async () => {
     await open({}, changed(), 'changes');
-    const list = () => document.querySelector('[aria-label="Attached comments"]');
     await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
     await fill(field('Comment on line 2'), 'Not `this` **word**\n\nIt is old.');
-    expect(says()).toContain('Send with 1 comment');
-    expect(list()).toBeNull();
     await press('Comment', document.querySelector('.diff-below')!);
-    field('Message to the agent').focus();
-    await settle();
-    expect([cards().length, list()]).toEqual([1, null]);
+    expect(cards()).toHaveLength(1);
+    expect(says()).toContain('With 1 comment');
+    expect(() => control('With 1 comment')).toThrow();
   });
 
   it('show each comment below its line, with what the agent says and how far it is', async () => {
@@ -690,7 +685,7 @@ describe('the changes', () => {
     await fill(field('Reply'), 'Shorter is not clearer.');
     await press('Reply', first);
     expect(cards()[1]).toBe('You just now Why? Agent just now It is shorter. You just now Not sent Shorter is not clearer.');
-    expect(says()).toContain('Send with 1 comment');
+    expect(says()).toContain('With 1 comment');
     await press('Resolve', document.querySelector('.comment')!);
     expect(cards()[0]).toBe('And this? Resolved');
     expect(server.sent('PATCH /tasks/t1/comments/c2')).toEqual([{ resolved: true }]);
@@ -718,7 +713,7 @@ describe('the changes', () => {
       aThread('c1', 'answered', { from: 0, to: 0, lines: 'old line' }), aThread('c2', 'resolved', { from: 0, to: 0 }),
     ), 'changes');
     const gone = () => [...document.querySelectorAll('[aria-label="Comments on removed lines"] > li')].map(textsIn);
-    expect(gone()).toEqual([expect.stringMatching(/^greeting.go old line You just now Words of c1/), expect.stringMatching(/^b.go b := 2 .*Cancel Comment$/)]);
+    expect(gone()).toEqual([expect.stringMatching(/^greeting.go old line You just now Words of c1/), expect.stringMatching(/^b.go b := 2 .*Cancel$/)]);
     await press('1 resolved');
     expect(gone()).toHaveLength(3);
     await press('Send with 1 comment');
