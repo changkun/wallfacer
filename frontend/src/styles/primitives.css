@@ -113,8 +113,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   background: var(--bg-hover);
 }
 .btn.quiet {
+  --beside: 8px;
   height: var(--h-control-sm);
-  padding: 0 8px;
+  padding: 0 var(--beside);
   gap: 5px;
   background: transparent;
   color: var(--ink-2);
@@ -141,7 +142,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 /* Where it begins a line, its words stand on the edge of the text around it. */
 .btn.quiet.at-edge {
-  margin-left: -8px;
+  margin-left: calc(-1px - var(--beside));
 }
 /* A line of a list that begins something new. */
 .btn.quiet.block {
@@ -202,7 +203,8 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   }
   .btn.sm,
   .btn.quiet {
-    padding: 0 12px;
+    --beside: 12px;
+    padding: 0 var(--beside);
     font-size: var(--fs-base);
   }
   .btn:is(.sm, .lead) {
