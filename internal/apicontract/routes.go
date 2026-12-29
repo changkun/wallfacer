@@ -404,7 +404,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/pages", Name: "ListPages",
-		Description: "The web pages and pictures of the workspace that a browser can show, the one that changed last first.",
+		Description: "The web pages and pictures that Wallfacer keeps for the workspace, the one that changed last first.",
 		Tags:        []string{"files"},
 	},
 	{
@@ -767,12 +767,12 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/changes", Name: "GetShippingChanges",
-		Description: "A part of the commits that came with a release of a repository, or without one of those that are not released, newest first and those of a task together. after is how many commits come before the part.",
+		Description: "A part of what came with a release of a repository, or without one of what is not released, newest first and the commits of a task together: who accepted it and what had looked at it. from is the commit that the part begins with. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record.",
 		Tags:        []string{"shipping"},
 	},
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/record", Name: "GetRecord",
-		Description: "What came onto the branch of a repository, newest first, as git keeps it: who accepted it, what had looked at it, and the release that has it. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record.",
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/releases", Name: "GetShippingReleases",
+		Description: "The releases of a repository that came before the one with the tag before, newest first.",
 		Tags:        []string{"shipping"},
 	},
 	{
@@ -1287,6 +1287,11 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/file", Name: "ExplorerReadFile",
 		Description: "Read file contents from a workspace.",
+		Tags:        []string{"explorer"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/page", Name: "ExplorerPage",
+		Description: "The address at which a browser shows a web page that is a file of a workspace.",
 		Tags:        []string{"explorer"},
 	},
 	{

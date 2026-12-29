@@ -11,8 +11,10 @@ affects:
   - frontend/src/files/
   - frontend/src/whiteboard/
   - frontend/src/shipping/CommitPage.vue
-  - frontend/src/ui/DisplayMenu.vue
+  - frontend/src/ui/ViewMenu.vue
   - frontend/src/lib/display.ts
+  - frontend/src/agents/
+  - frontend/src/routines/
 effort: large
 created: 2026-12-29
 updated: 2026-12-29
@@ -126,6 +128,16 @@ On a phone it is a sheet at the foot, as high as its field and its options, and 
 visible above. There is one button. When the task starts is one of the options (**Later**, **Now**,
 **Date**, **Repeat**), the last choice between Later and Now is kept, and the button is called
 after it: **Add** or **Start**.
+
+## Agents and routines
+
+**Agents** begins with who has the work: the workflow for new tasks as a relay, Task → Planner →
+Implementation → You, each with its mark and the task it has now. A person sees in it where work is
+and what waits for them, without knowing what a workflow is. How a workflow is read and changed is
+in [Agents and workflows](../agents-and-workflows.md#the-page).
+
+A **routine** hands over the same work again and again. Its row says what that brought last time and
+when it is due next. It is written in the window of a new task, with Repeat.
 
 ## Tests
 

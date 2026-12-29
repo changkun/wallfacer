@@ -30,6 +30,7 @@ import (
 type need struct {
 	stop
 	about string
+	task  *store.Task // whose state is why; nil where something else is
 	path  string    // the page of the console on which they see it
 	from  time.Time // since when the work stands like this
 
@@ -182,7 +183,7 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		if t.HeldHooks != nil {
 			held = append(held, t) // several are one question
 		} else if stands := b.whyItNeedsPerson(ctx, &t); stands.why != "" {
-			needs[t.ID.String()] = &need{about: t.Label(), stop: stands, from: t.UpdatedAt, path: pathOfTask(&t)}
+			needs[t.ID.String()] = &need{about: t.Label(), task: &t, stop: stands, from: t.UpdatedAt, path: pathOfTask(&t)}
 		}
 	}
 	maps.Copy(needs, b.failedAfterwards(tasks))

@@ -33,6 +33,9 @@ export const SPECS: RouteLocationPathRaw = { path: PLAN, query: { view: 'list' }
 /** What comes next in the plan, which a narrow screen shows in place of the list. */
 export const NEXT: RouteLocationPathRaw = { path: PLAN, query: { view: 'next' } };
 
+/** The plan with a column for each status. */
+export const COLUMNS: RouteLocationPathRaw = { path: PLAN, query: { view: 'columns' } };
+
 /** The plan as a map of what depends on what. */
 export const MAP: RouteLocationPathRaw = { path: PLAN, query: { view: 'map' } };
 
@@ -128,9 +131,6 @@ export function workspaceSettings(page: WorkspacePage = 'workspace', of?: string
 export function hookFileLink(folder: string): RouteLocationPathRaw {
   return { path: '/settings', query: { tab: 'hooks', repository: folder } };
 }
-
-/** The switch that has commits say who approved them, on its page. */
-export const RECORD_APPROVAL: RouteLocationPathRaw = { ...workspaceSettings('shipping'), hash: '#record-approval' };
 
 /** Where the person chooses what writes down what is said. */
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };

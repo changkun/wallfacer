@@ -1,9 +1,10 @@
 // How a person has a page show what it has, see lib/display. Every person has their own for
 // every page, kept in the browser as the other preferences are. Only what is not the standard
-// of the page is kept, so a page can change its standard for those who have chosen nothing.
+// of the page is kept, so a page can change its standard for those who have chosen nothing. What
+// was kept and is no choice any more counts as not chosen.
 import { defineStore } from 'pinia';
-import { computed, ref, type ComputedRef } from 'vue';
-import type { View } from '../lib/display';
+import { computed, ref } from 'vue';
+import type { Values, View } from '../lib/display';
 import { getStored, onStoredElsewhere, removeStored, setStored } from '../lib/storage';
 
 const KEY = 'wallfacer-display:';
@@ -35,24 +36,11 @@ const useDisplayStore = defineStore('display', () => {
   return { of, keep };
 });
 
-export interface Display<V extends View> {
-  view: ComputedRef<V>;
-  /** Whether it is not the standard. */
-  changed: ComputedRef<boolean>;
-  change: (to: Partial<V>) => void;
-  reset: () => void;
-}
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-export function useDisplay<V extends View>(page: string, standard: V): Display<V> {
+/** The view of a page: what is chosen of what each choice can be, and the standard for the rest. */
+export function useDisplay<V extends View>(page: string, standard: V, can: Values<V>) {
   const store = useDisplayStore();
-  const view = computed(() => ({ ...standard, ...store.of(page) }) as V);
-  const differs = (of: V) => Object.fromEntries(Object.entries(of).filter(([key, value]) => key in standard && !same(value, standard[key as keyof V])));
-  return {
-    view,
-    changed: computed(() => Object.keys(differs(view.value)).length > 0),
-    change: (to) => { store.keep(page, differs({ ...view.value, ...to })); },
-    reset: () => { store.keep(page, {}); },
-  };
+  const known = (key: string, value: unknown) => (can[key as keyof V] as readonly unknown[] | undefined)?.includes(value) && value !== standard[key as keyof V];
+  const chosen = (of: Partial<V>) => Object.fromEntries(Object.entries(of).filter(([key, value]) => known(key, value))) as Partial<V>;
+  const view = computed<V>(() => ({ ...standard, ...chosen(store.of(page) as Partial<V>) }));
+  return { view, change: (to: Partial<V>) => { store.keep(page, chosen({ ...view.value, ...to })); } };
 }

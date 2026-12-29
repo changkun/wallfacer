@@ -16,7 +16,7 @@ import (
 var StatusMachine = statemachine.New(map[Status][]Status{
 	StatusVague:     {StatusDrafted, StatusArchived},
 	StatusDrafted:   {StatusValidated, StatusStale, StatusArchived},
-	StatusValidated: {StatusTesting, StatusStale},
+	StatusValidated: {StatusTesting, StatusStale, StatusArchived},
 	StatusTesting:   {StatusComplete, StatusStale, StatusArchived},
 	StatusComplete:  {StatusStale, StatusArchived},
 	StatusStale:     {StatusDrafted, StatusValidated, StatusArchived},

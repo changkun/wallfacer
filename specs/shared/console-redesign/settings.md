@@ -34,10 +34,11 @@ its own name.
 | Connections | GitHub, Linear, Calendars, Organizations |
 | This computer | Devices, Recording, Storage, Backup, About |
 
-Where the page is narrower than 620px, the same names are in a choice above it, so nothing
-scrolls sideways however many pages there are.
+Where the page is narrower than 620px, the list and a page take turns: the address without a
+page has the list, and a page has the way back to it in the bar. A page is hidden and not taken
+away meanwhile, so text that was typed is still there.
 
-The address names the open page (`?tab=`). `harness` and `sandbox`, earlier names of Models,
+The address names the open page (`?tab=`). Beside the list, one without a page opens the first. `harness` and `sandbox`, earlier names of Models,
 still open it. An unknown name opens the first. Each name in the list is a link, so the way
 back in the browser leads to the page before. A page that was opened stays alive while another
 is looked at, so text that was typed is still there. Analytics is the exception: nothing is
@@ -58,7 +59,7 @@ be missing, and no other takes its place. `workspaceSettings()` in `lib/links.ts
 addresses.
 
 The name of the workspace stands over its group and nowhere else on the page. Where the list is
-folded away, it stands under the name of the page. Each change is saved at once, for which
+not beside the page, it stands under the name of the page. Each change is saved at once, for which
 `workspace/saving.ts` is the one way, and a page has no button that ends it. **Delete
 workspace…** is the last thing on General.
 
@@ -67,6 +68,9 @@ workspace…** is the last thing on General.
 `SettingsCard.vue` is the card: a title with an optional icon and state, the
 rows, and an optional foot. Rows are the shared `.row`: name, sentence, and the
 control at the right edge.
+
+`OpenRow.vue` is a row with more behind it than one control: one line that is pressed anywhere,
+and below it, inside the same card, what it opens.
 
 ## Saving
 
@@ -81,7 +85,7 @@ After a change both the file and `/api/config` are read again.
   the server refuses with another range, that one is shown.
 - **Switches and lists** save at once and show the stored value until the
   server has taken the new one.
-- **Harness cards** save on a button, because a new key is tested before it
+- **Accounts** save on a button, because a new key is tested before it
   replaces one that works. Leaving the page with something unsaved asks first.
 
 A setting that is also shown elsewhere has one source. The automation switches
@@ -108,11 +112,14 @@ with unsaved text, and closing with unsaved text each ask first.
 
 ## Models
 
-The first card has the three default models. Then there is a card for each account
-(`AccountCard.vue`), described by a table in `accountFields.ts`: its fields, its sign-in, and
-what holds without a key. A card shows why agents cannot use the account. A stored key is never sent
-back: the field is empty and names the masked key as its placeholder. Test runs
-with what is typed, and shows its result in the card. The last card says where keys are kept.
+The first card has the three default models. One that is not chosen has no logo, since "Same as
+the task" is no model. The second card has a row for each account (`AccountRow.vue`, an
+`OpenRow`): its logo, its name, what the agents get in with, and its state in one word. A press
+opens the rest below it, described by a table in `accountFields.ts`: the last test and why it
+failed, the sign-in, and the fields. Text that is typed and not saved stays when the row is
+closed, and its state is "Not saved". A stored key is never sent back: the field is empty and
+names the masked key as its placeholder. Test runs with what is typed, and shows its result in
+the foot. The last card says where keys are kept.
 [A person chooses a model](../models-not-programs.md) has the reasons.
 
 ## Appearance

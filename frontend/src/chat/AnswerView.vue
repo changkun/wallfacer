@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AgentText from '../files/AgentText.vue';
 import { shortModelName } from '../models/models';
-import { linesOf, onlySteps } from '../steps/lines';
+import { linesOf } from '../steps/lines';
 import StepList from '../steps/StepList.vue';
 import { stepsInShort } from '../steps/words';
 import WorkLine from '../steps/WorkLine.vue';
@@ -47,7 +47,7 @@ const now = computed(() => (props.stopping ? { what: 'Stopping' } : { since: pro
 const unfolded = ref(false);
 /** While they come they are not folded away, only what lies between two sentences. */
 const open = computed(() => !!props.live || (!!props.cut && !props.turn.answer));
-const lines = computed(() => linesOf(props.turn.steps, { now: props.live && props.turn.now.row, fold: open.value || !onlySteps(props.turn.steps) }));
+const lines = computed(() => linesOf(props.turn.steps, { now: props.live && props.turn.now.row, fold: open.value || 'several' }));
 
 const parts = computed(() => partsOf(props.turn.answer, !!props.live));
 

@@ -1,21 +1,22 @@
 # Agents and workflows
 
-An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** has all of them, and a press opens one.
+An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** shows who does your work.
 
 ![The page Agents](images/agents.png)
 
-The card of a workflow draws its steps: the agents from left to right, and you at the end. An arrow back means that an agent checks the work and can send it back. Below stand its last runs, each as [the state of its task](board.md#the-state-of-a-task).
+The workflow at the top, marked **Default**, takes your new tasks. A task goes from one agent to the next and comes to you at the end. Beside each agent stands the task that it works on now, and beside **You** the one that waits for you. A press on a task opens it.
 
-Your agents are listed below, with their last runs. **Read-only** and **No files** stand at those that may not change files.
+Below are your other workflows, and then all agents that a workflow can have. The small marks in a row are the last runs, each with [the state of its task](board.md#the-state-of-a-task). A press on a row opens the workflow or the agent.
 
 ## Your first own workflow
 
-1. Press **New** beside **Workflows**, and give it a name.
-2. Press **Add agent** in the drawing, and choose **Implementation**. It does the work.
-3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Send back**.
-4. Press **Save**, then **Try**. Say what the agents should work on and press **Start**.
+1. Press **New** beside **Agents**, choose the [template](#making-an-agent) **Reviewer** and press **Save**. The agent is yours now.
+2. Go back to **Agents**, press **New** beside **Workflows**, and give the workflow a name.
+3. Press **Add agent** and choose **Implementation**. It does the work.
+4. Press **+** below it and choose **Reviewer**. Press its row, and turn on **Send back**.
+5. Press **Save**, then **Try**. Write what the agents should work on and press **Start**.
 
-The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
+The page shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
 ## The built-in workflows
 
@@ -26,18 +27,18 @@ The drawing shows how each agent does. What you started is a task like any other
 
 They stay as they are. **Duplicate** gives you one that you can change.
 
-New tasks run **Implement**. To give them another one, press **Use** on its card. This is for the workspace that is open, and for tasks that you make from then on. The card then says **Default**.
+New tasks run **Implement**. To give them another workflow, open it and choose **Default** in its menu. This is for the workspace that is open, and for tasks that you make from then on.
 
-## The drawing
+## The steps of a workflow
 
-The drawing shows what happens, from the task at the left to you at the right. On a narrow screen it goes from top to bottom.
+The page of a workflow lists its steps from top to bottom, from the task to you. On a computer a drawing above shows the same as a picture.
 
-- **+** puts an agent in at that place. Each agent can be in a workflow once. For a second step of the same kind, duplicate the agent.
-- A press on an agent shows its settings below. The arrows there move it earlier or later, and **Remove** takes it out from the workflow. The agent itself stays.
-- Agents one above the other work at the same time.
-- An arrow back means that an agent judges the work and can send it back.
+- A press on a step opens its settings in the row. The arrows there move it earlier or later, and **Remove** takes it out of the workflow. The agent itself stays.
+- **+** between two steps puts an agent in there. Each agent can be in a workflow once. For a second step of the same kind, duplicate the agent.
+- Agents in one row work at the same time. **Parallel** in the settings of a step puts it beside the one before.
+- A line such as "Back to Implementation, at most 3 times" means that the agent checks the work and can send it back.
 
-You are asked before changes that are not saved are lost.
+**Save** is there once something has changed. You are asked before changes that are not saved are lost.
 
 ### What an agent gets
 
@@ -62,7 +63,7 @@ A failure ends the run, and the task says why. With **Optional**, the next agent
 
 ### Agents that share out the work
 
-**Order** above the drawing has two other ways beside **Sequence**:
+**Order** above the steps has two other ways beside **Sequence**:
 
 - **Delegated.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
 - **Handoffs.** Every agent can ask another one, and gets its answer. **Limit** is how often one can ask the next before an answer has come.
@@ -71,13 +72,13 @@ They work one after the other, because they share one copy of the files. In one 
 
 ## Seeing a run
 
-**Runs** below a workflow lists the tasks that it has worked on. A press puts one on the drawing: whether each agent works, is done, has passed the work or failed, with its time and cost. The arrow in the row opens the task.
+**Runs** below a workflow lists the tasks that it has worked on. A press puts one on the drawing: whether each agent works, is done, has passed the work or failed, with its time and cost. The arrow in the row opens the task. On a phone, where there is no drawing, a press on a run opens the task.
 
 When several agents work on a task, its **Activity** names the agent of each part of the work, and has the same drawing under *Timeline*.
 
 ## Making an agent
 
-The quickest way is a template at the end of the page:
+Press **New** beside **Agents**. The quickest way is one of the templates there:
 
 | Template | What it does | Files |
 |---|---|---|
@@ -90,9 +91,9 @@ The quickest way is a template at the end of the page:
 
 A press opens a form with everything filled in. Change what you want, and press **Save**. The agent is yours then, and is not changed when the template is.
 
-To begin with nothing, press **New** beside **Agents**. Write under **Purpose** what the agent should be good at, for example "finds input that a change does not check", and press **Generate**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Blank** gives you the empty form.
+To have an agent written for you, write under **Purpose** what the agent should be good at, for example "finds input that a change does not check", and press **Generate**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Blank** gives you the empty form.
 
-- **Icon** is the mark of the agent in the list and in the drawings.
+- **Icon** is the mark of the agent wherever it is shown.
 - **Instructions** come before the task. They can stay empty.
 - **Files** says what it does with them:
 
@@ -106,7 +107,7 @@ To begin with nothing, press **New** beside **Agents**. Write under **Purpose** 
 
 **Try** gives a task to this agent alone. **Workflows** names those that have it; an agent that is used cannot be deleted before you remove it from them.
 
-**Implementation** and **Testing** are built in and are not among your agents. To read or copy their instructions, select one in the drawing of a workflow and press **Open**.
+The agents that come with Wallfacer, such as **Implementation**, are in the list too. You can read their instructions there; **Duplicate** gives you one that you can change.
 
 Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves. Which model they use is a [setting](configuration.md#models).
 
@@ -120,14 +121,14 @@ When a workflow is deleted, the tasks and routines that name it run Implement.
 
 Your agents are YAML files in `~/.wallfacer/agents/`, and your workflows in `~/.wallfacer/flows/`. `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` set other places. You can edit the files yourself; Wallfacer reads them again when they change.
 
-This is the workflow of the steps above:
+This is the workflow made above:
 
 ```yaml
-slug: implement-and-test
-name: Implement and test
+slug: implement-and-review
+name: Implement and review
 steps:
   - agent_slug: impl
-  - agent_slug: test
+  - agent_slug: reviewer
     back_to: impl
     at_most: 3
 ```

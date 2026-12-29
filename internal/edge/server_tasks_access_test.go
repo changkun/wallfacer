@@ -131,11 +131,11 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "StreamComments", "ListOrganizations",
 		"ListProjects", "ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListPages", "ServePage", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentCommands", "GetChatStarts",
-		"GetRecord", // which has what git says to whoever has the repository
+		"GetShippingReleases", // which counts them only
 		"FindHooks", "ListHookFiles", "FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ListReleasedHooks", "ServeReleasedHookOutput", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "ListDrawings", "GetDrawing",
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",
-		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream", "ServeWaitingFile",
+		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerPage", "ExplorerFileStream", "ServeWaitingFile",
 		"ListTeamBoards", "GetTeamTask", "ServeTeamFile", // which are at the server of the team
 		"GetSchedule", "SearchSchedule", "StreamSchedule", "GetEvent", "StreamNotices",
 		"SignInStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthDevicePoll", "GitHubConnection", "LinearConnection", "ListLinearTeams", "GetCalendars", "GetSpeech", "GetBackup", "SlackConnection", "ListDevices",

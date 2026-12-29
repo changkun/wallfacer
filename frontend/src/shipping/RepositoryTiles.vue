@@ -2,17 +2,16 @@
 // The repositories of a workspace that has several, each with how it stands. The page below
 // is about the one that is chosen, which the address names.
 import type { RouteLocationRaw } from 'vue-router';
-import { count } from '../lib/format';
 import MarkTile from '../ui/MarkTile.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { releases } from './answer';
+import { amountOf, releases } from './answer';
 import { branchFact, GLYPH_OF, type Repository } from './facts';
 
 defineProps<{ repositories: Repository[]; chosen: string; linkOf: (repository: Repository) => RouteLocationRaw }>();
 
 function sizeOf(r: Repository): string {
   if (!releases(r)) return r.branch;
-  return r.waiting_total ? `${count(r.waiting_total)} unreleased` : 'Released';
+  return r.waiting_total ? amountOf(r.waiting) : 'Released';
 }
 </script>
 

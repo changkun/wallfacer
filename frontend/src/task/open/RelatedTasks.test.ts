@@ -17,5 +17,5 @@ it('has the mark of the state of each task, and of what became of its work', asy
   ];
   const { host } = await show(RelatedTasks, { pinia, props: { title: 'Blocked by', tasks } });
   expect([...host.querySelectorAll('li [role="img"]')].map((g) => g.getAttribute('aria-label')))
-    .toEqual(['In progress', 'Failed', 'Done', 'Cancelled', 'Deleted', 'Not done', 'Unknown']);
+    .toEqual(['Running', 'Failed', 'Done', 'Cancelled', 'Deleted', 'Not done', 'Unknown']);
 });

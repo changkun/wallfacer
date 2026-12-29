@@ -1,29 +1,29 @@
 <script setup lang="ts">
 // The page of an agent that comes with Wallfacer. A copy of it can be changed.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import type { Agent, Flow } from '../api/types';
 import { workflowLink } from '../lib/links';
 import { useTaskStore } from '../stores/tasks';
 import TaskRuns from '../task/TaskRuns.vue';
-import PageFrame from '../ui/PageFrame.vue';
+import { barIsTight } from '../ui/bar';
+import BarMenu from '../ui/BarMenu.vue';
 import { FILES, filesOf } from './agentForm';
+import DefinitionPage from './DefinitionPage.vue';
 import { alone } from './definitions';
-import TryDialog from './TryDialog.vue';
-import { runsOf } from './usage';
+import { runsOfAgent } from './usage';
 
 const props = defineProps<{ agent: Agent; usedBy: Flow[] }>();
 const emit = defineEmits<{ copy: [] }>();
 
 const tasks = useTaskStore();
 const files = computed(() => FILES.find((f) => f.value === filesOf(props.agent))!.label);
-const trying = ref(false);
 </script>
 
 <template>
-  <PageFrame :title="agent.title" :description="agent.description">
+  <DefinitionPage :title="agent.title" :description="agent.description" :workflow="agent.every_task ? '' : alone(agent.slug)">
     <template v-if="!agent.every_task" #actions>
-      <button type="button" class="btn ghost" title="Built-in agents cannot be edited" @click="emit('copy')">Duplicate</button>
-      <button type="button" class="btn ghost" @click="trying = true">Try</button>
+      <BarMenu v-if="barIsTight" :items="[{ id: 'copy', label: 'Duplicate', icon: 'copy' }]" label="More actions" @select="emit('copy')" />
+      <button v-else type="button" class="btn ghost" title="Built-in agents cannot be edited" @click="emit('copy')">Duplicate</button>
     </template>
     <dl class="facts">
       <dt>Files</dt><dd>{{ files }}</dd>
@@ -35,11 +35,8 @@ const trying = ref(false);
       <dd v-if="agent.prompt_tmpl"><pre tabindex="0">{{ agent.prompt_tmpl }}</pre></dd>
       <dd v-else>None</dd>
     </dl>
-    <template v-if="!agent.every_task">
-      <TaskRuns :runs="runsOf(tasks.tasks, alone(agent.slug))" />
-      <TryDialog v-if="trying" :workflow="alone(agent.slug)" :name="agent.title" @close="trying = false" @started="trying = false" />
-    </template>
-  </PageFrame>
+    <template v-if="!agent.every_task" #runs><TaskRuns :runs="runsOfAgent(tasks.tasks, agent.slug)" /></template>
+  </DefinitionPage>
 </template>
 
 <style scoped>

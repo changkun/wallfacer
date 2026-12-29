@@ -4,7 +4,7 @@ import { aSpec, aTree } from '../../tests/specs';
 import { useSpecStore, type SpecFolder } from '../stores/specs';
 import { below, between, nothingFor, rowsOf as makeRows, wayTo, type Making, type TreeFilter } from './tree';
 
-const all: TreeFilter = { status: 'all', archived: false, text: '', shows: () => true };
+const all: TreeFilter = { status: 'all', text: '', shows: () => true };
 const keyOf: Making['keyOf'] = ({ path }) => path;
 const rowsOf = (folder: SpecFolder, filter: TreeFilter, turned: Set<string>, order: Making['order'] = 'plan') => makeRows(folder, { filter, order, turned, keyOf });
 const everything = new Set(['__track__local', '__track__cloud', '__track__other', 'specs/local/big.md', 'specs/local/big/two.md']);
@@ -39,9 +39,8 @@ describe('the list of specs', () => {
     expect(labels(rowsOf(folder(), { ...all, text: 'cloud/' }, new Set()))).toEqual(['cloud 1', '  Done']);
   });
 
-  it('has the archived specs too when they are wanted, beside those of any status', () => {
-    expect(labels(rowsOf(folder(), { ...all, archived: true }, new Set()))).toEqual(['local 4', 'cloud 2', 'Other 1']);
-    expect(labels(rowsOf(folder(), { ...all, status: 'testing', archived: true }, new Set()))).toEqual(['local 2', '  Big', '    One', '    Two', '      Deep', 'cloud 1', '  Old']);
+  it('has the archived specs when these are asked for, below those that they are a part of', () => {
+    expect(labels(rowsOf(folder(), { ...all, status: 'archived' }, new Set()))).toEqual(['local 1', '  Big', '    Two', '      Deep', 'cloud 1', '  Old']);
   });
 
   it('puts those that are below the same one into the order that was asked for', () => {

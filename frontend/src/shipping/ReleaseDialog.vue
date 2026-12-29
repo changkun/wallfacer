@@ -15,6 +15,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { useToastStore } from '../ui/toast';
 import type { Repository } from './facts';
+import { titleOf } from './record';
 import { commitsIn, included, isTag, notesOf, releasable } from './release';
 
 const props = defineProps<{ repository: Repository }>();
@@ -26,7 +27,7 @@ const router = useRouter();
 const OTHER = '';
 const now = useNow();
 const commit = ref(props.repository.releasable);
-const commits = releasable(props.repository).map((c) => ({ value: c.commit, label: `${c.commit.slice(0, 8)}  ${c.title}`, hint: ago(c.at, now.value) }));
+const commits = releasable(props.repository).map((c) => ({ value: c.came_with, label: `${c.came_with.slice(0, 8)}  ${titleOf(c)}`, hint: ago(c.at, now.value) }));
 const choices = [...props.repository.next.map((v) => ({ value: v, label: v })), { value: OTHER, label: 'Another' }];
 // Before the first release nothing says what a version looks like here.
 const chosen = ref(props.repository.next[0] ?? OTHER);
@@ -77,7 +78,7 @@ async function release() {
       <div class="release__field">
         <span class="release__label">Commit</span>
         <AppSelect v-if="commits.length > 1" v-model="commit" aria-label="Commit" block :options="commits" />
-        <p v-else class="release__text"><code>{{ commit.slice(0, 8) }}</code> {{ work[0]?.title }}</p>
+        <p v-else class="release__text"><code>{{ commit.slice(0, 8) }}</code> {{ work[0] && titleOf(work[0]) }}</p>
       </div>
       <div v-if="repository.command" class="release__field">
         <span class="release__label">Command</span>

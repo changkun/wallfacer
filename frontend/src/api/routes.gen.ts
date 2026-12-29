@@ -91,6 +91,7 @@ import type {
   OrganizationSpending,
   OrganizationsHere,
   OtherDevices,
+  PageFile,
   PageList,
   Paths,
   PickedFolder,
@@ -105,7 +106,6 @@ import type {
   PullReadingAnswer,
   PullReviews,
   PullToReview,
-  RecordPage,
   ReleaseResult,
   ReleasedHooks,
   ReviewStarted,
@@ -130,6 +130,7 @@ import type {
   ShippingChanges,
   ShippingPage,
   ShippingProposals,
+  ShippingReleases,
   SignInAddress,
   SignInIdentity,
   SignInService,
@@ -698,7 +699,7 @@ export interface Routes {
   'GET /files/touched': {
     answer: TouchedFile[];
   };
-  /** The web pages and pictures of the workspace that a browser can show, the one that changed last first. */
+  /** The web pages and pictures that Wallfacer keeps for the workspace, the one that changed last first. */
   'GET /pages': {
     answer: PageList;
   };
@@ -1030,13 +1031,13 @@ export interface Routes {
   'GET /shipping/proposals': {
     answer: ShippingProposals;
   };
-  /** A part of the commits that came with a release of a repository, or without one of those that are not released, newest first and those of a task together. after is how many commits come before the part. */
+  /** A part of what came with a release of a repository, or without one of what is not released, newest first and the commits of a task together: who accepted it and what had looked at it. from is the commit that the part begins with. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record. */
   'GET /shipping/changes': {
     answer: ShippingChanges;
   };
-  /** What came onto the branch of a repository, newest first, as git keeps it: who accepted it, what had looked at it, and the release that has it. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record. */
-  'GET /shipping/record': {
-    answer: RecordPage;
+  /** The releases of a repository that came before the one with the tag before, newest first. */
+  'GET /shipping/releases': {
+    answer: ShippingReleases;
   };
   /** The change that ended with a commit of a repository: its message, who accepted it, what had looked at it, and its patch. */
   'GET /shipping/commit': {
@@ -1632,6 +1633,10 @@ export interface Routes {
   /** Read file contents from a workspace. */
   'GET /explorer/file': {
     answer: BinaryFile | string;
+  };
+  /** The address at which a browser shows a web page that is a file of a workspace. */
+  'GET /explorer/page': {
+    answer: PageFile;
   };
   /** Write file contents to a workspace. */
   'PUT /explorer/file': {

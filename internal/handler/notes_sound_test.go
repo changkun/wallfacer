@@ -77,6 +77,29 @@ func TestNotes_Recorded(t *testing.T) {
 	wantReply(t, a.do(http.MethodGet, "/notes/"+n.ID+"/sound", ""), http.StatusNotFound, `"code":"note_no_sound"`)
 }
 
+// TestNotes_RecordedIsWrittenUp checks that a note without an event is written up when its
+// recording has ended, and again after a further one, and that nobody is told of it.
+func TestNotes_RecordedIsWrittenUp(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	told := a.listens(t, `{"notify_waiting":false}`)
+	asked := a.writes(t, map[string]string{"title": "Ship"})
+	a.listenBy(t, speechtest.NewService(t), speech.KeepNot)
+	n := a.note(t, map[string]any{"text": "Ask Ben."})
+	for i, tone := range []float64{300, 400} {
+		a.record(t, n.ID, speechtest.Tone(tone, time.Second))
+		a.settle(t)
+		n = a.readNote(t, n.ID)
+		if n.WriteUp.State != notes.Written || !strings.Contains(n.Text, "It was short.") || !strings.Contains(n.Text, "Ask Ben.") || len(n.Proposals) != 1 {
+			t.Errorf("after recording %d, the note is %+v", i+1, n)
+		}
+		if len(*asked) != i+1 || !strings.Contains((*asked)[i], fmt.Sprintf("Tone %.0f.", tone)) {
+			t.Errorf("after recording %d, the agent was asked %q", i+1, *asked)
+		}
+	}
+	wantTexts(t, told())
+}
+
 // TestNotes_RecordingRefused checks the answers to what cannot be done with a recording.
 func TestNotes_RecordingRefused(t *testing.T) {
 	t.Parallel()
@@ -118,13 +141,14 @@ func TestNotes_RecordingRefused(t *testing.T) {
 func TestNotes_NobodyChosen(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
+	a.writes(t)
 	wantReply(t, a.do(http.MethodGet, "/api/config", ""), http.StatusOK, `"speech":false`)
 	n := a.note(t, map[string]any{})
 	said := speechtest.Tone(300, time.Second)
 	a.record(t, n.ID, said)
 	a.settle(t)
-	if s := a.readNote(t, n.ID).Sound; s.State != notes.SoundKept || s.Problem != speech.Nobody || s.Heard != 0 {
-		t.Errorf("the sound is %+v", s)
+	if n := a.readNote(t, n.ID); n.Sound.State != notes.SoundKept || n.Sound.Problem != speech.Nobody || n.Sound.Heard != 0 || n.WriteUp.State != notes.Planned {
+		t.Errorf("the note is %+v", n)
 	}
 	at := "/notes/" + n.ID + "/sound"
 	rec := a.do(http.MethodGet, at, "")
@@ -134,10 +158,9 @@ func TestNotes_NobodyChosen(t *testing.T) {
 	}
 
 	a.listenBy(t, speechtest.NewService(t), speech.KeepNot)
-	wantReply(t, a.do(http.MethodPost, at+"/transcribe", ""), http.StatusAccepted, `"state":"waiting"`)
 	a.settle(t)
-	if n := a.readNote(t, n.ID); !n.Transcript || n.Sound.State != notes.NoSound {
-		t.Errorf("the note is %+v", n)
+	if n := a.readNote(t, n.ID); !n.Transcript || n.Sound.State != notes.NoSound || n.WriteUp.State != notes.Written {
+		t.Errorf("once a service is chosen, the note is %+v", n)
 	}
 }
 
