@@ -133,10 +133,10 @@ func forget(key string) {
 
 // isFinal reports whether git reads the commits of a repository as they are for good. In one that was
 // cloned with a limit a commit can get its parents later, and a person can have git read another one
-// in the place of a commit.
+// in the place of a commit. Of one with its refs in a table only git knows whether that is so.
 func isFinal(dir string) bool {
 	repo, ok := gitfolder.Beside(dir)
-	return ok && !slices.ContainsFunc([]string{"shallow", "info/grafts", "refs/replace"}, func(name string) bool {
+	return ok && !slices.ContainsFunc([]string{"shallow", "info/grafts", "refs/replace", "reftable"}, func(name string) bool {
 		_, err := os.Stat(filepath.Join(repo.Common, name))
 		return !errors.Is(err, fs.ErrNotExist)
 	})

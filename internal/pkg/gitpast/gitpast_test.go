@@ -98,16 +98,23 @@ func TestAsk_WithoutAllOfTheHistory(t *testing.T) {
 
 // A person can have git read another commit in the place of one, such as to join two histories.
 func TestAsk_AfterACommitWasReplaced(t *testing.T) {
-	repo := testrepo.New(t, "a.txt", "a\n")
-	first := testrepo.Tip(t, repo, "HEAD")
-	testrepo.Commit(t, repo, "second", "third")
-	last := testrepo.Tip(t, repo, "HEAD")
-	if got, err := ask(t, true, repo, "rev-list", "--count", last); err != nil || got != "3\n" {
-		t.Errorf("git counts %q, %v", got, err)
-	}
-	git(t, repo, "replace", "--graft", last, first)
-	if got, err := ask(t, true, repo, "rev-list", "--count", last); err != nil || got != "2\n" {
-		t.Errorf("git counts %q, %v", got, err)
+	for _, refs := range []string{"files", "reftable"} {
+		t.Run(refs, func(t *testing.T) {
+			repo := testrepo.New(t, "a.txt", "a\n")
+			first := testrepo.Tip(t, repo, "HEAD")
+			testrepo.Commit(t, repo, "second", "third")
+			last := testrepo.Tip(t, repo, "HEAD")
+			if refs != "files" && exec.CommandContext(t.Context(), "git", "-C", repo, "refs", "migrate", "--ref-format="+refs).Run() != nil {
+				t.Skip("this git has no tables")
+			}
+			if got, err := ask(t, true, repo, "rev-list", "--count", last); err != nil || got != "3\n" {
+				t.Errorf("git counts %q, %v", got, err)
+			}
+			git(t, repo, "replace", "--graft", last, first)
+			if got, err := ask(t, true, repo, "rev-list", "--count", last); err != nil || got != "2\n" {
+				t.Errorf("git counts %q, %v", got, err)
+			}
+		})
 	}
 }
 
