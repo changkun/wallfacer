@@ -156,7 +156,9 @@ Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinishe
 
 Oversight is the summary of what an agent did, divided into phases. It lets a person check a result without reading the whole output. `GenerateOversight` in `internal/runner/oversight.go` writes the record of the turns (`turnrecord.go`) and has the agent Oversight read it.
 
-The record has, for each turn, what the agent said, every tool with its input and its answer, and what failed. It is as complete as the events, in which a long answer of a tool lacks its middle. A short record stands in the prompt; a longer one is a file for each turn, see [Long Material](workspaces-and-config.md#long-material).
+The record has, for each turn, what the agent said, every tool with its input and its answer, and what failed. It is as complete as the events, in which a long answer of a tool lacks its middle. Each entry has a number, counted through all turns. The agent answers for each phase with the number at which it begins, a title, a sentence or two and what was notable. The time, the tools and the commands of a phase come from the record (`phasesOf`), so they are complete, and the agent does not write them out again, which would be most of what it writes. A template of the person's own can still ask for them.
+
+A short record stands in the prompt; a longer one is a file for each turn, see [Long Material](workspaces-and-config.md#long-material).
 
 It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. With `WALLFACER_OVERSIGHT_INTERVAL` (in minutes, 0 is off) it is also renewed during a run. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
 

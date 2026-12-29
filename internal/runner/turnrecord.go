@@ -25,6 +25,7 @@ import (
 type turnRecord struct {
 	Turn  int
 	Began time.Time // zero when it is not known
+	First int       // the number of the first deed; they are counted through all turns, from 1
 	Did   []deed
 }
 
@@ -32,6 +33,8 @@ type turnRecord struct {
 type deed struct {
 	kind   string // TEXT, TOOL or ERROR
 	about  string
+	tool   string   // its name
+	on     string   // what it was used on, such as a command
 	with   []string // what else a tool was given, each with its name
 	answer string
 	failed string
@@ -55,6 +58,7 @@ func (r *Runner) turnRecords(ctx context.Context, taskID uuid.UUID, fromTurn int
 	began := buildTurnTimestamps(events)
 
 	var records []turnRecord
+	next := 1
 	for _, turn := range turns {
 		if turn < fromTurn {
 			continue
@@ -64,7 +68,9 @@ func (r *Runner) turnRecords(ctx context.Context, taskID uuid.UUID, fromTurn int
 			logger.Runner.Warn("the summary leaves out a turn", "task", taskID, "turn", turn, "error", err)
 			continue
 		}
-		records = append(records, turnRecord{Turn: turn, Began: began[turn], Did: deedsIn(did)})
+		record := turnRecord{Turn: turn, Began: began[turn], First: next, Did: deedsIn(did)}
+		next += len(record.Did)
+		records = append(records, record)
 	}
 	return records, nil
 }
@@ -129,7 +135,7 @@ func deedsIn(events []byte) []deed {
 // useOf returns the use of a tool: what it was used on, and what else it was given.
 func useOf(t harness.ToolCall) deed {
 	on := t.On()
-	d := deed{kind: "TOOL", about: t.Name}
+	d := deed{kind: "TOOL", about: t.Name, tool: t.Name, on: on}
 	if on != "" {
 		d.about += "(" + on + ")"
 	}
@@ -153,8 +159,8 @@ func useOf(t harness.ToolCall) deed {
 	return d
 }
 
-// String writes the record down. A line that begins with a word in capitals is the outline, and
-// what belongs to it is indented.
+// String writes the record down. The lines that begin with a number are the outline, and what
+// belongs to one is indented.
 func (t turnRecord) String() string {
 	var s strings.Builder
 	fmt.Fprintf(&s, "[Turn %d", t.Turn)
@@ -162,8 +168,8 @@ func (t turnRecord) String() string {
 		s.WriteString(", began " + t.Began.Format(time.RFC3339))
 	}
 	s.WriteString("]\n")
-	for _, d := range t.Did {
-		s.WriteString(d.kind + ": " + indented(d.about))
+	for i, d := range t.Did {
+		fmt.Fprintf(&s, "%d %s: %s", t.First+i, d.kind, indented(d.about))
 		for _, with := range d.with {
 			s.WriteString("  with " + indented(with))
 		}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -71,19 +72,19 @@ func TestEdge_SummaryOfEveryProgram(t *testing.T) {
 			`{"type":"item.started","item":{"id":"1","type":"command_execution","command":"bash -lc 'go test ./...'"}}`,
 			`{"type":"item.completed","item":{"id":"1","type":"command_execution","command":"bash -lc 'go test ./...'","aggregated_output":"ok a\nok b\n"}}`,
 			`{"type":"item.completed","item":{"id":"2","type":"agent_message","text":"All pass."}}`,
-		}, "TOOL: Bash(go test ./...)\n  answered ok a\n    ok b\nTEXT: All pass."},
+		}, "1 TOOL: Bash(go test ./...)\n  answered ok a\n    ok b\n2 TEXT: All pass."},
 		{"a use that only ends", harness.OpenCode, []string{
 			`{"type":"tool_use","part":{"callID":"1","tool":"read","state":{"status":"completed","input":{"filePath":"a.go"}}}}`,
 			`{"type":"tool_use","part":{"callID":"2","tool":"read","state":{"status":"completed","input":{"filePath":"a.go"}}}}`,
-		}, "TOOL: Read(a.go)\nTOOL: Read(a.go)"},
+		}, "1 TOOL: Read(a.go)\n2 TOOL: Read(a.go)"},
 		{"several uses in one message", harness.Claude, []string{
 			`{"type":"assistant","message":{"content":[{"type":"text","text":"I look."},{"type":"tool_use","id":"1","name":"Grep","input":{"pattern":"TODO","path":"src"}},{"type":"tool_use","id":"2","name":"Notes","input":{"n":1}}]}}`,
 			`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"2","content":"no such note","is_error":true},{"type":"tool_result","tool_use_id":"1","content":"src/a.go"}]}}`,
-		}, "TEXT: I look.\nTOOL: Grep(TODO)\n  with path: src\n  answered src/a.go\nTOOL: Notes\n  with n: 1\n  failed no such note"},
-		{"a text that is not cut", harness.Claude, []string{spoke(long)}, "TEXT: " + long},
+		}, "1 TEXT: I look.\n2 TOOL: Grep(TODO)\n  with path: src\n  answered src/a.go\n3 TOOL: Notes\n  with n: 1\n  failed no such note"},
+		{"a text that is not cut", harness.Claude, []string{spoke(long)}, "1 TEXT: " + long},
 		{"lines that cannot be read", harness.Claude, []string{
 			`{"type":"assistant","message":`, `{"type":"assistant","message":"no object"}`, `{"type":"assistant","message":{"content":[{"type":"tool_use"},{"type":"text","text":"kept"}]}}`,
-		}, "TEXT: kept"},
+		}, "1 TEXT: kept"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -166,21 +167,72 @@ func TestEdge_SummaryByATemplateOfOnesOwn(t *testing.T) {
 	}
 }
 
-// TestEdge_ARecordHasTimesThatHoldAnywhere checks that the time of a turn, which the agent
-// copies into its answer, has its zone. Without it, a summary was off by the distance to UTC.
-func TestEdge_ARecordHasTimesThatHoldAnywhere(t *testing.T) {
+// TestEdge_ASummaryKnowsWhatWasRun checks that a phase has the time, the tools and all the
+// commands of what it covers. They are taken from the record: an agent that copies them needs
+// ten times as long for a summary, and leaves some out.
+func TestEdge_ASummaryKnowsWhatWasRun(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{t.TempDir()}, taskRules(says("done")))
-	b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	record := ""
-	for _, l := range b.launches() {
-		if strings.Contains(l.Input, oversightPrompt) {
-			record = recordIn(l.Input)
-		}
+	ran := func(command string) string {
+		return fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":%q}}]}}`, command)
 	}
+	read := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"a.go"}}]}}`
+	turns := [][]string{{ran("ls"), read, ran("go test ./...")}, {ran("go test ./..."), spoke("Done.")}}
+	for name, tc := range map[string]struct {
+		answer string
+		want   []store.OversightPhase
+	}{
+		"where each begins": {
+			`{"phases":[{"begins":1,"title":"Looked"},{"begins":3,"title":"Tested","actions":["a.go"]}]}`,
+			[]store.OversightPhase{
+				{Title: "Looked", ToolsUsed: []string{"Bash", "Read"}, Commands: []string{"ls"}},
+				{Title: "Tested", ToolsUsed: []string{"Bash"}, Commands: []string{"go test ./...", "go test ./..."}, Actions: []string{"a.go"}},
+			},
+		},
+		"the start is not said": {
+			`{"phases":[{"begins":2,"title":"All"}]}`,
+			[]store.OversightPhase{{Title: "All", ToolsUsed: []string{"Bash", "Read"}, Commands: []string{"ls", "go test ./...", "go test ./..."}}},
+		},
+		"a number that there is not": {
+			`{"phases":[{"begins":1,"title":"All"},{"begins":99,"title":"More"}]}`,
+			[]store.OversightPhase{{Title: "All", ToolsUsed: []string{"Bash", "Read"}, Commands: []string{"ls", "go test ./...", "go test ./..."}}, {Title: "More"}},
+		},
+		"in the words of an earlier prompt": {
+			`{"phases":[{"title":"All","tools_used":["Read"],"commands":["ls"]}]}`,
+			[]store.OversightPhase{{Title: "All", ToolsUsed: []string{"Read"}, Commands: []string{"ls"}}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t, nil, always(says(tc.answer)))
+			task := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{})
+			b.did(task, harness.Claude, turns...)
+			b.GenerateOversight(task.ID)
+			got, err := b.store.GetOversight(task.ID)
+			if err != nil || !reflect.DeepEqual(got.Phases, tc.want) {
+				t.Errorf("phases = %+v, %v; want %+v", got.Phases, err, tc.want)
+			}
+		})
+	}
+}
+
+// TestEdge_ASummaryHasTheTimeOfItsTurns checks the time of a phase, and that the record tells
+// it with its zone: an agent that was asked to copy it gave a time that was off by the distance
+// to UTC.
+func TestEdge_ASummaryHasTheTimeOfItsTurns(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{t.TempDir()}, []rule{
+		{Match: oversightPrompt, Replies: []reply{says(`{"phases":[{"begins":1,"title":"Did it"}]}`)}},
+		{Match: "", Replies: []reply{{Stdout: spoke("I do it.") + "\n" + says("done").Stdout}}},
+	})
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	now := func(at time.Time) bool { return time.Since(at).Abs() < time.Hour }
+	if o, err := b.store.GetOversight(task.ID); err != nil || len(o.Phases) != 1 || !now(o.Phases[0].Timestamp) {
+		t.Errorf("oversight = %+v, %v; want a phase of now", o, err)
+	}
+	record := recordIn(b.launches()[1].Input)
 	_, began, _ := strings.Cut(record, "began ")
 	began, _, _ = strings.Cut(began, "]")
-	if at, err := time.Parse(time.RFC3339, began); err != nil || time.Since(at).Abs() > time.Hour {
+	if at, err := time.Parse(time.RFC3339, began); err != nil || !now(at) {
 		t.Errorf("the turn began at %q in %q, %v; want now", began, record, err)
 	}
 }

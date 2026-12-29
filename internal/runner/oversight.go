@@ -8,6 +8,8 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -139,6 +141,7 @@ func (r *Runner) periodicOversightWorker(ctx context.Context, taskID uuid.UUID) 
 
 // oversightPhaseRaw is the JSON shape for a single phase as the agent produces it.
 type oversightPhaseRaw struct {
+	Begins    int      `json:"begins"`
 	Timestamp string   `json:"timestamp"`
 	Title     string   `json:"title"`
 	Summary   string   `json:"summary"`
@@ -187,8 +190,62 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, activity store.SandboxActiv
 			"task", taskID, "agent", activity, "error", err)
 		return nil, err
 	}
-	phases, _ := res.Parsed.([]store.OversightPhase)
-	return fillMissingPhaseTimestamps(phases, turns), nil
+	answered, _ := res.Parsed.([]answeredPhase)
+	return fillMissingPhaseTimestamps(phasesOf(answered, turns), turns), nil
+}
+
+// shellTool is the name of the tool that runs commands, for every program (see harness.Event).
+const shellTool = "Bash"
+
+// answeredPhase is a phase as an agent answers it.
+type answeredPhase struct {
+	store.OversightPhase
+
+	Begins int // the number of its first deed; 0 when the agent was not asked for it
+}
+
+// phasesOf adds what the record knows of each phase: its time, its tools and its commands. The
+// agent says only where a phase begins, because to copy every command took it most of its time
+// and of its cost. One that was asked for all of this by a template of the person's own has
+// answered it.
+func phasesOf(answered []answeredPhase, turns []turnRecord) []store.OversightPhase {
+	phases := make([]store.OversightPhase, len(answered))
+	for i, a := range answered {
+		phases[i] = a.OversightPhase
+		if a.Begins == 0 {
+			continue
+		}
+		from, to := a.Begins, math.MaxInt
+		if i == 0 {
+			from = 1
+		}
+		if i+1 < len(answered) && answered[i+1].Begins > 0 {
+			to = answered[i+1].Begins
+		}
+		addFacts(&phases[i], turns, from, to)
+	}
+	return phases
+}
+
+// addFacts adds what was done from the deed with the number from until the one before to.
+func addFacts(p *store.OversightPhase, turns []turnRecord, from, to int) {
+	p.ToolsUsed, p.Commands = nil, nil
+	for _, t := range turns {
+		for i, d := range t.Did {
+			if n := t.First + i; n < from || n >= to {
+				continue
+			}
+			if p.Timestamp.IsZero() {
+				p.Timestamp = t.Began
+			}
+			if d.tool != "" && !slices.Contains(p.ToolsUsed, d.tool) {
+				p.ToolsUsed = append(p.ToolsUsed, d.tool)
+			}
+			if d.tool == shellTool {
+				p.Commands = append(p.Commands, d.on)
+			}
+		}
+	}
 }
 
 // fillMissingPhaseTimestamps assigns proportional timestamps to oversight
@@ -246,10 +303,10 @@ func fillMissingPhaseTimestamps(phases []store.OversightPhase, turns []turnRecor
 // parseOversightResult extracts structured phases from Claude's text response.
 // Claude is asked to produce raw JSON but may occasionally wrap it in markdown;
 // we strip fences and try multiple JSON extraction strategies.
-func parseOversightResult(result string) ([]store.OversightPhase, error) {
+func parseOversightResult(result string) ([]answeredPhase, error) {
 	result = strings.TrimSpace(result)
 	if result == "" {
-		return []store.OversightPhase{}, nil
+		return nil, nil
 	}
 
 	// Strip markdown code fences if present.
@@ -291,15 +348,15 @@ func parseOversightResult(result string) ([]store.OversightPhase, error) {
 		rawPhases = r.Phases
 	}
 
-	phases := make([]store.OversightPhase, 0, len(rawPhases))
+	phases := make([]answeredPhase, 0, len(rawPhases))
 	for _, p := range rawPhases {
-		phase := store.OversightPhase{
+		phase := answeredPhase{Begins: p.Begins, OversightPhase: store.OversightPhase{
 			Title:     strings.TrimSpace(p.Title),
 			Summary:   strings.TrimSpace(p.Summary),
 			ToolsUsed: p.ToolsUsed,
 			Commands:  p.Commands,
 			Actions:   p.Actions,
-		}
+		}}
 		if p.Timestamp != "" {
 			// Try several common formats Claude might emit.
 			for _, layout := range []string{time.RFC3339, "2006-01-02 15:04:05", "2006-01-02T15:04:05"} {
