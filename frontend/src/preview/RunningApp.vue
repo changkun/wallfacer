@@ -4,15 +4,15 @@
 import { computed, ref } from 'vue';
 import { CHECKOUT, listOf } from '../hooks/hooks';
 import { shortAddress } from '../lib/format';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import FollowedOutput from '../ui/FollowedOutput.vue';
 import { useAction } from '../ui/action';
 import AppPage from './AppPage.vue';
 import { FOLDER, leastOf, standingOf, usePreviews, type Running } from './previews';
-import ProgramOutput from './ProgramOutput.vue';
 
 const props = defineProps<{
   preview: Running;
@@ -34,6 +34,7 @@ const page = computed(() => pages.value.find((p) => p.name === chosenPage.value)
 const width = ref<'full' | 'phone'>('full');
 const loads = ref(0);
 
+const outputOf = (of: string, program: string) => inWorkspace(`/previews/${of}/output?${new URLSearchParams({ program })}`);
 const chosenOutput = ref('');
 const printing = computed(() => props.preview.programs.find((p) => p.name === chosenOutput.value) ?? least.value);
 const asked = ref(false);
@@ -82,9 +83,9 @@ function choose(id: 'again' | 'prepare' | 'change') {
   <p v-if="changed" class="running__changed">{{ changed }} <button type="button" class="link" :disabled="starting.busy()" @click="starting.run(false)">Restart</button></p>
   <div v-if="showsOutput && printing" class="running__output">
     <AppSelect v-if="several" small :model-value="printing.name" aria-label="Output of" :options="names(preview.programs)" @update:model-value="chosenOutput = $event" />
-    <ProgramOutput :of="preview.of" :program="printing.name" :started-at="preview.started_at">
+    <FollowedOutput :path="outputOf(preview.of, printing.name)" :run="preview.started_at" :of="printing.name" :ended="printing.phase === 'ended'">
       <template #default="{ text }"><slot name="output" :text="text" :ended="printing.phase === 'ended'" /></template>
-    </ProgramOutput>
+    </FollowedOutput>
   </div>
   <AppPage v-if="page" :key="`${page.name} ${preview.started_at} ${loads}`" :address="page.address!" :framed="page.framed" :phone="width === 'phone'" />
 </template>
