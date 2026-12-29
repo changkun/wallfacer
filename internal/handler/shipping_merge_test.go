@@ -130,6 +130,30 @@ func TestMergesItself_OneIsBroughtUpToDateAtATime(t *testing.T) {
 	}
 }
 
+// The board of a team can change what a task asks for while its work is in a pull request.
+func TestMergesItself_NotWhatIsNoLongerChecked(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		by     store.Trigger
+		merged []string
+	}{
+		"automation has accepted it": {by: store.TriggerAutoSubmit},
+		"a person has accepted it":   {by: store.TriggerUser, merged: []string{"mergePullRequest PR_8 h8"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newShippingFixture(t, byItself)
+			id := f.inPull(t, false)
+			f.acceptedBy(t, id, c.by)
+			must(t, f.s.TakeText(t.Context(), id, store.SharedText{Prompt: "add a parser", Criteria: "It is fast"}, store.Shared{Board: "b", ID: "1"}))
+			f.pulls[0]["mergeStateStatus"] = "CLEAN"
+			f.letMerge()
+			f.look(t)
+			f.wantMerges(t, c.merged...)
+		})
+	}
+}
+
 // Its person has pressed "Sync" while GitHub was asked, and the landing met a conflict.
 func TestMergesItself_NotWhatHasStoppedMeanwhile(t *testing.T) {
 	t.Parallel()

@@ -21,6 +21,14 @@ export class ApiError extends Error {
   }
 }
 
+/** A sentence of the server with the names that it is about, such as those of files. */
+export const naming = (sentence: string, names: unknown): string => (
+  Array.isArray(names) && names.length ? `${sentence} (${names.join(', ')})` : sentence);
+
+/** The error with the names that the server sends beside its sentence. */
+export const withNames = (e: unknown, detail: string): unknown => (
+  e instanceof ApiError && e.details[detail] ? new Error(naming(e.message, e.details[detail])) : e);
+
 // text returns v trimmed when it is a string, and '' for anything else.
 function text(v: unknown): string {
   return typeof v === 'string' ? v.trim() : '';

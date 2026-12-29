@@ -1,7 +1,7 @@
 // Sends specs to the board as tasks. Asks first, and says afterwards which
 // tasks there are now and which specs were refused, and why.
 import { useRouter } from 'vue-router';
-import { ApiError } from '../api/client';
+import { ApiError, naming } from '../api/client';
 import type { SpecRefusal } from '../api/types';
 import { plural } from '../lib/format';
 import { newTasks } from '../lib/links';
@@ -89,7 +89,7 @@ export function useDispatch() {
     }
     if (refused.length) {
       void dialog.alert(
-        refused.map((r) => `“${titleAt(r.spec_path, r.folder)}”: ${r.message}`).join('\n'),
+        refused.map((r) => `“${titleAt(r.spec_path, r.folder)}”: ${naming(r.message, r.missing)}`).join('\n'),
         tasks.length ? `${plural(refused.length, 'spec')} ${refused.length === 1 ? 'was' : 'were'} not dispatched` : 'Nothing was dispatched',
       );
     }

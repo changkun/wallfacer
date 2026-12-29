@@ -15,6 +15,11 @@ export const GLYPH: Record<Glyph, string> = {
   todo: 'Not started', ready: 'Ready', part: 'Partly done', run: 'Running', wait: 'Waiting for you', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
 };
 
+/** The color of a state, wherever it is drawn: as its mark, or as a part of a map. */
+export const GLYPH_COLOR: Record<Glyph, string> = {
+  todo: 'var(--ink-4)', ready: 'var(--ink-3)', part: 'var(--run)', run: 'var(--run)', wait: 'var(--warn)', done: 'var(--ok)', failed: 'var(--err)', cancelled: 'var(--ink-4)',
+};
+
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph: Glyph }> = {
   backlog: { label: 'Backlog', tone: 'neutral', glyph: 'todo' },
   in_progress: { label: 'In progress', tone: 'run', glyph: 'run' },
@@ -77,6 +82,7 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   merged: 'Merged without the last changes',
   look: 'Needs your review',
   review: 'Needs an agent review',
+  changed: 'Changed after it was accepted',
   lost: 'The branch or the working copy is gone',
   other: 'Not merged',
 };
@@ -188,6 +194,7 @@ export const SPEECH_PROBLEM: Record<SpeechProblem, string> = {
   nobody: 'Transcription is off.',
   no_program: 'whisper-cli was not found on this computer.',
   no_model: 'No model is selected for whisper-cli, or its file is missing.',
+  no_address: 'The transcription service has no URL.',
   unreachable: 'The service did not respond.',
   refused: 'The service rejected the key.',
   not_there: 'The address or the model was not found.',

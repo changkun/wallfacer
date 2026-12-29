@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -30,6 +31,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge"
+	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -441,16 +443,18 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 	t.Cleanup(func() { // before the test's files are removed
 		a.r.Previews().Close()
 		a.h.Close()
-		a.settle(t)
+		waittest.For(t, waitLimit, func() bool { return len(a.h.PendingBackground()) == 0 })
 	})
 	folder := t.TempDir()
 	a.mux = edge.New(a.h, calendar.NewBook(folder, calendar.NewAccounts(folder, nil, nil))).Routes(metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
 }
 
-// settle waits until nothing works in the background any more.
+// settle waits until nothing works in the background any more. What looks once a second whether a
+// note is still recorded does no work, and sees only then that it is not.
 func (a *api) settle(t *testing.T) {
 	t.Helper()
-	waittest.For(t, waitLimit, func() bool { return len(a.h.PendingBackground()) == 0 })
+	works := func(name string) bool { return !strings.HasPrefix(name, "recording") } // two are "recording×2"
+	waittest.For(t, waitLimit, func() bool { return !slices.ContainsFunc(a.h.PendingBackground(), works) })
 }
 
 // address returns the full path of a request. One that does not start with /api/
@@ -528,10 +532,14 @@ func (a *api) seed(t *testing.T, status store.TaskStatus, session string) uuid.U
 	return task.ID
 }
 
-// seedWith is seed for a task that has a worktree of repo at path.
+// checked is what the agent of a task shows for its work.
+var checked = []evidence.Entry{{Says: "It parses", By: evidence.Output, Run: "tally parse", After: "ok"}}
+
+// seedWith is seed for a task that has a worktree of repo at path, whose agent has checked its work.
 func (a *api) seedWith(t *testing.T, status store.TaskStatus, session, repo, path string) uuid.UUID {
 	t.Helper()
 	id := a.seed(t, status, session)
+	must(t, a.s.KeepEvidence(t.Context(), id, checked, nil))
 	must(t, a.s.UpdateTaskWorktrees(context.Background(), id, map[string]string{repo: path}, "task/x"))
 	return id
 }
@@ -622,12 +630,7 @@ func newRepo(t *testing.T) string {
 func newClone(t *testing.T) (repo, origin string) {
 	t.Helper()
 	repo = newRepo(t)
-	origin = filepath.Join(t.TempDir(), "origin.git")
-	git(t, repo, "clone", "-q", "--bare", repo, origin)
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "fetch", "-q", "origin")
-	git(t, repo, "branch", "-q", "--set-upstream-to=origin/main")
-	return repo, origin
+	return repo, testrepo.Publish(t, repo)
 }
 
 // waitForClock returns once the clock shows a later time than before: two

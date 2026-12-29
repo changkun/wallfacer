@@ -37,6 +37,7 @@ type shippingFixture struct {
 	// pulls are the open pull requests.
 	checks  map[string]string
 	pulls   []map[string]any
+	history []string       // the last commits of the branch at the remote, the newest first
 	queue   map[string]any // of the branch, nil without one
 	auto    bool           // whether the repository lets GitHub merge
 	deploys []map[string]any
@@ -54,12 +55,11 @@ func newShippingFixture(t *testing.T, choice shipchoice.Shipping) *shippingFixtu
 	f.repo, f.origin = newClone(t)
 	// git reads the remote from GitHub's address, as after a clone, and writes to
 	// the folder behind it.
-	must(t, os.Rename(filepath.Join(f.origin, "hooks", "post-update.sample"), filepath.Join(f.origin, "hooks", "post-update")))
+	must(t, os.WriteFile(filepath.Join(f.origin, "hooks", "post-update"), []byte("#!/bin/sh\nexec git update-server-info\n"), 0o755))
 	git(t, f.origin, "update-server-info")
 	f.gh.Handle("/o/r.git/", http.StripPrefix("/o/r.git/", http.FileServer(http.Dir(f.origin))).ServeHTTP)
 	address := f.gh.URL + "/o/r.git"
-	git(t, f.repo, "remote", "set-url", "origin", address)
-	git(t, f.repo, "config", "url."+f.origin+".pushInsteadOf", address)
+	testrepo.Configure(t, f.repo, "remote.origin.url", address, "url."+f.origin+".pushInsteadOf", address)
 	f.gh.Graph(func(field, _ string, vars map[string]any) any {
 		if field == "viewer" {
 			f.asked++
@@ -100,7 +100,11 @@ func (f *shippingFixture) choose(t *testing.T, choice shipchoice.Shipping) {
 // asked are the IDs of the pull requests that are wanted with their reviews.
 func (f *shippingFixture) state(t *testing.T, asked []any) any {
 	var commits []map[string]any
-	for hash := range strings.FieldsSeq(git(t, f.origin, "log", "--format=%H", "--max-count=20", "main")) {
+	at := testrepo.Tip(t, f.origin, "main")
+	if f.history == nil || f.history[0] != at {
+		f.history = strings.Fields(git(t, f.origin, "log", "--format=%H", "--max-count=20", at))
+	}
+	for _, hash := range f.history {
 		commit := map[string]any{"oid": hash}
 		if state := f.checks[hash]; state != "" {
 			commit["statusCheckRollup"] = map[string]any{"contexts": map[string]any{
@@ -134,7 +138,7 @@ func (f *shippingFixture) commit(t *testing.T, name string) string {
 	setIdentity(t, f.repo)
 	commitFile(t, f.repo, name, name)
 	git(t, f.repo, "push", "-q", "origin", "main")
-	return git(t, f.repo, "rev-parse", "HEAD")
+	return testrepo.Tip(t, f.repo, "HEAD")
 }
 
 func (f *shippingFixture) page(t *testing.T) shipping.Page {
@@ -160,7 +164,7 @@ func TestShippingPage_WhatATaskDidIsOnTheBranchAndNotReleased(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
 	git(t, f.repo, "tag", "v0.1.0")
-	before := git(t, f.repo, "rev-parse", "HEAD")
+	before := testrepo.Tip(t, f.repo, "HEAD")
 	first, second := f.commit(t, "a.txt"), f.commit(t, "b.txt")
 	last := f.commit(t, "by-hand.txt")
 	f.checks = map[string]string{second: "SUCCESS", last: "FAILURE"}
@@ -245,7 +249,7 @@ func TestShippingPage_TasksOfAnotherPersonAreHidden(t *testing.T) {
 	ctx := context.Background()
 	task, err := f.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a secret plan", CreatedBy: "alice", OrgID: "acme"})
 	must(t, err)
-	must(t, f.s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{f.repo: git(t, f.repo, "rev-parse", "HEAD")}))
+	must(t, f.s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{f.repo: testrepo.Tip(t, f.repo, "HEAD")}))
 	for person, want := range map[string]string{"alice": "a secret plan", "bob": "init"} {
 		f.signIn(t, person, map[string]string{"alice": "acme", "bob": "globex"}[person])
 		more := decode[shipping.MoreChanges](t, f.do(http.MethodGet, "/shipping/changes?"+url.Values{"folder": {f.repo}}.Encode(), ""))
@@ -265,13 +269,13 @@ func TestShippingPage_FetchesWhatSomebodyElsePushed(t *testing.T) {
 	setIdentity(t, other)
 	commitFile(t, other, "theirs.txt", "theirs")
 	git(t, other, "push", "-q", "origin", "main")
-	theirs := git(t, other, "rev-parse", "HEAD")
+	theirs := testrepo.Tip(t, other, "HEAD")
 
 	if r := f.only(t); r.Waiting[0].Commit != theirs || r.Waiting[0].Title != "write theirs.txt" {
 		t.Errorf("the newest commit is %+v, want %s", r.Waiting[0], theirs)
 	}
 	// The branch of the person is left alone.
-	if git(t, f.repo, "rev-parse", "main") == theirs {
+	if testrepo.Tip(t, f.repo, "main") == theirs {
 		t.Error("the person's branch was moved")
 	}
 }
@@ -379,7 +383,7 @@ func TestRelease_WhatIsRefused(t *testing.T) {
 	git(t, f.repo, "tag", "v0.1.0", good+"^")
 	aside := git(t, f.repo, "commit-tree", "-m", "aside", "HEAD^{tree}")
 	commitFile(t, f.repo, "c.txt", "c")
-	unsent := git(t, f.repo, "rev-parse", "HEAD")
+	unsent := testrepo.Tip(t, f.repo, "HEAD")
 
 	for _, c := range []struct{ commit, version, want string }{
 		{good, "v0.1 0", "release_version_invalid"},
@@ -482,10 +486,10 @@ func TestShippingChanges_AreGivenInParts(t *testing.T) {
 		for i := range n {
 			git(t, f.repo, "commit", "-q", "--allow-empty", "-m", fmt.Sprint("fix: number ", i))
 		}
-		return git(t, f.repo, "rev-parse", "HEAD")
+		return testrepo.Tip(t, f.repo, "HEAD")
 	}
 	commit(3)
-	before := git(t, f.repo, "rev-parse", "HEAD")
+	before := testrepo.Tip(t, f.repo, "HEAD")
 	last := commit(10)
 	commit(95)
 	id := f.seed(t, store.TaskStatusDone, "")

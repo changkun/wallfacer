@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -94,7 +95,7 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
-			publish(t, repo)
+			testrepo.Publish(t, repo)
 			b := serverIn(t, recorded(t, c.ships, repo), nil)
 			b.atLanding(c.hooks...)
 			task := b.addWork("work.txt", "work")
@@ -115,7 +116,7 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 			of := "Task: " + task.ID.String()[:8] + " " + got.Label()
 			wantSaid(t, said(t, repo, "main"), "The first half\n\n"+of,
 				"change more.txt\n\n"+of+"\n"+strings.ReplaceAll(c.says, "{me}", git(t, repo, "log", "-1", "--format=%cn", "main")))
-			if tip := git(t, repo, "rev-parse", "main"); got.CommitHashes[repo] != tip {
+			if tip := testrepo.Tip(t, repo, "main"); got.CommitHashes[repo] != tip {
 				t.Errorf("on record is %s, and main is at %s", got.CommitHashes[repo], tip)
 			}
 		})
@@ -140,7 +141,7 @@ func TestRecord_NoneIsKeptAndNoneIsForged(t *testing.T) {
 func TestRecord_InAPullRequest(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
+	h := &host{t: t, origins: map[string]string{repo: testrepo.Publish(t, repo)}}
 	b := serverIn(t, recorded(t, pull, repo), nil, h.serve)
 	task := b.addWork("work.txt", "work")
 	if err := b.store.Accept(t.Context(), task.ID, store.Acceptance{By: store.TriggerAutoSubmit}); err != nil {

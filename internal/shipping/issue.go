@@ -17,9 +17,9 @@ import (
 // such line. GitHub looks at the default branch only. Work in another repository leaves the
 // issue open, because its line would name a repository that not everybody who reads it may
 // know.
-func Closing(task *store.Task, repo github.Repo, folder, branch string) string {
+func Closing(ctx context.Context, task *store.Task, repo github.Repo, folder, branch string) string {
 	about := task.About
-	if about.KeptIn() != store.TrackerGitHub || !about.Closes || !strings.EqualFold(about.Source, repo.String()) || branch != BranchOf(folder) {
+	if about.KeptIn() != store.TrackerGitHub || !about.Closes || !strings.EqualFold(about.Source, repo.String()) || branch != BranchOf(ctx, folder) {
 		return ""
 	}
 	return "Closes " + about.Source + "#" + about.ID
@@ -32,7 +32,7 @@ func Closing(task *store.Task, repo github.Repo, folder, branch string) string {
 func IsOnDefaultBranches(ctx context.Context, task *store.Task) bool {
 	landed := task.LandedCommits()
 	for folder, commit := range landed {
-		branch := BranchOf(folder)
+		branch := BranchOf(ctx, folder)
 		if gitbranch.Upstream(ctx, folder, task.Targets[folder]) != branch || !isAncestor(ctx, folder, commit, gitbranch.Remote(branch)) {
 			return false
 		}

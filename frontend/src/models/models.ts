@@ -47,6 +47,12 @@ export function modelName(settings: Settings, choice: string): string {
   return known(own) ?? shortModelName(own);
 }
 
+/** The accounts whose agents read files on this computer also when they are given none: that of the choice, or any that works. */
+export function readsAnyway(settings: Settings, choice: string): string[] {
+  const own = (a: ReturnType<typeof accounts>[number]) => a.account === choice.split('/')[0] || a.models.some((m) => m.id === choice);
+  return accounts(settings).filter((a) => a.reads && (choice ? own(a) : a.ready)).map((a) => a.label);
+}
+
 /**
  * The model that a task runs on: the chosen one, else the one of its last run, else the default
  * one. Who chose an account chose no certain model, so the last run on it knows better.
@@ -87,6 +93,12 @@ export function logoOf(settings: Settings, choice: string): LogoName {
   const owner = ownerOf(settings, wanted);
   if (owner && owner.account !== 'others') return ACCOUNT_LOGO[owner.account];
   return MAKERS.find(([name]) => name.test(wanted.toLowerCase()))?.[1] ?? 'several';
+}
+
+/** The logo and the name of the model of a task, where one is known. */
+export function modelMark(settings: Settings, task: Parameters<typeof modelOfTask>[1]): { logo: LogoName; name: string } | undefined {
+  const model = modelOfTask(settings, task);
+  return model ? { logo: logoOf(settings, model), name: modelName(settings, model) } : undefined;
 }
 
 const ownDefault = (settings: Settings, a: Account): ModelRow => ({ key: a.account, label: 'Default model', note: a.model ? modelName(settings, a.model) : undefined, group: a.label });

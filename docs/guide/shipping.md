@@ -6,7 +6,7 @@ This page explains how a finished task gets into your branch, through a pull req
 
 **Shipping** in the navigation answers one question: what is not released yet? A large number says it, for example "154 commits since v0.8.0", with the state of your branch below and the button **Release…** beside it. If your project makes no releases, the number is the commits of the last 30 days.
 
-![The Shipping page with what needs you, the number of commits that are not released and the course of them](images/shipping.png)
+![The Shipping page with what waits for you, the number of commits that are not released and the course of them](images/shipping.png)
 
 What waits for you stands above the number: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Nothing is there when nothing waits.
 
@@ -14,9 +14,9 @@ With several repositories, press one to see it. The page opens with one that fai
 
 | Tab | What it has |
 |---|---|
-| **Unreleased** | When the commits came, colored by their kind if your messages begin with one, such as `fix:`. Below it are the tasks and pull requests on their way, those of others, and the commits. Without releases the tab is called **Commits**. |
+| **Unreleased** | When the commits came, colored by their kind if your messages begin with one, such as `fix:`. Below it are the tasks and pull requests on their way, those of others, and the commits. |
 | **Releases** | The last deployment to each environment and the versions. Press a version to see its commits and the workflows that it started. |
-| **Activity** | [Who approved](#who-approved-a-change) each change, by release |
+| **Activity** | [Who approved](#who-approved-a-change) each change, by release. If your project makes no releases, what **Unreleased** has above its commits is here. |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
 | **Setup** | [How your project merges and releases](#setup), and the connections to GitHub and to the sources of errors |
 

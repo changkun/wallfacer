@@ -16,12 +16,12 @@ const Usual = "implement"
 var builtins = []Flow{
 	{
 		Slug: Usual, Name: "Implement",
-		Description: "One agent works on the task.",
+		Description: "One agent",
 		Steps:       []Step{{AgentSlug: agents.Implementation.Slug}},
 	},
 	{
 		Slug: "implement-and-check", Name: "Implement and check",
-		Description: "A second agent tests the work and returns it until it passes.",
+		Description: "A second agent tests until it passes",
 		Steps: []Step{
 			{AgentSlug: agents.Implementation.Slug},
 			{AgentSlug: agents.Testing.Slug, BackTo: agents.Implementation.Slug, AtMost: usualRounds},

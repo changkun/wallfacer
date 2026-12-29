@@ -1,28 +1,28 @@
 # Agents and workflows
 
-An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** has a card for each of them. A press on a card opens it.
+An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** has all of them, and a press opens one.
 
 ![The page Agents](images/agents.png)
 
 The card of a workflow draws its steps: the agents from left to right, and you at the end. An arrow back means that an agent checks the work and can send it back. Below stand its last runs, each as [the state of its task](board.md#the-state-of-a-task).
 
-The card of an agent has an eye when it only reads files, and a pencil when it changes them. It also shows how often the agent has worked, and with what result.
+Your agents are listed below, with their last runs. **Read-only** and **No files** stand at those that may not change files.
 
 ## Your first own workflow
 
 1. Press **New workflow**, and give it a name.
-2. Press **+** in the drawing between **Task** and **You**, and choose **Implementation**. It does the work.
+2. Press **Add agent** in the drawing, and choose **Implementation**. It does the work.
 3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Send back until it passes**.
-4. Press **Save**, then **Try**. Say what the agents should work on and press **Start**.
+4. Press **Save**, then **Try**. Say what the agents should work on and press **Create and start**.
 
-The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you accept it.
+The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
 ## The built-in workflows
 
 | Workflow | What it does |
 |---|---|
-| Implement | One agent works on the task. |
-| Implement and check | A second agent tests the work and sends it back until it holds, at most 3 times. |
+| Implement | One agent |
+| Implement and check | A second agent tests until it passes, at most 3 times |
 
 They stay as they are. **Duplicate** gives you one that you can change.
 
@@ -64,8 +64,8 @@ A failure ends the run, and the task says why. With **Continue if it fails**, th
 
 **Order** above the drawing has two other ways beside **In sequence**:
 
-- **The first one hands out the work.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
-- **They hand it to each other.** Every agent can ask another one, and gets its answer. **Hand-offs in a row** is how often one can ask the next before an answer has come.
+- **First agent delegates.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
+- **Agents hand off freely.** Every agent can ask another one, and gets its answer. **Max hand-offs** is how often one can ask the next before an answer has come.
 
 They work one after the other, because they share one copy of the files. In one run, work is handed on at most 20 times. If you know the order beforehand, a fixed order is faster and costs less.
 
@@ -81,18 +81,18 @@ The quickest way is a template at the end of the page:
 
 | Template | What it does | Files |
 |---|---|---|
-| Reviewer | Reads a change as a careful colleague would. | reads |
-| Security check | Looks for ways to misuse what was changed. | reads |
-| Bug hunter | Finds the cause of a fault and proves it. | reads |
-| Test writer | Adds the tests that are missing and tries them. | changes |
-| Docs writer | Brings the documentation in line with the code. | changes |
-| Tidier | Makes code simpler without changing what it does. | changes |
+| Reviewer | Reviews code changes | reads |
+| Security check | Finds security issues | reads |
+| Bug hunter | Finds and reproduces bugs | reads |
+| Test writer | Adds missing tests | changes |
+| Docs writer | Updates the docs | changes |
+| Simplifier | Simplifies code | changes |
 
 A press opens a form with everything filled in. Change what you want, and press **Save**. The agent is yours then, and is not changed when the template is.
 
-To begin with nothing, press **New agent**. Write what the agent should be good at, for example "finds input that a change does not check", and press **Generate**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Start from scratch** gives you the empty form.
+To begin with nothing, press **New agent**. Write under **Purpose** what the agent should be good at, for example "finds input that a change does not check", and press **Generate**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Start from scratch** gives you the empty form.
 
-- **Icon** is the mark of the agent on its card and in the drawings.
+- **Icon** is the mark of the agent in the list and in the drawings.
 - **Instructions** come before the task. They can stay empty.
 - **File access** says what it does with them:
 
@@ -100,7 +100,7 @@ To begin with nothing, press **New agent**. Write what the agent should be good 
 |---|---|
 | Read and write | It works in the task's copy of the folders. |
 | Read-only | It gets the same folders and is started so that it does not change them. It can still run commands, such as tests, where its program allows that, so take this as an instruction and not as a lock. |
-| None | It works in an empty folder and answers from the task and the answers before it. |
+| None | It works in an empty folder and answers from the task and the answers before it. Some programs keep the tools that read files; the page names them then. |
 
 - **Model** is the one that it always runs on, whatever the task says. Without a choice, it is the one of the task.
 

@@ -8,12 +8,14 @@ import { useProjectsStore } from '../projects/projects';
 import { useUnsaved } from '../settings/unsaved';
 import { problemOf, routineOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
+import TaskRuns from '../task/TaskRuns.vue';
+import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
 import TitleField from '../ui/TitleField.vue';
-import type { RoutineTimes } from './schedule';
+import { runsOf, type RoutineTimes } from './schedule';
 import { emptyRoutine, routineChanges, routineFormOf } from './routineForm';
 import { call, type BodyOf } from '../stores/call';
 
@@ -27,6 +29,7 @@ const EXAMPLE = 'Review the repository for the three highest-impact improvements
 
 const dialog = useDialogStore();
 const projects = useProjectsStore();
+const tasks = useTaskStore();
 const start = () => (props.routine ? routineFormOf(props.routine) : emptyRoutine(projects.forNew));
 const before = ref(start());
 const form = ref(start());
@@ -80,6 +83,7 @@ function useExample() {
       <TitleField v-model="form.title" label="Name" :placeholder="usualName" @keydown.enter="save" />
       <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" @submit="save" />
     </div>
+    <TaskRuns v-if="routine" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Last runs" />
     <template #foot>
       <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>
       <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>

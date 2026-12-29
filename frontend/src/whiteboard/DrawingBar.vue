@@ -24,7 +24,7 @@ const props = defineProps<{
   selected: number;
   shapes: boolean;
 }>();
-const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; save: []; delete: []; shapes: []; ask: [Request] }>();
+const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; save: []; delete: []; shapes: []; ask: [what: Request, selection: boolean] }>();
 
 const now = useNow();
 const NEW = '';
@@ -41,20 +41,21 @@ const saved = computed(() => {
 
 const renaming = ref(false);
 const file = ref<HTMLInputElement | null>(null);
-type Act = Request | 'shapes' | 'rename' | 'save' | 'file' | 'delete';
-const isRequest = (what: Act): what is Request => REQUESTS.some((r) => r.id === what);
+type Act = Request | `${Request} selection` | 'shapes' | 'rename' | 'save' | 'file' | 'delete';
 const actions = computed<MenuItem<Act>[]>(() => [
   ...(barIsTight.value ? [{ id: 'shapes', label: 'Shapes', checked: props.shapes } as const] : []),
   ...REQUESTS.map(({ id, label, icon }, i) => ({
-    id, label, icon, separated: !i, disabled: props.empty, hint: i ? undefined : props.empty ? 'Draw something first' : props.selected ? 'About the selection' : 'About the whole drawing',
+    id, label, icon, separated: !i, disabled: props.empty, hint: !i && props.empty ? 'Draw something first' : undefined,
   })),
+  ...(props.selected ? REQUESTS.map(({ id, label, icon }) => ({ id: `${id} selection` as const, label: `${label} from selection`, icon })) : []),
   { id: 'rename', label: 'Rename', icon: 'edit', separated: true },
   { id: 'save', label: 'Download', icon: 'download', disabled: props.empty, hint: 'Excalidraw file' },
-  { id: 'file', label: 'Open file…', icon: 'file', hint: 'As a new drawing' },
+  { id: 'file', label: 'Open file…', icon: 'file' },
   { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
 ]);
 function act(what: Act) {
-  if (isRequest(what)) emit('ask', what);
+  const request = REQUESTS.find((r) => what.startsWith(r.id));
+  if (request) emit('ask', request.id, what !== request.id);
   else if (what === 'shapes') emit('shapes');
   else if (what === 'rename') renaming.value = true;
   else if (what === 'save') emit('save');

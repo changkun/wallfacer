@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // An open drawing: what the bar has for it, the canvas, and the shapes to put into it. A failed
 // save has its reason above the canvas.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSubject, useSubjectStore } from '../chat/subject';
 import { onReturn, useConnection } from '../lib/connection';
@@ -24,15 +24,22 @@ const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed
 const connection = useConnection();
 const host = ref<HTMLElement | null>(null);
 const subject = useSubjectStore();
-useSubject(() => (phase.value === 'loading' || counts.value.all ? {
-  kind: 'drawing', id: props.drawing.id, name: props.drawing.name, part: counts.value.selected ? `${plural(counts.value.selected, 'shape')} of it` : undefined,
-  async give() {
-    // Without a wait once it is there, as the page may be about to go.
-    if (phase.value === 'loading') await opening;
-    if (!canvas.value) throw new Error('The drawing could not be loaded.');
-    return { files: counts.value.all ? await giveDrawing(props.drawing.name, canvas.value) : [] };
-  },
-} : null));
+/** The shapes that the chat is asked about, when that is not the whole drawing. */
+const only = shallowRef<string[]>();
+useSubject(() => {
+  if (phase.value !== 'loading' && !counts.value.all) return null;
+  const shapes = only.value;
+  return {
+    kind: 'drawing', id: props.drawing.id, name: props.drawing.name, part: shapes && `${plural(shapes.length, 'shape')} of it`,
+    async give() {
+      // Without a wait once it is there, as the page may be about to go.
+      if (phase.value === 'loading') await opening;
+      if (!canvas.value) throw new Error('The drawing could not be loaded.');
+      return { files: counts.value.all ? await giveDrawing(props.drawing.name, canvas.value, shapes) : [] };
+    },
+  };
+});
+watch(() => subject.attached, (now) => { if (!now) only.value = undefined; });
 const { phase, problem, state, savedAt, canvas, open, save, forget } = useDrawing(host, addressOf(props.drawing.id));
 let opening: Promise<void> | undefined;
 onMounted(() => { opening = open(); });
@@ -50,9 +57,10 @@ function showShapes(on: boolean) {
 }
 
 const chat = useChatWindowStore();
-function ask(what: Request) {
+function ask(what: Request, selection: boolean) {
+  only.value = selection ? canvas.value?.selected() : undefined;
   subject.attach();
-  chat.begin({ text: beginning(what, props.drawing.name) });
+  chat.begin({ text: beginning(what, props.drawing.name, selection) });
 }
 
 function download() {

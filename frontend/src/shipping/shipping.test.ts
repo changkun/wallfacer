@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { alerts, aWorkspace, control, field, fill, press, Refusal, settle, textIn, textsIn, wordsOf } from '../../tests/page';
 import type { CheckState, CommitCourse, ShippingChanges } from '../api/types.gen';
+import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
@@ -52,7 +53,7 @@ test('each pull request and each task in line has the one fact that matters', as
 test('a pull request of somebody else opens for a review', async () => {
   const theirs = (over = {}) => work('', { task: null, pull: aPull({ title: 'Fix a typo', ...over }) });
   await open(aPage({ others: [theirs({ waits_for_me: true }), theirs({ number: 9, title: 'Newer tools' })], others_total: 60 }));
-  expect(rows('Needs you')).toEqual(['Fix a typo Waiting for your review Review #8']);
+  expect(rows('Waiting for you')).toEqual(['Fix a typo Waiting for your review Review #8']);
   expect(rows('By others')).toEqual(['Newer tools 5 checks passed #9']);
   expect(part('By others').querySelector('[title="anna"]')).toBeTruthy();
   expect(wordsOf(part('By others'))).toContain('the last 2 of 60');
@@ -85,9 +86,25 @@ test('the heading fits what there is to release', async () => {
   expect(await shown({ releasable: '' })).toEqual(['6 commits since v0.7.0', 'No commit after v0.7.0 has passed its checks.']);
   // Without releases there is nothing to press, and only what is new.
   expect(await shown({ ...plain, course: { bars: [], kinds: [{ name: 'fix', commits: 3 }, { name: '', commits: 9 }] } })).toEqual(['12 commits on main in 30 days']);
-  expect(tabs()).toEqual(['Commits', 'Activity', 'Setup']);
+  expect(tabs()).toEqual(['Activity', 'Setup']);
   expect(() => control('Release…')).toThrow();
   expect(await shown({ ...plain, course: NONE })).toEqual(['Nothing new on main in 30 days']);
+});
+
+test('without releases, what comes onto the branch stands above what is on it', async () => {
+  const record = { changes: [{ commit: commit(3), title: 'New logo', author: 'Kim Lee', at: minutesAgo(5), commits: 1, pull: 0, release: '', entries: [] }], next: '' };
+  const none = { by_tag: false, releases: [], next: [], problem: 'not_connected' as const, course: { bars: [], kinds: [{ name: 'fix', commits: 3 }] } };
+  const shown = async (coming: Coming[]) => {
+    document.body.innerHTML = '';
+    await open(aPage({ repositories: [aRepository(none)], coming }), { 'GET /shipping/record': record });
+    return [...document.querySelectorAll('main h2')].map(wordsOf);
+  };
+  expect(await shown([work('Quote in a reply')])).toEqual(['On the way', 'Commits']);
+  expect(control('Connect…')).toBeTruthy();
+  expect(document.querySelector('[aria-label^="Commits over time"]')).not.toBeNull();
+  expect(control('New logo')).toBeTruthy();
+  // One list alone needs no name.
+  expect(await shown([])).toEqual([]);
 });
 
 test('the number is the true one, and the commits beyond the page are loaded in parts', async () => {
@@ -124,7 +141,7 @@ test('only what waits for a press needs the person', async () => {
       work('is told', { pull: aPull({ checks: { state: 'failed', passed: 0, failed: 1, running: 0, no_result: 0 } }) }), work('merges', { place: 1, step: 'check' }),
     ],
   }));
-  expect(rows('Needs you')).toEqual(['merge it Approved, 5 checks passed Merge #8']);
+  expect(rows('Waiting for you')).toEqual(['merge it Approved, 5 checks passed Merge #8']);
   expect(rows('On the way')).toHaveLength(3);
 });
 
@@ -187,7 +204,7 @@ test('a pull request that is behind is updated by a press', async () => {
     coming: [work('search', { pull: behind() }), work('soon', { pull: behind({ merge: 'when_ready' }) }), work('waits', { pull: behind({ review: 'needed' }) })],
     others: [{ repository: 'tally', task: null, place: 0, pull: aPull({ number: 9, behind: true }) }], others_total: 1,
   }), { 'POST /tasks/search/sync': { status: 'syncing' } });
-  expect(rows('Needs you')).toEqual(['search Behind main Update #8', 'soon Behind main Merge when ready #8']);
+  expect(rows('Waiting for you')).toEqual(['search Behind main Update #8', 'soon Behind main Merge when ready #8']);
   expect([...rows('On the way'), ...rows('By others')]).toEqual(['waits Waiting for a review #8', 'Quote in a reply Behind main #9']);
   const loads = () => server.calls.filter((c) => c.call === 'GET /shipping').length;
   const before = loads();
@@ -374,7 +391,7 @@ test('each environment names the commit that runs there', async () => {
     { environment: 'staging', commit: commit(3), at: minutesAgo(65), url: 'https://staging.example', state: 'passed' as const, waits: false },
   ];
   await open(aPage({ repositories: [aRepository({ deployed })] }));
-  expect(rows('Needs you')).toEqual([expect.stringMatching(/^production Waiting for approval.* Approve/)]);
+  expect(rows('Waiting for you')).toEqual([expect.stringMatching(/^production Waiting for approval.* Approve/)]);
   await tab('Releases');
   expect([...part('Deployments').querySelectorAll('li')].map(textsIn)).toEqual(['Waiting for approval production Approve · 1111111', 'Deployed staging 1h ago · 3333333']);
   expect(part('Deployments').querySelector('a[href="https://staging.example"]')).toBeTruthy();

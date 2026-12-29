@@ -94,7 +94,9 @@ both as high as the window. Below 1180px the panel goes
 under the graph. The graph is the answer of `GET /api/graph` with the generated
 types, asked for again when a task or a spec changes. `graph.ts` holds what the page makes
 of it without drawing: names, the filter, the neighbors of a node, its next step,
-and the name and color of every state.
+what the drawing has and the key therefore names, and the name and mark of every
+state, which are those of the list. A color is that of the mark (`GLYPH_COLOR`).
+The critical path has only what is open.
 
 `GraphCanvas.vue` draws it as SVG. `layout.ts` puts the nodes into layers, folds
 a long layer into columns, and puts the nodes without any link beside or below;

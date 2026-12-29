@@ -12,12 +12,12 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 - **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New spec** in the top bar begins one in the chat. Find a spec by its title or path. Which specs are listed, and how, is chosen in [Display](#showing-the-list-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and what can be done with it. The filled button is the next step; point at it to read why. Below are its status, its task and pull request, the specs it depends on and the files it affects, and what speaks against the next step, if anything does. Then comes the text.
-- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, both are behind a button above the text.
+- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, each is behind a button above the text. The one for comments is there once there are some.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
 In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **New spec** opens the chat. Write what should be built and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
+In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
 
 ## Showing the list your way
 
@@ -48,7 +48,7 @@ A press on a row opens the task or the spec.
 
 ## What a spec is
 
-A spec is a Markdown file under `specs/` with a header in YAML. The list follows the folders: the first level under `specs/` groups the specs, and a file with a folder of the same name has the specs in that folder under it. These are in the order in which the text of that file links to them, and the others after them by the name of their file. `specs/README.md`, if there is one, is the **Roadmap**, a document without a status.
+A spec is a Markdown file under `specs/` with a header in YAML. The list follows the folders: the first level under `specs/` groups the specs, and a file with a folder of the same name has the specs in that folder under it. These are in the order in which the text of that file links to them, and the others after them by the name of their file. `specs/README.md`, if there is one, is the **Roadmap**, a document without a status. A new spec gets a row in it, and the row follows the status. Wallfacer does not make this file.
 
 ```yaml
 ---
@@ -66,7 +66,7 @@ dispatched_task_id: null   # leaf specs only; set on dispatch
 ---
 ```
 
-`title`, `status`, `effort`, `created`, `updated` and `author` are required. `depends_on` names the specs that come first; they must not form a circle. Only a spec without others under it can have a `dispatched_task_id`. The `/validate` command in the chat and `wallfacer spec validate` on the command line check the fields and their values, the order of the dates, the dependencies, the link to the task, and that every spec past `vague` has a text.
+`title`, `status`, `effort`, `created`, `updated` and `author` are required. `depends_on` names the specs that come first; they must not form a circle. Only a spec without others under it can have a `dispatched_task_id`. A dependency is named by its path from the folder, such as `specs/default/login.md`, or by the path beside the spec. It can be in another folder of the workspace. A spec whose dependency is not found is not validated and not dispatched, and Wallfacer names what is missing. The `/validate` command in the chat and `wallfacer spec validate` on the command line check the fields and their values, the order of the dates, the dependencies, the link to the task, and that every spec past `vague` has a text.
 
 A spec with others under it shows how many of them are complete, such as `4/6`.
 
@@ -102,7 +102,7 @@ The page offers the steps that fit the status:
 
 | Status | Steps |
 |---|---|
-| Vague | Archive. The page says what is missing |
+| Vague | Archive. The page says what is missing. When an agent has written the text in the chat, the spec becomes `drafted` |
 | Drafted | **Validate**, break down, archive |
 | Validated | **Dispatch**, break down |
 | Validated, with a task | **Open task**, undispatch, break down |
@@ -127,7 +127,7 @@ Dispatching makes a validated spec a task on the board. Press **Dispatch** or **
 
 The question before it names the specs that should come first and are neither complete nor on the board. You can dispatch anyway; the new task does not wait for them. In the chat there is no question: the line that says that the task was created names them.
 
-For each leaf, the server creates a task whose prompt is the spec body, tagged `spec-dispatched` plus the track name, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
+For each leaf, the server creates a task with the title of the spec and its text as the prompt, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
 
 **Undispatch** takes the spec back: its task is cancelled if it is not finished, with the agent that works on it, and the spec is validated and without a task again. When the task was deleted, **Remove link** does the same for the spec.
 
@@ -142,7 +142,7 @@ Work that was done without a task has nothing that completes its spec. Send `/wr
 
 ## Finished specs whose code has changed
 
-A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and says above the list how many there are: "3 outdated specs. Their code has changed since". Press the row to see only them, and once more to see all again.
+A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and shows above the list how many there are, such as **3 outdated specs**. Press the row to see only them, and once more to see all again.
 
 The page of such a spec names the files, and a click opens one. **Mark as stale** changes its status, and **Mark as up to date** confirms that it describes the code as it is now. While the list shows only them, the same button above the list confirms this for all.
 

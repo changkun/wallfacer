@@ -49,6 +49,7 @@ func (t *Task) enter(status TaskStatus) {
 		t.beginAgain()
 	}
 	t.Status = status
+	t.QueuedAt = nil
 	t.followLanding()
 	if status == TaskStatusInProgress {
 		t.ScheduledAt = nil
@@ -65,6 +66,20 @@ func (t *Task) enter(status TaskStatus) {
 		now := time.Now()
 		t.StartedAt = &now
 	}
+}
+
+// SetQueued puts a task of the backlog behind the ones that people have started before it, or
+// takes it out of their queue, see [Task.QueuedAt].
+func (s *Store) SetQueued(_ context.Context, id uuid.UUID, queued bool) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if t.Status != TaskStatusBacklog {
+			return ErrEditTask
+		}
+		if t.QueuedAt = nil; queued {
+			t.QueuedAt = new(time.Now())
+		}
+		return nil
+	})
 }
 
 // setStatus applies a change of status and what follows from it: the summary
@@ -526,7 +541,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.TestFailCount, t.Alone = 0, 0
 	t.clearReview()
 	if freshStart {
-		t.Evidence = evidence.Count{}
+		t.Evidence, t.Unchanged = evidence.Count{}, false
 		t.Conversations = nil
 		t.WorktreePaths = nil
 		t.BranchName = ""

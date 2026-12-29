@@ -40,6 +40,9 @@ defineExpose({
 
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 
+/** Text for people, of which a line is a paragraph. */
+const isProse = /\.(md|markdown|mdx|txt)$/i;
+
 /** What ends a line. In a file with both kinds each "\r" stays where it is, as a sign of its own. */
 const lineEnd = (text: string) => (/\r\n/.test(text) && !/(^|[^\r])\n/.test(text) ? '\r\n' : '\n');
 
@@ -53,6 +56,7 @@ function stateOf(text: string): EditorState {
       commentLines((line) => emit('comment', linesAt(view.state, line))),
       basicSetup,
       keymap.of([indentWithTab]),
+      isProse.test(props.name) ? EditorView.lineWrapping : [],
       language.of([]),
       theme.of(consoleTheme(isDark())),
       EditorView.updateListener.of((u) => { if (u.docChanged) emit('change', u.state.sliceDoc()); }),

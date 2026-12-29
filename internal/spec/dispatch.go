@@ -4,6 +4,7 @@
 package spec
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -49,7 +50,8 @@ func (s *Spec) Settled() bool {
 type Readiness struct {
 	// Dispatchable is set when dispatching the spec is accepted: for a leaf when
 	// it is validated and has no task, for a parent when that holds for its
-	// leaves, which may be drafts.
+	// leaves, which may be drafts. It says nothing of a dependency that does not exist, for
+	// which dispatching is refused: the person learns of it then, by name.
 	Dispatchable bool `json:"dispatchable"`
 	// BlockedBy are the dependencies that are open and have no task. The task of
 	// a dispatched spec does not wait for these. It waits for a dependency that
@@ -118,9 +120,10 @@ type Refusal struct {
 	Err  error
 }
 
-// PlanDispatch looks up the specs at the given paths and decides what becomes a
-// task. A parent stands for the leaves below it. Nothing is changed.
-func PlanDispatch(folders, paths []string) DispatchPlan {
+// PlanDispatch looks up the specs at the given paths in folders and decides what becomes a
+// task. A parent stands for the leaves below it. What they depend on can be in any folder of
+// the workspace, and one that names something else is refused. Nothing is changed.
+func PlanDispatch(folders, workspace, paths []string) DispatchPlan {
 	var plan DispatchPlan
 	planned := map[string]bool{}
 	add := func(path string, withParent bool) {
@@ -128,7 +131,7 @@ func PlanDispatch(folders, paths []string) DispatchPlan {
 			return
 		}
 		planned[path] = true
-		p, err := planSpec(folders, path, withParent)
+		p, err := planSpec(folders, workspace, path, withParent)
 		if err != nil {
 			plan.Refused = append(plan.Refused, Refusal{path, err})
 			return
@@ -142,7 +145,7 @@ func PlanDispatch(folders, paths []string) DispatchPlan {
 			continue
 		}
 		plan.Whole = true
-		leaves, drafts, err := f.dispatchableBelow()
+		leaves, drafts, err := f.dispatchableBelow(workspace)
 		if err != nil {
 			plan.Refused = append(plan.Refused, Refusal{path, err})
 			continue
@@ -156,11 +159,11 @@ func PlanDispatch(folders, paths []string) DispatchPlan {
 			}
 		}
 	}
-	plan.linkDependencies(folders)
+	plan.linkDependencies(workspace)
 	return plan
 }
 
-func planSpec(folders []string, path string, withParent bool) (PlannedSpec, error) {
+func planSpec(folders, workspace []string, path string, withParent bool) (PlannedSpec, error) {
 	f, found := Find(folders, path)
 	if !found {
 		return PlannedSpec{}, ErrNotFound
@@ -169,7 +172,7 @@ func planSpec(folders []string, path string, withParent bool) (PlannedSpec, erro
 	if err != nil {
 		return PlannedSpec{}, err
 	}
-	if err := s.CheckDispatch(withParent); err != nil {
+	if err := cmp.Or(s.CheckDispatch(withParent), f.checkDependencies(workspace, s)); err != nil {
 		return PlannedSpec{}, err
 	}
 	return PlannedSpec{File: f, Spec: s, TaskID: uuid.New()}, nil
@@ -177,13 +180,16 @@ func planSpec(folders []string, path string, withParent bool) (PlannedSpec, erro
 
 // dispatchableBelow returns the paths of the leaves below a validated parent, and
 // of its parents that are drafts.
-func (f File) dispatchableBelow() (leaves, drafts []string, err error) {
+func (f File) dispatchableBelow(workspace []string) (leaves, drafts []string, err error) {
 	s, err := f.Read()
 	if err != nil {
 		return nil, nil, err
 	}
 	if s.Status != StatusValidated {
 		return nil, nil, ErrNotValidated
+	}
+	if err := f.checkDependencies(workspace, s); err != nil {
+		return nil, nil, err
 	}
 	tree, err := BuildTree(filepath.Join(f.Folder, "specs"))
 	if err != nil {
@@ -207,29 +213,25 @@ func (f File) dispatchableBelow() (leaves, drafts []string, err error) {
 // linkDependencies fills in the tasks that each planned spec waits for: those of
 // the same plan and those that are on the board. An open dependency without a
 // task holds nothing up; the tree names it in [Readiness].
-func (p *DispatchPlan) linkDependencies(folders []string) {
-	taskOf := map[string]string{}
+func (p *DispatchPlan) linkDependencies(workspace []string) {
+	taskOf := map[string]string{} // by where the file of the spec is
 	for _, s := range p.Specs {
-		taskOf[s.File.Path] = s.TaskID.String()
+		taskOf[s.File.Abs] = s.TaskID.String()
 	}
 	for i, s := range p.Specs {
-		for _, path := range s.Spec.DependsOn {
-			id, planned := taskOf[path]
-			if !planned {
-				id = existingTask(slices.Concat([]string{s.File.Folder}, folders), path)
-			}
-			if id != "" {
+		for _, named := range s.Spec.DependsOn {
+			dep, _ := s.File.dependency(workspace, named)
+			if id := cmp.Or(taskOf[dep.Abs], dep.openTask()); id != "" {
 				p.Specs[i].WaitsFor = append(p.Specs[i].WaitsFor, id)
 			}
 		}
 	}
 }
 
-// existingTask returns the task that stands for a dependency, or "" when there
-// is none or nothing has to wait for it.
-func existingTask(folders []string, path string) string {
-	f, found := Find(folders, path)
-	if !found {
+// openTask returns the task that stands for a dependency, or "" when there is none or nothing
+// has to wait for it. The task of a spec that is outside of the workspace is on another board.
+func (f File) openTask() string {
+	if f.Folder == "" {
 		return ""
 	}
 	dep, err := f.Read()

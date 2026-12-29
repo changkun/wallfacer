@@ -47,7 +47,7 @@ const opening = useAction(async (copy: StoredCopy) => {
           <span class="row-help">{{ copy.name }} · last used {{ ago(copy.used_at, now) }}<template v-if="!copy.here"> · files deleted</template></span>
         </span>
         <span class="row-end">
-          <button v-if="isFreeable(copy)" type="button" class="btn quiet" :aria-label="`Free space: ${copy.title}`" :disabled="freeing.busy(copy.task)" @click="freeing.run(copy)">Free space</button>
+          <button v-if="isFreeable(copy)" type="button" class="btn quiet" title="Deletes the files, keeps the changes" :aria-label="`Free space: ${copy.title}`" :disabled="freeing.busy(copy.task)" @click="freeing.run(copy)">Free space</button>
           <span class="storage-size">{{ bytes(copy.bytes) }}</span>
         </span>
       </div>
@@ -57,7 +57,6 @@ const opening = useAction(async (copy: StoredCopy) => {
         <span class="row-end"><span class="storage-size">{{ bytes(value.others) }}</span></span>
       </div>
       <p v-if="!total" class="row row-help">No working copies.</p>
-      <template v-if="copies.some(isFreeable)" #foot><span class="row-help">“Free space” keeps the changes of a task.</span></template>
     </SettingsCard>
   </LoadState>
 </template>

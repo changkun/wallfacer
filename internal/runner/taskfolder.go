@@ -74,7 +74,7 @@ func (f taskFolder) writeMessage(m store.Message, files attachment.Folder) error
 	}
 	text := strings.TrimSpace(files.Tell(m.Said(), m.Files))
 	if len(m.Comments) > 0 {
-		text = paragraphs(text, comments.HowToAnswer)
+		text = paragraphs(text, comments.HowToAnswerInTask)
 	}
 	return wholefile.Write(f.message(m), []byte(head+"\n"+text+"\n"), 0o644)
 }

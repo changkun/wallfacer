@@ -10,6 +10,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -35,6 +36,25 @@ func merge(ctx context.Context, worktree, commit, message string, how ...string)
 	}
 	args := append([]string{"-c", "merge.autoStash=false", "merge", "--quiet", "--no-verify", "-m", message}, how...)
 	return whole(ctx, worktree, append(args, commit)...)
+}
+
+// OnlyMerged reports whether the files in dir have gone from one tree to another only because a
+// commit came in that fitted, by a merge or by a rebase. before is the tree that they were, when
+// the branch was at head, and after the one that they are now.
+func OnlyMerged(ctx context.Context, dir, head, before, commit, after string) (bool, error) {
+	was, err := git(ctx, dir, "-c", "user.name=Wallfacer", "-c", "user.email=wallfacer@localhost",
+		"commit-tree", "--no-gpg-sign", before, "-p", head, "-m", "wallfacer: files before a merge")
+	if err != nil {
+		return false, err
+	}
+	merged, err := cmdexec.Git(dir, "merge-tree", "--write-tree", strings.TrimSpace(was), commit).WithContext(ctx).Output()
+	if saidNo(err) {
+		return false, nil // there are conflicts
+	}
+	if err != nil {
+		return false, fmt.Errorf("merge %s into earlier files of %s: %w", commit, dir, err)
+	}
+	return merged == after, nil
 }
 
 // Continue puts the commits that the branch of worktree has after the commit done
@@ -76,5 +96,5 @@ func Before(ctx context.Context, dir, merged, head string) (string, error) {
 
 // first goes back a number of commits along the branch.
 func first(ctx context.Context, dir, commit string, back int) (string, error) {
-	return Tip(ctx, dir, fmt.Sprintf("%s~%d", commit, back))
+	return gitref.Tip(ctx, dir, fmt.Sprintf("%s~%d", commit, back))
 }

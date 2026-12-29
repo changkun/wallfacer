@@ -1,6 +1,6 @@
 // The specs and tasks of the workspace and how they depend on each other, as
 // the page shows them.
-import type { Graph as Answer, GraphEdge, GraphNode, SpecStatus, Task } from '../../api/types';
+import type { Graph as Answer, GraphEdge, GraphNode, Task } from '../../api/types';
 import { TASK_STATUS, type Glyph } from '../../lib/labels';
 import { SPEC_STATUS } from '../specStatus';
 import { mainActionFor, type TaskAction } from '../../task/actions';
@@ -47,6 +47,22 @@ export function narrowed(graph: Graph, words: string, hidden: ReadonlySet<string
   };
 }
 
+/** Tells whether a line is between two that follow each other on the critical path. */
+export function onPath({ critical }: Graph): (edge: GraphEdge) => boolean {
+  const steps = new Set(critical.slice(1).map((id, i) => `${critical[i]}>${id}`));
+  return ({ from, to }) => steps.has(`${from}>${to}`);
+}
+
+/** What a drawing of the graph has: only that needs a key. */
+export function drawnIn(graph: Graph) {
+  const isOnPath = onPath(graph);
+  const lines = new Set(graph.edges.map((e) => (isOnPath(e) ? 'critical' : e.kind)));
+  return {
+    spec: graph.nodes.some((n) => n.kind === 'spec'), task: graph.nodes.some((n) => n.kind === 'task'), archived: graph.nodes.some((n) => n.archived),
+    blocks: lines.has('spec_dep') || lines.has('task_dep'), contains: lines.has('containment'), dispatched: lines.has('dispatch'), critical: lines.has('critical'),
+  };
+}
+
 /** What a node waits for, what waits for it, and what it is a part of. */
 export function around(graph: Graph, id: string) {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
@@ -83,32 +99,15 @@ export function nextSteps(graph: Graph, find: Find, named: Named): { node: Graph
   }).sort((a, b) => Number(a.node.kind === 'spec') - Number(b.node.kind === 'spec'));
 }
 
-const SPEC_COLORS: Record<SpecStatus, string> = {
-  vague: 'color-mix(in srgb, var(--ink-4) 45%, var(--bg))',
-  drafted: 'var(--ink-3)',
-  validated: 'var(--purple)',
-  testing: 'color-mix(in srgb, var(--purple) 50%, var(--run))',
-  complete: 'color-mix(in srgb, var(--ok) 65%, var(--run))',
-  stale: 'color-mix(in srgb, var(--err) 55%, var(--warn))',
-  archived: 'var(--ink-4)',
-};
-const TASK_COLORS: Record<Task['status'], string> = {
-  backlog: 'var(--ink-4)',
-  in_progress: 'var(--run)',
-  committing: 'color-mix(in srgb, var(--run) 55%, var(--bg))',
-  waiting: 'var(--warn)',
-  failed: 'var(--err)',
-  done: 'var(--ok)',
-  cancelled: 'color-mix(in srgb, var(--ink-4) 55%, var(--bg))',
-};
+/** What a state is called and how it is marked, the same as in the list and on the board. */
+export interface State {
+  label: string;
+  glyph: Glyph;
+  share?: number;
+}
 /** Every state a node can be in, in the order in which work goes through them. */
-const STATES = new Map<string, { label: string; color: string; glyph: Glyph; share?: number }>([
-  ...Object.entries(SPEC_COLORS).map(([status, color]) => [status, { ...SPEC_STATUS[status as SpecStatus], color }] as const),
-  ...Object.entries(TASK_COLORS).map(([status, color]) => [status, { ...TASK_STATUS[status as Task['status']], color }] as const),
-  ['routine', { label: 'Routine', glyph: 'ready', color: 'color-mix(in srgb, var(--run) 45%, var(--ink-4))' }],
-]);
-
-export const stateOf = (status: string) => STATES.get(status) ?? { label: status, glyph: 'todo', color: 'var(--ink-4)' };
+const STATES = new Map<string, State>([...Object.entries(SPEC_STATUS), ...Object.entries(TASK_STATUS), ['routine', { label: 'Routine', glyph: 'ready' }]]);
+export const stateOf = (status: string): State => STATES.get(status) ?? { label: status, glyph: 'todo' };
 
 /** The states that occur, and how often. */
 export function statesIn(graph: Graph) {

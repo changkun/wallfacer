@@ -78,7 +78,8 @@ describe('the archive', () => {
     await show(ArchivedTasks, { pinia });
     await connection('away');
     await press('Archived tasks');
-    await later(() => expect(says()).toContain('Archived tasks could not be loaded.'));
+    await later(() => expect(document.querySelector('[role="status"][aria-label="Loading"]')).not.toBeNull());
+    expect(says()).not.toContain('could not be loaded');
     expect(alerts()).toEqual([]);
     up = true;
     await connection('back');
@@ -121,7 +122,9 @@ describe('a routine', () => {
   it('says when it runs, and can be paused and run at once', async () => {
     const server = serve({ 'PATCH /routines/r/schedule': { id: 'r', routine_enabled: false }, 'POST /routines/r/trigger': { queued: true } });
     await show(RoutineCard, { pinia, props: { task: routine() } });
-    expect(says()).toContain('in 30m');
+    // Once, with the rule as the tooltip.
+    expect(document.querySelector('.task-card__state')!.textContent!.trim()).toBe('Next run in 30m');
+    expect(document.querySelector('.task-notes > li')!.getAttribute('title')).toBe('Every hour. Has not run yet');
     await press('Runs “Tidy up” on schedule');
     expect(server.sent('PATCH /routines/r/schedule')).toEqual([{ enabled: false }]);
     await press('Run now');

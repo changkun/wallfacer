@@ -250,18 +250,14 @@ describe('a new task', () => {
     expect(useToastStore().toasts).toEqual([]);
   });
 
-  it('that finds no room is in the backlog, and the person is told', async () => {
-    server({ 'POST /tasks': aTask({ status: 'backlog' }), 'POST /tasks/batch': { tasks: [aTask({ status: 'in_progress' }), aTask({ id: 'b', status: 'backlog' })] } });
+  it('starts with the others of its text', async () => {
+    const s = server({ 'POST /tasks/batch': { tasks: [] } });
     await open();
-    await fill(prompt(), 'Greet');
-    await press('Add and start');
     await fill(prompt(), 'One\n\nTwo');
     useNewTaskStore().form.split = true;
     await settle();
     await press('Add and start');
-    expect(useToastStore().toasts.map((t) => t.message)).toEqual([
-      'The limit of parallel tasks is reached. The task is in the backlog.', 'The limit of parallel tasks is reached. 1 of 2 tasks started.',
-    ]);
+    expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }], start: true }]);
   });
 
   it('may be several, one for each paragraph', async () => {
@@ -337,6 +333,24 @@ describe('a new task', () => {
     expect(s.sent('POST /routines')).toMatchObject([{ prompt: 'Greet', tags: ['ui'], daily: { at: '09:00' } }]);
   });
 
+  it('is called a routine when it repeats, and the notice leads to the routines', async () => {
+    const s = server({ 'POST /routines': {} });
+    const { router } = await open();
+    const title = () => document.querySelector('[role="dialog"] h2')!.textContent;
+    expect(title()).toBe('New task');
+    await fill(prompt(), 'Check the links');
+    await press(/^Schedule/);
+    await press('Repeatedly');
+    expect(title()).toBe('New routine');
+    await press('Add routine');
+    expect(s.sent('POST /routines')).toHaveLength(1);
+    const [toast] = useToastStore().toasts;
+    expect([toast.message, toast.action?.label]).toEqual(['Routine added.', 'Open routines']);
+    toast.action!.run();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/schedule?tab=routines');
+  });
+
   it('can wait for others', async () => {
     const s = server();
     useTaskStore().replace([aTask({ id: 'a', title: 'First' }), aTask({ id: 'r', title: 'Nightly', kind: 'routine' }), aTask({ id: 'b', title: 'Second', status: 'in_progress' })]);
@@ -344,7 +358,7 @@ describe('a new task', () => {
     await fill(prompt(), 'Greet');
     expect(control('Add and start')).toBeTruthy();
     await add('Blocked by');
-    expect(options().map((o) => o.textContent!.trim())).toEqual(['SecondIn progress', 'FirstBacklog']);
+    expect(options().map((o) => o.textContent!.trim())).toEqual(['In progressSecond', 'BacklogFirst']);
     options()[1].click();
     await settle();
     // It would be blocked at once.

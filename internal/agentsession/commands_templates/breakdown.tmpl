@@ -1,1 +1,16 @@
-Break down the spec at {{.FocusedSpec}} into child specs. Determine the mode automatically from the spec's lifecycle state: design mode (sub-design specs with Options and Open Questions, status drafted) if the spec is vague/drafted with unresolved questions, or tasks mode (implementation leaf specs with Goal, What to do, Tests, Boundaries, status validated) if the spec is validated with a clear implementation plan. {{if .Args}}Use mode: {{.Args}}.{{end}} Follow the spec document model: each child must have valid YAML frontmatter with title, status, depends_on, affects, effort, created, updated, author, and dispatched_task_id fields. Order children so dependencies flow forward. Index the breakdown on the parent spec with a summary table and Mermaid dependency graph.
+Break a spec down into smaller ones, its children, and write their files.
+
+Which kind of children:
+- Design, for a spec that is vague or drafted and has open questions: each child designs one part, with its options and what is still open. Its status is `drafted`.
+- Tasks, for a spec that is validated and clear: each child is one piece of work that an agent can do on its own, with its goal, what to do, the tests, and what does not belong to it. Its status is `validated`.
+
+Where the files are and what is in them:
+- The children of `specs/default/login.md` are the files in the folder `specs/default/login/`, such as `specs/default/login/form.md`. Only there are they its children.
+- Each has a header with `title`, `status`, `depends_on`, `affects`, `effort`, `created`, `updated`, `author` and `dispatched_task_id`, which is null.
+- `depends_on` names every spec that has to be complete before this one, with its whole path from the folder that has `specs/`, such as `specs/default/login/form.md`. A name without its folders is not enough. A spec whose dependency is not found cannot be started.
+- The order goes one way: no two specs wait for each other.
+
+In the parent, add a table with the children, a link and one sentence for each, and a Mermaid diagram of what depends on what. Do not change its status.
+
+The spec: {{.FocusedSpec}}.{{if .Args}}
+What the person adds, where "design" or "tasks" chooses the kind of children: {{.Args}}{{end}}

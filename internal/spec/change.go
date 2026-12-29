@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // changing keeps two changes to the specs of one folder apart. All of them write the roadmap,
@@ -118,7 +119,7 @@ func (c Change) And(other Change) Change {
 // commit records the change in git. A failure is logged, because the specs already say what was
 // asked for.
 func (c Change) commit(ctx context.Context, subject string) {
-	if _, err := gitcommit.FilesAndEdit(ctx, c.folder, subject, nil, c.Edit()); err != nil {
+	if _, err := gitcommit.FilesAndEdit(ctx, c.folder, workcopy.PersonOf(ctx, c.folder), subject, nil, c.Edit()); err != nil {
 		slog.Warn("commit spec change", "workspace", c.folder, "subject", subject, "err", err)
 	}
 }

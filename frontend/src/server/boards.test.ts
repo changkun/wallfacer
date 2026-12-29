@@ -26,7 +26,7 @@ const column = (name: string) => document.querySelector(`section[aria-label="${n
 const titles = (name: string) => [...column(name).querySelectorAll('[data-card-link]')].map(wordsOf);
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => wordsOf(a.querySelector('[data-card-link]')!) === title)!;
 /** What a card says beside its title: whose it is, the notes, and what stands at its foot. */
-const facts = (title: string) => [...card(title).querySelectorAll('.task-card__corner, li, .task-card__foot > :not(.team-card__steps)')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
+const facts = (title: string) => [...card(title).querySelectorAll('.team-card__person, li, .task-card__facts > *, .task-card__age')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
 const buttons = (within: ParentNode) => [...within.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
 /** Drags a task of the backlog to another place, as the list says it when the mouse lets go. */
 async function drag(title: string, newIndex: number) {
@@ -61,7 +61,7 @@ describe('the columns', () => {
     expect(facts('first')).toEqual(['Blocked by 2 tasks', 'Unassigned', 'from you', '1h ago']);
     expect(facts('second')).toEqual(['Bo asked you', 'Unassigned', 'from Bo', '1h ago']);
     expect(facts('parser')).toEqual(['Bo', '2h ago']);
-    expect(facts('totals')).toEqual(['You', 'Needs you', 'Pull request #12', 'from Bo', '1h ago']);
+    expect(facts('totals')).toEqual(['You', 'Waiting for you', 'Pull request #12', 'from Bo', '1h ago']);
     expect(facts('rounding')).toEqual(['Chen', 'ui', 'from Bo', '1h ago']);
   });
 
@@ -275,8 +275,8 @@ describe('the text of a task', () => {
     await fill(field('Description'), 'Do it');
     await press('Add option');
     await press('Blocked by', document.querySelector('[role="menu"]')!);
-    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['lexer Backlog'.replace(' ', '')]);
-    await pick(/^lexer/);
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Backloglexer']);
+    await pick(/lexer$/);
     await press('Save');
     expect(sent(`PATCH ${AT}/app/tasks/parser`)).toEqual([{ title: '', text: 'Do it', criteria: '', project: '', tags: [], needs: ['lexer'], files: [], version: 1 }]);
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);

@@ -15,12 +15,13 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // withCommit makes a finished task whose work is the last commit of the branch.
 func (f *shippingFixture) withCommit(t *testing.T, name string) uuid.UUID {
 	t.Helper()
-	before := git(t, f.repo, "rev-parse", "HEAD")
+	before := testrepo.Tip(t, f.repo, "HEAD")
 	return f.landed(t, before, f.commit(t, name))
 }
 

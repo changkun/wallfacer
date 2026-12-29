@@ -8,6 +8,7 @@ import { TASK_STATUS } from '../lib/labels';
 import AppIcon from '../ui/AppIcon.vue';
 import SearchList from '../ui/SearchList.vue';
 import SelectButton from '../ui/SelectButton.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 
 const props = defineProps<{
   modelValue: string[];
@@ -53,8 +54,8 @@ function toggle(id: string) {
   <SearchList v-model:open="open" v-model:words="words" :anchor="button" :items="found" :chosen="modelValue" label="Find a task" placeholder="Find a task" list-label="Tasks" @choose="toggle($event.key)">
     <template #row="{ item }">
       <AppIcon name="check" :size="14" :class="{ off: !modelValue.includes(item.key) }" />
+      <StateGlyph v-if="item.status" :glyph="TASK_STATUS[item.status].glyph" :label="TASK_STATUS[item.status].label" :size="14" />
       <span class="dependency__name">{{ item.name }}</span>
-      <span v-if="item.status" class="dependency__quiet">{{ TASK_STATUS[item.status].label }}</span>
     </template>
     <p v-if="!found.length" class="dependency__quiet dependency__none">{{ words ? 'No matching tasks.' : 'No other tasks.' }}</p>
   </SearchList>

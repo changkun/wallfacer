@@ -20,30 +20,18 @@ func readReadme(t *testing.T, ws string) string {
 	return string(data)
 }
 
-func TestEnsureReadme_CreatesWhenMissing(t *testing.T) {
+// TestAddToRoadmap_MakesNone leaves it to the project whether it has a roadmap.
+func TestAddToRoadmap_MakesNone(t *testing.T) {
 	ws := t.TempDir()
-	meta := Meta{
-		Path:    "specs/local/auth-refactor.md",
-		Title:   "Auth Refactor",
-		Status:  StatusDrafted,
-		Summary: "Rework session tokens to meet legal requirements.",
+	if err := AddToRoadmap(ws, Meta{Path: "specs/local/auth-refactor.md", Status: StatusDrafted}); err != nil {
+		t.Fatal(err)
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
-		t.Fatalf("EnsureReadme: %v", err)
-	}
-	got := readReadme(t, ws)
-	if !strings.Contains(got, "# Specs") {
-		t.Errorf("missing H1 title: %s", got)
-	}
-	if !strings.Contains(got, "## Local\n") {
-		t.Errorf("missing track heading: %s", got)
-	}
-	if !strings.Contains(got, "| [auth-refactor.md](local/auth-refactor.md) | Drafted | Rework session tokens to meet legal requirements. |") {
-		t.Errorf("row mismatch, got: %s", got)
+	if entries, err := os.ReadDir(ws); err != nil || len(entries) != 0 {
+		t.Errorf("the folder has %v (%v), want nothing", entries, err)
 	}
 }
 
-func TestEnsureReadme_AppendsWhenExists(t *testing.T) {
+func TestAddToRoadmap_AppendsWhenExists(t *testing.T) {
 	ws := t.TempDir()
 	readmePath := filepath.Join(ws, "specs", "README.md")
 	if err := os.MkdirAll(filepath.Dir(readmePath), 0o755); err != nil {
@@ -70,8 +58,8 @@ Desktop experience.
 		Status:  StatusVague,
 		Summary: "Second entry",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
-		t.Fatalf("EnsureReadme: %v", err)
+	if err := AddToRoadmap(ws, meta); err != nil {
+		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
 	// First row preserved verbatim.
@@ -90,7 +78,7 @@ Desktop experience.
 	}
 }
 
-func TestEnsureReadme_PreservesUserContent(t *testing.T) {
+func TestAddToRoadmap_PreservesUserContent(t *testing.T) {
 	ws := t.TempDir()
 	readmePath := filepath.Join(ws, "specs", "README.md")
 	if err := os.MkdirAll(filepath.Dir(readmePath), 0o755); err != nil {
@@ -130,8 +118,8 @@ Trailing section.
 		Status:  StatusValidated,
 		Summary: "Bravo",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
-		t.Fatalf("EnsureReadme: %v", err)
+	if err := AddToRoadmap(ws, meta); err != nil {
+		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
 	// Every user-authored section still present.
@@ -167,7 +155,7 @@ Trailing section.
 	}
 }
 
-func TestEnsureReadme_AddsNewTrackSection(t *testing.T) {
+func TestAddToRoadmap_AddsNewTrackSection(t *testing.T) {
 	ws := t.TempDir()
 	readmePath := filepath.Join(ws, "specs", "README.md")
 	if err := os.MkdirAll(filepath.Dir(readmePath), 0o755); err != nil {
@@ -189,8 +177,8 @@ func TestEnsureReadme_AddsNewTrackSection(t *testing.T) {
 		Status:  StatusVague,
 		Summary: "Core interfaces",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
-		t.Fatalf("EnsureReadme: %v", err)
+	if err := AddToRoadmap(ws, meta); err != nil {
+		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
 	// Existing section intact.
@@ -212,7 +200,7 @@ func TestEnsureReadme_AddsNewTrackSection(t *testing.T) {
 	}
 }
 
-func TestEnsureReadme_HeadingWithoutTableGetsTable(t *testing.T) {
+func TestAddToRoadmap_HeadingWithoutTableGetsTable(t *testing.T) {
 	ws := t.TempDir()
 	readmePath := filepath.Join(ws, "specs", "README.md")
 	if err := os.MkdirAll(filepath.Dir(readmePath), 0o755); err != nil {
@@ -234,8 +222,8 @@ Done specs.
 		t.Fatal(err)
 	}
 	meta := Meta{Path: "specs/local/first.md", Status: StatusDrafted, Summary: "First"}
-	if err := EnsureReadme(ws, meta); err != nil {
-		t.Fatalf("EnsureReadme: %v", err)
+	if err := AddToRoadmap(ws, meta); err != nil {
+		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
 	if !strings.Contains(got, "| [first.md](local/first.md) | Drafted | First |") {
@@ -254,27 +242,30 @@ Done specs.
 	}
 }
 
-func TestEnsureReadme_SummaryPlaceholderWhenEmpty(t *testing.T) {
-	ws := t.TempDir()
-	meta := Meta{Path: "specs/local/x.md", Status: StatusDrafted}
-	if err := EnsureReadme(ws, meta); err != nil {
-		t.Fatalf("EnsureReadme: %v", err)
-	}
-	got := readReadme(t, ws)
-	if !strings.Contains(got, "(agent will fill this in)") {
-		t.Errorf("placeholder missing: %s", got)
+// TestAddToRoadmap_WithoutASummary has the title of the spec where it has no text yet.
+func TestAddToRoadmap_WithoutASummary(t *testing.T) {
+	for title, want := range map[string]string{"A dark mode": "A dark mode", "": "Dark Mode"} {
+		ws := t.TempDir()
+		writeReadme(t, ws, "# Specs\n")
+		if err := AddToRoadmap(ws, Meta{Path: "specs/local/dark-mode.md", Title: title, Status: StatusVague}); err != nil {
+			t.Fatal(err)
+		}
+		if got := readReadme(t, ws); !strings.HasSuffix(got, "| [dark-mode.md](local/dark-mode.md) | Vague | "+want+" |\n") {
+			t.Errorf("the roadmap is\n%s", got)
+		}
 	}
 }
 
-func TestEnsureReadme_SummaryPipesEscaped(t *testing.T) {
+func TestAddToRoadmap_SummaryPipesEscaped(t *testing.T) {
 	ws := t.TempDir()
+	writeReadme(t, ws, "# Specs\n")
 	meta := Meta{
 		Path:    "specs/local/x.md",
 		Status:  StatusDrafted,
 		Summary: "use | pipes | safely",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
-		t.Fatalf("EnsureReadme: %v", err)
+	if err := AddToRoadmap(ws, meta); err != nil {
+		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
 	if !strings.Contains(got, `use \| pipes \| safely`) {
@@ -282,7 +273,7 @@ func TestEnsureReadme_SummaryPipesEscaped(t *testing.T) {
 	}
 }
 
-func TestEnsureReadme_AtomicWriteDoesNotLoseContentOnRenameFailure(t *testing.T) {
+func TestAddToRoadmap_AtomicWriteDoesNotLoseContentOnRenameFailure(t *testing.T) {
 	// Simulate a rename failure by making the parent directory
 	// read-only AFTER the initial file is in place. On most POSIX
 	// systems this prevents rename from replacing the file, so the
@@ -310,7 +301,7 @@ func TestEnsureReadme_AtomicWriteDoesNotLoseContentOnRenameFailure(t *testing.T)
 	t.Cleanup(func() {
 		_ = os.Chmod(filepath.Dir(readmePath), 0o755)
 	})
-	_ = EnsureReadme(ws, Meta{Path: "specs/local/x.md", Status: StatusDrafted, Summary: "X"})
+	_ = AddToRoadmap(ws, Meta{Path: "specs/local/x.md", Status: StatusDrafted, Summary: "X"})
 	// Restore permissions so we can read the file back.
 	if err := os.Chmod(filepath.Dir(readmePath), 0o755); err != nil {
 		t.Fatal(err)
@@ -324,10 +315,10 @@ func TestEnsureReadme_AtomicWriteDoesNotLoseContentOnRenameFailure(t *testing.T)
 	}
 }
 
-func TestEnsureReadme_RejectsInvalidPath(t *testing.T) {
+func TestAddToRoadmap_RejectsInvalidPath(t *testing.T) {
 	ws := t.TempDir()
 	meta := Meta{Path: "foo/bar.md"} // not under specs/<track>/
-	if err := EnsureReadme(ws, meta); err == nil {
+	if err := AddToRoadmap(ws, meta); err == nil {
 		t.Fatalf("expected error for invalid path, got nil")
 	}
 }

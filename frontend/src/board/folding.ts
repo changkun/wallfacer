@@ -1,14 +1,13 @@
-// Which columns of a board are narrow strips: those with nothing in them, until they are
-// pressed. A phone shows one column at a time, which has its whole width.
-import { ref } from 'vue';
+// Which columns of a board are folded into narrow strips. Only a person folds a column, never the
+// board, so nothing moves while they look at it; the browser keeps their choice. A phone shows
+// one column at a time, which has its whole width.
+import { computed } from 'vue';
 import { useMedia } from '../lib/useSize';
-import type { Group } from '../ui/groups';
+import { useTurned } from '../ui/groups';
 
-export function useFolding(openAll: () => boolean = () => false) {
+export function useFolding(key: string) {
   const onPhone = useMedia('(max-width: 768px)');
-  const opened = ref(new Set<string>());
-  return {
-    isFolded: (of: Group<unknown>) => !of.all.length && !openAll() && !onPhone.value && !opened.value.has(of.id),
-    open: (id: string) => { opened.value.add(id); },
-  };
+  const { turned, turn } = useTurned(key);
+  const canFold = computed(() => !onPhone.value);
+  return { canFold, isFolded: (id: string) => canFold.value && turned.value.has(id), turn };
 }

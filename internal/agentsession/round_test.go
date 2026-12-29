@@ -39,6 +39,23 @@ func commitSince(ctx context.Context, before SpecsSnapshot, round Round, generat
 	return written.Commit(ctx, round, generate)
 }
 
+// TestCommitRound_NamesFilesReadably tells the agent that writes the message of the commit the
+// names of the files as they are.
+func TestCommitRound_NamesFilesReadably(t *testing.T) {
+	ws := spectest.Repo(t)
+	writeSpec(t, ws, "größe.md", "# Size\n")
+	var stat string
+	if _, err := commitRound(t.Context(), t, ws, "a spec", "done", func(_ context.Context, data prompts.CommitData) (string, error) {
+		stat = data.DiffStat
+		return "specs: size", nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stat, "specs/größe.md") {
+		t.Errorf("the agent reads %q", stat)
+	}
+}
+
 func TestCommitRound_DirtySpecs(t *testing.T) {
 	ws := spectest.Repo(t)
 	writeSpec(t, ws, "foo.md", "# Foo\n")
@@ -480,51 +497,32 @@ func TestWrapLine(t *testing.T) {
 // Planning auto-push wiring tests
 // ---------------------------------------------------------------------------
 
-// TestCommitRound_IgnoresPollutedLocalIdentity verifies that a polluted
-// per-repo user.name/user.email (as left behind by a sandbox container agent
-// that ran `git config user.name X` inside a shared worktree) does not override
-// the host's global identity on the resulting commit. Regression test for the
-// incident where planning commits landed authored as `Claude <claude@wallfacer.local>`.
-func TestCommitRound_IgnoresPollutedLocalIdentity(t *testing.T) {
-	ws := spectest.Repo(t)
-
-	// Stage 1: seed a polluted per-repo identity of the kind a sandbox agent
-	// might leave behind. Without the -c overrides, git would pick these up.
-	spectest.Git(t, ws, "config", "user.name", "Claude")
-	spectest.Git(t, ws, "config", "user.email", "claude@wallfacer.local")
-
-	// Stage 2: install a synthetic "host global" identity via GIT_CONFIG_GLOBAL
-	// so the test runs in isolation from the developer's real ~/.gitconfig.
-	globalGitConfig := filepath.Join(t.TempDir(), "gitconfig")
-	globalContent := "[user]\n\tname = Host User\n\temail = host@example.com\n"
-	if err := os.WriteFile(globalGitConfig, []byte(globalContent), 0o644); err != nil {
+// TestCommitRound_IsFromThePersonOfTheRepository holds that a round is committed under the
+// name that the repository had before it, also when the agent has set another one there:
+// commits of Plan were once from "Claude <claude@wallfacer.local>".
+func TestCommitRound_IsFromThePersonOfTheRepository(t *testing.T) {
+	account := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(account, []byte("[user]\n\tname = Of The Account\n\temail = account@example.com\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GIT_CONFIG_GLOBAL", globalGitConfig)
+	t.Setenv("GIT_CONFIG_GLOBAL", account)
+	ws := spectest.Repo(t)
+	name := func(name, email string) {
+		spectest.Git(t, ws, "config", "user.name", name)
+		spectest.Git(t, ws, "config", "user.email", email)
+	}
+	name("Ada", "ada@example.com")
 
-	// Stage 3: produce a pending specs/ change and commit it via the planning
-	// round path. Use a nil genCommit to force the deterministic subject.
+	before := SnapshotSpecs(t.Context(), []string{ws})
+	name("Claude", "claude@wallfacer.local")
 	writeSpec(t, ws, "local/auth.md", "# auth spec\n")
-
-	ctx := context.Background()
-	n, err := commitRound(ctx, t, ws, "add auth spec", "added auth spec", nil)
-	if err != nil {
-		t.Fatalf("commitRound: %v", err)
+	if n, err := commitSince(t.Context(), before[0], Round{Message: "add auth spec", Reply: "added auth spec"}, nil); err != nil || n != 1 {
+		t.Fatalf("round %d, %v", n, err)
 	}
-	if n != 1 {
-		t.Fatalf("round count = %d, want 1", n)
-	}
-
-	// Stage 4: inspect the HEAD author — must match the "host global" identity,
-	// not the polluted per-repo one.
-	authorOut, err := exec.Command("git", "-C", ws, "log", "-1", "--format=%an <%ae>").Output()
-	if err != nil {
-		t.Fatalf("git log author: %v", err)
-	}
-	got := strings.TrimSpace(string(authorOut))
-	want := "Host User <host@example.com>"
-	if got != want {
-		t.Errorf("commit author = %q, want %q (polluted local identity leaked through)", got, want)
+	for _, format := range []string{"--format=%an <%ae>", "--format=%cn <%ce>"} {
+		if got := spectest.Git(t, ws, "log", "-1", format); strings.TrimSpace(got) != "Ada <ada@example.com>" {
+			t.Errorf("the commit is from %q (%s)", got, format)
+		}
 	}
 }
 

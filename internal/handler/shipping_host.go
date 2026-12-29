@@ -51,7 +51,7 @@ func (b *Board) placeOf(w http.ResponseWriter, r *http.Request, folder string) (
 		fail(w, r, failNotOnHost, nil)
 		return shipping.Place{}, false
 	}
-	return shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(folder)}, true
+	return shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(r.Context(), folder)}, true
 }
 
 // checkList has the checks of a commit, those that failed first.

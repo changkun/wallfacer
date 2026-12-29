@@ -40,7 +40,7 @@ describe('a card', () => {
   it('shows the start of the prompt under a title, and never the first line twice', async () => {
     showAlso('text');
     expect(text((await card({ prompt: 'Greet **everyone**' })).host, '.task-card__excerpt')).toEqual(['Greet everyone']);
-    const { host } = await card({ title: '', prompt: 'Greet\nand wave' });
+    const { host } = await card({ title: '', prompt: '# `Greet`\nand wave' });
     expect(text(host, '.task-card__link')).toEqual(['Greet']);
     expect(text(host, '.task-card__excerpt')).toEqual(['and wave']);
   });
@@ -79,9 +79,10 @@ describe('a card', () => {
   it('says all of it when that is asked for: why it is in its state, what needs the eye, and the rest', async () => {
     showAlso('notes');
     const lines = (host: ParentNode) => [...host.querySelectorAll('.task-notes > li')].map((li) => (li.querySelector('svg') ? '*' : '') + li.textContent!.trim());
+    const inColumn = { inColumn: true };
     const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
     expect(lines((await card({ status: 'failed', failure_category: 'agent_error', ...checked })).host)).toEqual(['The agent reported an error', '*Review found 1 problem', 'Test passed']);
-    expect(lines((await card({ status: 'waiting', ...checked })).host)).toEqual(['*Review found 1 problem', 'Test passed']);
+    expect(lines((await card({ status: 'waiting', ...checked }, inColumn)).host)).toEqual(['*Review found 1 problem', 'Test passed']);
   });
 
   it('says how far the base branch has gone on, and catches up with it', async () => {
@@ -143,7 +144,7 @@ describe('a card', () => {
   it('shows the size of its change and its model, unless the person has put them out of sight', async () => {
     const { host } = await card({ status: 'waiting', sandbox: undefined }, { size: { added: 84, removed: 2, files: 3 } });
     const named = () => [...host.querySelectorAll('[role="img"]')].map((el) => el.getAttribute('aria-label'));
-    expect(named()).toEqual(['Waiting', 'GPT-5', '84 lines added, 2 removed in 3 files']);
+    expect(named()).toEqual(['GPT-5', 'Waiting', '84 lines added, 2 removed in 3 files']);
     useBoardStore().change({ shown: [] });
     await settle();
     expect(named()).toEqual(['Waiting']);
