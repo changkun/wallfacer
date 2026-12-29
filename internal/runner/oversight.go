@@ -204,7 +204,7 @@ type answeredPhase struct {
 	Begins int // the number of its first deed; 0 when the agent was not asked for it
 }
 
-// phasesOf adds what the record knows of each phase: its time, its tools and its commands. The
+// phasesOf adds what the record knows of each phase: when it began, its tools and its commands. The
 // agent says only where a phase begins, because to copy every command took it most of its time
 // and of its cost. One that was asked for all of this by a template of the person's own has
 // answered it.
@@ -235,8 +235,11 @@ func addFacts(p *store.OversightPhase, turns []turnRecord, from, to int) {
 			if n := t.First + i; n < from || n >= to {
 				continue
 			}
-			if p.Timestamp.IsZero() {
-				p.Timestamp = t.Began
+			if p.Turn == 0 {
+				p.Turn, p.Timestamp = t.Turn, t.Began
+				if d.at > 0 {
+					p.Timestamp = time.UnixMilli(d.at).UTC()
+				}
 			}
 			if d.tool != "" && !slices.Contains(p.ToolsUsed, d.tool) {
 				p.ToolsUsed = append(p.ToolsUsed, d.tool)
@@ -258,9 +261,10 @@ func addFacts(p *store.OversightPhase, turns []turnRecord, from, to int) {
 // of the record.
 //
 // If the phase timestamps contain multiple distinct non-zero values, the slice
-// is returned unchanged so valid model output is preserved.
+// is returned unchanged so valid model output is preserved. So are phases whose turn
+// is known, since their times are those of the record.
 func fillMissingPhaseTimestamps(phases []store.OversightPhase, turns []turnRecord) []store.OversightPhase {
-	if len(phases) == 0 || len(turns) == 0 {
+	if len(phases) == 0 || len(turns) == 0 || phases[0].Turn > 0 {
 		return phases
 	}
 	firstNonZero := time.Time{}

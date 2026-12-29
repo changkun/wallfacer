@@ -2360,7 +2360,13 @@ export interface OtherDevices {
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */
 export interface OversightPhase {
+  /**
+   * Timestamp is when the first thing that belongs to it was done, or when its turn began where
+   * the output has no times.
+   */
   timestamp: string;
+  /** the one it begins in; summaries of earlier versions have none */
+  turn?: number;
   title: string;
   summary: string;
   tools_used?: string[];
