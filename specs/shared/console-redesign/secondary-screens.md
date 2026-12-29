@@ -83,12 +83,13 @@ The list is a tab of the page Schedule (`routines/RoutineList.vue`), see
 the task store, so it follows the server's stream and shows a change made on the board or in
 another window. The store's own error is shown when the list could not be loaded.
 
-A row (`RoutineRow.vue`) has the name, what the last run brought, and in one line when it runs and
-when that is the next time; at its end the switch and a menu with Run and Delete. What the run
-brought is the state of its task, which a press opens: "1 task, waiting". A task that ended without
+A row (`RoutineRow.vue`) is one line of the shared look (`.list-row`): the name and, right behind it,
+when it runs; at the end what the last run brought, the switch and a menu with Run and Delete. When
+the next run is stands in the tooltip, since the agenda has it, and that it is paused is what the
+switch shows. What the run brought is the state of its task, which a press opens: "1 task, waiting". A task that ended without
 a changed file is "No changes". The tasks that an agent has added to the board are not in that,
 since no task records which run has made it. The workflow is named where it is not the default of the
-workspace. On a narrow screen the result and the times go under the name. `schedule.ts` holds how
+workspace. On a narrow screen the result and the times are a second line under the name. `schedule.ts` holds how
 times and runs read and the requests for them; the card on the board uses it too. Deleting is an
 action of `task/actions.ts`, with the trash and Undo.
 
