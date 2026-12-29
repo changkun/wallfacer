@@ -4,7 +4,6 @@
 package store
 
 import (
-	"cmp"
 	"encoding/json/jsontext"
 	"maps"
 	"strings"
@@ -541,10 +540,7 @@ func (t *Task) IsRoutine() bool {
 
 // Label names the task for a person: its title or, as long as it has none, what its
 // prompt begins with.
-func (t *Task) Label() string {
-	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
-	return cmp.Or(t.Title, headline.Title(t.Prompt), first)
-}
+func (t *Task) Label() string { return headline.Name(t.Title, t.Prompt) }
 
 // Tombstone records when and why a task was soft-deleted.
 // A tombstone.json file in the task directory marks the task as deleted but
