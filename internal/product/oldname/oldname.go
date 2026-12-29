@@ -8,6 +8,7 @@ package oldname
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -133,8 +134,8 @@ func (l *List) Unused() []int {
 }
 
 // Files returns the texts among the files that git tracks in a repository, by their path.
-func Files(root string) (map[string]string, error) {
-	list := exec.Command("git", "ls-files", "-z")
+func Files(ctx context.Context, root string) (map[string]string, error) {
+	list := exec.CommandContext(ctx, "git", "ls-files", "-z")
 	list.Dir = root
 	out, err := list.Output()
 	if err != nil {

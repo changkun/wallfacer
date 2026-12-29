@@ -16,6 +16,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"go/format"
@@ -55,7 +56,7 @@ func rename(home, root string) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", oldname.ListFile, err)
 	}
-	files, err := oldname.Files(root)
+	files, err := oldname.Files(context.Background(), root)
 	if err != nil {
 		return 0, err
 	}

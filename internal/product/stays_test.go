@@ -31,7 +31,7 @@ func TestOldNameStaysOnlyWhereItIsListed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s: %v", oldname.ListFile, err)
 	}
-	files, err := oldname.Files(root)
+	files, err := oldname.Files(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}

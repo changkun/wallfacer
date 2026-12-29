@@ -103,7 +103,13 @@ func (f Folders) LeaveNote() error {
 // has put in its place.
 func (f Folders) DropNote() error {
 	info, err := os.Lstat(f.Old)
-	if err != nil || !info.Mode().IsRegular() || time.Since(info.ModTime()) < noteStays {
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || time.Since(info.ModTime()) < noteStays {
 		return nil
 	}
 	if is, err := os.ReadFile(f.Old); err != nil || string(is) != f.note() {
