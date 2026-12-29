@@ -96,15 +96,9 @@ function codexOutput({ steps, answer, cost }, session) {
 }
 
 /** A phase begins with a step of the turn, as the server has it from the record. */
-const phasesOf = (turn, n, events) => turn.phases.map(([title, summary, ...actions], i) => {
+const phasesOf = (turn, n, events) => turn.phases.map(([title, summary], i) => {
   const begins = events.filter((e) => e.kind === 'tool_start').map((e) => e.at);
-  const used = turn.steps.filter(([kind]) => TOOL[kind]);
-  return {
-    timestamp: new Date(begins[Math.floor((i * begins.length) / turn.phases.length)]), turn: n, title, summary,
-    tools_used: [...new Set(used.map(([kind]) => TOOL[kind]))],
-    commands: i === turn.phases.length - 1 ? used.filter(([kind]) => kind === 'run').map(([, c]) => c) : [],
-    actions,
-  };
+  return { timestamp: new Date(begins[Math.floor((i * begins.length) / turn.phases.length)]), turn: n, title, summary };
 });
 
 /**

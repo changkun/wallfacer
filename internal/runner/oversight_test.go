@@ -183,16 +183,12 @@ func TestParseOversightResultValid(t *testing.T) {
 			{
 				"timestamp": "2024-01-15T10:00:00Z",
 				"title": "Explored codebase",
-				"summary": "The agent read key files",
-				"tools_used": ["Read", "Glob"],
-				"actions": ["Read main.go", "Listed Go files"]
+				"summary": "The agent read key files"
 			},
 			{
 				"timestamp": "2024-01-15T10:05:00Z",
 				"title": "Implemented feature",
-				"summary": "Added the new handler",
-				"tools_used": ["Write", "Edit"],
-				"actions": ["Created handler.go"]
+				"summary": "Added the new handler"
 			}
 		]
 	}`
@@ -207,15 +203,6 @@ func TestParseOversightResultValid(t *testing.T) {
 	if phases[0].Title != "Explored codebase" {
 		t.Fatalf("unexpected title: %q", phases[0].Title)
 	}
-	if len(phases[0].ToolsUsed) != 2 {
-		t.Fatalf("expected 2 tools, got %d", len(phases[0].ToolsUsed))
-	}
-	if phases[0].ToolsUsed[0] != "Read" {
-		t.Fatalf("unexpected tool: %q", phases[0].ToolsUsed[0])
-	}
-	if len(phases[0].Actions) != 2 {
-		t.Fatalf("expected 2 actions, got %d", len(phases[0].Actions))
-	}
 	// Timestamp should be parsed.
 	expected := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	if !phases[0].Timestamp.Equal(expected) {
@@ -227,7 +214,7 @@ func TestParseOversightResultValid(t *testing.T) {
 // are stripped before parsing.
 func TestParseOversightResultMarkdownFences(t *testing.T) {
 	t.Parallel()
-	raw := "```json\n" + `{"phases":[{"title":"Phase one","summary":"did stuff","tools_used":["Read"],"actions":["Read file"]}]}` + "\n```"
+	raw := "```json\n" + `{"phases":[{"title":"Phase one","summary":"did stuff"}]}` + "\n```"
 	phases, err := parseOversightResult(raw)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -245,7 +232,7 @@ func TestParseOversightResultMarkdownFences(t *testing.T) {
 func TestParseOversightResultPreamble(t *testing.T) {
 	t.Parallel()
 	raw := `Here is the structured summary:
-{"phases":[{"title":"Phase one","summary":"did stuff","tools_used":["Read"],"actions":["Read file"]}]}`
+{"phases":[{"title":"Phase one","summary":"did stuff"}]}`
 	phases, err := parseOversightResult(raw)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -265,17 +252,12 @@ func TestParseOversightResultBareArray(t *testing.T) {
 		{
 			"timestamp": "2024-01-15T10:00:00Z",
 			"title": "Explored codebase",
-			"summary": "The agent read key files",
-			"tools_used": ["Read", "Glob"],
-			"actions": ["Read main.go", "Listed Go files"]
+			"summary": "The agent read key files"
 		},
 		{
 			"timestamp": "2024-01-15T10:05:00Z",
 			"title": "Implemented feature",
-			"summary": "Added the new handler",
-			"tools_used": ["Write"],
-			"commands": ["go build ./..."],
-			"actions": ["Created handler.go"]
+			"summary": "Added the new handler"
 		}
 	]`
 
@@ -291,9 +273,6 @@ func TestParseOversightResultBareArray(t *testing.T) {
 	}
 	if phases[1].Title != "Implemented feature" {
 		t.Fatalf("unexpected second phase title: %q", phases[1].Title)
-	}
-	if len(phases[1].Commands) != 1 || phases[1].Commands[0] != "go build ./..." {
-		t.Fatalf("unexpected commands in second phase: %v", phases[1].Commands)
 	}
 	expected := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	if !phases[0].Timestamp.Equal(expected) {
@@ -318,9 +297,9 @@ func TestParseOversightResultEmptyPhases(t *testing.T) {
 // GenerateOversight — integration (uses fake agent)
 // ---------------------------------------------------------------------------
 
-const oversightOutput = `{"result":"{\"phases\":[{\"timestamp\":\"2024-01-15T10:00:00Z\",\"title\":\"Explored codebase\",\"summary\":\"Read key files\",\"tools_used\":[\"Read\"],\"actions\":[\"Read main.go\"]}]}","session_id":"s1","stop_reason":"end_turn","is_error":false}`
+const oversightOutput = `{"result":"{\"phases\":[{\"timestamp\":\"2024-01-15T10:00:00Z\",\"title\":\"Explored codebase\",\"summary\":\"Read key files\"}]}","session_id":"s1","stop_reason":"end_turn","is_error":false}`
 const oversightOutputEmptyResult = `{"result":"","session_id":"s1","stop_reason":"end_turn","is_error":false}`
-const oversightOutputWithUsage = `{"result":"{\"phases\":[{\"timestamp\":\"2024-01-15T10:00:00Z\",\"title\":\"Explored codebase\",\"summary\":\"Read key files\",\"tools_used\":[\"Read\"],\"actions\":[\"Read main.go\"]}]}","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001,"usage":{"input_tokens":123,"output_tokens":45}}`
+const oversightOutputWithUsage = `{"result":"{\"phases\":[{\"timestamp\":\"2024-01-15T10:00:00Z\",\"title\":\"Explored codebase\",\"summary\":\"Read key files\"}]}","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001,"usage":{"input_tokens":123,"output_tokens":45}}`
 
 // failingListBackend is a storage backend whose blob listing fails. A path that
 // is a file where a directory is expected fails the listing on Unix and lists

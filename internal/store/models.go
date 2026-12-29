@@ -609,9 +609,6 @@ type OversightPhase struct {
 	Turn      int       `json:"turn,omitempty"` // the one it begins in; summaries of earlier versions have none
 	Title     string    `json:"title"`
 	Summary   string    `json:"summary"`
-	ToolsUsed []string  `json:"tools_used,omitempty"`
-	Commands  []string  `json:"commands,omitempty"`
-	Actions   []string  `json:"actions,omitempty"`
 }
 
 // TaskOversight holds the aggregated high-level summary of a task's agent execution trace.

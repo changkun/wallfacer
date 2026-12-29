@@ -2410,9 +2410,6 @@ export interface OversightPhase {
   turn?: number;
   title: string;
   summary: string;
-  tools_used?: string[];
-  commands?: string[];
-  actions?: string[];
 }
 
 /**

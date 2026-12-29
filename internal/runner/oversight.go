@@ -8,8 +8,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"math"
-	"slices"
 	"strings"
 	"time"
 
@@ -141,13 +139,10 @@ func (r *Runner) periodicOversightWorker(ctx context.Context, taskID uuid.UUID) 
 
 // oversightPhaseRaw is the JSON shape for a single phase as the agent produces it.
 type oversightPhaseRaw struct {
-	Begins    int      `json:"begins"`
-	Timestamp string   `json:"timestamp"`
-	Title     string   `json:"title"`
-	Summary   string   `json:"summary"`
-	ToolsUsed []string `json:"tools_used"`
-	Commands  []string `json:"commands"`
-	Actions   []string `json:"actions"`
+	Begins    int    `json:"begins"`
+	Timestamp string `json:"timestamp"`
+	Title     string `json:"title"`
+	Summary   string `json:"summary"`
 }
 
 // oversightResult is the JSON structure the agent produces.
@@ -194,9 +189,6 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, activity store.SandboxActiv
 	return fillMissingPhaseTimestamps(phasesOf(answered, turns), turns), nil
 }
 
-// shellTool is the name of the tool that runs commands, for every program (see harness.Event).
-const shellTool = "Bash"
-
 // answeredPhase is a phase as an agent answers it.
 type answeredPhase struct {
 	store.OversightPhase
@@ -204,10 +196,8 @@ type answeredPhase struct {
 	Begins int // the number of its first deed; 0 when the agent was not asked for it
 }
 
-// phasesOf adds what the record knows of each phase: when it began, its tools and its commands. The
-// agent says only where a phase begins, because to copy every command took it most of its time
-// and of its cost. One that was asked for all of this by a template of the person's own has
-// answered it.
+// phasesOf adds the turn and the time at which each phase began. The agent only has the number of
+// its first deed; a template of the person's own may have asked for the time instead.
 func phasesOf(answered []answeredPhase, turns []turnRecord) []store.OversightPhase {
 	phases := make([]store.OversightPhase, len(answered))
 	for i, a := range answered {
@@ -215,40 +205,28 @@ func phasesOf(answered []answeredPhase, turns []turnRecord) []store.OversightPha
 		if a.Begins == 0 {
 			continue
 		}
-		from, to := a.Begins, math.MaxInt
+		begins := a.Begins
 		if i == 0 {
-			from = 1
+			begins = 1 // nothing comes before the first phase
 		}
-		if i+1 < len(answered) && answered[i+1].Begins > 0 {
-			to = answered[i+1].Begins
-		}
-		addFacts(&phases[i], turns, from, to)
+		phases[i].Turn, phases[i].Timestamp = whenDone(turns, begins)
 	}
 	return phases
 }
 
-// addFacts adds what was done from the deed with the number from until the one before to.
-func addFacts(p *store.OversightPhase, turns []turnRecord, from, to int) {
-	p.ToolsUsed, p.Commands = nil, nil
+// whenDone returns the turn and the time of the deed with a number, or nothing when there is none.
+func whenDone(turns []turnRecord, number int) (int, time.Time) {
 	for _, t := range turns {
-		for i, d := range t.Did {
-			if n := t.First + i; n < from || n >= to {
-				continue
-			}
-			if p.Turn == 0 {
-				p.Turn, p.Timestamp = t.Turn, t.Began
-				if d.at > 0 {
-					p.Timestamp = time.UnixMilli(d.at).UTC()
-				}
-			}
-			if d.tool != "" && !slices.Contains(p.ToolsUsed, d.tool) {
-				p.ToolsUsed = append(p.ToolsUsed, d.tool)
-			}
-			if d.tool == shellTool {
-				p.Commands = append(p.Commands, d.on)
-			}
+		i := number - t.First
+		if i < 0 || i >= len(t.Did) {
+			continue
 		}
+		if at := t.Did[i].at; at > 0 {
+			return t.Turn, time.UnixMilli(at).UTC()
+		}
+		return t.Turn, t.Began
 	}
+	return 0, time.Time{}
 }
 
 // fillMissingPhaseTimestamps assigns proportional timestamps to oversight
@@ -355,12 +333,9 @@ func parseOversightResult(result string) ([]answeredPhase, error) {
 	phases := make([]answeredPhase, 0, len(rawPhases))
 	for _, p := range rawPhases {
 		phase := answeredPhase{
-			Begins:    p.Begins,
-			Title:     strings.TrimSpace(p.Title),
-			Summary:   strings.TrimSpace(p.Summary),
-			ToolsUsed: p.ToolsUsed,
-			Commands:  p.Commands,
-			Actions:   p.Actions,
+			Begins:  p.Begins,
+			Title:   strings.TrimSpace(p.Title),
+			Summary: strings.TrimSpace(p.Summary),
 		}
 		if p.Timestamp != "" {
 			// Try several common formats Claude might emit.
