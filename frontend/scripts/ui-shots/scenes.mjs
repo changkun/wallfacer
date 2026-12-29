@@ -559,7 +559,6 @@ export const SCENES = {
   'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat', before: answering, open: steps(write('And this one?'), attach) },
   'chat-commands': { at: '/chat', open: write('/') },
-  'chat-spec': { at: '/chat', open: steps(chatList, press('New chat'), press('New spec')) },
   'chat-attach': { at: '/chat', open: press('Attach') },
   'chat-attach-spec': { at: '/chat', open: steps(press('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
   'chat-model': { at: '/chat', open: press(/^Model:/) },
