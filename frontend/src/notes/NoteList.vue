@@ -65,7 +65,7 @@ function drop(e: DragEvent) {
     class="notes" :class="{ 'notes--over': over }"
     @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="drop"
   >
-    <template #actions><SearchField v-model="search" class="notes__search topbar__yields" label="Search the notes" title="In titles, people and what was said" /></template>
+    <template #actions><SearchField v-model="search" class="notes__search topbar__yields" label="Search notes" title="Search titles, people and transcripts" /></template>
     <ProjectInBar class="notes__project" />
     <NewNote @saved="list.reload" @transcript="paste()" />
     <LoadState :of="list" failed="The notes could not be loaded." :is-empty="() => !days.length">
@@ -76,8 +76,8 @@ function drop(e: DragEvent) {
         </section>
       </template>
       <template #empty>
-        <p v-if="asked" class="notes__none">No note has “{{ asked }}”.</p>
-        <p v-else class="notes__none">No notes yet. An agent can write one up, and propose tasks from it.</p>
+        <p v-if="asked" class="notes__none">No notes match “{{ asked }}”.</p>
+        <p v-else class="notes__none">No notes yet. Agents can summarize a note and propose tasks from it.</p>
       </template>
     </LoadState>
     <TranscriptDialog v-if="pasting" :file="file" @close="pasting = false" @done="open" />

@@ -14,7 +14,7 @@ const dialog = useDialogStore();
 const deleting = useAction(async () => emit('change', await deleteSound(props.note.id)), { failed: 'The recording was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete the recording?', message: 'It is gone for good. The transcript stays.', confirmLabel: 'Delete the recording', danger: true,
+    title: 'Delete the recording?', message: 'It will be permanently deleted. The transcript is kept.', confirmLabel: 'Delete', danger: true,
   });
   if (sure) void deleting.run();
 }
@@ -23,7 +23,7 @@ async function remove() {
 <template>
   <section class="sound" aria-label="Recording">
     <audio :key="note.sound!.since" class="sound__player" controls preload="none" :src="soundOf(note)" />
-    <p class="sound__until">{{ playTime(note.sound!.seconds ?? 0) }} recorded. {{ note.sound!.until ? `It is deleted on ${dateTime(note.sound!.until, now)}.` : 'It is kept.' }}</p>
+    <p class="sound__until">{{ playTime(note.sound!.seconds ?? 0) }}{{ note.sound!.until ? ` · deleted on ${dateTime(note.sound!.until, now)}` : '' }}</p>
     <button type="button" class="btn quiet danger" :disabled="deleting.busy()" @click="remove">Delete</button>
   </section>
 </template>

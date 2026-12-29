@@ -42,7 +42,7 @@ const saved = computed(() => {
   if (error.value || other.value) return '';
   if (typed.changed.value) return 'Saving…';
   if (!props.note.shared) return 'Saved';
-  return props.note.sent ? 'Saved for all' : 'Saved here';
+  return props.note.sent ? 'Saved' : 'Saved locally';
 });
 // What nobody has put anything into is not kept. The next page waits for that, since it may
 // be the list.
@@ -63,31 +63,31 @@ const writing = useAction(async () => {
   // What was typed is saved first, so that the agent reads it.
   await typed.save();
   emit('change', await writeUp(props.note.id));
-}, { failed: 'The note is not written up.', inline: true });
+}, { failed: 'The note was not summarized.', inline: true });
 </script>
 
 <template>
   <header class="note__head">
     <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
-    <button v-if="!copy && !note.write_up.state" type="button" class="btn ghost" title="An agent sums it up and proposes what to do" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Write up</button>
+    <button v-if="!copy && !note.write_up.state" type="button" class="btn ghost" title="Add a summary and propose tasks" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
     <RecordButton v-if="!copy" :note="note" />
     <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />
   </header>
   <p class="note__when">
     {{ dateTime(note.at, now) }}
-    <span class="note__saved" role="status" :title="saved === 'Saved here' ? 'The others do not have it yet' : undefined">{{ saved }}</span>
+    <span class="note__saved" role="status" :title="saved === 'Saved locally' ? 'Not sent to the team yet' : undefined">{{ saved }}</span>
   </p>
   <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Try again</button></p>
-  <p v-if="note.broken" class="note__error" role="alert">The file note.json of this note cannot be read, so its time, its people and what there is to do are missing. The text is complete.</p>
+  <p v-if="note.broken" class="note__error" role="alert">The file note.json cannot be read. Time, people and proposals are missing; the text is complete.</p>
   <NoteConflict v-if="other" :mine="{ title, text }" :other="other" @mine="typed.keepMine()" @other="typed.keepOther()" />
   <NoteSound :note="note" @change="emit('change', $event)" />
   <WriteUpLine :note="note" :busy="!something || writing.busy()" :error="writing.error.value" @again="writing.run()" />
 
   <div class="note__columns">
     <div class="note__main">
-      <MarkdownField v-if="copy" v-model="text" label="Text" placeholder="Type here…" :rows="10" />
-      <PageTabs v-else v-slot="{ tab }" label="The note and what belongs to it" :tabs="tabs">
-        <MarkdownField v-if="tab === 'text'" v-model="text" label="Text" placeholder="Type here…" :rows="10" />
+      <MarkdownField v-if="copy" v-model="text" label="Text" placeholder="Write a note…" :rows="10" />
+      <PageTabs v-else v-slot="{ tab }" label="Note" :tabs="tabs">
+        <MarkdownField v-if="tab === 'text'" v-model="text" label="Text" placeholder="Write a note…" :rows="10" />
         <NoteBrief v-else-if="tab === 'brief'" :note="note" @change="emit('change', $event)" />
         <NoteTranscript v-else :note="note" @change="emit('change', $event)" />
       </PageTabs>

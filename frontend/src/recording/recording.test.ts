@@ -74,7 +74,7 @@ async function begin(what: 'microphone' | 'call' = 'microphone') {
     document.querySelectorAll<HTMLInputElement>('[type="radio"]')[1].click();
     await settle();
   }
-  await press('All agree, record');
+  await press('Start recording');
 }
 const line = () => document.querySelector('[aria-label="Recording"]');
 
@@ -84,7 +84,7 @@ describe('from the list of the notes', () => {
     await fill(field('New note'), 'Ask for the budget.');
     await press('Record');
     expect(server.all.sent('POST /notes')).toEqual([]);
-    await press('All agree, record');
+    await press('Start recording');
     expect(server.all.sent('POST /notes')).toEqual([{ text: 'Ask for the budget.' }]);
     expect(router.currentRoute.value.path).toBe(HERE);
     expect(line()).not.toBeNull();
@@ -98,7 +98,7 @@ describe('from the list of the notes', () => {
     const { server, router } = await open({ refuses: 'NotAllowedError' }, {}, '/notes');
     await fill(field('New note'), 'Ask for the budget.');
     await begin();
-    expect(alerts()).toEqual([expect.stringContaining('The recording did not begin.')]);
+    expect(alerts()).toEqual([expect.stringContaining('The recording did not start.')]);
     expect(server.all.sent(`DELETE ${HERE}`)).toHaveLength(1);
     expect(router.currentRoute.value.path).toBe('/notes');
     expect(textIn(field('New note'))).toBe('Ask for the budget.');
@@ -109,7 +109,7 @@ describe('before a recording', () => {
   it('asks once in each note whether all agree', async () => {
     const { browser, server } = await open();
     await press('Record');
-    expect(says()).toContain('Everybody who can be heard has to agree. In some countries it is a crime without that.');
+    expect(says()).toContain('Get consent from everyone who will be recorded.');
     await press('Close');
     expect(browser.asked).toEqual([]);
     expect(server.all.sent(`POST ${HERE}/sound`)).toEqual([]);
@@ -153,7 +153,7 @@ describe('before a recording', () => {
   ] as [Devices, string][])('says why it cannot, and lets go of all devices: %j', async (devices, why) => {
     const { browser, server } = await open(devices);
     await begin(devices.shares ? 'call' : 'microphone');
-    expect(alerts()).toEqual([expect.stringMatching(/^The recording did not begin\. /)]);
+    expect(alerts()).toEqual([expect.stringMatching(/^The recording did not start\. /)]);
     expect(alerts()[0]).toContain(why);
     expect(browser.held()).toEqual({ tracks: [], contexts: 0 });
     expect(server.all.sent(`POST ${HERE}/sound`)).toEqual([]);
@@ -179,7 +179,7 @@ describe('before a recording', () => {
     aBrowserWithoutSound();
     serve({ [`GET ${HERE}`]: aNote(), 'GET /notes': { notes: [] } });
     await show(Console, { pinia: stores(), at: HERE });
-    expect(says()).toContain('Write up');
+    expect(says()).toContain('Summarize');
     expect(offers('Record')).toBe(false);
   });
 });
@@ -203,7 +203,7 @@ describe('while it is recorded', () => {
       expect(parts.at(-1)!.to).toBe(12);
     }
     expect(server.all.sent(`POST ${HERE}/sound/stop`)).toEqual([{ recording: 'r1' }]);
-    expect(says()).toContain('What was said is being written down');
+    expect(says()).toContain('Transcribing');
   });
 
   it('goes on in another workspace, and leads back', async () => {

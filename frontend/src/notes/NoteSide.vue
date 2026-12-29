@@ -40,13 +40,13 @@ const dismissed = computed(() => props.note.proposals.filter((p) => p.dismissed)
 const startsAtOnce = computed(() => !!workspace.state?.automation.autoimplement);
 
 const showDismissed = ref(false);
-const restoring = useAction(async (id: string) => emit('change', await dismiss(props.note.id, id, false)), { failed: 'The proposal was not taken back.', key: (id) => id });
+const restoring = useAction(async (id: string) => emit('change', await dismiss(props.note.id, id, false)), { failed: 'The proposal was not restored.', key: (id) => id });
 </script>
 
 <template>
-  <aside class="side" aria-label="About this note">
-    <section v-if="event" aria-label="Comes from">
-      <h3>Comes from</h3>
+  <aside class="side" aria-label="Details">
+    <section v-if="event" aria-label="Event">
+      <h3>Event</h3>
       <p class="side__event">{{ eventTitle(event) }}</p>
       <p class="side__about">{{ [eventWhen(event, now), event.place].filter(Boolean).join(' · ') }}</p>
     </section>
@@ -60,13 +60,13 @@ const restoring = useAction(async (id: string) => emit('change', await dismiss(p
     </section>
     <section v-if="author" aria-label="Shared">
       <h3>Shared</h3>
-      <p>{{ author }} shared it with {{ team.name }}</p>
-      <p v-if="note.shared?.kept" class="side__about">Somebody else changed it at the same time as you. What you wrote is in <RouterLink class="link" :to="noteLink(note.shared.kept)">a note of its own</RouterLink>.</p>
+      <p>{{ author }} shared this with {{ team.name }}</p>
+      <p v-if="note.shared?.kept" class="side__about">Someone else edited it at the same time. Your version is in <RouterLink class="link" :to="noteLink(note.shared.kept)">a separate note</RouterLink>.</p>
     </section>
-    <section v-if="open.length || dismissed.length" aria-label="To do">
-      <h3>To do</h3>
-      <p v-if="open.length && startsAtOnce" class="side__about">An agent may start on a task at once</p>
-      <p v-if="!open.length" class="side__about">Nothing is left.</p>
+    <section v-if="open.length || dismissed.length" aria-label="Proposals">
+      <h3>Proposals</h3>
+      <p v-if="open.length && startsAtOnce" class="side__about">New tasks may start automatically</p>
+      <p v-if="!open.length" class="side__about">No open proposals.</p>
       <ProposalItem v-for="p in open" :key="p.id" :note="note" :proposal="p" @change="emit('change', $event)" />
       <button v-if="dismissed.length" type="button" class="btn quiet at-edge side__more" :aria-expanded="showDismissed" @click="showDismissed = !showDismissed">
         {{ dismissed.length }} dismissed <AppIcon name="chevron-down" :size="12" />
@@ -74,12 +74,12 @@ const restoring = useAction(async (id: string) => emit('change', await dismiss(p
       <ul v-if="showDismissed">
         <li v-for="p in dismissed" :key="p.id">
           <span>{{ p.title }}</span>
-          <button type="button" class="btn quiet" :aria-label="`Take back “${p.title}”`" :disabled="restoring.busy(p.id)" @click="restoring.run(p.id)">Take back</button>
+          <button type="button" class="btn quiet" :aria-label="`Restore “${p.title}”`" :disabled="restoring.busy(p.id)" @click="restoring.run(p.id)">Restore</button>
         </li>
       </ul>
     </section>
-    <section v-if="became.length" aria-label="Became">
-      <h3>Became</h3>
+    <section v-if="became.length" aria-label="Created">
+      <h3>Created</h3>
       <BecameItem v-for="p in became" :key="p.id" :proposal="p" />
     </section>
   </aside>
