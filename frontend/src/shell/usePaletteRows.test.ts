@@ -225,6 +225,18 @@ describe('the search for a text', () => {
     expect(says('Ship')).not.toContain('word');
   });
 
+  it('marks the words in a name, and shows a text without the marks of Markdown', async () => {
+    await openSearch({
+      tasks: [task('aaaaaaaa', 'Reports by tag', 'backlog', 4), task('bbbbbbbb', 'Hours', 'backlog', 4, { prompt: 'Add `tally week --by tag`:\n\n- **reads** the notes' })],
+      answers: { 'GET /tasks/search': [{ ...task('cccccccc', 'Sweep', 'done', 3, { archived: true }), matched_field: 'oversight', snippet: '…ly` says **reads** and `tal…' }] },
+    });
+    await look('re');
+    expect(groups().Tasks).toEqual(['Reports by tag', 'Hours', 'Sweep']);
+    expect(rowOf('Reports by tag').querySelector('.palette-title mark')?.textContent).toBe('Re');
+    expect(says('Hours')).toMatch(/…tally week --by tag: reads the notes$/);
+    expect(says('Sweep')).toMatch(/…ly says reads and tal…$/);
+  });
+
   it('adds archived tasks and the text of the docs from the server', async () => {
     await openSearch({ answers: {
       'GET /tasks/search': [

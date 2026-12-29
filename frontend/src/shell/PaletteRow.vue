@@ -22,7 +22,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
     <span class="palette-icon"><StateGlyph v-if="row.state" :glyph="row.state" /><AppIcon v-else :name="row.icon" /></span>
     <div class="palette-text" role="gridcell" :title="whole">
       <div class="palette-line">
-        <span class="palette-title">{{ row.title }}</span>
+        <span class="palette-title"><MarkedText :text="row.title" :words="words" /></span>
         <span v-if="row.context" class="palette-context"><span class="palette-dot">&nbsp;· </span>{{ row.context }}</span>
       </div>
       <div v-if="row.snippet" class="palette-snippet" :title="row.snippet"><MarkedText :text="row.snippet" :words="words" /></div>
@@ -118,7 +118,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   background: var(--ink);
   color: var(--bg);
 }
-.palette-snippet :deep(mark) {
+.palette-text :deep(mark) {
   color: var(--ink);
 }
 @media (hover: none) {

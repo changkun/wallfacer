@@ -2,7 +2,7 @@
 // inside a thing.
 import type { MenuItem } from '../ui/AppMenu.vue';
 import type { Glyph } from '../lib/labels';
-import { nameScore } from '../lib/nameScore';
+import { IN_TEXT, nameScore, wordsIn } from '../lib/nameScore';
 import type { IconName } from '../ui/icons';
 
 export type PaletteAction = MenuItem & { run: () => unknown };
@@ -43,11 +43,12 @@ export interface PaletteSource {
 /** The items that answer the query, best first; with no query, as they are. */
 export function find<T>(items: readonly T[], query: string, limit: number, words: (item: T) => { name: string; text?: string[] }): T[] {
   if (!query.trim()) return items.slice(0, limit);
-  const wanted = query.trim().toLowerCase();
+  const wanted = wordsIn(query);
   return items
     .map((item) => {
       const { name, text = [] } = words(item);
-      return { item, name, score: nameScore(name, query) || (text.some((t) => t.toLowerCase().includes(wanted)) ? 1 : 0) };
+      const all = [name, ...text].join('\n').toLowerCase();
+      return { item, name, score: Math.max(nameScore(name, query), wanted.every((word) => all.includes(word)) ? IN_TEXT : 0) };
     })
     .filter((m) => m.score > 0)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
@@ -58,20 +59,23 @@ export function find<T>(items: readonly T[], query: string, limit: number, words
 /** Those of the texts that have a word of the query which the name does not have. */
 export function beside(name: string, texts: readonly string[], query: string): string | undefined {
   const has = (text: string, word: string) => text.toLowerCase().includes(word);
-  const missing = query.toLowerCase().split(/\s+/).filter((w) => w && !has(name, w));
+  const missing = wordsIn(query).filter((w) => !has(name, w));
   return texts.filter((t) => missing.some((w) => has(t, w))).join(' · ') || undefined;
 }
 
 const BEFORE = 24;
 const AFTER = 200;
 
-/** The part of the first text that contains the query, on one line and with a few words before it. */
+/**
+ * The part of the first text that contains the query, or else the first of its words, on one
+ * line and with a few words before it.
+ */
 export function excerpt(texts: readonly string[], query: string): string | undefined {
   const wanted = query.trim().toLowerCase();
   for (const text of texts) {
     const line = text.replace(/\s+/g, ' ').trim();
-    const at = line.toLowerCase().indexOf(wanted);
-    if (at < 0) continue;
+    const at = [wanted, ...wordsIn(query)].map((words) => line.toLowerCase().indexOf(words)).find((place) => place >= 0);
+    if (at === undefined) continue;
     const from = Math.max(0, at - BEFORE);
     // It begins with a whole word where there is one, and never with half a character.
     const lead = from ? line.slice(from, at).replace(/^[\udc00-\udfff]/, '').replace(/^\S* /, '') : line.slice(0, at);
