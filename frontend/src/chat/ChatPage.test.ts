@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
-import { aChat, serveChats } from '../../tests/chat';
-import { key, press, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { aChat, message, serveChats } from '../../tests/chat';
+import { control, field, fill, key, press, settle, show, stores, textsIn, windowIs, wordsOf } from '../../tests/page';
+import BottomBar from '../shell/BottomBar.vue';
 import Topbar from '../shell/Topbar.vue';
 import ChatPage from './ChatPage.vue';
 
@@ -41,46 +42,43 @@ describe('the list beside the chat', () => {
     expect(edge().getAttribute('aria-valuenow')).toBe('248');
   });
 
-  it('takes turns with the chat on a narrow screen, and the way back leads to it', async () => {
-    windowIs(390);
-    const { router } = await show({ render: () => [h(Topbar), h(ChatPage)] }, { pinia, at: '/chat' });
-    const talk = () => document.querySelector('section[aria-label="Chat"]');
-    expect([!!list(), !!talk()]).toEqual([true, false]);
-    expect(document.querySelector('.topbar__name')!.textContent).toBe('Chat');
-    await press('Docs');
-    expect([!!list(), !!talk()]).toEqual([false, true]);
-    expect(document.querySelector('.title__name')!.textContent).toBe('Docs');
+});
+
+describe('on a phone', () => {
+  const page = { render: () => [h(Topbar), h(ChatPage), h(BottomBar)] };
+  const heading = () => document.querySelector('h2')?.textContent;
+  const pages = () => !!document.querySelector('nav[aria-label="Main pages"]');
+  beforeEach(() => { windowIs(390); });
+
+  it('begins with a new chat above the pages, whatever was open last, and has the others behind one icon', async () => {
+    const { router } = await show(page, { pinia, at: '/chat' });
+    expect([!!list(), heading(), pages()]).toEqual([false, 'What should we work on?', true]);
     await press('All chats');
-    expect([!!list(), !!talk()]).toEqual([true, false]);
-    await press('New chat');
-    expect([!!list(), !!talk()]).toEqual([false, true]);
+    expect([!!list(), pages()]).toEqual([true, false]);
+    await press('Docs');
+    expect([!!list(), heading(), pages()]).toEqual([false, 'Docs', false]);
+    await press('Chat', document.querySelector('header')!);
+    expect([!!list(), heading(), pages()]).toEqual([false, 'What should we work on?', true]);
     router.back();
     await settle();
-    expect(list()).toBeTruthy();
+    expect(heading()).toBe('Docs');
   });
 
-  it('comes back on a narrow screen when the open chat is archived', async () => {
-    windowIs(390);
-    await show({ render: () => [h(Topbar), h(ChatPage)] }, { pinia, at: '/chat' });
+  it('goes to the chat that a first message makes', async () => {
+    const server = serveChats([]);
+    const { router } = await show(page, { pinia, at: '/chat' });
+    await fill(field('Message'), 'Add a search');
+    await press('Send');
+    await vi.waitFor(() => { expect(heading()).toBe('Add a search'); });
+    expect([router.currentRoute.value.fullPath, pages()]).toEqual(['/chat?view=chat', false]);
+    expect(server.asked).toEqual([{ thread: 'made0', text: 'Add a search' }]);
+  });
+
+  it('begins again when the open chat is archived', async () => {
+    await show(page, { pinia, at: '/chat?view=all' });
     await press('Docs');
     await press('More actions');
     await press('Archive');
-    expect(list()).toBeTruthy();
-  });
-
-  it('offers a first chat on a narrow screen', async () => {
-    windowIs(390);
-    serveChats([]);
-    await show(ChatPage, { pinia, at: '/chat' });
-    expect(wordsOf(list()!.querySelector('.empty-page')!)).toBe('No chats yetNew');
-    await press('New chat', list()!);
-    expect(list()).toBeNull();
-  });
-
-  it('leaves the bar a word for the chat on a phone, also before it has a name', async () => {
-    windowIs(390);
-    serveChats([]);
-    await show({ render: () => [h(Topbar), h(ChatPage)] }, { pinia, at: '/chat?view=chat' });
-    expect(wordsOf(document.querySelector('header')!)).toContain('New chat');
+    expect(heading()).toBe('What should we work on?');
   });
 });

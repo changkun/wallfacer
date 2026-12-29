@@ -328,6 +328,7 @@ describe('what a message is about', () => {
     await press('Send');
     expect(server.posted()[1]).toMatchObject({ message: '/break-down', focused_spec: 'specs/x.md' });
     expect(log()).toContain('Context: Token rotation');
+    expect([...document.querySelectorAll('[role="log"] a')].filter((a) => a.textContent === 'Token rotation').map((a) => a.getAttribute('href'))).toEqual(['/plan?spec=specs/x.md']);
   });
 });
 

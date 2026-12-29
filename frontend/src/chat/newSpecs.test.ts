@@ -59,7 +59,7 @@ describe('a spec that a message makes', () => {
     there();
     await server.finish('Here it is.', { new_specs: [made] });
     expect(opened()).toBe(NEW);
-    expect(links()).toEqual(['Login']);
+    expect(links()).toEqual(['The menu', 'Login']);
     expect(document.querySelector('[role="log"]')!.textContent).toContain('New spec: Login in app');
   });
 

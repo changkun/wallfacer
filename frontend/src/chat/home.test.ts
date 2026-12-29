@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aChat, message, serveChats } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
-import { press, settle, show, stores } from '../../tests/page';
+import { control, field, press, settle, show, stores, textsIn } from '../../tests/page';
+import type { Task } from '../api/types';
 import { aTask } from '../../tests/task';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -12,43 +13,74 @@ beforeEach(() => {
   pinia = stores();
   useConfigStore().server = settingsWith();
 });
-const listed = (title: string) => [...document.querySelectorAll(`section[aria-label="${title}"] a`)].map((a) => a.textContent!.replace(/\s+/g, ' ').trim());
+const headed = (text: string) => [...document.querySelectorAll('h2')].find((h) => h.textContent === text) ?? expect.fail(`no heading “${text}”`);
+const section = (title: string) => document.querySelector(`section[aria-label="${title}"]`);
+const listed = (title: string) => [...section(title)?.querySelectorAll('a') ?? []].map((a) => textsIn(a));
+const isBefore = (one: Element, other: Element) => !!(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-describe('below the field of a new chat', () => {
-  it('are the tasks that need the person and those at work, and a press opens one', async () => {
-    serveChats([aChat('a')]);
-    useTaskStore().tasks = [
+describe('a new chat', () => {
+  it('begins with the tasks that need the person, each with why, then those at work, then the field', async () => {
+    serveChats([]);
+    const hooks = [{ id: 'h', name: 'Every command is documented', moment: 'done', outcome: 'failed', ended: '2026-03-02T10:00:00Z' }] as never;
+    useTaskStore().replace([
       aTask({ id: 'w', title: 'Export', status: 'waiting', updated_at: '2026-03-02T10:00:00Z' }),
       aTask({ id: 'f', title: 'Hours', status: 'failed', failure_category: 'agent_error', updated_at: '2026-03-01T10:00:00Z' }),
+      aTask({ id: 'c', title: 'Docs', status: 'waiting', hooks, updated_at: '2026-03-03T10:00:00Z' }),
       aTask({ id: 'r', title: 'Sign out', status: 'in_progress' }), aTask({ id: 'b', title: 'Later', status: 'backlog' }),
       aTask({ id: 'q', title: 'Asks another task', status: 'waiting', asked: [{ kind: 'task', id: 'r' }] as never }),
-    ];
+    ]);
     const { router } = await show(ChatPage, { pinia, at: '/chat' });
-    expect(listed('Waiting').map((t) => /^(Hours|Export)/.exec(t)?.[0])).toEqual(['Hours', 'Export']);
-    expect(listed('Waiting')[1]).toContain('Ready to review');
-    expect(listed('Running')).toHaveLength(1);
+    expect(listed('Waiting')).toEqual([
+      expect.stringMatching(/^Hours Agent error · /), expect.stringMatching(/^Export Ready to review · /), expect.stringMatching(/^Docs “Every command is documented” failed · /),
+    ]);
+    expect(listed('Running')).toEqual([expect.stringMatching(/^Sign out /)]);
+    expect(isBefore(section('Waiting')!, section('Running')!) && isBefore(section('Running')!, field('Message'))).toBe(true);
+    expect(document.body.textContent).not.toContain('What should we work on?');
     await press(/^Sign out/);
     expect(router.currentRoute.value.fullPath).toBe('/board?task=r');
   });
 
-  it('are at most four of a kind, and a way to the others', async () => {
-    serveChats([aChat('a')]);
-    useTaskStore().tasks = ['1', '2', '3', '4', '5'].map((id) => aTask({ id, title: `Task ${id}`, status: 'waiting' }));
+  it('has the next step of a task at its row, as its card has', async () => {
+    const task = aTask({ id: 'f', title: 'Hours', status: 'failed', session_id: 's', worktree_paths: { '/srv/app': '/w/app' } });
+    const server = serveChats([], { 'POST /tasks/f/resume': { ...task, status: 'in_progress' } });
+    useTaskStore().replace([task]);
+    const { router } = await show(ChatPage, { pinia, at: '/chat' });
+    await press('Resume “Hours”');
+    expect(server.calls.map((c) => c.call)).toContain('POST /tasks/f/resume');
+    expect(router.currentRoute.value.fullPath).toBe('/chat');
+  });
+
+  it('shows at most four of a kind, and a way to the others', async () => {
+    serveChats([]);
+    useTaskStore().replace(['1', '2', '3', '4', '5'].map((id) => aTask({ id, title: `Task ${id}`, status: 'waiting' })));
     await show(ChatPage, { pinia, at: '/chat' });
     expect(listed('Waiting')).toHaveLength(4);
     expect(listed('Waiting').at(-1)).toBe('2 more');
   });
 
-  it('are ways to begin when there is no work, and nothing once something was said', async () => {
+  it('asks what to do when there is no work, with ways to begin below the field; a chat has neither', async () => {
     const server = serveChats([aChat('a')]);
     server.state.messages.a = [message('user', 'Hello')];
-    useTaskStore().tasks = [aTask({ id: 'w', title: 'Export', status: 'waiting' })];
+    useTaskStore().replace([aTask({ id: 'w', title: 'Export', status: 'waiting' })]);
     await show(ChatPage, { pinia, at: '/chat' });
     expect(listed('Waiting')).toEqual([]);
     await press('New chat');
     expect(listed('Waiting')).toHaveLength(1);
-    useTaskStore().tasks = [];
+    useTaskStore().replace([]);
     await settle();
-    expect(document.querySelector('.start')).not.toBeNull();
+    expect(isBefore(headed('What should we work on?'), field('Message')) && isBefore(field('Message'), control('Explain project'))).toBe(true);
+  });
+
+  it('comes first after an hour, and not the chat that was open last', async () => {
+    const opened = async (minutes: number) => {
+      document.body.replaceChildren();
+      localStorage.clear();
+      const server = serveChats([aChat('a', 'Rail', { updated: new Date(Date.now() - minutes * 60_000).toISOString() })]);
+      server.state.messages.a = [message('user', 'Hello')];
+      await show(ChatPage, { pinia: stores(), at: '/chat' });
+      return [...document.querySelectorAll('h2')].filter((h) => !h.closest('nav')).map((h) => h.textContent);
+    };
+    expect(await opened(70)).toEqual(['What should we work on?']);
+    expect(await opened(50)).toEqual(['Rail']);
   });
 });
