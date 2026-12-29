@@ -264,7 +264,7 @@ While a task waits, **Open** lists what is left, one line each: a merge that was
 - **Retry merge** merges again after the merge was stopped. See [Merging](#merging).
 - **Resume** lets an agent go on that was paused after its [turns without you](#messages-between-tasks).
 
-**Merge** is the main button only when nothing is open. Until then it is in the menu **⋯**, as on the card, and you can still use it.
+**Merge** is always at the top of the task. It is the dark button only when nothing is open; until then you can still use it.
 
 ### Checks
 

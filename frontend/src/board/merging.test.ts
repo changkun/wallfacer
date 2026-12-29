@@ -76,10 +76,11 @@ describe('the main step of work that waits', () => {
     await both(over, requirements);
     expect(steps()).toEqual(['', '']);
     expect(lines()).toEqual([line]);
-    // What settles it has its button there and not a second time.
-    expect(others().filter((name) => name === 'Merge' || line.endsWith(name))).toEqual([]);
     expect(await inMenu(`More for “${NAME}”`)).toContain('Merge');
-    expect(await inMenu('More actions')).toContain('Merge');
+    // What settles it has its button there and not a second time.
+    expect(others().filter((name) => line.endsWith(name))).toEqual([]);
+    // To merge all the same is one press away, also where it was stopped.
+    expect(others().filter((name) => name === 'Merge')).toHaveLength(line.endsWith('merge') ? 0 : 1);
   });
 
   it.each(DONE)('is the merge with %s, on both', async (_, over) => {

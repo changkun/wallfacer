@@ -319,10 +319,10 @@ describe('the open task', () => {
     const run: HookRun = { id: 'r1', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed' };
     await open({ session_id: 's', hooks: [run] });
     const becomes = async (over: Partial<TaskRecord>) => { useTaskStore().put(aTask({ status: 'waiting', session_id: 's', turns: 1, ...over })); await settle(); return [main(), actions()]; };
-    expect([main(), actions()]).toEqual(['', ['Resume']]);
-    expect(await becomes({ hooks: [{ ...run, outcome: 'passed' }] })).toEqual(['Merge', ['Resume', 'Merge']]);
-    expect(await becomes({ result: 'Shall I also change the docs?' })).toEqual(['', ['Resume']]);
-    expect(await becomes({ evidence: { not_checked: 1 } })).toEqual(['', ['Resume']]);
+    expect([main(), actions()]).toEqual(['', ['Resume', 'Merge']]);
+    expect(await becomes({ hooks: [{ ...run, outcome: 'passed' }] })).toEqual(['Merge', ['Merge']]);
+    expect(await becomes({ result: 'Shall I also change the docs?' })).toEqual(['', ['Merge']]);
+    expect(await becomes({ evidence: { not_checked: 1 } })).toEqual(['', ['Merge']]);
   });
 
   it('starts a review, or one of another kind, and says that it runs', async () => {

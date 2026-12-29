@@ -126,8 +126,8 @@ function actionsFor(task: State, turnsAlone: number): TaskAction[] {
 /** The steps of a task that is under way, which the search offers. */
 export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'hooks', 'start', 'resume', 'review', 'done', 'retry']);
 
-/** The rare ones, those that destroy something, and to merge what leaves something open, which an open task keeps in its menu. */
-export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['done', 'top', 'to-backlog', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
+/** The rare ones and those that destroy something, which an open task keeps in its menu. */
+export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'to-backlog', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
 
 export function menuOf<A extends TaskAction>(ids: readonly A[], named: (id: A) => Named): MenuItem<A>[] {
   return ids.map((id, i) => {

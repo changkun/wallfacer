@@ -19,9 +19,11 @@ const props = defineProps<{ task: TaskRecord }>();
 const actions = useTaskActions();
 const main = computed(() => actions.main(props.task));
 const offered = computed(() => actions.offered(props.task));
-/** To resume what is paused has its button beside the reason, among what is open. */
-const isBelow = (a: TaskAction) => a === 'resume' && !!actions.pauseOf(props.task);
-const frequent = computed(() => offered.value.filter((a) => a !== main.value && !RARE.has(a) && !isBelow(a)));
+/** To resume what is paused, and to merge once more what was stopped, has its button beside the reason, among what is open. */
+const isBelow = (a: TaskAction) => (a === 'resume' ? !!actions.pauseOf(props.task) : a === 'done' && !!props.task.landing?.stop);
+/** An agent that has ended its turn goes on with what is written to it; without a word it seldom has something to do. */
+const isRare = (a: TaskAction) => RARE.has(a) || (a === 'resume' && props.task.status === 'waiting' && offered.value[0] !== a);
+const frequent = computed(() => offered.value.filter((a) => a !== main.value && !isRare(a) && !isBelow(a)));
 // Alone, they need no menu.
 const buttons = computed(() => (barIsTight.value ? [] : main.value || frequent.value.length ? frequent.value : offered.value));
 const named = (id: TaskAction) => ({ id, ...actions.named(props.task, id) });
