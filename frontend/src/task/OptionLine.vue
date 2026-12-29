@@ -24,10 +24,6 @@ defineProps<{ options: Options }>();
   min-width: 0;
   margin-inline: -7px;
 }
-.option-line > * {
-  min-width: 0;
-  max-width: 100%;
-}
 @media (max-width: 720px) {
   .option-line :deep(.option-line__add) {
     width: 40px;

@@ -282,6 +282,10 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   .md-field {
     --md-size: 16px;
   }
+  /* The window scrolls: a text that scrolls inside it would leave room unused below. */
+  .md-field--bare {
+    --md-max: none;
+  }
 }
 .suggestions {
   z-index: var(--z-layer);
