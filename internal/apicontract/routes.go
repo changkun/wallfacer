@@ -497,11 +497,6 @@ var Routes = []Route{
 		Description: "List the ways to begin a chat that fit the folders of the workspace, or the spec that ?spec= names.",
 		Tags:        []string{"agent"},
 	},
-	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/agent/tool/update_task_prompt", Name: "UpdateTaskPromptTool",
-		Description: "Change a task's prompt in the name of a task-mode agent session, for scripts.",
-		Tags:        []string{"agent"},
-	},
 
 	// --- Agent sessions ---
 

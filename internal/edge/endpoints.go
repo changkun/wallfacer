@@ -341,7 +341,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"UndoPlanningRound":     {board: (*handler.Board).UndoPlanningRound},
 		"GetAgentCommands":      {board: (*handler.Board).GetAgentCommands},
 		"GetChatStarts":         {board: (*handler.Board).GetChatStarts},
-		"UpdateTaskPromptTool":  {board: (*handler.Board).UpdateTaskPromptTool},
 
 		// The list of agent sessions.
 		"ListAgentSessions":   {board: (*handler.Board).ListAgentSessions},

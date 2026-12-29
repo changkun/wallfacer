@@ -158,7 +158,6 @@ import type {
   TaskEventsPage,
   TaskKind,
   TaskPage,
-  TaskPromptChange,
   TaskPromptEntry,
   TaskPull,
   TaskPullRequests,
@@ -743,15 +742,6 @@ export interface Routes {
   /** List the ways to begin a chat that fit the folders of the workspace, or the spec that ?spec= names. */
   'GET /agent/starts': {
     answer: ChatStart[];
-  };
-  /** Change a task's prompt in the name of a task-mode agent session, for scripts. */
-  'POST /agent/tool/update_task_prompt': {
-    body: {
-      task_id: string;
-      prompt: string;
-      thread_id: string;
-    };
-    answer: TaskPromptChange;
   };
   /** List agent sessions of the workspace. */
   'GET /agent/sessions': {

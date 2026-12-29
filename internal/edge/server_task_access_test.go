@@ -149,7 +149,6 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 		"StreamAgentMessages":   {query: "?thread=" + chat.ID, want: ""},
 		"InterruptAgentMessage": {query: "?thread=" + chat.ID, want: `"code":"chat_not_running"`},
 		"UndoPlanningRound":     {query: "?thread=" + chat.ID, want: noChat},
-		"UpdateTaskPromptTool":  {body: `{"task_id":"` + theirs + `","thread_id":"` + chat.ID + `","prompt":"x"}`},
 	}
 	// These name no task. TestRoutes_TasksOfAnotherPerson asks the lists of tasks.
 	withoutTask := []string{

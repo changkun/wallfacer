@@ -4554,13 +4554,6 @@ export interface TaskPage {
   total: number;
 }
 
-/** A promptChange is one round of work on the prompt of a task. */
-export interface TaskPromptChange {
-  prev_prompt: string;
-  /** counted over all chats about the task */
-  round: number;
-}
-
 /** taskPromptEntry is the prompt of a task, listed like a file. */
 export interface TaskPromptEntry {
   task_id: string;

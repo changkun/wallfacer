@@ -19,7 +19,6 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
-	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -31,8 +30,6 @@ var (
 			"Create a new task to use another prompt.")
 	failChatPromptNotSaved = newFailure(http.StatusInternalServerError, "chat_prompt_not_saved",
 		"The new prompt could not be saved, and the task keeps the old one. Send your message again.")
-	failChatNotAboutTask = newFailure(http.StatusUnprocessableEntity, "chat_not_about_task",
-		"This chat cannot change the prompt of this task.")
 )
 
 // promptRefusal returns why the prompt of a task cannot be changed now, or nil
@@ -80,31 +77,24 @@ func aboutTask(ctx context.Context, templates *prompts.Manager, s *store.Store, 
 		"The task was made on %s, and its state is %q. Its prompt now:\n\n<task>\n%s\n</task>", task.CreatedAt.UTC().Format(time.DateOnly), task.Status, prompt)})
 }
 
-// A promptChange is one round of work on the prompt of a task.
-//
-//ts:export TaskPromptChange
-type promptChange struct {
-	PrevPrompt string `json:"prev_prompt"`
-	Round      int    `json:"round"` // counted over all chats about the task
-}
-
 // changeTaskPrompt gives a task a new prompt and records the round, so that the
-// chat can undo it.
-func changeTaskPrompt(ctx context.Context, s *store.Store, id uuid.UUID, threadID, prompt string) (promptChange, error) {
+// chat can undo it. It returns the number of the round, counted over all chats
+// about the task.
+func changeTaskPrompt(ctx context.Context, s *store.Store, id uuid.UUID, threadID, prompt string) (int, error) {
 	rounds, err := promptRounds(ctx, s, id)
 	if err != nil {
-		return promptChange{}, err
+		return 0, err
 	}
 	previous, resumeHint, err := s.UpdateTaskPromptDirect(ctx, id, prompt)
 	if err != nil {
-		return promptChange{}, err
+		return 0, err
 	}
-	change := promptChange{PrevPrompt: previous, Round: len(rounds) + 1}
-	event := store.NewPromptRoundEvent(threadID, change.Round, previous, prompt, resumeHint)
+	round := len(rounds) + 1
+	event := store.NewPromptRoundEvent(threadID, round, previous, prompt, resumeHint)
 	if err := s.InsertEvent(ctx, id, store.EventTypePromptRound, event); err != nil {
 		slog.Warn("chat: record a round of the task's prompt; it cannot be undone", "task", id, "err", err)
 	}
-	return change, nil
+	return round, nil
 }
 
 // promptRound is a recorded round. It is undone when its chat took it back.
@@ -164,70 +154,4 @@ func undoTaskPrompt(ctx context.Context, s *store.Store, id uuid.UUID, threadID 
 		return round.Round, nil
 	}
 	return 0, agentsession.ErrNothingToUndo
-}
-
-type updateTaskPromptRequest struct {
-	TaskID   string `json:"task_id"`
-	Prompt   string `json:"prompt"`
-	ThreadID string `json:"thread_id"`
-}
-
-// UpdateTaskPromptTool changes the prompt of a task in the name of a chat about
-// it, for scripts (POST …/agent/tool/update_task_prompt).
-func (b *Board) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
-	chats, ok := b.requireChats(w, r)
-	if !ok {
-		return
-	}
-	req, ok := decodeBody[updateTaskPromptRequest](w, r)
-	if !ok {
-		return
-	}
-	s := b.store
-	if _, refused := b.findChatTask(r.Context(), req.TaskID); refused != nil {
-		refused.answer(w, r)
-		return
-	}
-	threadID, prompt := strings.TrimSpace(req.ThreadID), strings.TrimSpace(req.Prompt)
-	taskID, refused := b.findPinnedTask(chats, threadID, req.TaskID)
-	switch {
-	case refused == nil && prompt == "":
-		refused = &refusal{failure: failTaskPromptMissing}
-	case refused == nil:
-		refused = promptRefusal(r.Context(), s, taskID.String())
-	}
-	if refused != nil {
-		refused.answer(w, r)
-		return
-	}
-	change, err := changeTaskPrompt(r.Context(), s, taskID, threadID, prompt)
-	if err != nil {
-		fail(w, r, failChatPromptNotSaved, err)
-		return
-	}
-	reply.JSON(w, http.StatusOK, change)
-}
-
-// findPinnedTask returns the task when the chat is about it.
-func (h *Handler) findPinnedTask(chats *agentsession.Manager, threadID, named string) (uuid.UUID, *refusal) {
-	id, err := uuid.Parse(strings.TrimSpace(named))
-	if err != nil {
-		return uuid.Nil, &refusal{failure: failInvalidID, cause: err}
-	}
-	chat, err := chats.Store(threadID)
-	if err != nil {
-		return uuid.Nil, chatRefusal(err)
-	}
-	// Its task started, which archives the chats about it.
-	if meta, err := chats.Meta(threadID); err == nil && meta.Archived && meta.AutoArchivedByTaskLifecycle {
-		return uuid.Nil, &refusal{failure: failChatTaskStarted}
-	}
-	session, err := chat.LoadSession()
-	if err != nil {
-		return uuid.Nil, &refusal{failure: failChatUnreadable, cause: err}
-	}
-	if session.FocusedTask != id.String() {
-		return uuid.Nil, &refusal{failure: failChatNotAboutTask, details: map[string]any{"task_id": session.FocusedTask}}
-	}
-	return id, nil
 }

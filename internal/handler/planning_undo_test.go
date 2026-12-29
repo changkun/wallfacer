@@ -270,7 +270,7 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 	}
 }
 
-// seedPromptRound simulates what UpdateTaskPromptTool does: updates the task
+// seedPromptRound does what a round of a chat about a task does: updates the task
 // prompt and writes a prompt_round event. Returns the previous prompt.
 func seedPromptRound(t *testing.T, h *Board, taskID uuid.UUID, threadID string, round int, newPrompt string) string {
 	t.Helper()
