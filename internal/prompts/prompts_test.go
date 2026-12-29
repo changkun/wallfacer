@@ -4,6 +4,7 @@
 package prompts_test
 
 import (
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -393,4 +394,33 @@ func TestTestVerification_Sections(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestNote_ShowsNoSentenceOfAPerson checks the form that the agent is shown: its data is what
+// people have said, and an example in ordinary words would pass for more of it.
+func TestNote_ShowsNoSentenceOfAPerson(t *testing.T) {
+	_, form, _ := strings.Cut(prompts.Default.Note(prompts.NoteData{Said: "Hello."}), "\n{\n")
+	form, _, _ = strings.Cut(form, "\n}\n")
+	var fields any
+	if err := json.Unmarshal([]byte("{"+form+"}"), &fields); err != nil {
+		t.Fatalf("the form is %q: %v", form, err)
+	}
+	var check func(any)
+	check = func(value any) {
+		switch v := value.(type) {
+		case map[string]any:
+			for _, field := range v {
+				check(field)
+			}
+		case []any:
+			for _, entry := range v {
+				check(entry)
+			}
+		case string:
+			if v != "" && v != "task" && !strings.HasPrefix(v, "<") {
+				t.Errorf("the form says %q", v)
+			}
+		}
+	}
+	check(fields)
 }

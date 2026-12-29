@@ -190,7 +190,6 @@ func TestSpecsInTheApp(t *testing.T) {
 			t.Errorf("the agent does not learn where the specs are: %v\n%s", asked.Writable, asked.Prompt)
 		}
 		replaceIn(t, file, "# Login\n", "# Login\n\nSign in with a key.\n")
-		replaceIn(t, file, "status: vague", "status: drafted")
 		write(t, filepath.Join(at.Dir, "default", "sessions.md"), strings.Replace(
 			strings.Replace(spectest.Validated, "depends_on: []", "depends_on:\n  - "+file, 1), "Test Spec", "Sessions", 2))
 		return "Written."

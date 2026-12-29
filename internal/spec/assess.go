@@ -45,7 +45,7 @@ func (f File) Assess(ctx context.Context, tester DriftTester, base, tip string) 
 	if err != nil {
 		return err
 	}
-	changed := strings.FieldsFunc(f.diff(ctx, base, tip, "--name-only"), func(r rune) bool { return r == '\n' })
+	changed := strings.FieldsFunc(f.diff(ctx, base, tip, "--name-only", "-z"), func(r rune) bool { return r == 0 })
 	verdict, err := tester.AssessDrift(ctx, DriftTestInput{
 		Folder:       f.Folder,
 		SpecBody:     s.Body,

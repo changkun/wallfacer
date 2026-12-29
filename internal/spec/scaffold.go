@@ -55,7 +55,8 @@ type ScaffoldOptions struct {
 	// value here so generated content is stable.
 	Now time.Time
 
-	// Body follows the skeleton of the new file.
+	// Body is the text of the new file, with or without its heading. Without a text, the file
+	// has an outline to fill in.
 	Body string
 
 	// Force overwrites an existing file at Path. Without it, Scaffold
@@ -70,8 +71,8 @@ var (
 	ErrNotWritten = errors.New("the file could not be written")
 )
 
-// Scaffold creates the spec file at opts.Path with a valid header, a skeleton
-// and the given body, and returns where it is. It is the only place that writes
+// Scaffold creates the spec file at opts.Path with a valid header and the given text or
+// an outline, and returns where it is. It is the only place that writes
 // a new spec, so an agent never composes a header itself. An error that is
 // neither ErrExists nor ErrNotWritten names what is wrong with the options.
 func Scaffold(opts ScaffoldOptions) (string, error) {
@@ -79,8 +80,11 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 		return "", err
 	}
 	content := RenderSkeleton(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now)
-	if opts.Body != "" {
-		content += "\n" + strings.Trim(opts.Body, "\n") + "\n"
+	if text := strings.TrimSpace(opts.Body); text != "" {
+		if !strings.HasPrefix(text, "# ") {
+			text = "# " + opts.Title + "\n\n" + text
+		}
+		content = renderFrontmatter(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now) + "\n" + text + "\n"
 	}
 	path := opts.Place.File(opts.Path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

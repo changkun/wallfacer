@@ -3,6 +3,7 @@
 // spec at a time. It also shows a file that the list does not have.
 import { computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useChatStore } from '../chat/chats';
 import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import { useSpecStore } from '../stores/specs';
@@ -26,6 +27,7 @@ const props = defineProps<{ path: string; folder: string }>();
 const router = useRouter();
 const specs = useSpecStore();
 const tasks = useTaskStore();
+const chats = useChatStore();
 const actions = useSpecActions();
 
 const file = useSpecFile(props.folder, props.path);
@@ -46,6 +48,8 @@ const waitsFor = computed(() => (spec.value?.blocked_by ?? []).map((path) => {
   return other ? nameOf(other) : path;
 }));
 const next = computed(() => (spec.value ? nextFor(spec.value, task.value, waitsFor.value) : null));
+/** What speaks against the next step, or else what is missing, unless an agent is writing it. */
+const note = computed(() => next.value?.doubt ?? (next.value && !next.value.step && !chats.busy ? next.value.why : undefined));
 
 const STEPS: Record<Step, { label: string; run: () => unknown }> = {
   validate: { label: 'Validate', run: () => actions.validate(spec.value!) },
@@ -83,7 +87,7 @@ useShortcuts({
             <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Remove link</button>
           </template>
         </SpecFacts>
-        <SpecNotices :spec="spec" :stale="stale" :note="next?.doubt ?? (next && !next.step ? next.why : undefined)" :actions="actions" />
+        <SpecNotices :spec="spec" :stale="stale" :note="note" :actions="actions" />
       </template>
       <p v-else class="spec-page__path"><SpecFile :path="path" :folder="folder" /></p>
       <p v-if="unreadable" class="spec-page__broken" role="alert">

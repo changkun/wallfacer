@@ -8,7 +8,7 @@ export type {
   DeviceSignIn as DeviceStartResponse, DeviceSignInProgress as DevicePollResponse, DeviceWay, DocEntry, EditableEvent,
   EnvConfig, EventFixed, EventPlan, EvidenceKind, FailureCategory, FileEntry, FileSaved, FlowDefinition as Flow, FlowStep,
   FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode, Invitation,
-  LinearConnection, Message, MessageTopic, Morning, Notice, OrganizationHere, OrganizationMember, OrganizationRules,
+  LinearConnection, Message, MessageTopic, Morning, NewSpec, Notice, OrganizationHere, OrganizationMember, OrganizationRules,
   OrganizationsHere, OrganizationShipping, OrganizationSpending, OtherDevice, OtherDevices, PageFile, PlannedEvent, Profile,
   Project, Question, Remark, Requirement, Role, RoutineRun, SandboxActivity, Schedule, Sender, ServerSettings as ServerConfig,
   SharedBoard, SharedBoardView, SharedRemark, SharedTask, SignInFailure, SignInIdentity, SignInService,

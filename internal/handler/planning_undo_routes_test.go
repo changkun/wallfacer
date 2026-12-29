@@ -208,7 +208,7 @@ func TestAgentTurn_InvalidDirectives(t *testing.T) {
 			t.Errorf("report %d = %q, want %q", i, reported[i], want[i])
 		}
 	}
-	if s := readSpec(t, ws, "specs/local/d.md"); s.Title != "Cache rules" || s.Status != spec.StatusVague || !strings.Contains(s.Body, "Caches expire") {
+	if s := readSpec(t, ws, "specs/local/d.md"); s.Title != "Cache rules" || s.Status != spec.StatusDrafted || !strings.Contains(s.Body, "Caches expire") {
 		t.Errorf("created spec: title %q, status %q, body %q", s.Title, s.Status, s.Body)
 	}
 	if _, err := os.Stat(filepath.Join(ws, "specs", "local", "a.md")); err == nil {

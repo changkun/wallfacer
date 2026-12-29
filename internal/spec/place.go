@@ -114,6 +114,7 @@ func (p Place) Tree() (*Tree, error) {
 			node.Value.DependsOn[i] = p.Address(dependency)
 		}
 	}
+	tree.nameDependencies() // one that is archived has a name without the archive
 	return tree, nil
 }
 

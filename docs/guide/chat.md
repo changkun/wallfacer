@@ -1,6 +1,6 @@
 # Chat
 
-In a chat you talk with an agent that reads the code of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
+In a chat you talk with an agent that reads the code in all folders of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
 
 - the **Chat** page, with the list of all chats of the workspace;
 - the **chat window** over every other page: the chat button in the bar or the key `c` opens and closes it. Over a spec it opens with the last chat about this spec, or a new one;
@@ -91,7 +91,7 @@ These work anywhere. A chat about a spec does not offer `/begin`:
 | `/next [subject]` | names three things that are worth doing next |
 | `/review [what to look for]` | reviews the changes that are not committed |
 | `/begin [idea]` | begins a new project with a few questions |
-| `/create <what>` | writes a new spec; the field shows **New spec** for it |
+| `/create <what it is about>` | writes a new spec, whose title is the first sentence; the field shows **New spec** for it |
 | `/condense [which specs]` | keeps the ideas of archived specs and deletes their files, see [Condensing the archive](plan.md#condensing-the-archive) |
 
 These work on the spec that the message is about. The list has those that its status allows: a complete spec, for example, cannot be dispatched.

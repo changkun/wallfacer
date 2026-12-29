@@ -6,6 +6,7 @@ package agentsession
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -180,7 +181,10 @@ func TestCreateRequestedSpecs(t *testing.T) {
 	ws := t.TempDir()
 	spectest.Write(t, ws, "specs/local/taken.md", "x")
 	said := []string{"/spec-new specs/local/taken.md\n/spec-new specs/local/free.md", "Body."}
-	problems := CreateRequestedSpecs(spectest.In(ws), said, "focus.md", time.Now())
+	made, problems := CreateRequestedSpecs(spectest.In(ws), said, "focus.md", time.Now())
+	if want := []NewSpec{{Path: "specs/local/free.md", Folder: ws}}; !slices.Equal(made, want) {
+		t.Errorf("created %+v, want %+v", made, want)
+	}
 	if len(problems) != 1 || problems[0].Role != "system" || problems[0].FocusedSpec != "focus.md" ||
 		!strings.Contains(problems[0].Content, "specs/local/taken.md, because this file exists already") {
 		t.Errorf("messages = %+v, want one about the spec that exists", problems)
@@ -190,31 +194,23 @@ func TestCreateRequestedSpecs(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// README auto-create — readme-autocreate spec.
-// ---------------------------------------------------------------------------
-
-func TestScaffoldDirective_FirstScaffoldCreatesReadme(t *testing.T) {
-	ws := t.TempDir()
-	d := directive{
-		Path:   "specs/local/auth.md",
-		Title:  "Auth refactor",
-		Status: spec.StatusDrafted,
-		Body:   "Rework the session token storage to meet the new compliance rule. Extra paragraph describing approach.",
+// TestCreateRequestedSpecs_InTheRoadmap adds the row of a new spec where the project has a
+// roadmap, with the first sentence of its text. Where it has none, none is made.
+func TestCreateRequestedSpecs_InTheRoadmap(t *testing.T) {
+	said := []string{"/spec-new specs/local/auth.md title=\"Auth\" status=drafted\nKeep the session tokens for a day. It goes like this."}
+	with, without := t.TempDir(), t.TempDir()
+	spectest.Write(t, with, "specs/README.md", "# Plans\n")
+	for _, ws := range []string{with, without} {
+		if _, problems := CreateRequestedSpecs(spectest.In(ws), said, "", time.Now()); len(problems) != 0 {
+			t.Errorf("problems: %+v", problems)
+		}
 	}
-	if err := scaffoldDirective(spec.In(ws, spec.Usual), d, time.Now()); err != nil {
-		t.Fatalf("scaffoldDirective: %v", err)
+	const row = "| [auth.md](local/auth.md) | Drafted | Keep the session tokens for a day. |"
+	if got := spectest.Read(t, with, "specs/README.md"); !strings.HasPrefix(got, "# Plans\n") || !strings.Contains(got, row) {
+		t.Errorf("the roadmap is\n%s", got)
 	}
-	readme, err := os.ReadFile(filepath.Join(ws, "specs", "README.md"))
-	if err != nil {
-		t.Fatalf("read readme: %v", err)
-	}
-	body := string(readme)
-	if !strings.Contains(body, "## Local\n") {
-		t.Errorf("missing track heading: %s", body)
-	}
-	if !strings.Contains(body, "| [auth.md](local/auth.md) | Drafted | Rework the session token storage to meet the new compliance rule. |") {
-		t.Errorf("row missing or summary wrong: %s", body)
+	if _, err := os.Stat(filepath.Join(without, "specs", "README.md")); !os.IsNotExist(err) {
+		t.Errorf("a roadmap was made: %v", err)
 	}
 }
 
@@ -251,12 +247,12 @@ func TestCreateNamedSpec_ScaffoldsAndStripsDirective(t *testing.T) {
 	prompt := `/spec-new specs/local/auth.md title="Auth"
 User requested a spec with title "Auth". Write a first-draft body for it below.
 `
-	rest, path, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
+	rest, made, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
 	if err != nil {
 		t.Fatalf("CreateNamedSpec: %v", err)
 	}
-	if path != "specs/local/auth.md" {
-		t.Errorf("created path = %q, want specs/local/auth.md", path)
+	if want := (NewSpec{Path: "specs/local/auth.md", Folder: ws}); made != want {
+		t.Errorf("created %+v, want %+v", made, want)
 	}
 	// The directive line is removed from the agent-facing prompt.
 	if strings.HasPrefix(rest, "/spec-new") {
@@ -266,7 +262,7 @@ User requested a spec with title "Auth". Write a first-draft body for it below.
 		t.Errorf("body instruction missing: %q", rest)
 	}
 	// File exists with frontmatter.
-	body, err := os.ReadFile(filepath.Join(ws, path))
+	body, err := os.ReadFile(filepath.Join(ws, made.Path))
 	if err != nil {
 		t.Fatalf("read scaffolded file: %v", err)
 	}
@@ -288,26 +284,26 @@ func TestCreateNamedSpec_CollisionBumpsSuffix(t *testing.T) {
 	prompt := `/spec-new specs/local/auth.md title="Auth"
 Body.
 `
-	_, path, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
+	_, made, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
 	if err != nil {
 		t.Fatalf("CreateNamedSpec: %v", err)
 	}
-	if path != "specs/local/auth-2.md" {
-		t.Errorf("path = %q, want specs/local/auth-2.md", path)
+	if made.Path != "specs/local/auth-2.md" {
+		t.Errorf("path = %q, want specs/local/auth-2.md", made.Path)
 	}
-	if _, err := os.Stat(filepath.Join(ws, path)); err != nil {
-		t.Errorf("spec not created at %s: %v", path, err)
+	if _, err := os.Stat(filepath.Join(ws, made.Path)); err != nil {
+		t.Errorf("spec not created at %s: %v", made.Path, err)
 	}
 }
 
 func TestCreateNamedSpec_NoDirectivePassThrough(t *testing.T) {
 	prompt := "Just a plain message.\n"
-	rest, path, err := CreateNamedSpec(prompt, spectest.In(t.TempDir()), time.Now())
+	rest, made, err := CreateNamedSpec(prompt, spectest.In(t.TempDir()), time.Now())
 	if err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
-	if path != "" {
-		t.Errorf("path = %q, want empty", path)
+	if made != (NewSpec{}) {
+		t.Errorf("created %+v, want none", made)
 	}
 	if rest != prompt {
 		t.Errorf("prompt mutated: %q", rest)
@@ -339,23 +335,5 @@ func TestCreateNamedSpec_EmptySlugFromBlankCreate(t *testing.T) {
 	_, _, err := CreateNamedSpec(prompt, spectest.In(ws), time.Now())
 	if err == nil {
 		t.Fatalf("expected error for empty slug path")
-	}
-}
-
-func TestFirstSentence(t *testing.T) {
-	cases := []struct{ in, want string }{
-		{"", ""},
-		{"A short one-liner.", "A short one-liner."},
-		{"First sentence. Second one.", "First sentence."},
-		{"Question? Not this.", "Question?"},
-		{"## Heading\n\nBody sentence. Extra.", "Body sentence."},
-		{"```\ncode block\n```\nProse sentence. Rest.", "Prose sentence."},
-		{"<!-- comment -->\nReal prose here.", "Real prose here."},
-		{"No terminator but just text", "No terminator but just text"},
-	}
-	for _, tc := range cases {
-		if got := firstSentence(tc.in); got != tc.want {
-			t.Errorf("firstSentence(%q) = %q, want %q", tc.in, got, tc.want)
-		}
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -177,8 +178,12 @@ func (f Folder) Save(id, title, text, version string) (Note, error) {
 			return now, nil
 		}
 	case version != "" && version == up.Before && now.Version == up.After:
-		written, _ := cutMine(now.Text)
-		title, text = cmp.Or(title, now.Title), withMine(written, text)
+		if versionOf(join(title, text)) == version {
+			return now, nil
+		}
+		written, _ := now.parts()
+		_, typed := cutMine(text)
+		title, text = cmp.Or(title, now.Title), withMine(written, typed)
 		now.WriteUp.After = versionOf(join(title, text))
 		if err := f.writeRecord(id, now.Record); err != nil {
 			return Note{}, err
@@ -368,7 +373,7 @@ func (f Folder) claim(title string, at time.Time) (string, error) {
 	if err := os.MkdirAll(f.dir, 0o700); err != nil {
 		return "", fmt.Errorf("make the folder for notes: %w", err)
 	}
-	name := at.Local().Format(time.DateOnly) + "-" + cmp.Or(nameOf(title), "note")
+	name := at.Local().Format(time.DateOnly) + "-" + cmp.Or(headline.FileName(title), "note")
 	id := name
 	for n := 2; ; n++ {
 		err := os.Mkdir(filepath.Join(f.dir, id), 0o700)

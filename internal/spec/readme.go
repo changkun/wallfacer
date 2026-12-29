@@ -4,6 +4,8 @@
 package spec
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -19,10 +21,7 @@ import (
 // roadmap is the address of the document with a row for each spec.
 const roadmap = specsPrefix + "README.md"
 
-// Meta is the minimum information [EnsureReadme] needs to reference a
-// freshly scaffolded spec in `specs/README.md`. Summary is an optional
-// one-line "delivers…" description; when empty the rendered row uses a
-// placeholder so the table remains valid markdown.
+// Meta is what the row of a new spec says.
 type Meta struct {
 	// Path is the workspace-relative spec path, e.g.
 	// "specs/local/auth-refactor.md". The track segment (first directory
@@ -39,8 +38,7 @@ type Meta struct {
 	// forgets to populate the field.
 	Status Status
 
-	// Summary is a one-line "delivers…" sentence. When empty, the row
-	// uses a placeholder that invites the agent to back-fill later.
+	// Summary is one sentence on what the spec delivers. Without it, the row has the title.
 	Summary string
 }
 
@@ -92,18 +90,9 @@ func statusDisplay(s Status) string {
 	}
 }
 
-// summaryOrPlaceholder returns a safe, single-line summary suitable for
-// the table. Newlines and pipe characters are converted to spaces so
-// the caller never produces malformed markdown.
-func summaryOrPlaceholder(s string) string {
-	s = strings.ReplaceAll(s, "|", "\\|")
-	s = strings.ReplaceAll(s, "\r", " ")
-	s = strings.ReplaceAll(s, "\n", " ")
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return "(agent will fill this in)"
-	}
-	return s
+// inCell is a text as one line that does not end the cell of a table.
+func inCell(s string) string {
+	return strings.ReplaceAll(strings.Join(strings.Fields(s), " "), "|", "\\|")
 }
 
 // specTrackRelativePath converts a workspace-relative spec path into the
@@ -125,58 +114,27 @@ func renderRow(meta Meta) string {
 	return fmt.Sprintf(
 		"| [%s](%s) | %s | %s |",
 		linkText, linkTarget, statusDisplay(meta.Status),
-		summaryOrPlaceholder(meta.Summary),
+		inCell(cmp.Or(meta.Summary, meta.Title, TitleFromFilename(meta.Path))),
 	)
 }
 
-// EnsureReadme guarantees specs/README.md exists in the place and
-// references `newSpec` under the right track table. Creates the file
-// with a minimal template when missing; otherwise appends a row to the
-// matching track's table (or a new section when the track is absent).
-// User-authored prose outside the track tables is preserved
-// byte-for-byte.
-//
-// Writes are atomic — the updated content is rendered to a sibling
-// tempfile, fsynced, and renamed into place. A failure mid-rename
-// leaves the existing README untouched.
-func EnsureReadme(place Place, newSpec Meta) error {
+// AddToRoadmap adds a row for a new spec to specs/README.md, in the table of its track or in a
+// new section for the track. All else in the file stays as it is. A place without the file
+// gets none: whether the project keeps a roadmap is its own decision.
+func AddToRoadmap(place Place, newSpec Meta) error {
 	track := Track(newSpec.Path)
 	if track == "" {
 		return fmt.Errorf("invalid spec path %q (must start with specs/<track>/)", newSpec.Path)
 	}
-	readmePath := place.File(roadmap)
-
-	existing, err := wholefile.Read(readmePath)
-	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("read %s: %w", readmePath, err)
+	file := place.File(roadmap)
+	text, err := wholefile.Read(file)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
 	}
-	var next []byte
-	if os.IsNotExist(err) || len(existing) == 0 {
-		next = []byte(renderInitialReadme(track, newSpec))
-	} else {
-		next = []byte(appendToReadme(string(existing), track, newSpec))
+	if err != nil {
+		return fmt.Errorf("read %s: %w", file, err)
 	}
-
-	if err := os.MkdirAll(filepath.Dir(readmePath), 0o755); err != nil {
-		return fmt.Errorf("mkdir %s: %w", filepath.Dir(readmePath), err)
-	}
-	return wholefile.WriteSync(readmePath, next, 0o644)
-}
-
-// renderInitialReadme produces the minimal template used when the
-// workspace has no README yet. Includes a short banner noting the
-// auto-generated provenance so future manual edits can replace it
-// wholesale without fighting the append logic.
-func renderInitialReadme(track string, meta Meta) string {
-	var b strings.Builder
-	b.WriteString("# Specs\n\n")
-	b.WriteString("<!-- Auto-generated on first scaffold. Customize the prose freely — future appends only modify the track tables below. -->\n\n")
-	b.WriteString(trackHeading(track) + "\n\n")
-	b.WriteString("| Spec | Status | Delivers |\n")
-	b.WriteString("|------|--------|----------|\n")
-	b.WriteString(renderRow(meta))
-	b.WriteString("\n")
-	return b.String()
+	return wholefile.WriteSync(file, []byte(appendToReadme(string(text), track, newSpec)), 0o644)
 }
 
 // appendToReadme inserts a row referencing `meta` into the existing

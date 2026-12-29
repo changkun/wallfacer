@@ -86,6 +86,17 @@ func whereSpecsAre(places []spec.Place) string {
 		"In `/spec-new`, in `depends_on` and when you name a spec in an answer, write the path as `specs/…` all the same."
 }
 
+// AboutFolders names the folders of a workspace that has several, because the program of an
+// agent only knows the one that it was started in.
+func AboutFolders(folders []string) Instruction {
+	about := Instruction{About: "folders"}
+	if len(folders) > 1 {
+		about.Text = "The workspace has these folders, and what the person asks can be about any of them:\n\n- " + strings.Join(folders, "\n- ") +
+			"\n\nYou work in the first one. Look for the others at their whole path."
+	}
+	return about
+}
+
 // ArchivedSpecGuard returns what stands before a message about an archived spec: the agent writes
 // nothing to it. It belongs to the message, because the next one can be about another spec, or
 // the spec is brought back. It is empty when the spec is not archived or cannot be resolved.

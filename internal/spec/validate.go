@@ -114,16 +114,14 @@ func checkDispatchConsistency(s *Spec, isLeaf bool) []Result {
 
 func checkDependsOnExist(s *Spec, p Place, tree *Tree) []Result {
 	var results []Result
+	of := File{Place: p, Path: s.Path, Abs: p.File(s.Path)}
 	for _, dep := range s.DependsOn {
 		if tree != nil {
 			if _, ok := tree.All[dep]; ok {
 				continue
 			}
 		}
-		if _, found := Find([]Place{p}, dep); found {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(p.Folder, filepath.FromSlash(dep))); err == nil && !strings.HasPrefix(dep, specsPrefix) {
+		if _, found := of.dependency(nil, dep); found {
 			continue
 		}
 		results = append(results, Result{s.Path, SeverityError, "depends-on-exist",

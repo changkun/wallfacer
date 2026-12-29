@@ -169,13 +169,14 @@ func (w WrittenSpecs) generateMessage(ctx context.Context, round Round, files []
 // planDiffStat summarizes the changes to files for the commit-message agent.
 // It is empty in a repository without commits.
 func planDiffStat(ctx context.Context, place spec.Place, files []string) string {
+	const readable = "core.quotePath=false" // git writes other letters than those of ASCII as numbers
 	ws, inGit := place.Versioned(), make([]string, len(files))
 	for i, file := range files {
 		inGit[i] = place.InGit(file)
 	}
-	stat, _ := cmdexec.Git(ws, append([]string{"--literal-pathspecs", "diff", "--stat", "HEAD", "--"}, inGit...)...).
+	stat, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "diff", "--stat", "HEAD", "--"}, inGit...)...).
 		WithContext(ctx).Output()
-	created, _ := cmdexec.Git(ws, append([]string{"--literal-pathspecs", "ls-files", "--others", "--"}, inGit...)...).
+	created, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "ls-files", "--others", "--"}, inGit...)...).
 		WithContext(ctx).Output()
 	if created == "" {
 		return stat
