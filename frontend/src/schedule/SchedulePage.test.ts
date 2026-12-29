@@ -245,7 +245,7 @@ test('what happens at an event is switched on one by one, and its task is saved 
   expect(plan).toEqual({ calendar: 'own', uid: 'e1', workspace: 'one', prepare: true, write_up: true });
 
   const before = server.sent('PUT /api/schedule/plan').length;
-  await press('Task');
+  await press('Agent');
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
   expect(server.sent('PUT /api/schedule/plan')).toHaveLength(before);
@@ -253,7 +253,7 @@ test('what happens at an event is switched on one by one, and its task is saved 
   expect(plan).toMatchObject({ prepare: true, task: 'Collect the open questions.' });
   expect(() => control('Save')).toThrow();
 
-  await press('Task');
+  await press('Agent');
   expect(plan).not.toHaveProperty('task');
   expect(() => field('Prompt')).toThrow();
 });
@@ -265,11 +265,11 @@ test('an event shows the task that was started at it, in place of what to start'
   const begun = anEvent({ plan, start: withOffset(Date.now() - 600_000), end: withOffset(Date.now() + 3_600_000) });
   const { router } = await open([begun, anEvent({ uid: 'e2', title: 'Other', plan: { ...plan, uid: 'e2' } })], {}, { tasks: [from(begun)] });
   await press(/Other/);
-  expect(control('Task', details())).toBeTruthy();
+  expect(control('Agent', details())).toBeTruthy();
   expect(taskShown()).toBeNull();
   await press(/Review/);
   expect(control('Note', details())).toBeTruthy();
-  expect(() => control('Task', details())).toThrow();
+  expect(() => control('Agent', details())).toThrow();
   expect(wordsOf(taskShown()!)).toBe('TaskIn progressUpdate the numbers');
   await press(/Update the numbers/, details());
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
@@ -281,15 +281,15 @@ test('one of a series shows its task, and what to start at the others', async ()
   await open([event], {}, { tasks: [aTask({ id: 't1', title: 'Numbers of today', from_event: { ...event, title: 'Review' } })] });
   await press(/Review/);
   expect(wordsOf(details())).toContain('Numbers of today');
-  expect(control('Task', details())).toBeTruthy();
+  expect(control('Agent', details())).toBeTruthy();
   await press('Event');
-  expect(() => control('Task', details())).toThrow();
+  expect(() => control('Agent', details())).toThrow();
 });
 
 test('the text of a task is kept when it cannot be saved', async () => {
   await open([anEvent()], { 'PUT /api/schedule/plan': new Refusal(500, 'The disk is full.') });
   await press(/Review/);
-  await press('Task');
+  await press('Agent');
   await fill(field('Prompt'), 'Collect the open questions.');
   await press('Save');
   expect(textIn(field('Prompt'))).toBe('Collect the open questions.');
@@ -306,6 +306,22 @@ test('nothing is offered to happen at an event that is over, except when it take
   await router.push(`/schedule?event=e2&at=${encodeURIComponent(over.start)}`);
   await settle();
   expect(control('Brief')).toBeTruthy();
+});
+
+test('an event is a sheet at the foot of a phone, with the ways into it first and one place to scroll', async () => {
+  windowIs(390);
+  const call = 'https://meet.example/x';
+  await open([anEvent({ call, place: call, people: [{ name: 'Ada' }] })]);
+  await press(/Review/);
+  const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(sheet.querySelector('h2')!.textContent).toBe('Review');
+  expect(sheet.contains(details())).toBe(true);
+  expect(wordsOf(details())).toMatch(/^Join ?Note ?Automation ?Brief ?Before ?Note ?At start ?Agent ?At start ?Summary ?After ?Reminder/);
+  // The address of its call is not its place as well.
+  expect(details().textContent).not.toContain(call);
+  await press('Close');
+  // What fades away is only a picture of it.
+  expect(document.querySelector('.app-dialog:not([inert])')).toBeNull();
 });
 
 test('the note of an event is opened', async () => {
@@ -421,12 +437,14 @@ test('a new entry is left without a question until something is written', async 
   await press('Close');
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   await press('New event');
-  await fill(field('Notes'), 'Bring the numbers.');
+  await press('Add option');
+  await press('Description');
+  await fill(field('Description'), 'Bring the numbers.');
   await press('Close');
   expect(useDialogStore().active?.title).toBe('Discard changes?');
   useDialogStore().dismiss();
   await settle();
-  expect(textIn(field('Notes'))).toBe('Bring the numbers.');
+  expect(textIn(field('Description'))).toBe('Bring the numbers.');
 });
 
 test('the end of a new event goes along with its start, and one on the next day says so', async () => {
@@ -470,13 +488,15 @@ test('what happens at a new event is chosen with it', async () => {
   const { server } = await open([]);
   await press('New event');
   await fill(field('Title'), 'Planning');
-  await press('Automation: None');
+  // Work of an agent alone is a task, and what one does at an event has another name.
+  expect([...document.querySelectorAll('[role="dialog"] button')].map(wordsOf).filter((name) => name === 'Task')).toHaveLength(1);
+  await press('Automation');
   await press('Brief');
   await press('Summary');
-  await press('Task', document.querySelector('[role="group"][aria-label="Automation"]')!);
+  await press('Agent');
   expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
-  expect(control('Automation: 3 on')).toBeTruthy();
+  expect(control('Automation: Brief, Agent, Summary')).toBeTruthy();
   await press('Add');
   expect(server.sent('PUT /api/schedule/plan')).toEqual([
     { calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10, prepare: true, write_up: true, task: 'Collect the open questions.' },
@@ -487,10 +507,10 @@ test('nothing is planned for a new event that is over', async () => {
   const { server } = await open([]);
   await press('New event');
   await fill(field('Title'), 'Dentist');
-  await press('Automation: None');
+  await press('Automation');
   await press('Brief');
   await fill(field('Day'), '2020-03-04');
-  expect(() => control('Brief')).toThrow();
+  expect(() => control(/^Automation/)).toThrow();
   await press('Add');
   expect(server.sent('POST /api/schedule/events')).toHaveLength(1);
   expect(server.sent('PUT /api/schedule/plan')).toEqual([]);
@@ -502,8 +522,10 @@ test('what happens at an event is changed together with it', async () => {
   await press(/Review/);
   await press('Edit event');
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-  await press('Task', dialog);
-  await press('Brief', dialog);
+  await press('Automation: Note, Agent', dialog);
+  const panel = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Automation"]')!;
+  await press('Agent', panel);
+  await press('Brief', panel);
   await press('Save', dialog);
   expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: 'own', uid: 'e1', workspace: 'one', all_day: false, remind: 5, notes: true, prepare: true }]);
 });

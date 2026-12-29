@@ -25,8 +25,9 @@ import PageTabs from '../ui/PageTabs.vue';
 import AgendaView from './AgendaView.vue';
 import { loadEvent, type Reach } from './changes';
 import DayStrip from './DayStrip.vue';
-import { eventEntries, eventKey, nextRuns, OWN, runEntries, taskEntries, type Entry } from './entries';
+import { eventEntries, eventKey, eventTitle, eventWhen, nextRuns, OWN, runEntries, taskEntries, type Entry } from './entries';
 import EntryDialog from './EntryDialog.vue';
+import EventActions from './EventActions.vue';
 import EventDetails from './EventDetails.vue';
 import EventWindow from './EventWindow.vue';
 import ForYou from './ForYou.vue';
@@ -186,8 +187,9 @@ function saved(at: number, event?: EditableEvent) {
           </LoadState>
         </div>
         <ForYou v-if="tab === 'agenda'" class="schedule__side" :of="forYou" :now="now" />
-        <EventWindow v-if="chosen" :key="chosenKey" :within="calendar" :entries="entries" :pressed="pressed" :stays-within="inWeek" @close="show({})">
-          <EventDetails v-bind="details" @close="show({})" @edit="editing.run" @changed="schedule.reload()" />
+        <EventWindow v-if="chosen" :key="chosenKey" :title="eventTitle(chosen)" :when="eventWhen(chosen, now)" :within="calendar" :entries="entries" :pressed="pressed" :stays-within="inWeek" @close="show({})">
+          <template #actions><EventActions :event="chosen" @edit="editing.run" @deleted="schedule.reload(); show({})" /></template>
+          <EventDetails v-bind="details" @changed="schedule.reload()" />
         </EventWindow>
       </div>
     </PageTabs>

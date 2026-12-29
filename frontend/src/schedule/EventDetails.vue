@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// An open event: when and where it is, who comes, the way into its call,
-// and what should happen.
+// What is in an open event: the way into its call and to its note, what agents do before,
+// during and after it, and then where it is, who comes and what is written there.
 import { computed } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import type { Calendar, PlannedEvent } from '../api/types';
@@ -11,17 +11,17 @@ import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import PersonMark from '../ui/PersonMark.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
-import type { Reach } from './changes';
-import { colorOf, eventTitle, eventWhen, startedAt } from './entries';
-import EventActions from './EventActions.vue';
+import { colorOf, startedAt } from './entries';
 import EventElsewhere from './EventElsewhere.vue';
 import PlanField from './PlanField.vue';
 
 const props = defineProps<{ event: PlannedEvent; calendar?: Calendar; now: number }>();
-const emit = defineEmits<{ close: []; edit: [Reach]; changed: [] }>();
+const emit = defineEmits<{ changed: [] }>();
 
-const title = computed(() => eventTitle(props.event));
+/** Calendars also give the address of the call as the place, for which there is Join. */
+const place = computed(() => (props.event.place === props.event.call ? undefined : props.event.place));
 const isAddress = (text = '') => /^https?:\/\/\S+$/.test(text);
 
 // Nothing can happen any more at one that is over, unless it takes place again.
@@ -32,25 +32,10 @@ const task = computed(() => startedAt(props.event, tasks.tasks));
 
 const router = useRouter();
 const noting = useAction(async () => router.push(noteLink((await noteOf(props.event)).id)), { failed: 'The note was not opened.' });
-
-const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
 </script>
 
 <template>
-  <aside class="event" :aria-label="title">
-    <header class="event__head">
-      <h2 class="event__title">{{ title }}</h2>
-      <EventActions :event="event" @edit="emit('edit', $event)" @deleted="emit('changed'); emit('close')" />
-      <button type="button" class="icon-btn sm" title="Close" aria-label="Close event" @click="emit('close')"><AppIcon name="close" :size="14" /></button>
-    </header>
-    <ul class="event__facts">
-      <li title="When"><AppIcon name="routines" :size="13" /> {{ eventWhen(event, now) }}</li>
-      <li v-if="repeats" title="Repeats"><AppIcon name="refresh" :size="13" /> {{ repeats }}</li>
-      <li v-if="event.place" title="Location">
-        <AppIcon name="pin" :size="13" /> <a v-if="isAddress(event.place)" class="reach" :href="event.place" target="_blank" rel="noopener noreferrer">{{ event.place }}</a><template v-else>{{ event.place }}</template>
-      </li>
-      <li title="Calendar"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /> {{ calendar?.name ?? 'Unknown calendar' }}</li>
-    </ul>
+  <div class="event">
     <div class="event__ways">
       <a v-if="event.call" class="btn" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join</a>
       <button type="button" class="btn ghost" aria-label="Open note" :disabled="noting.busy()" @click="noting.run()"><AppIcon name="notes" :size="14" /> Note</button>
@@ -63,10 +48,18 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
         <span>{{ taskName(task) }}</span>
       </RouterLink>
     </section>
+    <ul class="event__facts">
+      <li v-if="place" title="Location">
+        <AppIcon name="pin" :size="13" /> <a v-if="isAddress(place)" class="reach" :href="place" target="_blank" rel="noopener noreferrer">{{ place }}</a><template v-else>{{ place }}</template>
+      </li>
+      <li title="Calendar"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /> {{ calendar?.name ?? 'Unknown calendar' }}</li>
+      <li v-if="event.occurrence"><AppIcon name="refresh" :size="13" /> Repeats</li>
+    </ul>
     <section v-if="event.people?.length" aria-label="People">
       <h3 class="event__label">People</h3>
       <ul class="event__people">
         <li v-for="p in event.people" :key="p.email ?? p.name" :class="{ out: p.answer === 'declined' }">
+          <PersonMark :name="p.name || p.email || ''" :size="18" />
           <span>{{ p.name || p.email }}{{ p.me ? ' (you)' : '' }}</span>
           <span v-if="p.answer" class="event__answer">{{ ANSWER[p.answer] }}</span>
         </li>
@@ -74,31 +67,14 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
     </section>
     <p v-if="event.text" class="event__text">{{ event.text }}</p>
     <EventElsewhere :event="event" :calendar="calendar" />
-  </aside>
+  </div>
 </template>
 
 <style scoped>
 .event {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 16px 16px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  background: var(--bg-card);
-}
-.event__head {
-  display: flex;
-  align-items: flex-start;
-  gap: 2px;
-}
-.event__title {
-  flex: 1;
-  min-width: 0;
-  margin: 1px 0 0;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-medium);
-  overflow-wrap: anywhere;
+  gap: 16px;
 }
 .event__facts {
   display: flex;
@@ -152,32 +128,29 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
   background: var(--bg-hover);
 }
 .event__people {
-  max-height: 180px;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
   font-size: var(--fs-base);
 }
 .event__people > li {
   display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 2px 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
 }
-.event__people > .out > span:first-child {
+.event__people > .out > span:not(.event__answer) {
   color: var(--ink-3);
   text-decoration: line-through;
 }
 .event__answer {
   flex: none;
+  margin-left: auto;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .event__text {
-  max-height: 260px;
   margin: 0;
-  overflow-y: auto;
   font-size: var(--fs-sm);
   line-height: 1.5;
   white-space: pre-wrap;
