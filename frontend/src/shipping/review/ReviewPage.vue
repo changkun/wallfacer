@@ -133,7 +133,7 @@ async function show(at: string) {
   .pull__side {
     display: contents;
   }
-  .pull__side > :last-child {
+  .pull__side :deep(.review) {
     order: 1;
   }
 }

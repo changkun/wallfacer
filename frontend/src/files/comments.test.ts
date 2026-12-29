@@ -1,9 +1,11 @@
 import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Component } from 'vue';
 import type { CommentThread } from '../api/types.gen';
 import { aThread, commentsOnFiles, said } from '../../tests/comments';
+import { fieldAtFoot, withFoot } from '../../tests/foot';
 import { aTask } from '../../tests/task';
-import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn } from '../../tests/page';
+import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
 import { useTaskStore } from '../stores/tasks';
 import { useEditorTabsStore } from './editorTabs';
 import FilesPage from './FilesPage.vue';
@@ -19,7 +21,7 @@ beforeEach(() => {
   threads = [];
   disk = { '/w/app/cart.go': TEXT, '/w/app/other.go': 'package cart\n' };
 });
-async function open(name = 'cart.go') {
+async function open(name = 'cart.go', shown: Component = FilesPage) {
   const pinia = stores();
   server = serve({
     'GET /explorer/tree': Object.keys(disk).map((path) => ({ name: path.slice('/w/app/'.length), type: 'file', modified: '' })),
@@ -32,7 +34,7 @@ async function open(name = 'cart.go') {
     ...commentsOnFiles(threads),
   });
   openWorkspace('one', ['/w/app']);
-  const page = await show(FilesPage, { pinia, at: '/files' });
+  const page = await show(shown, { pinia, at: '/files' });
   if (name) {
     [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.textContent!.trim() === name)!.click();
     await settle();
@@ -179,4 +181,17 @@ describe('the comments below the files', () => {
     await press('Send 1 comment');
     expect(server.sent('POST /comments/send')[1]).toEqual({ threads: ['c3'], new: false });
   });
+});
+
+it('is written at the foot of a phone, under the name of its line', async () => {
+  windowIs(390);
+  await open('cart.go', withFoot(FilesPage));
+  await press('Comment on line 3');
+  expect(fieldAtFoot()).toBe(field('Comment on line 3'));
+  await fill(field('Comment on line 3'), 'Give it a name.');
+  await press('Comment');
+  expect(server.sent('POST /comments')).toMatchObject([{ from: 3, text: 'Give it a name.' }]);
+  await press('Comment on line 4');
+  await press('Cancel');
+  expect(fieldAtFoot()).toBeNull();
 });
