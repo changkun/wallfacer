@@ -489,8 +489,8 @@ describe('an answer', () => {
 
 describe('a command that needs no agent', () => {
   it.each([
-    { said: '1 task created.', tasks: ['t1'], link: 'Open task', to: '/board?task=t1' },
-    { said: '2 tasks created.', tasks: ['t1', 't2'], link: 'Open board', to: '/board' },
+    { said: '1 task created.', tasks: ['t1'], link: 'Open', to: '/board?task=t1' },
+    { said: '2 tasks created.', tasks: ['t1', 't2'], link: 'Open', to: '/board' },
   ])('leads to what it has made: $said', async ({ said: text, tasks, link, to }) => {
     const server = serveChats([aChat('a')]);
     server.state.messages.a = [message('user', '/dispatch'), message('system', text, { tasks })];
