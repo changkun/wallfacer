@@ -1,10 +1,8 @@
 // What a person can do with the spec that is open. The server decides whether
 // it is allowed, writes the file and commits it.
-import { api } from '../api/client';
-import type { SpecTransitionResult, SpecUndispatchResult } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
@@ -15,10 +13,9 @@ import { below } from './tree';
 type Verb = 'validate' | 'stale' | 'unstale' | 'dismiss-stale' | 'force-complete' | 'migrate' | 'archive' | 'unarchive';
 
 /** Changes one spec, and shows the change without waiting for the stream. */
-export async function transition(verb: Verb, spec: Pick<Spec, 'path' | 'workspace'>): Promise<SpecTransitionResult> {
-  const result = await api<SpecTransitionResult>('POST', inWorkspace('/specs/transition'), { action: verb, workspace: spec.workspace, path: spec.path });
+export async function transition(verb: Verb, spec: Pick<Spec, 'path' | 'workspace'>): Promise<void> {
+  await call('POST /specs/transition', { body: { action: verb, workspace: spec.workspace, path: spec.path } });
   await useSpecStore().fetchTree();
-  return result;
 }
 
 export function useSpecActions() {
@@ -52,7 +49,7 @@ export function useSpecActions() {
   });
 
   const undispatch = useAction(async (spec: Spec) => {
-    await api<SpecUndispatchResult>('POST', inWorkspace('/specs/transition'), { action: 'undispatch', workspace: spec.workspace, paths: [spec.path] });
+    await call('POST /specs/transition', { body: { action: 'undispatch', workspace: spec.workspace, paths: [spec.path] } });
     await specs.fetchTree();
   }, { failed: 'The spec was not taken back from the board.' });
 

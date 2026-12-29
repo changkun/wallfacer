@@ -1,9 +1,8 @@
 // The specs and tasks of the workspace and what depends on what. The server works it out;
 // what the streams tell of either is a reason to ask again.
 import { computed, ref, type Ref } from 'vue';
-import { api } from '../../api/client';
-import type { Graph as Answer } from '../../api/types';
-import { inWorkspace, useOpenWorkspaceStore } from '../../stores/openWorkspace';
+import { call } from '../../stores/call';
+import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useSpecStore } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import { useResource } from '../../ui/resource';
@@ -13,7 +12,7 @@ export function useGraph(archived: Ref<boolean> = ref(false)) {
   const workspace = useOpenWorkspaceStore();
   const specs = useSpecStore();
   const tasks = useTaskStore();
-  const answer = useResource((signal) => api<Answer>('GET', inWorkspace(`/graph${archived.value ? '?archived=1' : ''}`), undefined, signal), {
+  const answer = useResource((signal) => call('GET /graph', { query: { archived: archived.value ? 1 : undefined }, signal }), {
     reloadOn: [
       archived, () => specs.tree.map((s) => [s.path, s.spec.title, s.spec.status, s.spec.dispatched_task_id, s.spec.depends_on].join()).join(),
       () => tasks.tasks.map((t) => [t.id, t.status, t.title, t.depends_on].join()).join(),

@@ -1,11 +1,11 @@
 // Sends specs to the board as tasks. Asks first, and says afterwards which
 // tasks there are now and which specs were refused, and why.
 import { useRouter } from 'vue-router';
-import { api, ApiError } from '../api/client';
-import type { SpecDispatchResult, SpecRefusal } from '../api/types';
+import { ApiError } from '../api/client';
+import type { SpecRefusal } from '../api/types';
 import { plural } from '../lib/format';
 import { BOARD, taskLink } from '../lib/links';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useUiStore } from '../stores/ui';
 import { reason, useAction } from '../ui/action';
@@ -64,7 +64,8 @@ export function useDispatch() {
     for (const folder of new Set(chosen.map((s) => s.workspace))) {
       const paths = chosen.filter((s) => s.workspace === folder).map((s) => s.path);
       try {
-        const answer = await api<SpecDispatchResult>('POST', inWorkspace('/specs/transition'), { action: 'dispatch', workspace: folder, paths, run: false });
+        const answer = await call('POST /specs/transition', { body: { action: 'dispatch', workspace: folder, paths, run: false } });
+        if (!('dispatched' in answer)) continue; // The route answers other actions in other ways.
         tasks.push(...answer.dispatched.map((d) => d.task_id));
         refused.push(...answer.errors.map((e) => ({ ...e, folder })));
       } catch (e) {

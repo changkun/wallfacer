@@ -3,13 +3,13 @@
 // A prompt opens where a spec would, and can be worked on in the chat.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api } from '../api/client';
 import type { TaskPromptEntry, TaskStatus } from '../api/types';
 import { TASK_STATUS } from '../lib/labels';
 import { promptLink } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
 import { useProjectsStore } from '../projects/projects';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import AppIcon from '../ui/AppIcon.vue';
@@ -40,7 +40,7 @@ function includeWaiting(on: boolean) {
 // What decides whether a task is in the list, and under which name.
 const board = computed(() => tasks.tasks.map((t) => `${t.id}:${t.status}:${t.title}`).join());
 const prompts = useResource(
-  async (signal) => (await api<TaskPromptEntry[] | null>('GET', inWorkspace(`/explorer/task-prompts${waiting.value ? '?status=backlog,waiting' : ''}`), undefined, signal)) ?? [],
+  (signal) => call('GET /explorer/task-prompts', { query: { status: waiting.value ? 'backlog,waiting' : undefined }, signal }),
   { reloadOn: [board, waiting], forgetOn: [() => workspace.foldersKey] },
 );
 const shown = computed(() => (prompts.data.value ?? []).filter((e) => projects.shows(tasks.find(e.task_id)?.project)));

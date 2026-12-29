@@ -2,11 +2,10 @@
 // Finished specs whose code has changed since: how many there are, in one row that shows only
 // them in the list. It looks when the plan opens, and again while somebody looks at it.
 import { computed, onMounted, ref, watch } from 'vue';
-import { api } from '../api/client';
-import type { SpecStaleDismissed } from '../api/types';
 import { onReturn, useConnection } from '../lib/connection';
 import { plural } from '../lib/format';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { reason, useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -45,7 +44,7 @@ const them = computed(() => (found.value === 1
   : { are: 'They are still right', their: 'Their', question: `Are these ${found.value} specs still right?` }));
 
 const keepAll = useAction(async () => {
-  await api<SpecStaleDismissed>('POST', inWorkspace('/specs/dismiss-stale-candidates'));
+  await call('POST /specs/dismiss-stale-candidates');
   await Promise.all([specs.fetchTree(), specs.findStale()]);
 }, { failed: 'This was not saved.' });
 async function ask() {
