@@ -32,7 +32,7 @@ const column = (name: string) => document.querySelector(`section[aria-label="${n
 const titles = (name: string) => [...column(name).querySelectorAll('h3')].map((h) => h.textContent);
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => a.querySelector('h3')!.textContent === title)!;
 /** What a card says beside its title: whose it is, the notes, and what stands at its foot. */
-const facts = (title: string) => [...card(title).querySelectorAll('.task-card__corner, li, .task-card__foot > *')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
+const facts = (title: string) => [...card(title).querySelectorAll('.team-card__person, li, .task-card__facts > *, .task-card__age')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
 const choice = (name: string) => document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)!;
 async function choose(name: string, option: RegExp) {
   choice(name).click();
@@ -60,7 +60,7 @@ it('shows what everybody works on, whose it is, and what waits for whom', async 
 
   expect(facts('sign out')).toEqual(['Ada', 'App', '1h ago']);
   expect(facts('parser')).toEqual(['Bo', 'Merging', 'Bank', '3h ago']);
-  expect(facts('retry')).toEqual(['Bo', 'Failed', 'Needs Bo', 'Bank']);
+  expect(facts('retry')).toEqual(['Bo', 'Failed', 'Needs Bo', 'Bank', '5h ago']);
   expect(facts('totals')).toEqual(['Ada', 'Needs you', 'App', '2h ago']);
   expect(facts('Untitled task')).toContain('Cancelled');
   expect([...card('rounding').querySelectorAll<HTMLAnchorElement>('li a')].map((a) => [a.textContent, a.href])).toEqual([

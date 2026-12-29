@@ -6,13 +6,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Task } from '../api/types';
 import { ago, cost, dateTime, duration, instant } from '../lib/format';
-import { TASK_STATUS } from '../lib/labels';
 import { standing, waitsForHost } from '../landing/line';
 import { useWay } from '../landing/way';
 import { plainText } from '../lib/plainText';
 import { steady } from '../lib/steady';
 import { useNow } from '../lib/useNow';
-import { logoOf, modelName, modelOfTask } from '../models/models';
+import { modelMark } from '../models/models';
 import { leastOf, usePreviews } from '../preview/previews';
 import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
@@ -31,7 +30,7 @@ import { takenBackBy } from '../task/takeBack';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
-import { COLUMN_OF, saidByColumn, SINCE } from './columns';
+import { COLUMN_OF, SINCE } from './columns';
 import type { Facts } from './facts';
 import { cardTags } from './tagBadge';
 
@@ -58,10 +57,6 @@ export function useTaskCard(props: TaskCardProps) {
   const way = useWay();
   const config = useConfigStore();
   const { shows } = board;
-
-  const status = computed(() => TASK_STATUS[props.task.status]);
-  /** Whether the card says how the task stands, and not its column. */
-  const marked = computed(() => !props.inColumn || !saidByColumn(props.task.status));
 
   const name = computed(() => taskName(props.task));
   const naming = computed(() => !props.task.title && !!props.task.title_generating);
@@ -104,11 +99,7 @@ export function useTaskCard(props: TaskCardProps) {
     const from = instant(started_at ?? updated_at);
     return [step?.name || (is_test_run ? 'Testing' : 'Implementing'), duration(Math.max(0, now.value - from))].join(' · ');
   });
-  const model = steady(() => {
-    if (!shows('model')) return undefined;
-    const chosen = modelOfTask(config.server, props.task);
-    return chosen ? { logo: logoOf(config.server, chosen), name: modelName(config.server, chosen) } : undefined;
-  });
+  const model = steady(() => (shows('model') ? modelMark(config.server, props.task) : undefined));
 
   const text = computed(() => {
     const { status, result, prompt, title } = props.task;
@@ -137,7 +128,6 @@ export function useTaskCard(props: TaskCardProps) {
   // A budget is on the card once it is used up. The open task shows it from the beginning.
   const exceeded = computed(() => (['in_progress', 'waiting', 'failed'].includes(props.task.status) ? usedOf(props.task).filter((p) => p.over) : []));
 
-  const over = computed(() => props.task.status === 'done' || props.task.status === 'cancelled');
   const main = computed(() => {
     const id = mainActionFor(props.task);
     return id && { id, ...actions.named(props.task, id) };
@@ -168,5 +158,5 @@ export function useTaskCard(props: TaskCardProps) {
   });
   onBeforeUnmount(() => clearTimeout(calm));
 
-  return { board, actions, name, naming, status, marked, notes, late, reporter, app, live, model, excerpt, tags, project, spec, size, age, spent, exceeded, over, main, menu, onKeydown, fresh };
+  return { board, actions, name, naming, notes, late, reporter, app, live, model, excerpt, tags, project, spec, size, age, spent, exceeded, main, menu, onKeydown, fresh };
 }
