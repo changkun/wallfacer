@@ -20,3 +20,6 @@ export function agentOfTurn(task: Pick<TaskRecord, 'steps'>, turn: number): stri
   const step = steps.find((s) => s.turn === turn);
   return step && steps.some((s) => s.agent !== step.agent) ? step.name || step.agent : '';
 }
+
+/** What a turn is called, wherever it has a line. In a workflow the agent says more than the number. */
+export const turnName = (turn: number | undefined, { test, agent }: { test: boolean; agent: string }) => agent || (test ? 'Test' : `Turn ${turn ?? ''}`.trim());

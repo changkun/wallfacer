@@ -1,6 +1,6 @@
 // What has happened to a task, in sentences. The server keeps a list of events;
-// this says what each one means to the person who reads the history.
-import type { AttachedFile, MessageTopic, Sender, Task, TaskEvent, TaskRecord } from '../../api/types';
+// this says what each one means to the person who reads the story of it.
+import type { AttachedFile, MessageTopic, Sender, Task, TaskEvent, TaskRecord, TaskStatus } from '../../api/types';
 import type { Asked } from '../../api/types.gen';
 import { NOT_BEGUN, type Now } from '../../steps/events';
 import { instant } from '../../lib/format';
@@ -13,8 +13,12 @@ export interface Entry {
   text: string;
   /** The other task that the sentence ends with. */
   task?: { id: string; name: string };
-  /** What was said, in full: an answer, a message, the reason of a failure. */
+  /** What was said, in full: a message, the reason of a failure. */
   body?: string;
+  /** A person wrote it to the agent. */
+  person?: boolean;
+  /** The state that the task has since then. */
+  state?: TaskStatus;
   /** What came with a message. */
   files?: AttachedFile[];
   tone: Tone;
@@ -87,6 +91,21 @@ const startsAside = ({ about, aside }: Data) => about === 'conflict' || about ==
 /** What goes with them and asks for nothing. */
 const isAside = (message: Data) => startsAside(message) || message.about === 'files';
 
+/** A turn of an agent, as the events tell it. */
+export interface TurnSpan { number: number; test: boolean; /** The entry that begins it. */ id: number; at: number; end?: number; endId?: number }
+
+export function turnsIn(events: TaskEvent[], steps: Steps = []): TurnSpan[] {
+  const turns: TurnSpan[] = [];
+  for (const e of events) {
+    const { phase, label } = data(e);
+    if (phase !== 'agent_turn') continue;
+    if (e.event_type === 'span_start') turns.push({ number: turnIn(label), test: isTest(label, steps), id: e.id, at: instant(e.created_at) });
+    const ended = e.event_type === 'span_end' && turns.findLast((t) => t.number === turnIn(label));
+    if (ended) [ended.end, ended.endId] = [instant(e.created_at), e.id];
+  }
+  return turns;
+}
+
 /** The answers in the order they were given. */
 export function answersOf(events: TaskEvent[], steps: Steps = []): Answer[] {
   const answers: Answer[] = [];
@@ -120,11 +139,11 @@ const TOLD: Record<MessageTopic, string> = {
 const taskOf = (side: Partial<Sender>): Entry['task'] => (side.task ? { id: side.task, name: senderName(side) } : undefined);
 
 /** What was said to the agent. */
-export function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 'task'> {
+function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 'task' | 'person'> {
   const sender = (from ?? {}) as Partial<Sender>;
   const task = taskOf(sender);
   if (task) return { task, text: asks ? 'Question from' : answers ? 'Answer from' : 'Message from' };
-  if (sender.kind !== 'wallfacer') return { text: 'Message to the agent' };
+  if (sender.kind !== 'wallfacer') return { text: 'Message to the agent', person: true };
   return { text: TOLD[text(about) as MessageTopic] ?? 'Message from Wallfacer' };
 }
 
@@ -133,37 +152,36 @@ const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
   { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'Question to' : answers ? 'Answer to' : 'Message to' });
 
 /** All the words of a message, those of the comments that went with it too, as the agent was given them. */
-export const wordsIn = ({ text: said, comments }: Data) => [text(said), ...((comments ?? []) as Asked[]).map((c) => c.words ?? '')].filter(Boolean).join('\n\n');
+const wordsIn = ({ text: said, comments }: Data) => [text(said), ...((comments ?? []) as Asked[]).map((c) => c.words ?? '')].filter(Boolean).join('\n\n');
 
-/** The history, the latest entry first. */
+/** What has happened, the first thing first. What an agent did in a turn, and its answer, are not among it. */
 export function entriesOf(events: TaskEvent[]): Entry[] {
-  const tests = new Set(answersOf(events).filter((a) => a.test).map((a) => a.id));
   const entries: Entry[] = [];
-  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', { task, files }: Pick<Entry, 'task' | 'files'> = {}) => {
+  let turned = false; // a turn has begun since the last entry
+  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', more: Pick<Entry, 'task' | 'files' | 'person' | 'state'> = {}) => {
     const last = entries.at(-1);
     // A watcher may report the same thing again and again.
-    if (last && !files && last.text === sentence && (last.body ?? '') === body && last.task?.id === task?.id) { last.at = e.created_at; return; }
-    entries.push({ id: e.id, at: e.created_at, text: sentence, task, tone, body: body || undefined, files });
+    if (last && !turned && !more.files && last.text === sentence && (last.body ?? '') === body && last.task?.id === more.task?.id) { last.at = e.created_at; return; }
+    turned = false;
+    entries.push({ id: e.id, at: e.created_at, text: sentence, tone, body: body || undefined, ...more });
   };
   const given = new Set<string>();
   for (const e of events) {
     const d = data(e);
+    turned ||= isTurn(e);
     switch (e.event_type) {
       case 'state_change': {
         const said = change(d);
-        if (said) add(e, said.text, said.tone);
+        if (said) add(e, said.text, said.tone, '', { state: d.to as TaskStatus });
         break;
       }
-      case 'output':
-        if (!fromInside(e) && text(d.result)) add(e, tests.has(e.id) ? 'Test agent answered' : 'Agent answered', 'neutral', text(d.result));
-        break;
       case 'message':
       case 'letter': {
         // One that was not answered when an agent or the server stopped is given again.
         const again = given.has(text(d.id));
         given.add(text(d.id));
         const said = e.event_type === 'letter' ? sent(d) : received(d);
-        if (!again) add(e, said.text, 'neutral', wordsIn(d), { task: said.task, files: d.files as AttachedFile[] | undefined });
+        if (!again) add(e, said.text, 'neutral', wordsIn(d), { ...said, files: d.files as AttachedFile[] | undefined });
         break;
       }
       case 'error': add(e, 'Error', 'err', text(d.error) || text(d.message)); break;
@@ -180,11 +198,11 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
       }
       case 'prompt_round': add(e, 'Prompt changed in a chat'); break;
       case 'prompt_round_revert': add(e, 'Prompt change undone'); break;
-      // Spans are drawn as the timeline, and what a program wrote to its error
-      // output is part of the log.
+      // Turns and their answers are the steps, the other spans the timeline, and what a program
+      // wrote to its error output is part of the log.
     }
   }
-  return entries.reverse();
+  return entries;
 }
 
 /** When the agent began what it is doing now, or NaN. */

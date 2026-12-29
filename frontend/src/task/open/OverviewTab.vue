@@ -33,7 +33,7 @@ const talks = computed(() => (props.task.shared ? !!team.board && !props.task.sh
 const spoken = computed(() => talks.value && !!props.task.remarks?.length);
 
 /** Why it has failed stands above the title, and here what the agent or the system said. */
-const problem = computed(() => (props.task.status === 'failed' ? entriesOf(props.events).find((e) => e.tone === 'err' && e.body)?.body ?? '' : ''));
+const problem = computed(() => (props.task.status === 'failed' ? entriesOf(props.events).findLast((e) => e.tone === 'err' && e.body)?.body ?? '' : ''));
 // The answer of a test belongs to the checks, and one that is the error is shown above.
 const result = computed(() => {
   const last = resultOf(props.events, props.task.steps);

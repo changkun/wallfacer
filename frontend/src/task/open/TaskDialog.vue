@@ -32,16 +32,15 @@ import ActivityTab from './ActivityTab.vue';
 import ChangesTab from './ChangesTab.vue';
 import { attemptStart, presentOf, runStart } from './events';
 import { useHistory } from './history';
-import HistoryTab from './HistoryTab.vue';
 import { isWorking } from './live';
 import OverviewTab from './OverviewTab.vue';
 import PreviewTab from './PreviewTab.vue';
 import { aboutTask, useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import { timelineOf } from './spans';
-import OpenSection from './OpenSection.vue';
 import TaskSide from './TaskSide.vue';
-import TaskTimeline from './TaskTimeline.vue';
+import { storyOf } from './story';
+import StoryView from './StoryView.vue';
 
 const props = defineProps<{
   task: TaskRecord;
@@ -61,16 +60,15 @@ const way = useWay();
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
-  { id: 'events', label: 'History' },
 ];
 /** Tabs of earlier versions, which old links name, and where their content is now. */
-const FORMER: Record<string, string> = { verification: 'overview' };
+const FORMER: Record<string, string> = { verification: 'overview', events: 'activity' };
 // A task that no agent has worked on has nothing to show on the others.
 const untouched = computed(() => props.task.kind === 'routine'
   || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));
 // The app runs from the working copy, which is gone once the work has landed.
 const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !['done', 'cancelled'].includes(props.task.status)));
-const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'events' : t.id !== 'preview' || runs.value)));
+const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'activity' : t.id !== 'preview' || runs.value)));
 const current = computed(() => tabs.value.find((t) => t.id === (FORMER[props.tab ?? ''] ?? props.tab))?.id
   ?? (props.task.status === 'in_progress' ? 'activity' : 'overview'));
 
@@ -178,13 +176,10 @@ const age = computed(() => {
             <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
           </p>
           <OverviewTab v-if="current === 'overview'" :task="task" :events="present" :usage="usage.data.value ?? []" @write="write" />
-          <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
+          <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />
+          <ActivityTab v-else-if="current === 'activity'" :task="task" :events="events" :usage="usage.data.value ?? []" :spans="spans" :timeline="timeline" />
           <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
-          <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @write="write" />
-          <template v-else>
-            <OpenSection v-if="!untouched" title="Timeline"><TaskTimeline :of="spans" :timeline="timeline" /></OpenSection>
-            <HistoryTab :task="task" :events="history" />
-          </template>
+          <PreviewTab v-else :task="task" :events="history" @write="write" />
         </div>
         <div v-if="writes" ref="foot" class="open-task__foot frost frost--foot"><ReplyForm ref="form" v-model:used="writing" :task="task" @goto="goto" /></div>
       </div>

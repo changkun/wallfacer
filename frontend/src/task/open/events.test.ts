@@ -10,7 +10,7 @@ const event = (event_type: EventType, data: unknown): TaskEvent => {
 };
 const to = (from: string, status: string, trigger = 'user') => event('state_change', { from, to: status, trigger });
 const turn = (label: string) => event('span_start', { phase: 'agent_turn', label });
-const said = (events: TaskEvent[]) => entriesOf(events).reverse().map((e) => e.text + (e.body ? `: ${e.body}` : ''));
+const said = (events: TaskEvent[]) => entriesOf(events).map((e) => e.text + (e.body ? `: ${e.body}` : ''));
 
 describe('the history of a task', () => {
   it('says what happened, and never prints a value of the server', () => {
@@ -22,9 +22,8 @@ describe('the history of a task', () => {
       to('in_progress', 'waiting', 'system'), to('waiting', 'in_progress', 'auto_test'), turn('test_3'), event('output', { result: 'All good. PASS' }),
       to('in_progress', 'waiting', 'system'), to('waiting', 'committing', 'auto_submit'), to('committing', 'done', 'system'),
     ])).toEqual([
-      'Created', 'Started by automation', 'Agent answered: Which port?', 'Waiting for you', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
-      'Resumed with a message', 'Agent answered: Built it.', 'Waiting for you', 'Test started by automation',
-      'Test agent answered: All good. PASS', 'Waiting for you', 'Merge started by automation', 'Done',
+      'Created', 'Started by automation', 'Waiting for you', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
+      'Resumed with a message', 'Waiting for you', 'Test started by automation', 'Waiting for you', 'Merge started by automation', 'Done',
     ]);
   });
 
@@ -54,8 +53,7 @@ describe('the history of a task', () => {
       event('message', { id: 'm2', from: { kind: 'wallfacer' }, about: 'test', text: 'It does not start' }),
       event('message', { id: 'm3', from: { kind: 'wallfacer' }, about: 'conflict', text: 'a.go' }),
     ])).toEqual([
-      'Message to the agent: Port 80', 'Agent answered: Interrupted',
-      'Test report sent to the agent: It does not start', 'Agent asked to resolve a conflict: a.go',
+      'Message to the agent: Port 80', 'Test report sent to the agent: It does not start', 'Agent asked to resolve a conflict: a.go',
     ]);
   });
 
@@ -69,6 +67,8 @@ describe('the history of a task', () => {
   it('writes what is reported over and over once, with the time of the last', () => {
     const [a, b] = [event('system', { result: 'Auto-syncing.' }), event('system', { result: 'Auto-syncing.' })];
     expect(entriesOf([a, b])).toMatchObject([{ text: 'Auto-syncing.', at: b.created_at }]);
+    // In another turn it is another time.
+    expect(entriesOf([a, turn('implementation_2'), b])).toHaveLength(2);
   });
 });
 
