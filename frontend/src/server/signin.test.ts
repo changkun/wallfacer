@@ -54,7 +54,7 @@ it('asks to sign in again when the session has ended meanwhile', async () => {
 
 it('signs out', async () => {
   const { at, sent } = await open('/account', { 'POST /api/signout': null, 'GET /api/me/identities': [], 'GET /api/me/computers': [] });
-  await press('Acme', document.querySelector('header')!);
+  await press('Ada', document.querySelector('header')!);
   await press('Sign out');
   expect(sent('POST /api/signout')).toHaveLength(1);
   expect(at()).toBe('/signin?return=/account');

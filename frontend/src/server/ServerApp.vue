@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The frame of the console on a server: a bar with the menu of the person, and
-// the page. Whoever is not signed in goes to the sign-in and comes back from
+// The frame of the console on a server: a bar with the organization on screen and the menu
+// of the person, and the page. Whoever is not signed in goes to the sign-in and comes back from
 // there to the page they asked for.
 import { computed, watch } from 'vue';
 import { useHead } from '@unhead/vue';
@@ -10,6 +10,7 @@ import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import EnlargedDiagram from '../ui/diagram/EnlargedDiagram.vue';
 import LoadState from '../ui/LoadState.vue';
 import OfflineBar from '../ui/OfflineBar.vue';
+import PageBar from '../ui/PageBar.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useConnection } from '../lib/connection';
 import { connState } from '../lib/live';
@@ -20,6 +21,7 @@ import { useProfileStore } from './profile';
 const route = useRoute();
 const router = useRouter();
 const profile = useProfileStore();
+const organization = computed(() => profile.me?.organizations?.find((o) => o.slug === route.params.org)?.name);
 usePrefsStore(); // puts the theme on the page
 
 useHead(computed(() => ({ title: [route.meta.title, 'Wallfacer'].filter(Boolean).join(' · ') })));
@@ -35,11 +37,10 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
 
 <template>
   <div class="server">
-    <header v-if="profile.me" class="server-bar frost">
-      <BrandMark :size="22" />
-      <RouterLink to="/" class="server-name">Wallfacer</RouterLink>
-      <div class="server-menu"><PersonMenu /></div>
-    </header>
+    <PageBar v-if="profile.me" class="server-bar" :name="organization ?? 'Wallfacer'" :to="organization ? undefined : '/'">
+      <template #before><RouterLink to="/" class="server-mark" aria-label="Wallfacer"><BrandMark :size="22" /></RouterLink></template>
+      <PersonMenu />
+    </PageBar>
     <OfflineBar />
     <RouterView v-if="route.meta.signedOut" />
     <div v-else-if="!profile.me" class="server-wait">
@@ -65,21 +66,10 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
 .server-bar {
   position: sticky;
   top: 0;
+  border-radius: 0;
+}
+.server-mark {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  height: 44px;
-  padding: 0 12px 0 14px;
-  border-bottom: 1px solid var(--rule);
-}
-.server-name {
-  color: var(--ink);
-  font-weight: var(--fw-medium);
-  text-decoration: none;
-}
-.server-menu {
-  margin-left: auto;
 }
 .server-wait {
   width: min(480px, 100%);

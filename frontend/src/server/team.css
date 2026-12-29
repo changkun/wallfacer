@@ -1,4 +1,5 @@
-/* A board on the page of an organization: what is chosen, over the columns. */
+/* A board on the page of an organization. What is chosen is in the bar, or over the columns
+   where that has no room. */
 .team {
   flex: 1;
   min-width: 0;
@@ -8,9 +9,12 @@
 }
 .team__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
-  /* The words of the choices begin where the title does. */
+  gap: 4px;
+  min-width: 0;
+}
+/* The words of the choices begin where the columns do. */
+.team > .team__bar {
+  flex-wrap: wrap;
   margin-left: -9px;
 }

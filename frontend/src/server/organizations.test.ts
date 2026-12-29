@@ -18,7 +18,7 @@ it('opens the organization that was open last', async () => {
 
 it('goes to another organization from the menu', async () => {
   const { at, sent } = await open('/o/acme', { 'PUT /api/me/organization': null });
-  await press('Acme', document.querySelector('header')!);
+  await press('Ada', document.querySelector('header')!);
   expect(control('Acme', document.querySelector('[role="menu"]')!).getAttribute('aria-checked')).toBe('true');
   await press('Chess club');
   expect(sent('PUT /api/me/organization')).toEqual([{ organization: 'chess' }]);
@@ -132,6 +132,7 @@ it('renames the organization', async () => {
     'GET /api/me/profile': () => me,
     'PATCH /api/o/acme': ({ name }: { name: string }) => { me = { ...ADA, organizations: [{ slug: 'acme', name, role: 'owner' }] }; return null; },
   });
+  await press('More for Acme');
   await press('Rename');
   await fill(document.querySelector('[role="alertdialog"] input')!, 'Acme Labs');
   await press('Rename', document.querySelector('[role="alertdialog"]')!);

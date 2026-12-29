@@ -47,14 +47,14 @@ function select(id: string) {
     :disabled="opening.busy()" @select="select"
   >
     <PersonMark :name="profile.me.name" :picture="profile.me.picture" />
-    <span class="person-menu__name">{{ here?.name ?? profile.me.name }}</span>
+    <span class="person-menu__name topbar__word">{{ profile.me.name }}</span>
     <AppIcon name="chevron-down" :size="12" />
   </AppMenu>
 </template>
 
 <style scoped>
 .person-menu__name {
-  max-width: 40vw;
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   /* The line is as high as its letters, which cuts the ends of some. */

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // A page with one question: what it is about, and what to do.
+import { usePageHeading } from '../ui/bar';
+
 defineProps<{ title: string }>();
+usePageHeading(() => true);
 </script>
 
 <template>

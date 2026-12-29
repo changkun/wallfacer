@@ -10,6 +10,8 @@ import TeamTask from '../team/TeamTask.vue';
 import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import { barIsTight } from '../ui/bar';
+import InBar from '../ui/InBar.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useBoardLive } from './boardLive';
 
@@ -35,11 +37,13 @@ const close = () => router.replace({ query: { board: props.id } });
 <template>
   <LoadState v-slot="{ value }" :of="live" failed="The board could not be loaded.">
     <div class="team">
-      <div class="team__bar">
-        <slot />
-        <AppSelect v-model="asked" :options="choices" aria-label="Whose tasks" small />
-        <button type="button" class="icon-btn team__settings" title="Settings of the board" aria-label="Settings of the board" @click="settings = true"><AppIcon name="settings" /></button>
-      </div>
+      <InBar place="tools" :off="barIsTight">
+        <div class="team__bar">
+          <slot />
+          <AppSelect v-model="asked" :options="choices" aria-label="Whose tasks" small />
+          <button type="button" class="icon-btn" title="Settings of the board" aria-label="Settings of the board" @click="settings = true"><AppIcon name="settings" /></button>
+        </div>
+      </InBar>
       <TeamColumns class="team__board" :board="value" :whose="whose" @write="writing = true" />
     </div>
     <TeamTask v-if="openId" :id="openId" :key="openId" :board="value" @close="close" />
@@ -51,8 +55,3 @@ const close = () => router.replace({ query: { board: props.id } });
 </template>
 
 <style scoped src="./team.css"></style>
-<style scoped>
-.team__settings {
-  margin-left: auto;
-}
-</style>

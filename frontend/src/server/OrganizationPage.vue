@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import AppMenu from '../ui/AppMenu.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import { useAction } from '../ui/action';
@@ -32,11 +33,11 @@ async function rename(from: string) {
 </script>
 
 <template>
-  <PageFrame v-if="place" class="organization" :title="place.name" width="full">
+  <PageFrame v-if="place" class="organization" width="full">
     <template v-if="place.role === 'owner'" #actions>
-      <button type="button" class="btn quiet at-edge" :disabled="renaming.busy()" @click="rename(place.name)">Rename</button>
+      <span class="organization__more"><AppMenu :items="[{ id: 'rename', label: 'Rename', icon: 'edit' }]" :label="`More for ${place.name}`" :disabled="renaming.busy()" @select="rename(place.name)" /></span>
     </template>
-    <PageTabs v-slot="{ tab }" :label="place.name" :tabs="TABS">
+    <PageTabs v-slot="{ tab }" :label="place.name" :tabs="TABS" of-page>
       <BoardsTab v-if="tab === 'board'" :org="slug" :organization="place.name" />
       <div v-else-if="tab === 'shipping'" class="cards">
         <ProposedShipping :org="slug" :organization="place.name" :owner="place.role === 'owner'" />
@@ -52,6 +53,11 @@ async function rename(from: string) {
 </template>
 
 <style scoped>
+/* After what the board has there. */
+.organization__more {
+  display: flex;
+  order: 1;
+}
 .cards {
   display: grid;
   gap: 16px;

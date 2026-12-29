@@ -37,7 +37,7 @@ const choice = (name: string) => document.querySelector<HTMLElement>(`[role="com
 async function choose(name: string, option: RegExp) {
   choice(name).click();
   await settle();
-  await press(option);
+  await press(option, document.querySelector('[role="listbox"]')!);
 }
 
 it('shows what everybody works on, whose it is, and what waits for whom', async () => {

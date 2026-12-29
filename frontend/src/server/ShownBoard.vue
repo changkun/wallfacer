@@ -8,6 +8,8 @@ import BoardFrame from '../board/BoardFrame.vue';
 import { COLUMN_OF, COLUMNS, type Column, type ColumnId } from '../board/columns';
 import { instant } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
+import { barIsTight } from '../ui/bar';
+import InBar from '../ui/InBar.vue';
 import ShownCard from './ShownCard.vue';
 import type { Team } from './shownBoard';
 import type { ShownTask } from './shownTask';
@@ -79,12 +81,14 @@ const away = computed(() => {
 
 <template>
   <div class="team">
-    <div class="team__bar">
-      <slot />
-      <AppSelect v-model="askedPerson" :options="personChoices" aria-label="Whose tasks" small />
-      <AppSelect v-model="askedWorkspace" :options="workspaceChoices" aria-label="Workspace" small />
-      <span v-if="away" class="team__away" title="What they work on is not here, because no computer of theirs is connected">Not connected: {{ away }}</span>
-    </div>
+    <InBar place="tools" :off="barIsTight">
+      <div class="team__bar">
+        <slot />
+        <AppSelect v-model="askedPerson" :options="personChoices" aria-label="Whose tasks" small />
+        <AppSelect v-model="askedWorkspace" :options="workspaceChoices" aria-label="Workspace" small />
+      </div>
+    </InBar>
+    <p v-if="away" class="team__away" title="What they work on is not here, because no computer of theirs is connected">Not connected: {{ away }}</p>
     <BoardFrame class="team__board" :order="order">
       <BoardColumn v-for="{ id, name, column } in columns" :id="id" :key="id" :name="name" :column="column" :filtered="!!person || !!workspace" :empty="EMPTY[id]">
         <ShownCard v-for="s in column.shown" :key="s.task.id" :of="s" />
@@ -97,13 +101,8 @@ const away = computed(() => {
 <style scoped src="./team.css"></style>
 <style scoped>
 .team__away {
-  margin-left: auto;
+  margin: 0 0 6px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-@media (max-width: 720px) {
-  .team__away {
-    margin-left: 9px;
-  }
 }
 </style>
