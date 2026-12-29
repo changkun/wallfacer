@@ -70,6 +70,15 @@ func TestNext(t *testing.T) {
 	}
 }
 
+// TestHowToAnswer checks that the form that an agent is shown is the one that is read. An example
+// in ordinary words is taken for what the person has written.
+func TestHowToAnswer(t *testing.T) {
+	_, answers := comments.Answers(comments.HowToAnswer)
+	if text, _, _ := strings.Cut(answers[1], "\n"); !strings.HasPrefix(text, "<") || !strings.HasSuffix(text, ">") {
+		t.Errorf("the example says %q", text)
+	}
+}
+
 func TestAnswers(t *testing.T) {
 	for name, tt := range map[string]struct {
 		text, rest string

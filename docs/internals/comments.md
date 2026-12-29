@@ -53,7 +53,7 @@ The answer comes back in the last text of the agent, which every program has:
 
 ```
 --- comment 2
-Renamed it everywhere.
+<what you did about comment 2>
 ```
 
 `TakeAnswers` takes these parts out of the answer of a task, and the runner stores them before the task waits again. A chat keeps its answer as it was written, and the console shows the lines as headings. A thread that the agent does not mention gets an answer without a text: it has finished without a word about it. **That is no failure.** Agents do forget.

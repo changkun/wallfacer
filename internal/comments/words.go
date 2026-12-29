@@ -161,7 +161,7 @@ func code(s string) string {
 const HowToAnswer = `When you are done, answer each comment on its own. At the very end of your last answer, write for each of them a line with its number and below it what you did about it, or why you did nothing, in one or two sentences:
 
 --- comment 1
-Renamed it everywhere.
+<what you did about comment 1>
 
 The person reads this beside the lines that the comment is about, so leave it out of the rest of your answer.`
 
