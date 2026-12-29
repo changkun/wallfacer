@@ -1,5 +1,5 @@
-// The groups in which the board shows its tasks: the columns of one layout and the sections of
-// the other. A task is in one group. Grouping changes no task.
+// The groups in which the board shows its tasks: its columns, the sections of its list and its
+// lanes. A task is in one group. Grouping changes no task.
 import { computed } from 'vue';
 import { logoOf, modelName, modelOfTask } from '../models/models';
 import { useProjectsStore } from '../projects/projects';
@@ -12,12 +12,14 @@ import { COLUMNS, statusHead, TOGETHER, type ColumnId } from './columns';
 import { ordered } from './order';
 import { columnOf, type Placed } from './placed';
 import { orderTags } from './tagBadge';
-import type { GroupBy } from './view';
+import type { BoardView, GroupBy } from './view';
 
 export type Group = GroupOf<Placed>;
 
 const STATUSES = Object.keys(COLUMNS) as ColumnId[];
 const EVERYTHING: Head = { id: 'all', name: 'Tasks' };
+/** What a task has beside its state. */
+const KINDS = ['project', 'person', 'tag', 'model'] as const satisfies GroupBy[];
 
 /** The tag that a task is grouped by: its first that is a label and no priority or impact. */
 export const labelTag = (tags: readonly string[]) => orderTags(tags).find((t) => t.kind === 'label')?.rawTag ?? '';
@@ -28,20 +30,6 @@ export function useGrouping() {
   const team = useTeamStore();
   const config = useConfigStore();
   const people = computed(() => team.board?.view);
-
-  /** Those by which this workspace can be grouped now. */
-  const choices = computed(() => ([
-    ['status', 'Status', true],
-    ['project', 'Project', projects.together],
-    ['person', 'Person', !!people.value],
-    ['tag', 'Tag', board.cards.some((c) => labelTag(c.tags))],
-    ['model', 'Model', board.cards.some((c) => c.task)],
-    ['none', 'None', true],
-  ] as const satisfies [GroupBy, string, boolean][]).filter(([, , there]) => there).map(([value, label]) => ({ value, label })));
-  /** The choice, unless there is nothing of that kind here. */
-  const possible = (by: GroupBy, otherwise: GroupBy) => (choices.value.some((c) => c.value === by) ? by : otherwise);
-  const group = computed(() => possible(board.view.group, 'status'));
-  const rows = computed(() => (possible(board.view.rows, 'none') === group.value ? 'none' : possible(board.view.rows, 'none')));
 
   const personHead = (id: string): Head => {
     const view = people.value;
@@ -65,11 +53,41 @@ export function useGrouping() {
       case 'none': return EVERYTHING;
     }
   }
+
+  /** Those of which this workspace has something, which a choice of before can still be. */
+  const possible = computed(() => {
+    const there = { project: projects.together, person: !!people.value, tag: board.cards.some((c) => labelTag(c.tags)), model: board.cards.some((c) => c.task) };
+    return KINDS.filter((by) => there[by]);
+  });
+  /** Those that divide the tasks of this moment. */
+  const dividing = computed(() => possible.value.filter((by) => new Set(board.cards.map((c) => headOf(by, c).id)).size > 1));
+
+  /** What the lanes are, or would be, and none where nothing divides the tasks. */
+  const lanesBy = computed<GroupBy>(() => {
+    const { layout: now, lanes: chosen } = board.view;
+    return (now === 'lanes' ? possible : dividing).value.find((by) => by === chosen) ?? dividing.value[0] ?? 'none';
+  });
+  /** There are no lanes where these would be one. */
+  const layout = computed<BoardView['layout']>(() => (board.view.layout === 'lanes' && lanesBy.value === 'none' ? 'columns' : board.view.layout));
+  /** By what a layout has its columns or its sections. A single column would be a list. */
+  function groupIn(of: BoardView['layout']): GroupBy {
+    if (of === 'lanes') return 'status';
+    const { group: chosen } = board.view;
+    return chosen === 'none' && of === 'list' ? 'none' : possible.value.find((by) => by === chosen) ?? 'status';
+  }
+  const group = computed(() => groupIn(layout.value));
+
+  /** What can be chosen in the layout that is shown. The choice of before stays among them. */
+  const choices = computed<GroupBy[]>(() => {
+    const kinds = (now: GroupBy) => possible.value.filter((by) => by === now || dividing.value.includes(by));
+    if (layout.value === 'lanes') return kinds(lanesBy.value);
+    return ['status', ...kinds(group.value), ...(layout.value === 'list' ? ['none' as const] : [])];
+  });
+
   /** Those that are there also with nothing in them. */
   function always(by: GroupBy): Head[] {
-    if (by === 'status') return STATUSES.filter((id) => id !== 'done' || board.view.finished !== 'none').map(statusHead);
+    if (by === 'status') return STATUSES.map(statusHead);
     if (by === 'project') return projects.open.map((p) => projects.headOf(p.id));
-    if (by === 'none') return [EVERYTHING];
     return by === 'person' && people.value ? [personHead(people.value.you)] : [];
   }
 
@@ -82,7 +100,7 @@ export function useGrouping() {
     return { all: all('all'), shown: all('shown') };
   });
   const groups = computed(() => groupsOf(group.value, together.value));
-  const lanes = computed(() => (rows.value === 'none' ? [] : groupsOf(rows.value, together.value).filter((lane) => lane.all.length)));
+  const lanes = computed(() => (lanesBy.value === 'none' ? [] : groupsOf(lanesBy.value, together.value).filter((lane) => lane.all.length)));
 
-  return { choices, group, rows, groups, lanes, groupsOf, headOf };
+  return { layout, group, lanesBy, choices, together, groups, lanes, groupIn, groupsOf, headOf };
 }

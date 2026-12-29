@@ -8,7 +8,6 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useShippingStore, type TaskPull } from '../shipping/state';
 import { useResource } from '../ui/resource';
-import { useBoardStore } from './board';
 
 /** What a card is given about its task, which the task itself does not say. */
 export interface Facts {
@@ -24,7 +23,6 @@ export interface Facts {
 export function useBranchFacts() {
   const tasks = useTaskStore();
   const workspace = useOpenWorkspaceStore();
-  const board = useBoardStore();
   const shipping = useShippingStore();
 
   // Asked again when a task with a branch changes, and in another workspace. A
@@ -42,8 +40,7 @@ export function useBranchFacts() {
     { reloadOn: [waiting], forgetOn: [here] },
   );
   // The work of a finished task does not change any more.
-  const worked = computed(() => (board.view.shown.includes('size')
-    ? tasks.tasks.filter((t) => t.worktree_paths).map((t) => t.id + (isOver(t) ? t.status : t.updated_at)).sort().join() : ''));
+  const worked = computed(() => tasks.tasks.filter((t) => t.worktree_paths).map((t) => t.id + (isOver(t) ? t.status : t.updated_at)).sort().join());
   const sizes = useResource(
     async (signal) => (worked.value ? (await call('GET /tasks/sizes', { signal })).sizes : {}),
     { reloadOn: [worked], forgetOn: [here] },

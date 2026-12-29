@@ -1,23 +1,25 @@
 <script setup lang="ts">
 // The place for the columns of a board. Where there is no room for all they go on at the side, and
 // on a phone they are the parts of one page. A card that changes its place or its column glides
-// there; it is known by its attribute data-task.
+// there. --least is the width of a column that is not folded.
 import { computed, ref } from 'vue';
 import EmptyPage from '../ui/EmptyPage.vue';
 import { useGlide } from '../ui/motion';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   columns: { folded: boolean }[];
   /** Changes with each change of the order of the cards. */
   order: string;
+  /** What the cards are known by to glide, as in data-task. */
+  cards?: string;
   /** Stands in place of the parts where a phone has none. */
   empty?: string;
-}>();
+}>(), { cards: 'task', empty: '' });
 
 const grid = ref<HTMLElement | null>(null);
-defineExpose(useGlide(grid, 'task', () => props.order));
+defineExpose(useGlide(grid, props.cards, () => props.order));
 
-const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(236px, 1fr)')).join(' '));
+const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(var(--least, 236px), 1fr)')).join(' '));
 </script>
 
 <template>

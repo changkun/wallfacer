@@ -1,40 +1,34 @@
 // What a person can choose about how the board shows its tasks, see lib/display.
-import type { Choice, Layout, View } from '../lib/display';
+import { valuesIn, type Values, type View } from '../lib/display';
 
 export type GroupBy = 'status' | 'project' | 'person' | 'tag' | 'model' | 'none';
 export type OrderBy = 'hand' | 'newest' | 'changed' | 'cost' | 'impact';
-export type Property = 'model' | 'project' | 'tags' | 'person' | 'size' | 'time' | 'cost' | 'spec' | 'text' | 'notes';
 export type Finished = 'all' | 'week' | 'none';
+/** What a card can say beside its title. */
+export type Property = 'model' | 'project' | 'tags' | 'person' | 'size' | 'time' | 'cost' | 'spec' | 'text' | 'notes';
 
 export interface BoardView extends View {
-  layout: 'board' | 'list';
+  layout: 'columns' | 'list' | 'lanes';
   /** What the columns are, and the groups of a list. */
   group: GroupBy;
-  /** What divides the columns once more, across. */
-  rows: GroupBy;
+  /** What the lanes are, whose columns are the states. */
+  lanes: GroupBy;
   order: OrderBy;
+  cards: 'small' | 'large';
   finished: Finished;
-  /** Whether a column with nothing in it has its whole width. */
-  empty: boolean;
-  shown: Property[];
 }
 
-export const STANDARD: BoardView = {
-  layout: 'board', group: 'status', rows: 'none', order: 'hand', finished: 'all', empty: false,
-  shown: ['model', 'project', 'tags', 'person', 'size', 'time'],
+export const STANDARD: BoardView = { layout: 'columns', group: 'status', lanes: 'project', order: 'hand', cards: 'small', finished: 'all' };
+
+export const LAYOUTS: Record<BoardView['layout'], string> = { columns: 'Columns', list: 'List', lanes: 'Lanes' };
+export const GROUPS: Record<GroupBy, string> = { status: 'Status', project: 'Project', person: 'Person', tag: 'Tag', model: 'Model', none: 'None' };
+export const ORDERS: Record<OrderBy, string> = { hand: 'Manual', newest: 'Created', changed: 'Updated', cost: 'Cost', impact: 'Impact' };
+export const CARDS: Record<BoardView['cards'], string> = { small: 'Small', large: 'Large' };
+export const FINISHED: Record<Finished, string> = { all: 'All', week: 'Week', none: 'None' };
+
+export const VALUES: Values<BoardView> = {
+  layout: valuesIn(LAYOUTS), group: valuesIn(GROUPS), lanes: valuesIn(GROUPS), order: valuesIn(ORDERS), cards: valuesIn(CARDS), finished: valuesIn(FINISHED),
 };
 
-export const LAYOUTS: Layout<BoardView['layout']>[] = [{ value: 'list', label: 'List', icon: 'list' }, { value: 'board', label: 'Board', icon: 'board' }];
-
-export const FINISHED: Choice<Finished>[] = [{ value: 'all', label: 'All' }, { value: 'week', label: 'Past week' }, { value: 'none', label: 'None' }];
-
-export const ORDERS: { value: OrderBy; label: string }[] = [
-  { value: 'hand', label: 'Manual' }, { value: 'newest', label: 'Created' }, { value: 'changed', label: 'Updated' },
-  { value: 'cost', label: 'Cost' }, { value: 'impact', label: 'Impact' },
-];
-
-export const PROPERTIES: { value: Property; label: string }[] = [
-  { value: 'model', label: 'Model' }, { value: 'project', label: 'Project' }, { value: 'tags', label: 'Tags' }, { value: 'person', label: 'Person' },
-  { value: 'size', label: 'Size' }, { value: 'time', label: 'Time' }, { value: 'cost', label: 'Cost' },
-  { value: 'spec', label: 'Spec' }, { value: 'text', label: 'Text' }, { value: 'notes', label: 'Notes' },
-];
+const SMALL: Property[] = ['model', 'project', 'tags', 'person', 'size', 'time'];
+export const SAYS: Record<BoardView['cards'], Property[]> = { small: SMALL, large: [...SMALL, 'cost', 'spec', 'text', 'notes'] };

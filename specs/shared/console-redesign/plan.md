@@ -19,13 +19,18 @@ dispatched_task_id: null
 
 ## Overview
 
-`PlanPage.vue` has two views (`view.ts`): this list with its page (`SpecsView.vue`), and the
-map of what depends on what ([Secondary Screens](secondary-screens.md#map-of-the-plan)). The
-address decides: `?view=map` is the map, `?view=list` the list, and a spec or a prompt is in the
-list. An address without any of them, such as that of the navigation, gets the view that was
-chosen last in place of itself (`useWholeAddress`), so that Back leads from one view to the other. Both are the two layouts in the menu
-Display (`PlanDisplay.vue`), which is the one of the board (`ui/DisplayMenu.vue`) and stands at
-the same place in both.
+`PlanPage.vue` has three views (`view.ts`): this list with its page (`SpecsView.vue`), a
+[column for each status](#columns) (`SpecColumns.vue`), and the map of what depends on what
+([Secondary Screens](secondary-screens.md#map-of-the-plan)). The address decides: `?view=map`,
+`?view=columns` and `?view=list`, and a spec or a prompt is in the list. An address without any of
+them, such as that of the navigation, gets the view that was chosen last in place of itself
+(`useWholeAddress`), so that Back leads from one view to the other.
+
+They are chosen in the menu **View** (`PlanViewMenu.vue`), which is the one of the
+[board](board.md#view) and stands at the same place in all three. It draws them with the specs, and
+the map with the tasks too: the server works out the map, so it is asked for it only while the menu
+is open. Below the drawings are the groups of the list, and the order of the list and the columns.
+What is searched for stays when the view changes. A phone has no columns.
 
 A list beside a page. The list has everything that can be read in the plan; the
 page shows one of it: a spec, the roadmap of a folder, or the prompt of a task.
@@ -58,26 +63,28 @@ While the address names no spec and no prompt, the page beside the list is `Next
 map marks as next (`nextSteps` in `map/graph.ts`), in three groups, with the button for each. A
 task that waits has no **Done** there, because whether work is good is seen in the task. In a
 workspace without specs the same page says what a spec is and begins one in the chat; it has no
-heading then, and while there are no tasks either, there is neither a list nor the menu Display.
+heading then, and while there are no tasks either, there is neither a list nor the menu **View**.
 
 ## List
 
-`SpecList.vue`, from the top: the search, the finished specs whose code has changed, the offer
+`SpecList.vue`, from the top: the search with the status beside it, the finished specs whose code has changed, the offer
 to add missing headers, the task prompts, then the roadmaps and the specs. By folder, each
 folder of the workspace has its tree, closed at first. By status, by project or without groups,
 every spec stands by itself in one list over all folders, with the groups open at first: a spec
 and the one above it can belong to two groups, and a tree torn apart would show neither.
 A project is a group only while several are shown together; a view that has it kept falls back
-to the folders.
+to the folders. The status is one, or **Open**, which is all that is neither complete nor archived.
+**All** is without the archived specs, and **Archived** has only them.
 
 `useSpecRows.ts` puts together the filter, the groups, the order and what is folded, and
 `tree.ts` makes the rows. While a filter narrows the list, everything in it is open, and what is
 folded then is forgotten with the next filter.
 
 A row is one line: the name, and at its end the marks (`SpecMarks.vue`), of which the state is
-the last. The day, the task and the state have a width of their own and keep it where a spec has
-none, so that nothing moves when the tasks load. What the head of a group says is not repeated
-in its rows. Before the name are only the controls: the arrow of what has specs below it, and the
+the last. `marks.ts` decides which there are: only what tells the specs apart that are listed. The
+state is there when they have more than one and the head of the group does not say it, the day when
+it is what they are ordered by, and the task while somebody works on it. The day, the task and the
+state have a width of their own and keep it where a spec has none. Before the name are only the controls: the arrow of what has specs below it, and the
 box of what can be dispatched. `SpecTree.vue` is one stop for Tab. Arrow keys, Home and End
 move, Enter opens, Space selects what can be dispatched, and Shift extends the
 selection.
@@ -87,6 +94,15 @@ whatever status was chosen, and only then offers to confirm all of them. It look
 when the plan opens, when the page is seen again, and every five minutes.
 
 The list is 200 to 520 px wide and folds to a strip of 30 px.
+
+## Columns
+
+`SpecColumns.vue` has a column for each status that a spec can have while it counts, also with
+nothing in it, and one for the documents where there are some. The frame, the columns and folding
+them are those of the board (`board/BoardFrame.vue`, `board/BoardColumn.vue`). A card
+(`SpecCard.vue`) is a link to the spec, which opens in the list, and Back returns. Below the title
+is how many specs block it, the folder or the project where there are several, and the marks of the
+list without the state. Archived specs are not there: they are a status of the list.
 
 ## Page of a spec
 
@@ -126,6 +142,6 @@ bar leads back to the list, which stays alive behind the page, with its filter a
 ## Checks
 
 `PlanPage.test.ts` and `comments.test.ts` drive the page as a person does. The
-scenes `plan`, `plan-list`, `plan-prompt`, `plan-roadmap`, `plan-archived` and
+scenes `plan`, `plan-list`, `plan-columns`, `plan-view`, `plan-prompt`, `plan-roadmap`, `plan-archived` and
 `plan-comments` of `frontend/scripts/ui-shots` open it in a browser in three
 widths and both themes.

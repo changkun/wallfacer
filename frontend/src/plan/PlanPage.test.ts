@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import type { GraphNode, Project, SpecNode } from '../api/types';
+import { GLYPH_COLOR } from '../lib/labels';
 import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useProjectsStore } from '../projects/projects';
@@ -71,7 +72,7 @@ const row = (name: string) => {
   return found;
 };
 const dialog = () => document.querySelector('[role="dialog"], [role="alertdialog"]')!;
-/** Chooses one of the values of a line of the menu Display. */
+/** Chooses one of the values of a select, by its name. */
 async function choose(line: string, option: string) {
   document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${line}"]`)!.click();
   await settle();
@@ -479,12 +480,15 @@ describe('the list', () => {
   it('shows the specs of one status, and the archived ones, as the person chooses', async () => {
     await open(several);
     expect(names()).toEqual(['Alpha', 'Beta', 'Gamma']);
-    await press('Display');
-    await choose('Filter', 'Complete');
+    await choose('Status', 'Complete');
     expect(names()).toEqual(['Beta']);
-    await press('Archived');
-    expect(names()).toEqual(['Beta', 'Delta']);
-    await press('Reset');
+    await choose('Status', 'Archived');
+    expect(names()).toEqual(['Delta']);
+    await choose('Status', 'Open');
+    expect(names()).toEqual(['Alpha', 'Gamma']);
+    await choose('Status', 'Testing');
+    expect(document.querySelector('aside')!.textContent).toContain('No testing specs.');
+    await choose('Status', 'All');
     expect(names()).toEqual(['Alpha', 'Beta', 'Gamma']);
   });
 
@@ -523,8 +527,7 @@ describe('the list', () => {
 
   it('stays when all specs are archived, so that they can be brought back', async () => {
     await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'archived' })] });
-    await press('Display');
-    await press('Archived');
+    await choose('Status', 'Archived');
     expect(row('Alpha')).toBeTruthy();
   });
 
@@ -602,11 +605,11 @@ describe('how the list shows the specs', () => {
 
   it('puts them into groups by their status, each by itself, and keeps what is folded', async () => {
     await start();
-    await press('Display');
-    await choose('Groups', 'Status');
+    await press('View');
+    await choose('Group', 'Status');
     expect(lines()).toEqual(['Drafted1', '- Page', 'Validated2', '- Big', '- One', 'Complete1', '- Two', 'Documents1', '- Read me']);
     // The head of the group says the status.
-    expect(marks('One')).toEqual([]);
+    expect(marks('One')).toEqual(['Task: Build it, in progress']);
     lineOf('Validated').click();
     await settle();
     expect(lines()).toEqual(['Drafted1', '- Page', 'Validated2', 'Complete1', '- Two', 'Documents1', '- Read me']);
@@ -617,8 +620,8 @@ describe('how the list shows the specs', () => {
   it('puts them into groups by their project, where the page shows several', async () => {
     await start({ group: 'project' });
     expect(lines()[0]).toBe('app3');
-    await press('Display');
-    document.querySelector<HTMLElement>('[role="combobox"][aria-label="Groups"]')!.click();
+    await press('View');
+    document.querySelector<HTMLElement>('[role="combobox"][aria-label="Group"]')!.click();
     await settle();
     expect(wordsOf(document.querySelector('[role="listbox"]')!)).toBe('Folder Status None');
     useProjectsStore().tell([{ id: '', name: 'General' }, { id: 'web', name: 'Website' }] as Project[]);
@@ -629,24 +632,35 @@ describe('how the list shows the specs', () => {
   it('has them in one list in the order that the person chooses', async () => {
     await start({ group: 'none' });
     expect(lines()).toEqual(['- Big', '- Two', '- One', '- Page', '- Read me']);
-    await press('Display');
+    await press('View');
     await choose('Order', 'Updated');
     expect(lines()).toEqual(['- One', '- Page', '- Two', '- Big', '- Read me']);
     await choose('Order', 'Name');
     expect(lines()).toEqual(['- Big', '- One', '- Page', '- Read me', '- Two']);
-    await choose('Groups', 'Folder');
+    await choose('Group', 'Folder');
     expect(lines()).toEqual(['app3', '- Big', '- One', '- Two', 'web2', '- Page', '- Read me']);
   });
 
-  it('shows of each what the person chooses, at the end of its line', async () => {
+  it('has at the end of each line what tells the specs apart', async () => {
     await start();
-    expect([marks('Big'), marks('One')]).toEqual([['1/2', 'Validated'], ['Validated']]);
-    await press('Display');
-    const chips = document.querySelector('[role="group"][aria-label="Show"]')!;
-    await press('Updated', chips);
-    await press('Task', chips);
-    await press('Status', chips);
-    expect([marks('Big'), marks('One'), marks('Read me')]).toEqual([['1/2', 'Dec 1'], ['Dec 20', 'Task: Build it, in progress'], ['']]);
+    expect([marks('Big'), marks('One'), marks('Two')]).toEqual([['1/2', 'Validated'], ['Task: Build it, in progress', 'Validated'], ['Complete']]);
+    // The date says why the lines are in this order.
+    await press('View');
+    await choose('Order', 'Updated');
+    expect([marks('Big'), marks('One')]).toEqual([['1/2', 'Dec 1', 'Validated'], ['Dec 20', 'Task: Build it, in progress', 'Validated']]);
+    await choose('Order', 'Default');
+    // Of one status, all have the same.
+    await choose('Status', 'Validated');
+    expect([marks('Big'), marks('One')]).toEqual([['1/2'], ['Task: Build it, in progress']]);
+    // What a finished task has done is in the status.
+    useTaskStore().tasks = [{ ...task, status: 'done' }];
+    await settle();
+    expect(marks('One')).toEqual([]);
+  });
+
+  it('drops what cannot be chosen any more', async () => {
+    await start({ layout: 'board', group: 'author', status: 'complete', shown: ['task'] } as never);
+    expect(lines()).toEqual(['app1', '- Big', '- Two']);
   });
 
   it('opens the group of the spec that is open', async () => {
@@ -679,13 +693,118 @@ describe('how the list shows the specs', () => {
   });
 });
 
-describe('the two views', () => {
+describe('the specs in columns', () => {
+  const PLAN = [
+    aSpec('specs/app/a.md', { title: 'Alpha', status: 'drafted', updated: '2026-12-01' }), aSpec('specs/app/b.md', { title: 'Beta', status: 'drafted', updated: '2026-12-09' }, { blocked_by: ['specs/app/a.md'] }),
+    aSpec('specs/web/c.md', { title: 'Gamma', status: 'complete' }), aSpec('specs/web/d.md', { title: 'Delta', status: 'archived' }),
+  ];
+  const columns = () => Object.fromEntries([...document.querySelectorAll('section[data-board-column]')].map((c) => [c.getAttribute('aria-label')!, [...c.querySelectorAll('.spec-card h3')].map((t) => t.textContent)]));
+  const card = (name: string) => [...document.querySelectorAll('.spec-card')].find((c) => c.querySelector('h3')!.textContent === name)!;
+
+  it('has one for each status, also with nothing in it, and a press opens a spec in the list', async () => {
+    const { router } = await open({ [WS]: PLAN });
+    await press('View');
+    await press('Columns');
+    expect(router.currentRoute.value.fullPath).toBe('/plan?view=columns');
+    expect(columns()).toEqual({ Vague: [], Drafted: ['Alpha', 'Beta'], Validated: [], Testing: [], Stale: [], Complete: ['Gamma'] });
+    await press('Beta');
+    expect([heading(), router.currentRoute.value.fullPath]).toEqual(['Beta', '/plan?spec=specs/app/b.md']);
+    router.back();
+    await settle();
+    expect(columns().Drafted).toEqual(['Alpha', 'Beta']);
+    // It is what the plan opens with from now on.
+    await router.push('/plan');
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/plan?view=columns');
+  });
+
+  it('has on a card what tells it apart, and not its status', async () => {
+    await open({ [WS]: [...PLAN, aSpec('specs/notes.md', { title: 'Notes', status: '' as never, doc: true })] }, '/plan?view=columns');
+    expect(columns().Documents).toEqual(['Notes']);
+    expect([wordsOf(card('Alpha')), wordsOf(card('Beta'))]).toEqual(['Alphaapp', 'BetaBlocked by 1 specapp']);
+    expect(document.querySelector('.spec-card .glyph')).toBeNull();
+    await press('View');
+    await choose('Order', 'Updated');
+    expect(columns().Drafted).toEqual(['Beta', 'Alpha']);
+    expect(wordsOf(card('Alpha'))).toContain('Dec 1');
+  });
+
+  it('is searched from the bar, as the map is, and the words stay for the list', async () => {
+    await open({ [WS]: PLAN }, '/plan?view=columns', undefined, [], UnderBar);
+    await fill(field('Find a spec'), 'gam');
+    expect(columns()).toMatchObject({ Drafted: [], Complete: ['Gamma'] });
+    await fill(field('Find a spec'), 'zebra');
+    expect(wordsOf(document.querySelector('main')!)).toContain('No matches for “zebra”.');
+    await press('Clear');
+    expect(columns().Drafted).toHaveLength(2);
+    await fill(field('Find a spec'), 'gam');
+    await press('View');
+    await press('List');
+    expect([(field('Find a spec') as HTMLInputElement).value, names()]).toEqual(['gam', ['Gamma']]);
+  });
+
+  it('folds a column, and goes from card to card with the arrows', async () => {
+    await open({ [WS]: PLAN }, '/plan?view=columns');
+    const link = (name: string) => card(name).querySelector<HTMLElement>('a')!;
+    link('Alpha').focus();
+    await key(link('Alpha'), 'ArrowDown');
+    expect(document.activeElement).toBe(link('Beta'));
+    await key(link('Beta'), 'ArrowRight');
+    expect(document.activeElement).toBe(link('Gamma'));
+    await press(/^Drafted/, document.querySelector('section[aria-label="Drafted"]')!);
+    expect(columns().Drafted).toEqual([]);
+  });
+
+  it('says what could not be loaded, and has no columns without specs', async () => {
+    await open({ [WS]: [] }, '/plan?view=columns', { 'GET /specs/tree': new Refusal(500, 'The disk is full.') });
+    expect(alerts()).toEqual([expect.stringContaining('The specs could not be loaded. The disk is full.')]);
+    server.answers({ 'GET /specs/tree': aTree({ [WS]: [] }) });
+    useTaskStore().tasks = [aTask({ id: 't1' })];
+    await useSpecStore().fetchTree();
+    await settle();
+    expect([wordsOf(document.querySelector('main')!), columns()]).toEqual(['No specs yet', {}]);
+  });
+});
+
+describe('the views', () => {
   const PLAN = { [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] };
+  const tiles = () => [...document.querySelectorAll('[role="radio"]')].map(wordsOf);
+  const drawn = (name: string) => [...control(name).querySelectorAll('rect[fill]')].map((r) => r.getAttribute('fill')).sort();
+
+  it('are drawn with the specs, and the map with the tasks too', async () => {
+    const node = (kind: 'spec' | 'task', ref: string, status: string): GraphNode => ({ id: `${kind}:${ref}`, kind, ref, label: ref, status, depth: 0 });
+    await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'validated' }), aSpec('specs/b.md', { title: 'Beta', status: 'complete' }), aSpec('specs/c.md', { status: 'archived' })] }, '/plan', {
+      'GET /graph': { nodes: [node('spec', 'specs/a.md', 'validated'), node('spec', 'specs/b.md', 'complete'), node('task', 't1', 'waiting'), node('task', 't2', 'done')], edges: [{ from: 'spec:specs/a.md', to: 'task:t1', kind: 'dispatch' }], critical_path: [], blocked: [] },
+    });
+    // The graph is loaded for the drawing, once somebody looks at it.
+    const asked = server.sent('GET /graph').length;
+    await press('View');
+    expect(server.sent('GET /graph')).toHaveLength(asked + 1);
+    const { part, done, wait } = GLYPH_COLOR;
+    expect([tiles(), drawn('List'), drawn('Columns')]).toEqual([['List', 'Columns', 'Map'], [done, part].sort(), [done, part].sort()]);
+    // What the map hides at first is not in its drawing.
+    expect([drawn('Map'), control('Map').querySelectorAll('line').length]).toEqual([[done, part, wait].sort(), 1]);
+    await press('View');
+    await choose('Status', 'Validated');
+    await press('View');
+    expect([drawn('List'), drawn('Columns')]).toEqual([[part], [done, part].sort()]);
+  });
+
+  it('have on a phone no columns, whatever was chosen in a wide window', async () => {
+    windowIs(390);
+    localStorage.setItem('wallfacer-display:plan', '{"layout":"columns"}');
+    await open(PLAN, '/plan', undefined, [], UnderBar);
+    expect(row('Alpha')).toBeTruthy();
+    await press('More actions', document.querySelector('header')!);
+    await press('View', document.querySelector('[role="menu"]')!);
+    expect(tiles()).toEqual(['List', 'Map']);
+  });
+
   const isMap = () => !!document.querySelector('main[aria-label="Map of the plan"]');
 
-  it('are chosen in Display, and the one that was chosen stays', async () => {
+  it('are chosen in View, and the one that was chosen stays', async () => {
     const { router } = await open(PLAN);
-    await press('Display');
+    await press('View');
     await press('Map');
     expect([isMap(), router.currentRoute.value.fullPath]).toEqual([true, '/plan?view=map']);
     await router.push('/plan');
@@ -697,7 +816,7 @@ describe('the two views', () => {
 
   it('are left with Back, for the one before', async () => {
     const { router } = await open(PLAN);
-    await press('Display');
+    await press('View');
     await press('Map');
     expect(isMap()).toBe(true);
     router.back();
@@ -710,7 +829,7 @@ describe('the two views', () => {
     const { router } = await open(PLAN);
     row('Alpha').click();
     await settle();
-    await press('Display');
+    await press('View');
     await press('Map');
     await press('List');
     expect(heading()).toBe('Alpha');
@@ -718,14 +837,6 @@ describe('the two views', () => {
     await settle();
     // The entry of the navigation closes it.
     expect([heading(), router.currentRoute.value.query]).toEqual(['Next steps', { view: 'list' }]);
-  });
-
-  it('are the usual one again after a reset', async () => {
-    const { router } = await open(PLAN, '/plan?view=map');
-    await press('Display');
-    await press('Archived');
-    await press('Reset');
-    expect([isMap(), router.currentRoute.value.fullPath, localStorage.getItem('wallfacer-display:plan')]).toEqual([false, '/plan?view=list', null]);
   });
 
   it('a link to a spec opens it in the list, whichever was chosen', async () => {
@@ -881,7 +992,7 @@ describe('a plan without specs', () => {
     server.answers({ 'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] }) });
     await useSpecStore().fetchTree();
     await settle();
-    await press('Display');
+    await press('View');
     await press('List');
     expect(row('Alpha')).toBeTruthy();
   });
@@ -892,7 +1003,7 @@ describe('a plan without specs', () => {
     await settle();
     control(/^Prompts/);
     expect(() => field('Find a spec')).toThrow();
-    await press('Display');
+    await press('View');
     await press('Map');
     await press('New spec');
     expect(useChatWindowStore().open).toBe(true);

@@ -43,7 +43,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
 <template>
   <BoardFrame ref="frame" :columns="columns" :order="order" :empty="onPhone && !board.filtered ? 'No tasks yet' : ''">
     <BoardColumn v-for="g in columns" :key="g.id" :of="g" :filtered="board.filtered" :folded="g.folded" :can-fold="g.canFold" :is-part="onPhone" :spent="spentOn(g.shown)" @fold="turn(g.id)">
-      <template v-if="!onPhone" #controls><GroupControls :of="g" /></template>
+      <template v-if="!onPhone" #controls><GroupControls v-if="group === 'status'" :of="g" /></template>
       <template v-if="isStatus(g, 'backlog') && !barIsTight" #top>
         <NewTaskButton :title="`New task (${hint('newTask')})`" @press="ui.newTask = true" />
       </template>

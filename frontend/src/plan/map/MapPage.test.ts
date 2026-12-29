@@ -1,12 +1,11 @@
 import { beforeEach, expect, test } from 'vitest';
-import { h, type Component } from 'vue';
+import { h } from 'vue';
 import { theText } from '../../../tests/files';
-import { alerts, control, FakeStream, field, fill, key, press, Refusal, serve, settle, show, stores, windowIs, type Answers } from '../../../tests/page';
+import { alerts, control, FakeStream, field, fill, key, press, Refusal, serve, settle, show, stores, type Answers } from '../../../tests/page';
 import { aSpec, aTree } from '../../../tests/specs';
 import { aTask, historyOf } from '../../../tests/task';
 import type { Graph, GraphNode, SpecHeader, SpecNode, SpecStatus, Task } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
-import Topbar from '../../shell/Topbar.vue';
 import { useSpecStore } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import { useDialogStore } from '../../ui/dialog';
@@ -33,10 +32,10 @@ const GRAPH: Graph = {
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
-async function open<Call extends string>(answers?: Answers<Call>, tasks = [backlog, finished, routine], bar?: Component) {
+async function open<Call extends string>(answers?: Answers<Call>, tasks = [backlog, finished, routine]) {
   const server = serve({ 'GET /graph': GRAPH, 'GET /api/config': {}, 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /specs/transition': {} }, answers);
   useTaskStore().replace(tasks);
-  const page = await show({ render: () => [bar && h(bar), h(PlanPage)] }, { pinia, at: '/plan?view=map' });
+  const page = await show({ render: () => h(PlanPage) }, { pinia, at: '/plan?view=map' });
   return { ...page, server };
 }
 const drawn = () => [...document.querySelectorAll('svg [role="button"]')].map((el) => el.getAttribute('aria-label')!);
@@ -71,12 +70,13 @@ test('a state is hidden and shown by its box', async () => {
 });
 
 test('a state has the mark and the color that it has in the list', async () => {
-  await open();
+  // The list shows the state of its specs as soon as they have several.
+  await open({ 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout', { status: 'drafted' })) });
   const colorOf = (el: Element | null) => (el as SVGElement).style.color;
   expect(mark('Login').querySelector<SVGElement>('.graph__mark')!.style.getPropertyValue('--state')).toBe(colorOf(box('Validated').parentElement!.querySelector('svg')));
   const next = [...document.querySelectorAll('section')].find((el) => el.textContent!.startsWith('Next steps'))!;
   const inMap = colorOf(control(/Login/, next).querySelector('svg'));
-  await press('Display');
+  await press('View');
   await press('List');
   document.querySelector<HTMLElement>('[role="treeitem"]')!.click();
   await settle();
@@ -93,13 +93,17 @@ test('the key names only the lines that are drawn', async () => {
   expect(signs()).toEqual(['spec', 'task', 'dispatched as']);
 });
 
-test('the archived ones are shown from Display, on a phone too', async () => {
-  windowIs(390);
+test('the archived ones are shown by a box beside the states, and stay shown', async () => {
   const asked: string[] = [];
-  await open({ 'GET /graph': (_: unknown, url: URL) => { asked.push(url.search); return GRAPH; } }, undefined, Topbar);
-  await press('More actions', document.querySelector('header')!);
-  await press('Display', document.querySelector('[role="menu"]')!);
-  await press('Archived');
+  await open({ 'GET /graph': (_: unknown, url: URL) => { asked.push(url.search); return url.search ? { ...GRAPH, nodes: [...GRAPH.nodes!, spec('Old', 'archived', { archived: true })] } : GRAPH; } });
+  expect(drawn().join()).not.toContain('Old');
+  box('Archived').click();
+  await settle();
+  expect(asked.at(-1)).toContain('archived');
+  expect(drawn()).toContain('Spec “Old”, archived');
+  // One box is for all that is archived, whatever its state was.
+  expect([...document.querySelectorAll('label')].filter((l) => l.textContent!.includes('Archived'))).toHaveLength(1);
+  await show({ render: () => h(PlanPage) }, { pinia, at: '/plan?view=map' });
   expect(asked.at(-1)).toContain('archived');
 });
 
