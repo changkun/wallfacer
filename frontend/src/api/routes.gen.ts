@@ -67,6 +67,8 @@ import type {
   Graph,
   HarnessID,
   HealthResponse,
+  HookFileState,
+  HookFiles,
   Hooks,
   Invitation,
   IssueList,
@@ -1114,6 +1116,21 @@ export interface Routes {
   /** Hide an error until it happens in a newer release. */
   'POST /production/sources/{source}/errors/{error}/aside': {
     answer: null;
+  };
+  /** The hooks that the repositories of the workspace bring in neutron.yaml, whether the person has allowed them, and those of the version that they allowed last. */
+  'GET /hooks': {
+    answer: HookFiles;
+  };
+  /** Allow a version of the hooks that a repository brings, or never any of them. 409 when the file has changed since it was read. */
+  'PUT /hooks/trust': {
+    body: {
+      folder: string;
+      /** of the version that the person has read */
+      hash: string;
+      /** allowed or never */
+      answer: HookFileState;
+    };
+    answer: StatusAnswer;
   };
   /** The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace. */
   'GET /hooks/proposals': {

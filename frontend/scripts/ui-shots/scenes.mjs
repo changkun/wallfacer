@@ -274,6 +274,23 @@ const workspacesAre = (change) => async (page) => {
     await route.fulfill({ response: answer, json: { ...all, workspaces: all.workspaces.map(change) } });
   });
 };
+/** The repository brings its hooks in a file, which has changed since the person allowed it, and a task waits for the answer. */
+const FILE = {
+  hash: 'f1', state: 'asks', before: { made: [INSTALL], landing: [{ run: 'make lint' }, { run: 'make check' }] },
+  hooks: {
+    made: [INSTALL], done: [{ run: 'make test', windows: 'go test ./...' }, { ask: 'Check that every new option is in docs/options.md, with an example that works.', changes: true }],
+    landing: [{ run: 'make lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot --coverage --coverage.reporter=json-summary', name: 'Unit tests', minutes: 45 }],
+  },
+};
+const bringsHooks = (file) => async (page) => {
+  let folder = '';
+  await opens((state) => {
+    ([folder] = state.workspace.folders);
+    return state;
+  })(page);
+  await withEvents({ '/tasks/stream': { snapshot: (tasks) => tasks.map((t) => (t.id === TASK.csv ? { ...t, held_hooks: { moment: 'landing', folder } } : t)) } })(page);
+  await page.route('**/hooks', (route) => route.fulfill({ json: { files: [{ folder, ...FILE, ...file }] } }));
+};
 const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
 /** The app has specs of the only repository, which has got others. */
 const specsInApp = workspacesAre((w) => ({ ...w, specs_at: { [w.folders[0]]: specsIn('', { kept: 3, found: true }) } }));
@@ -831,6 +848,10 @@ export const SCENES = {
   'workspace-hooks-checkout': { at: '/board', before: hooked(false), open: steps(settingsOf, press(/^npm ci/)) },
   'workspace-hooks-agent': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Simplify it.')) },
   'workspace-hooks-own': { at: '/board', before: steps(hooked(true), suggests), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
+  'workspace-hooks-file': { at: '/board', before: bringsHooks(), open: settingsOf },
+  'workspace-hooks-read': { at: '/board', before: bringsHooks(), open: steps(settingsOf, press(/^neutron\.yaml/)) },
+  'workspace-hooks-fault': { at: '/board', before: bringsHooks({ hooks: {}, fault: 'Line 12 of neutron.yaml has the unknown key “comand”.' }), open: steps(settingsOf, press(/^neutron\.yaml/)) },
+  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(pressIfShown(/^Waiting/), (page) => page.getByText('Hooks to allow').first().waitFor()) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),

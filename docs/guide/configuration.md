@@ -593,6 +593,7 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/.env` | Credentials and runtime settings |
 | `~/.wallfacer/data/` | Task board state and events, and the [notes](notes.md) |
 | `~/.wallfacer/workspaces.json` | Workspace definitions |
+| `~/.wallfacer/hook-trust.json` | Which [hooks in repositories](workspaces.md#hooks-in-the-repository) you have allowed. It is in no backup |
 | `~/.wallfacer/worktrees/` | The [working copies](workspaces.md#the-working-copy-of-a-task) of the tasks |
 | `~/.wallfacer/prompts/` | System prompt template overrides |
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
