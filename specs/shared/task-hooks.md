@@ -69,12 +69,14 @@ type Hook struct {
 ```
 
 `Workspace` gets `Hooks` and `HooksOf map[folder]Hooks`, in place of `Shipping.Check` and `Program.Prepare`. A
-repository can have `.wallfacer/hooks.yaml` with the same names:
+repository can have the file `neutron.yaml` at its root with the same names. It is one file and no folder, and other
+things that a team shares about a repository can get a key beside `hooks` later:
 
 ```yaml
-made:    [{run: npm ci, within: frontend, again: [frontend/package-lock.json]}]
-done:    [{run: make lint test}]
-landing: [{run: make check}, {review: true}]
+hooks:
+  made:    [{run: npm ci, within: frontend, again: [frontend/package-lock.json]}]
+  done:    [{run: make lint test}]
+  landing: [{run: make check}, {review: one}]   # or consensus, debate
 ```
 
 **Whose list counts** is decided for each moment: the person's exception for the repository, else its file, else
@@ -210,11 +212,27 @@ It is the word of the agent, and the screen does not call it more. Wallfacer vou
 
 ## Review
 
-One switch, off at first. An agent that did not write the change, with a new conversation, rights to read only,
-and the model of *Review* in the settings, gets the requirements, the evidence and the change. It looks at the
-change itself, says of each requirement whether it is met, names faults and what the list leaves out, and ends
-with PASS or FAIL. A FAIL goes to the implementing agent, as any failure at `landing`. Reading only
-is [no wall](agents-and-workflows.md), so the files are compared afterwards and what it changed is dropped.
+Off at first. It has a method, which is a choice of the workspace with an exception for each repository, and can be
+another one when a person presses *Review* on a task:
+
+| Method | What happens | Passed when | What can be set |
+|---|---|---|---|
+| **One reviewer** (the usual one) | An agent that did not write the change looks at it once | it says PASS | model |
+| **Consensus** | Several look at the same time. None knows of the others, and each has another provider as far as accounts are connected | more than half say PASS, or all, if that is set | number (3), majority or all, models |
+| **Debate** | Critics look for faults and the implementing agent answers, in rounds, until nothing is left open. Not on Windows | no fault is left open | critics, most rounds, token limit |
+
+A method is one function from the work to a verdict: PASS or FAIL, each requirement with whether it is met, the faults
+with file and line, and the vote of every reviewer. What starts a review, what follows from its verdict, how it is
+stored and how it is shown is the same for all of them, and knows no method by name.
+
+- **A reviewer** has a new conversation, rights to read only, the requirements, the evidence and the change. It says
+  of each requirement whether it is met, names faults and what the list leaves out, and ends with PASS or FAIL.
+  Reading only is [no wall](agents-and-workflows.md), so the files are compared afterwards and what it changed is
+  dropped.
+- **A FAIL** goes to the implementing agent, as any failure at `landing`, with the faults of all who said FAIL.
+- **A vote that was lost is shown**, never dropped: "Passed, 2 of 3" opens the faults of the third.
+- **A reviewer that gives no answer** does not count as a PASS. If too few are left to decide, the review could not be
+  done, and the task waits.
 
 It can also be pressed on a task that waits. The result counts at the landing while the tree is the same. It is
 not repeated after a rebase, and then says "before 3 other changes came in".
@@ -388,17 +406,15 @@ Through a request or a command, with the stand-in for agents and real git.
 - A program that is not there never reaches the agent. *Cancel* ends a command and what it started.
 - A formatter at `done` is in the diff; a file changed at `landing` is not in the commit.
 - While Review looks at one task, another one lands.
-- The branch of a task changes `hooks.yaml`: the version of the target runs. After the landing nothing runs, and
+- The branch of a task changes `neutron.yaml`: the version of the target runs. After the landing nothing runs, and
   automation starts nothing, until the person has confirmed.
 - A second workspace on screen does not change which hooks run. A value of `Variables` is in no stored output.
 - Evidence arrives by the folder and by the answer. No picture is in the commit. What is missing is asked for
   once.
 - Data of the earlier format with each row of the table above opens as described.
 
-## Open questions
+## Decided by the owner
 
-1. **May *Submit* accept work that has something not checked?** Recommended: no, the task waits for the person.
-   Otherwise "not checked" is said to nobody. Some tasks then no longer land alone overnight.
-2. **Does the debate of several critics go?** Today's review (`internal/adversarial`) lets critics argue over
-   rounds and does not work on Windows. One agent answers the same question. Recommended: remove it in step 5
-   with its three settings. It is a feature, so it needs a yes; without one it stays in the menu of Review.
+1. **Automation never accepts work that has something not checked.** The task waits for the person.
+2. **There are several methods of review**, because each is right for some work: one reviewer, a consensus of several
+   that look at the same time, and a debate. The three settings of the debate go to its method.

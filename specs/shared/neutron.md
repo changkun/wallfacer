@@ -200,8 +200,8 @@ take either side and run it again.
 ## No folder of ours in a repository
 
 There is none, and there will be none under either name: a repository belongs to its people, and what Neutron
-needs to know is in `~/.neutron`. [How a task is checked](task-hooks.md#hooks-of-a-repository) plans
-`.wallfacer/hooks.yaml`. That step is not built in this form, and has to find another way first.
+needs to know is in `~/.neutron`. What a team wants to share about a repository goes into one file, `neutron.yaml`, if
+they make it. See [How a task is checked](task-hooks.md#hooks-of-a-repository).
 
 ## Outside the code
 
