@@ -3,7 +3,7 @@ import { computed, markRaw } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { HookMoment, HookOutcome, HookRun } from '../../api/types.gen';
 import { plural } from '../../lib/format';
-import { HOOK_MOMENT, HOOK_OUTCOME, HOOK_WHEN } from '../../lib/labels';
+import { HOOK_MOMENT, HOOK_OUTCOME } from '../../lib/labels';
 import { folderNames } from '../../lib/paths';
 import { call } from '../../stores/call';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
@@ -62,7 +62,7 @@ export function useHookChecks(task: () => TaskRecord): CheckSource {
       return {
         key: `hook ${run.moment} ${run.of} ${run.folder}`,
         where: folder ? { text: folder, title: run.folder } : undefined,
-        name: run.name, note: run.since ? `${plural(run.since, 'commit')} since` : twice ? HOOK_WHEN[run.moment] : undefined,
+        name: run.name, note: run.since ? `${plural(run.since, 'commit')} since` : twice ? HOOK_MOMENT[run.moment] : undefined,
         ...(run.outcome && isOutdated(task(), run) ? { standing: 'open', word: OUTDATED } : standingOf(run)),
         opens: run.kind === 'review' ? foundBy(task().id, run, again) : outputOf(`/tasks/${task().id}/hooks`, run, again),
       };

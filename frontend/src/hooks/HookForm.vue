@@ -63,8 +63,8 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
       </label>
       <template v-if="asks">
         <div v-if="moment === 'done'" class="hook-form__line">
-          <span>Files</span>
-          <AppSegments v-model="access" compact label="Files" :options="ACCESS" />
+          <span>File access</span>
+          <AppSegments v-model="access" compact label="File access" :options="ACCESS" />
         </div>
         <div class="hook-form__line">
           <span>Model</span>
@@ -73,15 +73,15 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
       </template>
       <template v-else>
         <label>
-          <span>Folder</span>
+          <span>Working directory</span>
           <input v-model="draft.within" class="field mono" type="text" placeholder="Repository root" autocomplete="off" spellcheck="false">
         </label>
         <label>
-          <span>Windows</span>
+          <span>Windows command</span>
           <input v-model="draft.windows" class="field mono" type="text" placeholder="Same command" autocomplete="off" spellcheck="false">
         </label>
         <label v-if="moment === CHECKOUT">
-          <span title="Rerun when one of these files has changed">Watch</span>
+          <span title="The hook runs again when one of them has changed">Watched files</span>
           <input v-model="files" class="field mono" type="text" placeholder="package-lock.json, …" autocomplete="off" spellcheck="false">
         </label>
         <label v-if="isAfter(moment)">
@@ -91,14 +91,14 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
       </template>
       <!-- A task has the budget of the workspace. -->
       <div v-if="!(asks && isAfter(moment))" class="hook-form__line">
-        <span>Timeout</span>
-        <MinutesField v-model="limit" :presets="LIMITS" label="Timeout" />
+        <span>Time limit</span>
+        <MinutesField v-model="limit" :presets="LIMITS" label="Time limit" />
       </div>
     </template>
     <p v-if="saving.error.value || removing.error.value" class="hook-form__error" role="alert">{{ saving.error.value || removing.error.value }}</p>
     <div class="hook-form__foot">
       <button v-if="hook" type="button" class="btn ghost danger" :disabled="removing.busy()" @click="closeAfter(removing.run())">Delete</button>
-      <button v-if="!all" type="button" class="btn quiet at-edge" @click="all = true">More</button>
+      <button v-if="!all" type="button" class="btn quiet at-edge" @click="all = true">More options</button>
       <button type="button" class="btn quiet hook-form__cancel" @click="emit('close')">Cancel</button>
       <button type="submit" class="btn" :disabled="missing || saving.busy()">Save</button>
     </div>

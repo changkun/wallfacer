@@ -52,7 +52,7 @@ test('a line names its repository when there are several, and its moment when th
   await open([run('make test'), run('make test', { folder: '/srv/web' }), run('make test', { id: 'landed', moment: 'landing' }), run('Look for leaks', { kind: 'instruction', folder: '' })]);
   expect(rows()).toEqual(['4 passed']);
   await press('4 passed');
-  expect(rows().slice(1)).toEqual(['app make test When the agent is done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before the merge Passed']);
+  expect(rows().slice(1)).toEqual(['app make test Agent done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before merging Passed']);
 });
 
 test('what an agent has worked on since is not called passed', async () => {

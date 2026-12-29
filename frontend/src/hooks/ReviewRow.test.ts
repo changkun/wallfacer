@@ -31,7 +31,7 @@ async function settings(hooks: Hooks = {}, { folders = ['/srv/api'], hooks_of = 
 const row = () => document.querySelector<HTMLElement>('[role="group"][aria-label="Review"]')!;
 const method = () => wordsOf(control('Review', row()));
 const choose = async (what: RegExp) => { await press('Review', row()); await press(what); };
-const chips = () => [...document.querySelectorAll('[role="group"][aria-label="Merge"] .hook')].map(wordsOf);
+const chips = () => [...document.querySelectorAll('[role="group"][aria-label="Before merging"] .hook')].map(wordsOf);
 const reviewers = () => [...row().querySelectorAll('.model-field')].map(wordsOf);
 
 it('is off, and is switched to a method after the other checks', async () => {
@@ -39,7 +39,7 @@ it('is off, and is switched to a method after the other checks', async () => {
   expect(method()).toBe('Off');
   expect(() => control('Options')).toThrow();
   const rows = [...row().parentElement!.children].map((r) => r.getAttribute('aria-label'));
-  expect(rows).toEqual(['Checkout', 'Done', 'Merge', 'Review', 'Merged']);
+  expect(rows).toEqual(['After checkout', 'Agent done', 'Before merging', 'Review', 'After merging']);
   await press('Review', row());
   expect([...document.querySelectorAll('[role="option"]')].map(textsIn)).toEqual(['Off', 'One', 'Consensus', 'Debate']);
   await press(/^Consensus/);

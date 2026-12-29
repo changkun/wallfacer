@@ -5,7 +5,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
 import type { FoundHook, Hook, HookFile, HookMoment } from '../api/types.gen';
-import { HOOK_MOMENT, HOOK_WHEN, REVIEW_METHOD } from '../lib/labels';
+import { HOOK_MOMENT, REVIEW_METHOD } from '../lib/labels';
 import { folderNames } from '../lib/paths';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
@@ -106,7 +106,7 @@ const resetting = useAction(async ({ place, moment }: Row) => {
       </div>
       <template v-for="row in rows" :key="row.moment">
         <div class="row hooks-row" role="group" :aria-label="HOOK_MOMENT[row.moment]">
-          <span class="row-title hooks-row__name" :title="HOOK_WHEN[row.moment]">{{ HOOK_MOMENT[row.moment] }}</span>
+          <span class="row-title hooks-row__name">{{ HOOK_MOMENT[row.moment] }}</span>
           <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own || row.brought }">
             <span v-if="row.brought === 'asks'" class="hooks-row__none">Pending</span>
             <template v-else-if="row.brought">

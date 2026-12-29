@@ -50,7 +50,7 @@ A task with a [requirement](board.md#checks) that is **Not checked**, or is **Ou
 
 The same is asked again before the merge if the agent had to change the work after that, for example to solve a conflict.
 
-A task with a [hook](workspaces.md#done) or a review that has not passed waits for you too.
+A task with a [hook](workspaces.md#agent-done) or a review that has not passed waits for you too.
 
 #### Files that a person always looks at
 
@@ -86,7 +86,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | Agent crashed | `container_crash` | twice |
 | Sync failed | `sync_error` | twice |
 | Setup failed | `worktree_setup` | once |
-| Hook failed | `hook` | no; correct the [hook](workspaces.md#checkout) first |
+| Hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
 | Commit failed | `commit_error` | no |
 | No response | `silent` | no; the task waits for you |
 | Stopped | `stopped` | no; you stopped the agent, and the task waits for you |
