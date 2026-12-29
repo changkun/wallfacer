@@ -261,6 +261,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   box-shadow: var(--sh-pop);
 }
 .suggestions > li {
+  min-height: var(--touch);
   display: flex;
   gap: 10px;
   padding: 6px 10px;

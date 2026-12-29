@@ -83,7 +83,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);

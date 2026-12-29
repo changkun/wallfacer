@@ -70,7 +70,7 @@ const took = (check: Check) => (check.started_at ? elapsed(check.started_at, che
   flex-wrap: wrap;
   align-items: center;
   gap: 0 8px;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   font-size: var(--fs-base);
 }
 .check__name {
@@ -80,6 +80,7 @@ const took = (check: Check) => (check.started_at ? elapsed(check.started_at, che
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: max(20px, var(--touch));
 }
 a.check__name:hover {
   text-decoration: underline;

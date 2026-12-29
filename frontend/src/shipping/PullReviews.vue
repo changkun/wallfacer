@@ -37,7 +37,7 @@ const answering = ref('');
             <header class="said__head">
               <StateGlyph :size="14" :glyph="GLYPH_OF[says(review).dot]" label="" />
               <span class="said__who"><b>{{ review.author }}</b> {{ says(review).text }}</span>
-              <a class="said__about" :href="review.url || undefined" target="_blank" rel="noopener" :title="dateTime(review.at, now)">{{ ago(review.at, now) }}</a>
+              <a class="reach said__about" :href="review.url || undefined" target="_blank" rel="noopener" :title="dateTime(review.at, now)">{{ ago(review.at, now) }}</a>
               <span v-if="told(review)" class="said__about">Sent to the agent</span>
             </header>
             <button type="button" class="btn quiet" :aria-label="`Reply to ${review.author}`" @click="answering = review.id">Reply</button>
@@ -50,7 +50,7 @@ const answering = ref('');
           <div v-for="comment in review.comments" :key="comment.thread" class="comment" :class="{ 'comment--resolved': comment.resolved }">
             <div class="said">
               <p class="said__head">
-                <a class="said__where" :href="comment.url" target="_blank" rel="noopener"><code>{{ comment.path }}{{ comment.line ? `:${comment.line}` : '' }}</code></a>
+                <a class="reach said__where" :href="comment.url" target="_blank" rel="noopener"><code>{{ comment.path }}{{ comment.line ? `:${comment.line}` : '' }}</code></a>
                 <span v-if="comment.resolved" class="said__about">Resolved</span>
               </p>
               <button v-if="!comment.resolved" type="button" class="btn quiet" :aria-label="`Reply to the comment on ${comment.path}`" @click="answering = comment.thread">Reply</button>

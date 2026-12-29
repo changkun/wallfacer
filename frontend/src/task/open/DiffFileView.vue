@@ -105,6 +105,7 @@ watch(() => props.target, async (at) => {
   border-bottom: 1px solid var(--rule);
 }
 .diff-file__name {
+  min-height: var(--touch);
   flex: 1;
   min-width: 0;
   display: flex;

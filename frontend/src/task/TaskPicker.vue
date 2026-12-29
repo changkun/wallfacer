@@ -41,7 +41,7 @@ function toggle(id: string) {
   <div ref="anchor" class="field chips-field">
     <span v-for="d in chosen" :key="d.id" class="chip" :title="d.name">
       <span class="chip__text">{{ d.name }}</span>
-      <button type="button" class="chip__remove" :aria-label="`Do not wait for “${d.name}”`" @click="toggle(d.id)"><AppIcon name="close" :size="11" /></button>
+      <button type="button" class="reach chip__remove" :aria-label="`Do not wait for “${d.name}”`" @click="toggle(d.id)"><AppIcon name="close" :size="11" /></button>
     </span>
     <button type="button" class="dependency-add" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open">
       <AppIcon name="add" :size="12" /> {{ chosen.length ? 'Another task' : 'Choose tasks' }}
@@ -63,7 +63,7 @@ function toggle(id: string) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: max(22px, var(--touch));
   padding: 0 5px;
   border: none;
   border-radius: var(--r-sm);

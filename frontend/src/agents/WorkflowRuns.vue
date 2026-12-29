@@ -87,6 +87,7 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
   background: var(--bg-active);
 }
 .runs__run {
+  min-height: var(--touch);
   flex: 1;
   display: flex;
   align-items: center;

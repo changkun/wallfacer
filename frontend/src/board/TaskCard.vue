@@ -49,10 +49,10 @@ const hasFacts = computed(() => !!(project.value || tags.value.length || spec.va
 
     <span v-if="!marked && live" class="task-card__live">{{ live }}</span>
     <TaskNotes v-if="notes.length || late || app" class="task-card__notes" :notes="notes">
-      <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><component :is="row ? 'span' : RouterLink" :class="!row && 'task-card__inline task-card__inline--quiet'" :to="row ? undefined : taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</component></NoteLine>
+      <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><component :is="row ? 'span' : RouterLink" :class="!row && 'reach task-card__inline task-card__inline--quiet'" :to="row ? undefined : taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</component></NoteLine>
       <NoteLine v-if="late" tone="neutral">
         {{ plural(late, 'commit') }} behind
-        <button v-if="!row" type="button" class="task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
+        <button v-if="!row" type="button" class="reach task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
       </NoteLine>
     </TaskNotes>
     <p v-if="excerpt" class="task-card__excerpt" :class="{ 'task-card__excerpt--err': task.status === 'failed' }">
@@ -74,7 +74,7 @@ const hasFacts = computed(() => !!(project.value || tags.value.length || spec.va
         <time v-if="!marked && age" class="task-card__age" :title="age.title">{{ age.text }}</time>
       </div>
       <button
-        v-if="main" type="button" class="btn task-card__step" :class="main === 'start' ? 'quiet task-card__step--icon' : 'ghost'"
+        v-if="main" type="button" class="btn reach task-card__step" :class="main === 'start' ? 'quiet task-card__step--icon' : 'ghost'"
         :title="TASK_ACTIONS[main].title" :aria-label="TASK_ACTIONS[main].label" :disabled="actions.busy(task)" @click="actions.run(task, main)"
       ><AppIcon v-if="main === 'start'" name="play" :size="14" /><template v-else>{{ TASK_ACTIONS[main].label }}</template></button>
     </div>

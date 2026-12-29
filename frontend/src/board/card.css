@@ -176,6 +176,12 @@ button.task-card__tag {
   z-index: 1; /* above the link */
   cursor: pointer;
 }
+/* Too small for a finger, which opens the card there. The filter finds a tag by #name. */
+@media (max-width: 860px) {
+  button.task-card__tag {
+    pointer-events: none;
+  }
+}
 button.task-card__tag:hover {
   color: var(--ink);
   text-decoration: underline;

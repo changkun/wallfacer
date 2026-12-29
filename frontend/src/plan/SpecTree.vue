@@ -123,7 +123,7 @@ const describe = (spec: Spec) => {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   padding: 0 8px 0 calc(8px + var(--level) * 14px);
   border: none;
   border-radius: var(--r-sm);

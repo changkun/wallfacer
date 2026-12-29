@@ -12,7 +12,7 @@
 .chips-field__input {
   flex: 1;
   min-width: 70px;
-  height: 22px;
+  height: max(22px, var(--touch));
   padding: 0 4px;
   border: none;
   background: none;

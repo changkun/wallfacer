@@ -60,7 +60,7 @@ const groups = computed(() => [
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: max(36px, var(--touch));
   padding: 0 10px;
   border-radius: var(--r-sm);
   color: var(--ink-3);

@@ -89,7 +89,7 @@ const offered = computed(() => {
     <TaskNotes v-if="notes.length || task.pulls.length" class="task-card__notes" :notes="notes">
       <NoteLine v-if="task.pulls.length" tone="neutral">
         {{ task.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}
-        <a v-for="address in task.pulls" :key="address" class="task-card__inline" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a>
+        <a v-for="address in task.pulls" :key="address" class="reach task-card__inline" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a>
       </NoteLine>
     </TaskNotes>
     <div class="task-card__foot">
@@ -100,7 +100,7 @@ const offered = computed(() => {
       <time v-if="!marked && shows('time')" class="task-card__age" :title="since">{{ age }}</time>
       <span v-if="offered.length" class="team-card__steps">
         <button
-          v-for="step in offered" :key="step" type="button" class="btn task-card__step" :class="step === 'take' ? 'ghost' : 'quiet'"
+          v-for="step in offered" :key="step" type="button" class="btn reach task-card__step" :class="step === 'take' ? 'ghost' : 'quiet'"
           :title="TEAM_STEPS[step].title" :disabled="steps.busy(task)" @click="steps.run(task, step)"
         >{{ TEAM_STEPS[step].label }}</button>
       </span>

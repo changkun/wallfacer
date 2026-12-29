@@ -113,6 +113,7 @@ async function settle() {
   margin-top: 6px;
 }
 .comment__row {
+  min-height: var(--touch);
   display: flex;
   align-items: baseline;
   gap: 10px;

@@ -99,7 +99,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: max(26px, var(--touch));
   /* A file stands under the icon of its folder, which has an arrow in front. */
   padding: 0 8px 0 calc(6px + var(--level) * 14px + 18px);
   border-radius: var(--r-sm);
@@ -156,7 +156,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
 }
 @media (pointer: coarse) {
   .file-row {
-    height: 36px;
+    height: max(36px, var(--touch));
   }
 }
 </style>
