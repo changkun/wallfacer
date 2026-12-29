@@ -228,7 +228,10 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	if t.IsPaused(b.record().TurnsAlone()) {
 		return stop{why: fmt.Sprintf("The task had %d turns without you", t.Alone), do: "Send it a message to continue"}
 	}
-	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) {
+	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() {
+		return stop{}
+	}
+	if b.may(rules.Start) && (t.IsAsked(b.record().TurnsAlone()) || t.WaitsForParts()) {
 		return stop{}
 	}
 	if t.HeldHooks != nil {
@@ -240,6 +243,10 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
 	case t.IsStopped():
 		return stop{why: "You stopped the agent", do: "Send it a message to continue"}
+	case t.Parts.Open() == 1:
+		return stop{why: "A part of the task is not finished", do: "Send it a message to continue"}
+	case t.Parts.Open() > 1:
+		return stop{why: fmt.Sprintf("%d parts of the task are not finished", t.Parts.Open()), do: "Send it a message to continue"}
 	case held && hook.Outcome == hooks.Failed:
 		return stop{why: "“" + hook.Name + "” failed", do: "Have the agent fix it, or accept the work"}
 	case held:

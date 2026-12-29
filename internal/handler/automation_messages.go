@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"slices"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/watcher"
@@ -17,8 +18,9 @@ import (
 )
 
 // startPostman has the tasks of the board go on when a message waits that makes
-// them. No switch is needed for that: whoever wrote the message wants it read. The
-// interval is for what no change announces, such as room that a changed limit made.
+// them, and the parts of tasks begin. No switch is needed for that: whoever wrote the message
+// wants it read, and whoever started a task wants all of it done. The interval is for what no
+// change announces, such as room that a changed limit made.
 func (b *Board) startPostman(ctx context.Context) {
 	b.startWatcher(ctx, "messages", watcher.Config{
 		Wake:     b.boards.changed,
@@ -28,28 +30,30 @@ func (b *Board) startPostman(ctx context.Context) {
 	})
 }
 
-// deliver tells the tasks that wait for one that is over what became of it. Then it
+func (b *Board) deliver(ctx context.Context) { b.goOnFirst(ctx) }
+
+// goOnFirst tells the tasks that wait for one that is over what became of it. Then it
 // starts the tasks that their person has written to, and as long as there is room
-// those that another task has asked something or answered, if the rules let one start
-// without a person.
-func (b *Board) deliver(ctx context.Context) {
+// those that another task has asked something or answered, or that have news of their parts, and
+// after them the parts that can begin, if the rules let one start without a person.
+//
+// comeFirst reports whether one of these has come since, for a caller that is about to start
+// something else: the room that an agent leaves is for whom it calls with its end. The change that
+// brought it has the board look again.
+func (b *Board) goOnFirst(ctx context.Context) (comeFirst func() bool) {
 	if err := b.store.SettleLetters(ctx); err != nil {
 		logger.Handler.Error("tasks were not told what became of others", "workspace", b.id, "error", err)
 	}
 	var spoken, waiting []uuid.UUID
-	for _, status := range []store.TaskStatus{store.TaskStatusWaiting, store.TaskStatusFailed, store.TaskStatusDone} {
-		for _, t := range b.store.ListTasksByStatus(ctx, status) {
-			switch {
-			case t.HasNews():
-				spoken = append(spoken, t.ID)
-			case len(t.WaitingMessages()) > 0:
-				waiting = append(waiting, t.ID)
-			}
+	for _, t := range b.store.ListWork(ctx, store.TaskStatusWaiting, store.TaskStatusFailed, store.TaskStatusDone) {
+		switch {
+		case t.HasNews():
+			spoken = append(spoken, t.ID)
+		case len(t.WaitingMessages()) > 0:
+			waiting = append(waiting, t.ID)
 		}
 	}
-	if len(spoken)+len(waiting) == 0 {
-		return
-	}
+	parts := b.store.ReadyParts(ctx)
 	wentOn := func(id uuid.UUID, err error) error {
 		if err != nil && !work.IsRefusal(err) {
 			logger.Handler.Error("a task does not go on with its messages", "task", id, "error", err)
@@ -60,7 +64,22 @@ func (b *Board) deliver(ctx context.Context) {
 		_ = wentOn(id, b.work.GoOn(ctx, id, "", (*store.Task).HasNews)) // the others go on all the same
 	}
 	limit, may := b.record().TurnsAlone(), b.may(rules.Start)
+	tried := map[uuid.UUID]bool{} // one that could not start does not hold the others
 	b.whileRoom(waiting, func(id uuid.UUID) error {
+		tried[id] = true
 		return wentOn(id, b.work.GoOnWithRoom(ctx, id, func(t *store.Task) bool { return may && t.IsAsked(limit) }))
 	})
+	isNew := func(t store.Task) bool { return !tried[t.ID] }
+	asked := func() bool {
+		return slices.ContainsFunc(b.store.ListWork(ctx, store.TaskStatusWaiting, store.TaskStatusFailed), func(t store.Task) bool { return isNew(t) && t.IsAsked(limit) })
+	}
+	ready := make([]uuid.UUID, len(parts))
+	for i, part := range parts {
+		ready[i] = part.ID
+	}
+	b.whileRoom(ready, func(id uuid.UUID) error {
+		tried[id] = true
+		return wentOn(id, b.work.Start(ctx, id, store.TriggerAutoPromote, func(t *store.Task) bool { return may && b.store.CanBegin(t) && !asked() }))
+	})
+	return func() bool { return may && (asked() || slices.ContainsFunc(b.store.ReadyParts(ctx), isNew)) }
 }

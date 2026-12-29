@@ -45,11 +45,14 @@ If an answer is cut off because the model reached its longest answer, the server
 
 ### Messages
 
-The watcher `messages` (`internal/handler/automation_messages.go`) runs whatever the switches say, because whoever wrote a message wants it read. It looks at every change of the store and does three things:
+The watcher `messages` (`internal/handler/automation_messages.go`) runs whatever the switches say, because whoever wrote a message wants it read. It looks at every change of the store and does four things:
 
 1. It tells the tasks that have asked one that is over what became of it (`Store.SettleLetters`).
 2. It has the tasks go on that a person has written to and that could not go on at once, for example because their work was landing or the server had stopped. This needs no free place.
-3. It has the waiting tasks go on that another task has asked something, or answered. This needs a free place, like a task of the backlog, and comes before the backlog.
+3. It has the waiting tasks go on that another task has asked something, or answered, and those that have news of their [parts](task-lifecycle.md#parts). This needs a free place, like a task of the backlog, and comes before the backlog.
+4. It starts the parts that nothing holds (`Store.ReadyParts`), after those of the third step and before the backlog, because work that has begun should end. No switch is needed: whoever has started the task wants all of it done.
+
+The place that an agent leaves is for whom it calls with its end. So a part does not start while an answer or news waits that has come since the watcher looked, and a task of the backlog not while either of them does (`goOnFirst`).
 
 A task that has had its [turns without a person](task-lifecycle.md#messages-between-tasks) stays.
 
