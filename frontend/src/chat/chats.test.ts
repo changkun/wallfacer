@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aChat, message, said, serveChats } from '../../tests/chat';
 import { aKept } from '../../tests/files';
-import { openWorkspace, Refusal, settle, stores } from '../../tests/page';
+import { later, openWorkspace, Refusal, settle, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
@@ -211,6 +211,23 @@ describe('the chats', () => {
     expect(chats.nameOf('made1')).toBe('What does Rotate do?');
     expect(chats.waiting('made1')).toMatchObject([{ text: 'What does Rotate do?' }]);
     expect(server.asked).toHaveLength(1);
+  });
+
+  it('stay at the chat of a message that is sent before the list has come', async () => {
+    const list = later<void>();
+    const made = later<void>();
+    const before = [aChat('a', 'Chat a', { updated: new Date().toISOString() })];
+    serveChats(before, {
+      'GET /agent/sessions': async () => { await list.answer; return { threads: before, active_id: 'a', busy_thread_id: '' }; },
+      'POST /agent/sessions': async () => { await made.answer; return aChat('b', 'Chat b', { updated: new Date().toISOString() }); },
+    });
+    const chats = open();
+    const sent = chats.send(NEW, text('What is next?'));
+    list.give();
+    await settle();
+    made.give();
+    await sent;
+    expect(chats.open).toBe('b');
   });
 
   it('take what is written while the chat is made along', async () => {

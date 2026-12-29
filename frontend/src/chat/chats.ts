@@ -104,12 +104,15 @@ export const useChatStore = defineStore('chats', () => {
     return of && !of.closed ? of.id : projects.forNew;
   }
 
+  /** The new chat whose first message was just sent, until the server has made it. */
+  let making = '';
   async function create(key: string, message: Message): Promise<string> {
     const id = taskOfNew(key);
     const task = id && tasks.find(id);
+    making = key;
     const chat = await call('POST /agent/sessions', { body: id
       ? { focused_task: id, ...(task && { name: titleFrom(`Prompt of ${taskName(task)}`) }) }
-      : inProject(projectFor(message)) });
+      : inProject(projectFor(message)) }).finally(() => { making = ''; });
     put(chat);
     talks.title(chat.id, message);
     // What was typed while the chat was made goes with it.
@@ -190,7 +193,7 @@ export const useChatStore = defineStore('chats', () => {
       begun = true;
       const before = shown.value.find((c) => c.id === now.active);
       const goesOn = before && (before.id === now.busy || Date.now() - instant(before.updated) < RESUMED_MS);
-      if (goesOn && getStored(AT_NEW) !== workspace.id) open.value = before.id;
+      if (goesOn && making !== open.value && getStored(AT_NEW) !== workspace.id) open.value = before.id;
     }
     sending.learn(now.busy, now.asked);
     for (const key of new Set(onScreen.values())) void sending.catchUp(key);
