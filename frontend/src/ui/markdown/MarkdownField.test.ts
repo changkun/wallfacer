@@ -156,6 +156,19 @@ describe('the row of tools', () => {
     expect(names()).toContain('Bold');
   });
 
+  it('has what hides it beside it where the text is a page of its own, and nothing is below the text', async () => {
+    await write('|', { bare: true });
+    const below = () => [...text().closest('.md-field__text')!.parentElement!.querySelectorAll('button')]
+      .filter((b) => text().compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(names()).toContain('Bold');
+    expect(below()).toEqual([]);
+    await press('Formatting');
+    expect(names()).toEqual([]);
+    expect(below()).toEqual([]);
+    await press('Formatting');
+    expect(names()).toContain('Bold');
+  });
+
   it('waits in a quiet field until somebody wants it, there and at the next visit', async () => {
     const quiet = () => show(MarkdownField, { pinia: stores(), props: { label: 'Message', modelValue: '', quiet: true } });
     await quiet();

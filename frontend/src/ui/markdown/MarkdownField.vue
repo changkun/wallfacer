@@ -11,7 +11,8 @@ const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(Q
 <script setup lang="ts">
 // A field for Markdown. It looks as it reads while it is written, and what it holds
 // is the text as typed. The row of tools above it can be put away, and a small field
-// has it only when it is asked for.
+// has it only when it is asked for. A text that is a page of its own has everything above it,
+// as its end can be far away.
 //
 // At the foot of a phone (AtFoot) it is one line while nobody writes: what can be added at its
 // left, and at its right what speaks or sends. It grows with the text.
@@ -29,6 +30,7 @@ import { setParts, type Part } from './parts';
 import FormatBar from './FormatBar.vue';
 import { formatsAt, toggle, type Format } from './formats';
 import SpeakButton from './SpeakButton.vue';
+import ToolsButton from './ToolsButton.vue';
 import { useSuggestions, type Source } from './useSuggestions';
 
 const props = withDefaults(defineProps<{
@@ -197,6 +199,8 @@ const chosen = choices[kept];
 const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : !props.quiet && !onPhone.value));
 // Whoever is speaking has to see it, and how to stop.
 const oneLine = computed(() => props.line && !atFoot.value && !speaker.value?.busy);
+/** A text that is a page of its own. */
+const onTop = computed(() => props.bare && !props.quiet && !atFoot.value);
 const isSmall = computed(() => props.small && !atFoot.value);
 const tools = computed(() => !oneLine.value && !resting.value && (isSmall.value ? asked.value : wanted.value));
 function showTools() {
@@ -217,16 +221,21 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
     :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': bare && !atFoot, 'md-field--foot': atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
     @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout" @mousedown="keepWriting"
   >
-    <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />
+    <div v-if="onTop" class="md-field__top">
+      <FormatBar v-if="tools" :on="formats" @use="use" />
+      <SpeakButton v-if="dictation.listen" ref="speaker" @text="say" />
+      <ToolsButton :on="tools" @press="showTools" />
+    </div>
+    <FormatBar v-else-if="tools" class="md-field__tools" :on="formats" @use="use" />
     <AppMenu v-if="atFoot && more.length" :items="more" label="Add" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
     <div ref="host" class="md-field__text" :style="{ '--rows': rows }" @focusin="focused = true" />
     <div class="md-field__under"><slot name="under" /></div>
-    <div class="prompt-box__bar">
+    <div v-if="!onTop || sources.length || $slots.default" class="prompt-box__bar">
       <template v-if="!oneLine">
-        <button v-if="!resting" type="button" class="icon-btn sm md-field__format" :class="{ on: tools }" aria-label="Formatting" :aria-pressed="tools" :title="tools ? 'Hide formatting' : 'Show formatting'" @mousedown.prevent @click="showTools"><AppIcon name="text-style" :size="16" /></button>
+        <ToolsButton v-if="!resting && !onTop" class="md-field__format" :on="tools" @press="showTools" />
         <template v-if="!atFoot"><button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button></template>
         <slot v-if="resting && $slots.rest" name="rest" />
-        <span v-else-if="dictation.listen" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
+        <span v-else-if="dictation.listen && !onTop" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
       </template>
       <slot :resting="resting" />
     </div>
@@ -258,6 +267,18 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 }
 .md-field__tools {
   padding: 8px 8px 0;
+}
+.md-field__top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 30px;
+  margin-inline: -5px;
+}
+.md-field__top > :deep(.format-bar) {
+  flex: 1;
+  min-width: 0;
 }
 .md-field--small > .md-field__tools {
   padding: 5px 5px 0;
