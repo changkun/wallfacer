@@ -23,66 +23,83 @@ writes no color, radius or size of type of its own; it takes them from here.
 
 ## Colors
 
-`styles/tokens.css` holds the default palette, Graphite, in light and dark.
-`styles/palettes.css` holds the others: Paper, Amber, Rose and Copper. A palette
-sets surfaces, ink, rules, the accent and the five states, and nothing else. All else
-is derived, so a palette cannot leave the system.
+`styles/tokens.css` holds the default palette, Sand, in light and dark.
+`styles/palettes.css` holds the others: Graphite, Forest, Wine and Midnight. A palette
+sets surfaces, ink, rules and the accent, and nothing else. The colors of states and
+names are the same in all of them, so that a color means the same whatever a person has
+chosen, and all else is derived.
 
-The greys have no tint. In both themes what is nearer to the person is lighter: the rail,
-a side list, the page, a card. Light ends in white and has a rail that is clearly grey.
-Dark has a page of dark grey rather than black, on a rail that is close to black. Every
-palette keeps these steps, so that the grounds alone tell the parts apart, without a line:
-at least 4.5 of lightness (L* of CIELAB, 0 to 100) from the rail to the page, and from
-the page to a card 2 in light and 5 in dark. The design-system test holds them.
+**How a color is chosen.** An earlier set tinted the whole page (cream, rose) and called
+with a pale teal; it looked cheap, and all of it was replaced. What holds since then:
+
+1. A page is a warm or a plain grey, never a pastel. A palette with a color of its own has
+   it in one place, the ground of the window with the rail on it, and there it is deep.
+2. What must not be overlooked, such as commits to push, is `--gold` with dark words on it,
+   at most once on a screen. It is never a pale wash of a state.
+3. There is no orange close to that of Claude, no violet blue as our own color, and no teal.
+4. A color for a glyph is clear and bright, and the same color as text is darker (`-ink`).
+   One value for both comes out muddy.
+5. It is looked at on a real page, in light and in dark, beside others, before it is used.
+
+In both themes what is nearer to the person is lighter: a side list, the page, a card. Every
+palette keeps steps, so that the grounds alone tell the parts apart, without a line: at least
+4.5 of lightness (L* of CIELAB, 0 to 100) from a grey rail to the page, and from the page to a
+card 2 in light and 5 in dark. The design-system test holds them. A rail with a color of its
+own is told apart by that; it wears the dark theme in light as well (`darkGround` in
+`stores/prefs.ts`).
 
 **Controls have no color of their own.** A button, a switch, a checkbox, a chosen
-tab and a tick are ink and grey, and in Graphite the accent is ink too. That leaves
+tab and a tick are ink and grey, and in Sand and Graphite the accent is ink too. That leaves
 color for two things: five colors for what the system reports, and six for names. The
 other palettes add a hue for the accent, which is for links, the focus, what is new
-and the critical path. A choice called `clay` or `indigo` that a
-browser still has stored gives Graphite, which took the place of both.
+and the critical path. A choice that a browser still has stored from an earlier set
+gives Sand.
 
-| Token | Light | Dark | For |
-|---|---|---|---|
-| `--bg-deep` | `#e9e9e9` | `#0f0f0f` | the window, with the rail on it |
-| `--bg` | `#f8f8f8` | `#1c1c1c` | the page |
-| `--bg-sunk` | `#f1f1f1` | `#161616` | side lists, wells, code |
-| `--bg-elevated` | `#f5f5f5` | `#222222` | the head of a table |
-| `--bg-card` | `#ffffff` | `#292929` | cards, fields, menus, dialogs |
-| `--bg-hover`, `--bg-active` | 4 %, 6.5 % ink | 5 %, 8 % white | the row under the pointer, and the one that is open |
-| `--ink` | `#17171a` | `#ededed` | text |
-| `--ink-2` | `#4b4b52` | `#bababa` | text of second rank |
-| `--ink-3` | `#5c5c64` | `#a3a3a3` | labels and notes |
-| `--ink-4` | `#9a9aa2` | `#6c6c6c` | marks and placeholders, never text to be read |
-| `--rule`, `--rule-2` | 8 %, 14 % ink | 7.5 %, 13 % white | hairlines; the edge of a control |
-| `--accent` | `#17171a` | `#ededed` | links, the focus, what is new |
-| `--ok` | `#1d8a4e` | `#5bc48c` | done, passed |
-| `--warn` | `#a86b00` | `#e6b450` | waits for a person |
-| `--run` | `#0a7c94` | `#4fc1d6` | at work |
-| `--err` | `#cc3344` | `#f0808a` | failed |
-| `--purple` | `#9c3f9f` | `#dc96de` | plans, published |
+The values are in the stylesheet.
+
+| Token | For |
+|---|---|
+| `--bg-deep` | the window, with the rail on it |
+| `--bg` | the page |
+| `--bg-sunk` | side lists, wells, code |
+| `--bg-elevated` | the head of a table |
+| `--bg-card` | cards, fields, menus, dialogs |
+| `--bg-hover`, `--bg-active` | the row under the pointer, and the one that is open |
+| `--ink` | text |
+| `--ink-2` | text of second rank |
+| `--ink-3` | labels and notes |
+| `--ink-4` | marks and placeholders, never text to be read |
+| `--rule`, `--rule-2` | hairlines; the edge of a control |
+| `--accent` | links, the focus, what is new |
+| `--ok` | done, passed |
+| `--warn` | waits for a person |
+| `--run` | at work |
+| `--err` | failed |
+| `--purple` | plans, published |
+| `--gold`, `--gold-fg` | the one control that must not be overlooked |
 
 Each of the six colors $c$ has two derived forms:
 
 $$
-\text{wash} = \operatorname{mix}(c, \text{transparent}, 14\%), \qquad
-c\text{-ink} = \operatorname{mix}(c, \text{ink}, 70\%)
+\text{wash} = \operatorname{mix}(c, \text{transparent}, w), \qquad
+c\text{-ink} = \operatorname{mix}(c, \text{ink}, s)
 $$
 
-The wash of `--warn` has 16 %, since yellow is the faintest. The plain color is for areas, dots and borders. Text takes the form `-ink`, also
+The lighter the color, the less of it is in its text: $s$ is 50 % for `--warn` and 74 % for
+`--run`. They are derived again wherever `data-theme` is set, so also in the rail. The plain color is for areas, dots and borders. Text takes the form `-ink`, also
 on a wash of the same color.
 
 What people name has a color by its name: a workspace in the letter beside it, a
 tag in a short bar before it. `hueOf(name)` (`lib/hue.ts`) picks one of
 `--hue-1` to `--hue-6` from the letters, so the color is the same on every screen
-and stored nowhere. The six are blue, teal, green, olive, pink and slate. None is
+and stored nowhere. The six are blue, pine, olive, brown, pink and plum. None is
 amber or red, because those ask for attention. The mark of a tag is a bar because
 a round dot on a card is a state.
 
 Two limits hold for every palette, in light and dark. Every ink meant for text has
 a contrast of at least 4.5 to 1 on all five surfaces, also under the fill of an
 open row, and so has every `-ink` form on the surfaces and the washes. Body text
-has at least 12 to 1 on the page:
+has at least 10 to 1 on the page:
 
 $$
 \frac{L_{\text{light}} + 0.05}{L_{\text{dark}} + 0.05} \ge 4.5

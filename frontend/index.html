@@ -15,12 +15,8 @@
         var t = localStorage.getItem('wallfacer-theme') || 'auto';
         if (t === 'auto') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', t);
-        // Color palette axis (see stores/prefs.ts); default graphite carries no
-        // attribute. Keep the list in sync with PALETTES.
-        var p = localStorage.getItem('wallfacer-palette');
-        if (p === 'paper' || p === 'amber' || p === 'rose' || p === 'copper') {
-          document.documentElement.setAttribute('data-palette', p);
-        }
+        // A name that no palette has any more shows the default one, Sand.
+        document.documentElement.setAttribute('data-palette', localStorage.getItem('wallfacer-palette') || 'sand');
       })();
     </script>
   </head>

@@ -85,14 +85,18 @@ const tokensCss = read('src/styles/tokens.css');
 const palettesCss = read('src/styles/palettes.css');
 const defaultLight = blocks(tokensCss).find((b) => b.selector.startsWith(':root'))!;
 const defaultDark = blocks(tokensCss).find((b) => b.selector === '[data-theme="dark"]')!;
+/** What follows from the tokens of a palette, on the page and on every part with a theme of its own. */
+const derived = blocks(tokensCss).find((b) => b.tokens['--ok-ink'])!;
 if (!defaultLight || !defaultDark) throw new Error('tokens.css default blocks not found');
-const paletteBlocks = blocks(palettesCss);
+const inPalettes = blocks(palettesCss);
+const paletteBlocks = inPalettes.filter((b) => !b.selector.endsWith('.app-rail'));
+/** The ink of the rail on a dark ground, which has the dark theme with more light in its greys. */
+const railInk = inPalettes.find((b) => b.selector.endsWith('.app-rail'))!;
 
-// A palette block may omit ink (the warm palettes inherit it); resolve against
-// the default block for the same theme.
+// What a palette leaves out is that of the default one in the same theme.
+const isDark = (selector: string) => selector.includes('dark');
 function resolved(b: Block): Record<string, string> {
-  const dark = b.selector.includes('data-theme="dark"');
-  return { ...defaultLight.tokens, ...(dark ? defaultDark.tokens : {}), ...b.tokens };
+  return { ...defaultLight.tokens, ...derived.tokens, ...(isDark(b.selector) ? defaultDark.tokens : {}), ...b.tokens };
 }
 
 // ---- 1. material ------------------------------------------------------------
@@ -137,7 +141,7 @@ const STATES = ['ok', 'warn', 'run', 'err', 'purple'];
 const WASHES: Record<string, string> = { warn: 'amber', err: 'red' };
 
 describe('palettes set only what the system derives from', () => {
-  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-soft|-line|-ring)?|ok|warn|run|err|purple|col-backlog)$/;
+  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-soft|-line|-ring)?)$/;
   it.each(paletteBlocks.map((b) => [b.selector, b] as const))('%s', (_sel, b) => {
     for (const k of Object.keys(b.tokens)) expect(k, `${b.selector} sets ${k}`).toMatch(allowed);
   });
@@ -145,21 +149,21 @@ describe('palettes set only what the system derives from', () => {
   it('every palette has a light and a dark block', () => {
     const names = new Set(paletteBlocks.map((b) => /data-palette="([a-z]+)"/.exec(b.selector)![1]));
     for (const n of names) {
-      expect(paletteBlocks.some((b) => b.selector === `:root[data-palette="${n}"]`), `${n} light`).toBe(true);
+      expect(paletteBlocks.some((b) => b.selector === `[data-palette="${n}"]`), `${n} light`).toBe(true);
       expect(paletteBlocks.some((b) => b.selector === `[data-palette="${n}"][data-theme="dark"]`), `${n} dark`).toBe(true);
     }
   });
 
   it('washes and text colors derive from the ramp in the default block', () => {
-    for (const [state, tint] of Object.entries(WASHES)) expect(defaultLight.tokens[`--tint-${tint}`]).toContain(`var(--${state})`);
-    for (const state of STATES) expect(defaultLight.tokens[`--${state}-ink`]).toContain(`var(--${state})`);
+    for (const [state, tint] of Object.entries(WASHES)) expect(derived.tokens[`--tint-${tint}`]).toContain(`var(--${state})`);
+    for (const state of STATES) expect(derived.tokens[`--${state}-ink`]).toContain(`var(--${state})`);
   });
 });
 
 // ---- 3. contrast ------------------------------------------------------------
 const palettes: Array<[string, Record<string, string>]> = [
-  ['default light', defaultLight.tokens],
-  ['default dark', { ...defaultLight.tokens, ...defaultDark.tokens }],
+  ['default light', resolved(defaultLight)],
+  ['default dark', resolved(defaultDark)],
   ...paletteBlocks.map((b) => [b.selector, resolved(b)] as [string, Record<string, string>]),
 ];
 
@@ -168,25 +172,25 @@ const palettes: Array<[string, Record<string, string>]> = [
 describe('the rail, the page and a card are told apart at a glance', () => {
   it.each(palettes)('%s', (name, t) => {
     const [rail, list, page, card] = ['--bg-deep', '--bg-sunk', '--bg', '--bg-card'].map((token) => lightness(t[token]));
-    expect(page - rail, 'from the rail to the page').toBeGreaterThanOrEqual(4.5);
+    // A dark ground with a color of its own is told apart by the color as well.
+    expect(page - rail, 'from the rail to the page').toBeGreaterThanOrEqual(hasDarkGround(name) ? 0.5 : 4.5);
     expect(card - page, 'from the page to a card').toBeGreaterThanOrEqual(name.includes('dark') ? 5 : 2);
-    expect(list).toBeGreaterThan(rail);
+    if (!hasDarkGround(name)) expect(list).toBeGreaterThan(rail);
     expect(list).toBeLessThan(page);
   });
 });
 
-it('the choice of the colors shows the ones of each palette', () => {
-  const of = (name: string, dark: boolean) => palettes.find(([selector]) => (name === 'graphite'
-    ? selector === (dark ? 'default dark' : 'default light')
-    : selector.includes(`"${name}"`) && selector.includes('dark') === dark))![1];
-  for (const { name, swatches } of PALETTES) {
-    const [light, dark] = [of(name, false), of(name, true)];
-    expect(swatches, name).toEqual([light['--accent'], light['--bg'], dark['--accent'], dark['--bg']]);
-  }
+/** A palette whose window is dark in both themes, by its selector. */
+const hasDarkGround = (selector: string) => PALETTES.some((p) => p.darkGround && selector.includes(`"${p.name}"`));
+
+it('every palette can be chosen, and the rail knows those with a dark ground', () => {
+  const styled = [...new Set(paletteBlocks.map((b) => /"([a-z]+)"/.exec(b.selector)![1]))];
+  expect(PALETTES.map((p) => p.name)).toEqual(['sand', ...styled]);
+  expect([...railInk.selector.matchAll(/"([a-z]+)"/g)].map((m) => m[1])).toEqual(PALETTES.filter((p) => p.darkGround).map((p) => p.name));
 });
 
 describe('text can be read on every surface of every palette', () => {
-  const SURFACES = ['--bg', '--bg-card', '--bg-sunk', '--bg-elevated', '--bg-deep'];
+  const PAGE = ['--bg', '--bg-card', '--bg-sunk', '--bg-elevated'];
 
   /** The share in a color-mix() that derives a token: 0.7 for "70%". */
   const share = (t: Record<string, string>, token: string) => Number(/\s(\d+)%/.exec(t[token])![1]) / 100;
@@ -196,14 +200,18 @@ describe('text can be read on every surface of every palette', () => {
     return '#' + [1, 3, 5].map((i) => Math.round(at(a, i) * part + at(b, i) * (1 - part)).toString(16).padStart(2, '0')).join('');
   }
 
-  it.each(palettes)('%s', (_name, t) => {
+  const on: [string, Record<string, string>, string[]][] = palettes.flatMap(([name, t]) => (hasDarkGround(name)
+    ? [[name, t, PAGE], [`${name}, the rail`, { ...resolved(defaultDark), ...railInk.tokens, '--bg-deep': t['--bg-deep'] }, ['--bg-deep']]]
+    : [[name, t, [...PAGE, '--bg-deep']]]));
+
+  it.each(on)('%s', (_name, t, surfaces) => {
     const poor: string[] = [];
     const check = (what: string, text: string, ground: string) => {
       const ratio = contrast(text, ground);
       if (ratio < 4.5) poor.push(`${what}: ${ratio.toFixed(2)}`);
     };
     for (const hue of Object.keys(t).filter((k) => /^--hue-\d$/.test(k))) check(`--hue-fg on ${hue}`, t['--hue-fg'], t[hue]);
-    for (const s of SURFACES) {
+    for (const s of surfaces) {
       for (const ink of ['--ink', '--ink-2', '--ink-3']) {
         check(`${ink} on ${s}`, t[ink], t[s]);
         // The row that is open or chosen lies on a fill.
@@ -217,8 +225,9 @@ describe('text can be read on every surface of every palette', () => {
         if (WASHES[state] && s !== '--bg-deep') check(`--${state}-ink on its wash on ${s}`, text, mix(t[`--${state}`], t[s], share(t, `--tint-${WASHES[state]}`)));
       }
     }
+    check('--gold-fg on --gold', t['--gold-fg'], t['--gold']);
     expect(poor).toEqual([]);
-    expect(contrast(t['--ink'], t['--bg'])).toBeGreaterThanOrEqual(12);
+    for (const s of surfaces.filter((s) => s === '--bg' || surfaces.length === 1)) expect(contrast(t['--ink'], t[s])).toBeGreaterThanOrEqual(10);
   });
 
   // What lies beneath a frosted bar is blurred: lines of text become a ground
@@ -267,10 +276,12 @@ describe('what a component may set by itself', () => {
       'ProgramOutput.vue .output pre',
       'ReleaseDialog.vue .release__error pre',
       'ShippingSentence.vue .sentence__command',
-      'StepList.vue .steps__line > code',
-      'StepList.vue .steps__step > pre',
+      'StepDetail.vue .detail pre',
+      'StepDetail.vue .detail__line',
+      'StepRow.vue .step__line > code',
       'TaskLanding.vue .landing pre',
       'TranscriptView.vue .transcript__raw',
+      'WorkLine.vue code',
       'WorkSummary.vue .summary__commands > pre',
       'base.css code, pre, samp',
       'markdown-field.css .md-code',

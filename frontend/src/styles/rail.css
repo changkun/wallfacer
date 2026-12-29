@@ -12,7 +12,7 @@
   height: 100%;
   padding: 10px 8px 8px;
   box-sizing: border-box;
-  background: var(--bg-deep);
+  background: var(--ground);
   color: var(--ink);
   flex: none;
   transition: width var(--dur-in) var(--ease-fluid);
@@ -96,6 +96,7 @@
   color: var(--ink);
 }
 .nav-ico {
+  display: flex;
   flex: none;
   color: var(--ink-3);
   transition: color var(--dur-hover);

@@ -90,6 +90,9 @@ screen needs and it lacks is added there, not beside the screen.
 - **A badge is an exception**: something new, failed, or waiting for the person. A
   state that every row has is a word in grey.
 - **No colored line at the left of a box.** A state is a dot or a word.
+- **A color is a token, and is looked at before it is used**: on a real page, in light and in
+  dark. Pages are warm or plain grey, never tinted; what must not be overlooked is gold
+  ([How a color is chosen](specs/shared/console-redesign/tokens-and-primitives.md#colors)).
 - A component over 400 lines is several components. A store holds what the
   server said; what a screen derives from it is computed.
 

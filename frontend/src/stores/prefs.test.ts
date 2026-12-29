@@ -1,7 +1,5 @@
-// The color-palette axis (Slack-style selectable themes) is orthogonal to
-// light/dark: prefs.palette persists at wallfacer-palette and applies as
-// <html data-palette>, with the default palette (graphite) carrying no attribute
-// so the page matches the default first paint.
+// The colors and the theme that a person has chosen: what the page wears, what is kept, and what
+// another tab or the system changes.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
@@ -25,51 +23,40 @@ async function freshStore() {
   setActivePinia(createPinia());
   return { store: mod.usePrefsStore(), PALETTES: mod.PALETTES };
 }
+const worn = () => document.documentElement.dataset.palette;
 
 beforeEach(() => {
   backing.delete('wallfacer-palette');
-  document.documentElement.removeAttribute('data-palette');
+  delete document.documentElement.dataset.palette;
 });
 
-describe('prefs palette axis', () => {
-  it('defaults to graphite with no data-palette attribute', async () => {
-    const { store } = await freshStore();
-    expect(store.palette).toBe('graphite');
-    expect(document.documentElement.hasAttribute('data-palette')).toBe(false);
+describe('the colors', () => {
+  it('are Sand at first, also for who had chosen some that are gone', async () => {
+    expect((await freshStore()).store.palette).toBe('sand');
+    expect(worn()).toBe('sand');
+    window.localStorage.setItem('wallfacer-palette', 'copper');
+    expect((await freshStore()).store.palette).toBe('sand');
+    expect(worn()).toBe('sand');
   });
 
-  it('setPalette applies the attribute and persists', async () => {
+  it('are worn and kept once they are chosen', async () => {
     const { store } = await freshStore();
-    store.setPalette('amber');
+    store.setPalette('forest');
     await Promise.resolve();
-    expect(document.documentElement.getAttribute('data-palette')).toBe('amber');
-    expect(window.localStorage.getItem('wallfacer-palette')).toBe('amber');
+    expect(worn()).toBe('forest');
+    expect(window.localStorage.getItem('wallfacer-palette')).toBe('forest');
   });
 
-  it('returning to graphite removes the attribute', async () => {
+  // The rail would have dark words on a dark green.
+  it('with a dark ground have a rail in the dark theme while the page is light', async () => {
     const { store } = await freshStore();
-    store.setPalette('rose');
-    await Promise.resolve();
-    store.setPalette('graphite');
-    await Promise.resolve();
-    expect(document.documentElement.hasAttribute('data-palette')).toBe(false);
-  });
-
-  it('an unknown stored value falls back to graphite', async () => {
-    window.localStorage.setItem('wallfacer-palette', 'chartreuse');
-    const { store } = await freshStore();
-    expect(store.palette).toBe('graphite');
-  });
-
-  // The no-flash script in index.html applies the attribute before the store
-  // loads. Its allow-list must name every non-default palette, or a returning
-  // reader gets a flash of the default palette on cold load.
-  it('index.html no-flash allow-list matches the roster', async () => {
-    const { PALETTES } = await freshStore();
-    const { readFileSync } = await import('node:fs');
-    const { resolve } = await import('node:path');
-    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
-    for (const p of PALETTES.slice(1)) expect(html).toContain(`p === '${p.name}'`);
+    store.setTheme('light');
+    expect(store.groundMode).toBeUndefined();
+    store.setPalette('forest');
+    expect(store.groundMode).toBe('dark');
+    store.setTheme('dark');
+    expect(store.groundMode).toBeUndefined();
+    store.setTheme('auto');
   });
 });
 
@@ -89,8 +76,8 @@ describe('what another tab does', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
     await elsewhere('wallfacer-theme', 'auto');
     expect(store.theme).toBe('auto');
-    await elsewhere('wallfacer-palette', 'paper');
-    expect(document.documentElement.dataset.palette).toBe('paper');
+    await elsewhere('wallfacer-palette', 'wine');
+    expect(worn()).toBe('wine');
   });
 });
 

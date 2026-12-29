@@ -67,10 +67,6 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
   flex: none;
   color: var(--ink-3);
 }
-.fields__fold:focus-visible {
-  outline: 2px solid var(--accent-ring);
-  outline-offset: -2px;
-}
 .fields__value {
   width: 340px;
 }

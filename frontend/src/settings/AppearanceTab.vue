@@ -7,7 +7,7 @@ import AppSegments from '../ui/AppSegments.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 
 const prefs = usePrefsStore();
-const { theme, palette } = storeToRefs(prefs);
+const { theme, palette, mode } = storeToRefs(prefs);
 const chat = useChatPrefs();
 
 const SEND_WITH = [
@@ -31,7 +31,7 @@ const SEND_WITH = [
       <div class="palettes__list">
         <label v-for="p in PALETTES" :key="p.name" class="palette" :class="{ on: palette === p.name }">
           <input type="radio" name="palette" :value="p.name" :checked="palette === p.name" @change="prefs.setPalette(p.name)">
-          <span class="palette__swatch" aria-hidden="true"><i v-for="c in p.swatches" :key="c" :style="{ background: c }" /></span>
+          <span class="palette__swatch" :data-palette="p.name" :data-theme="mode" aria-hidden="true"><i /></span>
           {{ p.label }}
         </label>
       </div>
@@ -98,14 +98,30 @@ const SEND_WITH = [
   position: absolute;
   opacity: 0;
 }
+/* A window in small, drawn with the colors of the palette: its ground with the rail, and the
+   page with a card and the accent. */
 .palette__swatch {
-  display: grid;
+  position: relative;
   flex: none;
-  grid-template-columns: 1fr 1fr;
-  width: 24px;
-  height: 24px;
-  overflow: hidden;
+  width: 46px;
+  height: 32px;
   border: 1px solid var(--rule);
-  border-radius: 50%;
+  border-radius: var(--r-sm);
+  background: var(--bg-deep);
+}
+.palette__swatch > i {
+  position: absolute;
+  inset: 3px 3px 3px 14px;
+  border-radius: var(--r-xs);
+  background: linear-gradient(var(--accent), var(--accent)) 5px 5px / 9px 3px no-repeat, linear-gradient(var(--ink-4), var(--ink-4)) 5px 11px / 16px 2px no-repeat, var(--bg);
+}
+.palette__swatch::before {
+  content: '';
+  position: absolute;
+  inset: 6px auto auto 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-xs);
+  background: var(--gold);
 }
 </style>

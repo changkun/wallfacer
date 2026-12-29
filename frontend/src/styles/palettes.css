@@ -1,189 +1,133 @@
-/* =======================================================================
-   Wallfacer — Selectable Color Palettes
-   The default palette, Graphite, lives in tokens.css. Each
-   block below overrides the color tokens when <html data-palette="..."> is
-   set (stores/prefs.ts + the index.html no-flash script). Selector shape:
-   `:root[data-palette=X]` for light (outranks `:root`), and
-   `[data-palette=X][data-theme="dark"]` for dark (outranks
-   `[data-theme="dark"]`).
+/* The palettes beside the default one, Sand, which tokens.css holds.
 
-   A palette sets exactly: surfaces, ink, rules, the accent family, and the
-   five-state semantic ramp. Tint pairs, column chips, shadows, terminal and
-   glass tokens all derive from those in tokens.css and are never repeated
-   here; the design-system test fails a palette that sets one.
-   See specs/shared/console-redesign.md.
-   ======================================================================= */
+   A palette is <html data-palette="…"> (stores/prefs.ts and the script of index.html). It sets
+   surfaces, ink, rules and the accent. The colors of states and names are the same in all of
+   them, so that a color means the same whatever a person has chosen, and what derives from
+   those tokens is derived in tokens.css; the design-system test holds the palettes to that.
 
-/* ---------------- paper — blue ink on a cream canvas -------------------- */
+   Forest, Wine and Midnight have their color in the ground of the window, with the rail on it.
+   Their page is that of Sand: a page that is tinted all over looks washed out, and takes the
+   states their contrast. That ground is dark in the light theme too, so the rail has the ink of
+   the dark theme there (`darkGround` in stores/prefs.ts). */
 
-:root[data-palette="paper"] {
-  --bg-deep: #e6e1d5;
-  --bg: #f4f1ea;
-  --bg-sunk: #ebe7de;
-  --bg-elevated: #faf8f3;
+/* Graphite: greys without a tint. */
+
+[data-palette="graphite"] {
+  --bg-deep: #e6e6e6;
+  --bg: #f8f8f8;
+  --bg-sunk: #f1f1f1;
+  --bg-elevated: #f5f5f5;
   --bg-card: #ffffff;
-  --bg-hover: rgba(31, 29, 26, 0.045);
-  --bg-active: rgba(31, 29, 26, 0.08);
+  --bg-hover: rgba(20, 20, 24, 0.045);
+  --bg-active: rgba(20, 20, 24, 0.075);
 
-  --ink: #1b1916;
-  --ink-2: #4c4842;
-  --ink-3: #5d5953;
-  --ink-4: #97928a;
+  --ink: #17171a;
+  --ink-2: #4b4b52;
+  --ink-3: #5c5c64;
+  --ink-4: #9a9aa2;
 
-  --rule: #d9d3c5;
-  --rule-2: #c7c0af;
+  --rule: rgba(20, 20, 24, 0.09);
+  --rule-2: rgba(20, 20, 24, 0.15);
 
-  --accent: #3f5f9e;
-  --accent-2: #304c84;
-  --accent-soft: #dfe3ea;
-  --accent-line: rgba(63, 95, 158, 0.3);
-  --accent-ring: rgba(63, 95, 158, 0.34);
-
-  --ok: #3f7a4a;
-  --warn: #96600f;
-  --run: #0f716e;
-  --err: #a32d2d;
-  --purple: #6a4aa3;
-  --col-backlog: #8e8a80;
+  --accent: #17171a;
+  --accent-2: #4b4b52;
+  --accent-soft: rgba(23, 23, 26, 0.1);
+  --accent-line: rgba(23, 23, 26, 0.3);
+  --accent-ring: rgba(23, 23, 26, 0.5);
 }
 
-[data-palette="paper"][data-theme="dark"] {
-  --bg-deep: #0c0b08;
-  --bg: #1a1813;
-  --bg-sunk: #12110d;
-  --bg-elevated: #211e18;
-  --bg-card: #27241d;
-  --bg-hover: rgba(244, 241, 234, 0.04);
-  --bg-active: rgba(244, 241, 234, 0.08);
+[data-palette="graphite"][data-theme="dark"] {
+  --bg-deep: #0f0f0f;
+  --bg: #1c1c1c;
+  --bg-sunk: #161616;
+  --bg-elevated: #222222;
+  --bg-card: #292929;
+  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-active: rgba(255, 255, 255, 0.08);
 
-  --ink: #ece6d6;
-  --ink-2: #b9b2a0;
-  --ink-3: #a39d8d;
-  --ink-4: #5a5449;
+  --ink: #ededed;
+  --ink-2: #bababa;
+  --ink-3: #a3a3a3;
+  --ink-4: #6c6c6c;
 
-  --rule: #2a2720;
-  --rule-2: #3a362c;
+  --rule: rgba(255, 255, 255, 0.075);
+  --rule-2: rgba(255, 255, 255, 0.13);
 
-  --accent: #93aee0;
-  --accent-2: #afc4ec;
-  --accent-soft: #20283a;
-  --accent-line: rgba(147, 174, 224, 0.4);
-  --accent-ring: rgba(147, 174, 224, 0.42);
-
-  --ok: #6fb37f;
-  --warn: #d4a050;
-  --run: #5cbdb3;
-  --err: #dc7878;
-  --purple: #a389d4;
-  --col-backlog: #858070;
+  --accent: #ededed;
+  --accent-2: #bababa;
+  --accent-soft: rgba(237, 237, 237, 0.13);
+  --accent-line: rgba(237, 237, 237, 0.32);
+  --accent-ring: rgba(237, 237, 237, 0.5);
 }
 
-/* ---------------- amber — honey amber on warm stone --------------------
-   The warm palettes inherit the default ink ladder and ramp; they set the
-   surfaces and the accent family. */
+/* Forest */
 
-:root[data-palette="amber"] {
-  --bg-deep: #edeae1;
-  --bg: #f8f7f3;
-  --bg-sunk: #f2f0ea;
-  --bg-elevated: #fcfcfa;
-  --bg-card: #ffffff;
-  --rule: rgba(30, 26, 18, 0.09);
-  --rule-2: rgba(30, 26, 18, 0.15);
+[data-palette="forest"] {
+  --bg-deep: #173d30;
 
-  --ink-3: #5d5b57;
-
-  --accent: #cb6e05;
-  --accent-2: #b45309;
-  --accent-soft: rgba(203, 110, 5, 0.12);
-  --accent-line: rgba(203, 110, 5, 0.3);
-  --accent-ring: rgba(203, 110, 5, 0.32);
+  --accent: #1a6b48;
+  --accent-2: #125236;
+  --accent-soft: rgba(26, 107, 72, 0.12);
+  --accent-line: rgba(26, 107, 72, 0.32);
+  --accent-ring: rgba(26, 107, 72, 0.5);
 }
 
-[data-palette="amber"][data-theme="dark"] {
-  --bg-deep: #0f0d0a;
-  --bg: #1c1814;
-  --bg-sunk: #15120e;
-  --bg-elevated: #221d18;
-  --bg-card: #28231d;
-  --rule: rgba(255, 250, 240, 0.09);
-  --rule-2: rgba(255, 250, 240, 0.15);
+[data-palette="forest"][data-theme="dark"] {
+  --bg-deep: #0a1b15;
 
-  --accent: #f59e0b;
-  --accent-2: #fbbf24;
-  --accent-soft: rgba(245, 158, 11, 0.16);
-  --accent-line: rgba(245, 158, 11, 0.4);
-  --accent-ring: rgba(245, 158, 11, 0.42);
+  --accent: #83cfa3;
+  --accent-2: #a9dfbf;
+  --accent-soft: rgba(131, 207, 163, 0.14);
+  --accent-line: rgba(131, 207, 163, 0.34);
+  --accent-ring: rgba(131, 207, 163, 0.5);
 }
 
-/* ---------------- rose — raspberry rose on warm stone ------------------ */
+/* Wine */
 
-:root[data-palette="rose"] {
-  --bg-deep: #ede8e7;
-  --bg: #f8f7f6;
-  --bg-sunk: #f2efee;
-  --bg-elevated: #fcfbfb;
-  --bg-card: #ffffff;
-  --rule: rgba(40, 20, 26, 0.09);
-  --rule-2: rgba(40, 20, 26, 0.15);
+[data-palette="wine"] {
+  --bg-deep: #4a1729;
 
-  --ink-3: #62605c;
-
-  --accent: #c22a56;
-  --accent-2: #a81f47;
-  --accent-soft: rgba(194, 42, 86, 0.1);
-  --accent-line: rgba(194, 42, 86, 0.28);
-  --accent-ring: rgba(194, 42, 86, 0.3);
+  --accent: #a12a4c;
+  --accent-2: #7f1d3a;
+  --accent-soft: rgba(161, 42, 76, 0.11);
+  --accent-line: rgba(161, 42, 76, 0.32);
+  --accent-ring: rgba(161, 42, 76, 0.5);
 }
 
-[data-palette="rose"][data-theme="dark"] {
-  --bg-deep: #0f0b0d;
-  --bg: #1c1719;
-  --bg-sunk: #151113;
-  --bg-elevated: #231c1f;
-  --bg-card: #292125;
-  --rule: rgba(255, 240, 245, 0.09);
-  --rule-2: rgba(255, 240, 245, 0.15);
+[data-palette="wine"][data-theme="dark"] {
+  --bg-deep: #2a0d18;
 
-  --accent: #e5487f;
-  --accent-2: #f472a6;
-  --accent-soft: rgba(229, 72, 127, 0.16);
-  --accent-line: rgba(229, 72, 127, 0.4);
-  --accent-ring: rgba(229, 72, 127, 0.42);
+  --accent: #f08fac;
+  --accent-2: #f5b1c5;
+  --accent-soft: rgba(240, 143, 172, 0.14);
+  --accent-line: rgba(240, 143, 172, 0.34);
+  --accent-ring: rgba(240, 143, 172, 0.5);
 }
 
-/* ---------------- copper — burnished copper on warm paper -------------- */
+/* Midnight */
 
-:root[data-palette="copper"] {
-  --bg-deep: #ede8df;
-  --bg: #faf8f4;
-  --bg-sunk: #f2eee7;
-  --bg-elevated: #fdfcf9;
-  --bg-card: #ffffff;
-  --rule: rgba(40, 28, 14, 0.09);
-  --rule-2: rgba(40, 28, 14, 0.15);
+[data-palette="midnight"] {
+  --bg-deep: #16294a;
 
-  --ink-3: #615f5b;
-
-  --accent: #9a5b2e;
-  --accent-2: #7e4a24;
-  --accent-soft: rgba(154, 91, 46, 0.12);
-  --accent-line: rgba(154, 91, 46, 0.3);
-  --accent-ring: rgba(154, 91, 46, 0.32);
+  --accent: #1f4f94;
+  --accent-2: #163b72;
+  --accent-soft: rgba(31, 79, 148, 0.11);
+  --accent-line: rgba(31, 79, 148, 0.32);
+  --accent-ring: rgba(31, 79, 148, 0.5);
 }
 
-[data-palette="copper"][data-theme="dark"] {
-  --bg-deep: #0f0d08;
-  --bg: #1c1810;
-  --bg-sunk: #15120b;
-  --bg-elevated: #221d15;
-  --bg-card: #28231a;
-  --rule: rgba(255, 245, 225, 0.09);
-  --rule-2: rgba(255, 245, 225, 0.15);
+[data-palette="midnight"][data-theme="dark"] {
+  --bg-deep: #0b172c;
 
-  --accent: #c88a4e;
-  --accent-2: #dfa96b;
-  --accent-soft: rgba(200, 138, 78, 0.16);
-  --accent-line: rgba(200, 138, 78, 0.4);
-  --accent-ring: rgba(200, 138, 78, 0.42);
+  --accent: #8ab8f3;
+  --accent-2: #afcff8;
+  --accent-soft: rgba(138, 184, 243, 0.14);
+  --accent-line: rgba(138, 184, 243, 0.34);
+  --accent-ring: rgba(138, 184, 243, 0.5);
+}
+
+/* On a ground that has a color of its own, grey text needs more light than on a dark grey. */
+:is([data-palette="forest"], [data-palette="wine"], [data-palette="midnight"]) .app-rail {
+  --ink-2: #dcd7cc;
+  --ink-3: #c4beb3;
 }

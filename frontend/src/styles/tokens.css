@@ -2,9 +2,9 @@
 
 /* The values the console is made of. Ink carries the text and color carries the
    meaning, which is five colors for what the system reports and a few for names.
-   This is the default palette, Graphite, whose accent is ink. The others are in
-   palettes.css and set surfaces, ink, rules, the accent and the five colors;
-   everything else derives from those. See
+   This is the default palette, Sand, whose accent is ink. The others are in
+   palettes.css and set surfaces, ink, rules and the accent; everything else is
+   the same in all of them or derives from those. See
    specs/shared/console-redesign/tokens-and-primitives.md. */
 
 :root,
@@ -77,95 +77,76 @@
   --rail-w-fold: 52px;
   --h-topbar: 46px;
 
-  /* Surfaces, greys without a tint. What is nearer is lighter in both themes: the
+  /* Surfaces, warm greys. What is nearer is lighter in both themes: the
      rail, a side list, the page, a card. The steps are wide enough that the
      grounds alone tell them apart (the design-system test holds them to it). */
-  --bg-deep: #e9e9e9; /* the window, with the rail on it */
-  --bg: #f8f8f8; /* the page */
-  --bg-sunk: #f1f1f1; /* side lists, wells, code */
-  --bg-elevated: #f5f5f5; /* the head of a table */
+  --bg-deep: #ebe7dd; /* the window, with the rail on it */
+  --bg: #faf8f4; /* the page */
+  --bg-sunk: #f3f1eb; /* side lists, wells, code */
+  --bg-elevated: #f7f5f0; /* the head of a table */
   --bg-card: #ffffff; /* cards, fields, menus, dialogs */
-  --bg-hover: rgba(20, 20, 24, 0.04);
-  --bg-active: rgba(20, 20, 24, 0.065);
+  --bg-hover: rgba(80, 58, 20, 0.05);
+  --bg-active: rgba(80, 58, 20, 0.09);
 
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
      surface of every palette, also on the fill of an open row (the design-system
      test holds them to it).
      --ink-4 is for marks and placeholders, never for words to be read. */
-  --ink: #17171a;
-  --ink-2: #4b4b52;
-  --ink-3: #5c5c64;
-  --ink-4: #9a9aa2;
+  --ink: #1d1b17;
+  --ink-2: #4d4840;
+  --ink-3: #5f594f;
+  --ink-4: #a29b8e;
 
   /* Rules */
-  --rule: rgba(20, 20, 24, 0.08);
-  --rule-2: rgba(20, 20, 24, 0.14);
+  --rule: rgba(70, 52, 20, 0.11);
+  --rule-2: rgba(70, 52, 20, 0.19);
 
-  /* Accent — ink. Graphite has none of its own hue: links are underlined, and the
-     focus and what is new are black or white. The other palettes set a
+  /* Accent — ink. Sand and Graphite have none of its own hue: links are underlined,
+     and the focus and what is new are black or white. The other palettes set a
      hue here. */
-  --accent: #17171a;
-  --accent-2: #4b4b52;
-  --accent-soft: rgba(23, 23, 26, 0.1);
-  --accent-line: rgba(23, 23, 26, 0.3);
-  --accent-ring: rgba(23, 23, 26, 0.5);
+  --accent: #1d1b17;
+  --accent-2: #4d4840;
+  --accent-soft: rgba(29, 27, 23, 0.1);
+  --accent-line: rgba(29, 27, 23, 0.3);
+  --accent-ring: rgba(29, 27, 23, 0.5);
   --focus-ring: transparent; /* the frame of the focus, until it is moved with keys */
 
   --thumb: #ffffff; /* what slides in a switch, in both themes */
 
-  /* Semantic ramp. The controls around them are grey, so the five can be clear
-     colors and still be few. These also drive syntax highlighting, so they stay
-     legible as body-sized text. */
-  --ok: #1d8a4e;
-  --warn: #a86b00;
-  --run: #0a7c94;
-  --err: #cc3344;
-  --purple: #9c3f9f;
+  /* What the system reports, as the color of a glyph, a dot or a bar: done, waits
+     for the person, at work, failed. They are clear colors and too light for
+     words; text and code have the `-ink` of each, below. */
+  --ok: #1f9d57;
+  --warn: #eb9b0f;
+  --run: #1f6fd1;
+  --err: #d8393f;
+  --purple: #a549b3;
+
+  /* The ground of the few controls that must not be overlooked, and what is written on it. */
+  --gold: #f5bd41;
+  --gold-fg: #2e1f00;
 
   /* What people name, a workspace or a tag, has a color by its name (lib/hue.ts).
      None is amber or red, since those ask for attention. */
-  --hue-1: #2f6fcf;
-  --hue-2: #0d7d7b;
-  --hue-3: #2b7d4c;
-  --hue-4: #6b7412;
-  --hue-5: #b43c80;
-  --hue-6: #58697c;
+  --hue-1: #2a6bc4;
+  --hue-2: #1f7a5c;
+  --hue-3: #6f7416;
+  --hue-4: #8f5a2b;
+  --hue-5: #b83a6b;
+  --hue-6: #7d4a94;
   --hue-fg: #ffffff;
-
-  /* Status column chips read the ramp. */
-  --col-backlog: #8b8b93;
-  --col-progress: var(--run);
-  --col-waiting: var(--warn);
-  --col-done: var(--ok);
 
   /* Elevation — matte. A hairline separates what lies on the page; only what
      floats over it, a menu or a dialog, has a shadow. */
-  --sh-card: 0 1px 2px rgba(20, 20, 24, 0.03);
-  --sh-pop: 0 0 1px rgba(20, 20, 24, 0.16), 0 8px 28px -4px rgba(20, 20, 24, 0.14);
-  --sh-2: 0 1px 3px rgba(20, 20, 24, 0.07);
+  --sh-card: 0 1px 2px rgba(50, 38, 15, 0.05);
+  --sh-pop: 0 0 1px rgba(50, 38, 15, 0.22), 0 8px 28px -4px rgba(50, 38, 15, 0.18);
+  --sh-2: 0 1px 3px rgba(50, 38, 15, 0.09);
 
   /* How much of its own ground a bar keeps over what scrolls beneath it. */
   --frost: 72%;
 
   /* Overlay scrim behind dialogs and the command palette. Tint only, no blur. */
-  --glass-dim: rgba(20, 20, 24, 0.2);
-
-  /* Derived from the ramp, never set by a palette: a wash of each color to lie
-     on, and the color as text. A color that reads well as an area is too light
-     for small letters, so its text form is drawn towards the ink. */
-  --tint-amber: color-mix(in srgb, var(--warn) 16%, transparent);
-  --tint-red: color-mix(in srgb, var(--err) 14%, transparent);
-  --tint-neutral: color-mix(in srgb, var(--ink) 6%, transparent);
-  --accent-ink: color-mix(in srgb, var(--accent) 70%, var(--ink));
-  --ok-ink: color-mix(in srgb, var(--ok) 70%, var(--ink));
-  --warn-ink: color-mix(in srgb, var(--warn) 70%, var(--ink));
-  --run-ink: color-mix(in srgb, var(--run) 70%, var(--ink));
-  --err-ink: color-mix(in srgb, var(--err) 70%, var(--ink));
-  --purple-ink: color-mix(in srgb, var(--purple) 70%, var(--ink));
-
-  /* Terminal surface follows the active theme. */
-  --terminal-bg: var(--bg-sunk);
-  --terminal-fg: var(--ink);
+  --glass-dim: rgba(40, 32, 18, 0.24);
 }
 
 @media (max-width: 720px) {
@@ -175,58 +156,84 @@
   }
 }
 
+/* Derived, never set by a palette: the head of a column, a wash of each color to lie on, and
+   the color as text. A color that reads well as an area is too light for small letters, so its
+   text form is drawn towards the ink. A part of the page with a theme of its own, such as the
+   rail on a dark ground, derives them again from its own ink. */
+:root,
+[data-theme] {
+  --col-backlog: var(--ink-4);
+  --col-progress: var(--run);
+  --col-waiting: var(--warn);
+  --col-done: var(--ok);
+
+  --tint-amber: color-mix(in srgb, var(--warn) 18%, transparent);
+  --tint-red: color-mix(in srgb, var(--err) 14%, transparent);
+  --tint-neutral: color-mix(in srgb, var(--ink) 7%, transparent);
+
+  --accent-ink: color-mix(in srgb, var(--accent) 70%, var(--ink));
+  --ok-ink: color-mix(in srgb, var(--ok) 60%, var(--ink));
+  --warn-ink: color-mix(in srgb, var(--warn) 50%, var(--ink));
+  --run-ink: color-mix(in srgb, var(--run) 74%, var(--ink));
+  --err-ink: color-mix(in srgb, var(--err) 74%, var(--ink));
+  --purple-ink: color-mix(in srgb, var(--purple) 70%, var(--ink));
+
+  /* The terminal follows the theme. */
+  --terminal-bg: var(--bg-sunk);
+  --terminal-fg: var(--ink);
+}
+
 [data-theme="dark"] {
   /* The controls that the browser draws, such as a checkbox, follow the theme. */
   color-scheme: dark;
 
-  /* The page is a dark grey rather than black, without a tint. The rail around it is
+  /* The page is a dark warm grey rather than black. The rail around it is
      darker and each surface on it lighter, so that depth needs no shadow. The ink
      stays just below white. */
-  --bg-deep: #0f0f0f;
-  --bg: #1c1c1c;
-  --bg-sunk: #161616;
-  --bg-elevated: #222222;
-  --bg-card: #292929;
-  --bg-hover: rgba(255, 255, 255, 0.05);
-  --bg-active: rgba(255, 255, 255, 0.08);
+  --bg-deep: #11100e;
+  --bg: #1d1c1a;
+  --bg-sunk: #171614;
+  --bg-elevated: #242220;
+  --bg-card: #2b2926;
+  --bg-hover: rgba(255, 245, 228, 0.05);
+  --bg-active: rgba(255, 245, 228, 0.09);
 
-  --ink: #ededed;
-  --ink-2: #bababa;
-  --ink-3: #a3a3a3;
-  --ink-4: #6c6c6c;
+  --ink: #f0ece5;
+  --ink-2: #c1bbb0;
+  --ink-3: #aea79c;
+  --ink-4: #726c62;
 
-  --rule: rgba(255, 255, 255, 0.075);
-  --rule-2: rgba(255, 255, 255, 0.13);
+  --rule: rgba(255, 245, 228, 0.085);
+  --rule-2: rgba(255, 245, 228, 0.15);
 
-  --accent: #ededed;
-  --accent-2: #bababa;
-  --accent-soft: rgba(237, 237, 237, 0.13);
-  --accent-line: rgba(237, 237, 237, 0.32);
-  --accent-ring: rgba(237, 237, 237, 0.5);
+  --accent: #f0ece5;
+  --accent-2: #c1bbb0;
+  --accent-soft: rgba(240, 236, 229, 0.13);
+  --accent-line: rgba(240, 236, 229, 0.32);
+  --accent-ring: rgba(240, 236, 229, 0.5);
 
-  --ok: #5bc48c;
-  --warn: #e6b450;
-  --run: #4fc1d6;
-  --err: #f0808a;
-  --purple: #dc96de;
+  --ok: #58cb8b;
+  --warn: #f3b548;
+  --run: #6aaef8;
+  --err: #f47a7e;
+  --purple: #dd97e3;
 
-  --hue-1: #74a9fb;
-  --hue-2: #52c0bb;
-  --hue-3: #6cc08d;
-  --hue-4: #b3bd52;
-  --hue-5: #e886b9;
-  --hue-6: #a5b5c6;
+  --gold: #eab543;
+  --gold-fg: #241800;
+
+  --hue-1: #7db3f8;
+  --hue-2: #6cc9a1;
+  --hue-3: #c2c65a;
+  --hue-4: #dba06f;
+  --hue-5: #f08cb0;
+  --hue-6: #cf9be6;
   --hue-fg: #181818;
-
-  --col-backlog: #83838a;
 
   --sh-card: none;
   --sh-pop: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 12px 36px rgba(0, 0, 0, 0.5);
   --sh-2: 0 1px 3px rgba(0, 0, 0, 0.4);
 
   --glass-dim: rgba(0, 0, 0, 0.55);
-
-  --tint-neutral: color-mix(in srgb, var(--ink) 8%, transparent);
 
   --terminal-bg: var(--bg);
 }

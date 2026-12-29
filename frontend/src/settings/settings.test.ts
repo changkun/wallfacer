@@ -176,11 +176,11 @@ it('changes the theme and the colors at once, in the one place that keeps them',
   prefs.setTheme('auto');
   await settle();
   expect(control('System').getAttribute('aria-pressed')).toBe('true');
-  const paper = field('Paper');
-  paper.checked = true;
-  paper.dispatchEvent(new Event('change'));
-  expect(prefs.palette).toBe('paper');
-  prefs.setPalette('graphite');
+  const forest = field('Forest');
+  forest.checked = true;
+  forest.dispatchEvent(new Event('change'));
+  expect(prefs.palette).toBe('forest');
+  prefs.setPalette('sand');
 });
 
 it('sets the key that sends a chat message', async () => {

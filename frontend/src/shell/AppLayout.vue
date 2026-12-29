@@ -117,7 +117,9 @@ useShortcuts({
 .app-shell {
   display: flex;
   height: 100dvh;
-  background: var(--bg-deep);
+  /* The rail lies on it with a theme of its own, whose --bg-deep would be another one. */
+  --ground: var(--bg-deep);
+  background: var(--ground);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: var(--fs-base);

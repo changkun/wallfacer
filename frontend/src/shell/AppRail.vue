@@ -14,6 +14,7 @@ import { useWaitingErrors } from '../production/waiting';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { usePrefsStore } from '../stores/prefs';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import AccountMenu from './AccountMenu.vue';
@@ -33,6 +34,7 @@ const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
 const auth = useAuthStore();
 const ui = useUiStore();
+const prefs = usePrefsStore();
 
 const page = computed(() => pageOf(route)?.id);
 const hasNewTasks = useNewTasks();
@@ -60,7 +62,7 @@ watch(() => route.fullPath, closeDrawer);
 <template>
   <aside
     ref="rail" class="app-rail" :class="{ 'app-rail--fold': collapsed && !ui.railOpen, 'app-rail--open': ui.railOpen }"
-    aria-label="Navigation" tabindex="-1"
+    :data-theme="prefs.groundMode" aria-label="Navigation" tabindex="-1"
   >
     <div class="rail-head">
       <WorkspaceMenu :collapsed="folded" />
