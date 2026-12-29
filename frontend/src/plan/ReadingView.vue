@@ -109,11 +109,10 @@ const next = () => show(open.value[(open.value.findIndex((t) => t.id === below.v
 const offersNext = computed(() => !wide.value && open.value.length > 0);
 useBarCommands(() => (offersNext.value ? [{ id: 'next-comment', label: 'Next comment', icon: 'chat', run: next }] : []));
 async function showResolved() {
-  resolvedToo.value = !resolvedToo.value;
+  resolvedToo.value = wide.value || !resolvedToo.value;
   await nextTick();
-  if (!resolvedToo.value) return;
   if (wide.value) beside('comments');
-  else show(resolved.value[0]);
+  else if (resolvedToo.value) show(resolved.value[0]);
 }
 
 const WRITING = 'writing';
@@ -230,7 +229,9 @@ function send(text: string) {
       </template>
     </aside>
 
-    <button v-if="resolved.length && !(wide && side)" type="button" class="btn quiet reading__resolved" :aria-pressed="resolvedToo" @click="showResolved">{{ resolved.length }} resolved</button>
+    <button v-if="resolved.length && !(wide && side)" type="button" class="btn quiet at-edge reading__resolved" :aria-expanded="wide ? undefined : resolvedToo" @click="showResolved">
+      {{ resolved.length }} resolved <AppIcon v-if="!wide" :name="resolvedToo ? 'chevron-up' : 'chevron-down'" :size="12" />
+    </button>
     <template v-if="!wide">
       <BelowLine v-if="body && (writing || below.length)" :root="body" :html="html" :line="writing?.to ?? line">
         <div class="reading__below">
@@ -333,7 +334,7 @@ function send(text: string) {
   font-family: var(--font-sans);
 }
 .reading__resolved {
-  margin: 12px 0 0 -10px;
+  margin-top: 12px;
 }
 .reading__comment {
   position: fixed;
