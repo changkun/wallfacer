@@ -99,30 +99,43 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
 </template>
 
 <style scoped>
+/* All rows have one height, and a line that wraps goes on below it. */
 .facts {
+  --row: max(26px, var(--touch));
+  --above: calc((var(--row) - 20px) / 2);
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
-  gap: 5px 12px;
+  gap: 0 12px;
   margin: 0;
   font-size: var(--fs-base);
+  line-height: 20px;
   color: var(--ink-2);
 }
 dt {
+  padding: var(--above) 0;
   color: var(--ink-3);
 }
 dd {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
+  gap: 0 14px;
   min-width: 0;
   margin: 0;
+}
+dd:not(:has(.link)) {
+  padding: var(--above) 0;
+}
+dd:has(.link) > * {
+  min-height: var(--row);
 }
 .facts__link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+.link {
+  padding: var(--above) 0;
 }
 .facts__note {
   font-size: var(--fs-sm);
@@ -131,22 +144,6 @@ dd {
 @media (max-width: 860px) {
   .facts {
     grid-template-columns: 82px minmax(0, 1fr);
-  }
-  .link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 40px;
-  }
-  .facts:has(.link) {
-    row-gap: 0;
-  }
-  dt,
-  dd {
-    min-height: 26px;
-  }
-  dt:has(+ dd .link) {
-    align-self: start;
-    line-height: 40px;
   }
 }
 </style>
