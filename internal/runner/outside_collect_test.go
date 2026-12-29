@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // TestEdge_CollectionKeepsUnsavedWork checks what the collection does with the
@@ -54,7 +55,7 @@ func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 	merged, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, merged.WorktreePaths[repo], "merged.txt", "merged")
 	git(t, repo, "pull", "-q", "--ff-only", merged.WorktreePaths[repo], "HEAD")
-	if err := b.store.UpdateTaskCommitHashes(context.Background(), merged.ID, map[string]string{folder: git(t, merged.WorktreePaths[folder], "rev-parse", "HEAD")}); err != nil {
+	if err := b.store.UpdateTaskCommitHashes(context.Background(), merged.ID, map[string]string{folder: testrepo.Tip(t, merged.WorktreePaths[folder], "HEAD")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.store.ForceUpdateTaskStatus(context.Background(), merged.ID, store.TaskStatusDone); err != nil {

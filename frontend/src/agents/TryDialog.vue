@@ -1,12 +1,10 @@
 <script setup lang="ts">
 // Has a workflow or an agent work on something at once. It becomes a task like any other.
 import { ref } from 'vue';
-import type { Task } from '../api/types';
 import { fileSource } from '../chat/mentions';
 import { inProject, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
-import { useTaskActions } from '../task/actions';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
@@ -17,20 +15,16 @@ const emit = defineEmits<{ close: []; started: [task: string] }>();
 
 const projects = useProjectsStore();
 const tasks = useTaskStore();
-const actions = useTaskActions();
 const text = ref('');
 const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 
-let made: Task;
 const making = useAction(async () => {
-  made = await call('POST /tasks', { body: { prompt: text.value.trim(), flow: props.workflow, ...inProject(projects.forNew) } });
+  const made = await call('POST /tasks', { body: { prompt: text.value.trim(), flow: props.workflow, ...inProject(projects.forNew), start: true } });
   tasks.put(made);
+  emit('started', made.id);
 }, { failed: 'The task was not started.', inline: true });
 async function start() {
-  if (!text.value.trim() || !await making.run()) return;
-  emit('started', made.id);
-  // One that cannot start now is on the board, and the reason is told.
-  void actions.run(made, 'start');
+  if (text.value.trim()) await making.run();
 }
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.defaultPrevented) return;
@@ -40,11 +34,11 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <AppDialog open :title="`Try “${name}”`" description="Creates a task and starts it." :initial-focus="() => field?.element()" @close="emit('close')">
+  <AppDialog open :title="`Try “${name}”`" :initial-focus="() => field?.element()" @close="emit('close')">
     <div @keydown="onKeydown"><MarkdownField ref="field" v-model="text" :rows="5" label="Prompt" placeholder="Describe the task" :sources="[fileSource]" /></div>
     <template #foot>
       <p class="try__error" role="alert">{{ making.error.value }}</p>
-      <button type="button" class="btn" :disabled="!text.trim() || making.busy()" :title="hint('submit')" @click="start">{{ making.busy() ? 'Starting…' : 'Start' }}</button>
+      <button type="button" class="btn" :disabled="!text.trim() || making.busy()" :title="hint('submit')" @click="start">{{ making.busy() ? 'Starting…' : 'Create and start' }}</button>
     </template>
   </AppDialog>
 </template>

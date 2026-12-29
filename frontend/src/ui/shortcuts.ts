@@ -35,7 +35,7 @@ export const SHORTCUTS = {
   cardDown: { keys: 'alt+arrowdown', label: 'Move down in the backlog', where: 'Focused card' },
   cardPlan: { keys: 'p', label: 'Plan', where: 'Focused card' },
   cardStart: { keys: 's', label: 'Start', where: 'Focused card' },
-  cardDone: { keys: 'd', label: 'Accept', where: 'Focused card' },
+  cardDone: { keys: 'd', label: 'Merge', where: 'Focused card' },
   cardRetry: { keys: 'r', label: 'Resume or retry', where: 'Focused card' },
   cardTest: { keys: 't', label: 'Test', where: 'Focused card' },
   dispatch: { keys: 'd', label: 'Dispatch spec', where: 'Plan' },
@@ -81,6 +81,9 @@ export function matches(id: ShortcutId, e: KeyboardEvent, mac = isMac()): boolea
   // On many keyboards "`" is a dead key, which only its position tells.
   return e.key.toLowerCase() === key || (key === '`' && e.code === 'Backquote');
 }
+
+/** Whether a key in a form sends it. Both keys do on every system. */
+export const isSubmit = (e: KeyboardEvent) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented;
 
 export function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement

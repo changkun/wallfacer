@@ -23,10 +23,10 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 var (
@@ -186,27 +186,41 @@ func digest(dir, path string) [sha256.Size]byte {
 	return sha256.Sum256(data)
 }
 
+// Uncommitted returns the ones of the given files that [Files] would commit: those that have
+// changed, without the ones that git ignores.
+func Uncommitted(ctx context.Context, dir string, paths []string) ([]string, error) {
+	r, ok := open(ctx, dir)
+	if !ok || len(paths) == 0 {
+		return nil, nil
+	}
+	changes, err := r.changes(ctx, paths)
+	return pathsOf(changes), err
+}
+
 // Files commits the given files as they are on disk, including deleted ones,
 // and returns the ones that had changed. Without a change, and outside a
-// repository, it commits nothing. flags are added to git commit.
+// repository, it commits nothing. The commit is from the person who works in dir.
+// flags are added to git commit.
 func Files(ctx context.Context, dir, message string, paths []string, flags ...string) ([]string, error) {
-	return FilesAndEdit(ctx, dir, message, paths, Edit{}, flags...)
+	return FilesAndEdit(ctx, dir, workcopy.PersonOf(ctx, dir), message, paths, Edit{}, flags...)
 }
 
 // FilesAndEdit commits the given files as they are on disk, as [Files] does, and
 // makes the edit to the others as they are in the last commit. What is staged
 // stays staged, with the edit in it. A file that is not in the last commit is
-// not in the new one either, unless it is one of the given files.
-func FilesAndEdit(ctx context.Context, dir, message string, paths []string, edit Edit, flags ...string) ([]string, error) {
+// not in the new one either, unless it is one of the given files. The commit is from
+// by, whom a caller that commits the work of an agent has asked for before that
+// began.
+func FilesAndEdit(ctx context.Context, dir string, by workcopy.Person, message string, paths []string, edit Edit, flags ...string) ([]string, error) {
 	r, ok := open(ctx, dir)
 	if !ok || len(paths)+len(edit.Paths) == 0 {
 		return nil, nil
 	}
 	defer r.lock()()
-	return r.commit(ctx, message, paths, edit, flags)
+	return r.commit(ctx, by, message, paths, edit, flags)
 }
 
-func (r repo) commit(ctx context.Context, message string, paths []string, edit Edit, flags []string) ([]string, error) {
+func (r repo) commit(ctx context.Context, by workcopy.Person, message string, paths []string, edit Edit, flags []string) ([]string, error) {
 	var files []string
 	if len(paths) > 0 { // without a path, git names all that have changed
 		changes, err := r.changes(ctx, paths)
@@ -259,9 +273,7 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 		next.refresh(ctx)
 		return nil, r.replaceIndex(next)
 	}
-	// The identity of the host is set on the command line because an agent can
-	// write another one into the repository's configuration.
-	committed.settings = gitutil.GlobalIdentityOverrides(ctx)
+	committed.settings = by.Options()
 	if _, err := committed.git(ctx, "", append([]string{"commit", "--quiet", "-m", message}, flags...)...); err != nil {
 		return nil, err
 	}
@@ -335,7 +347,7 @@ func (r repo) revert(ctx context.Context, sha, message string, paths []string) (
 	if err := r.git(ctx, "revert", "--no-commit", sha); err != nil {
 		return nil, errors.Join(ErrConflict, err, r.restore(ctx, paths))
 	}
-	reverted, err := r.commit(ctx, message, paths, Edit{}, nil)
+	reverted, err := r.commit(ctx, workcopy.PersonOf(ctx, r.dir), message, paths, Edit{}, nil)
 	if err != nil {
 		return nil, errors.Join(err, r.restore(ctx, paths))
 	}

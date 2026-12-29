@@ -19,32 +19,82 @@ dispatched_task_id: null
 ## Overview
 
 A task opens in a dialog over the page that named it: the board, Mission
-Control, or a link. The dialog answers three questions in this order: where
-does the task stand, what can I do next, and what has happened.
+Control, or a link. **Each fact has one place in it.** Before, whether the work
+holds stood on two tabs and above the title, and what had happened was told three
+times. The parts are divided by the question that a person has:
+
+| The question | The place |
+|---|---|
+| Where does it stand, and does it need me? | the line above the title |
+| What was asked, what came out, does it hold? | **Overview** |
+| What has happened? | **Activity** |
+| What has changed? | **Changes**, and **Preview** where the app can run |
+| What can I do now? | beside the tabs, above the facts |
 
 ## Dialog
 
 `task/open/TaskDialog.vue` is an `AppDialog` of full size. It takes the task and
 the name of the open tab, and reports a change of tab to the page. The board
 keeps both in the address, so a link leads to a tab and the back button closes
-the task.
+the task. The names of tabs that are gone lead to where their content is now:
+`verification` to Overview, `events` to Activity.
 
-Above the title stand the state, its age, and the notes that the card shows too
-(`task/notes.ts`): why the task waits or failed, and the verdict of its test.
-Below it are two parts. On a phone the first stands above the second.
+Above the title stand the state and since when ("Waiting for 2h", "Done 3h ago"), and beside them only what needs
+the person or tells when it goes on (`task/notes.ts`, `besideState`): blocked, failed, files to review. What
+a check has found is in Checks and not there.
 
 ```mermaid
 flowchart LR
-  D[TaskDialog] --> S["TaskSide<br/>next step, settings,<br/>waits for, pull request"]
+  D[TaskDialog] --> S["TaskSide<br/>next step, facts,<br/>blocked by, pull request"]
   D --> F["ReplyForm<br/>the next message"]
   D --> T["tabs"]
-  T --> O[Overview] & A[Activity] & C[Changes] & V[Verification] & H[History] & L[Timeline]
+  T --> O["Overview<br/>result, checks, prompt"] & A["Activity<br/>the story"] & C[Changes] & P[Preview]
+  O --> K["TaskChecks<br/>lines of several sources"]
   C -- "comments on lines" --> R[reply.ts]
   F -- "text and files" --> R
   R -- "one message" --> G[agent]
 ```
 
-A task that has never started has only Overview and History.
+## Overview, the tab
+
+**Once the agent has stopped:** the result, the checks, the prompt. **Before:** the
+prompt and the checks. The texts stand on the page, without a box around them.
+
+**Checks** is one list with one line for each thing that was checked, and its state
+as a small mark at the end. A press on a line opens what there is for it in place:
+a picture, an output, a report, the problems that a review has found.
+
+- The lines come from several sources: the requirements with what the agent has
+  shown (`requirementChecks.ts`), the hooks, the test, the review. A source gives
+  lines of the one type in `checks.ts`, and the list does not know what they are.
+- What the agent shows is its word, so it has a grey mark. Green and red are for
+  what Neutron itself has run.
+- In the backlog there are only requirements, so the list is called that, and it
+  has no marks.
+- A review is a line with its worst problem in one sentence. Open, it has a line for
+  each problem: the file and line, one sentence, and what became of it. A press on
+  that shows why it matters, how to see it, and what the reviewer and the agent said
+  about it. `faults.ts` reads this out of the texts of the debate; what it cannot read
+  is shown as it was written, at the end.
+
+## Activity
+
+One story, the oldest first and live at its end (`story.ts`): what the person wrote,
+what the agent said, its steps, and what has happened to the task ("Started",
+"Test started", "Done"), each at its place. What has happened is a quiet line
+with its time.
+
+- **Headings.** The phases of the summary are the headings, each with its time and
+  how long it took. Where there is no summary (yet) the turns are. A heading folds
+  the steps below it. What the person wrote and what has happened to the task stands
+  between the headings, so the folded story is the summary of the task.
+- **What is open.** Phases are folded and turns are open, because the name of a phase
+  says what happened and the number of a turn does not. What has happened while the
+  person was looking stays open, so nothing closes under their eyes.
+- **Earlier attempts** are folded at the beginning.
+- **Agents.** Where several agents share the work, each heading names the one that did it.
+- **Views**, at the right of the head: *Steps*, *Timeline* (the drawing of the workflow, the
+  bars, and the usage by activity), *Raw output*. The filter of the steps and the log are in the same head.
 
 ## What can be done
 
@@ -76,20 +126,22 @@ that is read at its end moves with it and the press would miss. When the field
 grows, a tab that is read at its end stays there (`ui/keptEnd.ts`) and any other
 does not move.
 
-## Tabs
+## Modules
 
-| Tab | Content | Module |
-|---|---|---|
-| Overview | the reason a task has stopped, its text, the last answer | |
-| Activity | summary of the phases, the agents of a run that hand work to each other, every step or the output as it came | `transcript.ts`, `graph.ts`, `steps/` |
-| Changes | commits, then all changes by file, with comments | `diff.ts`, `highlight.ts` |
-| Verification | the result of the test, the rounds of the review | |
-| History | events by day, cost by kind of work, earlier runs and texts | `events.ts` |
-| Timeline | the steps on an axis of time with the cost, and the longest ones as a list | `spans.ts` |
+| Module | What it does |
+|---|---|
+| `checks.ts` | the one type for a line of Checks, and for a source of them |
+| `requirementChecks.ts`, `testCheck.ts`, `reviewCheck.ts` | the sources |
+| `faults.ts` | the problems of a review, out of the texts of its rounds |
+| `story.ts` | the story of a task, out of its events, its turns and its summary |
+| `events.ts` | what an event means, in a few words |
+| `transcript.ts`, `steps/` | the steps of the agent and its raw output |
+| `spans.ts` | the timeline |
+| `diff.ts`, `highlight.ts` | the changes |
 
-Each module is plain TypeScript that reads what the server answers and is tested
-without a page. What an agent did is read by `steps/`, from events
-that are the same for every program. The chat uses it too.
+Each is plain TypeScript that reads what the server answers and is tested without a
+page. What an agent did is read by `steps/`, from events that are the same for every
+program. The chat uses it too.
 
 While an agent works, the task changes on the live stream and `live.ts` asks
 again for what is on screen. What was loaded stays visible while it is asked for
@@ -107,7 +159,8 @@ programs.
 ## Tests
 
 `TaskDialog.test.ts` opens tasks in every state against a stand-in server and
-presses what a person presses. `diff`, `events`, `spans`, `reply`, `graph` and
+presses what a person presses. `TaskActivity.test.ts` and `TaskChecks.test.ts` do it
+for the story and the checks. `diff`, `events`, `spans`, `faults`, `story`, `reply` and
 `transcript` have tests of their own, and `dialogs.test.ts` covers the dialogs
 that change a task. `lib/markdown.test.ts` holds the rules for text from
 agents. The scenes `task-…` in `frontend/scripts/ui-shots/scenes.mjs` open tasks in
@@ -117,8 +170,13 @@ their states in a browser.
 
 - The dialog lies over the page and is not a page of its own, because a person
   goes from task to task and back to the board.
-- History is ordered by time, the latest first. Grouping events by kind hid what
-  led to what.
+- No tab *Verification* and no tab *History*. Whether the result holds is a part of
+  what came out, and the history of a task is what its agent did.
+- The story is ordered by time, the oldest first, as a chat. An earlier version had
+  the events the latest first and beside the steps, so a person had to put the two
+  together.
+- A phase of the summary has only its name, its text and its steps. The lists of its
+  commands and tools said again what the steps show.
 - The dialog keeps no copy of the task. It shows the one in the store, so it can
   never differ from the card.
 - The field for the message is not a part of a tab. On each of them at another

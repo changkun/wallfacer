@@ -18,7 +18,7 @@ affects:
   - docs/guide/preview.md
 effort: large
 created: 2026-03-25
-updated: 2026-12-26
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -65,9 +65,13 @@ entry in most workspaces:
 |---|---|---|
 | Name | `web` | Shown when there are several, and part of the variables below |
 | Folder | `~/dev/tally`, `frontend` | A folder of the workspace, and one below it |
-| Before the first start | `npm ci` | Optional. Once in each copy while Neutron runs; **Prepare again** repeats it. Not in the folder of the person, who has prepared it and may be using it |
 | Start | `npm run dev` | Runs until it is stopped |
 | Variables from | `.env.local` | Optional. A file in the **person's** folder |
+
+What has to run before, such as `npm ci`, is a [hook](../shared/task-hooks.md#the-moments) of the working
+copy and no field of a program, because the agent needs the packages as well. A preview runs
+the hooks that its copy has not had, and none in the folder of the person, who has prepared
+it and may be using it.
 
 A program gets, over the variables of Neutron's own environment without those named
 `NEUTRON_…`:
@@ -87,7 +91,7 @@ and proposes it. A person takes it with one press, or changes it first. It looks
 folder, and one level below it where the folder itself names nothing. The first rule that
 fits counts for each:
 
-| Found | Before | Start |
+| Found | Hook of the copy | Start |
 |---|---|---|
 | `Procfile.dev`, `Procfile` | | One program for each line |
 | `package.json` with `dev`, `start` or `serve` | The exact install of the package manager whose lock file is there | `npm run dev` and so on, with `--port {port}` for the servers that do not read `PORT` |
@@ -95,6 +99,8 @@ fits counts for each:
 | `manage.py` | | `python3 manage.py runserver {port}` |
 | `bin/rails` | `bundle install` | `bin/rails server -p {port}` |
 | `index.html` | | `python3 -m http.server {port}` |
+
+The console shows both together, and one press takes them.
 
 An ignored `.env.local`, `.env.development` or `.env` beside it is proposed for the variables.
 
@@ -170,8 +176,8 @@ console. The policy of the console allows frames of `http://localhost:*` for it.
 | | |
 |---|---|
 | `PUT /api/workspaces/{id}` | `programs`, the whole list |
-| `GET …/previews/proposals` | How the repositories say that they start |
-| `POST …/previews/{of}` | Start, or start again. `{"prepare": true}` repeats the preparation. `of` is a task or `folder` |
+| `GET …/previews/proposals`, `GET …/hooks/proposals` | How the repositories say that they start, and what their copies need before |
+| `POST …/previews/{of}` | Start, or start again. `{"prepare": true}` runs the hooks of the copy again. `of` is a task or `folder` |
 | `DELETE …/previews/{of}` | Stop and put away |
 | `GET …/previews/{of}/output?program=` | The output as text, and what follows |
 
@@ -185,8 +191,8 @@ A server for several people runs no code, so it has none of this.
 
 ## Left out
 
-- **Services** such as a database. `docker compose up -d db` can stand under *Before the
-  first start*. Neutron does not stop them.
+- **Services** such as a database. `docker compose up -d db` can be a hook of the copy.
+  Neutron does not stop them.
 - **Restarts when a file changes.** Development servers do that better.
 - **A preview for others.** `localhost` is on one computer. The preview deployments of pull
   requests are on the [Shipping page](../intent/github.md).

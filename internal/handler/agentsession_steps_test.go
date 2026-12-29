@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -165,13 +166,13 @@ func TestChatStep_Status(t *testing.T) {
 		t.Run(string(tc.from)+" "+tc.words, func(t *testing.T) {
 			t.Parallel()
 			f, ws := chatAboutSpec(t, tc.from)
-			before := gitRun(t, ws, "rev-parse", "HEAD")
+			before := testrepo.Tip(t, ws, "HEAD")
 			wantNote(t, f.command(t, "/status "+tc.words), tc.sentence)
 			f.wantNoAgent(t)
 			if got := readStatus(t, ws, stepSpec); got != tc.want {
 				t.Errorf("the spec is %s, want %s", got, tc.want)
 			}
-			if committed := gitRun(t, ws, "rev-parse", "HEAD") != before; committed != (tc.from != tc.want) {
+			if committed := testrepo.Tip(t, ws, "HEAD") != before; committed != (tc.from != tc.want) {
 				t.Errorf("there is a new commit: %v", committed)
 			}
 		})
@@ -249,7 +250,7 @@ func TestChatStep_Wrapup(t *testing.T) {
 			was, is := roadmapOf(stepSpec, string(from))+room, roadmapOf(stepSpec, "**Complete**")+room
 			spectest.Write(t, ws, roadmapPath, was)
 			commitSpecs(t, ws)
-			before := gitRun(t, ws, "rev-parse", "HEAD")
+			before := testrepo.Tip(t, ws, "HEAD")
 			spectest.Write(t, ws, roadmapPath, was+edit)
 
 			wantNote(t, f.command(t, "/wrapup"), "The spec is complete now.")

@@ -11,7 +11,7 @@
 //
 //	base, shutdown, err := otel.Bootstrap(ctx, otel.Config{
 //		ServiceName: "wallfacer",
-//		Stdout:      logger.NewFormatHandler(format),
+//		Stdout:      logger.NewFormatHandler(format, level),
 //	})
 //	logger.Adopt(base)
 //

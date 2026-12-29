@@ -61,7 +61,7 @@ func TestLook_WorkWaitsUntilAPersonHasLooked(t *testing.T) {
 	task := b.addWork("work.txt", "work")
 	wt := task.WorktreePaths[repo]
 	commit(t, wt, "db/a.sql", "create table a;")
-	first := git(t, repo, "rev-parse", "main")
+	first := testrepo.Tip(t, repo, "main")
 
 	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "db/a.sql must be reviewed by a person before the merge.")
 	seen := b.toLookAt(task)
@@ -69,8 +69,8 @@ func TestLook_WorkWaitsUntilAPersonHasLooked(t *testing.T) {
 		t.Fatalf("to be looked at is %+v", seen)
 	}
 	commit(t, wt, "db/a.sql", "drop table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: seen}), "db/a.sql has changed since your review. Review it again, then accept the work.")
-	if git(t, repo, "rev-parse", "main") != first {
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: seen}), "db/a.sql has changed since your review. Review it, then select Merge again.")
+	if testrepo.Tip(t, repo, "main") != first {
 		t.Fatal("work has landed that nobody has looked at")
 	}
 
@@ -127,5 +127,5 @@ func TestLook_StaysInAPullRequest(t *testing.T) {
 		t.Fatalf("after it was brought up to date: status %q, landing %+v", got.Status, got.Landing)
 	}
 	commit(t, wt, "db/a.sql", "drop table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerSync}), "db/a.sql has changed since your review. Review it again, then accept the work.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerSync}), "db/a.sql has changed since your review. Review it, then select Create pull request again.")
 }

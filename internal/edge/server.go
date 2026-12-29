@@ -6,6 +6,7 @@ package edge
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -26,6 +27,7 @@ import (
 // ServerConfig is what the command line says about the server to start.
 type ServerConfig struct {
 	LogFormat string
+	LogLevel  slog.Level // of the least that is printed
 	Addr      string
 	DataDir   string
 	EnvFile   string
@@ -92,7 +94,7 @@ func (sc *ServerComponents) Serve() error {
 		srvErr <- err
 	}()
 
-	logger.Main.Info("listening", "addr", sc.Ln.Addr().String())
+	logger.Main.Info("Neutron is running at " + sc.URL)
 
 	select {
 	case err := <-srvErr:

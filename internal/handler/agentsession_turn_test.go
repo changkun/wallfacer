@@ -155,6 +155,15 @@ func (f *turnFixture) messagesPath() string {
 	return filepath.Join(f.dir, "threads", f.session.Sessions().ActiveID(), "messages.jsonl")
 }
 
+// withSpecs gives a folder its own folder for specs. Without one they are in the app.
+func withSpecs(t *testing.T, folder string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(folder, "specs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return folder
+}
+
 // send posts one message and waits for the turn to end.
 func (f *turnFixture) send(t *testing.T, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
@@ -200,7 +209,7 @@ func (f *turnFixture) resumeInfo(t *testing.T) agentsession.ResumeInfo {
 // the reply carries that round, and the next turn resumes the same session.
 func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 	t.Parallel()
-	ws := initGitTestRepo(t)
+	ws := withSpecs(t, initGitTestRepo(t))
 	f := newTurnFixture(t, []string{ws},
 		scriptedTurn{
 			stdout:   agentReply("s1", "Wrote the login spec."),
@@ -257,7 +266,7 @@ func TestAgentTurn_CondensesTheArchive(t *testing.T) {
 	writeFanoutSpec(t, ws, "local/client.md", "complete", "The client.", []string{"specs/local/api.md"}, []string{"internal/api/client/"})
 	gitRun(t, ws, "add", "specs")
 	gitRun(t, ws, "commit", "-q", "-m", "specs")
-	before := gitRun(t, ws, "rev-parse", "HEAD")
+	before := testrepo.Tip(t, ws, "HEAD")
 
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentReply("s1", "Condensed one spec."),
@@ -299,7 +308,7 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 	}{{land: shipchoice.LandHere, want: 1}, {land: shipchoice.LandPush, want: 2}, {land: shipchoice.LandPull, want: 1}, {land: shipchoice.LandPush, rule: rules.ByPull, want: 1}} {
 		t.Run(string(tc.land)+string(tc.rule), func(t *testing.T) {
 			t.Parallel()
-			ws := initGitTestRepo(t)
+			ws := withSpecs(t, initGitTestRepo(t))
 			origin := onGitHub(t, ws)
 			f := newTurnFixture(t, []string{ws},
 				scriptedTurn{
@@ -402,6 +411,36 @@ func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
 	wantResponse(t, rec, http.StatusConflict, "chat_about_specs")
 }
 
+// TestAgentTurn_KnowsAllFolders names the folders of the workspace to the agent of a chat once,
+// also when the chat is about a task, and lets a sandbox write into those that it does not work
+// in. In a workspace with one folder there is nothing to say.
+func TestAgentTurn_KnowsAllFolders(t *testing.T) {
+	t.Parallel()
+	app, lib := t.TempDir(), t.TempDir()
+	const says = "The workspace has these folders"
+	for _, about := range []string{"specs", "a task"} {
+		f := newTurnFixture(t, []string{app, lib}, scriptedTurn{stdout: agentReply("s1", "Two.")}, scriptedTurn{stdout: agentReply("s1", "Yes.")})
+		message := map[string]any{"message": "What is here?"}
+		if about == "a task" {
+			message["focused_task"] = seedTask(t, f.store, "backlog")
+		}
+		f.sendAccepted(t, message)
+		f.sendAccepted(t, map[string]any{"message": "Sure?"})
+		asked := f.agent.launches()
+		if !strings.Contains(asked[0].Prompt, says) || !strings.Contains(asked[0].Prompt, "- "+app+"\n- "+lib+"\n") || strings.Contains(asked[1].Prompt, says) {
+			t.Errorf("in a chat about %s the agent is told\n%s\nand then\n%s", about, asked[0].Prompt, asked[1].Prompt)
+		}
+		if writes := slices.Contains(asked[0].Writable, lib); writes != (about == "specs") {
+			t.Errorf("in a chat about %s the agent writes into %v", about, asked[0].Writable)
+		}
+	}
+	f := newTurnFixture(t, []string{app}, scriptedTurn{stdout: agentReply("s1", "One.")})
+	f.sendAccepted(t, map[string]any{"message": "What is here?"})
+	if prompt := f.agent.launches()[0].Prompt; strings.Contains(prompt, says) {
+		t.Errorf("with one folder the agent is told\n%s", prompt)
+	}
+}
+
 // TestAgentTurn_WritesAPage tells the agent of a chat once where a page for the person goes, and
 // gives it with every message a folder that is there and that a sandbox lets it write into.
 func TestAgentTurn_WritesAPage(t *testing.T) {
@@ -412,7 +451,7 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	f = newTurnFixture(t, []string{t.TempDir()},
+	f = newTurnFixture(t, []string{withSpecs(t, t.TempDir())},
 		scriptedTurn{stdout: agentReply("s1", "It is there."), onLaunch: write},
 		scriptedTurn{stdout: agentReply("s1", "Shorter now.")},
 	)
@@ -437,7 +476,7 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 // to fill rather than given the scaffolding directive.
 func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 	t.Parallel()
-	ws := t.TempDir()
+	ws := withSpecs(t, t.TempDir())
 	const created = "specs/default/login-flow.md"
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentReply("s1", "Drafted."),
@@ -491,6 +530,39 @@ func TestAgentTurn_CreatesWhereTheSpecsAre(t *testing.T) {
 	}
 	if got := f.resumeInfo(t).FocusedSpec; got != "specs/api/login-flow.md" {
 		t.Errorf("the chat is about %q", got)
+	}
+	var made []string
+	for _, m := range f.messages(t) {
+		for _, n := range m.NewSpecs {
+			made = append(made, m.Role+": "+filepath.Join(n.Folder, n.Path))
+		}
+	}
+	if want := []string{"user: " + created, "assistant: " + filepath.Join(server, "specs", "api", "login-flow", "tokens.md")}; !slices.Equal(made, want) {
+		t.Errorf("the chat names the new specs %q, want %q", made, want)
+	}
+}
+
+// TestAgentTurn_CreateWhileAnotherSpecIsOpen makes the chat one about the new spec, though the
+// message comes from the page of another, which is archived here: the new one can be written.
+func TestAgentTurn_CreateWhileAnotherSpecIsOpen(t *testing.T) {
+	t.Parallel()
+	ws := t.TempDir()
+	writeFanoutSpec(t, ws, ".archive/web/menu.md", "archived", "A menu.", nil, nil)
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{stdout: agentReply("s1", "A menu.")}, scriptedTurn{stdout: agentReply("s1", "Drafted.")})
+	f.sendAccepted(t, map[string]any{"message": "What is this?", "focused_spec": "specs/web/menu.md"})
+	f.sendAccepted(t, map[string]any{"message": "/create Login Flow", "focused_spec": "specs/web/menu.md"})
+
+	const created = "specs/web/login-flow.md"
+	if prompt := f.agent.launches()[1].Prompt; !strings.Contains(prompt, "[Focused spec: "+created+"]") || strings.Contains(prompt, "read-only") {
+		t.Errorf("the agent is asked\n%s", prompt)
+	}
+	if got := f.resumeInfo(t).FocusedSpec; got != created {
+		t.Errorf("the chat goes on about %q, want %q", got, created)
+	}
+	for _, m := range f.messages(t)[2:] {
+		if m.FocusedSpec != created {
+			t.Errorf("the %s message is about %q, want %q", m.Role, m.FocusedSpec, created)
+		}
 	}
 }
 
@@ -553,7 +625,7 @@ func TestAgentTurn_CommandAfterASpace(t *testing.T) {
 // one is created; the other is reported in the thread as a system message.
 func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
 	t.Parallel()
-	ws := t.TempDir()
+	ws := withSpecs(t, t.TempDir())
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentSays("Creating both.\n/spec-new specs/local/cache.md title=\"Cache\"\nCache reads.") +
 			agentSays("/spec-new notes/cache.md") +
@@ -1173,7 +1245,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 			reply = markedPrompt("Done.")
 		}
 		t.Run(map[bool]string{false: "specs", true: "task"}[taskMode], func(t *testing.T) {
-			first, second := t.TempDir(), t.TempDir()
+			first, second := withSpecs(t, t.TempDir()), t.TempDir()
 			configDir := t.TempDir()
 			wsMgr := workspacetest.Manager(t, configDir)
 			own, err := wsMgr.Create("", []string{first}, nil)

@@ -21,7 +21,7 @@ describe('the search before anything is typed', () => {
       busy: 'two',
     });
     expect(groups()).toEqual({
-      'Needs attention': ['Sum the hours', 'Fix the rail'],
+      'Waiting for you': ['Sum the hours', 'Fix the rail'],
       Active: ['Columns', 'Sign out'],
       Recent: ['Ship the sheet', 'Names of the parts'],
       Actions: ['New task', 'New chat', 'Open folder…'],
@@ -46,7 +46,7 @@ describe('the search before anything is typed', () => {
 
   it('says how many there are when it shows only the first', async () => {
     await openSearch({ tasks: Array.from({ length: 9 }, (_, i) => task(`waiting${i}`, `Task ${i}`, 'waiting', i + 1)) });
-    expect(groups()['Needs attention · 6 of 9']).toEqual(['Task 8', 'Task 7', 'Task 6', 'Task 5', 'Task 4', 'Task 3']);
+    expect(groups()['Waiting for you · 6 of 9']).toEqual(['Task 8', 'Task 7', 'Task 6', 'Task 5', 'Task 4', 'Task 3']);
   });
 
   it('asks for the chats each time it opens', async () => {

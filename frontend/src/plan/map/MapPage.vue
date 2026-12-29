@@ -15,7 +15,8 @@ import { reason } from '../../ui/action';
 import { useDialogStore } from '../../ui/dialog';
 import LoadState from '../../ui/LoadState.vue';
 import ProjectInBar from '../../projects/ProjectInBar.vue';
-import { narrowed, nextSteps, stateOf, statesIn } from './graph';
+import { useTaskActions } from '../../task/actions';
+import { drawnIn, narrowed, nextSteps, statesIn } from './graph';
 import GraphCanvas from './GraphCanvas.vue';
 import NodeDetails from './NodeDetails.vue';
 import NodeList from './NodeList.vue';
@@ -51,11 +52,12 @@ const showAllStates = () => hide(new Set());
 const shown = computed(() => narrowed(graph.value, words.value, hidden.value));
 const hiddenNodes = computed(() => states.value.filter((s) => hidden.value.has(s.status)));
 
-const next = computed(() => nextSteps(graph.value, tasks.find));
+const { named } = useTaskActions();
+const next = computed(() => nextSteps(graph.value, tasks.find, named));
 const ready = computed(() => new Set(next.value.map((n) => n.node.id)));
 const critical = computed(() => graph.value.critical.flatMap((id) => {
   const node = graph.value.nodes.find((n) => n.id === id);
-  return node ? [{ node, note: stateOf(node.status).label }] : [];
+  return node ? [{ node }] : [];
 }));
 
 const selected = ref<string | null>(null);
@@ -101,12 +103,11 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
       <div class="map__parts">
         <div class="card map__graph">
           <GraphCanvas :graph="shown" :selected="selected" :ready="ready" @select="selected = $event" @open="openById">
-            <p v-if="!shown.nodes.length" class="map__note map__note--none">
-              <template v-if="words.trim()">No matches for “{{ words.trim() }}”. <button type="button" class="btn quiet" @click="words = ''">Clear</button></template>
-              <template v-else>All states are hidden.</template>
+            <p v-if="!shown.nodes.length && words.trim()" class="map__note map__note--none">
+              No matches for “{{ words.trim() }}”. <button type="button" class="btn quiet" @click="words = ''">Clear</button>
             </p>
             <p v-if="hiddenNodes.length" class="map__note">
-              {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden: {{ hiddenNodes.map((s) => s.label.toLowerCase()).join(', ') }}.
+              {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden
               <button type="button" class="map__all" @click="showAllStates">Show all</button>
             </p>
           </GraphCanvas>
@@ -116,8 +117,8 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
             v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
             @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
           />
-          <StateFilter :states="states" :hidden="hidden" :archive="graph.nodes.some((n) => n.archived)" @toggle="toggle" />
-          <NodeList v-if="critical.length" title="Critical path" about="The longest chain of dependencies" :items="critical" :selected="selected" @select="selected = $event" />
+          <StateFilter :states="states" :hidden="hidden" :drawn="drawnIn(shown)" @toggle="toggle" />
+          <NodeList v-if="critical.length" title="Critical path" about="The longest chain of open dependencies" :items="critical" :selected="selected" @select="selected = $event" />
           <NodeList v-if="next.length" title="Next steps" :items="next" :selected="selected" @select="selected = $event" />
         </aside>
       </div>

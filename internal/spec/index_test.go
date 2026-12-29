@@ -36,7 +36,7 @@ func TestResolveIndex_NoReadme(t *testing.T) {
 
 	// A workspace that has no specs/README.md returns nil, nil.
 	dir := t.TempDir()
-	idx, err = ResolveIndex([]string{dir})
+	idx, err = ResolveIndex(inFolders(dir))
 	if err != nil {
 		t.Fatalf("ResolveIndex: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestResolveIndex_FirstMatchWins(t *testing.T) {
 	writeReadme(t, a, "# Alpha\n")
 	writeReadme(t, b, "# Bravo\n")
 
-	idx, err := ResolveIndex([]string{a, b})
+	idx, err := ResolveIndex(inFolders(a, b))
 	if err != nil {
 		t.Fatalf("ResolveIndex: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestResolveIndex_SkipsWorkspacesWithoutReadme(t *testing.T) {
 	withReadme := t.TempDir()
 	writeReadme(t, withReadme, "# Second Workspace\n")
 
-	idx, err := ResolveIndex([]string{empty, withReadme})
+	idx, err := ResolveIndex(inFolders(empty, withReadme))
 	if err != nil {
 		t.Fatalf("ResolveIndex: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestResolveIndex_TitleFallback(t *testing.T) {
 	// File exists but has no H1 heading — fallback kicks in.
 	writeReadme(t, dir, "No heading here.\n\nJust paragraphs.\n")
 
-	idx, err := ResolveIndex([]string{dir})
+	idx, err := ResolveIndex(inFolders(dir))
 	if err != nil {
 		t.Fatalf("ResolveIndex: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestResolveIndex_MtimeSet(t *testing.T) {
 		t.Skipf("Chtimes not supported: %v", err)
 	}
 
-	idx, err := ResolveIndex([]string{dir})
+	idx, err := ResolveIndex(inFolders(dir))
 	if err != nil {
 		t.Fatalf("ResolveIndex: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestResolveIndex_IgnoresSkipsCases(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "specs", "README.md"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	idx, err := ResolveIndex([]string{dir})
+	idx, err := ResolveIndex(inFolders(dir))
 	if err != nil {
 		t.Fatalf("ResolveIndex: %v", err)
 	}
@@ -146,7 +146,7 @@ Paragraph.
 # Real First Heading
 `
 	writeReadme(t, dir, body)
-	idx, err := ResolveIndex([]string{dir})
+	idx, err := ResolveIndex(inFolders(dir))
 	if err != nil {
 		t.Fatalf("ResolveIndex: %v", err)
 	}

@@ -58,6 +58,7 @@ import type {
   FlowDefinition,
   FlowStepWriteInput,
   FolderGit,
+  FoundHooks,
   FoundPrograms,
   GitBranch,
   GitBranches,
@@ -145,6 +146,7 @@ import type {
   SpecTransitionResult,
   SpecTree,
   SpecUndispatchResult,
+  SpecsChoice,
   SpeechBy,
   SpeechSettings,
   StatsResponse,
@@ -259,12 +261,17 @@ export interface Routes {
       max_parallel?: unknown;
       max_test_parallel?: unknown;
       max_turns_alone?: unknown;
-      /** ShippingOf replaces the choices of all repositories that differ, and so does HooksOf. */
+      /**
+       * ShippingOf replaces the choices of all repositories that differ, and so do HooksOf and
+       * SpecsOf.
+       */
       shipping?: Shipping | null;
       shipping_of?: Record<string, Shipping>;
       /** of all moments */
       hooks?: Hooks;
       hooks_of?: Record<string, Hooks>;
+      specs?: SpecsChoice | null;
+      specs_of?: Record<string, SpecsChoice>;
       recorded?: boolean | null;
       /** all of them */
       look_at?: Paths;
@@ -287,6 +294,16 @@ export interface Routes {
   /** Open a workspace, remember it as the one opened last, and return what GetWorkspace does. Nobody else's window changes. */
   'POST /api/workspaces/{id}/open': {
     answer: WorkspaceState;
+  };
+  /** Write the specs that the app has of a repository into a folder of it, and commit them there. All of them, or none. */
+  'POST /api/workspaces/{id}/move-specs': {
+    body: {
+      /** the folder of the workspace */
+      repository: string;
+      /** in the repository */
+      folder: string;
+    };
+    answer: Workspace;
   };
   /** Get a workspace: its folders, its limit of parallel tasks, its automation switches and the state of its watchers. */
   'GET ': {
@@ -1098,6 +1115,10 @@ export interface Routes {
   'POST /production/sources/{source}/errors/{error}/aside': {
     answer: null;
   };
+  /** The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace. */
+  'GET /hooks/proposals': {
+    answer: FoundHooks;
+  };
   /** The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started. */
   'GET /previews/proposals': {
     answer: FoundPrograms;
@@ -1105,7 +1126,7 @@ export interface Routes {
   /** Start the programs of the workspace in the working copy of a task, or with the word folder in the folders as they are. A preview that is there starts again. Its state comes with the tasks, as the event previews. */
   'POST /previews/{of}': {
     body: {
-      /** repeat the commands before the first start */
+      /** repeat the hooks that make a working copy ready */
       prepare?: boolean;
     };
     answer: StatusAnswer;
@@ -1329,6 +1350,8 @@ export interface Routes {
       about?: TaskAbout | null;
       /** where it was proposed, or null */
       from_chat?: ChatOrigin | null;
+      /** now, or when there is room for one more */
+      start?: boolean;
     };
     answer: Task;
   };
@@ -1336,6 +1359,11 @@ export interface Routes {
   'POST /tasks/batch': {
     body: {
       tasks?: BatchTaskInput[];
+      /**
+       * Start has an agent begin with each of them, now or when there is room for it. What a task
+       * depends on does not hold it up then, as with any start by a person.
+       */
+      start?: boolean;
     };
     answer: BatchCreateResponse;
   };
@@ -1520,11 +1548,14 @@ export interface Routes {
   'POST /tasks/{id}/seen': {
     answer: null;
   };
-  /** End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. */
+  /** End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. With wait, it waits for its person in any case. */
   'POST /tasks/{id}/stop': {
+    body?: {
+      wait?: boolean;
+    };
     answer: StatusAnswer;
   };
-  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request. */
+  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged. */
   'POST /tasks/{id}/done': {
     body?: {
       message?: string;
@@ -1534,6 +1565,11 @@ export interface Routes {
       anyway?: RuleExcuse[];
       /** PullRequest has the work go into a pull request, whatever the workspace has chosen. */
       pull_request?: boolean;
+      /**
+       * CommitChanges has the person's own changes committed first that kept the work from
+       * being merged, the files that the task has named.
+       */
+      commit_changes?: boolean;
     };
     answer: StatusAnswer;
   };
@@ -1558,6 +1594,10 @@ export interface Routes {
     body?: {
       criteria?: string;
     };
+    answer: StatusAnswer;
+  };
+  /** Runs a hook of a waiting task again that ran when its agent was done. */
+  'POST /tasks/{id}/hooks/{run}/again': {
     answer: StatusAnswer;
   };
   /** Trigger adversarial review verification for a task. */

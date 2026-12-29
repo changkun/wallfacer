@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"reflect"
@@ -101,7 +102,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req, ok := decodeBody[struct {
-		Prepare bool `json:"prepare"` // repeat the commands before the first start
+		Prepare bool `json:"prepare"` // repeat the hooks that make a working copy ready
 	}](w, r)
 	if !ok {
 		return
@@ -111,14 +112,14 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failPreviewNoPrograms, nil)
 		return
 	}
-	app := preview.App{Label: "The folder of " + ws.Label(), Prepare: preview.PrepareNever}
+	app := preview.App{Label: "The folder of " + ws.Label()}
 	if task != nil {
-		app = preview.App{Label: cmp.Or(task.Title, task.ID.String()[:8]), Prepare: preview.PrepareOnce}
-	}
-	if req.Prepare {
-		app.Prepare = preview.PrepareAgain
-	}
-	if task != nil {
+		app = preview.App{
+			Label: cmp.Or(task.Title, task.ID.String()[:8]),
+			Prepare: func(ctx context.Context, out io.Writer) error {
+				return b.runner.MakeReady(ctx, task.ID, req.Prepare, out)
+			},
+		}
 		release, err := b.runner.UseFiles(&task.Task)
 		if err != nil {
 			fail(w, r, failPreviewNoCopy, err)

@@ -111,7 +111,7 @@ describe('before a recording', () => {
   it('asks once in each note whether all agree', async () => {
     const { browser, server } = await open();
     await press('Record');
-    expect(says()).toContain('Get consent from everyone who will be recorded.');
+    expect(says()).toContain('Get consent from everyone before you record.');
     await press('Close');
     expect(browser.asked).toEqual([]);
     expect(server.all.sent(`POST ${HERE}/sound`)).toEqual([]);

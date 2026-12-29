@@ -7,7 +7,9 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"strings"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/inprocess"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -22,7 +24,7 @@ var (
 
 	errEmptyOutput = errors.New("empty output")
 	errSessionLost = errors.New("the agent does not know the session")
-	errStopped     = errors.New("the agent was stopped because its task is cancelled")
+	errStopped     = errors.New("the agent was stopped by the person")
 )
 
 // exitError is an agent whose process ended with an exit code and no result.
@@ -43,6 +45,12 @@ func (e *exitError) Error() string {
 }
 
 func (e *exitError) Unwrap() error { return e.reason }
+
+// printed is the end of what the program has written about its error. Its normal output is the
+// record of the agent, which says something about an error only where there is nothing else.
+func (e *exitError) printed() string {
+	return strings.TrimSpace(lastPart(cmp.Or(strings.TrimSpace(e.stderr), e.stdout), constants.HookOutputLimit))
+}
 
 // agentError is a failure that the agent itself reported as its result.
 type agentError struct {
@@ -142,14 +150,17 @@ func (r *Runner) failTask(t taskRecord, f failure) {
 	if f.detail != "" {
 		event["detail"] = f.detail
 	}
-	text := event["error"]
 	t.failsFor(category)
 	if !f.keep {
 		session := f.session
 		if session == "" && task.SessionID != nil {
 			session = *task.SessionID
 		}
-		t.setResult(text, session, f.stop, cmp.Or(f.turns, task.Turns))
+		result := event["error"]
+		if e, ok := errors.AsType[*exitError](f.err); ok {
+			result += "\n\n" + e.printed() // for the agent that goes on with the task
+		}
+		t.setResult(strings.TrimSpace(result), session, f.stop, cmp.Or(f.turns, task.Turns))
 	}
 	t.event(store.EventTypeError, event)
 	_ = t.move(store.TaskStatusFailed, store.TriggerSystem) // logged
@@ -176,6 +187,9 @@ func failureText(err error) (text, detail string) {
 	}
 	if e, ok := errors.AsType[*agentError](err); ok && e.text != "" {
 		return e.text, ""
+	}
+	if e, ok := errors.AsType[*exitError](err); ok {
+		return fmt.Sprintf("The agent exited with code %d.", e.code), e.printed()
 	}
 	return err.Error(), ""
 }

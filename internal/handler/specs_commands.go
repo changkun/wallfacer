@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -25,7 +24,7 @@ var failSpecsNotChecked = newFailure(http.StatusInternalServerError, "specs_not_
 
 // readSpec returns the spec that the message is about, or why it cannot be read.
 func (t agentTurn) readSpec() (spec.File, *spec.Spec, *refusal) {
-	f, found := spec.Find(t.workspaces, t.focusedSpec)
+	f, found := spec.Find(t.places, t.focusedSpec)
 	if !found {
 		return f, nil, &refusal{failure: failSpecNotFound}
 	}
@@ -38,9 +37,9 @@ func (t agentTurn) readSpec() (spec.File, *spec.Spec, *refusal) {
 
 // dispatchInChat is /dispatch.
 func (b *Board) dispatchInChat(ctx context.Context, t *agentTurn, _ string) *agentsession.Message {
-	defer b.sharesSpecs(ctx, t.workspaces)()
+	defer b.sharesSpecs(ctx, t.places)()
 	open := t.openDependencies()
-	made, refused := b.dispatchSpecs(ctx, t.workspaces, []string{t.focusedSpec}, false)
+	made, refused := b.dispatchSpecs(ctx, t.places, []string{t.focusedSpec}, false)
 	if refused != nil {
 		return t.say(t.whyNotDispatched(made.Errors, refused))
 	}
@@ -53,11 +52,11 @@ func (b *Board) dispatchInChat(ctx context.Context, t *agentTurn, _ string) *age
 
 // openDependencies names the specs that should come first and have no task to wait for.
 func (t agentTurn) openDependencies() []string {
-	f, found := spec.Find(t.workspaces, t.focusedSpec)
+	f, found := spec.Find(t.places, t.focusedSpec)
 	if !found {
 		return nil
 	}
-	tree, err := spec.BuildTree(filepath.Join(f.Folder, "specs"))
+	tree, err := f.Tree()
 	if err != nil {
 		return nil // dispatchSpecs says what is wrong
 	}
@@ -73,7 +72,7 @@ func (t agentTurn) titles(paths []string) []string {
 	titles := make([]string, len(paths))
 	for i, path := range paths {
 		titles[i] = path
-		if f, found := spec.Find(t.workspaces, path); found {
+		if f, found := spec.Find(t.places, path); found {
 			if s, err := f.Read(); err == nil && s.Title != "" {
 				titles[i] = "“" + s.Title + "”"
 			}
@@ -103,18 +102,18 @@ func (t agentTurn) whyNotDispatched(reasons []specError, refused *refusal) strin
 		return t.refuse(refused).Content
 	}
 	if len(reasons) == 1 && reasons[0].SpecPath == t.focusedSpec {
-		return reasons[0].Message
+		return naming(reasons[0].Message, reasons[0].Missing)
 	}
 	lines := []string{"No task was created."}
 	for _, reason := range reasons {
-		lines = append(lines, t.titles([]string{reason.SpecPath})[0]+": "+reason.Message)
+		lines = append(lines, t.titles([]string{reason.SpecPath})[0]+": "+naming(reason.Message, reason.Missing))
 	}
 	return strings.Join(lines, "\n")
 }
 
 // changeStatusInChat is /status.
 func (b *Board) changeStatusInChat(ctx context.Context, t *agentTurn, words string) *agentsession.Message {
-	defer b.sharesSpecs(ctx, t.workspaces)()
+	defer b.sharesSpecs(ctx, t.places)()
 	_, s, refused := t.readSpec()
 	if refused != nil {
 		return t.refuse(refused)
@@ -123,7 +122,7 @@ func (b *Board) changeStatusInChat(ctx context.Context, t *agentTurn, words stri
 	if problem := whyNotStatus(s.Status, to, words); problem != "" {
 		return t.say(problem)
 	}
-	now, refused := b.actOnSpec(ctx, t.workspaces, t.focusedSpec, stepTo(s.Status, to))
+	now, refused := b.actOnSpec(ctx, t.places, t.focusedSpec, stepTo(s.Status, to))
 	if refused != nil {
 		return t.refuse(refused)
 	}
@@ -156,6 +155,8 @@ func stepTo(from, to spec.Status) specAction {
 		return specActions["archive"]
 	case to == spec.StatusComplete:
 		return specActions["force-complete"]
+	case to == spec.StatusValidated:
+		return specActions["validate"]
 	}
 	return setSpecStatus(to)
 }
@@ -171,18 +172,18 @@ func couldBecome(from spec.Status) string {
 
 // checkFormInChat is /validate, and finds what `neutron spec validate` finds.
 func (b *Board) checkFormInChat(_ context.Context, t *agentTurn, _ string) *agentsession.Message {
-	f, found := spec.Find(t.workspaces, t.focusedSpec)
+	f, found := spec.Find(t.places, t.focusedSpec)
 	if !found {
 		return t.refuse(&refusal{failure: failSpecNotFound})
 	}
-	tree, results, err := spec.CheckDir(filepath.Join(f.Folder, "specs"))
+	tree, results, err := f.Check()
 	if err != nil {
 		return t.refuse(&refusal{failure: failSpecsNotChecked, cause: err})
 	}
 	var errs, warnings []string
 	for _, r := range results {
 		switch {
-		case spec.LogicalPath(r.Path) != f.Path:
+		case r.Path != f.Path:
 		case r.Severity == spec.SeverityError:
 			errs = append(errs, "Error: "+r.Message)
 		default:
@@ -255,7 +256,7 @@ func (t agentTurn) finishSpec() (say string, change spec.Change) {
 
 // findArchived leaves /condense to the agent when there is something to condense.
 func (b *Board) findArchived(_ context.Context, t *agentTurn, _ string) *agentsession.Message {
-	if slices.ContainsFunc(t.workspaces, spec.HasArchived) {
+	if slices.ContainsFunc(t.places, spec.Place.HasArchived) {
 		return nil
 	}
 	return t.say("There are no archived specs.")

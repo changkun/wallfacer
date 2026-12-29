@@ -79,12 +79,12 @@ screen the controls go under the name. `schedule.ts` holds how an interval and a
 run read and the two requests for them; the board's card uses it too. Deleting
 is an action of `task/actions.ts`, with the trash and Undo.
 
-`RoutineDialog.vue` makes and changes a routine with `task/TaskForm.vue`, plus a
-field for the name. The form has a mode for routines, which leaves out the
-choice of a start. `routineForm.ts` turns the form into requests: the text and
+`RoutineDialog.vue` makes and changes a routine with `task/TaskForm.vue`, plus its name
+above the text (`ui/TitleField.vue`). In the mode for routines, **Schedule** in the line
+under the text opens the times alone. `routineForm.ts` turns the form into requests: the text and
 the limits go to `PATCH /api/routines/{id}`, the interval to its `/schedule`.
-The API takes the workflow and the tags only when a routine is made, so the dialog
-names them for one that exists. Closing it asks before changes are lost.
+The API takes the workflow and the tags only when a routine is made, so for one that
+exists they are in the line and cannot be pressed. Closing it asks before changes are lost.
 
 ### Map of the plan
 
@@ -94,7 +94,9 @@ both as high as the window. Below 1180px the panel goes
 under the graph. The graph is the answer of `GET /api/graph` with the generated
 types, asked for again when a task or a spec changes. `graph.ts` holds what the page makes
 of it without drawing: names, the filter, the neighbors of a node, its next step,
-and the name and color of every state.
+what the drawing has and the key therefore names, and the name and mark of every
+state, which are those of the list. A color is that of the mark (`GLYPH_COLOR`).
+The critical path has only what is open.
 
 `GraphCanvas.vue` draws it as SVG. `layout.ts` puts the nodes into layers, folds
 a long layer into columns, and puts the nodes without any link beside or below;

@@ -163,7 +163,7 @@ func TestRules_OfTheOrganization(t *testing.T) {
 
 // A server is not believed: what it proposes is what a person reads before they take it.
 func TestShipping_IsLookedAt(t *testing.T) {
-	good := shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}, Check: "make check"}
+	good := shipchoice.Suggested{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone, Check: "make check"}
 	for name, tt := range map[string]struct {
 		answer http.HandlerFunc
 		want   shipchoice.Suggested

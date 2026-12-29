@@ -3,7 +3,8 @@
 // beside the same app without the change.
 import { computed, ref } from 'vue';
 import type { Task, TaskEvent } from '../../api/types';
-import type { AppProgram } from '../../api/types.gen';
+import type { AppProgram, FoundHook } from '../../api/types.gen';
+import { withFound } from '../../hooks/hooks';
 import { instant } from '../../lib/format';
 import { FOLDER, usePreviews } from '../../preview/previews';
 import ProgramCommands from '../../preview/ProgramCommands.vue';
@@ -38,8 +39,8 @@ const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {})
 
 const changing = ref(false);
 const keep = (list: AppProgram[]) => workspaces.update(workspace.id, { programs: list });
-async function take(list: AppProgram[]) {
-  await keep(list);
+async function take(list: AppProgram[], hooks: FoundHook[]) {
+  await workspaces.update(workspace.id, { programs: list, ...(hooks.length && withFound(workspace.state!.workspace, hooks)) });
   await previews.start(props.task.id);
 }
 const starting = useAction(() => previews.start(of.value), { failed: 'The app was not started.' });
@@ -68,7 +69,7 @@ function tell(output: string, ended: boolean) {
     <div v-else class="preview__idle">
       <AppSegments v-model="side" compact class="preview__side" label="Version" :options="SIDES" />
       <p v-if="side === 'without'">Runs in your own {{ repositories.length > 1 ? 'folders' : 'folder' }}</p>
-      <ProgramCommands :programs="side === 'with' ? programs : programs.map((p) => ({ ...p, prepare: '' }))" />
+      <ProgramCommands :programs="programs" />
       <div class="preview__actions">
         <button type="button" class="btn" :disabled="starting.busy() || (side === 'with' && !hasWork(task))" @click="starting.run()">Start</button>
         <button type="button" class="btn quiet" @click="changing = true">Edit…</button>

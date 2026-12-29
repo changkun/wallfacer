@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
@@ -43,7 +44,7 @@ type Entry struct {
 
 func entryOf(n Note) Entry {
 	e := Entry{ID: n.ID, Name: n.Name, Project: n.Project, At: n.At, People: n.People, State: n.WriteUp.State, Shared: n.Shared}
-	if about := firstSentence(n.Text); inWords(about) != n.Name {
+	if about := headline.Sentence(n.Text); headline.Plain(about) != n.Name {
 		e.About = about
 	}
 	for _, p := range n.Proposals {

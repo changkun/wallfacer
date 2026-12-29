@@ -17,7 +17,10 @@ export async function inTwo(page) {
   await page.route('**/api/workspaces', async (route) => {
     const answer = await route.fetch();
     const { workspaces: [demo], ...rest } = await answer.json();
-    const other = (id, name, organization) => ({ ...demo, id, name, folders: [`${demo.folders[0]}-${id}`], organization });
+    const other = (id, name, organization) => {
+      const folder = `${demo.folders[0]}-${id}`;
+      return { ...demo, id, name, folders: [folder], specs_at: { [folder]: demo.specs_at[demo.folders[0]] }, organization };
+    };
     await route.fulfill({ response: answer, json: { ...rest, workspaces: [given(demo), other('charts', 'Charts', TWO[1].id), other('notes', 'Garden notes', ''), other('invoices', 'Invoices', TWO[0].id)] } });
   });
   await page.route('**/api/team/boards', (route) => route.fulfill({

@@ -27,14 +27,14 @@ const before = computed(() => sourcesFor(stages.value, slug.value));
 const beside = computed(() => besides(stages.value, slug.value));
 /** Those that it works with now, or could. */
 const together = computed(() => (beside.value.length ? beside.value : stageBefore(stages.value, slug.value)));
-const parallel = computed(() => `Runs at the same time as ${together.value.map(nameOf).join(' and ')}`);
+const parallel = computed(() => `Parallel with ${together.value.map(nameOf).join(' and ')}`);
 const judged = computed(() => before.value.find((s) => s.agent === props.step.backTo));
 
-/** What it gets: '' for the task and all answers, a short name for one of them, and this for none. No short name has a slash. */
+/** What it gets: '' for the task and all results, a short name for one of them, and this for none. No short name has a slash. */
 const TASK_ONLY = '/';
 const input = computed(() => (props.step.taskOnly ? TASK_ONLY : before.value.some((s) => s.agent === props.step.from) ? props.step.from : ''));
 const inputs = computed(() => [
-  { value: '', label: 'Task and all answers' }, ...before.value.map((s) => ({ value: s.agent, label: `Task and the answer of ${nameOf(s)}` })), { value: TASK_ONLY, label: 'Task only' },
+  { value: '', label: 'Task and all results' }, ...before.value.map((s) => ({ value: s.agent, label: `Task and result of ${nameOf(s)}` })), { value: TASK_ONLY, label: 'Task only' },
 ]);
 
 const change = (to: Partial<Step>) => { stages.value = changedStep(stages.value, slug.value, to); };

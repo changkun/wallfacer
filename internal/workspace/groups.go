@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
+	"latere.ai/x/wallfacer/internal/specplace"
 )
 
 // Workspace is an owned, stably-identified set of folder paths. Its identity
@@ -70,6 +71,11 @@ type Workspace struct {
 	// lists of those that differ, by folder. HooksAt says which count.
 	Hooks   hooks.Hooks            `json:"hooks,omitempty"`
 	HooksOf map[string]hooks.Hooks `json:"hooks_of,omitempty"`
+
+	// Specs is where the specs of repositories are that have none yet, and SpecsOf has the
+	// choices for single repositories, by folder. SpecsChoices returns both for a folder.
+	Specs   specplace.Choice            `json:"specs,omitzero"`
+	SpecsOf map[string]specplace.Choice `json:"specs_of,omitempty"`
 
 	// Recorded has each commit say who accepted the work, see internal/record.
 	Recorded bool `json:"recorded,omitzero"`

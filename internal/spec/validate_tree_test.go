@@ -110,7 +110,7 @@ func TestValidateTree(t *testing.T) {
 		"a rule that concerns one spec": {map[string]*Spec{"local/a.md": untitled}, []string{"error required-fields"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := findings(ValidateTree(buildTestTree(tc.specs), t.TempDir())); !slices.Equal(got, tc.want) {
+			if got := findings(validateTree(buildTestTree(tc.specs), In(t.TempDir(), Usual))); !slices.Equal(got, tc.want) {
 				t.Errorf("found %q, want %q", got, tc.want)
 			}
 		})
@@ -128,7 +128,7 @@ func TestValidateTree_OrphanDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	results := ValidateTree(tree, repoRoot)
+	results := validateTree(tree, In(repoRoot, Usual))
 
 	if !slices.Contains(findings(results), "warning no-orphan-directories") {
 		t.Error("expected no-orphan-directories warning")
@@ -149,7 +149,7 @@ func TestValidateTree_OrphanSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	results := ValidateTree(tree, repoRoot)
+	results := validateTree(tree, In(repoRoot, Usual))
 
 	// No orphan warnings for this case.
 	if slices.Contains(findings(results), "warning no-orphan-directories") {

@@ -113,7 +113,7 @@ func TestAtEvent_Prepare(t *testing.T) {
 	}
 	for _, want := range []string{
 		"It was short.", "- Fix the login: it became the task “Fix the login”, which failed", "- Write docs: it became the task “Write docs”, which has not begun",
-		"- Buy a cake: it became the task “Buy a cake”, which has landed on " + today, "- Drop it: it was a task, which was deleted",
+		"- Buy a cake: it became the task “Buy a cake”, which was merged on " + today, "- Drop it: it was a task, which was deleted",
 		"What has landed since:\n\n- “Buy a cake”, " + today + "\n",
 		"Tasks at work, or waiting for this person:\n\n- “Fix the login” failed\n",
 	} {
@@ -123,7 +123,7 @@ func TestAtEvent_Prepare(t *testing.T) {
 	}
 	got := told()
 	wantTexts(t, got, "Planning: The brief is ready /notes/"+n.ID+"?tab=brief")
-	if len(got) == 1 && (got[0].Workspace != a.ws || got[0].Call != e.Call || !strings.Contains(got[0].Text, "60 minutes, ")) {
+	if len(got) == 1 && (got[0].Workspace != a.ws || got[0].Call != e.Call || !strings.Contains(got[0].Text, "In 60 minutes · ")) {
 		t.Errorf("the message is %+v", got[0])
 	}
 
@@ -249,6 +249,11 @@ func TestAtEvent_Task(t *testing.T) {
 		t.Errorf("the agent is told %q", run.prompt)
 	}
 	wantReply(t, a.do(http.MethodGet, taskPath(tasks[0].ID)+"/events", ""), http.StatusOK, "from the event “Planning”")
+	e := step.Event
+	want := store.EventOrigin{Calendar: e.Calendar, UID: e.UID, Start: e.Start, Title: "Planning"}
+	if from := tasks[0].FromEvent; from == nil || *from != want {
+		t.Errorf("the task comes from %+v, want %+v", from, want)
+	}
 }
 
 // A person can ask for the brief too, and for a new one.

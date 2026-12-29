@@ -213,9 +213,10 @@ func (c *taskChange) retries(task *store.Task) bool {
 }
 
 // checkMove returns what stands in the way of moving the task, or nil. A request
-// can only start, retry or cancel a task. Every other status is where an agent
-// or a commit brings it: storing one would leave an agent at work on a task that
-// seems to wait, or a commit that never begins.
+// can only start, retry or cancel a task, put it back into the backlog, or take back that it
+// starts when there is room. Every other status is where an agent or a commit brings it:
+// storing one would leave an agent at work on a task that seems to wait, or a commit that
+// never begins.
 func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 	if to == store.TaskStatusCancelled { // the store knows what can be cancelled
 		return nil
@@ -230,8 +231,8 @@ func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 		return &refusal{failure: failTaskChatBusy, details: map[string]any{"thread_id": thread}}
 	}
 	switch {
-	case to == store.TaskStatusBacklog && work.CanBeginAgain(task.Status),
-		to == store.TaskStatusInProgress && task.Status == store.TaskStatusBacklog:
+	case to == store.TaskStatusBacklog && (work.CanBeginAgain(task.Status) || task.QueuedAt != nil),
+		to == store.TaskStatusInProgress && (task.Status == store.TaskStatusBacklog || runsAgain(task)):
 		return nil
 	case to == store.TaskStatusInProgress:
 		return &refusal{failure: failTaskStartByAction}
@@ -240,14 +241,26 @@ func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 	}
 }
 
+// runsAgain reports whether to start the task is to run it once more. One that waits is not
+// over: its agent goes on by a message.
+func runsAgain(task *store.Task) bool {
+	return work.CanBeginAgain(task.Status) && task.Status != store.TaskStatusWaiting
+}
+
 // moveTask cancels, retries or starts a task. checkMove has allowed it.
 func (b *Board) moveTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
 	switch *c.Status {
 	case store.TaskStatusCancelled:
 		return workRefusal(b.applyCancel(ctx, s, task.ID), failTaskNotCancellable)
 	case store.TaskStatusBacklog:
+		if task.Status == store.TaskStatusBacklog {
+			return workRefusal(b.work.Unqueue(ctx, task.ID), failTaskStatus)
+		}
 		return workRefusal(b.work.BeginAgain(ctx, task.ID, value(c.Prompt), value(c.FreshStart)), failTaskStatus)
 	default:
+		if runsAgain(task) {
+			return workRefusal(b.work.RunAgain(ctx, task.ID), failTaskStatus)
+		}
 		return workRefusal(b.work.Start(ctx, task.ID, store.TriggerUser, nil), failTaskStatus)
 	}
 }

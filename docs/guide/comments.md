@@ -20,7 +20,7 @@ Comments stay when you close the page. You can change or remove one until an age
 
 - **On a spec**, the chat about it goes on. Choose **a new chat** beside the button when the old one is about something else.
 - **On code that a task wrote**, this task goes on, also when it is done: it knows why the lines are as they are. It works in a new copy, and you accept the result once more.
-- **On other code**, all comments become one new task, such as "Comments on backup.go". It starts at once when there is room for one more. Otherwise it stays in the backlog until you start it.
+- **On other code**, all comments become one new task, such as "Comments on backup.go". It starts at once when there is room for one more, and otherwise when another task ends.
 
 When a message has not been read yet and you take it back, its comments are not sent any more either.
 
@@ -31,8 +31,10 @@ What the agent did, or why it did nothing, is below each comment. The comment it
 | It says | What it means |
 |---|---|
 | Not sent | Nobody works on it |
+| Starts next | Its task begins when another one ends |
 | In the backlog | Its task has not begun |
 | Sent | The agent has it and has not answered. A press opens the chat or the task |
+| Not merged | The agent has answered, and its change is not in the file yet. A press opens the task |
 | Resolved | You are done with it |
 
 An answer does not close a comment. Press **Resolve** when you agree, or **Reply** when you do not; your reply goes with the next comments that you send. **Resolved** beside a spec shows those that are done, and in the editor their signs are grey.

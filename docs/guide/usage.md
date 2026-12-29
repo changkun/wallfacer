@@ -19,9 +19,9 @@ Start here for the full reading order.
 
 ### Use Neutron
 
-- [Board](board.md). Write tasks, start them, check and accept the results.
+- [Board](board.md). Write tasks, start them, check and merge the results.
 - [Team](team.md). One board for all of you: write tasks, take them, hand them over.
-- [Preview](preview.md). Start the app of a task and try the change before you accept it.
+- [Preview](preview.md). Start the app of a task and try the change before you merge it.
 - [Chat](chat.md). Talk to an agent about the project, and let it write specs and tasks.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
 - [The map of the plan](plan-map.md). All specs and tasks in one graph, with what holds up what.
@@ -50,7 +50,7 @@ Start here for the full reading order.
 
 ### One change
 
-Write a task, start it, look at **Changes**, write to the agent until it is right, and press **Accept**.
+Write a task, start it, look at **Changes**, write to the agent until it is right, and press **Merge**.
 
 ### Many changes at once
 
@@ -65,7 +65,7 @@ Put them on the board as tasks. Write a paragraph for each into one new task, an
 
 ### Changes that check themselves
 
-Say in the text, or under **More options**, how to see that the result is right. With **Test each result** on, an agent checks exactly that. With **Merge finished work** on as well, only what passed is merged, and the rest waits for you with the report.
+Say in the text, or in its [requirements](board.md#writing-a-task), how to see that the result is right. With **Test each result** on, an agent checks exactly that. With **Merge finished work** on as well, only what passed is merged, and the rest waits for you with the report.
 
 ### Everything by itself
 

@@ -13,6 +13,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import WorkflowField from '../task/WorkflowField.vue';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
+import AppIcon from '../ui/AppIcon.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import DaysField from '../ui/DaysField.vue';
@@ -20,9 +21,9 @@ import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { hint } from '../ui/shortcuts';
 import CalendarField from './CalendarField.vue';
-import { newName, saveEvent, usualCalendar } from './changes';
+import { newName, saveEvent, usualCalendar, writable } from './changes';
 import { OWN } from './entries';
-import { emptyEntry, endOf, entryFormOf, eventOf, isOver, planOf, problemOfEntry, routineOf, taskOf, type EntryForm } from './entryForm';
+import { emptyEntry, endOf, endsLater, entryFormOf, eventOf, firstTime, isOver, planOf, problemOfEntry, routineOf, startingAt, taskOf, type EntryForm, type Start } from './entryForm';
 import PlanSteps from './PlanSteps.vue';
 import { NO_REMINDER, reminders, usualReminder } from './reminders';
 
@@ -35,7 +36,11 @@ const props = defineProps<{
   /** Those into which it can go, among others. */
   calendars?: Calendar[];
 }>();
-const emit = defineEmits<{ close: []; saved: [EditableEvent?] }>();
+const emit = defineEmits<{
+  close: [];
+  /** With when it takes place at first, and the event, unless it is a task or a routine. */
+  saved: [at: number, event?: EditableEvent];
+}>();
 
 const dialog = useDialogStore();
 const workspace = useOpenWorkspaceStore();
@@ -43,18 +48,42 @@ const workspace = useOpenWorkspaceStore();
 const start = () => (props.event ? entryFormOf(props.event, props.plan) : emptyEntry(Date.now(), props.at, usualCalendar(props.calendars ?? [])));
 const before = start();
 const form = ref<EntryForm>(start());
-const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before));
+/** Of a new entry only what was written can be lost. */
+const written = ({ title, prompt, place, text, steps }: EntryForm) => [title, prompt, place, text, steps.task].some((t) => t?.trim());
+const changed = computed(() => (props.event ? JSON.stringify(form.value) !== JSON.stringify(before) : written(form.value)));
 const problem = computed(() => problemOfEntry(form.value, Date.now()));
 const task = computed(() => form.value.kind === 'task');
+/** It has no first day: the first run is on the next of its days. */
+const routine = computed(() => task.value && form.value.again);
+const title = computed(() => {
+  if (props.event) return props.event.occurrence ? 'Edit this event' : 'Edit event';
+  if (routine.value) return 'New routine';
+  return task.value ? 'New task' : 'New event';
+});
 const over = computed(() => !task.value && isOver(form.value, Date.now()));
 
 const KINDS = [{ value: 'event', label: 'Event' }, { value: 'task', label: 'Task' }] as const;
 const OFTEN = [{ value: 0, label: 'Does not repeat' }, { value: 1, label: 'Repeats' }];
 
+const last: Start = { day: before.day, from: before.from };
+function begin(now: Partial<Start>) {
+  form.value = startingAt(form.value, last, now);
+  if (now.day) last.day = now.day;
+  if (now.from) last.from = now.from;
+}
 function setAllDay(on: boolean) {
   form.value.allDay = on;
   form.value.remind = form.value.remind === NO_REMINDER ? NO_REMINDER : usualReminder(on);
 }
+
+const valueOf = (e: Event) => (e.target as HTMLInputElement).value;
+
+/** What Neutron does at the event. It is there from the start only when something is on. */
+const steps = ref(Object.values(before.steps).some(Boolean));
+const on = computed(() => {
+  const count = Object.values(form.value.steps).filter((step) => step !== undefined && step !== false).length;
+  return count ? `${count} on` : 'None';
+});
 
 const planned = (of: EntryForm) => JSON.stringify([planOf(of), of.allDay]);
 
@@ -73,7 +102,7 @@ async function save() {
   if (problem.value || saving.busy()) return;
   if (!task.value && !over.value && Object.values(planOf(form.value)).some((v) => v !== undefined && v !== false)) void askToNotify();
   if (!await saving.run()) return;
-  emit('saved', there.value);
+  emit('saved', firstTime(form.value, Date.now()), there.value);
   emit('close');
 }
 const lost = props.event ? 'Your changes to this event will be lost.' : 'This new entry will be lost.';
@@ -90,54 +119,58 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <AppDialog open :title="event ? 'Edit event' : task ? 'New task' : 'New event'" size="wide" :before-close="mayLeave" @close="emit('close')">
+  <AppDialog open :title="title" size="wide" :before-close="mayLeave" @close="emit('close')">
     <div class="entry-form" @keydown="onKeydown">
-      <AppSegments v-if="!event" v-model="form.kind" class="entry-form__kind" label="Type" :options="KINDS" compact />
       <input v-model="form.title" type="text" class="field entry-form__title" aria-label="Title" placeholder="Title" autocomplete="off" @keydown.enter="save">
+      <AppSegments v-if="!event" v-model="form.kind" class="entry-form__kind" label="Type" :options="KINDS" compact />
+      <MarkdownField v-if="task" v-model="form.prompt" :rows="4" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" />
 
-      <div class="entry-form__line">
-        <input v-model="form.day" type="date" class="field" :aria-label="form.again ? 'First day' : 'Day'" :disabled="event?.other_repeat">
-        <template v-if="form.allDay && !task">
-          <template v-if="!form.again">to <input v-model="form.lastDay" type="date" class="field" aria-label="Last day" :min="form.day"></template>
-        </template>
-        <template v-else>
-          <input v-model="form.from" type="time" class="field" :aria-label="task ? 'Time' : 'From'">
-          <template v-if="!task">to <input v-model="form.to" type="time" class="field" aria-label="To"><template v-if="form.moreDays"> on {{ date(endOf(form)) }}</template></template>
-        </template>
-        <label v-if="!task" class="entry-form__check"><input type="checkbox" :checked="form.allDay" :disabled="event?.other_repeat" @change="setAllDay(($event.target as HTMLInputElement).checked)"> All day</label>
+      <div class="entry-form__row">
+        <span>{{ task ? 'Starts' : 'When' }}</span>
+        <div>
+          <input v-if="!routine" :value="form.day" type="date" class="field" :aria-label="form.again ? 'First day' : 'Day'" :disabled="event?.other_repeat" @input="begin({ day: valueOf($event) })">
+          <span v-if="!form.allDay || task" class="entry-form__times">
+            <input :value="form.from" type="time" class="field" :aria-label="task ? 'Time' : 'From'" @input="begin({ from: valueOf($event) })">
+            <template v-if="!task">to <input v-model="form.to" type="time" class="field" aria-label="To"></template>
+          </span>
+          <span v-else-if="!form.again" class="entry-form__times">to <input v-model="form.lastDay" type="date" class="field" aria-label="Last day" :min="form.day"></span>
+          <span v-if="endsLater(form) && !task">on {{ date(endOf(form)) }}</span>
+          <label v-if="!task" class="entry-form__check"><input type="checkbox" :checked="form.allDay" :disabled="event?.other_repeat" @change="setAllDay(($event.target as HTMLInputElement).checked)"> <span>All day</span></label>
+          <p v-if="event?.other_repeat" class="entry-form__note">Change the date in the calendar it is from</p>
+        </div>
+      </div>
+      <div v-if="!event?.occurrence && !event?.other_repeat" class="entry-form__row">
+        <span>Repeat</span>
+        <div>
+          <AppSelect :model-value="Number(form.again)" :options="OFTEN" aria-label="Repeat" small @update:model-value="form.again = !!$event" />
+          <template v-if="form.again">
+            <DaysField v-model="form.days" label="Days" class="entry-form__days" />
+            <label v-if="!task" class="entry-form__times">until <input v-model="form.until" type="date" class="field" aria-label="Until" :min="form.day"></label>
+          </template>
+        </div>
       </div>
 
-      <p v-if="event?.occurrence" class="entry-form__note">Changes this event only, not the series</p>
-      <p v-else-if="event?.other_repeat" class="entry-form__note">Change the date in the calendar it is from</p>
-      <div v-else class="entry-form__line">
-        <AppSelect :model-value="Number(form.again)" :options="OFTEN" aria-label="Repeat" small @update:model-value="form.again = !!$event" />
-        <template v-if="form.again">
-          <DaysField v-model="form.days" label="Days" class="entry-form__days" />
-          <label v-if="!task" class="entry-form__until">until <input v-model="form.until" type="date" class="field" aria-label="Until" :min="form.day"></label>
-        </template>
-      </div>
-
-      <template v-if="task">
-        <MarkdownField v-model="form.prompt" :rows="4" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" />
-        <div class="entry-form__line"><span class="entry-form__label">Workflow</span><div class="entry-form__workflow"><WorkflowField v-model="form.workflow" /></div></div>
-      </template>
+      <div v-if="task" class="entry-form__row"><span>Workflow</span><div><div class="entry-form__workflow"><WorkflowField v-model="form.workflow" /></div></div></div>
       <template v-else>
-        <section v-if="!over" class="entry-form__then" aria-label="Automations">
-          <div class="entry-form__line">
-            <span class="entry-form__remind">Reminder</span>
-            <AppSelect v-model="form.remind" :options="reminders(form.allDay)" aria-label="Reminder" small />
+        <div class="entry-form__row"><span>Location</span><div><input v-model="form.place" type="text" class="field" aria-label="Location" placeholder="Place or link" autocomplete="off"></div></div>
+        <div class="entry-form__row"><span>Notes</span><div><textarea v-model="form.text" class="field" rows="2" aria-label="Notes" /></div></div>
+        <div v-if="!event && writable(calendars ?? []).length > 1" class="entry-form__row"><span>Calendar</span><CalendarField v-model="form.calendar" :calendars="calendars ?? []" :day="form.day" /></div>
+        <template v-if="!over">
+          <div class="entry-form__row"><span>Reminder</span><div><AppSelect v-model="form.remind" :options="reminders(form.allDay)" aria-label="Reminder" small /></div></div>
+          <div class="entry-form__row">
+            <span>Automations</span>
+            <div>
+              <button type="button" class="btn quiet at-edge" :aria-label="`Automations: ${on}`" :aria-expanded="steps" @click="steps = !steps">{{ on }} <AppIcon :name="steps ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
+              <PlanSteps v-if="steps" class="entry-form__steps" in-form :steps="form.steps" @change="Object.assign(form.steps, $event)" />
+            </div>
           </div>
-          <PlanSteps in-form :steps="form.steps" @change="Object.assign(form.steps, $event)" />
-        </section>
-        <CalendarField v-if="!event" v-model="form.calendar" :calendars="calendars ?? []" :day="form.day" />
-        <input v-model="form.place" type="text" class="field" aria-label="Location" placeholder="Location or meeting link" autocomplete="off">
-        <textarea v-model="form.text" class="field" rows="3" aria-label="Notes" placeholder="Notes" />
+        </template>
       </template>
     </div>
     <template #foot>
       <p v-if="saving.error.value" class="entry-form__error" role="alert">{{ saving.error.value }}</p>
       <button type="button" class="btn" :disabled="!!problem || saving.busy() || (!!event && !changed)" :title="problem || hint('submit')" @click="save">
-        {{ saving.busy() ? 'Saving…' : event ? 'Save' : task ? (form.again ? 'Add routine' : 'Add task') : 'Add event' }}
+        {{ saving.busy() ? 'Saving…' : event ? 'Save' : routine ? 'Add routine' : task ? 'Add task' : 'Add event' }}
       </button>
     </template>
   </AppDialog>
@@ -154,18 +187,36 @@ function onKeydown(e: KeyboardEvent) {
 .entry-form__title {
   font-size: var(--fs-md);
 }
-.entry-form__line {
+.entry-form__kind {
+  align-self: flex-start;
+}
+.entry-form__row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  color: var(--ink-2);
+}
+/* As high as a field, so that the name is on one line with it. */
+.entry-form__row > span {
+  line-height: var(--h-control);
+}
+.entry-form__row > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  color: var(--ink-2);
+  gap: 6px 10px;
+  min-height: var(--h-control);
 }
-.entry-form__line .field {
+.entry-form__row :is(input[type='date'], input[type='time']) {
   width: auto;
 }
-.entry-form__check,
-.entry-form__until {
+/* A time does not stay behind without the other one. */
+.entry-form__times {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.entry-form__check {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -176,28 +227,14 @@ function onKeydown(e: KeyboardEvent) {
 .entry-form__days {
   flex: 0 1 250px;
 }
-.entry-form__then {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 0;
-  border-block: 1px solid var(--rule);
-}
-.entry-form__kind {
-  align-self: flex-start;
-}
-.entry-form__remind {
-  color: var(--ink);
-}
-.entry-form__label {
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
+.entry-form__steps {
+  flex: 1 0 100%;
 }
 .entry-form__workflow {
   flex: 0 1 240px;
 }
 .entry-form__note {
+  flex: 1 0 100%;
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
@@ -206,5 +243,11 @@ function onKeydown(e: KeyboardEvent) {
   flex: 1 1 200px;
   margin: 0;
   color: var(--err-ink);
+}
+@media (max-width: 560px) {
+  .entry-form__row {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 8px;
+  }
 }
 </style>

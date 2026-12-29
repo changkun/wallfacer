@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,9 +44,11 @@ type agentTurn struct {
 	instructions agentsession.Instructions
 	on           harness.Pick
 	focusedSpec  string
-	focusedTask  string // task named by the message
-	pinnedTask   string // task the thread refines, empty when it plans specs
-	specsBefore  []agentsession.SpecsSnapshot
+	newSpec      *agentsession.NewSpec // the one that the message made
+	focusedTask  string                // task named by the message
+	pinnedTask   string                // task the thread refines, empty when it plans specs
+	specsBefore  []spec.Snapshot
+	vagueBefore  map[spec.Place]spec.VagueTexts
 	takeNewSpecs func() // gives the project the specs that the turn has written
 
 	// The workspace group the message was sent in. The user may switch to
@@ -53,6 +56,7 @@ type agentTurn struct {
 	store      *store.Store
 	threads    *agentsession.Manager
 	workspaces []string
+	places     []spec.Place // of the specs of the workspace
 	pages      page.Folder
 	usageKey   string // storage key of the group, which outlives a change of its folders
 	// lands says how the branch of a folder gets to others, as it is chosen now.
@@ -104,11 +108,11 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 		reply = t.begin(ctx, t.conversation.BuildHistoryContext())
 	}
 	if t.Stopped() && !reply.Ended {
-		t.storeStoppedReply(reply)
+		t.storeStoppedReply(ctx, reply)
 		return
 	}
 	if reply.Failed {
-		t.storeFailure(reply)
+		t.storeFailure(ctx, reply)
 		return
 	}
 	h.bookReply(ctx, t, reply)
@@ -117,8 +121,9 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 
 // storeStoppedReply keeps what the agent had said when the turn was stopped, and
 // says that it was.
-func (t agentTurn) storeStoppedReply(reply *agentsession.Reply) {
-	if text := reply.Words(); text != "" {
+func (t agentTurn) storeStoppedReply(ctx context.Context, reply *agentsession.Reply) {
+	text := reply.Words()
+	if round := t.keepUnfinished(ctx, text); text != "" || round > 0 {
 		t.append(agentsession.Message{
 			Role:        "assistant",
 			Content:     text,
@@ -126,6 +131,7 @@ func (t agentTurn) storeStoppedReply(reply *agentsession.Reply) {
 			FocusedSpec: t.focusedSpec,
 			FocusedTask: t.focusedTask,
 			Events:      reply.Events(),
+			PlanRound:   round,
 		})
 	}
 	t.append(agentsession.Stopped(t.focusedSpec, t.focusedTask))
@@ -141,7 +147,8 @@ func (t agentTurn) answered() {
 
 // storeFailure keeps why there is no reply, so that it is still seen when the chat is opened
 // again.
-func (t agentTurn) storeFailure(reply *agentsession.Reply) {
+func (t agentTurn) storeFailure(ctx context.Context, reply *agentsession.Reply) {
+	round := t.keepUnfinished(ctx, reply.Answer)
 	t.append(agentsession.Message{
 		Role:        "assistant",
 		Content:     reply.Answer,
@@ -149,7 +156,26 @@ func (t agentTurn) storeFailure(reply *agentsession.Reply) {
 		FocusedSpec: t.focusedSpec,
 		FocusedTask: t.focusedTask,
 		Events:      reply.Events(),
+		PlanRound:   round,
 	})
+}
+
+// keepUnfinished makes a round of what an agent that did not come to its end has written in the
+// app, and returns its number. The person cannot look at git there and take it back, which is
+// how it is in a repository.
+func (t agentTurn) keepUnfinished(ctx context.Context, said string) (round int) {
+	ctx = context.WithoutCancel(ctx)
+	for _, specs := range t.writtenSpecs(ctx) {
+		if !specs.Place.Outside() {
+			continue
+		}
+		n, err := specs.Commit(ctx, agentsession.Round{Reply: said, Thread: t.threadID}, nil)
+		if err != nil {
+			slog.Error("a change to specs in the app cannot be taken back", "folder", specs.Place.Folder, "err", err)
+		}
+		round = max(round, n)
+	}
+	return round
 }
 
 // begin asks the agent in a new session. What it was told before in another one stands in
@@ -178,10 +204,8 @@ func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.
 		// The chat is about the prompt of the task, so the agent has no file to edit
 		// and no page to write.
 		asked.Permission = harness.PermissionReadOnly
-	} else if err := t.pages.Make(); err != nil {
-		slog.Warn("agent turn: the agent may be unable to write a page", "thread", t.threadID, "err", err)
 	} else {
-		asked.Writable = []string{t.pages.Dir()}
+		asked.Writable = t.writable()
 	}
 	reply, err := t.Run(ctx, t.on.Harness, asked)
 	switch {
@@ -202,6 +226,24 @@ func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.
 		t.saveSession(reply.SessionID, t.toldBy(reply, session.Told))
 	}
 	return reply
+}
+
+// writable are the folders that the agent writes into beside the one that it works in.
+func (t agentTurn) writable() []string {
+	var folders []string
+	if len(t.workspaces) > 0 {
+		folders = slices.Clone(t.workspaces[1:])
+	}
+	for _, place := range t.places {
+		if place.Outside() {
+			folders = append(folders, place.Dir)
+		}
+	}
+	if err := t.pages.Make(); err != nil {
+		slog.Warn("agent turn: the agent may be unable to write a page", "thread", t.threadID, "err", err)
+		return folders
+	}
+	return append(folders, t.pages.Dir())
 }
 
 // toldBy returns what the session has been told after a reply. One that failed may not have the
@@ -252,18 +294,17 @@ func (t agentTurn) saveSession(id string, told agentsession.Told) {
 func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agentsession.Reply) {
 	text := reply.Words()
 	t.answerComments(text)
-	var round int
+	var round specRound
 	var promptErr error
-	var finished string // what became of the spec that the message finishes
 	if t.pinnedTask != "" {
 		var prompt string
 		if text, prompt = agentsession.SplitTaskPrompt(text); prompt != "" {
-			if round, promptErr = t.changePrompt(ctx, prompt); promptErr == nil {
+			if round.number, promptErr = t.changePrompt(ctx, prompt); promptErr == nil {
 				t.knows(aboutTask(ctx, h.runner.Prompts(), t.store, t.pinnedTask))
 			}
 		}
 	} else {
-		round, finished = h.applySpecRound(ctx, t, reply.Said, text)
+		round = h.applySpecRound(ctx, t, reply.Said, text)
 	}
 	if text == "" {
 		return
@@ -275,14 +316,15 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 		FocusedSpec: t.focusedSpec,
 		FocusedTask: t.focusedTask,
 		Events:      reply.Events(),
-		PlanRound:   round,
+		PlanRound:   round.number,
+		NewSpecs:    round.made,
 	})
 	if promptErr != nil {
 		slog.Warn("agent turn: the reply did not become the task's prompt", "task", t.pinnedTask, "err", promptErr)
 		t.append(t.note(t.explainKeptPrompt(ctx)))
 	}
-	if finished != "" {
-		t.append(t.note(finished))
+	if round.finished != "" {
+		t.append(t.note(round.finished))
 	}
 	t.threads.Touch(t.threadID)
 }
@@ -334,12 +376,21 @@ func (t agentTurn) append(m agentsession.Message) {
 	}
 }
 
+// A specRound is what a reply did to the specs.
+type specRound struct {
+	number   int // of its commits, or 0 when no spec changed
+	made     []agentsession.NewSpec
+	finished string // what the chat says of the spec that the message finishes
+}
+
 // applySpecRound creates the specs the reply asks for, completes the one that the message
-// finishes, and commits every spec the round wrote, one commit per workspace. It returns the
-// number of the round, or 0 when no spec changed, and what the chat says of the finished spec.
-func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) (round int, finished string) {
+// finishes, makes vague ones drafted that now have a text, and commits every spec the round
+// wrote, one commit per workspace.
+func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) (round specRound) {
 	if len(t.workspaces) > 0 {
-		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces, said, t.focusedSpec, time.Now().UTC()) {
+		var problems []agentsession.Message
+		round.made, problems = agentsession.CreateRequestedSpecs(t.places, said, t.focusedSpec, time.Now().UTC())
+		for _, m := range problems {
 			t.append(m)
 		}
 	}
@@ -347,38 +398,51 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 	t.takeNewSpecs()
 
 	written := t.writtenSpecs(ctx) // by the agent, so before Neutron changes one
-	finished, change := t.finishSpec()
+	var change spec.Change
+	round.finished, change = t.finishSpec()
+	changes := t.draftSpecs()
+	if t.finishes != nil {
+		place := t.finishes.file.Place
+		changes[place] = changes[place].And(change)
+	}
 	for _, specs := range written {
 		var generate agentsession.CommitMessageGenerator
 		if h.runner != nil {
 			generate = func(ctx context.Context, data prompts.CommitData) (string, error) {
-				return h.runner.GenerateCommitMessage(ctx, specs.Workspace, data)
+				return h.runner.GenerateCommitMessage(ctx, specs.Place.Folder, data)
 			}
 		}
-		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID}
-		if t.finishes != nil && t.finishes.file.Folder == specs.Workspace {
-			what.Change = change
-		}
+		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID, Change: changes[specs.Place]}
 		n, err := specs.Commit(ctx, what, generate)
 		if err != nil {
-			slog.Warn("planning commit failed", "workspace", specs.Workspace, "err", err)
+			slog.Warn("planning commit failed", "workspace", specs.Place.Folder, "err", err)
 			continue
 		}
-		round = max(round, n)
-		if n > 0 && t.lands(ctx, specs.Workspace) == shipchoice.LandPush {
-			pushBranch(ctx, specs.Workspace)
+		round.number = max(round.number, n)
+		if folder := specs.Place.Folder; n > 0 && !specs.Place.Outside() && t.lands(ctx, folder) == shipchoice.LandPush {
+			pushBranch(ctx, folder)
 		}
 	}
-	return round, finished
+	return round
+}
+
+// draftSpecs makes the vague specs drafted whose text the round has written, and returns the
+// change of each place.
+func (t agentTurn) draftSpecs() map[spec.Place]spec.Change {
+	changes := make(map[spec.Place]spec.Change, len(t.places))
+	for _, place := range t.places {
+		changes[place] = spec.DraftWritten(place, t.vagueBefore[place])
+	}
+	return changes
 }
 
 // writtenSpecs returns what the agent has written in each folder that git can read.
 func (t agentTurn) writtenSpecs(ctx context.Context) []agentsession.WrittenSpecs {
 	var all []agentsession.WrittenSpecs
 	for _, before := range t.specsBefore {
-		written, err := before.Written(ctx)
+		written, err := agentsession.SpecsWritten(ctx, before)
 		if err != nil {
-			slog.Warn("the round's specs will not be committed", "workspace", before.Workspace, "err", err)
+			slog.Warn("the round's specs will not be committed", "workspace", before.Folder, "err", err)
 			continue
 		}
 		all = append(all, written)
@@ -416,7 +480,7 @@ func (t agentTurn) nameByCommand(commands *agentsession.CommandRegistry) string 
 	if !is || words != "" && !commands.ByServer(t.message) {
 		return ""
 	}
-	f, found := spec.Find(t.workspaces, t.focusedSpec)
+	f, found := spec.Find(t.places, t.focusedSpec)
 	if !c.OnSpec || !found {
 		return c.Label
 	}

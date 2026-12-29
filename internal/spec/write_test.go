@@ -56,7 +56,7 @@ func TestInjectFrontmatter_AlreadyHasFrontmatter(t *testing.T) {
 	dir := t.TempDir()
 	path := writeSpec(t, dir, "managed.md", validSpec)
 
-	err := File{Folder: dir, Path: "managed.md", Abs: path}.Adopt(t.Context())
+	err := File{Folder: dir, Dir: dir, Path: "specs/managed.md", Abs: path}.Adopt(t.Context())
 	if !errors.Is(err, ErrAlreadyHasFrontmatter) {
 		t.Fatalf("err = %v, want ErrAlreadyHasFrontmatter", err)
 	}
@@ -380,7 +380,7 @@ func TestUpdateFrontmatter_PreservesFilePermissions(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	err := File{Folder: dir, Path: "perms.md", Abs: path}.Complete(t.Context())
+	err := File{Folder: dir, Dir: dir, Path: "specs/perms.md", Abs: path}.Complete(t.Context())
 	if err != nil {
 		t.Fatalf("Complete: %v", err)
 	}

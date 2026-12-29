@@ -27,7 +27,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
-	"latere.ai/x/wallfacer/internal/running"
 )
 
 const taskFile = "task.json"
@@ -41,32 +40,6 @@ func (m *migration) hasEarlierTasks() (bool, error) {
 	}
 	is, err := numberOf(m.Data)
 	return is.Format < format || m.haveMoved(is.Copies), err
-}
-
-// beginTasks says of a folder for tasks that has none yet that it has the present form.
-// Nothing in it has to change, so another Neutron that uses the rest is no obstacle: one
-// can be started beside it with tasks of its own.
-func (m *migration) beginTasks() error {
-	if _, err := os.Stat(m.Config); errors.Is(err, fs.ErrNotExist) {
-		return nil // nobody has used Neutron here
-	}
-	if isNew, err := isEmpty(m.Data); err != nil || !isNew {
-		return err
-	}
-	if err := os.MkdirAll(m.Data, 0o755); err != nil {
-		return err
-	}
-	return setNumber(m.Data, m.copies())
-}
-
-// isEmpty reports whether nothing is in a folder, or it is not there. A server says that it
-// has the folder before anything is converted, and that is no content.
-func isEmpty(dir string) (bool, error) {
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return true, nil
-	}
-	return !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() != running.Name }), err
 }
 
 // convertData converts the tasks of all workspaces, also of those that nobody opens and those
@@ -399,7 +372,7 @@ func (t *task) makeLanding() {
 		t.drop("failure_category")
 		landing["stop"] = map[string]string{
 			"problem": "other",
-			"text":    "The work could not be merged. See the history of the task, then accept it again.",
+			"text":    "The work could not be merged. See the history of the task, then select Merge again.",
 		}
 	default:
 		return

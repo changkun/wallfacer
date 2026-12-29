@@ -16,7 +16,7 @@ graph LR
     Worktree -->|"rebase, deliver the commits, move the branch forward"| Main
 ```
 
-The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. What a task does with them is in `internal/runner`: `worktree.go` (create and repair), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitref` (what a branch is at, read from the files of git), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
+The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. What a task does with them is in `internal/runner`: `worktree.go` (create and repair), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitref` (what a branch is at, read from the files of git), `internal/pkg/gitorigin` (whether there is a remote, and where), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
 
 ## What a Working Copy Is
 
@@ -139,11 +139,13 @@ Accepted work never fails. What stops it goes to whoever can do something about 
 - **To the agent of the task**, as a [message](task-lifecycle.md#messages): a conflict, a failed check, or a branch that the agent has left. The task is in progress again, for an ordinary turn. After it, the task takes its old place in the line. After three such turns it goes to its person.
 - **To the person**: everything else. The task waits, and `Landing.Stop` has the kind of problem, a sentence and what git or the command said. When they accept it again, they can give a commit message along.
 
+Uncommitted changes of the person are data besides the sentence: `Landing.Stop.Uncommitted` has the files by folder, but only when a commit of all of them is enough. A file that git ignores can be in the way too, and is never committed. `POST /api/tasks/{id}/done` with `commit_changes` puts the task in line again as it was accepted, with these files in `Landing.Commit`. When it is the turn of the task, the landing commits exactly them, in the name of the person, and then empties `Commit`, so that later changes to the same files are not committed as well.
+
 The working copies and the branch stay until every target has the work.
 
 ### The User's Folder
 
-Uncommitted changes are never touched. There is no stash and no checkout. `gitbranch.Forward` moves the target like this:
+Uncommitted changes are only touched when the person asks for a commit of them. There is no stash and no checkout. `gitbranch.Forward` moves the target like this:
 
 - If the target is checked out, git moves it and changes only the files that the work has changed. If one of them has uncommitted changes, git refuses.
 - If it is not checked out, only the branch moves, and only from the commit where it was found.

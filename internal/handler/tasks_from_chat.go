@@ -39,7 +39,7 @@ func (b *Board) checkFromChat(r *http.Request, from *store.ChatOrigin) *refusal 
 
 // createOnce creates a task, unless a proposal of a chat is one already. created is false
 // for the task that was there.
-func (b *Board) createOnce(ctx context.Context, opts store.TaskCreateOptions) (task *store.Task, created bool, err error) {
+func (b *Board) createOnce(ctx context.Context, then work.Then, opts store.TaskCreateOptions) (task *store.Task, created bool, err error) {
 	if opts.FromChat != nil {
 		b.proposed.Lock()
 		defer b.proposed.Unlock()
@@ -49,7 +49,7 @@ func (b *Board) createOnce(ctx context.Context, opts store.TaskCreateOptions) (t
 			}
 		}
 	}
-	task, err = b.createOne(ctx, store.TriggerUser, work.Wait, opts)
+	task, err = b.createOne(ctx, store.TriggerUser, then, opts)
 	return task, err == nil, err
 }
 
@@ -81,7 +81,7 @@ func (b *Board) tellOfTasks(ctx context.Context, chat string) string {
 		}
 		for _, folder := range slices.Sorted(maps.Keys(where)) {
 			if len(t.CommitHashes) > 0 {
-				fmt.Fprintf(&said, ", landed in %s as %s", folder, where[folder])
+				fmt.Fprintf(&said, ", merged in %s as %s", folder, where[folder])
 			} else if dir := where[folder]; workcopy.At(dir) == dir {
 				fmt.Fprintf(&said, ", works in %s", dir)
 			}

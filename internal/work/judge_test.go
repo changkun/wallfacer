@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
 )
@@ -152,4 +153,26 @@ func TestSync_SaysThatATaskIsAtWork(t *testing.T) {
 	must(t, b.sync(seen))
 	b.agents.heard()
 	b.refused(b.sync(seen), &work.StatusError{Status: store.TaskStatusInProgress})
+}
+
+func TestRunHook_Again(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	id := b.task(store.TaskStatusWaiting)
+	must(t, b.tasks.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
+	for range 2 {
+		_, err := b.tasks.EndHooksFailed(t.Context(), id, "It fails.", 5)
+		must(t, err)
+	}
+	run, err := b.tasks.BeginHook(t.Context(), id, store.HookRun{Name: "make check", Moment: hooks.Done, Of: "make-check"})
+	must(t, err)
+	b.refused(b.RunHook(t.Context(), id, run), &work.StatusError{Status: store.TaskStatusInProgress})
+	must(t, b.tasks.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+	b.agents.heard()
+	b.refused(b.RunHook(t.Context(), id, "another"), work.ErrNotRepeatable)
+	must(t, b.RunHook(t.Context(), id, run))
+	b.heard("waiting to in_progress by user", "hooks: make-check")
+	if task := b.now(id); task.Status != store.TaskStatusInProgress || task.HookRounds != 0 {
+		t.Errorf("the task is %s after %d rounds, want the count to begin again", task.Status, task.HookRounds)
+	}
 }

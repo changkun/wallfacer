@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -400,6 +402,73 @@ func TestLine_ThePersonsFolder(t *testing.T) {
 	}
 }
 
+// TestLine_ThePersonsChangesAreCommitted has the changes committed that kept the work from
+// main, and no others. What the person changes after that waits for them again.
+func TestLine_ThePersonsChangesAreCommitted(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, wt, "docs/new.txt", "task side\n")
+	commit(t, wt, "work.txt", "task side\n")
+	writeFile(t, filepath.Join(repo, "work.txt"), "task side\n") // as both have it, nothing conflicts
+	writeFile(t, filepath.Join(repo, "docs", "new.txt"), "task side\n")
+	writeFile(t, filepath.Join(repo, "mine.txt"), "mine")
+	git(t, repo, "config", "user.name", "Ada")
+
+	got := b.land(task)
+	wantStop(t, got, store.ProblemInTheWay, "docs/new.txt, work.txt. Commit or stash them, then select Merge again.")
+	files := got.Landing.Stop.Uncommitted
+	if len(files) != 1 || !slices.Equal(files[0].Files, []string{"docs/new.txt", "work.txt"}) {
+		t.Fatalf("the files are %+v", files)
+	}
+	got = b.acceptAs(got, store.Acceptance{By: store.TriggerUser, Commit: files})
+	wantDone(t, got)
+	if said := git(t, repo, "log", "-1", "--format=%an: %s", "--name-only", "main"); said != "Ada: Update new.txt, work.txt\n\ndocs/new.txt\nwork.txt" {
+		t.Errorf("the last commit is %q", said)
+	}
+	if status := git(t, repo, "status", "--porcelain"); status != "?? mine.txt" {
+		t.Errorf("git status is %q, want the other file as it was", status)
+	}
+}
+
+// TestLine_WhatCannotBeCommittedIsNotOffered stops for a file that git ignores: it has to go
+// out of the way, and must not get into a commit.
+func TestLine_WhatCannotBeCommittedIsNotOffered(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, wt, "README.md", "task side\n")
+	commit(t, wt, "secret.env", "task side\n")
+	writeFile(t, filepath.Join(repo, ".git", "info", "exclude"), "secret.env\n")
+	writeFile(t, filepath.Join(repo, "secret.env"), "mine")
+	writeFile(t, filepath.Join(repo, "README.md"), "mine")
+	got := b.land(task)
+	wantStop(t, got, store.ProblemInTheWay, "README.md, secret.env. Move them out of the folder, then select Merge again.")
+	if files := got.Landing.Stop.Uncommitted; files != nil {
+		t.Errorf("the files %+v are offered", files)
+	}
+}
+
+// TestLine_ACommitForThePersonThatGitRejects keeps the files on offer.
+func TestLine_ACommitForThePersonThatGitRejects(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, wt, "README.md", "task side\n")
+	writeFile(t, filepath.Join(repo, "README.md"), "mine")
+	got := b.land(task)
+	refuseCommits(t, repo)
+	files := got.Landing.Stop.Uncommitted
+	got = b.acceptAs(got, store.Acceptance{By: store.TriggerUser, Commit: files})
+	wantStop(t, got, store.ProblemCommit, "Git rejected the commit of your changes")
+	if again := got.Landing.Stop.Uncommitted; !reflect.DeepEqual(again, files) || readFile(filepath.Join(repo, "README.md")) != "mine" {
+		t.Errorf("the files are %+v, want %+v", again, files)
+	}
+}
+
 // TestLine_ThePersonIsOnAnotherBranch checks that the work lands on the branch that
 // it began from, while the person stays where they are.
 func TestLine_ThePersonIsOnAnotherBranch(t *testing.T) {
@@ -450,9 +519,9 @@ func TestLine_WhatAPersonDecides(t *testing.T) {
 			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
 			tc.prepare(t, repo, wt)
-			head := git(t, repo, "rev-parse", "HEAD")
+			head := testrepo.Tip(t, repo, "HEAD")
 			wantStop(t, b.land(task), tc.problem, tc.says)
-			if readFile(filepath.Join(wt, "work.txt")) != "edit" || git(t, repo, "rev-parse", "HEAD") != head {
+			if readFile(filepath.Join(wt, "work.txt")) != "edit" || testrepo.Tip(t, repo, "HEAD") != head {
 				t.Errorf("work.txt = %q, or the branch has moved", readFile(filepath.Join(wt, "work.txt")))
 			}
 		})
@@ -490,7 +559,7 @@ func TestLine_LostWork(t *testing.T) {
 		commit(t, wt, "work.txt", "edit")
 		if landed {
 			git(t, repo, "pull", "-q", "--ff-only", wt, "HEAD")
-			if err := b.store.UpdateTaskCommitHashes(t.Context(), task.ID, map[string]string{repo: git(t, repo, "rev-parse", "HEAD")}); err != nil {
+			if err := b.store.UpdateTaskCommitHashes(t.Context(), task.ID, map[string]string{repo: testrepo.Tip(t, repo, "HEAD")}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -566,7 +635,7 @@ func TestLine_ATestIsOlderThanWhatCameIn(t *testing.T) {
 	b := newBench(t, []string{repo}, always(says("**PASS**")))
 	task, worktree := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, worktree, "mine.txt", "mine\n")
-	was := git(t, repo, "rev-parse", "main")
+	was := testrepo.Tip(t, repo, "main")
 	since := func() store.Tested { return b.task(task).Tested[repo] }
 
 	if err := errors.Join(b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""), b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress)); err != nil {
@@ -609,7 +678,7 @@ func TestLine_ACheckThatCannotRun(t *testing.T) {
 	b := ships(t, here, nil, repo).checked(testrepo.Command(t, repo, "no-such-program-here"))
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
-	wantStop(t, b.land(task), store.ProblemCheck, "did not finish")
+	wantStop(t, b.land(task), store.ProblemCheck, "could not run")
 }
 
 // TestLine_AFolderWithoutHistory checks a folder that is no repository, in which

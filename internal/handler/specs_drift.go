@@ -36,14 +36,14 @@ func (t runnerDriftTester) AssessDrift(ctx context.Context, in spec.DriftTestInp
 // SpecCompletionHook returns a callback for store.OnDone that moves the source
 // spec of a finished task on: to complete, or through a test of the drift when
 // there is a tester.
-func SpecCompletionHook(folders func() []string, tester spec.DriftTester) func(store.Task) {
+func SpecCompletionHook(places func() []spec.Place, tester spec.DriftTester) func(store.Task) {
 	return func(task store.Task) {
 		// What a finished task does afterwards is more than its spec asked for.
 		if task.SpecSourcePath == "" || len(task.Merges) > 1 {
 			return
 		}
 		ctx := context.Background()
-		f, found := findDispatched(folders(), task)
+		f, found := findDispatched(places(), task)
 		if !found {
 			logger.Store.Warn("finished task: its spec was not found", "task", task.ID, "spec", task.SpecSourcePath)
 			return
@@ -63,9 +63,9 @@ func SpecCompletionHook(folders func() []string, tester spec.DriftTester) func(s
 
 // findDispatched returns the spec that the task was made from. Two folders can
 // have a spec at the same path; the one that names the task is meant.
-func findDispatched(folders []string, task store.Task) (spec.File, bool) {
-	for _, folder := range folders {
-		f, found := spec.Find([]string{folder}, task.SpecSourcePath)
+func findDispatched(places []spec.Place, task store.Task) (spec.File, bool) {
+	for _, place := range places {
+		f, found := spec.Find([]spec.Place{place}, task.SpecSourcePath)
 		if !found {
 			continue
 		}
@@ -73,7 +73,7 @@ func findDispatched(folders []string, task store.Task) (spec.File, bool) {
 			return f, true
 		}
 	}
-	return spec.Find(folders, task.SpecSourcePath)
+	return spec.Find(places, task.SpecSourcePath)
 }
 
 // taskCommitRange resolves the base..tip commit range for the spec's workspace

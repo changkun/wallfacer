@@ -22,7 +22,12 @@ func tracing(t *testing.T, repo, script string) (command string, ran func() stri
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "ran")
 	return testrepo.Command(t, repo, "echo $1 >> '"+filepath.ToSlash(file)+"'; "+script),
-		func() string { return strings.Join(strings.Fields(readFile(file)), ",") }
+		func() string {
+			if !exists(file) {
+				return ""
+			}
+			return strings.Join(strings.Fields(readFile(file)), ",")
+		}
 }
 
 // outcomes are the runs of a task, each as its name and how it has ended.
@@ -77,7 +82,7 @@ func TestLandingHooks_WhatTheAgentHears(t *testing.T) {
 	if at == nil || filepath.Base(at[1]) != "unit-tests.log" {
 		t.Fatalf("the agent does not know where the output is: %v", at)
 	}
-	stored, err := b.store.HookOutput(t.Context(), got.ID, got.Hooks[0].ID)
+	stored, err := b.store.HookOutput(t.Context(), got.ID, got.Hooks[0].ID, 0)
 	if all := readFile(at[1]); err != nil || all != string(stored) || !strings.HasPrefix(all, "the first line") || !strings.HasSuffix(all, "fixed.txt is missing") {
 		t.Errorf("the agent finds %d bytes, and %d are stored (%v)", len(all), len(stored), err)
 	}
@@ -173,5 +178,61 @@ func TestLandingHooks_InAFolderThatIsNotThere(t *testing.T) {
 	wantStop(t, got, store.ProblemCheck, "`git status` could not run")
 	if outcomes(got) != "git status: impossible" || !strings.Contains(got.Landing.Stop.Detail, "app") {
 		t.Errorf("%s, %q", outcomes(got), got.Landing.Stop.Detail)
+	}
+}
+
+// An agent looks at accepted work before it has its turn. Others land meanwhile, and what the
+// agent has against the work goes to the agent of the task.
+func TestLandingHooks_AnAgentLooksFirst(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	looks := says("The name is wrong.\nFAIL")
+	looks.Hold, looks.Files = true, map[string]string{"mine.txt": "of the reader"}
+	b := ships(t, here, among(rule{Match: hookPrompt, Replies: []reply{looks, says("PASS")}}, rule{Replies: []reply{edits("renamed", "renamed.txt", "yes")}}), repo)
+	first := b.addWork("work.txt", "edit")
+	b.atLanding(hooks.Hook{Ask: "Look at the names.", Name: "Names"}, hooks.Hook{Run: "git status", Name: "Status"})
+	b.accept(first)
+	runner.WaitUntil(t, "the agent looks", func() bool { return len(b.taskLaunches()) == 1 })
+	b.atLanding()
+	second := b.addWork("second.txt", "edit")
+	b.accept(second)
+	runner.WaitUntil(t, "the second has landed", func() bool { return b.task(second).Status == store.TaskStatusDone })
+	if got := b.task(first); outcomes(got) != "Names: " {
+		t.Errorf("the second has landed after %s, want it to pass the first while its agent looks", outcomes(got))
+	}
+	b.atLanding(hooks.Hook{Ask: "Look at the names.", Name: "Names"}, hooks.Hook{Run: "git status", Name: "Status"})
+	b.release()
+	b.settle()
+
+	got := b.task(first)
+	wantDone(t, got)
+	if outcomes(got) != "Names: passed, Status: passed" {
+		t.Errorf("the runs are %s", outcomes(got))
+	}
+	if told := b.told(1); !strings.Contains(told, `"Names" has judged the work`) || !strings.Contains(told, "The name is wrong.") {
+		t.Errorf("the agent is told %q", told)
+	}
+	if !exists(filepath.Join(repo, "work.txt")) || !exists(filepath.Join(repo, "renamed.txt")) || exists(filepath.Join(repo, "mine.txt")) {
+		t.Error("the repository has not the work alone")
+	}
+}
+
+// Work that an agent has passed when it was done is not looked at again before it lands. A second
+// look would get no answer here, and the work would not land.
+func TestLandingHooks_AnAgentLooksOnce(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	names := hooks.Hook{Ask: "Look at the names.", Name: "Names"}
+	b := ships(t, here, among(rule{Match: hookPrompt, Replies: []reply{says("PASS")}}, rule{Replies: []reply{edits("done", "work.txt", "new")}}), repo)
+	b.set(func(w *workspace.Workspace) { w.Hooks = hooks.Hooks{hooks.Done: {names}, hooks.Landing: {names}} })
+	task := b.run(b.begin())
+	wantWaits(t, task, "Names: passed")
+
+	b.accept(task)
+	b.settle()
+	got := b.task(task)
+	wantDone(t, got)
+	if outcomes(got) != "Names: passed" {
+		t.Errorf("the runs are %s", outcomes(got))
 	}
 }

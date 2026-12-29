@@ -161,7 +161,7 @@ func TestRunTestRun_ToposPinnedTask(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
 	s, r := setupRunnerWithCmd(t, []string{repo}, fakeCmdScript(t, "", 1)) // a program would fail
-	envFile, _ := scriptedModel(t, "**PASS**\n"+`{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Ran the tests","summary":"All passed","tools_used":["Bash"],"actions":["go test"]}]}`)
+	envFile, _ := scriptedModel(t, "**PASS**\n"+`{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Ran the tests","summary":"All passed"}]}`)
 	r.envFile = envFile
 	ctx := context.Background()
 	task := newToposPinnedTask(t, s, "verify the health endpoint")
@@ -205,7 +205,7 @@ func TestGenerateOversight_ToposPinnedTask(t *testing.T) {
 	t.Parallel()
 	cmd := fakeCmdScript(t, `{"result":"not an oversight summary","session_id":"s1","stop_reason":"end_turn","is_error":false}`, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
-	envFile, _ := scriptedModel(t, `{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Explored codebase","summary":"Read key files","tools_used":["Read"],"actions":["Read main.go"]}]}`)
+	envFile, _ := scriptedModel(t, `{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Explored codebase","summary":"Read key files"}]}`)
 	r.envFile = envFile
 	task := newToposPinnedTask(t, s, "add a health endpoint")
 	saveTurn(t, s, task)

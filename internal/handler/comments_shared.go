@@ -32,13 +32,14 @@ type sharedComments struct {
 	repos map[string]string // the folders where people share them, by the remote
 	// unreadable are the remotes that the person cannot read.
 	unreadable []string
-	me         string // the ID of the person at the server
+	me         string                   // the ID of the person at the server
+	keeps      func(folder string) bool // whether nobody else has the specs of a folder
 	text       func(comments.Thread) (text string, below int)
 	do         func(speccomment.Event, func(speccomment.Thread) bool) (speccomment.Thread, error)
 }
 
 func (b *Board) sharedComments(ctx context.Context) sharedComments {
-	s := sharedComments{Folder: b.store.Comments(), repos: map[string]string{}, text: b.textOf}
+	s := sharedComments{Folder: b.store.Comments(), repos: map[string]string{}, text: b.textOf, keeps: b.keepsSpecs}
 	team := b.team()
 	if team == nil || !team.SharesComments() {
 		return s
@@ -130,11 +131,11 @@ func pathOfSpec(path string) string {
 	return "specs/" + path
 }
 
-// Begin stores a thread. One on a spec goes to the team, unless it is about the header: that
-// is not the same for everybody.
+// Begin stores a thread. One on a spec goes to the team, unless the spec is in the app or it is
+// about the header: that is not the same for everybody.
 func (s sharedComments) Begin(on comments.Thread, text string) (comments.Thread, error) {
 	repo := s.repoOf(on.Folder)
-	if repo == "" || !spec.Is(on.Path) {
+	if repo == "" || !spec.Is(on.Path) || s.keeps(on.Folder) {
 		return s.Folder.Begin(on, text)
 	}
 	anchor := s.belowHeader(on, repo)

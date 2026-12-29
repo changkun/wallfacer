@@ -119,7 +119,7 @@ it('are read by a member, who cannot change them, with their own computers', asy
   expect(words()).toContain('Set by an owner for github.com/acme/*, except github.com/acme/playground.');
   expect([...card.querySelectorAll('li')].map(wordsOf)).toEqual([
     'Changes are merged by a person in a pull request', 'Another person approves changes before they are merged', 'A person reviews changes in migrations/ or *.sql', 'No automation',
-    'Only models from Claude and other providers', 'Only owners can release (no exceptions)', 'Commits record who accepted the work',
+    'Only models from Claude and other providers', 'Only owners can release (no exceptions)', 'Commits record who approved the work',
   ]);
   expect(card.querySelector('input, button, textarea')).toBeNull();
   expect(document.querySelector('[aria-label="Your computers"]')!.textContent).not.toContain('Bo');

@@ -238,6 +238,7 @@ func TestWhatLeaves_InANotice(t *testing.T) {
 				a := newManagedAPI(t, t.TempDir())
 				task, m := a.hasMarked(t, store.TaskStatusBacklog, a.folders(t)[0], func(t *store.Task) {
 					t.Inbox, t.Asked, t.Pulls, t.Remarks = nil, nil, nil, nil // with these it waits for others
+					t.QueuedAt = nil                                          // with this it starts
 				})
 				a.openStore(t)
 				told := a.listens(t, `{"notify_waiting":true}`)

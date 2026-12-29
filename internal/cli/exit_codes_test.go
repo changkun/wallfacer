@@ -105,6 +105,7 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "web restore of another file", args: []string{"web", "restore", "env"}, env: []string{"NEUTRON_DATABASE_URL=postgres://127.0.0.1:1/none"}, code: 1, want: "the file is not a complete backup of a server"},
 		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"NEUTRON_WEB_ADDR=", "NEUTRON_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
 		{name: "web with a sign-in that is not set up", args: []string{"web", "-addr", "127.0.0.1:0"}, env: []string{"NEUTRON_URL=", "NEUTRON_SIGNIN=company"}, code: 1, want: "NEUTRON_SIGNIN_COMPANY_ISSUER"},
+		{name: "run with a log level that is none", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-log-level", "loud"}, code: 1, want: "fatal: -log-level is not debug, info, warn or error"},
 		{name: "run with a key it cannot keep", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "env")}, env: []string{"NEUTRON_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
 		// It ends for the reason of the case before, and not because there is no agent.
 		{name: "run without any agent program", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, env: []string{"NEUTRON_SERVER_API_KEY="}, code: 1, want: "no agent can work yet"},

@@ -74,22 +74,30 @@ type Entry struct {
 	After  string `json:"after,omitempty"`
 	// Why is the reason why it was not checked, when there is one.
 	Why string `json:"why,omitempty"`
-	// Old is set when the files have changed since it was checked.
+	// Old is set when the files have changed since it was checked. The agent finds it in its file
+	// and leaves it out of what it has checked again: a command can print the same twice.
 	Old bool `json:"old,omitzero"`
 }
 
-// Count is how many requirements have something to show, and how many have nothing.
+// Count is how many requirements were checked on the files as they are, and how many were not.
 //
 //ts:export EvidenceCount
 type Count struct {
 	Shown      int `json:"shown,omitzero"`
 	NotChecked int `json:"not_checked,omitzero"`
+	// Nothing is set when files have changed and there is not even a requirement.
+	Nothing bool `json:"nothing,omitzero"`
 }
 
-// CountOf counts entries.
+// LacksSomething reports whether something was not checked. Automation leaves such work to a
+// person.
+func (c Count) LacksSomething() bool { return c.NotChecked > 0 || c.Nothing }
+
+// CountOf counts entries of work that has changed files.
 func CountOf(entries []Entry) (c Count) {
+	c.Nothing = len(entries) == 0
 	for _, e := range entries {
-		if e.By == None {
+		if e.By == None || e.Old {
 			c.NotChecked++
 		} else {
 			c.Shown++
@@ -140,12 +148,9 @@ type Handed struct {
 // Read reads the file of an agent. given are the requirements that it was told by number.
 // picture returns the content of a file beside it, by the name that the agent has written.
 func Read(content []byte, given []string, picture func(name string) ([]byte, error)) (Handed, error) {
-	var file struct {
-		Question     string  `json:"question"`
-		Requirements []Entry `json:"requirements"`
-	}
-	if err := json.Unmarshal(object(content), &file, jsonopt.Read); err != nil {
-		return Handed{}, fmt.Errorf("read %s: %w", FileName, err)
+	file, err := parse(content)
+	if err != nil {
+		return Handed{}, err
 	}
 	r := reader{given: given, picture: picture, Question: strings.TrimSpace(file.Question), Pictures: map[string][]byte{}}
 	for _, e := range file.Requirements {
@@ -158,6 +163,19 @@ func Read(content []byte, given []string, picture func(name string) ([]byte, err
 	}
 	slices.SortStableFunc(r.Entries, func(a, b Entry) int { return r.place(a) - r.place(b) })
 	return r.Handed, nil
+}
+
+// written is the file as the agent has written it.
+type written struct {
+	Question     string  `json:"question"`
+	Requirements []Entry `json:"requirements"`
+}
+
+func parse(content []byte) (file written, err error) {
+	if err := json.Unmarshal(object(content), &file, jsonopt.Read); err != nil {
+		return written{}, fmt.Errorf("read %s: %w", FileName, err)
+	}
+	return file, nil
 }
 
 // object returns the JSON object in a text, around which an agent can have written a fence.
@@ -185,15 +203,21 @@ func (r *reader) place(e Entry) int {
 	return e.Given
 }
 
-func (r *reader) add(e Entry) {
-	if e.Given < 1 || e.Given > len(r.given) {
-		e.Given = 0
+// meant returns which requirement an entry of the agent is for: one that was given, by its number,
+// or the one that it says.
+func meant(e Entry, given []string) (number int, says string) {
+	if e.Given < 1 || e.Given > len(given) {
+		return 0, short(e.Says)
 	}
-	if e.Given > 0 {
-		e.Says = r.given[e.Given-1]
-	} else if e.Says = short(e.Says); e.Says == "" || r.others >= mostKept {
-		return
-	} else {
+	return e.Given, given[e.Given-1]
+}
+
+func (r *reader) add(e Entry) {
+	e.Given, e.Says = meant(e, r.given)
+	if e.Given == 0 {
+		if e.Says == "" || r.others >= mostKept {
+			return
+		}
 		r.others++
 	}
 	is := Entry{Given: e.Given, Says: e.Says, By: Kind(strings.ToLower(strings.TrimSpace(string(e.By))))}
@@ -223,6 +247,7 @@ func (r *reader) add(e Entry) {
 		r.lacks(is, "")
 		return
 	}
+	is.Old = e.Old && is.By != None
 	r.Entries = append(r.Entries, is)
 }
 
@@ -239,11 +264,15 @@ func (r *reader) lacks(e Entry, wrong string) {
 	default:
 		wrong = "It has no entry."
 	}
-	name := e.Says
-	if e.Given > 0 {
-		name = fmt.Sprintf("%d. %s", e.Given, sanitize.Truncate(e.Says, mostSays))
+	r.Missing = append(r.Missing, e.named()+": "+wrong)
+}
+
+// named is how an agent is told which requirement is meant.
+func (e Entry) named() string {
+	if e.Given == 0 {
+		return e.Says
 	}
-	r.Missing = append(r.Missing, name+": "+wrong)
+	return fmt.Sprintf("%d. %s", e.Given, sanitize.Truncate(e.Says, mostSays))
 }
 
 // endings are the types of pictures that every browser shows and that cannot run anything.
@@ -298,16 +327,42 @@ func Write(entries []Entry) ([]byte, error) {
 	return json.Marshal(map[string][]Entry{"requirements": entries}, jsonopt.Write, jsontext.WithIndent("  "))
 }
 
-// Follow marks what is old in the entries that come after before. changed says that the files
-// have changed in between: what the agent has left as it was, it has not checked again.
+// Follow says which of the entries that come after before are old. changed says that the files
+// have changed in between: what the agent has left as it was, it has not checked again. An entry
+// that was old already is so until the agent changes it or takes the mark away, see [Mark].
 func Follow(before, now []Entry, changed bool) {
 	for i := range now {
+		if now[i].By == None {
+			continue
+		}
 		same := slices.IndexFunc(before, func(e Entry) bool {
-			e.Old, e.Given = false, now[i].Given // the number can be another one, and the requirement the same
+			e.Old, e.Given = now[i].Old, now[i].Given // the number can be another one, and the requirement the same
 			return e == now[i]
 		})
-		if same >= 0 && now[i].By != None {
-			now[i].Old = before[same].Old || changed
+		now[i].Old = same >= 0 && (now[i].Old || changed && !before[same].Old)
+	}
+}
+
+// ToRepeat says in a sentence for each old entry what the agent has to do.
+func ToRepeat(entries []Entry) (missing []string) {
+	for _, e := range entries {
+		if e.Old {
+			missing = append(missing, e.named()+": The files have changed since it was checked.")
 		}
 	}
+	return missing
+}
+
+// Mark returns the file of an agent with a mark at each entry that is old in entries, which have
+// what was read from it. Everything else in it stays as the agent has written it.
+func Mark(content []byte, given []string, entries []Entry) ([]byte, error) {
+	file, err := parse(content)
+	if err != nil {
+		return nil, err
+	}
+	for i, e := range file.Requirements {
+		number, says := meant(e, given)
+		file.Requirements[i].Old = slices.ContainsFunc(entries, func(is Entry) bool { return is.Old && is.Given == number && is.Says == says })
+	}
+	return Write(file.Requirements)
 }

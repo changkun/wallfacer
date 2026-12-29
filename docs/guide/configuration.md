@@ -9,7 +9,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 ### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
-- **Parallel tasks per workspace** (1 or more): `NEUTRON_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `NEUTRON_MAX_TEST_PARALLEL`. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
+- **Parallel tasks per workspace** (1 or more): `NEUTRON_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `NEUTRON_MAX_TEST_PARALLEL`. As many commands of [hooks](workspaces.md#hooks) run at the same time. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
 - **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `NEUTRON_OVERSIGHT_INTERVAL`.
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Prevent sleep**: the computer does not go to sleep by itself while Neutron runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `NEUTRON_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
@@ -109,10 +109,10 @@ If the browser may show them and none appears, look at the notification settings
 
 The switches under **Notify me about** are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
 
-- **Tasks that need you**: a task waits for you or has failed, accepted work cannot be merged, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
+- **Tasks waiting for you**: a task waits for you or has failed, accepted work cannot be merged, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
 - **Failing checks on GitHub**: checks begin to fail on a branch that work is merged into. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after a merge.
 - **Errors and outages in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
-- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Neutron was not running, and not at all when there is nothing.
+- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-waits-for-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Neutron was not running, and not at all when there is nothing.
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
 
@@ -252,6 +252,9 @@ neutron run [flags]
 | `-env-file` | `ENV_FILE` | `.env` in that folder | Env file with credentials and runtime settings |
 | `-no-browser` | | `false` | Skip auto-opening the browser |
 | `-log-format` | `LOG_FORMAT` | `text` | Log output format: `text` or `json` |
+| `-log-level` | `LOG_LEVEL` | `info` | Least that is logged: `debug`, `info`, `warn` or `error`. `debug` includes every request to the server |
+
+Once it runs, it prints its address: `Neutron is running at http://localhost:8080`. If that port is in use, it takes another one.
 
 It starts without an account too. Agents can work once one is ready; see [Models](#models).
 
@@ -322,7 +325,7 @@ The flags `-home`, `-data` and `-env-file` are those of `neutron backup`. Exit c
 
 ### neutron spec
 
-Spec tooling for the [Plan](plan.md) workflow.
+Spec tooling for the [Plan](plan.md) workflow. Both commands work on the specs of the folder they run in, [wherever these are](plan.md#where-specs-are). On a computer without the app, such as one that runs checks, that is `specs/`.
 
 ```
 neutron spec new [flags] <path>
@@ -331,7 +334,7 @@ neutron spec validate [flags] [paths...]
 
 `spec new` scaffolds a spec file with valid frontmatter. The path must be under a track directory, for example `specs/default/my-feature.md`. Flags: `-title` (default: title-cased filename), `-status` (default `vague`), `-effort` (default `medium`), `-author` (default: git `user.name`), `-force`.
 
-`spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (default `specs`), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. A dependency is looked up in the tree that is checked, and an affected path in the folder that holds it. In the JSON report each entry of `results` has `path`, `severity`, `rule` and `message`. Exit codes: `0` clean, `1` on validation errors and on a file that cannot be parsed, `2` on a wrong flag, a path that names no spec file, or a tree that is missing or cannot be read.
+`spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (a directory with specs, instead of those of the folder), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. A dependency is looked up in the tree that is checked, and an affected path in the folder that holds it. In the JSON report each entry of `results` has `path`, `severity`, `rule` and `message`. Exit codes: `0` clean, `1` on validation errors and on a file that cannot be parsed, `2` on a wrong flag, a path that names no spec file, or a tree that is missing or cannot be read.
 
 ### neutron doctor
 
@@ -545,7 +548,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `NEUTRON_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `NEUTRON_KEEP_AWAKE` | `true` | Keeps the computer awake while Neutron runs; set `false` to let it sleep |
 | `NEUTRON_LOOK_FOR_UPDATES` | `true` | Asks GitHub once a day whether there is a newer version; set `false` to never ask |
-| `NEUTRON_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications) sets this and the next three |
+| `NEUTRON_NOTIFY_WAITING` | `false` | Tells you when work waits for you; [Settings › Notifications](#notifications) sets this and the next three |
 | `NEUTRON_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
 | `NEUTRON_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |
 | `NEUTRON_NOTIFY_DAY` | | The time at which you are told of your day, and the days of the week with 0 for Sunday, as in `08:30 1,2,3,4,5`. Without days it is every day |
@@ -579,7 +582,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ### Flags as environment variables
 
-`LOG_FORMAT`, `ADDR`, `NEUTRON_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-addr`, `-home`, `-data` and `-env-file` of `neutron run`. Every command that has the flag reads the variable too.
+`LOG_FORMAT`, `LOG_LEVEL`, `ADDR`, `NEUTRON_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-log-level`, `-addr`, `-home`, `-data` and `-env-file` of `neutron run`. Every command that has the flag reads the variable too.
 
 ## Files and locations
 

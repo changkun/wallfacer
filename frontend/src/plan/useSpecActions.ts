@@ -1,5 +1,6 @@
 // What a person can do with the spec that is open. The server decides whether
 // it is allowed, writes the file and commits it.
+import { withNames } from '../api/client';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
 import { call } from '../stores/call';
@@ -14,7 +15,11 @@ type Verb = 'validate' | 'stale' | 'unstale' | 'dismiss-stale' | 'force-complete
 
 /** Changes one spec, and shows the change without waiting for the stream. */
 export async function transition(verb: Verb, spec: Pick<Spec, 'path' | 'workspace'>): Promise<void> {
-  await call('POST /specs/transition', { body: { action: verb, workspace: spec.workspace, path: spec.path } });
+  try {
+    await call('POST /specs/transition', { body: { action: verb, workspace: spec.workspace, path: spec.path } });
+  } catch (e) {
+    throw withNames(e, 'missing');
+  }
   await useSpecStore().fetchTree();
 }
 
@@ -71,7 +76,7 @@ export function useSpecActions() {
       const under = below(specs.tree, spec);
       const ok = !under.length || await dialog.confirm({
         title: `Archive this spec and ${plural(under.length, 'sub-spec')}?`,
-        message: `This also archives ${listed(under.map(nameOf))}.`,
+        message: listed(under.map(nameOf)),
         confirmLabel: 'Archive',
       });
       if (ok) await archive.run(spec);
@@ -80,7 +85,7 @@ export function useSpecActions() {
     async undispatch(spec: Spec, unfinished: boolean) {
       const ok = await dialog.confirm({
         title: `Undispatch “${nameOf(spec)}”?`,
-        message: unfinished ? 'This cancels its task and stops the agent. The spec stays validated.' : 'This removes the link to its task. The spec stays validated.',
+        message: unfinished ? 'This cancels its task and stops the agent.' : 'This removes the link to its task.',
         confirmLabel: unfinished ? 'Cancel task' : 'Undispatch',
         cancelLabel: 'Keep task',
         danger: unfinished,

@@ -5,6 +5,7 @@ package runner
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -28,7 +30,7 @@ func promptsFor(task *store.Task, folder attachment.Folder, beside string, messa
 	asked := slices.ContainsFunc(messages, func(m store.Message) bool { return len(m.Comments) > 0 })
 	if task.Turns == 0 && task.Result == nil {
 		if asked || len(task.Comments) > 0 {
-			beside = paragraphs(beside, comments.HowToAnswer)
+			beside = paragraphs(beside, comments.HowToAnswerInTask)
 		}
 		first := paragraphs(work, beside, news)
 		return first, first
@@ -37,7 +39,7 @@ func promptsFor(task *store.Task, folder attachment.Folder, beside string, messa
 		news = goOnPrompt
 	}
 	if asked {
-		news = paragraphs(news, comments.HowToAnswer)
+		news = paragraphs(news, comments.HowToAnswerInTask)
 	}
 	last := ""
 	if task.Result != nil && strings.TrimSpace(*task.Result) != "" {
@@ -71,6 +73,31 @@ asks: yes
 
 Write "asks: yes" only when you cannot go on without the answer, and then end your turn: the answer starts the next one. If you cannot write to the folder, put the same lines at the end of your last answer, after a line that says only %q. Write only what another task needs to know, and never to thank or to confirm.`,
 		r.folderOf(t.id), listed, letterMark)
+}
+
+// tellOfSpecs tells the agent of a task where the specs of a repository are when that is not the
+// folder "specs", with which their paths begin wherever they are named. It is empty when all are
+// where they seem to be.
+func (r *Runner) tellOfSpecs(t taskRecord) string {
+	if r.workspaceManager == nil {
+		return ""
+	}
+	var where []string
+	for _, p := range r.workspaceManager.SpecPlaces(r.homeOf(t.id).key) {
+		within, in := p.Within()
+		if in && within == spec.Usual || !p.HasFiles() {
+			continue
+		}
+		if in {
+			where = append(where, fmt.Sprintf("The specs of %s are in its folder %s.", filepath.Base(p.Folder), within))
+		} else {
+			where = append(where, fmt.Sprintf("The specs of %s are in %s, outside the repository. Read them there, and do not change them.", filepath.Base(p.Folder), p.Dir))
+		}
+	}
+	if len(where) == 0 {
+		return ""
+	}
+	return strings.Join(where, "\n") + "\nLook there for a path that begins with specs/."
 }
 
 // tellOfNotes tells the agent of a task where the notes of its project are, and which of

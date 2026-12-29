@@ -22,7 +22,7 @@ watch([html, host], (_now, _before, onCleanup) => {
   });
   /** One that cannot be read leaves the words that stand for it. */
   async function draw(picture: HTMLImageElement) {
-    const file = await readFile(props.folder, picture.dataset.file!).catch(() => null);
+    const file = await readFile({ workspace: props.folder, path: picture.dataset.file! }).catch(() => null);
     const content = file?.kind === 'text' && /\.svg$/i.test(picture.dataset.file!) ? new Blob([file.text], { type: 'image/svg+xml' }) : file?.kind === 'binary' && file.picture;
     if (over || !content) return;
     picture.src = URL.createObjectURL(content);
@@ -54,7 +54,6 @@ function onClick(e: MouseEvent) {
   min-height: 0;
   padding: 24px 32px 48px;
   overflow-y: auto;
-  outline: none;
 }
 .markdown-file__text {
   max-width: 760px;

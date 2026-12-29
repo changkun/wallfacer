@@ -21,21 +21,20 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// changing keeps two changes to the specs of one folder apart. All of them write the roadmap,
+// changing keeps two changes to the specs of one workspace folder apart. All of them write the roadmap,
 // and some move files. The key is the folder.
 var changing keylock.Locks[string]
 
-// A Change is what an action does to the specs of a folder. Every change that Neutron makes to
+// A Change is what an action does to the specs of a place. Every change that Neutron makes to
 // the status of a spec is one, because the rest follows from it: a row of the roadmap says the
 // status of its spec, and a link between specs leads to where the file is.
 //
-// It works on the texts of any version of the specs. First it is made to the files in the folder,
-// and then its commit makes it to the last commit. What the user has edited and not committed is
+// It works on the texts of any version of the specs. First it is made to the files, and then its commit makes it to the last commit. What the user has edited and not committed is
 // in the first and not in the second.
 type Change struct {
-	folder string
-	turns  []turn
-	moved  map[string]string // where files go, by where they are, relative to the folder
+	place Place
+	turns []turn
+	moved map[string]string // where files go, by where they are, both as addresses
 }
 
 // A turn is what becomes of the text of one spec.
@@ -58,13 +57,13 @@ func (f File) as(text string) turn {
 
 // make makes the change, all of it or nothing.
 func (c Change) make() error {
-	defer changing.Lock(c.folder)()
+	defer changing.Lock(c.place.Folder)()
 	return c.write()
 }
 
 // write is [Change.make] for a caller that holds [changing].
 func (c Change) write() error {
-	if err := moveFiles(c.folder, c.moved); err != nil {
+	if err := moveFiles(c.place, c.moved); err != nil {
 		return err
 	}
 	texts, err := c.texts()
@@ -72,17 +71,17 @@ func (c Change) write() error {
 		texts, err = c.in(texts)
 	}
 	if err == nil {
-		err = writeTexts(c.folder, texts)
+		err = writeTexts(c.place, texts)
 	}
 	if err != nil {
-		return errors.Join(err, moveFiles(c.folder, inverse(c.moved)))
+		return errors.Join(err, moveFiles(c.place, inverse(c.moved)))
 	}
 	return nil
 }
 
 // back returns the change that gives the specs the text again that they have now.
 func (c Change) back() (Change, error) {
-	back := Change{folder: c.folder}
+	back := Change{place: c.place}
 	for _, t := range c.turns {
 		text, err := wholefile.Read(t.Abs)
 		if err != nil {
@@ -95,12 +94,12 @@ func (c Change) back() (Change, error) {
 
 // each makes the turns one by one, so that one that fails holds up no other. That one is logged
 // and is not in the change. The caller holds [changing].
-func each(folder string, turns []turn) Change {
-	made := Change{folder: folder}
+func each(place Place, turns []turn) Change {
+	made := Change{place: place}
 	for _, t := range turns {
-		c := Change{folder: folder, turns: []turn{t}}
+		c := Change{place: place, turns: []turn{t}}
 		if err := c.write(); err != nil {
-			slog.Warn("spec: change one of several specs", "folder", folder, "path", t.Path, "err", err)
+			slog.Warn("spec: change one of several specs", "folder", place.Folder, "path", t.Path, "err", err)
 			continue
 		}
 		made = made.And(c)
@@ -108,9 +107,9 @@ func each(folder string, turns []turn) Change {
 	return made
 }
 
-// And joins two changes of a folder that move nothing. One without a spec changes nothing.
+// And joins two changes of a place that move nothing. One without a spec changes nothing.
 func (c Change) And(other Change) Change {
-	c.folder = cmp.Or(c.folder, other.folder)
+	c.place = cmp.Or(c.place, other.place)
 	c.turns = slices.Concat(c.turns, other.turns)
 	return c
 }
@@ -118,50 +117,63 @@ func (c Change) And(other Change) Change {
 // commit records the change in git. A failure is logged, because the specs already say what was
 // asked for.
 func (c Change) commit(ctx context.Context, subject string) {
-	if _, err := gitcommit.FilesAndEdit(ctx, c.folder, subject, nil, c.Edit()); err != nil {
-		slog.Warn("commit spec change", "workspace", c.folder, "subject", subject, "err", err)
+	if _, err := c.place.Commit(ctx, c.place.Person(ctx), subject, nil, c); err != nil {
+		slog.Warn("commit spec change", "workspace", c.place.Folder, "subject", subject, "err", err)
 	}
 }
 
-// Edit returns the change for a commit. A spec that is not in the last commit, or has no header
+// edit returns the change for a commit. A spec that is not in the last commit, or has no header
 // there, is not changed in the next one.
-func (c Change) Edit() gitcommit.Edit {
+func (c Change) edit() gitcommit.Edit {
 	if len(c.turns) == 0 {
 		return gitcommit.Edit{}
 	}
-	paths := []string{"specs"} // for the links in all of them
+	paths := []string{Usual} // for the links in all of them
 	if len(c.moved) == 0 {
 		paths = append(c.Specs(), roadmap)
 	}
-	return gitcommit.Edit{Paths: paths, Moved: c.moved, Texts: func(texts map[string]string) map[string]string {
-		after, err := c.in(texts)
+	moved := make(map[string]string, len(c.moved))
+	for from, to := range c.moved {
+		moved[c.place.InGit(from)] = c.place.InGit(to)
+	}
+	return gitcommit.Edit{Paths: c.place.inGit(paths), Moved: moved, Texts: func(texts map[string]string) map[string]string {
+		after, err := c.in(renamed(texts, c.place.addressInGit))
 		if err != nil {
-			slog.Debug("spec: not every spec of the change is committed", "workspace", c.folder, "err", err)
+			slog.Debug("spec: not every spec of the change is committed", "workspace", c.place.Folder, "err", err)
 		}
-		return after
+		return renamed(after, c.place.InGit)
 	}}
 }
 
-// Specs returns where the changed specs were before the change, relative to the folder.
+// renamed returns the texts under other names.
+func renamed(texts map[string]string, name func(string) string) map[string]string {
+	named := make(map[string]string, len(texts))
+	for file, text := range texts {
+		named[name(file)] = text
+	}
+	return named
+}
+
+// Specs returns where the changed specs were before the change.
 func (c Change) Specs() []string {
 	paths := make([]string, len(c.turns))
 	for i, t := range c.turns {
-		paths[i] = t.Rel()
+		paths[i] = t.at()
 	}
 	return paths
 }
 
-// CommitAll commits changes that moved nothing, in one commit for each folder. verb says what
+// CommitAll commits changes that moved nothing, in one commit for each place. verb says what
 // was done to the specs.
 func CommitAll(ctx context.Context, changes []Change, verb string) {
-	byFolder := map[string]Change{}
+	byPlace := map[Place]Change{}
 	for _, c := range changes {
-		if before, ok := byFolder[c.folder]; ok {
+		if before, ok := byPlace[c.place]; ok {
 			c = before.And(c)
 		}
-		byFolder[c.folder] = c
+		byPlace[c.place] = c
 	}
-	for _, c := range byFolder {
+	for _, c := range byPlace {
 		subject := fmt.Sprintf("specs: %s %d specs", verb, len(c.turns))
 		if len(c.turns) == 1 {
 			subject = c.turns[0].Path + ": " + verb
@@ -176,21 +188,21 @@ func CommitAll(ctx context.Context, changes []Change, verb string) {
 func (c Change) texts() (map[string]string, error) {
 	var files []string
 	if len(c.moved) > 0 {
-		all, err := textsBelowSpecs(c.folder)
+		all, err := textsOf(c.place)
 		if err != nil {
 			return nil, fmt.Errorf("list the texts below specs: %w", err)
 		}
 		files = all
 	} else {
 		files = c.Specs()
-		if info, err := os.Lstat(filepath.Join(c.folder, filepath.FromSlash(roadmap))); err == nil && info.Mode().IsRegular() {
+		if info, err := os.Lstat(c.place.File(roadmap)); err == nil && info.Mode().IsRegular() {
 			files = append(files, roadmap)
 		}
 	}
 	before := inverse(c.moved)
 	texts := make(map[string]string, len(files))
 	for _, file := range files {
-		text, err := wholefile.Read(filepath.Join(c.folder, filepath.FromSlash(file)))
+		text, err := wholefile.Read(c.place.File(file))
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", file, err)
 		}
@@ -199,15 +211,15 @@ func (c Change) texts() (map[string]string, error) {
 	return texts, nil
 }
 
-// textsBelowSpecs lists the Markdown files below specs/. A symbolic link is none: written, it
-// would become a file of its own.
-func textsBelowSpecs(folder string) ([]string, error) {
+// textsOf lists the Markdown files of a place. A symbolic link is none: written, it would become
+// a file of its own.
+func textsOf(place Place) ([]string, error) {
 	var files []string
-	err := filepath.WalkDir(filepath.Join(folder, "specs"), func(abs string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(place.Dir, func(abs string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if file := (File{Folder: folder, Abs: abs}).Rel(); d.Type().IsRegular() && Is(file) {
+		if file := place.Address(abs); d.Type().IsRegular() && Is(file) {
 			files = append(files, file)
 		}
 		return nil
@@ -223,7 +235,7 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 	next := maps.Clone(texts)
 	statuses := map[string]Status{}
 	for _, t := range c.turns {
-		text, ok := next[t.Rel()]
+		text, ok := next[t.at()]
 		if !ok {
 			errs = append(errs, fmt.Errorf("%s: %w", t.Path, fs.ErrNotExist))
 			continue
@@ -233,13 +245,13 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 			errs = append(errs, fmt.Errorf("%s: %w", t.Path, err))
 			continue
 		}
-		next[t.Rel()] = changed
-		if status := statusIn(changed); status != statusIn(texts[t.Rel()]) {
+		next[t.at()] = changed
+		if status := statusIn(changed); status != statusIn(texts[t.at()]) {
 			statuses[t.Path] = status
 		}
 	}
 	if len(c.moved) > 0 {
-		l := links{folder: c.folder, moved: c.moved}
+		l := links{place: c.place, moved: c.moved}
 		for file, text := range next {
 			if Is(file) {
 				next[file] = l.in(text, file)
@@ -269,7 +281,7 @@ func statusIn(text string) Status {
 
 // writeTexts writes every file or none: when one fails, those written before it get their old
 // content back.
-func writeTexts(folder string, texts map[string]string) error {
+func writeTexts(place Place, texts map[string]string) error {
 	type original struct {
 		path string
 		data []byte
@@ -292,7 +304,7 @@ func writeTexts(folder string, texts map[string]string) error {
 		return nil
 	}
 	for file, text := range texts {
-		err := write(filepath.Join(folder, filepath.FromSlash(file)), text)
+		err := write(place.File(file), text)
 		if err == nil {
 			continue
 		}

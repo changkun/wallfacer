@@ -2,7 +2,7 @@
 
 An organization can say what it requires of the work in its repositories: how work is merged, who looks at it before, what agents may do alone, and whose models may read the code. An owner writes the rules once, and they hold on the computers of all members.
 
-This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-a-person-always-looks-at) and [the record](shipping.md#who-accepted-a-change).
+This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-a-person-always-looks-at) and [the record](shipping.md#who-approved-a-change).
 
 ## Writing the rules
 
@@ -18,8 +18,8 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 | **Review before merge** | By an agent, which is the [review](automation.md#how-a-review-works), or by another person, who approves the pull request on GitHub |
 | **Files a person must review** | Files and folders, such as `migrations/` or `*.sql` |
 | **Only owners can release** | On or off. It is about releases with a tag |
-| **Record approval in commits** | On or off. See [Who accepted a change](shipping.md#who-accepted-a-change) |
-| **Automation may** | Do nothing, start tasks, or do everything except accept work |
+| **Record approval in commits** | On or off. See [Who approved a change](shipping.md#who-approved-a-change) |
+| **Automation may** | Do nothing, start tasks, or do everything except merge |
 | **Allowed models** | Claude, OpenAI, Cursor, other providers |
 
 ## Where they hold
@@ -74,6 +74,6 @@ Members see their own numbers on the same page. The computers send them at least
 ## See also
 
 - [Team](team.md): one board for all of you
-- [Shipping](shipping.md): how a finished task is merged and released, and who accepted it
+- [Shipping](shipping.md): how a finished task is merged and released, and who approved it
 - [Automation](automation.md): what Neutron does by itself
 - [Configuration](configuration.md#neutron-web): running a server

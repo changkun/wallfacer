@@ -27,6 +27,8 @@ import { useChatStore } from './chats';
 import ChatStart from './ChatStart.vue';
 import { isNewSpec, useCommands } from './commands';
 import { entriesOf, lastChange, type Entry } from './entries';
+import { useNewSpecs } from './newSpecs';
+import NewSpecs from './NewSpecs.vue';
 import { useChatPrefs } from './prefs';
 import { proposes, useProposed } from './proposals';
 import { chatFiles } from './talks';
@@ -54,12 +56,15 @@ const part = Symbol('conversation');
 watch(() => [props.chat, props.visible, route.path] as const, () => chats.shows(part, props.visible ? props.chat : null), { immediate: true });
 onBeforeUnmount(() => chats.shows(part, null));
 
+useNewSpecs(() => props.chat, () => props.visible);
+
 const talk = computed(() => chats.talk(props.chat));
 const entries = computed(() => entriesOf(talk.value.history.data.value ?? [], chats.kept(props.chat).undone));
 const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.turn!.startedWith ?? talk.value.answer?.turn.startedWith ?? '');
 const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.value.answer && !chats.waiting(props.chat).length
   && !talk.value.history.error.value && (talk.value.history.data.value !== undefined));
 
+const newSpec = computed(() => isNewSpec(chats.kept(props.chat).text));
 const writing = computed(() => !!chats.kept(props.chat).text || chats.kept(props.chat).files.length > 0);
 
 const { needs, atWork } = useWorkNow();
@@ -111,7 +116,8 @@ defineExpose({ focus: () => composer.value?.focus() });
 
 <template>
   <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }">
-    <h2 v-if="empty && start" class="talk__line talk__title">{{ start }}</h2>
+    <!-- A new spec has its own question, in the field. This one leaves its room. -->
+    <h2 v-if="empty && start" class="talk__line talk__title" :style="{ visibility: newSpec ? 'hidden' : undefined }">{{ start }}</h2>
     <div v-show="!empty" class="talk__log" tabindex="0" role="log" aria-label="Messages">
       <div ref="content" class="talk__line talk__content">
         <LoadState :of="talk.history" failed="The messages could not be loaded.">
@@ -130,6 +136,7 @@ defineExpose({ focus: () => composer.value?.focus() });
               :can-retry="entry === last && !!lastSaid && !chats.busy"
               @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
             />
+            <NewSpecs v-if="entry.newSpecs.length" :specs="entry.newSpecs" />
           </template>
         </LoadState>
         <div v-if="talk.sent" class="talk__said talk__said--new">

@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 
 	"latere.ai/x/wallfacer/internal/awake"
@@ -40,6 +41,7 @@ func RunServer(configDir string, args, renamed []string, vueDist, docsFS fs.FS) 
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 
 	logFormat := fs.String("log-format", cmp.Or(os.Getenv("LOG_FORMAT"), "text"), `log output format: "text" or "json"`)
+	logLevel := fs.String("log-level", cmp.Or(os.Getenv("LOG_LEVEL"), "info"), `least that is logged: "debug" (with every request), "info", "warn" or "error"`)
 	addr := fs.String("addr", defaultAddr(), "listen address")
 	place := placeFlags(fs, configDir)
 	noBrowser := fs.Bool("no-browser", false, "do not open browser on start")
@@ -50,7 +52,11 @@ func RunServer(configDir string, args, renamed []string, vueDist, docsFS fs.FS) 
 		fs.PrintDefaults()
 	}
 	_ = fs.Parse(args)
-	logger.Init(*logFormat)
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(*logLevel)); err != nil {
+		logger.Fatal("-log-level is not debug, info, warn or error", "error", err)
+	}
+	logger.Adopt(slog.New(logger.NewFormatHandler(*logFormat, level)))
 	product.SayRenamed(logger.Main, renamed)
 
 	if err := refuseTaken(fs); err != nil {
@@ -69,6 +75,7 @@ func RunServer(configDir string, args, renamed []string, vueDist, docsFS fs.FS) 
 	program, _ := os.Executable() // without it the console names no command that updates it
 	sc, err := edge.Start(at.Config, edge.ServerConfig{
 		LogFormat: *logFormat,
+		LogLevel:  level,
 		Addr:      *addr,
 		DataDir:   at.Data,
 		EnvFile:   at.EnvFile,

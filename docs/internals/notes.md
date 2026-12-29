@@ -108,6 +108,8 @@ One recording is written down at a time on the whole computer (`Handler.hearing`
 
 **What the person typed is never lost.** The agent's text goes above it, under a heading of its own. A save that names the version from before the write-up is what somebody typed while the agent wrote, and gets the agent's text in front instead of a conflict (`WriteUp.Before` and `After`).
 
+**A second write-up replaces the first.** `Note.parts` tells what the agent wrote from what the person typed: by the two headings, or by `WriteUp.After` when nothing was typed. A text that says neither is the person's. The agent gets the earlier write-up only when the person has changed the note since, so that a correction in it is not lost and its own words do not count as said.
+
 A failure is a `Problem`, one of a few codes. The console has a sentence for each, and the reason is in the log.
 
 What an agent used is booked with the rounds of the chat in `agent-sessions/<data-key>/usage.jsonl`, with `note` as its activity.

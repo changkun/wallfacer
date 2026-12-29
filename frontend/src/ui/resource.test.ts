@@ -100,7 +100,8 @@ describe('LoadState', () => {
     await draw(() => answer());
     await vi.waitFor(() => expect(text()).toContain('The routines could not be loaded. Neutron does not answer.'));
     await connection('away');
-    expect(text()).toBe('The routines could not be loaded.');
+    expect(text()).toBe('');
+    expect(document.querySelector('[role="status"][aria-label="Loading"]')).not.toBeNull();
     expect(document.querySelector('button, [role="alert"]')).toBeNull();
     answer = async () => ['a'];
     await connection('back');

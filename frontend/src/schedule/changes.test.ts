@@ -84,7 +84,7 @@ test('an event that the schedule does not show yet says so', async () => {
   await press(/^Private/);
   expect(dialog().textContent).not.toContain('60 days');
   await fill(field('Day'), dateField(addDays(Date.now(), 90)));
-  expect(dialog().textContent).toContain('Appears here 60 days before.');
+  expect(dialog().textContent).toContain('Appears here 60 days before');
   await press('Calendar', dialog());
   await press(/^Neutron/);
   expect(dialog().textContent).not.toContain('60 days');
@@ -122,7 +122,7 @@ test('one of a series is changed alone, stays open where it went, and its remind
   await press('Edit event');
   await press('Edit this event');
   expect(queries(server, ONE)).toEqual([{ calendar: PRIVATE.id }]);
-  expect(dialog().textContent).toContain('Changes this event only, not the series');
+  expect(dialog().querySelector('h2')!.textContent).toBe('Edit this event');
   expect(() => control('Repeat', dialog())).toThrow();
   expect(() => control('Calendar', dialog())).toThrow();
   await fill(field('From'), '20:00');
@@ -188,7 +188,7 @@ test.each([
 ])('an event %s says why it is not changed here, and leads to its calendar', async (_, over, sentence) => {
   await open([{ ...YOGA, id: undefined, ...over }]);
   await press(/Yoga/);
-  expect(document.querySelector('aside')!.textContent).toContain(sentence);
+  expect(document.querySelector('.event-window')!.textContent).toContain(sentence);
   expect(control(/Open in Google Calendar/).getAttribute('href')).toBe(YOGA.link);
   expect(() => control('Edit event')).toThrow();
   expect(() => control('More actions')).toThrow();

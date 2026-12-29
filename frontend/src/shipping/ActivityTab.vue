@@ -84,12 +84,15 @@ const recorded = computed(() => open.state?.workspace.recorded ?? true);
   color: var(--ink-3);
   font-size: var(--fs-base);
 }
+.activity__head:has(h2) {
+  margin-top: 22px;
+}
 .activity__head h2 {
-  margin: 0;
+  margin: 0 auto 0 0;
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
 }
-.activity__only {
+.activity__head:not(:has(h2)) .activity__only {
   margin-left: auto;
 }
 .activity__group {

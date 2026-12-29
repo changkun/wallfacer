@@ -7,6 +7,7 @@ import { taskLink } from '../../lib/links';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
 import MessageQueue, { type QueuedMessage } from '../../ui/MessageQueue.vue';
+import { isStopping } from '../notes';
 import { isAsked, pause, senderName, unreadOf } from '../messages';
 import { useReplyStore } from './reply';
 
@@ -30,7 +31,7 @@ const why = computed(() => {
   const { task } = props;
   switch (task.status) {
     case 'backlog': return 'Sent when the task starts.';
-    case 'in_progress': return task.is_test_run ? 'Sent after the test.' : 'Sent after this turn.';
+    case 'in_progress': return isStopping(task) ? 'Sent with your next message.' : task.is_test_run ? 'Sent after the test.' : 'Sent after this turn.';
     case 'committing': return 'Sent after the merge.';
   }
   const paused = pause(task, workspace.state?.workspace.turns_alone ?? 0);
@@ -56,7 +57,7 @@ const stopping = useAction(async () => {
   <MessageQueue :messages="messages" :why="why" :busy="taking.busy" @edit="taking.run($event, true)" @cancel="taking.run($event, false)">
     <template #action>
       <button
-        v-if="task.status === 'in_progress'" type="button" class="btn quiet" title="Stop the current turn. Its changes are kept."
+        v-if="task.status === 'in_progress' && !isStopping(task)" type="button" class="btn quiet" title="Stop the current turn. Its changes are kept."
         :disabled="ending || stopping.busy()" @click="stopping.run()"
       >{{ ending || stopping.busy() ? 'Stopping…' : 'Send now' }}</button>
     </template>

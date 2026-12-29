@@ -47,13 +47,13 @@ A task that is done or cancelled can be archived. That is a mark (`Archived`) an
 
 ## Creating and Changing a Task
 
-A task is created by `POST …/tasks`, or several at once by `POST …/tasks/batch`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Both, and every later change, use the same checks in `internal/handler/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing.
+A task is created by `POST …/tasks`, or several at once by `POST …/tasks/batch`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Both, and every later change, use the same checks in `internal/handler/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing. With `start`, an agent begins with each new task under the same lock, so the automation cannot start it in between; without room for one more, the task stays in the backlog, and its `status` in the answer says so.
 
 After a task is stored, an agent writes a short title for it in the background, unless it has one.
 
 `PATCH …/tasks/{id}` changes a task. Its tags and dependencies can change at any time, and everything else while it is in the backlog. While it is waiting or has failed, its `budget` can change too, always as a whole. `was` in the request has the `prompt` and the `criteria` that a new text was written for, as far as it changes them. The store compares both under its lock, and when the task has another text by now, the answer is 409 `task_text_changed` with the present text in `details`. Nothing is changed then, and the form of the console shows both texts. A request without `was` writes over what is there, and so does the prompt of a retry, because the one before it stays in the history of the task. The prompt can also be changed in a chat about the task while it is in the backlog or waiting, see [Task Prompts](plan-mode.md#chats-about-a-task).
 
-Of the statuses, a request can set three: `in_progress` starts a task from the backlog, `backlog` retries one that has run, and `cancelled` cancels it. Every other status is refused, because only an agent or a commit brings a task there. If a request changes a task and starts it, the agent gets the task as changed.
+Of the statuses, a request can set three: `in_progress` starts a task from the backlog, or runs one that is done, failed or cancelled again; `backlog` puts one that has run back there; and `cancelled` cancels it. Every other status is refused, because only an agent or a commit brings a task there. If a request changes a task and starts it, the agent gets the task as changed.
 
 ### Dependencies
 
@@ -76,7 +76,7 @@ A run has no limit of time, cost or tokens. Two things end the agents of a run f
 
 ### Before the Agent Starts
 
-The runner makes sure that the task has a working copy of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`. Then it opens the [folder of the task](#the-folder-of-a-task), and a goroutine keeps that folder up to date as long as the run lasts (`mail` in `mail.go`).
+The runner makes sure that the task has a working copy of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`. The [hooks](hooks.md#before-an-agent-works) that get a working copy ready run where the copy has not had them, and the task fails with `hook` when they do not pass. Then it opens the [folder of the task](#the-folder-of-a-task), and a goroutine keeps that folder up to date as long as the run lasts (`mail` in `mail.go`).
 
 ### One Turn
 
@@ -103,11 +103,13 @@ Who works when, what each agent is told, and how work is sent back or handed on 
 
 ### The End of a Run
 
-When the agents have come to an answer, what they have not [shown](#evidence) is asked for. Then the first line that fits decides:
+When the agents have come to an answer, what they have not [shown](#evidence) is asked for, and the [hooks](hooks.md#when-the-agent-is-done) for finished work run. Then the first line that fits decides:
 
 | At the end | What happens |
 |---|---|
 | an agent has sent the work back as often as it may | `waiting`, with what is wrong; accepted work does not land |
+| a hook has failed | a new run begins with what it has printed, unless it was the third time in a row: then `waiting` |
+| a hook could not run, or a person has stopped it | `waiting`; accepted work does not land |
 | messages came in the meantime | a new run begins with them, unless the task has had its [turns without a person](#messages-between-tasks) |
 | the work was accepted before, and no question of the task is open | `committing` |
 | anything else | `waiting`, and a summary is written in the background |
@@ -139,7 +141,7 @@ These hold for every message:
 
 A message that starts a turn clears the test result and the review, because they were about the work as it was. One that is about something else than the work (`Aside`), such as a question of another task, leaves them, and they go only when the turn has changed files. A task that has used up its cost or tokens keeps its messages until the limit is raised.
 
-`POST …/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person.
+`POST …/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person. With `{"wait": true}` it waits for them in any case: the category `stopped` is stored before the agent is ended, so that no other agent of the workflow begins, no message wakes the task, and the automation leaves the work alone. What waited is read when the person writes or resumes.
 
 ### Messages Between Tasks
 
@@ -169,22 +171,26 @@ A task that is `done` goes on when its person writes to it. `Merges` keeps each 
 |---|---|---|
 | start | `backlog` | Refused when the workspace already runs as many tasks as it may. |
 | message | all but `cancelled` | See [Messages](#messages). |
-| stop the turn | `in_progress` | The agent stops and reads the messages that wait. |
+| send a waiting message now | `in_progress` | The agent stops and reads the messages that wait. |
+| stop | `in_progress` | The agent stops. The changes stay, and the task is `waiting` with the category `stopped`. |
 | resume | `failed`, `waiting` | The agent continues in its session. Refused without a session. |
 | test | `waiting` | See [Test Verification](#test-verification). |
 | review | `waiting` | Other agents question the work, see [Automation](automation.md#review). |
 | sync | `waiting`, `failed` | The newest changes of the main branch are brought into the working copy, see [Worktrees & Git](git-worktrees.md#sync). |
 | done | `waiting` | The task enters the line, see [Commit Pipeline](git-worktrees.md#commit-pipeline). |
 | take out | `committing` | The task waits again. Refused with `task_being_published` once others may have the work. |
-| retry | `done`, `failed`, `waiting`, `cancelled` | The task goes back to the backlog, see below. |
+| retry | `done`, `failed`, `cancelled` | The task goes back to the backlog and starts, see below. |
+| move to the backlog | `done`, `failed`, `waiting`, `cancelled` | The same without the start. |
 | cancel | `backlog`, `in_progress`, `waiting`, `failed` | See below. |
 | delete | all but `committing` | A running task is cancelled first. It can be restored for some days, see [Deleting and Restoring](data-and-storage.md#deleting-and-restoring). |
 
 A message of a person, resume and sync do not wait for a free place. They work on something that has already begun.
 
-**Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. That can wait for an agent that is still in one, and until it is done every other change of the task is refused with `task_changed`, or its agent would begin in a working copy that goes away. The same holds for a task that is deleted, and for a retry with `fresh_start`. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
+**Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. That can wait for an agent that is still in one, and until it is done every other change of the task is refused with `task_changed`, or its agent would begin in a working copy that goes away. The same holds for a task that is deleted, and for one that goes back with `fresh_start`. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
 
-**Retry** puts a record of the attempt into `RetryHistory`, clears the result and the test, and grants a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. A retry with `fresh_start` drops both, and the task begins again from the main branch.
+**A task that goes back** starts at once with a retry, under one lock, so that nothing else starts or changes it in between. When it cannot start, because as many tasks run as the workspace allows, it stays in the backlog and the answer says why.
+
+Both put a record of the attempt into `RetryHistory`, clear the result and the test, and grant a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. `backlog` with `fresh_start` drops both, and the task begins again from the main branch.
 
 ### Session Continuity
 
@@ -197,7 +203,9 @@ A failed task has a category that says why. It decides whether a retry can help.
 | Category | Meaning |
 |---|---|
 | `silent` | The agent printed nothing for two hours. The task is `waiting`, with this as the reason. |
+| `stopped` | A person has stopped the agent. The task is `waiting`, with this as the reason. |
 | `worktree_setup` | No working copy could be made, or it was gone after a restart. |
+| `hook` | A [hook](hooks.md#before-an-agent-works) could not get the working copy ready. |
 | `container_crash` | The program of the agent ended with an error code or without output. |
 | `agent_error` | The agent reported an error itself. |
 | `sync_error` | The working copy could not be updated. |
@@ -230,8 +238,9 @@ An agent that changes files shows how it has checked each requirement: one thing
 - **What is given**: the lines of `Criteria`, and the list below a heading "Acceptance…" of the prompt, which is the text of the spec for a task that was made from one (`evidence.Given`). They have numbers, and none may be missing. The agent lists the rest itself when it is done.
 - **What the agent is told** is `evidence.tmpl`, with the start commands of the [programs](preview.md) of the workspace. A conversation has it once; `Conversation.Told` keeps a hash of it, so that it is told again when the requirements or the programs have changed, or when an earlier version has told it nothing. Later turns end with one line that reminds it. An agent that changes no files is told nothing.
 - **How it comes**: as `evidence/evidence.json` in the folder of the task, with the pictures beside it. An agent that can write only in its working copy ends its answer with the line `--- evidence` and the same JSON, and puts pictures into `.neutron-evidence` there. A rule in `info/exclude` of the copy hides that folder from git, and `movePictures` empties it after each turn, before anything is committed. In a folder without git nothing has recorded it by then. No code asks which program runs.
-- **After each turn** `takeEvidence` reads it and keeps it with the task. An entry that lacks what its kind needs, or whose picture cannot be read, is `none` with the reason. An entry that is as it was although files have changed is marked `old`. The trees are not stored, so a command that prints exactly the same again counts as not run again; the time that most tests print makes this rare.
-- **What is missing** is asked for once in a run, at its end and of the agent that worked last (`askForEvidence`), when files have changed, nobody has asked the person something and no message waits. This turn is not the result of the task, and a failure in it does not fail the run. If the agent changes files in it, because it has found a fault, it is a turn like any other.
+- **After each turn** `takeEvidence` reads it and keeps it with the task. An entry that lacks what its kind needs, or whose picture cannot be read, is `none` with the reason.
+- **What is old** was checked before files changed, and counts as not checked. An entry that is as it was after a turn that has changed files is `old`, and `markOld` writes that into the file of the agent. The agent takes the mark away from what it has checked again. Without the mark, a command that prints exactly the same twice could not be told from one that was not run. That commits of the target came in is no change of the work when they fit: a rebase by Neutron is no turn of an agent, and for one by the agent `haveChanged` merges the same commits into the earlier files and compares (`gitbranch.OnlyMerged`). With a conflict, or with a git before 2.38 that cannot merge without a working copy, everything is old.
+- **What is missing or old** is asked for once in a run, at its end and of the agent that worked last (`askForEvidence`), when files have changed, nobody has asked the person something and no message waits. This turn is not the result of the task, and a failure in it does not fail the run. If the agent changes files in it, because it has found a fault, it is a turn like any other.
 - **A question** to the person, `{"question": "…"}` in place of the requirements, leaves what was shown before and asks for nothing.
 
 A test and a review neither get evidence nor write any.
@@ -245,7 +254,7 @@ Each task has a folder `.task` beside its working copies, whose path the agent g
 | `board.json` | the tasks of its project, and the names of the others |
 | `inbox/` | the messages to this task, one file each. One that is taken back before it is read goes |
 | `outbox/` | what the agent writes to other tasks. A file goes when it is sent |
-| `hooks/` | all that a [hook](hooks.md#before-work-lands) has printed that failed, one file each. It is there when the agent hears of it |
+| `hooks/` | all that a [hook](hooks.md) has printed that failed, one file each. It is there when the agent hears of it |
 | `budget.md` | what is used of the [budget](#the-budget), when the task has one |
 | `evidence/` | what the agent shows for its [requirements](#evidence), and what it has shown before. `requirements.md` in it has those that are given, when they are too long for a prompt |
 
@@ -303,7 +312,8 @@ An agent ends with the server when the server ends in [good order](api-and-trans
 
 | State before | Situation | State after |
 |---|---|---|
-| `in_progress` | the working copies are there | `waiting`, so that a person can look at what was done and continue |
+| `in_progress` | the working copies are there, and an agent worked | `waiting`, so that a person can look at what was done and continue |
+| `in_progress` | the working copies are there, the agents had finished, and [hooks](hooks.md#the-runs) ran | `in_progress`; the hooks run again |
 | `in_progress` | a working copy is missing | `failed` with `worktree_setup` |
 | `committing` | in any case | `committing`; it lands from its first step on, in its old place |
 

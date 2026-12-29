@@ -490,7 +490,7 @@ All UI work lives under `frontend/src/`. Pending.
 - Top-right corner: stacked avatars of current viewers (max 3, then `+N`).
 - Conflict banner when a 409 comes in: *"Alice moved this card while you were editing, refresh?"*
 
-### Events of a task (`frontend/src/task/open/HistoryTab.vue`)
+### Events of a task (`frontend/src/task/open/StoryLine.vue`)
 
 Every event line prefixed with the actor (from `TaskEvent.ActorSub` / `ActorType`). Service actors rendered with a small gear icon; legacy events with empty actor render as a muted *"(unknown)"* chip.
 

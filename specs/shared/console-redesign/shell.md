@@ -167,8 +167,7 @@ opens six to a server for all of its tabs, and streams of their own would use
 them up. `lib/connection.ts` knows from it whether the server is there. When it
 is away for more than a second, a bar over the page says so and why the page may
 be out of date. The bar is the only place that says it: a panel that could not be
-loaded gives one quiet line without a reason or a button (`LoadState`), and one
-that has content keeps it. The page asks at least every eight seconds whether the
+loaded looks as if it were loading (`LoadState`), and one that has content keeps it. The page asks at least every eight seconds whether the
 server is back, and then loads whatever failed for lack of an answer, without a
 press (`onReturn`).
 

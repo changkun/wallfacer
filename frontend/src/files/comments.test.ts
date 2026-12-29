@@ -4,6 +4,7 @@ import type { CommentThread } from '../api/types.gen';
 import { aThread, commentsOnFiles, said } from '../../tests/comments';
 import { aTask } from '../../tests/task';
 import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn } from '../../tests/page';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useEditorTabsStore } from './editorTabs';
 import FilesPage from './FilesPage.vue';
@@ -89,6 +90,23 @@ describe('a comment on code', () => {
     await settle();
     expect(cards()[0].textContent).toContain('Words of c2');
   });
+  it('is on the spec whose file is open, wherever that is', async () => {
+    const [app, docs] = ['/kept/specs/app-1/specs', '/w/lib/docs/specs'];
+    Object.assign(disk, { [`${app}/a.md`]: '# A\n', [`${docs}/b.md`]: '# B\n' });
+    threads = [on('c1', 'open', { folder: '/w/app', path: 'specs/a.md', from: 1, to: 1 }), on('c2', 'open', { folder: '/w/lib', path: 'specs/b.md', from: 1, to: 1 })];
+    await open('');
+    openWorkspace('one', ['/w/app', '/w/lib']);
+    Object.assign(useOpenWorkspaceStore().state!.workspace.specs_at, { '/w/app': { folder: '', dir: app, kept: 1 }, '/w/lib': { folder: 'docs/specs', dir: docs, kept: 0 } });
+    for (const [folder, path, id] of [[app, `${app}/a.md`, 'c1'], ['/w/lib', `${docs}/b.md`, 'c2']]) {
+      useEditorTabsStore().openFile(folder, path, { line: 1 });
+      await settle();
+      expect(cards().map((card) => card.textContent)).toEqual([expect.stringContaining(`Words of ${id}`)]);
+    }
+    await press('Comment on line 2');
+    await fill(field('Comment on line 2'), 'And then?');
+    await press('Comment', document.querySelector('.cm-content .code-editor__box:last-child')!);
+    expect(server.sent('POST /comments')).toMatchObject([{ folder: '/w/lib', path: 'specs/b.md' }]);
+  });
   it('that a task has leads to the task', async () => {
     threads = [on('c1', 'given')];
     await open();
@@ -98,6 +116,27 @@ describe('a comment on code', () => {
     useTaskStore().replace([aTask({ id: 't1', status: 'backlog' })]);
     await settle();
     expect(control('In the backlog').getAttribute('href')).toBe('/board?task=t1');
+    useTaskStore().replace([aTask({ id: 't1', status: 'backlog', queued_at: '2026-12-25T10:00:00Z' })]);
+    await settle();
+    expect(control('Starts next').getAttribute('href')).toBe('/board?task=t1');
+  });
+  it('that a task has answered leads there until its work is merged', async () => {
+    const answer = said('b', 'Changed it to b().', { agent: true, at: '2026-12-25T10:00:00Z' });
+    threads = [on('c1', 'answered', { task: 't1', said: [said('a', 'Rename it.'), answer] })];
+    await open();
+    await press('Show 1 comment on line 3');
+    const link = () => [...cards()[0].querySelectorAll('a')].map((a) => `${a.textContent} ${a.getAttribute('href')}`);
+    const linksWith = async (task: Parameters<typeof aTask>[0]) => {
+      useTaskStore().replace([aTask({ id: 't1', ...task })]);
+      await settle();
+      return link();
+    };
+    expect(link()).toEqual([]);
+    expect(await linksWith({ status: 'waiting' })).toEqual(['Not merged /board?task=t1']);
+    expect(await linksWith({ status: 'waiting', merges: [{ at: '2026-12-25T09:00:00Z' }] })).toEqual(['Not merged /board?task=t1']);
+    expect(await linksWith({ status: 'done', merges: [{ at: '2026-12-25T11:00:00Z' }] })).toEqual([]);
+    // It goes on with something else.
+    expect(await linksWith({ status: 'in_progress', merges: [{ at: '2026-12-25T11:00:00Z' }] })).toEqual([]);
   });
   it('is out of sight while the lines of the file are not those on disk', async () => {
     threads = [on('c1')];

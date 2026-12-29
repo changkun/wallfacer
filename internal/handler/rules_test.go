@@ -336,7 +336,7 @@ func TestRules_WhatAMemberDoesByHand(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
 	team := f.follows(t, f.repo)
-	head := git(t, f.repo, "rev-parse", "HEAD")
+	head := testrepo.Tip(t, f.repo, "HEAD")
 	release := func() *httptest.ResponseRecorder {
 		return f.do(http.MethodPost, "/shipping/release", toJSON(t, shipping.ReleaseRequest{Folder: f.repo, Commit: head, Version: "v1.0.0"}))
 	}
@@ -351,7 +351,7 @@ func TestRules_WhatAMemberDoesByHand(t *testing.T) {
 	}
 	team.says(t, rules.Rules{Land: rules.ByPull})
 	wantRule(t, push(), "rule_land", rules.RuleLand)
-	if git(t, f.origin, "rev-parse", "main") != head {
+	if testrepo.Tip(t, f.origin, "main") != head {
 		t.Error("the branch was pushed")
 	}
 	team.says(t, rules.Rules{})

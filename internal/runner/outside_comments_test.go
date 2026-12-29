@@ -86,7 +86,7 @@ func TestEdge_CommentsAreAnswered(t *testing.T) {
 	if got := b.answers(on, ids...); got != "It is wrapped.|…|It has a test." {
 		t.Errorf("the threads have %q", got)
 	}
-	for _, want := range []string{"**Comment 2** on `store.go`, line 1, `return err`:\n\nRename it.", "--- comment 1"} {
+	for _, want := range []string{"**Comment 2** on `store.go`, line 1, `return err`:\n\nRename it.", "--- comment 1", "until your work is merged"} {
 		if second := b.told(1); !strings.Contains(second, want) {
 			t.Errorf("the agent was told %q, want %q in it", second, want)
 		}

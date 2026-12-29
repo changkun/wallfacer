@@ -94,7 +94,6 @@ describe('a choice of the model', () => {
     serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'GET /agent/commands': [], 'GET /files': { files: [] } });
     underRules({ accounts: ['claude'] });
     await show(screen, { pinia, props });
-    if ('open' in props) await press(/^More options/);
     await press(field);
     expect(options()).toContainEqual(['Sonnet', null, undefined]);
     expect(options()).toContainEqual(['CursorNot allowed', 'true', 'Not allowed by Acme']);
@@ -118,7 +117,7 @@ describe('the settings of a workspace', () => {
     const dialog = await settings('one');
     expect(dialog.textContent).toContain('Rules of Acme');
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
-      expect.stringMatching(/^Changes are merged by pull request \(no exceptions\) ?In app, changes are merged by pull request, overriding the Shipping setting\.$/), 'Commits record who accepted the work',
+      expect.stringMatching(/^Changes are merged by pull request \(no exceptions\) ?In app, changes are merged by pull request, overriding the Shipping setting\.$/), 'Commits record who approved the work',
     ]);
   });
 

@@ -192,8 +192,9 @@ func TestEdge_CrashIsOnRecord(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Stdout: started, Stderr: "segfault", Exit: 3}))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	if got := b.events(task, store.EventTypeError); !strings.Contains(got, "code 3") || !strings.Contains(got, "segfault") {
-		t.Errorf("error events = %s, want the exit code and stderr", got)
+	const want = `{"detail":"segfault","error":"The agent exited with code 3."}` + "\n"
+	if got := b.events(task, store.EventTypeError); got != want {
+		t.Errorf("error events = %s, want %s", got, want)
 	}
 	if out, err := b.store.ReadBlob(task.ID, "outputs/turn-0001.json"); err != nil || string(out) != started {
 		t.Errorf("output of the turn = %q, %v, want what the agent printed", out, err)

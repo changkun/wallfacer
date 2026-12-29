@@ -13,10 +13,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/preview"
 )
 
@@ -326,55 +328,90 @@ func TestAFolderIsLeftBeforeItIsDeleted(t *testing.T) {
 	}
 }
 
-func TestWhatIsPreparedOnceInEachCopy(t *testing.T) {
+// The programs of an app share what is prepared, so it is prepared once, before all of them, and
+// each of them shows it.
+func TestAnAppIsPreparedBeforeItStarts(t *testing.T) {
 	p, dir := previews(t), t.TempDir()
-	count := func() int {
-		raw, err := os.ReadFile(filepath.Join(dir, "prepared"))
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			t.Fatal(err)
+	goOn := make(chan struct{})
+	start(t, p, of("a"), preview.App{
+		Prepare: func(_ context.Context, out io.Writer) error {
+			_, err := fmt.Fprintln(out, "added 12 packages")
+			<-goOn
+			return err
+		},
+		Programs: []preview.Place{
+			preview.Program{Name: "web", Folder: dir, Start: app("print", "PORT")}.In(dir),
+			preview.Program{Name: "api", Folder: dir, Start: app("print", "PORT")}.In(dir),
+		},
+	})
+	await(t, p, "a", "that it is prepared", func(s ...preview.ProgramState) bool {
+		return len(s) == 2 && s[0].Phase == preview.Preparing && s[1].Phase == preview.Preparing
+	})
+	close(goOn)
+	await(t, p, "a", "the end", allEnded)
+	for _, name := range []string{"web", "api"} {
+		if text := follow(t, p, "a", name); !strings.HasPrefix(text, "added 12 packages\n$ ") || !strings.Contains(text, "PORT=") {
+			t.Errorf("%s shows %q", name, text)
 		}
-		return len(raw)
-	}
-	program := func(name string) preview.Place {
-		return preview.Program{Name: name, Folder: dir, Prepare: app("append", "prepared"), Start: app("print", "PORT")}.In(dir)
-	}
-	run := func(how preview.Preparation) {
-		t.Helper()
-		// Two programs of one folder share what is prepared there.
-		start(t, p, of("a"), preview.App{Prepare: how, Programs: []preview.Place{program("web"), program("jobs")}})
-		await(t, p, "a", "the end", allEnded)
-	}
-	for _, c := range []struct {
-		how  preview.Preparation
-		want int
-	}{{preview.PrepareNever, 0}, {preview.PrepareOnce, 1}, {preview.PrepareOnce, 1}, {preview.PrepareAgain, 2}} {
-		if run(c.how); count() != c.want {
-			t.Errorf("prepared %d times, want %d", count(), c.want)
-		}
-	}
-	// A copy that is made again has nothing in it.
-	p.StopIn(dir)
-	if p.RunsIn(dir) {
-		t.Error("a preview that has ended runs")
-	}
-	if run(preview.PrepareOnce); count() != 3 {
-		t.Errorf("prepared %d times after the folder was deleted, want 3", count())
 	}
 }
 
 func TestAnAppIsNotStartedWhenItCouldNotBePrepared(t *testing.T) {
-	p, dir := previews(t), t.TempDir()
-	start(t, p, of("a"), preview.App{Programs: []preview.Place{
-		preview.Program{Name: "web", Folder: dir, Prepare: app("exit", "4"), Start: app("append", "started")}.In(dir),
-		preview.Program{Name: "api", Folder: dir, Start: app("page")}.In(dir),
-	}})
-	// The other one runs all the same.
-	both := await(t, p, "a", "one page", func(s ...preview.ProgramState) bool {
-		return len(s) == 2 && s[0].Phase == preview.Ended && s[1].Phase == preview.Running
-	})
-	if web := both[0]; web.End != preview.EndedPreparing || web.Code == nil || *web.Code != 4 {
-		t.Errorf("%+v", web)
+	for name, c := range map[string]struct {
+		err  error
+		end  preview.End
+		code *int
+	}{
+		"a command fails": {exitWith(t, 4), preview.EndedPreparing, new(4)},
+		"nothing runs":    {errors.New("no such folder"), preview.EndedNotStarted, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, dir := previews(t), t.TempDir()
+			start(t, p, of("a"), preview.App{
+				Prepare:  func(context.Context, io.Writer) error { return fmt.Errorf("npm ci failed: %w", c.err) },
+				Programs: []preview.Place{preview.Program{Name: "web", Folder: dir, Start: app("append", "started")}.In(dir)},
+			})
+			web := await(t, p, "a", "the end", allEnded)[0]
+			if web.End != c.end || (web.Code == nil) != (c.code == nil) || web.Code != nil && *web.Code != *c.code {
+				t.Errorf("%+v", web)
+			}
+			if text := follow(t, p, "a", "web"); text != "npm ci failed: "+c.err.Error()+"\n" {
+				t.Errorf("shows %q", text)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "started")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("it was started: %v", err)
+			}
+		})
 	}
+}
+
+// exitWith is what a command that ends with a code fails with.
+func exitWith(t *testing.T, code int) error {
+	t.Helper()
+	err := shell.Serve(t.Context(), t.TempDir(), app("exit", strconv.Itoa(code)), nil, io.Discard)
+	if err == nil {
+		t.Fatal("the command has not failed")
+	}
+	return err
+}
+
+// Whoever stops a preview does not wait for what it is being prepared with.
+func TestAPreviewIsStoppedWhileItIsPrepared(t *testing.T) {
+	p, dir := previews(t), t.TempDir()
+	begun := make(chan struct{})
+	start(t, p, of("a"), preview.App{
+		Prepare: func(ctx context.Context, _ io.Writer) error {
+			close(begun)
+			<-ctx.Done()
+			return ctx.Err()
+		},
+		Programs: []preview.Place{preview.Program{Name: "web", Folder: dir, Start: app("append", "started")}.In(dir)},
+	})
+	<-begun
+	if !p.RunsIn(dir) {
+		t.Error("nothing runs in the folder while it is prepared")
+	}
+	p.Stop(of("a"))
 	if _, err := os.Stat(filepath.Join(dir, "started")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("it was started: %v", err)
 	}

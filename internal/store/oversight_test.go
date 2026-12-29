@@ -23,14 +23,12 @@ func TestSaveAndGetOversight(t *testing.T) {
 		GeneratedAt: time.Now().UTC().Truncate(time.Second),
 		Phases: []OversightPhase{
 			{
-				Title:     "Phase 1: Analysis",
-				Summary:   "Analyzed the codebase",
-				ToolsUsed: []string{"read_file", "search"},
+				Title:   "Phase 1: Analysis",
+				Summary: "Analyzed the codebase",
 			},
 			{
 				Title:   "Phase 2: Implementation",
 				Summary: "Implemented the feature",
-				Actions: []string{"created widget.go"},
 			},
 		},
 	}

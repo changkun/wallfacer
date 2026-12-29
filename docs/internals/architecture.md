@@ -86,12 +86,12 @@ Beside this server, the same program contains one for several people, who sign i
 
 ## A Task From the First Click to the Merge
 
-1. **Create.** The console sends `POST …/tasks` to the board of its workspace. The store writes the task in state `backlog` and tells its subscribers, one of which is the stream that keeps the board up to date. A small agent finds a title meanwhile.
+1. **Create.** The console sends `POST …/tasks` to the board of its workspace. The store writes the task in state `backlog`, from which it starts at once if the request says so, and tells its subscribers, one of which is the stream that keeps the board up to date. A small agent finds a title meanwhile.
 2. **Start.** The user moves the card, or the automation does when there is room. Both go through `Work.Start`: the state changes to `in_progress`, and `Runner.RunBackground` starts a goroutine for the run.
-3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id.
+3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id. The [hooks](hooks.md#before-an-agent-works) for this moment install what the project needs.
 4. **Work.** The runner starts the agent in the working copy, follows its output, and stores it with the tokens and commits. Each start is a turn. An agent that was cut off gets another one.
 5. **Wait.** When the agent has an answer, the task is `waiting`. A small agent writes a summary. The user reads the changes, answers the agent, or has the work tested or reviewed.
-6. **Commit.** When the user or the automation accepts the work, the state is `committing`. The task stands in a line, and when it is its turn the runner commits, puts the work onto the newest commits, runs the [hooks](hooks.md) of the workspace, pushes it if the workspace says so, and moves the user's branch. A conflict goes back to the agent.
+6. **Commit.** When the user or the automation accepts the work, the state is `committing`. The task stands in a line, and when it is its turn the runner commits, puts the work onto the newest commits, runs the [hooks](hooks.md#before-work-lands) that must pass, pushes it if the workspace says so, and moves the user's branch. A conflict goes back to the agent.
 7. **Done.** The working copy is removed and the state is `done`. If the task came from a spec, the spec moves on, usually to a comparison of the spec with the changes.
 
 Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working Copies and Git](git-worktrees.md#commit-pipeline), and what happens to the spec is on [Plan Mode](plan-mode.md#when-the-task-is-done).
@@ -138,7 +138,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 
 ## Seeing What Happens
 
-- **The log** goes to standard output. `internal/logger` has one logger for each part, so each line names where it comes from. `--log-format json` writes it for programs.
+- **The log** goes to standard output. `internal/logger` has one logger for each part, so each line names where it comes from. `-log-format json` writes it for programs. Of the requests only those to the API that fail are in it; `-log-level debug` adds the others.
 - **The events of a task** say everything that happened to it, and can be read in the console or with `GET …/tasks/{id}/events`.
 - **The files of a task** hold the raw output of each turn, see [Where the Files Are](data-and-storage.md#where-the-files-are).
 - **Metrics** are at `/metrics`, see [Metrics](api-and-transport.md#metrics).

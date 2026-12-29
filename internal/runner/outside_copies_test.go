@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -47,7 +48,7 @@ func TestEdge_ATaskLeavesNoRefBehind(t *testing.T) {
 			end(b, task)
 			b.settle()
 			if name == "landed" {
-				before = strings.Replace(before, "refs/heads/main "+strings.Fields(before)[1], "refs/heads/main "+git(t, repo, "rev-parse", "main"), 1)
+				before = strings.Replace(before, "refs/heads/main "+strings.Fields(before)[1], "refs/heads/main "+testrepo.Tip(t, repo, "main"), 1)
 			}
 			if got := refsOf(t, repo); got != before {
 				t.Errorf("the repository has\n%s\nwant\n%s", got, before)

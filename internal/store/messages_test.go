@@ -225,6 +225,41 @@ func TestEndTurn(t *testing.T) {
 	})
 }
 
+// TestStopTurn checks a turn that its person has ended: the task waits for them, whatever has
+// been said to it and although its work was accepted, and goes on with all of it when they write.
+func TestStopTurn(t *testing.T) {
+	ends := map[string]func(*mailbox) (store.TaskStatus, error){
+		"a turn": func(b *mailbox) (store.TaskStatus, error) { return b.EndTurn(b.t.Context(), b.id, 5) },
+		"a test": func(b *mailbox) (store.TaskStatus, error) { return b.EndTest(b.t.Context(), b.id, "unknown", "") },
+	}
+	for name, end := range ends {
+		t.Run(name, func(t *testing.T) {
+			b := newMailbox(t, store.TaskStatusWaiting)
+			if err := b.StopTurn(t.Context(), b.id); !errors.Is(err, store.ErrNotWorking) || b.task().FailureCategory != "" {
+				t.Fatalf("StopTurn of a task that waits: %v, category %q", err, b.task().FailureCategory)
+			}
+			if err := b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusInProgress); err != nil {
+				t.Fatal(err)
+			}
+			b.post(fromPerson("use a map"))
+			b.post(store.Message{From: store.Sender{Kind: store.FromTask, Task: uuid.New()}, Text: "which port?", Asks: true})
+			if err := b.StopTurn(t.Context(), b.id); err != nil {
+				t.Fatal(err)
+			}
+			if next, err := end(b); next != store.TaskStatusWaiting || err != nil {
+				t.Fatalf("the task is %q after the stop, %v, want it to wait", next, err)
+			}
+			if stopped := b.task(); stopped.HasNews() || stopped.IsAsked(0) || len(stopped.WaitingMessages()) != 2 {
+				t.Errorf("news %t, asked %t, %d messages, want both messages to wait for the person", stopped.HasNews(), stopped.IsAsked(0), len(stopped.WaitingMessages()))
+			}
+			b.post(fromPerson("go on"))
+			if went := b.task(); went.Status != store.TaskStatusInProgress || went.IsStopped() || len(went.WaitingMessages()) != 3 {
+				t.Errorf("the task is %q, stopped %t, with %d messages", went.Status, went.IsStopped(), len(went.WaitingMessages()))
+			}
+		})
+	}
+}
+
 // A failed test does not make the task go on. A person who wrote meanwhile does,
 // and then the agent hears of both.
 func TestEndTest(t *testing.T) {

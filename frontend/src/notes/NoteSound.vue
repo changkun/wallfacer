@@ -29,7 +29,7 @@ const why = computed(() => {
   return `The recording was not transcribed. ${SPEECH_PROBLEM[problem ?? 'failed']} The audio is kept.`;
 });
 /** What the person has to change in the settings first. */
-const inSettings = computed(() => ['nobody', 'no_program', 'no_model', 'refused', 'not_there', 'unfit'].includes(sound.value?.problem ?? ''));
+const inSettings = computed(() => ['nobody', 'no_program', 'no_model', 'no_address', 'refused', 'not_there', 'unfit'].includes(sound.value?.problem ?? ''));
 
 const writing = useAction(async () => emit('change', await writeDown(props.note.id)), { failed: 'The recording was not transcribed.' });
 const stopping = useAction(async () => emit('change', await stopRecording(props.note.id)), { failed: 'The recording was not stopped.' });

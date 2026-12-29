@@ -66,11 +66,11 @@ The agent uses the [model for work](configuration.md#models) and gets what you t
 
 The note of an event can be [summarized by itself](schedule.md#what-happens-at-an-event) when the event is over. If it is still recorded at that time, or the recording is not transcribed yet, that happens as soon as it is.
 
-A note is summarized once. It can be done again when it failed, or when there is more in the transcript. If it failed, the note says why, and your text is as it was.
+A note is summarized once. It can be done again when it failed, or when there is more in the transcript. The new summary takes the place of the one before, and the agent knows what you have corrected in that. What is under **My notes** stays. If it failed, the reason is beside the date, and your text is as it was.
 
 ## Proposals
 
-Beside the text, **Proposals** lists what the agent proposes, with the sentence it took it from. Nothing happens until you decide:
+Beside the text, **Proposals** lists what the agent proposes. A press on one shows its prompt and the sentence it is from. Nothing happens until you decide:
 
 | Button | What it does |
 |---|---|
@@ -79,7 +79,7 @@ Beside the text, **Proposals** lists what the agent proposes, with the sentence 
 | **Discuss** | Opens the chat with the proposal as a message that is not sent yet. |
 | **Dismiss** | Puts it aside. **Restore** in the list of the dismissed ones brings it back. |
 
-Read what the task would say before you make it, with **Show all**: it is made from what other people said. When the [automation](automation.md) starts tasks by itself, an agent may begin as soon as the task is made.
+Read the prompt before you make a task of it: it is made from what other people said. When the [automation](automation.md) starts tasks by itself, an agent may begin as soon as the task is made.
 
 - **Quote not found in the note** means that nobody said the sentence like this. The agent may have made it up.
 - **A similar task exists** names an open task or a spec with the same purpose.

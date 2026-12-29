@@ -118,14 +118,15 @@ func (m *Message) starts(status TaskStatus) bool {
 func (t *Task) HasNews() bool { return t.hasNewsIn(t.Status) }
 
 func (t *Task) hasNewsIn(status TaskStatus) bool {
-	return slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
+	return !t.IsStopped() && slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
 }
 
 // IsAsked reports whether the task stands still while a question or an answer of
 // another task waits for it. It goes on as soon as there is room for one more,
-// unless it has had mostAlone turns in a row without its person; 0 is no limit.
+// unless its person has stopped it, or it has had mostAlone turns in a row without them; 0 is
+// no limit.
 func (t *Task) IsAsked(mostAlone int) bool {
-	return t.Status == TaskStatusWaiting && !t.HasLeft() && t.mayGoOnAlone(mostAlone) &&
+	return t.Status == TaskStatusWaiting && !t.HasLeft() && !t.IsStopped() && t.mayGoOnAlone(mostAlone) &&
 		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && (m.Asks || m.Answers != uuid.Nil) })
 }
 
@@ -164,8 +165,8 @@ func (t *Task) dropWaiting(about MessageTopic) {
 
 // goOn puts a task to work on the messages that wait. What a test and a review
 // found out was about the work as it is now, which only a message aside leaves
-// alone. When a person has spoken, the counts of failed tests and of turns without
-// a person begin again.
+// alone. When a person has spoken, the counts of failed tests, of failed hooks and of
+// turns without a person begin again.
 func (t *Task) goOn() {
 	t.enter(TaskStatusInProgress)
 	if slices.ContainsFunc(t.WaitingMessages(), func(m Message) bool { return !m.Aside }) {
@@ -173,7 +174,7 @@ func (t *Task) goOn() {
 		t.clearReview()
 	}
 	if t.hasWord() {
-		t.TestFailCount, t.Alone = 0, 0
+		t.TestFailCount, t.HookRounds, t.Alone = 0, 0, 0
 		t.hearPerson()
 	} else {
 		t.Alone++
@@ -254,8 +255,27 @@ func (s *Store) Wake(ctx context.Context, id uuid.UUID, when func(*Task) bool) (
 	return true, nil
 }
 
+// ErrNotWorking is returned for a turn that is to end while no agent works.
+var ErrNotWorking = errors.New("no agent works on the task")
+
+// IsStopped reports whether the person has ended the last turn of the task. It then goes on
+// only by what they do, whoever else has written to it.
+func (t *Task) IsStopped() bool { return t.FailureCategory == FailureCategoryStopped }
+
+// StopTurn has the present turn of a task be its last until its person goes on with it. The
+// caller ends the agent.
+func (s *Store) StopTurn(_ context.Context, id uuid.UUID) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if t.Status != TaskStatusInProgress {
+			return ErrNotWorking
+		}
+		t.FailureCategory = FailureCategoryStopped
+		return nil
+	})
+}
+
 // EndTurn ends the work of a task that is in progress, and returns the status
-// that follows. The task goes on when messages came in the meantime, unless it has
+// that follows. After StopTurn it waits for its person. Otherwise the task goes on when messages came in the meantime, unless it has
 // had mostAlone turns in a row without its person; 0 is no limit. It lands when its
 // work was accepted before and it waits for no answer. Otherwise it waits for its
 // person.
@@ -297,8 +317,12 @@ func (s *Store) endWork(ctx context.Context, id uuid.UUID, end func(*Task) (goes
 		if err := TaskMachine.Validate(t.Status, TaskStatusWaiting); err != nil {
 			return err
 		}
+		goesOn := end(t)
 		switch {
-		case end(t):
+		case t.IsStopped():
+			t.Landing = nil
+			t.enter(TaskStatusWaiting)
+		case goesOn:
 			t.goOn()
 		case t.lands() && !t.WaitsForAnswer():
 			t.enter(TaskStatusCommitting)

@@ -192,10 +192,12 @@ func (b *Board) ExplorerRename(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		there, err := root.Lstat(to.path)
-		// A disk that does not tell capitals apart finds the file itself by its new name.
-		if err == nil && !(os.SameFile(is, there) && strings.EqualFold(from.path, to.path)) {
-			return fs.ErrExist
+		if there, err := root.Lstat(to.path); err == nil {
+			// A disk that does not tell capitals apart finds the file itself by its new name.
+			itself := os.SameFile(is, there) && strings.EqualFold(from.path, to.path)
+			if !itself {
+				return fs.ErrExist
+			}
 		}
 		return root.Rename(from.path, to.path)
 	}))

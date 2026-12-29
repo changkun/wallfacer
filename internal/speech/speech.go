@@ -114,6 +114,7 @@ const (
 	Nobody      Problem = "nobody"      // nothing is chosen that writes down
 	NoProgram   Problem = "no_program"  // whisper-cli is not where it should be
 	NoModel     Problem = "no_model"    // its model is not
+	NoAddress   Problem = "no_address"  // the service that is chosen has no address yet
 	Unreachable Problem = "unreachable" // the service gives no answer
 	Refused     Problem = "refused"     // it does not take the key
 	NotThere    Problem = "not_there"   // it does not know the address or the model
@@ -150,7 +151,7 @@ func ProblemOf(err error) Problem {
 // changed something.
 func (p Problem) Lasts() bool {
 	switch p {
-	case Nobody, NoProgram, NoModel, Refused, NotThere:
+	case Nobody, NoProgram, NoModel, NoAddress, Refused, NotThere:
 		return true
 	}
 	return false

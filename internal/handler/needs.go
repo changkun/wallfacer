@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -152,7 +153,7 @@ func (b *Board) noticeOf(news []*need) notice.Notice {
 		about = append(about, n.about)
 	}
 	slices.Sort(about)
-	return b.noticeAbout(fmt.Sprintf("%d tasks need you", len(news)), strings.Join(about, ", "), "/board")
+	return b.noticeAbout(fmt.Sprintf("%d tasks wait for you", len(news)), strings.Join(about, ", "), "/board")
 }
 
 // noticeAbout names the workspace too, because the person can be in another one.
@@ -221,34 +222,46 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
 		return stop{}
 	}
+	hook, held := t.NotPassed()
 	switch ready, _ := b.readyToSubmit(t); {
 	case t.FailureCategory == store.FailureCategorySilent:
 		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
+	case t.IsStopped():
+		return stop{why: "You stopped the agent", do: "Send it a message to continue"}
+	case held && hook.Outcome == hooks.Failed:
+		return stop{why: "“" + hook.Name + "” failed", do: "Have the agent fix it, or accept the work"}
+	case held:
+		return stop{why: "“" + hook.Name + "” could not run", do: "Run it again, or review the work yourself"}
 	case ready && b.lacksReview(t, true):
 		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
+	case ready && t.Evidence.Nothing:
+		return stop{why: "The changes were not checked", do: "Have the agent check them, or merge the work"}
 	case ready && t.Evidence.NotChecked > 0:
-		return stop{why: "Some requirements were not checked", do: "Have the agent check them, or accept the work"}
+		return stop{why: "Some requirements were not checked", do: "Have the agent check them, or merge the work"}
 	case ready && !b.needsNoLook(ctx, t):
 		return stop{why: "Some of its files need your review"}
 	case ready && b.AutosubmitEnabled():
-		return stop{why: "The work is ready, but was not accepted automatically", do: "Review and accept it", after: endsByItself}
+		return stop{why: "The work is ready, but was not merged automatically", do: "Review and merge it", after: endsByItself}
 	case t.Landing != nil && t.Landing.Stop != nil:
 		return stop{why: t.Landing.Stop.Text}
 	case t.ReviewOutcome == store.ReviewAttacks:
-		return stop{why: "The review found problems", do: "Have the agent fix them, or accept the work"}
+		return stop{why: "The review found problems", do: "Have the agent fix them, or merge the work"}
 	case t.ReviewOutcome == store.ReviewUnfinished:
 		return stop{why: "The review did not finish", do: "Review it again, or review the work yourself"}
 	case t.LastTestResult == "fail":
-		return stop{why: "The test did not pass", do: "Have the agent fix it, or accept the work"}
+		return stop{why: "The test did not pass", do: "Have the agent fix it, or merge the work"}
 	}
-	return stop{why: "Waiting for you", do: "Read the agent's answer"}
+	return answered
 }
+
+// answered is the usual stop: the agent is done with its turn, and nothing is wrong.
+var answered = stop{why: "Waiting for you", do: "Read the agent's answer"}
 
 // isJudged reports whether the work of a waiting task is being tested or reviewed by
 // itself, or will be as soon as there is room.
 func (b *Board) isJudged(t *store.Task) bool {
 	if b.reviewSupersedesTest(t) {
-		return b.isReviewRunning(t.ID) || t.ReviewOutcome == "" && !t.IsOnHost() && !t.IsCutOff() && !b.breakers["auto-review"].isOpen()
+		return b.isReviewRunning(t.ID) || t.ReviewOutcome == "" && !t.IsOnHost() && !isLeftToPerson(t) && !b.breakers["auto-review"].isOpen()
 	}
 	return b.isReviewRunning(t.ID) || b.AutotestEnabled() && b.needsTest(t) && !b.breakers["auto-test"].isOpen()
 }

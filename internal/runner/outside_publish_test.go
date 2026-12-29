@@ -20,6 +20,7 @@ func (b *bench) addWork(name, content string) *store.Task {
 	b.t.Helper()
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(b.t, wt, name, content)
+	b.showChecked(task)
 	return task
 }
 
@@ -30,7 +31,7 @@ func wantBoth(t *testing.T, origin, repo string, subjects ...string) {
 	if got := strings.Join(history(t, origin, "main"), ","); got != want {
 		t.Errorf("the remote has %s, want %s", got, want)
 	}
-	if here, there := git(t, repo, "rev-parse", "main"), git(t, origin, "rev-parse", "main"); here != there {
+	if here, there := testrepo.Tip(t, repo, "main"), testrepo.Tip(t, origin, "main"); here != there {
 		t.Errorf("this computer has %v", history(t, repo, "main"))
 	}
 }
@@ -51,7 +52,7 @@ func TestPublish_Pushes(t *testing.T) {
 	got := b.land(task)
 	wantDone(t, got)
 	wantBoth(t, origin, repo, "change theirs.txt", "change work.txt")
-	if tip := git(t, origin, "rev-parse", "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
+	if tip := testrepo.Tip(t, origin, "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
 		t.Errorf("on record are %s and %s, want %s and the one before", got.BaseCommitHashes[repo], got.CommitHashes[repo], tip)
 	}
 	if on := strings.Join(history(t, alone, "main"), ","); on != "start,change alone.txt" {
@@ -75,12 +76,12 @@ func TestPublish_ThePersonsFolder(t *testing.T) {
 	b := ships(t, push, nil, repo)
 	task := b.addWork("README.md", "task side\n")
 	writeFile(t, filepath.Join(repo, "README.md"), "my side \r\n\x00")
-	before := git(t, repo, "rev-parse", "main")
+	before := testrepo.Tip(t, repo, "main")
 	wantDone(t, b.land(task))
 	if got := strings.Join(history(t, origin, "main"), ","); got != "start,change README.md" {
 		t.Errorf("the remote has %s", got)
 	}
-	if readFile(filepath.Join(repo, "README.md")) != "my side \r\n\x00" || git(t, repo, "rev-parse", "main") != before || git(t, repo, "stash", "list") != "" {
+	if readFile(filepath.Join(repo, "README.md")) != "my side \r\n\x00" || testrepo.Tip(t, repo, "main") != before || git(t, repo, "stash", "list") != "" {
 		t.Error("the folder of the person is not as it was")
 	}
 	if notes := b.events(task, store.EventTypeSystem); !strings.Contains(notes, "was not updated because of your uncommitted changes in README.md") {
@@ -219,11 +220,11 @@ func TestPublish_TheirCommitsDoNotFit(t *testing.T) {
 	commit(t, repo, "README.md", "mine\n")
 	b.accept(b.addWork("work.txt", "edit"))
 	runner.WaitUntil(t, "the line stands still", func() bool { return b.Question(t.Context(), repo) != nil })
-	before := git(t, repo, "rev-parse", "main")
+	before := testrepo.Tip(t, repo, "main")
 	if err := b.Settle(t.Context(), repo); err == nil || !strings.Contains(err.Error(), "README.md") {
 		t.Errorf("err = %v, want the file", err)
 	}
-	if git(t, repo, "rev-parse", "main") != before || git(t, repo, "status", "--porcelain") != "" || b.Question(t.Context(), repo) == nil {
+	if testrepo.Tip(t, repo, "main") != before || git(t, repo, "status", "--porcelain") != "" || b.Question(t.Context(), repo) == nil {
 		t.Error("the branch is not as it was, or nobody asks any more")
 	}
 }
@@ -280,7 +281,7 @@ func TestPublish_ARuleOfTheRemote(t *testing.T) {
 	wantDone(t, got)
 	for repo, origin := range repos {
 		wantBoth(t, origin, repo, "change work.txt")
-		if tip := git(t, origin, "rev-parse", "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
+		if tip := testrepo.Tip(t, origin, "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
 			t.Errorf("on record are %q and %q, want %s and the one before", got.BaseCommitHashes[repo], got.CommitHashes[repo], tip)
 		}
 	}

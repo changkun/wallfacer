@@ -44,17 +44,18 @@ func init() {
 // Init configures all named loggers.
 // format is "text" (colored, human-friendly) or "json" (structured JSON).
 func Init(format string) {
-	Adopt(slog.New(NewFormatHandler(format)))
+	Adopt(slog.New(NewFormatHandler(format, slog.LevelInfo)))
 }
 
 // NewFormatHandler returns the local slog handler for a log format: a colored,
-// human-friendly handler for "text" and a structured JSON handler for "json".
+// human-friendly handler for "text" and a structured JSON handler for "json". It leaves
+// out what is below level.
 // It is the handler Init builds, exposed so a process can hand the same local
 // formatting to otel.Bootstrap as Config.Stdout. Bootstrap then tees records to
 // both this handler and the OTLP log bridge, which is what puts Neutron's
 // terminal output on the same pipe as its traces.
-func NewFormatHandler(format string) slog.Handler {
-	opts := &slog.HandlerOptions{Level: slog.LevelDebug, AddSource: true}
+func NewFormatHandler(format string, level slog.Level) slog.Handler {
+	opts := &slog.HandlerOptions{Level: level, AddSource: true}
 	if format == "json" {
 		return slog.NewJSONHandler(os.Stdout, opts)
 	}
@@ -169,6 +170,9 @@ func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
 	for _, a := range all {
 		if a.Key == "component" {
 			component = a.Value.String()
+			// What stands before it names the process for whoever collects the logs of
+			// several. A person who reads this one has the same in every line.
+			extra = extra[:0]
 		} else {
 			extra = append(extra, a)
 		}

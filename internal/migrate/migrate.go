@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/backup"
@@ -26,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/running"
 )
 
 // format is the number of the present form.
@@ -55,7 +57,7 @@ func Run(p backup.Place) error {
 	if err != nil {
 		return err
 	}
-	if err := m.beginTasks(); err != nil {
+	if err := m.begin(); err != nil {
 		return err
 	}
 	return m.run(m.parts())
@@ -137,7 +139,7 @@ type part struct {
 
 func (m *migration) parts() []part {
 	return []part{
-		{"the chats and the workspaces", func() (bool, error) { return isBehind(m.Config) }, m.convertFolder},
+		{"the chats and the workspaces", m.hasEarlierFolder, m.convertFolder},
 		{"the tasks", m.hasEarlierTasks, m.convertData},
 		// These are of the env file or beside it, which can be another one at each start. The
 		// keys are before the settings, because they say which account the agents use.
@@ -174,6 +176,57 @@ func (m *migration) due(parts []part) ([]part, error) {
 		}
 	}
 	return due, nil
+}
+
+// begin says of each folder that holds nothing yet that it has the present form. Nothing in
+// it has to change, so another Neutron that uses the rest is no obstacle: one can be started
+// beside it with tasks of its own.
+func (m *migration) begin() error {
+	if _, err := os.Stat(m.Config); errors.Is(err, fs.ErrNotExist) {
+		return nil // nobody has used Neutron here
+	}
+	if isNew, err := m.isNew(); err != nil {
+		return err
+	} else if isNew {
+		if err := setNumber(m.Config, ""); err != nil {
+			return err
+		}
+	}
+	if isNew, err := isEmpty(m.Data); err != nil || !isNew {
+		return err
+	}
+	if err := os.MkdirAll(m.Data, 0o755); err != nil {
+		return err
+	}
+	return setNumber(m.Data, m.copies())
+}
+
+func (m *migration) hasEarlierFolder() (bool, error) {
+	if isNew, err := m.isNew(); err != nil || isNew {
+		return false, err
+	}
+	return isBehind(m.Config)
+}
+
+// isNew reports whether nobody has worked with the folder yet. The settings are converted by
+// themselves, and a person can write them before the first start.
+func (m *migration) isNew() (bool, error) {
+	if noTasks, err := isEmpty(m.Data); err != nil || !noTasks {
+		return false, err
+	}
+	return isEmpty(m.Config, m.EnvFile, m.Data)
+}
+
+// isEmpty reports whether nothing is in a folder besides some paths, or it is not there. A
+// server says that it has the folder before anything is converted, and that is no content.
+func isEmpty(dir string, besides ...string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	return !slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
+		return e.Name() != running.Name && e.Name() != folderlock.Name && !slices.Contains(besides, filepath.Join(dir, e.Name()))
+	}), err
 }
 
 func isBehind(dir string) (bool, error) {
@@ -216,6 +269,7 @@ func (m *migration) convertFolder() error {
 	}{
 		{1, m.deleteBorrowedTokens}, {1, m.convertChats}, {1, m.convertWorkspaces},
 		{2, m.convertChecks},
+		{3, m.convertSetups},
 	} {
 		if step.to <= was.Format {
 			continue

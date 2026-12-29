@@ -2,21 +2,19 @@
 // A task on the board of a team that this computer does not work on: whose it is, how it
 // stands, and the one step that somebody else can do. A press anywhere on it opens it.
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
 import type { BoardTask } from '../api/types';
-import { COLUMN_OF, saidByColumn, SINCE } from '../board/columns';
+import CardFrame from '../board/CardFrame.vue';
+import { COLUMN_OF, SINCE } from '../board/columns';
 import { cardTags } from '../board/tagBadge';
 import type { Property } from '../board/view';
 import { ago, dateTime, plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import { underState, type Note } from '../task/notes';
-import NoteLine from '../task/NoteLine.vue';
-import TaskNotes from '../task/TaskNotes.vue';
 import MarkTile from '../ui/MarkTile.vue';
 import PersonMark from '../ui/PersonMark.vue';
-import StateGlyph from '../ui/StateGlyph.vue';
-import { isOver, nameOf, needsOf, personOf, pullName, titleOf, type TeamBoard } from './board';
+import { isOver, nameOf, needsOf, personOf, titleOf, type TeamBoard } from './board';
+import PullLinks from './PullLinks.vue';
 import { useSeenRemarksStore } from './seen';
 import { stepsOf, TEAM_STEPS, useTeamSteps, type SentStep } from './steps';
 
@@ -62,14 +60,13 @@ const notes = computed<Note[]>(() => {
     ...(task.asked === view.value.you ? [{ text: `${titleOf(view.value, task.asked_by)} asked you`, tone: 'warn' as const }]
       : task.asked ? [{ text: `Asked ${nameOf(view.value, task.asked)}`, tone: 'neutral' as const }] : []),
     ...(['committing', 'failed', 'cancelled'].includes(task.status) ? [{ text: label, tone }] : []),
-    ...(task.needs_person ? [{ text: `Needs ${nameOf(view.value, task.owner)}`, tone: 'warn' as const }] : []),
+    ...(task.needs_person ? [{ text: `Waiting for ${nameOf(view.value, task.owner)}`, tone: 'warn' as const }] : []),
     ...(waits.length ? [{ text: `Blocked by ${plural(waits.length, 'task')}`, tone: 'warn' as const, title: waits.map((t) => t.title).join(', ') }] : []),
     ...(task.has_work ? [{ text: 'Work started', tone: 'neutral' as const, title: 'Includes earlier commits' }] : []),
     ...place.value,
     ...written.value,
   ], task.status);
 });
-const marked = computed(() => !props.inColumn || !saidByColumn(props.task.status));
 const tags = computed(() => (props.shows('tags') ? cardTags(props.task.tags) : []));
 const project = computed(() => (props.shows('project') ? props.board.beside(props.task.project) : ''));
 const offered = computed(() => {
@@ -79,48 +76,25 @@ const offered = computed(() => {
 </script>
 
 <template>
-  <article class="task-card" :class="[`task-card--${TASK_STATUS[task.status].glyph}`, { 'task-card--row': row, 'task-card--unmarked': !marked, 'task-card--over': isOver(task) }]" :data-task="`team:${task.id}`">
-    <div v-if="marked" class="task-card__state">
-      <StateGlyph :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label" />
-      <time v-if="shows('time')" class="task-card__age" :title="since">{{ age }}</time>
-    </div>
-    <RouterLink class="task-card__link" :to="board.link(task.id)" :title="task.title" draggable="false" data-card-link>{{ task.title }}</RouterLink>
-    <span v-if="owner && shows('person')" class="task-card__corner team-card__person" role="img" :aria-label="titleOf(view, owner.id)" :title="titleOf(view, owner.id)"><PersonMark :name="owner.name" :picture="owner.picture" :size="18" /></span>
-    <TaskNotes v-if="notes.length || task.pulls.length" class="task-card__notes" :notes="notes">
-      <NoteLine v-if="task.pulls.length" tone="neutral">
-        {{ task.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}
-        <a v-for="address in task.pulls" :key="address" class="task-card__inline" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a>
-      </NoteLine>
-    </TaskNotes>
-    <div class="task-card__foot">
+  <CardFrame :to="board.link(task.id)" :name="task.title" :status="task.status" :row="row" :in-column="inColumn" :notes="notes" :age="shows('time') ? { text: age, title: since } : null" :data-task="`team:${task.id}`">
+    <template v-if="owner && shows('person')" #corner>
+      <span class="team-card__person" role="img" :aria-label="titleOf(view, owner.id)" :title="titleOf(view, owner.id)"><PersonMark :name="owner.name" :picture="owner.picture" :size="18" /></span>
+    </template>
+    <template v-if="task.pulls.length" #notes><PullLinks :of="task.pulls" /></template>
+    <template #facts>
       <span v-if="project" class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span>
       <span v-for="t in tags" :key="t.rawTag" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`">{{ t.label }}</span>
       <span v-if="!owner">Unassigned</span>
-      <span v-if="task.reporter !== task.owner" class="team-card__from" :title="`Created by ${titleOf(view, task.reporter)}`">from {{ nameOf(view, task.reporter) }}</span>
-      <time v-if="!marked && shows('time')" class="task-card__age" :title="since">{{ age }}</time>
-      <span v-if="offered.length" class="team-card__steps">
-        <button
-          v-for="step in offered" :key="step" type="button" class="btn task-card__step" :class="step === 'take' ? 'ghost' : 'quiet'"
-          :title="TEAM_STEPS[step].title" :disabled="steps.busy(task)" @click="steps.run(task, step)"
-        >{{ TEAM_STEPS[step].label }}</button>
-      </span>
-    </div>
-  </article>
+      <span v-if="task.reporter !== task.owner" :title="`Created by ${titleOf(view, task.reporter)}`">from {{ nameOf(view, task.reporter) }}</span>
+    </template>
+    <template v-if="offered.length" #steps>
+      <button
+        v-for="step in offered" :key="step" type="button" class="btn task-card__step" :class="step === 'take' ? 'ghost' : 'quiet'"
+        :title="TEAM_STEPS[step].title" :disabled="steps.busy(task)" @click="steps.run(task, step)"
+      >{{ TEAM_STEPS[step].label }}</button>
+    </template>
+  </CardFrame>
 </template>
 
 <style scoped src="../board/card.css"></style>
-<style scoped>
-.team-card__person {
-  margin-right: 0;
-}
-.team-card__steps {
-  display: inline-flex;
-  gap: 2px;
-  margin-left: auto;
-}
-.team-card__from {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>
+<style scoped src="./teamCard.css"></style>

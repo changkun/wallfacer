@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // The test agent starts in a session of its own and is told what was asked,
@@ -26,7 +27,7 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	wt := addWorktree(t, repo, "task/a")
-	base := git(t, repo, "rev-parse", "HEAD")
+	base := testrepo.Tip(t, repo, "HEAD")
 	commitFile(t, wt, "parser.go", "package parser\n")
 
 	a := newAPI(t)

@@ -2,15 +2,18 @@
 // closing the dialog loses nothing, and the prompt, its files and its issue outlive the page.
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, toRef, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import type { AttachedFile } from '../api/types';
 import type { TaskAbout } from '../api/types.gen';
 import { ME, writeTask } from '../team/form';
 import { useTeamStore } from '../team/team';
 import { useProjectsStore } from '../projects/projects';
+import { ROUTINES } from '../lib/links';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { create, emptyForm, paragraphs, problemOf, type TaskForm } from './taskForm';
+import { useTaskStore } from '../stores/tasks';
+import { beginningsOf, create, emptyForm, problemOf, type Beginnings, type TaskForm } from './taskForm';
 
 const DRAFT_KEY = 'wallfacer-new-task-draft';
 // Each with the workspace after it, which has the files and the repository of the issue.
@@ -62,28 +65,33 @@ export const useNewTaskStore = defineStore('newTask', () => {
 
   const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Describe the task.'));
   const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm(projects.forNew)) && !forOthers.title && !forOthers.needs.length);
-  const label = computed(() => {
-    if (who.value !== ME) return 'Add task';
-    if (form.begin === 'repeat') return 'Add routine';
-    const n = form.split ? paragraphs(form.prompt).length : 1;
-    return n > 1 ? `Add ${n} tasks` : 'Add task';
-  });
+  const tasks = useTaskStore();
+  const names = computed((): Beginnings => (who.value === ME ? beginningsOf(form, tasks.find) : { add: 'Add task', start: '' }));
+  /** What repeats is a routine, and is called so. */
+  const routine = computed(() => who.value === ME && form.begin === 'repeat');
 
   function clear() {
     Object.assign(form, emptyForm(projects.forNew));
     forgetOthers();
   }
 
-  const adding = useAction(async () => {
-    if (who.value === ME) await create(form);
+  const router = useRouter();
+  const adding = useAction(async (start: boolean) => {
+    const made = routine.value ? 'routine' : 'task';
+    if (who.value === ME) await create(form, start);
     else await writeTask(team.board!, forOthers, who.value);
     clear();
-  }, { failed: 'The task was not added.', inline: true });
+    return made;
+  }, {
+    failed: 'The task was not added.', inline: true,
+    // A task is seen on the board. A routine is in a list of its own.
+    done: (made) => (made === 'routine' ? 'Routine added.' : ''), next: () => ({ label: 'Open routines', run: () => void router.push(ROUTINES) }),
+  });
 
   /** Answers whether it was added. */
-  async function add(): Promise<boolean> {
-    return !problem.value && adding.run();
+  async function add(start: boolean): Promise<boolean> {
+    return !problem.value && adding.run(start);
   }
 
-  return { form, who, forOthers, problem, untouched, label, clear, add, busy: computed(() => adding.busy()), error: adding.error };
+  return { form, who, forOthers, problem, untouched, routine, names, clear, add, busy: computed(() => adding.busy()), error: adding.error };
 });

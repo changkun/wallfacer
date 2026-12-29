@@ -27,7 +27,7 @@ Two computers can use the same folder. The name of the computer is in the name o
 | In a backup | Not in it |
 |---|---|
 | Tasks with what their agents wrote and did, and what they cost | Your repositories. Push them to a remote |
-| Notes with their sound, chats, drawings and [pages](files.md#pages) | The changes of tasks that are not merged. They are in the working copies |
+| Notes with their sound, chats, drawings, [pages](files.md#pages), and the [specs in the app](plan.md#where-specs-are) | The changes of tasks that are not merged. They are in the working copies |
 | Your own events and routines, reminders, and what is planned for events | Events of connected calendars. They are read again |
 | Workspaces, agents, workflows and system prompts | Keys, tokens and sign-ins, and the [other devices](other-devices.md) that are connected |
 | Settings | The [rules](rules.md) of your organization, which come from the server, and what you have spent under them |

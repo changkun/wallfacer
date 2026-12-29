@@ -84,11 +84,43 @@ func TestSearchDocsBodyOnlyMatch(t *testing.T) {
 func TestSearchDocsExcerptIsReadable(t *testing.T) {
 	t.Parallel()
 	page := "# Page\n\n" + strings.Repeat("Unbelievable words stand before it. ", 4) +
-		"\n\n### The tab\n\n- **Theme**: a `needle` in\n  a list | of things.\n\n" + strings.Repeat("Unbelievable words come after it. ", 4)
+		"\n\n### The tab\n\n- **Theme**: a `needle` in\n  a list of things.\n\n" + strings.Repeat("Unbelievable words come after it. ", 4)
 	hits := searchDocs(t, fstest.MapFS{"docs/guide/page.md": {Data: []byte(page)}}, "needle")
-	const want = "… Unbelievable words stand before it. The tab Theme: a needle in a list of things. Unbelievable words come after it. …"
+	const want = "… before it. Unbelievable words stand before it. The tab Theme: a needle in a list of things. Unbelievable words come after it. Unbelievable …"
 	if len(hits) != 1 || hits[0].Snippet != want {
 		t.Errorf("hits = %+v, want one with %q", hits, want)
+	}
+}
+
+// TestSearchDocsReadsNoMarkdown has the page in excerpts as it reads, and finds what is only
+// seen there. An address and the source of a diagram are not seen.
+func TestSearchDocsReadsNoMarkdown(t *testing.T) {
+	t.Parallel()
+	page := "# Keys\n\nThe [keys](keys.md#all) of **every** *page*, `a|b` and [the `rest`](https://example.com/hidden).\n\n" +
+		"| Key | What it does |\n|:---|---|\n| `c` | opens the [chat](chat.md) |\n| `a \\| b` | either |\n\n> 1. Press `x`.\n\n---\n\n" +
+		"```mermaid\nflowchart LR\n  A[\"Drawn<br/>here\"] --> B\n```\n\n```bash\n# comment\nneutron run | less\n```\n"
+	files := fstest.MapFS{"docs/guide/keys.md": {Data: []byte(page)}}
+	const lead = "The keys of every page, a|b and the rest."
+	const all = lead + " Key · What it does c · opens the chat a | b · either 1. Press x. # comment neutron run | less"
+	for query, want := range map[string]string{
+		"keys":            lead, // in the title
+		"opens the chat":  "Keys " + all,
+		"every page":      "Keys " + all,
+		"neutron run | l": "Keys " + all,
+		"hidden":          "",
+		"flowchart":       "",
+	} {
+		hits := searchDocs(t, files, query)
+		switch {
+		case want == "" && len(hits) == 0:
+		case len(hits) != 1:
+			t.Errorf("%q finds %+v", query, hits)
+		default:
+			got := strings.TrimSuffix(strings.TrimPrefix(hits[0].Snippet, "… "), " …")
+			if want == "" || !strings.Contains(want, got) || query == "keys" && got != want || query != "keys" && !strings.Contains(got, query) {
+				t.Errorf("%q has the excerpt %q", query, hits[0].Snippet)
+			}
+		}
 	}
 }
 

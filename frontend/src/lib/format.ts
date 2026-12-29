@@ -87,14 +87,25 @@ export function monthName(month: string): string {
   return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(year, number - 1));
 }
 
-/** "14:03", or "14:03:27" where seconds matter, as in a log. */
-export function time(at: Instant, seconds = false): string {
-  const ms = instant(at);
-  if (Number.isNaN(ms)) return '';
+const clockFormat = (seconds = false) => {
   const cycle = hourCycle();
   return new Intl.DateTimeFormat('en-US', {
     hour: cycle === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined, hourCycle: cycle,
-  }).format(ms).replaceAll('\u202f', ' ');
+  });
+};
+
+/** "14:03", or "14:03:27" where seconds matter, as in a log. */
+export function time(at: Instant, seconds = false): string {
+  const ms = instant(at);
+  return Number.isNaN(ms) ? '' : clockFormat(seconds).format(ms).replaceAll('\u202f', ' ');
+}
+
+/** "14:00 – 14:45", "2:00 – 2:45 PM", and one time alone where both are the same. */
+export function times(from: number, to: number): string {
+  if (from === to) return time(from);
+  // Of two days, formatRange adds the dates.
+  if (startOfDay(from) !== startOfDay(to)) return `${time(from)} – ${time(to)}`;
+  return clockFormat().formatRange(from, to).replaceAll('\u202f', ' ').replaceAll('\u2009', ' ');
 }
 
 /** "Dec 25, 14:03". For the tooltip of a relative time, and wherever the moment matters. */
@@ -113,6 +124,14 @@ export function dayName(at: Instant, now: number): string {
   const day = startOfDay(instant(at));
   const near = [-1, 0, 1].findIndex((n) => day === startOfDay(addDays(now, n)));
   return near >= 0 ? ['Yesterday', 'Today', 'Tomorrow'][near] : weekday(new Date(day).getDay(), 'long');
+}
+
+/** "Tomorrow, 09:00", and "Dec 25, 09:00" for a day that is further away. For a time that a person has set. */
+export function nearTime(at: Instant, now: number = Date.now()): string {
+  const ms = instant(at);
+  if (Number.isNaN(ms)) return '';
+  const near = [-1, 0, 1].some((n) => startOfDay(ms) === startOfDay(addDays(now, n)));
+  return `${near ? dayName(ms, now) : date(ms, now)}, ${time(ms)}`;
 }
 
 /** "Every day at 09:00", "Weekdays at 09:00", "Mon, Wed at 09:00". Names the time zone when it is not that of here. */
@@ -151,6 +170,9 @@ export function cost(usd: number | null | undefined): string {
   if (n < 0.0001) return '<$0.0001';
   return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: n < 0.01 ? 4 : 2 })}`;
 }
+
+/** "$5", "$2.50": an amount that a person has set. */
+export const amount = (usd: number) => cost(usd).replace(/\.00$/, '');
 
 /** "1,234" */
 export function count(n: number | null | undefined): string {

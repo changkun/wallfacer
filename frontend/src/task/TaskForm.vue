@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// Everything that can be set for a task, for a new one and for one in the
-// backlog. The prompt comes first; what most tasks need is below it, and the
-// rest opens on demand.
+// Everything that can be set for a task, for a new one and for one in the backlog. What is
+// to be done is the window; the rest is one line under it.
 import { computed, ref } from 'vue';
 import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
@@ -10,20 +9,22 @@ import { fileSource } from '../chat/mentions';
 import { plural } from '../lib/format';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
-import RunTimes from '../routines/RunTimes.vue';
 import ProjectSelect from '../projects/ProjectSelect.vue';
 import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import AppIcon from '../ui/AppIcon.vue';
-import AppSelect from '../ui/AppSelect.vue';
-import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import { isSubmit } from '../ui/shortcuts';
+import BudgetField from './BudgetField.vue';
 import DependencyPicker from './DependencyPicker.vue';
 import IssueLine from './IssueLine.vue';
 import IssuePicker from './IssuePicker.vue';
-import TagField from './TagField.vue';
+import OptionLine from './OptionLine.vue';
+import { useOptions } from './options';
 import { taskTexts } from './readyTexts';
+import RequirementsField from './RequirementsField.vue';
+import ScheduleField from './ScheduleField.vue';
+import TagField from './TagField.vue';
 import { paragraphs, type Beginning, type TaskForm } from './taskForm';
 import WorkflowField from './WorkflowField.vue';
 
@@ -40,13 +41,9 @@ const config = useConfigStore();
 const rules = useRulesStore();
 const projects = useProjectsStore();
 
-const beginnings = computed(() => {
-  const all: { value: Beginning; label: string; hint?: string }[] = [
-    { value: 'manual', label: 'Manually' },
-    { value: 'at', label: 'At a set time' },
-  ];
-  if (!props.taskId && !form.value.about) all.push({ value: 'repeat', label: 'Repeatedly', hint: 'Adds a routine' });
-  return all;
+const ways = computed((): Beginning[] => {
+  if (props.routine) return ['repeat'];
+  return props.taskId || form.value.about ? ['manual', 'at'] : ['manual', 'at', 'repeat'];
 });
 const repeats = computed(() => form.value.begin === 'repeat');
 /** How many tasks the prompt can become, or 0 for one. */
@@ -64,13 +61,20 @@ const chosen = computed({
   get: () => chosenModel(config.server, form.value),
   set: (model) => Object.assign(form.value, { model, harness: '' }),
 });
+const kept = computed(() => (props.routine && props.taskId ? 'This cannot be changed for a routine that exists' : undefined));
+const options = useOptions(() => {
+  const { tags, dependsOn, criteria, minutes, cost } = form.value;
+  return {
+    ...(!kept.value || tags.length ? { tags: tags.length > 0 } : {}),
+    ...(repeats.value ? {} : { blockers: dependsOn.length > 0 }),
+    criteria: !!criteria,
+    budget: !!(minutes || cost),
+  };
+});
 
 // One that the task has already is with the task, and any other waits to be sent.
 const had = new Set(form.value.files.map((f) => f.id));
 const fileAt = (file: AttachedFile) => (props.taskId && had.has(file.id) ? fileOf(`/tasks/${props.taskId}`, file) : unsent(file));
-
-const { harness, model, minutes, cost, criteria } = form.value;
-const more = ref(!!(harness || model || minutes || cost || criteria));
 
 const prompt = ref<InstanceType<typeof FilesField> | null>(null);
 defineExpose({
@@ -81,123 +85,32 @@ defineExpose({
 });
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented) {
-    e.preventDefault();
-    emit('submit');
-  }
+  if (!isSubmit(e)) return;
+  e.preventDefault();
+  emit('submit');
 }
 </script>
 
 <template>
   <div class="task-form" @keydown="onKeydown">
-    <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]">
+    <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" bare quiet :at="fileAt" :rows="6" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]">
       <IssuePicker v-if="fromIssue" v-model:about="form.about" v-model:prompt="form.prompt" />
-      <label v-if="splits" class="task-form__check"><input v-model="form.split" type="checkbox"> Create {{ plural(splits, 'task') }}, one per paragraph</label>
+      <label v-if="splits" class="task-form__split"><input v-model="form.split" type="checkbox"> Create {{ plural(splits, 'task') }}, one per paragraph</label>
     </FilesField>
     <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
+    <RequirementsField v-if="options.shows('criteria')" v-model="form.criteria" v-model:open="options.open.criteria" :sources="[fileSource]" />
 
-    <div class="task-form__grid">
-      <div v-if="projects.several && (routine || !taskId)" class="task-form__cell">
-        <span class="task-form__label">Project</span>
-        <ProjectSelect v-model="form.project" block />
-      </div>
-      <div v-if="!routine || !taskId" class="task-form__cell">
-        <span class="task-form__label">Workflow</span>
-        <WorkflowField v-model="form.workflow" />
-      </div>
-      <div v-if="!routine || !taskId" class="task-form__cell">
-        <span class="task-form__label">Tags</span>
-        <TagField v-model="form.tags" />
-      </div>
-      <div class="task-form__cell">
-        <span class="task-form__label">{{ routine ? 'Runs' : 'Starts' }}</span>
-        <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="Start" block />
-        <input v-if="form.begin === 'at'" v-model="form.at" type="datetime-local" class="field" aria-label="Date and time">
-        <RunTimes v-else-if="repeats" v-model:daily="form.daily" v-model:every="form.every" />
-      </div>
-      <div v-if="!repeats" class="task-form__cell">
-        <span class="task-form__label">Blocked by</span>
-        <DependencyPicker v-model="form.dependsOn" :not="taskId" />
-      </div>
-    </div>
-
-    <button type="button" class="btn quiet at-edge task-form__more" :aria-expanded="more" @click="more = !more">
-      <AppIcon :name="more ? 'chevron-down' : 'chevron-right'" :size="12" /> More options
-    </button>
-    <template v-if="more">
-      <div class="task-form__cell">
-        <span class="task-form__label">Requirements</span>
-        <MarkdownField v-model="form.criteria" :rows="2" small label="Requirements" placeholder="One per line" :sources="[fileSource]" />
-      </div>
-      <div class="task-form__grid">
-        <div class="task-form__cell">
-          <span class="task-form__label">Model</span>
-          <ModelField framed v-model="chosen" label="Model" :rules="rules.here" />
-        </div>
-        <div class="task-form__cell" role="group" aria-label="Budget">
-          <span class="task-form__label" title="A guideline for the agent, not a hard limit">Budget</span>
-          <span class="task-form__budget">
-            <label><input v-model.number="form.minutes" type="number" class="field" min="0" step="1" inputmode="numeric" aria-label="Time, in minutes"> minutes</label>
-            <label><input v-model.number="form.cost" type="number" class="field" min="0" step="any" inputmode="decimal" aria-label="Cost, in US dollars"> US dollars</label>
-          </span>
-        </div>
-      </div>
-    </template>
+    <OptionLine :options="options">
+      <slot name="who" />
+      <ProjectSelect v-if="projects.several && (routine || !taskId)" v-model="form.project" inline />
+      <WorkflowField v-model="form.workflow" inline :disabled="!!kept" :title="kept" />
+      <ModelField v-model="chosen" inline label="Model" :rules="rules.here" />
+      <ScheduleField v-model:begin="form.begin" v-model:at="form.at" v-model:daily="form.daily" v-model:every="form.every" :ways="ways" />
+      <TagField v-if="options.shows('tags')" v-model="form.tags" v-model:open="options.open.tags" :disabled="!!kept" :title="kept" />
+      <DependencyPicker v-if="options.shows('blockers')" v-model="form.dependsOn" v-model:open="options.open.blockers" :not="taskId" />
+      <BudgetField v-if="options.shows('budget')" v-model:minutes="form.minutes" v-model:cost="form.cost" v-model:open="options.open.budget" />
+    </OptionLine>
   </div>
 </template>
 
-<style scoped>
-.task-form {
-  /* Room for the ring around the first field. */
-  padding-top: 3px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  font-size: var(--fs-base);
-}
-/* Two columns that keep their edges, one where there is no room for two. */
-.task-form__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 14px 16px;
-}
-.task-form__cell {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-.task-form__label {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
-}
-.task-form__budget {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-}
-.task-form__budget > label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.task-form__budget > label > .field {
-  width: 80px;
-}
-.task-form__check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.task-form__check > input {
-  margin: 0;
-}
-.task-form__more {
-  align-self: flex-start;
-}
-</style>
+<style scoped src="./task-form.css"></style>

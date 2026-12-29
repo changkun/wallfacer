@@ -432,7 +432,7 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 |---------|--------|------------|
 | SSE client | `frontend/src/shell/useLiveTasks.ts` (`…/tasks/stream`) and `frontend/src/lib/useSse.ts` | Go SSE client for task/git streams |
 | Task list rendering | `frontend/src/board/TaskCard.vue` and the columns in `BoardColumns.vue` | Board panel task grouping and display |
-| Log streaming | `frontend/src/task/open/TranscriptView.vue` | Log viewer with auto-scroll |
+| Log streaming | `frontend/src/task/open/ActivityTab.vue` | Log viewer with auto-scroll |
 | Diff rendering | `frontend/src/task/open/DiffFileView.vue` | Diff viewer with color highlighting |
 | API client patterns | `internal/apicontract/routes.go` (route catalog) | Go HTTP client for all endpoints |
 | Server startup | `internal/edge/server.go` (`edge.Start`) | Embedded server for standalone mode |

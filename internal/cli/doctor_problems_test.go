@@ -50,8 +50,8 @@ func TestCommand_DoctorAllGreen(t *testing.T) {
 		"[ok] OpenAI, with Codex: "+git+"\n     git version",
 		"[ok] Cursor, with Cursor CLI: "+git+"\n     git version",
 		"All checks passed. Ready to run.")
-	if strings.Contains(out, "[!]") || strings.Contains(out, "sk-ant-test1234") {
-		t.Errorf("a clean report marks a problem or shows the credential:\n%s", out)
+	if strings.Contains(out, "[!]") || strings.Contains(out, "sk-ant-test1234") || strings.Contains(out, "earlier version") {
+		t.Errorf("a clean report marks a problem, shows the credential or takes the new folder for an old one:\n%s", out)
 	}
 }
 

@@ -34,7 +34,7 @@ type Day struct {
 type DayItem struct {
 	Workspace string    `json:"workspace"`
 	Title     string    `json:"title"`
-	Text      string    `json:"text"` // why it is here; empty for what has landed
+	Text      string    `json:"text"` // why it is here; empty for what has landed, and for a task that waits as usual
 	Path      string    `json:"path"` // the page of the console on which it is
 	At        time.Time `json:"at"`   // since when
 }
@@ -82,9 +82,14 @@ func (b *Board) addTo(ctx context.Context, d *Day, now time.Time) error {
 	who := principalFrom(ctx)
 	for _, n := range b.needsNow(ctx, who) {
 		// What still ends by itself does not need them yet.
-		if now.Sub(n.from) >= n.after {
-			d.Waiting = append(d.Waiting, DayItem{Workspace: b.id, Title: n.about, Text: n.why, Path: n.path, At: n.from})
+		if now.Sub(n.from) < n.after {
+			continue
 		}
+		item := DayItem{Workspace: b.id, Title: n.about, Path: n.path, At: n.from}
+		if n.stop != answered {
+			item.Text = n.why
+		}
+		d.Waiting = append(d.Waiting, item)
 	}
 	for _, t := range b.landedSince(ctx, who, startOfDay(now).AddDate(0, 0, -1)) {
 		d.Landed = append(d.Landed, DayItem{Workspace: b.id, Title: t.Label(), Path: pathOfTask(&t), At: lastLanding(&t)})

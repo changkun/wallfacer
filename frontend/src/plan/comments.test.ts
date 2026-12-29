@@ -131,6 +131,11 @@ describe('a comment', () => {
     expect(alerts()[0]).toBe('The comment was not saved. The server did not take the comment.');
     expect(textIn(field('Reply', card()))).toBe('My answer');
   });
+  it('has no button over a text without one', async () => {
+    threads.length = 0;
+    await open();
+    expect(() => control(/^Comments/)).toThrow();
+  });
   it('is resolved, and comes back when resolved ones are shown', async () => {
     threads = [onCart('c1', 'answered')];
     await open();

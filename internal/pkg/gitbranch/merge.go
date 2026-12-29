@@ -38,6 +38,25 @@ func merge(ctx context.Context, worktree, commit, message string, how ...string)
 	return whole(ctx, worktree, append(args, commit)...)
 }
 
+// OnlyMerged reports whether the files in dir have gone from one tree to another only because a
+// commit came in that fitted, by a merge or by a rebase. before is the tree that they were, when
+// the branch was at head, and after the one that they are now.
+func OnlyMerged(ctx context.Context, dir, head, before, commit, after string) (bool, error) {
+	was, err := git(ctx, dir, "-c", "user.name=Neutron", "-c", "user.email=neutron@localhost",
+		"commit-tree", "--no-gpg-sign", before, "-p", head, "-m", "neutron: files before a merge")
+	if err != nil {
+		return false, err
+	}
+	merged, err := cmdexec.Git(dir, "merge-tree", "--write-tree", strings.TrimSpace(was), commit).WithContext(ctx).Output()
+	if saidNo(err) {
+		return false, nil // there are conflicts
+	}
+	if err != nil {
+		return false, fmt.Errorf("merge %s into earlier files of %s: %w", commit, dir, err)
+	}
+	return merged == after, nil
+}
+
 // Continue puts the commits that the branch of worktree has after the commit done
 // on top of the commit onto. That one has the work up to done in another form,
 // such as one squashed commit, so it cannot simply be merged: the changes that both

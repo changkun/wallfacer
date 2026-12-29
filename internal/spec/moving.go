@@ -23,8 +23,8 @@ func (f File) files() ([]File, error) {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		below := File{Folder: f.Folder, Abs: path}
-		below.Path = LogicalPath(below.Rel())
+		below := File{Place: f.Place, Abs: path}
+		below.Path = LogicalPath(below.at())
 		files = append(files, below)
 		return nil
 	})
@@ -38,7 +38,7 @@ func (f File) files() ([]File, error) {
 func placed(files []File, place func(string) string) map[string]string {
 	moved := make(map[string]string, len(files))
 	for _, f := range files {
-		if from, to := f.Rel(), place(f.Rel()); from != to {
+		if from, to := f.at(), place(f.at()); from != to {
 			moved[from] = to
 		}
 	}
@@ -54,43 +54,43 @@ func inverse(moved map[string]string) map[string]string {
 	return back
 }
 
-// moveFiles moves the files of a folder, or none of them when it fails. The directories that
+// moveFiles moves the files of a place, or none of them when it fails. The directories that
 // are empty afterwards go too.
-func moveFiles(folder string, moved map[string]string) error {
+func moveFiles(place Place, moved map[string]string) error {
 	for from, to := range moved {
-		if _, err := os.Lstat(filepath.Join(folder, filepath.FromSlash(to))); err == nil {
+		if _, err := os.Lstat(place.File(to)); err == nil {
 			return fmt.Errorf("move %s to %s: %w", from, to, errPathTaken)
 		}
 	}
 	var done []string
 	for from, to := range moved {
-		if err := moveFile(folder, from, to); err != nil {
+		if err := moveFile(place, from, to); err != nil {
 			for _, back := range done {
-				err = errors.Join(err, moveFile(folder, moved[back], back))
+				err = errors.Join(err, moveFile(place, moved[back], back))
 			}
 			return err
 		}
 		done = append(done, from)
 	}
 	for _, from := range done {
-		removeEmpty(folder, from)
+		removeEmpty(place, from)
 	}
 	return nil
 }
 
-func moveFile(folder, from, to string) error {
-	abs := filepath.Join(folder, filepath.FromSlash(to))
+func moveFile(place Place, from, to string) error {
+	abs := place.File(to)
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return err
 	}
-	return os.Rename(filepath.Join(folder, filepath.FromSlash(from)), abs)
+	return os.Rename(place.File(from), abs)
 }
 
 // removeEmpty removes the directories below specs/ that a file has left empty. One that is not
 // empty, or that cannot be removed, is no spec and stays.
-func removeEmpty(folder, file string) {
+func removeEmpty(place Place, file string) {
 	for dir := path.Dir(file); strings.HasPrefix(dir, specsPrefix); dir = path.Dir(dir) {
-		if os.Remove(filepath.Join(folder, filepath.FromSlash(dir))) != nil {
+		if os.Remove(place.File(dir)) != nil {
 			return
 		}
 	}

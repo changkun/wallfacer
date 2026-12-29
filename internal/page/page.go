@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 )
 
 // ErrNotFound is the answer for a page that is not there.
@@ -116,7 +117,14 @@ type File struct {
 // folders and packages that were installed are left out.
 func (f Folder) List() ([]File, error) {
 	files := []File{}
-	err := fs.WalkDir(os.DirFS(f.dir), ".", func(at string, d fs.DirEntry, err error) error {
+	there, err := folderlist.IsThere(f.dir)
+	if err != nil {
+		return nil, fmt.Errorf("list the pages: %w", err)
+	}
+	if !there {
+		return files, nil
+	}
+	err = fs.WalkDir(os.DirFS(f.dir), ".", func(at string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil && at == ".":
 			return err
@@ -137,7 +145,7 @@ func (f Folder) List() ([]File, error) {
 		files = append(files, File{Path: at, Size: info.Size(), Modified: info.ModTime()})
 		return nil
 	})
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err != nil {
 		return nil, fmt.Errorf("list the pages: %w", err)
 	}
 	markParts(files)

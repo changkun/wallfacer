@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GraphNode, Project, SpecNode } from '../api/types';
+import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore } from '../stores/specs';
@@ -43,7 +44,7 @@ async function open<Call extends string>(folders: Record<string, SpecNode[]>, at
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': (_b: never, url: URL) => {
-      const path = url.searchParams.get('path')!;
+      const path = `${url.searchParams.get('workspace')}/${url.searchParams.get('spec')}`;
       const file = files[path] ?? `${HEADER}# x\n\nThe text of ${path}.\n`;
       return typeof file === 'string' ? theText(file) : file;
     },
@@ -51,7 +52,7 @@ async function open<Call extends string>(folders: Record<string, SpecNode[]>, at
     'GET /shipping': aPage({ repositories: [] }),
   }, more);
   openWorkspace('one', Object.keys(folders));
-  useTaskStore().tasks = [];
+  useTaskStore().replace([]);
   return show(Page, { pinia, at });
 }
 const page = () => document.querySelector('[data-plan-pane]')!;
@@ -121,7 +122,7 @@ describe('the address and what is open', () => {
     roadmaps[1].click();
     await settle();
     expect(text()).toContain(`The text of ${LIB}/specs/README.md`);
-    expect(text()).toContain('Roadmap of lib');
+    expect(text()).toMatch(/Roadmap ?lib/);
   });
 
   it('two folders of one name are told apart, in the list and on the page', async () => {
@@ -129,6 +130,16 @@ describe('the address and what is open', () => {
     await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })], [other]: [aSpec('specs/a.md', { title: 'Alpha' })] }, `/plan?spec=specs/a.md&folder=${other}`);
     expect([...document.querySelectorAll('aside h2')].map((h) => h.textContent!.trim())).toEqual(['ada/shop', 'bo/shop']);
     expect(document.querySelector('.facts')!.textContent).toContain('bo/shop');
+  });
+
+  it('the page names the folder also when the others of the workspace have no specs', async () => {
+    const at = '/plan?spec=specs/a.md';
+    const specs = { [WS]: [aSpec('specs/a.md')], [LIB]: [] };
+    await open(specs, at, { 'GET /specs/tree': aTree({ [WS]: specs[WS] }) });
+    expect(document.querySelector('.facts__line')!.textContent).toContain('shop');
+    document.body.innerHTML = '';
+    await open({ [WS]: specs[WS] }, at);
+    expect(document.querySelector('.facts__line')!.textContent).not.toContain('shop');
   });
 
   it('a link in the text to another spec opens it here', async () => {
@@ -271,10 +282,23 @@ describe('what comes next', () => {
     expect(() => control(/chat/i)).toThrow();
   });
 
+  it('says nothing is missing from a vague one while an agent writes', async () => {
+    await open(one({ status: 'vague' }), at, { 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: 'c1' } });
+    await vi.waitFor(() => expect(useChatStore().busy).toBe('c1'));
+    await settle();
+    expect(document.querySelector('.notice')).toBeNull();
+  });
+
   it('says why a spec was not validated', async () => {
     await open(one({ status: 'drafted' }), at, { [TRANSITION]: new Refusal(409, 'The spec has no title.') });
     await press('Validate');
     expect(alerts().join()).toContain('The spec was not validated. The spec has no title.');
+  });
+
+  it('names what a spec depends on that is not there', async () => {
+    await open(one({ status: 'drafted' }), at, { [TRANSITION]: new Refusal(422, 'A file is not found.', 'spec_dependency_missing', { missing: ['b.md', 'c.md'] }) });
+    await press('Validate');
+    expect(alerts().join()).toContain('The spec was not validated. A file is not found. (b.md, c.md)');
   });
 
   it('dispatches only what the server says can be dispatched', async () => {
@@ -295,13 +319,13 @@ describe('what comes next', () => {
 
   it('tells which specs were refused by their titles', async () => {
     await open(one({ status: 'validated' }, { dispatchable: true }), at, {
-      [TRANSITION]: new Refusal(400, 'No spec was dispatched.', 'specs_refused', { errors: [{ spec_path: 'specs/a.md', code: 'already_dispatched', message: 'It has a task already.' }] }),
+      [TRANSITION]: new Refusal(400, 'No spec was dispatched.', 'specs_refused', { errors: [{ spec_path: 'specs/a.md', code: 'spec_dependency_missing', message: 'A file is not found.', missing: ['b.md'] }] }),
     });
     await press('Dispatch');
     await press('Dispatch', dialog());
     expect(dialog().textContent).toContain('Alpha');
-    expect(dialog().textContent).toContain('It has a task already.');
-    expect(document.body.textContent).not.toContain('already_dispatched');
+    expect(dialog().textContent).toContain('A file is not found. (b.md)');
+    expect(document.body.textContent).not.toContain('spec_dependency_missing');
   });
 
   it('a dispatched spec leads to its task, and can be taken back', async () => {
@@ -366,15 +390,16 @@ describe('what comes next', () => {
       aSpec('specs/a/b.md', { title: 'Beta', status: 'complete' }, { depth: 1 }),
     ] }, at, { [TRANSITION]: {} });
     await press('Archive');
-    expect(dialog().textContent).toContain('This also archives “Beta”');
+    expect(dialog().textContent).toMatch(/1 sub-spec\?\s*“Beta”/);
     expect(server.sent(TRANSITION)).toEqual([]);
   });
 
   it('a spec that may be stale shows the files and both answers', async () => {
-    await open(one({ status: 'complete' }), at, {
+    await open(one({ status: 'complete', affects: ['src/cart.ts'] }), at, {
       'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }, [TRANSITION]: {},
     });
     expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
+    expect(text().match(/changed since/gi)).toHaveLength(1);
     expect([...page().querySelectorAll('button')].filter((b) => b.textContent!.trim() === 'Mark as stale')).toHaveLength(1);
     await press('Mark as stale');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
@@ -394,7 +419,7 @@ describe('what comes next', () => {
       'GET /specs/stale-candidates': whenUp({ candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }),
     });
     await connection('away');
-    expect(document.body.textContent).toContain('The specs could not be loaded.');
+    expect(document.body.textContent).not.toContain('could not be loaded');
     expect(alerts()).toEqual([]);
     up = true;
     await connection('back');
@@ -413,6 +438,11 @@ describe('what comes next', () => {
     await open({ [WS]: [aSpec('specs/a.md', { depends_on: ['specs/b.md', 'specs/none.md'] }), aSpec('specs/b.md', { title: 'Beta', status: 'complete' })] }, at);
     expect(control('Beta', page()).getAttribute('href')).toBe('/plan?spec=specs/b.md');
     expect(text()).toContain('specs/none.mdNot found');
+  });
+
+  it('a dependency in another folder of the workspace leads there', async () => {
+    await open({ [WS]: [aSpec('specs/a.md', { depends_on: ['specs/b.md'] })], [LIB]: [aSpec('specs/b.md', { title: 'Beta' })] }, `/plan?spec=specs/a.md&folder=${WS}`);
+    expect(control('Beta', page()).getAttribute('href')).toBe(`/plan?spec=specs/b.md&folder=${LIB}`);
   });
 });
 
@@ -520,7 +550,7 @@ describe('the list', () => {
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('1');
     await press('Show list');
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('0');
-    await press('Hide the list');
+    await press('Hide list');
     expect(control('Show list')).toBeTruthy();
   });
 
@@ -652,7 +682,32 @@ describe('the two views', () => {
     await settle();
     expect(isMap()).toBe(true);
     await press('List');
-    expect([isMap(), router.currentRoute.value.fullPath]).toEqual([false, '/plan']);
+    expect([isMap(), router.currentRoute.value.fullPath]).toEqual([false, '/plan?view=list']);
+  });
+
+  it('are left with Back, for the one before', async () => {
+    const { router } = await open(PLAN);
+    await press('Display');
+    await press('Map');
+    expect(isMap()).toBe(true);
+    router.back();
+    await settle();
+    expect(isMap()).toBe(false);
+    expect(names()).toEqual(['Alpha']);
+  });
+
+  it('keep the spec that is open in the list', async () => {
+    const { router } = await open(PLAN);
+    row('Alpha').click();
+    await settle();
+    await press('Display');
+    await press('Map');
+    await press('List');
+    expect(heading()).toBe('Alpha');
+    await router.push('/plan');
+    await settle();
+    // The entry of the navigation closes it.
+    expect([heading(), router.currentRoute.value.query]).toEqual(['Next steps', { view: 'list' }]);
   });
 
   it('are the usual one again after a reset', async () => {
@@ -660,7 +715,7 @@ describe('the two views', () => {
     await press('Display');
     await press('Archived');
     await press('Reset');
-    expect([isMap(), router.currentRoute.value.fullPath, localStorage.getItem('wallfacer-display:plan')]).toEqual([false, '/plan', null]);
+    expect([isMap(), router.currentRoute.value.fullPath, localStorage.getItem('wallfacer-display:plan')]).toEqual([false, '/plan?view=list', null]);
   });
 
   it('a link to a spec opens it in the list, whichever was chosen', async () => {
@@ -700,9 +755,9 @@ describe('what comes next', () => {
   it('is what the page shows while no spec is open, and leaves out what cannot go on', async () => {
     await start();
     expect(heading()).toBe('Next steps');
-    expect(group('Waiting for you')).toEqual(['Sum the hoursWaiting']);
-    expect(group('Ready to start')).toEqual(['Export as a fileBacklogStart']);
-    expect(group('Specs in progress')).toEqual(['AlphaDraftedValidate']);
+    expect(group('Waiting for you')).toEqual(['WaitingSum the hours']);
+    expect(group('Ready to start')).toEqual(['BacklogExport as a fileStart']);
+    expect(group('Specs in progress')).toEqual(['DraftedAlphaValidate']);
   });
 
   it('takes the place of the list on a narrow screen', async () => {
@@ -762,6 +817,7 @@ describe('finished specs whose code has changed', () => {
   it('are one row, which shows only them and then all again', async () => {
     await open(folder, '/plan', { 'GET /specs/stale-candidates': both });
     expect(names()).toEqual(['Spec c']);
+    expect(wordsOf(only())).toBe('2 outdated specs');
     expect(() => control('Mark as up to date')).toThrow();
     only().click();
     await settle();
@@ -799,11 +855,36 @@ describe('finished specs whose code has changed', () => {
 describe('a plan without specs', () => {
   it('says what a spec is, and begins one in the chat', async () => {
     await open({ [WS]: [] });
-    expect(text()).toContain('A spec describes a feature');
-    expect(document.body.textContent).toContain('No specs yet.');
-    await press('New spec', page());
+    expect(wordsOf(page())).toBe('A spec describes a feature for agents to build.New spec');
+    await press('New spec');
     expect(useChatWindowStore().open).toBe(true);
     expect(useChatWindowStore().begun).toEqual({ text: '/create ' });
+  });
+
+  it('has no list, no search and no menu while there are no tasks either, also where the map was chosen', async () => {
+    localStorage.setItem('wallfacer-display:plan', '{"layout":"map"}');
+    await open({ [WS]: [] });
+    expect([...document.querySelectorAll('button, input, a')].map(wordsOf)).toEqual(['New spec']);
+    expect(document.querySelector('aside')).toBeNull();
+    // Its first spec brings all of them.
+    server.answers({ 'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] }) });
+    await useSpecStore().fetchTree();
+    await settle();
+    await press('Display');
+    await press('List');
+    expect(row('Alpha')).toBeTruthy();
+  });
+
+  it('has the tasks, in the map and as prompts, where there are some', async () => {
+    await open({ [WS]: [] });
+    useTaskStore().tasks = [aTask({ id: 't1' })];
+    await settle();
+    control(/^Task prompts/);
+    expect(() => field('Find a spec')).toThrow();
+    await press('Display');
+    await press('Map');
+    await press('New spec');
+    expect(useChatWindowStore().open).toBe(true);
   });
 
   it('is not what a failed request shows', async () => {
