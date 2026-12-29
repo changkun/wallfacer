@@ -62,6 +62,14 @@ describe('the marks around a new prompt', () => {
   });
 });
 
+describe('the model of an answer', () => {
+  it('is not the name that stands where no model has written', () => {
+    const words = said('Invalid API key');
+    expect(readTurn(lines({ ...words, model: 'claude-haiku-4-5' }, { ...words, model: '<synthetic>' })).model).toBe('claude-haiku-4-5');
+    expect(readTurn(lines({ ...words, model: '<synthetic>' })).model).toBe('');
+  });
+});
+
 describe('the cost of a chat', () => {
   it('is the sum of its answers, with the part of the input that was cached', () => {
     const one = { input: 10, output: 5, thought: 3, cacheRead: 30, cacheWrite: 1, cost: 0.25 };

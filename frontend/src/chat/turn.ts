@@ -90,7 +90,8 @@ export function createTurnReader(): TurnReader {
       complete = false;
       failure = null;
     }
-    if (event.kind === 'assistant') model = event.model || model;
+    // A message that the program wrote itself has "<synthetic>" in the place of a model.
+    if (event.kind === 'assistant' && !event.model?.startsWith('<')) model = event.model || model;
     if (event.kind !== 'result' && event.kind !== 'error') return;
     complete = true;
     usage = usageOf(event.usage) ?? usage;
