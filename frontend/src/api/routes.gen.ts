@@ -631,8 +631,8 @@ export interface Routes {
       threads?: string[];
       /** to a new chat or task, whoever has worked on it */
       new?: boolean;
-      /** of the task that is made for those on code */
-      project: string;
+      /** of the task that is made for those on code; the first one when it is left out */
+      project?: string;
     };
     answer: CommentList;
   };
@@ -647,8 +647,9 @@ export interface Routes {
   'PATCH /comments/{thread}': {
     body: {
       resolved?: boolean | null;
-      comment: string;
-      text: string;
+      /** the one to change, unless resolved is given */
+      comment?: string;
+      text?: string;
     };
     answer: CommentList;
   };
@@ -1472,8 +1473,9 @@ export interface Routes {
   'PATCH /tasks/{id}/comments/{thread}': {
     body: {
       resolved?: boolean | null;
-      comment: string;
-      text: string;
+      /** the one to change, unless resolved is given */
+      comment?: string;
+      text?: string;
     };
     answer: CommentList;
   };

@@ -229,8 +229,8 @@ func (b *Board) SendComments(w http.ResponseWriter, r *http.Request) {
 
 type commentsToSend struct {
 	Threads []string `json:"threads"`
-	New     bool     `json:"new"`     // to a new chat or task, whoever has worked on it
-	Project string   `json:"project"` // of the task that is made for those on code
+	New     bool     `json:"new"`              // to a new chat or task, whoever has worked on it
+	Project string   `json:"project,omitzero"` // of the task that is made for those on code; the first one when it is left out
 }
 
 func (b *Board) sendComments(r *http.Request, send *commentsToSend) *refusal {

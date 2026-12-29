@@ -3,27 +3,36 @@
 // with all of them, since a line can have moved meanwhile.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
 import type { CommentList, CommentThread, ThreadComment } from '../api/types.gen';
 import { COMMENT_STATE, TASK_STATUS } from '../lib/labels';
 import { inProject, useProjectsStore } from '../projects/projects';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call, type BodyOf } from '../stores/call';
+import { here } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { reason } from '../ui/action';
 
 export type Thread = CommentThread;
 
-export interface NewComment {
-  /** The repository, or nothing when there is one. */
-  folder: string;
-  path: string;
-  /** The lines are in the file as it was. */
-  removed?: boolean;
-  from: number;
-  to: number;
-  /** What they say on the screen. */
-  lines: string;
-  text: string;
+export type NewComment = BodyOf<'POST /comments'>;
+type Change = BodyOf<'PATCH /comments/{thread}'>;
+
+/** The requests about the comments on something, which is named as the store does it. */
+function about(what: string) {
+  const id = /^\/tasks\/(.+)$/.exec(what)?.[1];
+  if (!id) {
+    return {
+      list: () => call('GET /comments'),
+      begin: (body: NewComment) => call('POST /comments', { body }),
+      say: (thread: string, text: string) => call('POST /comments/{thread}', { thread, body: { text } }),
+      change: (thread: string, body: Change) => call('PATCH /comments/{thread}', { thread, body }),
+    };
+  }
+  return {
+    list: () => call('GET /tasks/{id}/comments', { id }),
+    begin: (body: NewComment) => call('POST /tasks/{id}/comments', { id, body }),
+    say: (thread: string, text: string) => call('POST /tasks/{id}/comments/{thread}', { id, thread, body: { text } }),
+    change: (thread: string, body: Change) => call('PATCH /tasks/{id}/comments/{thread}', { id, thread, body }),
+  };
 }
 
 type Listed = CommentList & { failed: string };
@@ -31,7 +40,8 @@ const NOTHING: Listed = { threads: [], failed: '' };
 
 export const useThreadStore = defineStore('commentThreads', () => {
   const lists = ref<Record<string, Listed>>({});
-  const address = (about: string) => inWorkspace(`${about}/comments`);
+  /** Each workspace has files of its own. */
+  const keyOf = (what: string) => here() + what;
 
   let asked = 0;
   const shown: Record<string, number> = {};
@@ -41,23 +51,23 @@ export const useThreadStore = defineStore('commentThreads', () => {
     shown[at] = turn;
     lists.value = { ...lists.value, [at]: list };
   }
-  async function ask(about: string, method: 'GET' | 'POST' | 'PATCH', path = '', body?: unknown) {
-    const at = address(about);
+  async function answered(what: string, answer: Promise<CommentList>) {
+    const at = keyOf(what);
     const turn = ++asked;
-    put(at, turn, { ...await api<CommentList>(method, at + path, body), failed: '' });
+    put(at, turn, { ...await answer, failed: '' });
   }
-  const list = (about: string) => lists.value[address(about)] ?? NOTHING;
+  const list = (what: string) => lists.value[keyOf(what)] ?? NOTHING;
 
   /** The comments on something: "/tasks/ID" for the changes of a task, "" for files of the workspace. */
-  const of = (about: string) => list(about).threads;
+  const of = (what: string) => list(what).threads;
   /** Why they could not be loaded, or ''. */
-  const failed = (about: string) => list(about).failed;
-  async function load(about: string) {
+  const failed = (what: string) => list(what).failed;
+  async function load(what: string) {
     const turn = asked + 1;
     try {
-      await ask(about, 'GET');
+      await answered(what, about(what).list());
     } catch (e) {
-      put(address(about), turn, { ...list(about), failed: reason(e) });
+      put(keyOf(what), turn, { ...list(what), failed: reason(e) });
     }
   }
 
@@ -84,13 +94,13 @@ export const useThreadStore = defineStore('commentThreads', () => {
     of, failed, load, authorOf, stateOf,
     /** The repositories here whose comments do not come, because the person cannot read them at their host. */
     unreadable: computed(() => list('').unreadable ?? []),
-    begin: (about: string, comment: NewComment) => ask(about, 'POST', '', comment),
-    say: (about: string, thread: string, text: string) => ask(about, 'POST', `/${thread}`, { text }),
+    begin: (what: string, comment: NewComment) => answered(what, about(what).begin(comment)),
+    say: (what: string, thread: string, text: string) => answered(what, about(what).say(thread, text)),
     /** Gives a comment that no agent has yet another text. Without one, it is removed. */
-    rewrite: (about: string, thread: string, comment: string, text: string) => ask(about, 'PATCH', `/${thread}`, { comment, text }),
-    resolve: (about: string, thread: string, resolved: boolean) => ask(about, 'PATCH', `/${thread}`, { resolved }),
+    rewrite: (what: string, thread: string, comment: string, text: string) => answered(what, about(what).change(thread, { comment, text })),
+    resolve: (what: string, thread: string, resolved: boolean) => answered(what, about(what).change(thread, { resolved })),
     /** Gives comments on files to their agents, or each kind of them to a new one. */
-    send: (threads: string[], toNew = false) => ask('', 'POST', '/send', { threads, new: toNew, ...inProject(useProjectsStore().forNew) }),
+    send: (threads: string[], toNew = false) => answered('', call('POST /comments/send', { body: { threads, new: toNew, ...inProject(useProjectsStore().forNew) } })),
   };
 });
 

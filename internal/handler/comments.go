@@ -251,8 +251,8 @@ func (d discussion) say(w http.ResponseWriter, r *http.Request) {
 func (d discussion) change(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Resolved *bool  `json:"resolved"`
-		Comment  string `json:"comment"`
-		Text     string `json:"text"`
+		Comment  string `json:"comment,omitzero"` // the one to change, unless resolved is given
+		Text     string `json:"text,omitzero"`
 	}](w, r)
 	if !ok {
 		return
