@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -53,12 +54,16 @@ func (r repo) copyOfIndex(file string) (index, error) {
 
 // toHead makes the index that of the last commit.
 func (x index) toHead(ctx context.Context) error {
-	if _, err := x.git(ctx, "", "rev-parse", "--quiet", "--verify", "HEAD"); err != nil {
-		_, err = x.git(ctx, "", "read-tree", "--empty") // the first commit is still to come
+	head, err := gitref.Tip(ctx, x.gitDir, "HEAD")
+	if err != nil {
+		return err
+	}
+	if head == "" { // the first commit is still to come
+		_, err := x.git(ctx, "", "read-tree", "--empty")
 		return err
 	}
 	// Unlike a new index, it keeps what is known of the files, and git does not read all of them.
-	_, err := x.git(ctx, "", "read-tree", "--reset", "HEAD")
+	_, err = x.git(ctx, "", "read-tree", "--reset", "HEAD")
 	return err
 }
 

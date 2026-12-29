@@ -43,14 +43,13 @@ var (
 )
 
 // locks keep two commits of this process out of one repository's index at the
-// same time. The key is the root, so that directories of one repository share it.
+// same time. The key is where git keeps the repository, so that directories of one share it.
 var locks keylock.Locks[string]
 
 // repo is a directory inside a repository.
 type repo struct {
 	dir    string
-	root   string
-	prefix string // path from root to dir, empty or ending in a slash
+	prefix string // path from the top of the repository to dir, empty or ending in a slash
 	gitDir string // where git keeps what belongs to this working tree
 }
 
@@ -59,12 +58,25 @@ func open(ctx context.Context, dir string) (repo, bool) {
 	if dir == "" || gitfolder.InNone(dir) { // for an empty name, git would take the directory of this process
 		return repo{}, false
 	}
+	if at, ok := gitfolder.Top(dir); ok {
+		return repo{dir: dir, gitDir: at.Own}, true
+	}
+	// The first answer is only for the error where a repository has no files.
 	out, err := cmdexec.Git(dir, "rev-parse", "--show-toplevel", "--show-prefix", "--absolute-git-dir").WithContext(ctx).OutputBytes()
 	if err != nil {
 		return repo{}, false
 	}
 	lines := strings.Split(string(out), "\n")
-	return repo{dir: dir, root: lines[0], prefix: lines[1], gitDir: lines[2]}, true
+	return repo{dir: dir, prefix: lines[1], gitDir: filepath.FromSlash(lines[2])}, true
+}
+
+// lock keeps other commits of this process out of the repository, whichever way its folder is written.
+func (r repo) lock() (unlock func()) {
+	key, err := filepath.EvalSymlinks(r.gitDir)
+	if err != nil {
+		key = r.gitDir
+	}
+	return locks.Lock(key)
 }
 
 // git runs a git command and puts what it printed into the error.
@@ -190,7 +202,7 @@ func FilesAndEdit(ctx context.Context, dir, message string, paths []string, edit
 	if !ok || len(paths)+len(edit.Paths) == 0 {
 		return nil, nil
 	}
-	defer locks.Lock(r.root)()
+	defer r.lock()()
 	return r.commit(ctx, message, paths, edit, flags)
 }
 
@@ -285,7 +297,7 @@ func Revert(ctx context.Context, dir, sha, message string) ([]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s is not inside a repository", dir)
 	}
-	defer locks.Lock(r.root)()
+	defer r.lock()()
 
 	out, err := cmdexec.Git(dir, "diff-tree", "-r", "-z", "--root", "--no-commit-id", "--name-only",
 		"--no-renames", "--relative", sha).WithContext(ctx).OutputBytes()
