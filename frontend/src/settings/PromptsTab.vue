@@ -40,14 +40,14 @@ const folder = computed(() => (sorted.value.some((p) => p.has_override) ? config
   <LoadState :of="prompts" failed="The system prompts could not be loaded." :lines="8">
     <SettingsCard title="System prompts" bare>
       <PromptRow v-for="p in sorted" :key="p.name" v-model="drafts[p.name]" :of="p" :name="nameOf(p.name)" :reload="prompts.reload" />
+      <template v-if="folder" #foot><p class="prompts__place">Changed prompts are in {{ folder }}</p></template>
     </SettingsCard>
-    <p v-if="folder" class="prompts__place">Changed prompts are in {{ folder }}</p>
   </LoadState>
 </template>
 
 <style scoped>
 .prompts__place {
-  margin: 0 14px;
+  margin: 0;
   color: var(--ink-3);
   font-size: var(--fs-sm);
   line-height: 1.45;

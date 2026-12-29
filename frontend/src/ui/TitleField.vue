@@ -50,14 +50,23 @@ const title = defineModel<string>({ required: true });
 .title-field > :deep(.btn) {
   border-radius: calc(var(--r-float) - 5px);
 }
-.title-field > :deep(.btn:disabled) {
-  background: none !important;
-  color: var(--ink-3) !important;
-}
 @media (max-width: 860px) {
   .title-field {
-    --in: 40px;
+    --in: 36px;
     padding: 3px;
+  }
+  /* A finger has the whole height of the field. */
+  .title-field > input {
+    min-height: 42px;
+    margin-block: -3px;
+  }
+  .title-field > :deep(.icon-btn) {
+    position: relative;
+  }
+  .title-field > :deep(.icon-btn)::after {
+    content: "";
+    position: absolute;
+    inset: -4px -2px;
   }
 }
 @media (max-width: 720px) {

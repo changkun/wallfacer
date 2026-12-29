@@ -8,6 +8,7 @@ import { specText, withoutTitle } from '../specText';
 import { useSpecFile } from '../useSpecFile';
 import type { Spec } from '../../stores/specs';
 import AppDialog from '../../ui/AppDialog.vue';
+import { useWideTables } from '../../ui/goesOn';
 import LoadState from '../../ui/LoadState.vue';
 import { useChips } from '../../ui/named';
 
@@ -25,6 +26,7 @@ watch(body, async () => {
   await nextTick();
   void enhanceMermaid(host.value);
 });
+useWideTables(host, () => body.value);
 </script>
 
 <template>

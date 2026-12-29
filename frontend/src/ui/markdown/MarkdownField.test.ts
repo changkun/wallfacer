@@ -43,6 +43,14 @@ async function insert(name: string) {
   await press('Insert');
   await press(name);
 }
+const files: Source = {
+  sign: '@', icon: 'at', name: 'Name a file', failed: 'The files could not be loaded.',
+  at: (all, caret) => { const word = /(?:^|\s)@(\w*)$/.exec(all.slice(0, caret)); return word && { query: word[1], from: caret - word[1].length - 1 }; },
+  load: async () => ['main', 'other'].map((f) => ({ insert: `@${f} `, label: f, hint: f })),
+  match: (all, query) => all.filter((s) => s.label.startsWith(query)),
+};
+
+const offers = () => [...document.querySelectorAll('[role^="menuitem"]')].map((item) => item.textContent!.trim());
 const beside = () => [...document.querySelectorAll('.md-field button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
 
 async function choose(tool: string) {
@@ -222,6 +230,41 @@ describe('a field', () => {
     await press('Stop dictation');
     expect(textIn(text())).toBe('Shorter');
   });
+
+  it('has a menu with all that can be added while its buttons are beside the text', async () => {
+    await write('|', { sources: [files], adds: [{ id: 'files', label: 'Files…' }, { id: 'tags', label: 'Tags', separated: true }] });
+    expect(beside()).toEqual(['Insert']);
+    await press('Insert');
+    expect(offers()).toEqual(['Files…', 'Name a file', 'Formatting', 'Tags']);
+  });
+
+  it('has what is used while writing in a line of buttons, and only the rest in its menu', async () => {
+    const adds = [{ id: 'files', label: 'Files…' }, { id: 'tags', label: 'Tags', separated: true }];
+    const value = await write('see|', { rows: 2, sources: [files], adds });
+    expect(beside()).toEqual(['Insert', 'Formatting', 'Name a file']);
+    await press('Insert');
+    expect(offers()).toEqual(['Files…', 'Tags']);
+    await key(document.activeElement!, 'Escape');
+    await press('Name a file');
+    expect(value.value).toBe('see @');
+    await press('Formatting');
+    expect(names()).toContain('Bold');
+    await press('Formatting');
+    expect(names()).toEqual([]);
+  });
+
+  it('has no menu in which there is nothing', async () => {
+    await write('|', { rows: 2, sources: [files] });
+    expect(beside()).toEqual(['Formatting', 'Name a file']);
+  });
+
+  it('is only its text as the value of a row, whose keys work all the same', async () => {
+    await write('a |word| here', { plain: true, rows: 2, sources: [files], adds: [{ id: 'files', label: 'Files…' }] });
+    expect(beside()).toEqual([]);
+    expect(names()).toEqual([]);
+    await key(text(), 'b', { ctrlKey: true });
+    expect(marked()).toBe('a **|word|** here');
+  });
 });
 
 describe('the keys', () => {
@@ -380,12 +423,6 @@ describe('another text from the screen', () => {
 });
 
 describe('what a word can become', () => {
-  const files: Source = {
-    sign: '@', icon: 'at', name: 'Name a file', failed: 'The files could not be loaded.',
-    at: (all, caret) => { const word = /(?:^|\s)@(\w*)$/.exec(all.slice(0, caret)); return word && { query: word[1], from: caret - word[1].length - 1 }; },
-    load: async () => ['main', 'other'].map((f) => ({ insert: `@${f} `, label: f, hint: f })),
-    match: (all, query) => all.filter((s) => s.label.startsWith(query)),
-  };
   const offered = () => [...document.querySelectorAll('[role="option"] b')].map((o) => o.textContent);
 
   it('is offered after the sign, and chosen with the keyboard', async () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Whether the work holds, from all who check something. What is open is a line each, with one
-// button that has it put right; everything else is one line that opens.
+// Whether the work holds, from all who check something. What is open is a line each, at whose end is
+// what has it put right; everything else is one line that opens.
 import { computed, markRaw } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { call } from '../../stores/call';
@@ -17,8 +17,6 @@ import RunAgain from './RunAgain.vue';
 import { useToSettle } from './toSettle';
 
 const props = defineProps<{ task: TaskRecord }>();
-/** The person answers the question of the agent. */
-const emit = defineEmits<{ reply: [] }>();
 
 const now = () => props.task;
 const sources = [useRequirementChecks(now), useHookChecks(now)];
@@ -65,16 +63,15 @@ const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) 
 <template>
   <OpenSection v-if="openLines || failed.length" :title="title">
     <template #tools>
-      <button v-if="fixable.length > 1" type="button" class="btn quiet at-end" title="Send all to the agent" :disabled="fixing.busy()" @click="fixing.run(fixable)">Fix all</button>
+      <button v-if="fixable.length > 1" type="button" class="btn quiet lead" title="Send all to the agent" :disabled="fixing.busy()" @click="fixing.run(fixable)">Fix all</button>
     </template>
     <LoadState v-for="s in failed" :key="s.failed" :of="s.of!" :failed="s.failed!" />
     <div v-if="waits && openLines" class="coming" :style="{ '--lines': openLines }"><LoadingLines :lines="openLines" /></div>
     <CheckList v-else-if="open.length" :checks="open" :label="title" :plain="ahead">
       <template #step="{ check }">
-        <button v-if="check.asks" type="button" class="btn quiet lead" @click="emit('reply')">Reply</button>
-        <button v-else-if="check.step" type="button" class="btn quiet lead" :title="check.step.title" :disabled="actions.busy(task)" @click="actions.run(task, check.step.id)">{{ check.step.label }}</button>
-        <button v-else-if="waiting && check.fix" type="button" class="btn quiet lead" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
-        <RunAgain v-else-if="check.again" class="lead" :again="check.again" />
+        <button v-if="check.step" type="button" class="btn quiet at-end" :title="check.step.title" :disabled="actions.busy(task)" @click="actions.run(task, check.step.id)">{{ check.step.label }}</button>
+        <button v-else-if="waiting && check.fix" type="button" class="btn quiet at-end" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
+        <RunAgain v-else-if="check.again" class="at-end" :again="check.again" />
       </template>
     </CheckList>
   </OpenSection>
@@ -83,9 +80,9 @@ const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) 
 </template>
 
 <style scoped>
-/* As high as the lines will be, with what is between them. */
+/* As high as the lines will be. */
 .coming {
-  min-height: calc(var(--lines, 1) * (max(36px, var(--touch)) + 1px));
+  min-height: calc(var(--lines, 1) * max(var(--h-control), var(--touch)));
   overflow: hidden;
 }
 </style>

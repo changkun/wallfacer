@@ -78,5 +78,6 @@ async function onKey(e: KeyboardEvent) {
 }
 .topbar--tight .page-tabs--bar > .tab {
   padding-inline: 7px;
+  font-size: var(--fs-sm);
 }
 </style>

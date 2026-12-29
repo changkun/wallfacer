@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // What a person or an agent has written, as it reads: Markdown with its
 // diagrams and the chips of what it names drawn. Its HTML is shown as text; see lib/markdown.ts.
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { beforeHalfLink, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from './diagram/diagrams';
-import { markWide } from './goesOn';
+import { useWideTables } from './goesOn';
 import { useChips } from './named';
 import type { Place } from '../lib/paths';
 
@@ -29,14 +29,11 @@ function onClick(e: MouseEvent) {
   e.preventDefault();
   emit('open', place);
 }
-let leave = () => {};
+useWideTables(host, () => html.value);
 watch(html, async () => {
   await nextTick();
   void enhanceMermaid(host.value);
-  leave();
-  leave = markWide(host.value);
 }, { immediate: true });
-onBeforeUnmount(() => leave());
 </script>
 
 <template>

@@ -33,6 +33,7 @@ import RecordingWarning from './RecordingWarning.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
 import Topbar from './Topbar.vue';
 import WhoseWorkspace from './WhoseWorkspace.vue';
+import { useNewTask } from './newTask';
 import { useAccount } from './useAccount';
 import { usePageLoading } from './usePageLoading';
 import { usePageTitle } from './usePageTitle';
@@ -87,7 +88,7 @@ watch(chatShown, (on) => { if (on) chatStarted.value = true; }, { immediate: tru
 
 useShortcuts({
   palette: () => { ui.showPalette = true; },
-  newTask: () => { ui.newTask = true; void router.push(BOARD); },
+  newTask: useNewTask(),
   terminal: () => { if (workspaces.activeId) dock.toggleTerminal(); },
   files: () => {
     if (workspaces.activeId) useFileTreeStore().wanted = true;

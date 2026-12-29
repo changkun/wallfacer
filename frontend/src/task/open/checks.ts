@@ -42,8 +42,6 @@ export interface Check {
   fix?: string;
   /** Checks it again, where the agent can do nothing about it. */
   again?: () => Promise<unknown>;
-  /** It is a question to the person. */
-  asks?: boolean;
   /** What can be done with the task that settles it, by the name that it has here. */
   step?: { id: TaskAction; label: string; title?: string };
 }

@@ -12,15 +12,14 @@ The **prompt** is what every task should do. A task knows nothing of the runs be
 
 While you have no routines, the tab shows a few examples. A press opens the window with the text of one, which you can change.
 
-The line under the prompt shows the rest. Press a value to change it:
+Beside the prompt, under it or on a phone above it, are the model and when the routine runs. Press one to change it:
 
 | Value | What it means |
 |---|---|
-| Workflow | The agents that work on the tasks; see [Agents and workflows](agent-graph.md). Without a choice, it is the default of the workspace at the time of each run. |
-| Model | The model that the agents use. |
+| Model | The model that the agents use, shown by its logo. |
 | Schedule | **Daily**, at a time, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
 
-**+** adds tags, [requirements](board.md#writing-a-task) and a [budget](board.md#writing-a-task). Every task of the routine gets them.
+**+** adds tags, [requirements](board.md#writing-a-task), a [budget](board.md#writing-a-task) and a workflow, which every task of the routine gets. The workflow is the [agents](agent-graph.md) that work on the tasks. Without a choice, it is the default of the workspace at the time of each run.
 
 A new routine is switched on. It runs every day at 9 unless you change that. With an interval, its first run is one interval after it was made.
 

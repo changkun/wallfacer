@@ -41,7 +41,7 @@ const stopping = useAction(async () => emit('change', await stopRecording(props.
     <button type="button" class="btn sm" :disabled="stopping.busy()" @click="stopping.run()">Stop</button>
   </NoteLine>
   <NoteLine v-else-if="sound?.state === 'waiting' || sound?.state === 'listening'">
-    <p role="status"><AppIcon name="spinner" :size="13" /> Transcribing{{ sound.done ? `: ${percent(sound.done)}` : '' }}. You can keep typing.</p>
+    <p role="status"><AppIcon name="spinner" :size="14" /> Transcribing{{ sound.done ? `: ${percent(sound.done)}` : '' }}. You can keep typing.</p>
   </NoteLine>
   <NoteLine v-else-if="rests">
     <p :role="sound!.problem === 'nobody' ? undefined : 'alert'">{{ why }}</p>

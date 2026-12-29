@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SHORTCUTS, hint, isTyping, keysOf, matches, type ShortcutId } from './shortcuts';
+import { isTyping } from './composing';
+import { SHORTCUTS, hint, keysOf, matches, type ShortcutId } from './shortcuts';
 
 const key = (k: string, init: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: k, ...init });
 

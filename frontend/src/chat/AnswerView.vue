@@ -179,6 +179,12 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
   font: 11.5px / 1.5 var(--font-mono);
   color: var(--ink-2);
 }
+/* Where there is no room beside the text, the first button begins the line below it. */
+@media (max-width: 600px) {
+  .answer__why + .btn {
+    margin-left: calc(-1 * var(--beside));
+  }
+}
 .answer__foot {
   display: flex;
   flex-wrap: wrap;

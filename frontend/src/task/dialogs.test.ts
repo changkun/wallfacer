@@ -34,7 +34,7 @@ const FILES = 'Files to attach';
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 /** Adds one of the fields that most tasks do not need. */
 async function add(option: string) {
-  await press('Add option');
+  await press('Insert');
   await press(option, document.querySelector('[role="menu"]')!);
 }
 /** What is set, a row for each thing. */
@@ -83,8 +83,8 @@ describe('a new task', () => {
     server();
     await open();
     expect([rows(), start()]).toEqual([[], 'Later']);
-    await press('Add option');
-    expect([...document.querySelectorAll('[role^="menuitem"]')].map(wordsOf)).toEqual(['Files…', 'Mention', 'Templates', 'Formatting', 'Tags', 'Blocked by', 'Requirements', 'Budget', 'Workflow']);
+    await press('Insert');
+    expect([...document.querySelectorAll('[role^="menuitem"]')].map(wordsOf)).toEqual(['Files…', 'Templates', 'Tags', 'Blocked by', 'Requirements', 'Budget', 'Workflow']);
     await escape();
     for (const option of ['Tags', 'Blocked by', 'Budget', 'Workflow']) {
       await add(option);
@@ -267,7 +267,7 @@ describe('a new task', () => {
   });
 
   /** What starts it, as the button in sight is called. */
-  const send = () => document.querySelector('.sheet-bar .btn:last-child')!.textContent;
+  const send = () => document.querySelector('.sheet-write .btn')!.textContent;
   async function schedule(way: string) {
     await press(/^Schedule/);
     await press(way);
@@ -382,7 +382,7 @@ describe('a new task', () => {
     expect(start()).toBe(`Every day at ${time(new Date(2026, 0, 1, 9).getTime())}`);
     await escape();
     // A routine waits for no task.
-    await press('Add option');
+    await press('Insert');
     expect(() => control('Blocked by')).toThrow();
     await escape();
     await press(/^Schedule/);
@@ -428,16 +428,16 @@ describe('a new task', () => {
     beforeEach(() => windowIs(390));
 
     const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
-    /** What is in the line at the foot of the sheet. */
-    const bar = () => dialog().querySelector<HTMLElement>('.sheet-bar')!;
-    const parts = () => [...bar().querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    /** The field with the text, which stands at the foot of the sheet. */
+    const parts = () => [...dialog().querySelector('.sheet-write .prompt-box')!.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
 
-    it('is a sheet whose line at the foot has all that can be added, and the one button', async () => {
+    it('is a sheet whose field has all that can be added, and the one button', async () => {
       const s = server();
       await open();
       expect(dialog().classList.contains('is-sheet')).toBe(true);
       expect(document.activeElement).toBe(prompt());
-      expect(parts()).toEqual(['Add option', 'Model: Claude, the default', 'Schedule: Later', 'Add']);
+      expect(parts()).toEqual(['Insert', 'Formatting', 'Mention', 'Add']);
+      expect(start()).toBe('Later');
       await schedule('Now');
       expect(parts().at(-1)).toBe('Start');
       await fill(prompt(), 'Fix the rail');
@@ -448,7 +448,7 @@ describe('a new task', () => {
     it('has the tools of the text only while they are asked for', async () => {
       server();
       await open();
-      await add('Formatting');
+      await press('Formatting');
       expect(parts()).toContain('Bold');
       await press('Formatting');
       expect(parts()).not.toContain('Bold');

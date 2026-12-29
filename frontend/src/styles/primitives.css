@@ -94,7 +94,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   color: var(--bg);
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  line-height: 18px;
+  line-height: calc(var(--fs-base) + 4px);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -286,6 +286,11 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 :is(.btn:not(.ghost, .quiet, .dashed, .danger), .icon-btn.solid):disabled {
   background: var(--ink-off) !important;
   color: var(--bg) !important;
+}
+/* In the corner of a field it is only a word, until there is something to send. */
+:is(.prompt-box, .prompt-box__bar) > .btn:disabled {
+  background: none !important;
+  color: var(--ink-3) !important;
 }
 .btn:is(.ghost, .lead, .dashed, .danger:not(.quiet)):disabled {
   border-color: var(--rule) !important;
@@ -644,7 +649,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-base);
-  line-height: 18px;
+  line-height: calc(var(--fs-base) + 4px);
   outline: none;
   transition:
     border-color var(--dur-hover),

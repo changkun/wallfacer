@@ -4,7 +4,6 @@
 package store_test
 
 import (
-	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -219,10 +218,9 @@ func TestParts_ANewCountIsTold(t *testing.T) {
 
 // What becomes of the task becomes of its parts.
 func TestParts_FollowTheTask(t *testing.T) {
-	ctx := context.Background()
 	statuses := func(t *testing.T, s *split) (all []store.TaskStatus) {
 		t.Helper()
-		for _, p := range s.ListWork(ctx) {
+		for _, p := range s.ListWork(t.Context()) {
 			if p.IsPart() {
 				all = append(all, p.Status)
 			}
@@ -233,20 +231,20 @@ func TestParts_FollowTheTask(t *testing.T) {
 		s := newSplit(t)
 		s.becomes(t, "first", store.TaskStatusDone)
 		s.becomes(t, "second", store.TaskStatusInProgress)
-		must(t, s.ForceUpdateTaskStatus(ctx, s.lead, store.TaskStatusWaiting))
+		must(t, s.ForceUpdateTaskStatus(t.Context(), s.lead, store.TaskStatusWaiting))
 		return s
 	}
 	cancelled := []store.TaskStatus{store.TaskStatusDone, store.TaskStatusCancelled, store.TaskStatusCancelled}
 
 	t.Run("cancelled", func(t *testing.T) {
-		s := begin(t)
+		s, ctx := begin(t), t.Context()
 		must(t, s.CancelTask(ctx, s.lead))
 		if got := statuses(t, s); !slices.Equal(got, cancelled) {
 			t.Errorf("the parts are %v, want %v", got, cancelled)
 		}
 	})
 	t.Run("deleted and restored", func(t *testing.T) {
-		s := begin(t)
+		s, ctx := begin(t), t.Context()
 		must(t, s.AccumulateSubAgentUsage(ctx, s.parts["first"], store.SandboxActivityImplementation, store.TaskUsage{CostUSD: 2}))
 		must(t, s.DeleteTask(ctx, s.lead, ""))
 		if got := s.ListWork(ctx); len(got) != 1 || len(s.ListDeletedWork(ctx)) != 4 {
@@ -262,7 +260,7 @@ func TestParts_FollowTheTask(t *testing.T) {
 		}
 	})
 	t.Run("begun again", func(t *testing.T) {
-		s := begin(t)
+		s, ctx := begin(t), t.Context()
 		must(t, s.AccumulateSubAgentUsage(ctx, s.parts["first"], store.SandboxActivityImplementation, store.TaskUsage{CostUSD: 2}))
 		must(t, s.ResetTaskForRetry(ctx, s.lead, "again", false))
 		if got := s.PartsOf(ctx, s.lead); len(got) != 3 || got[1].Status != store.TaskStatusInProgress {

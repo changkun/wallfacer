@@ -10,6 +10,15 @@ export function taskLink(id: string, tab?: string): RouteLocationPathRaw {
   return { path: BOARD, query: tab ? { task: id, tab } : { task: id } };
 }
 
+/** The map of the plan with a task open over it. */
+export const taskOnMap = (id: string): RouteLocationPathRaw => ({ path: PLAN, query: { view: 'map', task: id } });
+
+/** The task that lies open over the page of an address: over the board, or over the map of the plan. */
+export function taskIn({ path, query }: { path: string; query: Record<string, unknown> }): string {
+  const lies = path === BOARD || (path === PLAN && query.view === 'map');
+  return lies && typeof query.task === 'string' ? query.task : '';
+}
+
 /** Where to see tasks that were just made, and what a link there is called. */
 export function newTasks(ids: string[]): { label: string; to: RouteLocationPathRaw } {
   return { label: 'Open', to: ids.length === 1 ? taskLink(ids[0]) : { path: BOARD } };

@@ -116,7 +116,7 @@ describe('only bars are glass', () => {
       'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue',
       'FootPlace.vue', // the foot of a phone
       'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
-      'TaskDialog.vue', // the field for the message, over the end of each tab
+      'TaskPage.vue', // the tabs, and the field for the message over the end of each
     ]);
   });
 
@@ -327,7 +327,7 @@ describe('what a component may set by itself', () => {
       ['preview/RunningApp', '.running__address'], ['task/open/RelatedTasks', 'li'], ['task/open/TaskDetails', 'dd :deep(a)'],
     ];
     const low = pressed.filter(([file, on]) =>
-      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding): [^;]*var\(--touch\)/.test(r.does)));
+      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding|--row): [^;]*var\(--touch\)/.test(r.does)));
     expect(low).toEqual([]);
     // The rows of lists and menus have one look, with the height of a control.
     expect(blocksOf(read('src/styles/primitives.css')).find((r) => r.on === '.list-row')!.does).toContain('min-height: var(--h-control)');
@@ -371,6 +371,15 @@ describe('what a component may set by itself', () => {
     expect(own).toEqual(['WorkspaceBranches.vue .branches--folded .btn.branch-offer']); // a mark over its word, in the folded rail
   });
 
+  // What hides its overflow cuts off the part of a "g" that is below a line as high as the letters.
+  it('a line grows with the letters of a phone', () => {
+    const [wide, phone] = read('src/styles/tokens.css').split('@media (max-width: 860px) {') as [string, string];
+    const sizeOf = (css: string, name: string) => Number(new RegExp(`${name}: (\\d+)px`).exec(css)![1]);
+    for (const css of [wide, phone]) expect(sizeOf(css, '--head-line')).toBeGreaterThanOrEqual(1.2 * sizeOf(css, '--fs-lg'));
+    const looks = blocksOf(read('src/styles/primitives.css'));
+    for (const on of ['.btn', '.field']) expect(looks.some((r) => r.on === on && r.does.includes('line-height: calc(var(--fs-base) + 4px)'))).toBe(true);
+  });
+
   it('the number at a page of the folded sidebar ends with its entry, however long it is', () => {
     const number = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .page-sign--count')?.does;
     expect(number).toMatch(/right: 0;\s*left: auto;/);
@@ -412,6 +421,7 @@ describe('what a component may set by itself', () => {
     expect(grounds).toEqual([
       [':is(.btn, .icon-btn):disabled', 'none !important'],
       [':is(.btn:not(.ghost, .quiet, .dashed, .danger), .icon-btn.solid):disabled', 'var(--ink-off) !important'],
+      [':is(.prompt-box, .prompt-box__bar) > .btn:disabled', 'none !important'],
     ]);
   });
 
@@ -462,18 +472,24 @@ describe('what a component may set by itself', () => {
     expect(rules.filter(({ does }) => /font-weight:\s*([5-9]\d\d|bold)|font:\s*([5-9]\d\d|bold)\b/.test(does)).map(({ at }) => at)).toEqual([]);
   });
 
+  it('a text with tables shows at which edge one goes on', () => {
+    const texts = walk(resolve(root, 'src'), '.vue').map(rel).filter((f) => /prose-content[^>]*v-html/.test(read(f)));
+    expect(texts.length).toBeGreaterThan(3);
+    expect(texts.filter((f) => !read(f).includes('useWideTables('))).toEqual([]);
+  });
+
   it('only the title of a page or a dialog is strong, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
       'CodeToEnter.vue .code-to-enter',
       'ConnectPage.vue h1',
-      'ConversationView.vue .talk__title',
       'FirstRunPage.vue .first-run h1',
       'NameFields.vue .name-fields .name-fields__name',
       'NarrowPage.vue h1',
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
+      'TaskPage.vue h1',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',
@@ -495,8 +511,8 @@ describe('what a component may set by itself', () => {
   });
 
   // With a width of nothing the bar stayed in the line of the text and under it, so Save of a new note could not be pressed.
-  it('the bar of a field at the foot has a width of its own, which puts it below the text', () => {
-    expect(rules.find(({ at }) => at === 'foot-field.css .md-field--writing > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
+  it('the bar of a narrow field has a width of its own, which puts it below the text', () => {
+    expect(rules.find(({ at }) => at === 'field-shape.css .md-field--stacked:not(.md-field--bare) > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
   });
 
   it('a sheet is not cut at its round corners, where a browser would lose the fade of the field at its foot', () => {

@@ -5,7 +5,7 @@ import { createHead } from '@unhead/vue/client';
 import { afterEach, expect, vi } from 'vitest';
 import { createApp, h, nextTick, type App, type Component } from 'vue';
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia';
-import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router';
+import { createMemoryHistory, createRouter, type RouteRecordRaw, type RouterHistory } from 'vue-router';
 import type { WorkspaceState } from '../src/api/types';
 import type { AutomationSwitches } from '../src/api/types.gen';
 import MentionChip from '../src/chat/MentionChip.vue';
@@ -202,10 +202,10 @@ export function stores() {
   return pinia;
 }
 
-/** Shows a component at an address. Without routes there is one page, which is empty. */
-export async function show(component: Component, options: { pinia: ReturnType<typeof stores>; props?: Record<string, unknown>; at?: string; routes?: readonly RouteRecordRaw[] }) {
+/** Shows a component at an address. Without routes there is one page, which is empty. Only a history of the browser knows what was before. */
+export async function show(component: Component, options: { pinia: ReturnType<typeof stores>; props?: Record<string, unknown>; at?: string; routes?: readonly RouteRecordRaw[]; history?: RouterHistory }) {
   const router = createRouter({
-    history: createMemoryHistory(),
+    history: options.history ?? createMemoryHistory(),
     routes: options.routes ?? [{ path: '/:rest(.*)*', component: { template: '<div />' } }],
   });
   await router.push(options.at ?? '/board');

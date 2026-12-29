@@ -7,7 +7,7 @@ defineProps<{ title: string }>();
 
 <template>
   <details class="folded part">
-    <summary><AppIcon class="part__opens" name="chevron-right" :size="12" /> {{ title }}</summary>
+    <summary>{{ title }} <AppIcon class="part__opens" name="chevron-right" :size="12" /></summary>
     <div class="part__in"><slot /></div>
   </details>
 </template>
@@ -16,10 +16,10 @@ defineProps<{ title: string }>();
 .part > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: max(36px, var(--touch));
-  margin-inline: -6px;
-  padding: 0 6px;
+  gap: 6px;
+  min-height: max(var(--h-control), var(--touch));
+  margin-inline: -8px;
+  padding: 0 8px;
   border-radius: var(--r-sm);
   list-style: none;
   cursor: pointer;
@@ -37,18 +37,6 @@ defineProps<{ title: string }>();
   rotate: 90deg;
 }
 .part__in {
-  padding: 4px 0 18px 20px;
-}
-/* On a phone the arrow follows the word, as in the lines of the checks. */
-@media (max-width: 860px) {
-  .part > summary {
-    gap: 4px;
-  }
-  .part__opens {
-    order: 1;
-  }
-  .part__in {
-    padding-left: 0;
-  }
+  padding: 4px 0 18px;
 }
 </style>
