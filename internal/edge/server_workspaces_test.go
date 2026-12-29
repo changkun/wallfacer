@@ -103,7 +103,7 @@ func (s *workspaceServer) tryStart() (*ServerComponents, error) {
 	}, testFS(s.t), testFS(s.t))
 }
 
-// kept is where this wallfacer has the server that it has joined.
+// kept is where this Wallfacer has the server that it has joined.
 func (s *workspaceServer) kept() joining.Kept { return joining.In(filepath.Join(s.configDir, ".env")) }
 
 func (s *workspaceServer) workspaces() ([]workspace.Workspace, error) {

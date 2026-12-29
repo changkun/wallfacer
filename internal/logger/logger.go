@@ -51,7 +51,7 @@ func Init(format string) {
 // human-friendly handler for "text" and a structured JSON handler for "json".
 // It is the handler Init builds, exposed so a process can hand the same local
 // formatting to otel.Bootstrap as Config.Stdout. Bootstrap then tees records to
-// both this handler and the OTLP log bridge, which is what puts wallfacer's
+// both this handler and the OTLP log bridge, which is what puts Wallfacer's
 // terminal output on the same pipe as its traces.
 func NewFormatHandler(format string) slog.Handler {
 	opts := &slog.HandlerOptions{Level: slog.LevelDebug, AddSource: true}

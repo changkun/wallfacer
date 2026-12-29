@@ -9,19 +9,19 @@ import (
 	"testing"
 )
 
-// supportedToposPackages is the set of topos import paths ANY wallfacer package
+// supportedToposPackages is the set of topos import paths ANY Wallfacer package
 // may name directly. The root latere.ai/x/topos is the runtime surface;
 // latere.ai/x/topos/graph is the canonical authored-graph model (the shared
-// definition type both wallfacer and the control plane serialize), so it is
+// definition type both Wallfacer and the control plane serialize), so it is
 // supported surface, not an engine internal. Every other subpackage (sandbox,
 // hooks, the engine) stays behind a seam.
 var supportedToposPackages = map[string]bool{
 	"latere.ai/x/topos/graph": true,
 }
 
-// seamPackages maps a wallfacer package to the topos engine subpackages it is
+// seamPackages maps a Wallfacer package to the topos engine subpackages it is
 // the designated seam for. A seam confines an engine import to one package so
-// the rest of wallfacer depends on the seam rather than the engine directly.
+// the rest of Wallfacer depends on the seam rather than the engine directly.
 // internal/adversarial is the sole importer of the topos adversarial engine: it
 // holds the engine implementations (ReviewVerifier, HarnessCritic, the
 // fork-session proposer) and exposes its own Verifier/VerifyInput/VerifyResult
@@ -34,7 +34,7 @@ var seamPackages = map[string]map[string]bool{
 }
 
 // TestWallfacerImportsOnlyRootTopos enforces the embeddable boundary: no
-// wallfacer package may directly import a topos ENGINE subpackage
+// Wallfacer package may directly import a topos ENGINE subpackage
 // (latere.ai/x/topos/...) except the root package, the supported authoring
 // surface (supportedToposPackages), or a designated seam (seamPackages). This
 // keeps the runtime an implementation detail behind a seam. The whole module is

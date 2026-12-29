@@ -16,7 +16,7 @@ import (
 )
 
 // IndexFile is the name of the file that lists the notes, for agents and for people who
-// read the folder without wallfacer.
+// read the folder without Wallfacer.
 const IndexFile = "index.md"
 
 const indexHead = `# Notes

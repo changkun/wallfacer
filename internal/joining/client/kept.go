@@ -51,11 +51,11 @@ func (m Membership) isSame(o Membership) bool {
 // settings, for all that run with them.
 //
 // A token is a secret like the others there. What it belongs to stands in a file of its own,
-// so that a running wallfacer can look for a change every other second, and opens the keyring
+// so that a running Wallfacer can look for a change every other second, and opens the keyring
 // of the system only after one.
 type Kept struct{ envFile string }
 
-// In returns where a wallfacer whose settings are in envFile keeps them.
+// In returns where a Wallfacer whose settings are in envFile keeps them.
 func In(envFile string) Kept { return Kept{envFile} }
 
 func (k Kept) path() string { return filepath.Join(filepath.Dir(k.envFile), "server.json") }
@@ -121,7 +121,7 @@ func (k Kept) Finish(ctx context.Context, server Server, offer joining.Offer) (M
 // computer was in it already, that ends, and the new one has its place. With an error that is
 // an [Untold] it is kept all the same.
 //
-// The token comes first: once the file has changed, a running wallfacer takes both.
+// The token comes first: once the file has changed, a running Wallfacer takes both.
 func (k Kept) Save(ctx context.Context, m Membership, token string) (Membership, error) {
 	if err := os.MkdirAll(filepath.Dir(k.path()), 0o755); err != nil {
 		return Membership{}, fmt.Errorf("keep an organization: %w", err)

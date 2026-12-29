@@ -13,7 +13,7 @@ import (
 )
 
 // listen binds addr, or a free port on the same host when it is taken, by
-// another wallfacer for example. It returns the port it got.
+// another Wallfacer for example. It returns the port it got.
 func listen(ctx context.Context, addr string) (net.Listener, int, error) {
 	// ctx bounds the lookup of the address and not the listener.
 	var lc net.ListenConfig

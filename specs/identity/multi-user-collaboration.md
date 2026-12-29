@@ -67,13 +67,13 @@ For a team that shares a board this means:
 4. **No permission boundaries.** Everything is admin-equivalent. A junior contributor can rotate the org API key, disable autoimplement, delete production tasks, or edit the shared `AGENTS.md`, no different from the team lead who pays the bill.
 5. **Automation loops have no identity.** Autoimplement promotion, auto-retry, title generation and oversight runs write their events without an actor. In a multi-user setup that is audited these need clearly-named per-loop service actors, and the toggle that enables them needs an admin gate.
 
-Until presence, attribution UI, and RBAC exist on top of the data model, *"wallfacer runs in the cloud"* only means *"each user runs their own private wallfacer in the cloud."* That is a hosted single-tenant product, not a collaboration platform. This spec defines the work needed to close that gap.
+Until presence, attribution UI, and RBAC exist on top of the data model, *"wallfacer runs in the cloud"* only means *"each user runs their own private Wallfacer in the cloud."* That is a hosted single-tenant product, not a collaboration platform. This spec defines the work needed to close that gap.
 
 ---
 
 ## Tenant model
 
-A tenant is one **organization** (a team), and one wallfacer instance serves one tenant. Within it there can be many users, each authenticated, each attributed, each with a role.
+A tenant is one **organization** (a team), and one Wallfacer instance serves one tenant. Within it there can be many users, each authenticated, each attributed, each with a role.
 
 | Dimension | Design |
 |---|---|
@@ -109,7 +109,7 @@ Local authenticated benefits from the identity plumbing (event timeline shows *"
 
 Wallfacer consumes identity produced by the platform auth service. The principal surfaced to handlers is `auth.Identity` (from `auth.PrincipalFromContext`, internal/auth), carrying `Sub`, `OrgID`, whether it is a service, and whether it administers the installation. The roles in the organization stay in the token, which `internal/auth/latere` reads. This spec is **purely a consumer** of those claims; it adds no user model, no org model, no password storage, no invite flow.
 
-### Identity types wallfacer persists
+### Identity types Wallfacer persists
 
 The actor that lands on a stored mutation is two flat fields, not a nested struct. On `TaskEvent` these are `ActorSub` (the principal `Sub`) and `ActorType` (a `store.ActorType`, internal/store/actor.go). The handler stamps them via `store.WithActorPrincipal(ctx, sub, type)`; background writers stamp nothing, and their events have both fields empty.
 
@@ -122,15 +122,15 @@ The actor that lands on a stored mutation is two flat fields, not a nested struc
 
 The `store.ActorType` values are `ActorUser` (`"user"`) and `ActorService` (`"service"`); empty means an anonymous request, one with the server's API key only, or the runner. The planned "service actor" namespace (`service:<name>` sentinel **subs** for distinguishing automation loops) is a different thing from the `ActorService` **type** (which means "service-account JWT"). Reconciling the two is called out in Open Questions; it is not built.
 
-A `service:<name>` actor would be a reserved `ActorSub` namespace used when wallfacer's own automation mutates state on nobody's behalf. It is not minted by the auth service; it is a local constant. The UI would render service actors with a distinct chip color so the timeline is unambiguous: *"autoimplement moved task X to In Progress"*.
+A `service:<name>` actor would be a reserved `ActorSub` namespace used when Wallfacer's own automation mutates state on nobody's behalf. It is not minted by the auth service; it is a local constant. The UI would render service actors with a distinct chip color so the timeline is unambiguous: *"autoimplement moved task X to In Progress"*.
 
 ### Roles
 
 The platform JWT names the installation administrator as the role `platform_admin`, beside the caller's roles in the organization (`owner`, `admin`, `member`). It carries no scopes. Wallfacer's admin/editor/viewer model in the RBAC section is written to map onto **scopes**, which is the second premise above that does not fit. Defining the mapping is part of the `rbac-matrix` child spec. The one enforcement wrapper in the code is `requireAdministrator` (internal/edge/access.go), which admits `platform_admin` only.
 
-The minimum viable permission set wallfacer recognizes:
+The minimum viable permission set Wallfacer recognizes:
 
-| Role (scope group) | Within wallfacer |
+| Role (scope group) | Within Wallfacer |
 |---|---|
 | `admin` | All editor permissions + settings, env, API keys, executor routing, autoimplement toggles, instruction templates, member removal (via auth service), task force-delete, audit log access |
 | `editor` | Create/update/cancel/feedback/delete-own tasks; edit specs; edit instructions; write in chats; dispatch specs |
@@ -140,7 +140,7 @@ Callers with no recognized scope default to `viewer`. The `platform_admin` role 
 
 ### Fallback: local / anonymous modes
 
-In deployments where the auth service is not configured, wallfacer continues to run in single-user anonymous mode. In that mode `PrincipalFromContext` returns no principal, the store records empty `CreatedBy` / `ActorSub`, and the RBAC wrappers are not installed on the router (equivalent to everyone being `admin`). Self-hosted anonymous use stays as it is.
+In deployments where the auth service is not configured, Wallfacer continues to run in single-user anonymous mode. In that mode `PrincipalFromContext` returns no principal, the store records empty `CreatedBy` / `ActorSub`, and the RBAC wrappers are not installed on the router (equivalent to everyone being `admin`). Self-hosted anonymous use stays as it is.
 
 ---
 
@@ -201,7 +201,7 @@ Four concerns, in order of complexity. All four are pending.
 instance. Across instances the source of presence and comments is the [cloud
 coordination plane](../cloud/latere-integration/coordination-plane.md):
 signed-in local instances each hold one outbound connection to a coordinator on
-wallfacerd, so presence aggregates across instances and teammates on their own
+`wallfacer web`, so presence aggregates across instances and teammates on their own
 machines collaborate. Both deployment models are supported (local-first sync is
 primary; a hosted instance shared by an org is an alternative and one more client
 of the same coordinator). The RBAC matrix, audit log, attribution, and
@@ -349,7 +349,7 @@ In the code: these routes do not exist, because the agent that proposed ideas wa
 |---|:-:|:-:|:-:|---|
 | `GET /api/explorer/*` | ✓ | ✓ | ✓ | |
 | `PUT …/explorer/file` | - | ✓ | ✓ | |
-| `GET …/terminal/ws` | - | - | ✓ | **Admin only**, terminal gives shell access to the wallfacer server pod |
+| `GET …/terminal/ws` | - | - | ✓ | **Admin only**, terminal gives shell access to the Wallfacer server pod |
 
 ### Configuration & Settings (admin-only)
 
@@ -504,7 +504,7 @@ Every event line prefixed with the actor (from `TaskEvent.ActorSub` / `ActorType
 
 - **Admin-only tabs are hidden** (not just disabled) from editors and viewers. This communicates the permission boundary without a nag.
 - A new **Audit Log** tab under admin settings.
-- A new **Members** tab showing the org member list (from `GET /api/org/members`) with their role badge. Role management is a link out to the auth service; wallfacer does not edit roles.
+- A new **Members** tab showing the org member list (from `GET /api/org/members`) with their role badge. Role management is a link out to the auth service; Wallfacer does not edit roles.
 
 ### Online count (`frontend/src/shell/Topbar.vue`)
 
@@ -605,7 +605,7 @@ Each child is `large` or smaller and dispatchable as a single agent task once it
 5. Editing the shared `AGENTS.md` concurrently from two admins: one commits, the other gets a merge UI showing both versions.
 6. Toggling autoimplement is admin-only; the audit log has a `config.edit` entry with the admin's actor and the old→new value. Every task promoted by autoimplement carries `service:autoimplement` as its state-change actor in the timeline.
 7. Creating a private thread and sending messages: a peer member's `GET …/agent/messages` for that thread returns 404 (not 403).
-8. Upgrading a pre-multi-user wallfacer installation preserves all existing tasks, which appear with empty (legacy) attribution rendered as *"(unknown)"* on legacy events and `admin`-equivalent behavior until the auth service is configured. (The store-side legacy handling exists in `Principal.Sees`.)
+8. Upgrading a pre-multi-user Wallfacer installation preserves all existing tasks, which appear with empty (legacy) attribution rendered as *"(unknown)"* on legacy events and `admin`-equivalent behavior until the auth service is configured. (The store-side legacy handling exists in `Principal.Sees`.)
 9. Audit log endpoint rejects non-admin reads and never leaks token values: fuzz test with every admin-touched endpoint confirms no secret-shaped string appears in any audit entry.
 10. `GET /api/me` returns the caller's principal derived from the JWT/cookie; no local user table is introduced.
 
@@ -621,4 +621,4 @@ Each child is `large` or smaller and dispatchable as a single agent task once it
 6. **Guest / external-reviewer role.** Common ask: invite a non-member to view one task. Deferred; would need per-task ACL in addition to the role system. Noted for follow-up.
 7. **Workspace-group per-member override.** Done by the address of a workspace: every tab shows the one that its address names, and nobody moves somebody else.
 8. **Agent actor identity in multi-user context.** When two users both trigger title generation on different tasks, the agents are indistinguishable from each other. Not a correctness issue but makes the timeline noisy. Considered for agent-side telemetry later.
-9. **Removing a member's in-flight work.** When an org removes a member at the auth service, wallfacer discovers this lazily on the next JWT refresh. Tasks the member has *in progress* continue running; this is the right default (don't lose agent work) but should surface in the audit log as *"Alice's access revoked, 2 of her tasks still running."* Exact behavior noted for the child spec.
+9. **Removing a member's in-flight work.** When an org removes a member at the auth service, Wallfacer discovers this lazily on the next JWT refresh. Tasks the member has *in progress* continue running; this is the right default (don't lose agent work) but should surface in the audit log as *"Alice's access revoked, 2 of her tasks still running."* Exact behavior noted for the child spec.

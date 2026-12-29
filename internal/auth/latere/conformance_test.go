@@ -12,8 +12,8 @@ import (
 	"latere.ai/x/pkg/authkit/oidc"
 )
 
-// TestConformance runs the family's rule R2 against the validator wallfacer
-// installs: wallfacer is admitted and nothing else, and the
+// TestConformance runs the family's rule R2 against the validator Wallfacer
+// installs: Wallfacer is admitted and nothing else, and the
 // issuer is called for its key set alone.
 func TestConformance(t *testing.T) {
 	conformance.Run(t, conformance.Service{

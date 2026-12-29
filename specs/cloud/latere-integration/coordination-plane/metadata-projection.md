@@ -174,7 +174,7 @@ every connected instance's pushes:
   after a **90-day** window. History dashboards beyond 90 days read from the
   rollups, not raw events.
 - **Usage rollups:** kept long-term (daily/weekly buckets) since they are small
-  and are the cost-visibility value. They feed no charge: wallfacer bills for
+  and are the cost-visibility value. They feed no charge: Wallfacer bills for
   nothing. Default cap: 13 months of buckets.
 - On instance disconnect the projection is retained (history does not vanish
   when a laptop closes); it is refreshed on the next reconnect via the rebuild
@@ -183,17 +183,17 @@ every connected instance's pushes:
 ### Storage (decided)
 
 **A thin coordinator-owned store on wf.latere.ai**, co-located with the
-wallfacerd coordinator. Rejected alternatives and why:
+`wallfacer web` coordinator. Rejected alternatives and why:
 
 - **Identity org metadata.** Consume-don't-absorb cuts the other way here:
-  stuffing wallfacer's derived task/usage read-model into the Identity service
+  stuffing Wallfacer's derived task/usage read-model into the Identity service
   would make Identity carry wallfacer-domain data it does not own. The
-  coordinator owns wallfacer's own concepts, so it owns their projection.
+  coordinator owns Wallfacer's own concepts, so it owns their projection.
 - **The platform's Storage capability.** A file store, not a queryable one;
   dashboards need aggregation queries (group-by member / model / status / time
   bucket) that a file store does not serve.
 
-The store is **tiered**, because wallfacerd is designed to run several replicas
+The store is **tiered**, because `wallfacer web` is designed to run several replicas
 (see [connection](connection-and-presence/connection.md), horizontal scaling) and
 the read-model must be shared, not per-replica:
 
@@ -258,7 +258,7 @@ scope by construction (that data never left the instance).
 ## Open questions
 
 1. **Hosted runs.** A task that runs as a hosted agent session
-   ([hosted executor](../topos-remote-executor.md)) is still a wallfacer task,
+   ([hosted executor](../topos-remote-executor.md)) is still a Wallfacer task,
    so its status and usage are projected like any other. Two things differ. Its
    cost is the amount the platform billed, not an estimate from token counts.
    And the platform's console already shows that session's cost to the person

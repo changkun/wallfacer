@@ -21,7 +21,7 @@ import (
 var errLocal = errors.New("ical: the address leads into the local network")
 
 // newTransport returns what the file is asked for with. An address, and each one that
-// it leads to, was given by somebody who may want wallfacer to ask the devices of the
+// it leads to, was given by somebody who may want Wallfacer to ask the devices of the
 // local network for something. So the address that is really dialled is checked, after
 // the name was looked up. thisComputer allows those of this computer.
 //

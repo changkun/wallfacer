@@ -144,7 +144,7 @@ newer peer does not break an older one (forward-compatible).
 
 ## Two registry roles (the seam that survives multiple replicas)
 
-With **more than one replica** of wallfacerd, a local instance's WSS
+With **more than one replica** of `wallfacer web`, a local instance's WSS
 load-balances to **one** replica (its home replica) and stays there for the
 connection's life
 (a single long-lived socket needs no session affinity); only that replica can
@@ -187,7 +187,7 @@ content data.
 
 Cross-replica state reuses the **shared managed Valkey** (`latere-valkey`,
 Redis-compatible, TLS `rediss://`), a cluster other Latere services share;
-wallfacer has its own secret for it and namespaces every key
+Wallfacer has its own secret for it and namespaces every key
 under `wf:coord:*`. Config-gated by `WALLFACER_REDIS_URL`, which the deployment
 sets and no code reads yet: **absent** selects
 `memDirectory` (local dev, current `replicas: 1`, byte-identical to single

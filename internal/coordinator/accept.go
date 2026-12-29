@@ -120,7 +120,7 @@ func (p Peer) still(ctx context.Context) bool { return p.Still == nil || p.Still
 // checked.
 func (c *Coordinator) Serve(w http.ResponseWriter, r *http.Request, p Peer) {
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		// The dialer is a programmatic wallfacer instance authenticated by its
+		// The dialer is a programmatic Wallfacer instance authenticated by its
 		// bearer JWT, not a browser, so there is no Origin to check (this is not
 		// a CSRF surface). Auth is the JWT validated upstream of this handler.
 		InsecureSkipVerify: true,

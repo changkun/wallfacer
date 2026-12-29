@@ -4,7 +4,7 @@
 // but not take the place of the console.
 defineProps<{ address: string; /** Whether the page allows to be shown inside another one. */ framed: boolean; phone: boolean }>();
 
-/** The app runs where wallfacer does, and its address leads to the computer of the browser. */
+/** The app runs where Wallfacer does, and its address leads to the computer of the browser. */
 const here = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(window.location.hostname);
 </script>
 

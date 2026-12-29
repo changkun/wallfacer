@@ -42,7 +42,7 @@ func writeEnvFile(t *testing.T, lines string) string {
 }
 
 // TestInProcessModel covers the runner-side derivation of a ModelConfig from
-// wallfacer's .env credential settings: a bare key selects Direct, a key plus a
+// Wallfacer's .env credential settings: a bare key selects Direct, a key plus a
 // base URL routes through Lux (passing the URL/key/model through), and the
 // absence of an env file or an Anthropic key is refused with
 // ErrNoModelCredential. No model is

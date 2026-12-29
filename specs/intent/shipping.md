@@ -40,7 +40,7 @@ with none.
 - **"Done" is not the end.** A task is done when it is merged. Whether `main` still
   passes, and whether users have the change, is found out elsewhere.
 - **Without a pull request nobody watches.** Whoever pushes to `main` learns of a failed
-  check after the push. Today no part of wallfacer hears of it.
+  check after the push. Today no part of Wallfacer hears of it.
 
 ## Two choices, and no editor for workflows
 
@@ -51,7 +51,7 @@ with none.
 | **Pull request** | Somebody has merged it |
 | **Pull request that merges itself** | It was merged, by itself as soon as the rules of the repository are met. It goes through the merge queue where there is one |
 
-| How it is released | What wallfacer does |
+| How it is released | What Wallfacer does |
 |---|---|
 | **Not at all** (the default) | Nothing |
 | **Each landing** | Shows what became of the commit: its workflow, its deployment |
@@ -123,7 +123,7 @@ a review."
 
 ### Suggested, not guessed
 
-When a workspace is made or gets another folder, wallfacer reads what is there and proposes
+When a workspace is made or gets another folder, Wallfacer reads what is there and proposes
 the sentence. A repository that does not fit the workspace is proposed as an exception:
 
 | Found | Proposed |
@@ -158,7 +158,7 @@ without the server there is one proposal less.
 
 **The choices are not kept in a file of the repository.** An agent works in the
 repository and could change the rule that its own work has to pass. They are in the data
-of wallfacer, where a person changes them.
+of Wallfacer, where a person changes them.
 
 ## The way of a task
 
@@ -283,7 +283,7 @@ What the tag started is shown until it ends: "Release v0.8.0, 3 of 4 jobs passed
 fails, there is the log, "Run again", and "Fix it".
 
 **Only a person releases.** A tag is seen by everybody, and tools keep copies of what it
-named. For the same reason wallfacer never moves or deletes a tag. A broken release is
+named. For the same reason Wallfacer never moves or deletes a tag. A broken release is
 followed by the next version.
 
 ## What is known without a host
@@ -349,7 +349,7 @@ Buildkite, Jenkins and CircleCI do as statuses of a commit.
 with tags of their own in one repository, pull requests that build on each other, a
 pull request from a fork to the original repository, the template that a repository has
 for pull requests, a time in which nothing may land, more than one account on a host, and
-telling somebody who does not look at wallfacer that `main` fails. Each would be one more
+telling somebody who does not look at Wallfacer that `main` fails. Each would be one more
 value or field, not another design.
 
 ## Assumptions
@@ -372,7 +372,7 @@ Steps 1 to 6 are built. Step 7 waits for the server.
 1. **The choices** of a workspace and its exceptions, with *this computer* and *push* from
    the landing queue behind them, and the sentence in the settings.
 2. **The shipping page** with our line, the last commits and what is not released.
-3. **Releasing with a tag**, by wallfacer or by a command. No host is needed.
+3. **Releasing with a tag**, by Wallfacer or by a command. No host is needed.
 4. **Checks of `main`** and "Fix it". From here on it needs the connection of
    [GitHub](github.md).
 5. **Both kinds of pull request** as ways to land, and the line of steps on a task.

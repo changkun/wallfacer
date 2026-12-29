@@ -50,7 +50,7 @@ and how it is used in the [guide](../../docs/guide/rules.md).
 This decides the design, so it comes first.
 
 Agents run on the computer of a member, with the member's rights and git credentials. A member
-can change wallfacer, or push from a terminal. So **a rule that is held on that computer
+can change Wallfacer, or push from a terminal. So **a rule that is held on that computer
 prevents mistakes and not intentions**. What must not be possible has to be held where the member has no
 rights: at the host of the repository.
 
@@ -190,7 +190,7 @@ Exception: not by a pull request (the site was down)
 |---|---|
 | It cannot be lost, and is with what it is about | A database on a server would be a second truth |
 | Nobody has to run a server for it | It works for one person as well |
-| Every tool that reads git can read it | It outlives wallfacer |
+| Every tool that reads git can read it | It outlives Wallfacer |
 | It names no more than git does already | The author is there anyway |
 
 - `Accepted-by: automation` stands there when no person did. That is the line that matters most later. The name

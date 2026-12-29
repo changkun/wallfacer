@@ -41,7 +41,7 @@ Every member has a board of their own, and the page of the organization lays the
 A **board** belongs to the team and not to a computer. It has a name, the repositories that it is
 about, and an owner: whoever made it, until they hand it on. Everybody in the organization
 who can read all of these repositories can open it, and does the same things there, in their own
-wallfacer or on the page of the server.
+Wallfacer or on the page of the server.
 
 A **task** has:
 
@@ -176,7 +176,7 @@ Switches, limits, programs and models stay a matter of each computer.
 ## Constraints
 
 - A person alone, without a server or a network, has every function that they have now.
-- A computer with an older wallfacer sees no shared board. It shows its own work as before.
+- A computer with an older Wallfacer sees no shared board. It shows its own work as before.
 - The names of people are those of the server, as on its other pages.
 
 ## Left out

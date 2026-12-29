@@ -6,7 +6,7 @@
 //
 // The files are written by the services, but much of what is in them was written by
 // strangers, whose invitations are in a calendar as soon as they were sent. So a file
-// may hold anything, and must neither stop wallfacer nor keep it busy.
+// may hold anything, and must neither stop Wallfacer nor keep it busy.
 package ical
 
 import (

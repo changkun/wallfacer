@@ -24,7 +24,7 @@ const (
 	LocalNetwork ProblemCode = "local_network"  // the address leads into the network of this computer
 	Limited      ProblemCode = "limited"        // the service wants fewer requests
 	Ended        ProblemCode = "ended"          // the service has ended the connection
-	NotAsked     ProblemCode = "not_asked"      // macOS was not asked for the program in which wallfacer runs
+	NotAsked     ProblemCode = "not_asked"      // macOS was not asked for the program in which Wallfacer runs
 	NotPermitted ProblemCode = "not_permitted"  // macOS does not let that program read calendars
 	WriteOnly    ProblemCode = "write_only"     // macOS lets it only add events
 	NoAnswer     ProblemCode = "no_answer"      // nobody has answered the question of macOS or Google

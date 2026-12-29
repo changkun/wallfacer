@@ -51,7 +51,7 @@ type office struct {
 	hers, his *mate
 }
 
-// A mate is a member with the wallfacer of their computer.
+// A mate is a member with the Wallfacer of their computer.
 type mate struct {
 	*api
 	servertest.Member

@@ -59,9 +59,9 @@ The existing `wallfacer status -watch` is a minimal terminal view: it polls and 
 
 The TUI operates in two modes:
 
-1. **Standalone mode** (default): The TUI binary starts the wallfacer task board server in-process (the same setup `wallfacer run` performs) and connects to it internally. It does not open a browser. This is the zero-config experience: `wallfacer tui` gives you everything.
+1. **Standalone mode** (default): The TUI binary starts the Wallfacer task board server in-process (the same setup `wallfacer run` performs) and connects to it internally. It does not open a browser. This is the zero-config experience: `wallfacer tui` gives you everything.
 
-2. **Client mode**: The TUI connects to an already-running wallfacer server via `--addr`. Useful when the server runs as a daemon or on a remote host: `wallfacer tui --addr http://remote:8080`. Also useful for multiple views into the same server (e.g., one TUI per tmux pane for different concerns).
+2. **Client mode**: The TUI connects to an already-running Wallfacer server via `--addr`. Useful when the server runs as a daemon or on a remote host: `wallfacer tui --addr http://remote:8080`. Also useful for multiple views into the same server (e.g., one TUI per tmux pane for different concerns).
 
 In both modes, the TUI is a pure API client. It uses the same HTTP endpoints and SSE streams as the web UI. No new server-side code is needed for core functionality.
 
@@ -474,7 +474,7 @@ Both should be supported. The inline textarea for quick prompts, `$EDITOR` for c
 
 ### 5. SSH and remote access
 
-When connecting to a remote wallfacer server via `wallfacer tui --addr http://remote:8080`:
+When connecting to a remote Wallfacer server via `wallfacer tui --addr http://remote:8080`:
 - **Authentication**: The `--api-key` flag or `WALLFACER_SERVER_API_KEY` env var provides the Bearer token, which the server asks for (`requireKey` in `internal/edge/access.go`).
 - **Latency**: SSE events may arrive with delay. The TUI should show "last updated" timestamps and handle reconnection gracefully.
 - **Network interruption**: The SSE client should reconnect with backoff. During disconnection, the board shows a "disconnected" indicator and the last-known state.

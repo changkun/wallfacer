@@ -253,7 +253,7 @@ func printBoard(addr, workspace string, tasks []taskSummary) {
 func RunStatus(configDir string, args []string) {
 	fs := flag.NewFlagSet("status", flag.ExitOnError)
 	defaultAddr := cmp.Or(os.Getenv("ADDR"), "http://localhost:8080")
-	addr := fs.String("addr", defaultAddr, "wallfacer server address (or ADDR env var)")
+	addr := fs.String("addr", defaultAddr, "address of the server (or ADDR env var)")
 	watch := fs.Bool("watch", false, "re-render every 2 seconds until Ctrl-C")
 	jsonOut := fs.Bool("json", false, "print the tasks as the JSON that the server sends, for scripting")
 	workspace := fs.String("workspace", "", "name or id of the workspace (default: the one opened last)")

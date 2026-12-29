@@ -29,7 +29,7 @@ dispatched_task_id: null
 Wallfacer has two jobs that need different things. On a person's computer it runs
 agents on their code. On a server it brings people together. This spec gives each
 its own part around a shared core, lets people sign in through any provider, and
-gives wallfacer organizations of its own.
+gives Wallfacer organizations of its own.
 
 All six [steps](#steps) are built and can be used: each workspace has a board and an
 address of its own, the two parts are apart, people sign in to `wallfacer web` and belong
@@ -73,7 +73,7 @@ As it was before this spec:
 | Never | Listens to the network without a key | Runs an agent, opens a shell, or holds code |
 
 The last row is the important one. A server that runs agents for many people runs
-code of strangers next to each other, which needs isolation that wallfacer does
+code of strangers next to each other, which needs isolation that Wallfacer does
 not have. As long as agents run on edges, the server needs none, and code stays
 where it is. Runs on a remote machine stay the subject of the
 [hosted executor](latere-integration/topos-remote-executor.md).
@@ -142,7 +142,7 @@ of the board**, and the server does not start when one is not. A handler cannot 
 the check, because it is given the board only after it.
 
 The check looks at the workspace and at the organization in the address. Until an edge
-belongs to an organization of wallfacer, the second is `local` while nobody is signed
+belongs to an organization of Wallfacer, the second is `local` while nobody is signed
 in, `personal` for a person without an organization, and else the id that the sign-in
 gives. The role of a member is looked up in the same place once there are members.
 
@@ -215,7 +215,7 @@ not taken for that of another.
 A sign-in asks who the person is and for nothing else. Access to repositories, a
 calendar or a drive is a connection of its own, made where it is needed.
 
-**Everything after `Finish` is wallfacer's own.** The session is a random id in a
+**Everything after `Finish` is Wallfacer's own.** The session is a random id in a
 cookie and a row in the database. The provider's tokens are not kept. This makes
 a session independent of how long a provider's token lives, lets an owner end
 sessions, and lets a person change the organization without signing in again.
@@ -341,11 +341,11 @@ Latere, so comments work with each provider.
 | Spec | It said | Now |
 |---|---|---|
 | [third-party-oidc](../identity/third-party-oidc.md) | GitHub is out of scope; gaps are closed in `authkit` | GitHub is a provider. This spec replaces that one |
-| [multi-user-collaboration](../identity/multi-user-collaboration.md) | No people or organizations in wallfacer; one process per organization | Wallfacer has both; one process for all |
+| [multi-user-collaboration](../identity/multi-user-collaboration.md) | No people or organizations in Wallfacer; one process per organization | Wallfacer has both; one process for all |
 | [latere-integration](latere-integration.md) | Identity is Latere's | Sign-in is any provider's. The platform's features still need Latere |
 | Platform-native, dropped since | A hosted board is no goal | Stays. The server runs no agents |
 
-Signing in with GitHub gives access to nothing. What wallfacer may do in a
+Signing in with GitHub gives access to nothing. What Wallfacer may do in a
 person's repositories is a connection of its own, kept on the edge:
 [GitHub](../intent/github.md).
 
@@ -354,7 +354,7 @@ person's repositories is a connection of its own, kept on the edge:
 1. **Scope and board.** Built. The workspace is in the address, and what belongs to one
    workspace is its board's. Useful on an edge alone: two workspaces in two tabs.
 2. **Two parts.** Built. `internal/edge` and `internal/server`; the flag is gone.
-3. **Sign-in** with `oidc` and `github`, and wallfacer's sessions. Built in
+3. **Sign-in** with `oidc` and `github`, and Wallfacer's sessions. Built in
    `internal/signin`, `internal/server` and `frontend/src/server`, and served by
    `wallfacer web` since 2026-12-25.
 4. **Organizations**, invitations and the switch. Built in the same places, with step 3.
@@ -400,7 +400,7 @@ person's repositories is a connection of its own, kept on the edge:
    [their tasks on the server](local-edge-and-server/shared-board.md), and one's own board stays on the computer.
 2. **Organizations of its own, or those of the provider?** GitHub, Latere and
    Keycloak each have groups of their own shape, and Google has none. Suggested:
-   wallfacer's own. Taking over members from a provider can be added.
+   Wallfacer's own. Taking over members from a provider can be added.
 3. **Are workspaces that nobody looks at automated?** Answered: yes. Each board follows
    its own switches, and [one limit](#one-limit-for-the-whole-server) keeps the number of
    agents in bounds.

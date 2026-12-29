@@ -30,7 +30,7 @@ const (
 	Topos ID = "topos"
 )
 
-// Harness adapts a coding-agent CLI to wallfacer's canonical task model.
+// Harness adapts a coding-agent CLI to Wallfacer's canonical task model.
 type Harness interface {
 	// ID returns the harness identifier.
 	ID() ID

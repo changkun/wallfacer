@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package cli has one function for each subcommand of wallfacer.
+// Package cli has one function for each subcommand of Wallfacer.
 //
 //	run      the board: a server on the user's machine
 //	status   what is on the board of a running server

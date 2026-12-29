@@ -70,7 +70,7 @@ func factsOf(f production.Fault, of production.Source) string {
 	return strings.Join(lines, "\n")
 }
 
-// contextOf says what wallfacer knows besides.
+// contextOf says what Wallfacer knows besides.
 func contextOf(note ErrorNote) string {
 	var said []string
 	if s := note.Since; s != nil {

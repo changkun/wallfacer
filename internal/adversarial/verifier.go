@@ -9,7 +9,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
-// Verifier is the wallfacer-side post-run verification interface. The handler
+// Verifier is the Wallfacer-side post-run verification interface. The handler
 // holds one and calls it after a task finishes; [ReviewVerifier] is the only
 // implementation. The type is declared here rather than aliased onto the topos
 // engine's Verifier so that the engine's integration surface stays confined to

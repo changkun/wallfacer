@@ -105,7 +105,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 
 Integration track. Latere is one platform: one console (`platform.latere.ai`), one API origin (`https://api.latere.ai/v1/<capability>`), one issuer, one credential. Wallfacer is an application on it. For a run on the platform it calls the **Agents** capability and nothing beneath it: it creates no sandbox, stages no files, and holds no provider key for a remote run. Every seam is config-gated, so Wallfacer works without the platform.
 
-The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator (`wallfacer web`, run by the team itself) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is wallfacer's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and wallfacer fetches it back.
+The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator (`wallfacer web`, run by the team itself) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is Wallfacer's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and Wallfacer fetches it back.
 
 | Spec | Status | Delivers |
 |------|--------|----------|
@@ -118,7 +118,7 @@ The track has **two axes** (see the umbrella). **Axis A, the coordination plane 
 | ↳↳ [coordination-plane/metadata-projection.md](cloud/latere-integration/coordination-plane/metadata-projection.md) | Drafted | A copy of chosen fields of tasks at latere.ai, for history and usage of a team; prompts and code are never among them. Unbuilt. |
 | ↳ [latere-integration/topos-remote-executor.md](cloud/latere-integration/topos-remote-executor.md) | Drafted | A task that the person sends to the Latere platform runs there as an agent session; its events appear on the task, and its branch is fetched back. Unbuilt. |
 | [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Stale | The board itself hosted on the platform, with every agent running there too. Unbuilt. It takes the cloud mode of `wallfacer run` as the server, which is gone; whether a board is hosted at all is undecided. |
-| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. Each workspace has a board and an address, and computers join a server. |
+| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of Wallfacer itself. Each workspace has a board and an address, and computers join a server. |
 | ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. Only who can read the code sees it. |
 | ↳ [local-edge-and-server/shared-board.md](cloud/local-edge-and-server/shared-board.md) | Complete | A team works on one board. A task has a reporter and an owner, whose computer runs it. The text is on the server; code and output are not. Who cannot read a repository sees nothing that is about it. |
 | ↳ [local-edge-and-server/comment-keys.md](cloud/local-edge-and-server/comment-keys.md) | Complete | A key in the repository proves that somebody can read it, also for the comments on specs. Each thread is bound to the key that its author showed. |
@@ -154,7 +154,7 @@ Signing in is optional in every mode on one's own machine:
 3. **Hosted execution (Phase 3+, gated by demand):** a task the user sets to `hosted` runs as an agent session on the Latere platform ([topos-remote-executor.md](cloud/latere-integration/topos-remote-executor.md)). The repository travels by git; the session's workload, credentials, model access and budget are the platform's.
 4. **Hosted board (undecided):** the board itself running as a hosted workload, with hosted execution only ([cloud-infrastructure.md](cloud/cloud-infrastructure.md)).
 
-Why no wallfacer-owned sandbox or control plane? The platform composes sandbox lifetime, credential injection, repository delivery and budgets into one session. A second composition in wallfacer would need the same guarantees and a second audit trail.
+Why no Wallfacer-owned sandbox or control plane? The platform composes sandbox lifetime, credential injection, repository delivery and budgets into one session. A second composition in Wallfacer would need the same guarantees and a second audit trail.
 
 ---
 
@@ -193,7 +193,7 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 **Within cloud platform:**
 - [latere-integration.md](cloud/latere-integration.md) is the umbrella; read it first.
 - Axis A continues on the connection that exists: presence, then the metadata projection, then remote control.
-- The hosted executor is the only Latere remote executor. It builds on the way a Topos run is followed in the server (`runInProcess`, `internal/runner/agentic.go`), and its first end-to-end run waits on the issuer letting wallfacer's sign-in client mint a token for `api.latere.ai`.
+- The hosted executor is the only Latere remote executor. It builds on the way a Topos run is followed in the server (`runInProcess`, `internal/runner/agentic.go`), and its first end-to-end run waits on the issuer letting Wallfacer's sign-in client mint a token for `api.latere.ai`.
 - The hosted board waits on a product decision and on the repository question in its spec.
 
 **Cross-track:**

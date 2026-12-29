@@ -6,7 +6,7 @@
 // service ([OptionalAuth], [Auth]), or from the session cookie of a browser
 // ([CookieAuth]). Either way auth.PrincipalFromContext returns who it is.
 //
-// It is a package of its own because the core of wallfacer reads who asks and
+// It is a package of its own because the core of Wallfacer reads who asks and
 // has no library for sign-in. The commands put it in front of the core.
 package latere
 

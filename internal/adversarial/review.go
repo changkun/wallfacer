@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package adversarial wires wallfacer's harnesses into the topos adversarial
+// Package adversarial wires Wallfacer's harnesses into the topos adversarial
 // debate protocol. It provides implementations of [Verifier] — the
-// wallfacer-side verification interface — backed by wallfacer's runner.
+// Wallfacer-side verification interface — backed by Wallfacer's runner.
 //
-// This package is the single wallfacer seam onto the topos adversarial engine
+// This package is the single Wallfacer seam onto the topos adversarial engine
 // (latere.ai/x/topos/adversarial and its claude proposer): it holds the engine
 // implementations, so it names the engine, and the embeddable-boundary guard
-// (internal/inprocess) permits those imports only here. Every other wallfacer
+// (internal/inprocess) permits those imports only here. Every other Wallfacer
 // package depends on this package's own types instead.
 //
 // [ReviewVerifier] is the only implementation. It is constructed once at
@@ -66,7 +66,7 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 	}
 
 	// Critics run in a throwaway copy of the work, not in in.Cwd (the
-	// real worktree). wallfacer's claude harness runs agents with
+	// real worktree). Wallfacer's claude harness runs agents with
 	// --dangerously-skip-permissions, so a critic in the real tree could write
 	// to it and run tests that the commit pipeline would stage. Fail the run
 	// rather than fall back to the unsafe real-tree path.

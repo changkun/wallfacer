@@ -21,7 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/schedule"
 )
 
-// Releases is where the releases of wallfacer are.
+// Releases is where the releases of Wallfacer are.
 const Releases = "https://github.com/changkun/wallfacer/releases"
 
 const (

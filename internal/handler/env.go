@@ -131,7 +131,7 @@ type envConfigResponse struct {
 	ReviewCostCap        int               `json:"review_cost_cap"`
 	OversightInterval    int               `json:"oversight_interval"`
 	KeepAwake            bool              `json:"keep_awake"`        // whether the computer is kept awake now
-	LookForUpdates       bool              `json:"look_for_updates"`  // whether wallfacer looks for a newer release of itself
+	LookForUpdates       bool              `json:"look_for_updates"`  // whether Wallfacer looks for a newer release of itself
 	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
 	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
 	NotifyProduction     bool              `json:"notify_production"` // and when something is wrong in production

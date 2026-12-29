@@ -22,8 +22,8 @@ dispatched_task_id: null
 Anchor spec for **Cloud v1 (metadata coordination)**, the lead axis of the
 [latere-integration](../latere-integration.md) track. It settles where cloud
 metadata coordination lives (a separate Latere service, or a mode of
-wallfacer's own server) in favor of a
-coordinator **run by wallfacer's own program** (`wallfacer web`; the public one
+Wallfacer's own server) in favor of a
+coordinator **run by Wallfacer's own program** (`wallfacer web`; the public one
 at wf.latere.ai was switched off in October 2026, so a team runs its own), and the [remote-control](../../identity/remote-control.md) open
 question ("how does a signed-in local instance announce itself?") in favor of a
 single outbound connection that every coordination capability rides.
@@ -54,7 +54,7 @@ The cloud track has two independent axes. This spec is **Axis A** only.
 | **B. Remote execution** | A task runs as a hosted agent session on the Latere platform. | Yes, the repository leaves deliberately | Cloud v2+, demand-gated |
 
 Axis B ([hosted executor](topos-remote-executor.md)) is out of scope here. The
-two share only the auth principal. The coordinator is wallfacer's own server
+two share only the auth principal. The coordinator is Wallfacer's own server
 role, not a platform capability.
 
 ## Core decision: relay + projection, never mirror
@@ -85,12 +85,12 @@ comments and is paid down by a planned git-export path.
 
 ### Why this is not "absorbing"
 
-The platform integration forbids wallfacer reimplementing what the Latere
+The platform integration forbids Wallfacer reimplementing what the Latere
 platform owns: identity, sandbox runtime, file storage, model keys, the hosted
 agent runtime. The coordinator does none of those. It
-coordinates **wallfacer's own domain** (specs, tasks, board presence, the
+coordinates **Wallfacer's own domain** (specs, tasks, board presence, the
 project graph) across a user's own instances. Coordinating your own concepts is
-wallfacer-owned work, the same way the local server already coordinates one
+Wallfacer-owned work, the same way the local server already coordinates one
 machine's tasks. It is what `wallfacer web` runs, not a new platform service.
 
 ## Architecture
@@ -112,7 +112,7 @@ connection to the coordinator (WebSocket over TLS; outbound-only, so it works
 behind NAT with no inbound exposure). It carries the principal JWT; the
 coordinator validates it on the same `internal/auth` path as every API request
 (remote control is not an auth bypass), and takes the principal and the org from
-it. The instance registers a manifest: its instance id, the wallfacer version,
+it. The instance registers a manifest: its instance id, the Wallfacer version,
 the repositories it currently serves (see below), and a capability list.
 Presence adds a label for the host.
 
@@ -122,7 +122,7 @@ all four capabilities, rather than per feature.
 
 ### Workspace and repo identity
 
-A wallfacer workspace is a set of local folders, possibly several repos, so "the workspace" is not one git remote. The collaboration unit is the **repo**
+A Wallfacer workspace is a set of local folders, possibly several repos, so "the workspace" is not one git remote. The collaboration unit is the **repo**
 (canonical `host/owner/repo`), the only identity stable across machines and clones.
 The folder-to-repo resolution stays on the client; the server stores repo
 **identities**, never folder paths. Repo claims are **verified** within the org by
@@ -134,7 +134,7 @@ flow are in [repo-identity](coordination-plane/repo-identity.md).
 
 ### Multiple replicas
 
-wallfacerd runs one replica today. The design is for several: an instance's WSS
+`wallfacer web` runs one replica today. The design is for several: an instance's WSS
 lands on one replica (its home) while presence and routing must span all of them.
 Cross-replica state then reuses the shared managed **Valkey** (`latere-valkey`): a TTL-refreshed instance
 index plus pub/sub fan-out, namespaced
@@ -166,7 +166,7 @@ coordinator (decided: keep both as parallel deployments):
 - **Local-first sync (primary).** N teammates each run their own local
   `wallfacer`, each connected outbound to the coordinator. Presence and
   collaboration aggregate across instances. This is the lead model.
-- **Hosted shared (alternative).** One wallfacerd serves an org and members
+- **Hosted shared (alternative).** One `wallfacer web` serves an org and members
   point browsers at it (the instance-per-org model in multi-user-collaboration).
   That hosted instance is itself one more coordinator client; its in-process
   presence and the coordinator's cross-instance presence reconcile to one list.
@@ -235,7 +235,7 @@ This plane is the one channel by which a **local instance phones home**.
   projection only. (Spec comments are the one scoped, paid-down exception.)
 - **Remote execution** (Axis B): a task running as a hosted agent session lives in
   the [hosted executor](topos-remote-executor.md) spec.
-- **A new Latere service.** The coordinator is a role of wallfacerd, not a new
+- **A new Latere service.** The coordinator is a role of `wallfacer web`, not a new
   standalone product and not a platform capability.
 - **CRDT / live-cursor co-editing of specs or prompts.** Comments are
   append-and-resolve, not collaborative text editing (see multi-user non-goals).

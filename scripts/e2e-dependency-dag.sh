@@ -12,18 +12,18 @@
 # Reports the commit order at the end.
 #
 # Requires:
-#   - A running wallfacer server (default: http://localhost:8080)
+#   - A running Wallfacer server (default: http://localhost:8080)
 #   - Valid credentials configured in the server (.env)
 #
 # Usage:
 #   # Scenario 1: fresh git repo
 #   WORKSPACE=$(mktemp -d) && git -C "$WORKSPACE" init -b main && git -C "$WORKSPACE" commit --allow-empty -m "init"
-#   # Start wallfacer with: wallfacer run
+#   # Start Wallfacer with: wallfacer run
 #   bash scripts/e2e-dependency-dag.sh "$WORKSPACE"
 #
 #   # Scenario 2: empty directory (no git)
 #   WORKSPACE=$(mktemp -d)
-#   # Start wallfacer with: wallfacer run
+#   # Start Wallfacer with: wallfacer run
 #   bash scripts/e2e-dependency-dag.sh "$WORKSPACE"
 #
 set -euo pipefail

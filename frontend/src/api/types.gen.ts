@@ -667,7 +667,7 @@ export interface Budget {
 export interface Calendar {
   /** unique among all calendars of the person */
   id: string;
-  /** the account it was read from, empty for that of wallfacer itself */
+  /** the account it was read from, empty for that of Wallfacer itself */
   account: string;
   name: string;
   /** as in "#0b8043", where the source gives one */
@@ -1274,7 +1274,7 @@ export interface EnvConfig {
   oversight_interval: number;
   /** whether the computer is kept awake now */
   keep_awake: boolean;
-  /** whether wallfacer looks for a newer release of itself */
+  /** whether Wallfacer looks for a newer release of itself */
   look_for_updates: boolean;
   /** tells the person when a task waits for them */
   notify_waiting: boolean;
@@ -1479,7 +1479,7 @@ export interface GitBranches {
 }
 
 /**
- * An App is the GitHub App through which wallfacer acts for a person, and the
+ * An App is the GitHub App through which Wallfacer acts for a person, and the
  * GitHub on which it is registered.
  */
 export interface GitHubApp {
@@ -3387,7 +3387,7 @@ export interface Shipping {
   land: ShippingLand;
   release: ShippingWhen;
   /**
-   * Command makes the release in place of wallfacer, and is empty where a plain
+   * Command makes the release in place of Wallfacer, and is empty where a plain
    * tag is enough. It contains VersionWord.
    */
   command: string;
@@ -3422,7 +3422,7 @@ export interface ShippingComing {
   /** null for the pull request of somebody else */
   task: ShippingTask | null;
   /**
-   * Place is the place in the line of this wallfacer, from 1, or 0 when the work
+   * Place is the place in the line of this Wallfacer, from 1, or 0 when the work
    * is not in it. Step is what is done with the first one.
    */
   place: number;
@@ -3598,7 +3598,7 @@ export interface ShippingRepository {
   /** Deployed has the last deployment to each environment. */
   deployed: ShippingDeployment[];
   /**
-   * Command makes the release in place of wallfacer, and is empty when it only
+   * Command makes the release in place of Wallfacer, and is empty when it only
    * makes the tag.
    */
   command: string;

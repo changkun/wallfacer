@@ -4,7 +4,7 @@
 // Package notes keeps what was said in meetings and what a person wrote down, has it
 // written up, and remembers what became of it.
 //
-// Each note is a folder with files that are read without wallfacer:
+// Each note is a folder with files that are read without Wallfacer:
 //
 //	data/<data-key>/notes/
 //	├── index.md                      all notes, one line for each

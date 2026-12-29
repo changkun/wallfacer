@@ -20,7 +20,7 @@ dispatched_task_id: null
 The data model under the whole coordination plane: how the coordinator knows and
 trusts the repositories an org collaborates on, and what it stores versus what
 stays on the client. Everything collaborative (presence, comments, the projection)
-keys on this. A wallfacer workspace is a set of folder **paths** (`Workspace` in
+keys on this. A Wallfacer workspace is a set of folder **paths** (`Workspace` in
 `internal/workspace/groups.go`), possibly several repos, so "the workspace" is not
 one git remote.
 

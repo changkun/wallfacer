@@ -104,7 +104,7 @@ hosted board at all. See
 
 - Sandbox scheduling, node pools, network policy for agent workloads. The
   platform's.
-- A wallfacer-held model key or provider credential for hosted runs.
+- A Wallfacer-held model key or provider credential for hosted runs.
 - A per-tenant instance provisioner or router. One board serves every
   signed-in principal, isolated by the principal and organization scoping
   that already ships.

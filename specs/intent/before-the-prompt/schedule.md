@@ -25,7 +25,7 @@ dispatched_task_id: null
 
 One page for everything that has a time: the events of the person's calendars, what they
 note down themselves, routines, and tasks that start later. For each of them a person can
-say what wallfacer should do.
+say what Wallfacer should do.
 
 Part of [Before the Prompt](../before-the-prompt.md), which has the levels of autonomy and
 the rules for what agents see.
@@ -145,13 +145,13 @@ is dialled, so a proxy is not used, and a server in the network at home cannot b
 
 EventKit is Apple's interface to it. Wallfacer has no cgo, so it calls EventKit from a
 script with `osascript`, which macOS brings. The permission is asked for the program in
-which wallfacer runs, for example Terminal, and that is what macOS shows. When it was
+which Wallfacer runs, for example Terminal, and that is what macOS shows. When it was
 refused, the page says where to change it (System Settings, Privacy & Security, Calendars)
 and does not ask again by itself.
 
 Since macOS 14 there is a permission to write only and one for everything, and none to
 read only. The page says before the question that macOS has no smaller permission, and that
-wallfacer changes only what the person changes.
+Wallfacer changes only what the person changes.
 
 ### Google
 
@@ -171,7 +171,7 @@ A calendar program keeps the events of a person and invites others. Wallfacer wr
 what belongs to the person alone, so that putting something on the schedule reaches the
 calendar in which they look anyway.
 
-- **New entry has a choice "Calendar"**, with wallfacer's own as the first and usual one.
+- **New entry has a choice "Calendar"**, with Wallfacer's own as the first and usual one.
   It lists only calendars that can be written to, remembers the last choice in the
   browser, and is not there while the own one is the only one.
 - **An event can be changed and deleted, one of a series alone or all of it**: title, time,

@@ -19,7 +19,7 @@ import (
 
 var (
 	failPullOfFork = newFailure(http.StatusConflict, "pull_request_from_a_fork",
-		"The branch of this pull request is in another repository, where wallfacer cannot push to.")
+		"The branch of this pull request is in another repository, where Wallfacer cannot push to.")
 	failPullNotTaken = newFailure(http.StatusBadGateway, "pull_request_not_fetched",
 		"The branch of this pull request could not be fetched. Check your access to the remote repository, then try again.")
 	failPullNeedsNothing = newFailure(http.StatusConflict, "pull_request_needs_nothing",

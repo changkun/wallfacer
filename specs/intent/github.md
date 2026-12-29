@@ -25,7 +25,7 @@ dispatched_task_id: null
 
 # GitHub: Connection, Pull Requests, Checks and Reviews
 
-A person connects their GitHub account once. From then on wallfacer knows what GitHub
+A person connects their GitHub account once. From then on Wallfacer knows what GitHub
 knows about a repository, and what happens there comes back: a failed check and a review
 reach the agent that did the work, a merge ends the task, and the task says when its work
 is in production.
@@ -59,7 +59,7 @@ the platform.
 
 | | Sign-in | Connection |
 |---|---|---|
-| Answers | Who is this? | What may wallfacer do with this account? |
+| Answers | Who is this? | What may Wallfacer do with this account? |
 | Needed | On a server for a team | Also by one person without any sign-in |
 | Asks GitHub for | Nothing but the name | The permissions below |
 | Is kept | A session, by the server | A token, by the edge |
@@ -75,12 +75,12 @@ stay on the edge.
 given to chosen repositories, has a permission for each kind of thing, and its token
 reaches only
 [what both the person and the app may reach](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app).
-What wallfacer does there carries the person's name, which is right: they accepted the
+What Wallfacer does there carries the person's name, which is right: they accepted the
 work.
 
 **With a code.** The console shows a code, the person enters it on github.com and
 chooses the repositories. This is GitHub's device flow. It needs no address that GitHub
-could reach and no secret in the program, and it works when wallfacer runs on another
+could reach and no secret in the program, and it works when Wallfacer runs on another
 machine. GitHub advises it for programs on a command line only, which is what
 `wallfacer run` is.
 
@@ -106,7 +106,7 @@ sign-in, and an edge that joins that server is told its id.
 | Actions | Write | Logs of a failed job, and running it again |
 | Issues | Read | [A task that starts from one](issues.md) |
 
-Pushing a branch stays plain git with the person's own credentials. So wallfacer needs
+Pushing a branch stays plain git with the person's own credentials. So Wallfacer needs
 no permission for workflow files, and a push works or fails as it does in a terminal.
 
 **Agents do not get the token.** It is in no environment variable, no file they are
@@ -150,7 +150,7 @@ type PullRef struct {
 ```
 
 - **Its text** is the commit message and what was tested. No agent is asked for it. The
-  person can change it on GitHub, and wallfacer does not write over it.
+  person can change it on GitHub, and Wallfacer does not write over it.
 - **The branch grows, it is not rewritten.** After the first push the target is merged
   into the branch instead of rebasing it, so no push has to be forced and reviews keep
   their place. The repository decides whether its history gets one commit from it.

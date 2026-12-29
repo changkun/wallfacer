@@ -17,7 +17,7 @@ dispatched_task_id: null
 
 > [Local edge and server](../cloud/local-edge-and-server.md) replaces this spec for a
 > server with several people: any provider with a discovery document, GitHub, and
-> sessions and organizations of wallfacer's own, built in `internal/signin` and
+> sessions and organizations of Wallfacer's own, built in `internal/signin` and
 > `internal/server`. What is left here is the sign-in of `wallfacer run` itself, which
 > knows latere.ai only.
 
@@ -29,11 +29,11 @@ dispatched_task_id: null
 Wallfacer's login flow is composed from the platform package
 `latere.ai/x/pkg/authkit/oidc`, whose client is the relying party (RP), the
 side that sends the user to an identity provider and takes the answer. The
-client wallfacer builds (`oidc.New`, in `internal/edge/signin.go`) is wired for
+client Wallfacer builds (`oidc.New`, in `internal/edge/signin.go`) is wired for
 latere.ai: the session and flow cookie names (`__Host-latere-session-v2`,
 `__Host-latere-flow`), the endpoint paths, and the claim layout are those of
 `auth.latere.ai`.
-Self-hosted wallfacer deployments that want real login against a
+Self-hosted Wallfacer deployments that want real login against a
 non-latere.ai identity provider (Keycloak, Entra ID, Okta, Authelia,
 Dex, Google Workspace, GitHub Enterprise) have to keep using
 `WALLFACER_SERVER_API_KEY`, a single static bearer token, because
@@ -41,8 +41,8 @@ nothing else works today.
 
 ## What this spec does
 
-Make any RFC-6749 / OIDC-core provider able to terminate wallfacer's
-login flow, without wallfacer owning a parallel OIDC implementation.
+Make any RFC-6749 / OIDC-core provider able to terminate Wallfacer's
+login flow, without Wallfacer owning a parallel OIDC implementation.
 The platform `authkit/oidc` RP stays the only relying party; the work is
 to configure it (and, where it falls short, extend it upstream) so it
 can point at a non-latere.ai issuer. Signing in against
@@ -52,7 +52,7 @@ public client with no configuration.
 ## Design space
 
 `authkit`, `authkit/oidc` and `authkit/jwt` are platform-owned
-(`latere.ai/x/pkg`); wallfacer has no OIDC package of its own. The design
+(`latere.ai/x/pkg`); Wallfacer has no OIDC package of its own. The design
 question is therefore how far configuring the platform RP goes, and what has
 to change upstream. The shape to weigh during the drafted to validated
 transition:
@@ -68,12 +68,12 @@ transition:
 2. **Extend the platform RP upstream for the gaps.** Where the foreign
    provider diverges (claim mapping, cookie naming, optional `org_id`),
    the change lands in `latere.ai/x/pkg/authkit/oidc` so every consumer
-   benefits, and wallfacer only consumes the new configuration surface.
+   benefits, and Wallfacer only consumes the new configuration surface.
    Wallfacer-local code stays a thin handler layer
    (`internal/edge/login.go`, the `authProvider` interface) plus env
    plumbing.
 
-The platform package already has a part for other issuers that wallfacer does
+The platform package already has a part for other issuers that Wallfacer does
 not use: `oidc.NewProvider` reads the issuer's discovery document and maps
 claims for Latere, Keycloak, Google and Cognito, or with a mapper of the
 caller's.
@@ -81,7 +81,7 @@ caller's.
 The real gaps either path has to close, wherever the config surface
 ends up living:
 
-- A claim mapping from provider-native claims to wallfacer's internal
+- A claim mapping from provider-native claims to Wallfacer's internal
   principal (`sub`, `email`, `org_id`, and the `roles` claim that carries
   `platform_admin` and the caller's roles in the organization). Some providers
   don't surface `org_id`; deployments that need org scoping will have to map a
@@ -95,13 +95,13 @@ ends up living:
   leaves it.
 - Cookie naming, to keep multiple deployments behind a shared domain from
   colliding. The platform client takes another name for the session cookie
-  (`oidc.Config.CookieName`), which wallfacer does not set; the name of the
+  (`oidc.Config.CookieName`), which Wallfacer does not set; the name of the
   flow cookie (`__Host-latere-flow`) and the handling of the `__Host-` prefix
   are fixed in the platform package, so changing those is an upstream concern.
 - JWKS URL + issuer configuration for Bearer tokens. The settings exist:
   `AUTH_JWKS_URL` and `AUTH_ISSUER`, read by `latere.BuildValidator`.
 - Discovery document support (`.well-known/openid-configuration`) in the
-  client wallfacer builds, so most providers configure with a single URL.
+  client Wallfacer builds, so most providers configure with a single URL.
 
 ## Out of scope
 
@@ -113,7 +113,7 @@ ends up living:
   iframe.
 - Third-party provider *registration* (client ID / secret rotation,
   redirect-URI management). Operators handle that in their identity
-  provider's admin UI before pointing wallfacer at it.
+  provider's admin UI before pointing Wallfacer at it.
 
 ## Deployment posture
 

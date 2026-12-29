@@ -19,7 +19,7 @@ dispatched_task_id: null
 # Comments on Pages, Drawings and the Console
 
 [Comments that reach an agent](comments-to-agents.md) are on lines of a file. This adds what is not lines: a page
-that an agent wrote, a drawing, and the console itself. Whoever develops wallfacer with wallfacer points at a button
+that an agent wrote, a drawing, and the console itself. Whoever develops Wallfacer with Wallfacer points at a button
 and says what it should do.
 
 **On hold since 2026-12-25.**
@@ -27,7 +27,7 @@ and says what it should do.
 ## Problem
 
 - A page that an agent wrote and the whiteboard take no comments.
-- **The console cannot be pointed at.** To change a screen of wallfacer, a person takes a picture, describes where to
+- **The console cannot be pointed at.** To change a screen of Wallfacer, a person takes a picture, describes where to
   look, and leaves it to the agent to find the component.
 
 ## Design
@@ -52,7 +52,7 @@ A quote with what surrounds it is the selector of the
 |---|---|
 | A page | The task or chat that wrote it |
 | A drawing | A chat about the workspace |
-| A screen of the console | The task that has the last comments on it, or a new one, in the workspace with the source of wallfacer |
+| A screen of the console | The task that has the last comments on it, or a new one, in the workspace with the source of Wallfacer |
 
 ### A page
 
@@ -104,7 +104,7 @@ component, then role and name, then the places around. The rule for a tie or a m
 is the same as for text.
 
 **Who can use it.** It is offered while one of the person's workspaces holds the
-source of wallfacer, which is known by the module name in its `go.mod`. For everybody
+source of Wallfacer, which is known by the module name in its `go.mod`. For everybody
 else there is nothing to see. The comments belong to that workspace, whichever one
 is on the screen, and the version is the commit that the running console was built
 from.

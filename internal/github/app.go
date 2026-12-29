@@ -11,7 +11,7 @@ import (
 // PublicURL is the address of the GitHub that everybody uses.
 const PublicURL = "https://github.com"
 
-// An App is the GitHub App through which wallfacer acts for a person, and the
+// An App is the GitHub App through which Wallfacer acts for a person, and the
 // GitHub on which it is registered.
 //
 //ts:export GitHubApp

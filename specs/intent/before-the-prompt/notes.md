@@ -31,7 +31,7 @@ Part of [Before the Prompt](../before-the-prompt.md).
 
 ## What a note is
 
-A folder with files that a person can read without wallfacer:
+A folder with files that a person can read without Wallfacer:
 
 ```
 data/<data-key>/notes/2026-12-25-weekly-planning/

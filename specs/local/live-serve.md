@@ -37,7 +37,7 @@ task, beside the changes.
 
 | Assumption | If it does not hold |
 |---|---|
-| The console is opened on the computer that runs wallfacer | The page of the app is at `localhost` there. The preview says so and shows its output only |
+| The console is opened on the computer that runs Wallfacer | The page of the app is at `localhost` there. The preview says so and shows its output only |
 | The app has a page | A program without one shows its output |
 | The program takes a port, or says where it listens | Nothing answers, and the output says why |
 | A person knows how their app is started, or a file of the repository says it | They type one line, once for each workspace |
@@ -65,11 +65,11 @@ entry in most workspaces:
 |---|---|---|
 | Name | `web` | Shown when there are several, and part of the variables below |
 | Folder | `~/dev/tally`, `frontend` | A folder of the workspace, and one below it |
-| Before the first start | `npm ci` | Optional. Once in each copy while wallfacer runs; **Prepare again** repeats it. Not in the folder of the person, who has prepared it and may be using it |
+| Before the first start | `npm ci` | Optional. Once in each copy while Wallfacer runs; **Prepare again** repeats it. Not in the folder of the person, who has prepared it and may be using it |
 | Start | `npm run dev` | Runs until it is stopped |
 | Variables from | `.env.local` | Optional. A file in the **person's** folder |
 
-A program gets, over the variables of wallfacer's own environment without those named
+A program gets, over the variables of Wallfacer's own environment without those named
 `WALLFACER_…`:
 
 - those of its file. They go to the process and are written nowhere, so neither the copy nor
@@ -82,7 +82,7 @@ A program gets, over the variables of wallfacer's own environment without those 
 
 ### Proposals
 
-As for [shipping](../intent/shipping.md), wallfacer reads what the repository says
+As for [shipping](../intent/shipping.md), Wallfacer reads what the repository says
 and proposes it. A person takes it with one press, or changes it first. It looks at the
 folder, and one level below it where the folder itself names nothing. The first rule that
 fits counts for each:
@@ -110,7 +110,7 @@ The page is the first that answers of
 
 1. the port that was given;
 2. an address of this computer that the program prints. Many servers ignore `PORT`, take the
-   next free one, and print it. Addresses of wallfacer itself and of other previews do not
+   next free one, and print it. Addresses of Wallfacer itself and of other previews do not
    count.
 
 An address answers when it takes a connection. The page is then asked for once, to learn
@@ -133,7 +133,7 @@ with. It has the state of each program:
 - **Stop** ends each program with everything that it started.
 - It ends when the copy goes: the task landed, was cancelled, was deleted, or starts over.
   That comes first, and then the folder is deleted.
-- It ends with wallfacer, and after eight hours, so that a forgotten one does not empty a
+- It ends with Wallfacer, and after eight hours, so that a forgotten one does not empty a
   battery for days.
 - At most six run on a computer. The next one is refused with their names.
 - A program that ends by itself stays in the list with its output, until it is started again

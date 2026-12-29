@@ -35,7 +35,7 @@ browser's `event: presence` is design.
 
 This spec settles the anchor's open question 1 (connection shape) as: long-lived
 WSS, because presence needs push. It does not re-decide anything else; the
-relay-not-mirror, coordinator-as-role-of-wallfacerd, opt-in, and git-remote
+relay-not-mirror, coordinator-as-role-of-the-server, opt-in, and git-remote
 identity decisions are inherited.
 
 ## The two transports, kept separate
@@ -225,7 +225,7 @@ small, dozens per org, the same fan-out multi-user already accepts).
 ## 4. Two-deployment reconciliation
 
 Both topologies are clients of the one coordinator (anchor decision). The hard
-case is hosted-shared, where one wallfacerd has presence from **two** sources at
+case is hosted-shared, where one `wallfacer web` has presence from **two** sources at
 once:
 
 - **Direct browsers** on that hosted instance, tracked in its **process-local

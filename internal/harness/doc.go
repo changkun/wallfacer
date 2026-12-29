@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package harness defines the abstraction over coding-agent CLIs
-// (Claude Code, Codex, Cursor, OpenCode, Pi, …) that wallfacer drives.
+// (Claude Code, Codex, Cursor, OpenCode, Pi, …) that Wallfacer drives.
 //
 // A [Harness] is everything that is known about one of them: which program it is and
 // how it is installed, what it can do, the [Command] for a [Request], and how a line of

@@ -78,8 +78,8 @@ const shutdownTimeout = 5 * time.Second
 // cancelled, then shuts everything down within shutdownTimeout. It returns nil
 // on a clean stop; http.ErrServerClosed is the normal stop signal.
 //
-// This mirrors otel.RunServer's contract, which wallfacer cannot call directly:
-// otel.RunServer owns the listen call (srv.ListenAndServe), while wallfacer
+// This mirrors otel.RunServer's contract, which Wallfacer cannot call directly:
+// otel.RunServer owns the listen call (srv.ListenAndServe), while Wallfacer
 // binds its listener up front so it can fall back to a free port and feed the
 // resolved host:port into the CSRF middleware and the browser it opens.
 func (sc *ServerComponents) Serve() error {

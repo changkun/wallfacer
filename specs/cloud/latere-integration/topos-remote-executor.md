@@ -24,17 +24,17 @@ dispatched_task_id: null
 
 # Hosted Agents as the Remote Executor
 
-Axis B of the [platform integration](../latere-integration.md): a wallfacer
+Axis B of the [platform integration](../latere-integration.md): a Wallfacer
 task runs as a hosted agent session on the Latere platform instead of as a
 process on the user's machine. This is the only Latere remote executor, and
 nothing of it is built.
 
 Topos is the open-source project behind the platform's Agents capability; the
-address wallfacer calls is the capability's.
+address Wallfacer calls is the capability's.
 
 ## Problem
 
-Every wallfacer task executes on the user's machine. A long task holds the
+Every Wallfacer task executes on the user's machine. A long task holds the
 machine awake, shares its CPU with the user, and stops when the lid closes.
 The platform runs agents as a service: a session keeps working with no client
 attached, on a machine of its own, under a budget.
@@ -69,7 +69,7 @@ Two consequences shape everything below.
    Pi harnesses are local processes and stay local. The hosted session is the
    same kind of run as the in-process native harness
    (Topos, `runInProcess`): one agent,
-   a model from the gateway, built-in tools. The choice wallfacer adds is
+   a model from the gateway, built-in tools. The choice Wallfacer adds is
    where that run happens.
 2. **The session owns the workspace.** Wallfacer does not upload a worktree.
    It makes the task's starting commit reachable on the platform's git host,
@@ -155,13 +155,13 @@ Wallfacer applies one agent per role it runs hosted. v1 has one role,
 |---|---|
 | `metadata.name` | `wallfacer-implement`, fixed. A DNS label, as the API requires |
 | `spec.model.name` | The task's effective model when it names a catalog model, else the configured default for hosted runs |
-| `spec.instructions` | The role's system prompt from wallfacer's agent registry, followed by one fixed paragraph: commit the work and push the session's branch before ending the turn |
+| `spec.instructions` | The role's system prompt from Wallfacer's agent registry, followed by one fixed paragraph: commit the work and push the session's branch before ending the turn |
 | `spec.tools` | The built-in set the role needs: `read`, `grep`, `glob`, `edit`, `write`, `bash`, `todo` |
 | `spec.permissions` | The workload permissions every agent with a file or command tool needs, as the platform documents them. No repository permission: a session's repositories come with the session |
 | `spec.budget.maxCost` | The configured ceiling for one hosted task |
 | `spec.approvals.mode` | `confirm`, the platform's default: a call that runs inside the session's workload runs at once |
 
-The manifest is rendered from wallfacer's configuration and applied before
+The manifest is rendered from Wallfacer's configuration and applied before
 every dispatch. Because a version is a digest of the `spec`, an unchanged
 configuration applies to the same version and a changed one creates the next.
 The session pins the version the apply returned (`agent_<id>@<n>`), so a
@@ -223,7 +223,7 @@ waiting task is the next message of the same session, not a new run.
 | `idle`, `tool_confirmation` | `waiting`, with the pending call | Send `user.tool_confirmation` with the user's `allow` or `deny` |
 | `idle`, `budget` | `waiting`, with the budget reason | Offer resume when a service refused money; a session at its own budget cannot continue |
 | `idle`, `turn_limit` or `output_limit` or `error` | `failed`, with the matching failure category | Record the session's `session.error` code |
-| `idle`, `interrupted` | `cancelled` when wallfacer interrupted | End the session with `canceled` |
+| `idle`, `interrupted` | `cancelled` when Wallfacer interrupted | End the session with `canceled` |
 | `ended`, `expired` or `failed` | `failed` | None; the log stays readable |
 | user feedback on a `waiting` task | `in_progress` | `POST /events` with `user.message`. If the session has ended, start a new session from the task branch, which carries the work |
 | user cancels | `cancelled` | `user.interrupt`, then `POST /end` with `canceled` |
@@ -255,7 +255,7 @@ the agent's. Events carry that id in `Node`, as an in-process run's do.
 `model.request` carries the model, the tokens, the cost and the latency of
 one request. The runner adds each to the task's usage as it arrives. The cost
 is the platform's billed cost, in millionths of a US dollar; it is recorded
-as reported and not recomputed from wallfacer's price table.
+as reported and not recomputed from Wallfacer's price table.
 
 ### Credentials
 
@@ -279,14 +279,14 @@ use and get a specific sentence in the UI:
 
 ### Re-attach after a restart
 
-A session keeps running when wallfacer stops. The task stores the session id
+A session keeps running when Wallfacer stops. The task stores the session id
 (in `SessionID`, which the native harness leaves unused) and the last event
 sequence it applied. On startup the runner lists `in_progress` and `waiting`
 tasks whose target is `hosted`, reads each session's state, and follows the
 stream from the stored sequence plus one. Events are applied at most once
 because the sequence is contiguous and stored with the event it produced.
 
-A task whose session ended while wallfacer was down is settled from the log:
+A task whose session ended while Wallfacer was down is settled from the log:
 the runner pages the remaining events, then applies the lifecycle table to
 the final status.
 
@@ -361,7 +361,7 @@ Excluded:
    signed in, behaves byte-identically to a build without this feature.
 3. A dispatch with no eligible remote fails before any push, with one error
    code.
-4. Stopping wallfacer during a hosted run and starting it again re-attaches:
+4. Stopping Wallfacer during a hosted run and starting it again re-attaches:
    no event is applied twice and none is skipped.
 5. Canceling a hosted task interrupts and ends its session; no session is
    left `running` or `idle` for a task that is `cancelled` or `done`.
@@ -389,7 +389,7 @@ Excluded:
 ## Open questions
 
 1. **Client package.** The Agents project specifies a typed Go client but has
-   not published one, and wallfacer pins the module at a version from before
+   not published one, and Wallfacer pins the module at a version from before
    its rebuild, for the in-process runtime. Moving the pin for a
    client would force the in-process migration at the same time. The
    recommendation is a small client in `internal/hostedagents` written
@@ -398,10 +398,10 @@ Excluded:
    when the in-process runtime moves to the rebuilt module.
 2. **Audience.** The public sign-in client must be allowed to mint an actor
    token for `api.latere.ai`. That is a registration at the issuer, not a
-   wallfacer change, and it gates the first end-to-end run.
+   Wallfacer change, and it gates the first end-to-end run.
 3. **Push credential.** v1 pushes with the user's own git credentials. A
    signed-in user who has none for the platform's git host could push with
-   an actor token for that host instead. Whether wallfacer should mint one
+   an actor token for that host instead. Whether Wallfacer should mint one
    is open; it would remove a setup step and add a second audience.
 4. **Commit shape.** The session's commits enter history as the agent wrote
    them. Wallfacer's local pipeline writes its own commit message from the
@@ -427,8 +427,8 @@ Excluded:
 
 - **A harness that runs a coding CLI remotely.** The platform runs its own
   loop. There is no CLI to select and no NDJSON to parse.
-- **A sandbox backend.** Creating the sandbox from wallfacer would make
-  wallfacer responsible for the credentials inside it, the worktree's way
+- **A sandbox backend.** Creating the sandbox from Wallfacer would make
+  Wallfacer responsible for the credentials inside it, the worktree's way
   in and out, and its cleanup. The session does all three.
 - **A file service that carries the worktree.** Git is the transport every coding agent
   already assumes, and the session's branch is a reviewable artifact on its

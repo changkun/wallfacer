@@ -10,7 +10,7 @@ import (
 	"latere.ai/x/wallfacer/internal/newer"
 )
 
-// Host is the part of wallfacer that runs the core. The core asks it for what
+// Host is the part of Wallfacer that runs the core. The core asks it for what
 // the console shows and only that part knows.
 type Host interface {
 	// SignIn says how a person signs in to this server.
@@ -18,7 +18,7 @@ type Host interface {
 	// FolderWindow reports whether the person who sends r can choose a folder in
 	// a window of the operating system.
 	FolderWindow(r *http.Request) bool
-	// StartedIn is the repository in which the person started wallfacer, or empty.
+	// StartedIn is the repository in which the person started Wallfacer, or empty.
 	StartedIn() string
 	// Awake reports whether the computer is kept from going to sleep by itself.
 	Awake() bool

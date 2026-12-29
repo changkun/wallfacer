@@ -25,7 +25,7 @@ dispatched_task_id: null
 
 A prompt is not where work begins. It begins in a meeting, in a thought on the way home,
 in something that was promised for Thursday. Today a person carries all of that to
-wallfacer by hand and in their own words, and what they forget is lost. Wallfacer should
+Wallfacer by hand and in their own words, and what they forget is lost. Wallfacer should
 be where work comes in, and should know enough to say what is next.
 
 This spec has the whole picture. Two others have the parts:
@@ -98,12 +98,12 @@ there as a spec or a document, written for its readers.
 ## Assumptions
 
 - One person uses an edge. Their calendars have up to about 50 events a day.
-- They run wallfacer on a computer that sleeps at night and is offline at times.
+- They run Wallfacer on a computer that sleeps at night and is offline at times.
 - Most meetings are calls on that computer, or in a room with it.
 
 ## Constraints
 
-- **Nothing here is needed to use wallfacer.** Without a calendar, a microphone or a model
+- **Nothing here is needed to use Wallfacer.** Without a calendar, a microphone or a model
   for speech, everything that exists today works as before.
 - **No program of its own to install.** Wallfacer is one program without cgo, and the
   console is a page in a browser. So the calendar of the Mac is read through a script that
@@ -132,7 +132,7 @@ Each one is useful without those after it. All are built since 2026-12-26.
 
 [GitHub](github.md) and the sign-in were written with "no calendar, no mail, no drive".
 Calendars are taken in now. Mail and files are not: a calendar says what is coming, which
-nothing else in wallfacer knows, while both of the others are places where work already
+nothing else in Wallfacer knows, while both of the others are places where work already
 was. That can be looked at again when the notes are in use.
 
 ## Not in this spec

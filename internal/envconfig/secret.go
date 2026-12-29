@@ -15,7 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// A Secret is one credential that wallfacer itself uses and no agent gets, such
+// A Secret is one credential that Wallfacer itself uses and no agent gets, such
 // as the connection to GitHub. It is kept where the person keeps the keys of the
 // model providers: in the keyring of the system, or in a file beside the
 // settings that only they can read.

@@ -528,7 +528,7 @@ func cwdInDir(cwdPath, dir string) bool {
 // directory is deleted.
 //
 // On systems without lsof, or if lsof returns an error, the function is a
-// silent no-op. The self-PID guard prevents wallfacer from killing itself.
+// silent no-op. The self-PID guard prevents Wallfacer from killing itself.
 //
 // It takes no context: it runs before a worktree is deleted, on paths where
 // the caller's deadline may already have passed, and bounds its own lsof call.
