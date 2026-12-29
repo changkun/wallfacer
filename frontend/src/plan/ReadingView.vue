@@ -333,7 +333,7 @@ function send(text: string) {
   font-family: var(--font-sans);
 }
 .reading__resolved {
-  margin: 12px 0 0 -10px;
+  margin: 12px 0 0 calc(-1 * var(--beside));
 }
 .reading__comment {
   position: fixed;

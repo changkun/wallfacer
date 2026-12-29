@@ -117,6 +117,6 @@ ul {
   white-space: nowrap;
 }
 .btn {
-  margin: 8px 0 0 -9px;
+  margin: 8px 0 0 calc(-1 * var(--beside));
 }
 </style>

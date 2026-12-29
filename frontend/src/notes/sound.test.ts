@@ -14,10 +14,10 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }))
 afterEach(() => vi.useRealTimers());
 
 /** Shows a note with a recording. speech says whether something is chosen that writes down what is said. */
-async function open<Call extends string>(sound: Sound, answers?: Answers<Call>, speech = true) {
+async function open<Call extends string>(sound: Sound, answers?: Answers<Call>, speech = true, over: Partial<Note> = {}) {
   const pinia = stores();
   useConfigStore().server = { speech } as never;
-  const now = { note: aNote({ sound }) };
+  const now = { note: aNote({ sound, ...over }) };
   const server = serve({
     [`GET ${HERE}`]: () => now.note, [`GET ${HERE}/transcript`]: () => ({ lines: now.note.transcript ? [{ speaker: 'Me', text: 'We ship.', at: 0 }] : [] }),
     'GET /notes': { notes: [] },
@@ -61,6 +61,21 @@ describe('what is not written down', () => {
     expect(says()).toContain('Transcription is not set up. The recording is kept.');
     expect(control('Set up').getAttribute('href')).toBe('/settings?tab=recording');
     expect(offers('Transcribe')).toBe(false);
+  });
+
+  it.each([
+    [{ state: 'kept', problem: 'nobody', seconds: 60 }], [{ state: 'failed', problem: 'refused', seconds: 60 }], [{ state: 'recording' }],
+  ] as [Sound][])('is not being summarized, though that is planned: %o', async (sound) => {
+    await open(sound, {}, false, { write_up: { state: 'planned' }, text: '' });
+    expect(says()).not.toContain('Summarizing');
+    expect(document.querySelector('[aria-label="Loading"]')).toBeNull();
+    // There is nothing that could be summarized without it.
+    expect(offers('Summarize')).toBe(false);
+  });
+
+  it('does not keep what was typed from being summarized', async () => {
+    await open({ state: 'kept', problem: 'nobody', seconds: 60 }, {}, false, { write_up: { state: 'planned' }, text: 'We ship.' });
+    expect(offers('Summarize')).toBe(true);
   });
 
   it('can be written down later', async () => {
