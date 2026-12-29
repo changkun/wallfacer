@@ -25,13 +25,16 @@ import (
 //
 //ts:export AccountModels
 type accountModels struct {
-	Account account.ID      `json:"account"`
-	Label   string          `json:"label"`
-	Ready   bool            `json:"ready"`
-	Missing string          `json:"missing,omitempty"` // a sentence, for one that is not ready
-	Install *programToGet   `json:"install,omitzero"`  // when that is a program
-	Model   string          `json:"model,omitempty"`   // its default one, when the settings name it
-	Models  []harness.Model `json:"models"`            // none for an address of the person's own, which has others
+	Account account.ID    `json:"account"`
+	Label   string        `json:"label"`
+	Ready   bool          `json:"ready"`
+	Missing string        `json:"missing,omitempty"` // a sentence, for one that is not ready
+	Install *programToGet `json:"install,omitzero"`  // when that is a program
+	// Checked is the last test with what the settings have now and with the sign-in of now. It
+	// is absent when there was none since the server has started.
+	Checked *accountTestResponse `json:"checked,omitzero"`
+	Model   string               `json:"model,omitempty"` // its default one, when the settings name it
+	Models  []harness.Model      `json:"models"`          // none for an address of the person's own, which has others
 	// Harnesses are those that tasks and files of agents can name for it.
 	Harnesses []harness.ID `json:"harnesses"`
 	// Reads says that its agents keep the tools that read when they are given none, as for the
@@ -122,8 +125,9 @@ type accountTestRequest struct {
 //
 //ts:export AccountTestResponse
 type accountTestResponse struct {
-	Works  bool   `json:"works"`
-	Answer string `json:"answer,omitempty"` // of the agent, or why there is none
+	Works  bool      `json:"works"`
+	Answer string    `json:"answer,omitempty"` // of the agent, or why there is none
+	At     time.Time `json:"at"`
 }
 
 var (
@@ -163,11 +167,17 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer envconfig.RemoveTestFile(entered)
+	settings, err := envconfig.Parse(entered)
+	if err != nil {
+		fail(w, r, failAccountNotTested, err)
+		return
+	}
+	tested := h.accessTo(req.Account, settings)
 
 	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(minutes)*time.Minute)
 	defer cancel()
 	check, err := h.runner.CheckAccount(ctx, req.Account, entered, accountQuestion)
-	resp := accountTestResponse{Works: err == nil && check.Verdict == "pass", Answer: check.Answer}
+	resp := accountTestResponse{Works: err == nil && check.Verdict == "pass", Answer: check.Answer, At: time.Now()}
 	var missing *harness.NotInstalledError
 	switch {
 	case errors.As(err, &missing):
@@ -176,6 +186,11 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 		resp.Answer = fmt.Sprintf("The agent gave no answer within %d min. Check its sign-in and the network, then try again.", minutes)
 	case err != nil:
 		resp.Answer = err.Error()
+	}
+	// A person who has left did not wait for the answer, and a program that is not there says
+	// nothing about the account.
+	if r.Context().Err() == nil && missing == nil {
+		h.keepCheck(req.Account, tested, resp)
 	}
 	reply.JSON(w, http.StatusOK, resp)
 }

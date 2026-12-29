@@ -26,6 +26,7 @@ type shownAccount struct {
 	Models    []harness.Model
 	Harnesses []string
 	Reads     bool
+	Checked   *check
 }
 
 // accounts returns what the server says about each account, and the default model.

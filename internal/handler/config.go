@@ -53,6 +53,9 @@ func (h *Handler) serverSettings() configResponse {
 	resp.Model = computer.Standard()
 	cfg, err := envconfig.Parse(h.envFile)
 	resp.Models = accountsOf(cfg, computer)
+	for i, a := range resp.Models {
+		resp.Models[i].Checked = h.checks.find(a.Account, h.accessTo(a.Account, cfg))
+	}
 	if h.envFile == "" || err != nil {
 		return resp
 	}

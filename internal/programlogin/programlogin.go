@@ -68,9 +68,10 @@ var ErrTooLate = errors.New("the time for the sign-in is over")
 
 // Desk is where the sign-ins of this computer take place, one at a time for each program.
 type Desk struct {
-	mu      sync.Mutex
-	at      map[harness.ID]*attempt
-	running sync.WaitGroup
+	mu        sync.Mutex
+	at        map[harness.ID]*attempt
+	completed map[harness.ID]int
+	running   sync.WaitGroup
 }
 
 // attempt is one sign-in. Its fields but cancel are those of the desk's lock.
@@ -81,7 +82,9 @@ type attempt struct {
 }
 
 // NewDesk returns a desk at which nobody is.
-func NewDesk() *Desk { return &Desk{at: map[harness.ID]*attempt{}} }
+func NewDesk() *Desk {
+	return &Desk{at: map[harness.ID]*attempt{}, completed: map[harness.ID]int{}}
+}
 
 // Start begins the sign-in of a program, in the place of one that is under way. It outlives
 // the request that began it. done is called when the person has signed in; its error makes the
@@ -125,7 +128,17 @@ func (d *Desk) end(id harness.ID, mine *attempt, err error) {
 	if err != nil {
 		mine.state = Failed
 		logger.Main.Warn("a sign-in did not work", "program", id, "error", err)
+		return
 	}
+	d.completed[id]++
+}
+
+// Completed returns how many sign-ins of a program have come to their end here. What was found
+// out about an account before the last one does not hold for it any more.
+func (d *Desk) Completed(id harness.ID) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.completed[id]
 }
 
 // At returns how far the sign-in of a program is, and why it failed.

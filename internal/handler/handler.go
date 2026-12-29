@@ -51,6 +51,7 @@ type Handler struct {
 	verifier wadversarial.Verifier
 
 	signIns *programlogin.Desk
+	checks  accountChecks
 
 	// artifactTickets are the addresses under which artifacts can be read.
 	artifactTickets artifactTickets

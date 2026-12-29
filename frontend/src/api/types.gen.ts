@@ -41,6 +41,11 @@ export interface AccountModels {
   missing?: string;
   /** when that is a program */
   install?: ProgramToGet;
+  /**
+   * Checked is the last test with what the settings have now and with the sign-in of now. It
+   * is absent when there was none since the server has started.
+   */
+  checked?: AccountTestResponse;
   /** its default one, when the settings name it */
   model?: string;
   /** none for an address of the person's own, which has others */
@@ -87,6 +92,7 @@ export interface AccountTestResponse {
   works: boolean;
   /** of the agent, or why there is none */
   answer?: string;
+  at: string;
 }
 
 /** ActivityCounter holds per-activity create/exec counts. */
