@@ -371,6 +371,15 @@ describe('what a component may set by itself', () => {
     expect(own).toEqual(['WorkspaceBranches.vue .branches--folded .btn.branch-offer']); // a mark over its word, in the folded rail
   });
 
+  // What hides its overflow cuts off the part of a "g" that is below a line as high as the letters.
+  it('a line grows with the letters of a phone', () => {
+    const [wide, phone] = read('src/styles/tokens.css').split('@media (max-width: 860px) {') as [string, string];
+    const sizeOf = (css: string, name: string) => Number(new RegExp(`${name}: (\\d+)px`).exec(css)![1]);
+    for (const css of [wide, phone]) expect(sizeOf(css, '--head-line')).toBeGreaterThanOrEqual(1.2 * sizeOf(css, '--fs-lg'));
+    const looks = blocksOf(read('src/styles/primitives.css'));
+    for (const on of ['.btn', '.field']) expect(looks.some((r) => r.on === on && r.does.includes('line-height: calc(var(--fs-base) + 4px)'))).toBe(true);
+  });
+
   it('the number at a page of the folded sidebar ends with its entry, however long it is', () => {
     const number = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .page-sign--count')?.does;
     expect(number).toMatch(/right: 0;\s*left: auto;/);

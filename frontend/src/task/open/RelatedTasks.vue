@@ -68,7 +68,7 @@ li {
   content: '';
 }
 li > .mark {
-  margin-top: 0.2em; /* in the middle of the first line */
+  margin-top: calc((1lh - 14px) / 2); /* in the middle of the first line */
 }
 .name {
   flex: 1;

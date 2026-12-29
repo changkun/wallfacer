@@ -58,7 +58,7 @@ td {
 @media (max-width: 767px) {
   th,
   td {
-    padding: 7px 6px;
+    padding: 7px 3px;
   }
 }
 </style>
