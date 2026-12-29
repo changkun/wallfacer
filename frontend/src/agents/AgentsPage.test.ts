@@ -580,7 +580,7 @@ test('a run is put on the drawing', async () => {
   expect(places()[1]).toBe('Implementation');
   await press(/^Done\s*Mend the login/);
   expect(drawing().textContent).not.toContain('Done');
-  expect(drawing().querySelectorAll('.mark-tile')).toHaveLength(2);
+  expect(drawing().querySelectorAll('.mark-tile'), 'the task, two agents and the person').toHaveLength(4);
 });
 
 test('a phone has no drawing: a run opens as the task, and one that was tried is in the list', async () => {

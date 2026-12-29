@@ -10,7 +10,7 @@ defineProps<{ title: string; add?: { label: string; to: RouteLocationRaw } }>();
   <section class="page-section" :aria-label="title">
     <header class="page-section__head">
       <h2>{{ title }}</h2>
-      <RouterLink v-if="add" class="btn ghost" :to="add.to" :aria-label="add.label"><AppIcon name="add" :size="14" /> New</RouterLink>
+      <RouterLink v-if="add" class="btn quiet" :to="add.to" :aria-label="add.label"><AppIcon name="add" :size="14" /> New</RouterLink>
     </header>
     <slot />
   </section>
