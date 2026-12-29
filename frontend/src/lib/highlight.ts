@@ -1,5 +1,4 @@
 import hljs from 'highlight.js/lib/common';
-import type { DiffFile } from './diff';
 
 // The languages that highlight.js knows, by the ending of a file's name.
 const LANG_BY_EXT: Record<string, string> = {
@@ -53,14 +52,12 @@ export function splitHighlightedLines(html: string): string[] {
 }
 
 /**
- * The code of a file line by line as HTML in the colours of its language, or
- * null when the language is not known. The HTML is made by highlight.js, which
- * escapes the code.
+ * Lines of code as HTML in the colours of the file's language, or null when the language is not
+ * known. The HTML is made by highlight.js, which escapes the code.
  */
-export function highlight(file: DiffFile): string[] | null {
-  const language = extToLang(file.path);
+export function highlightLines(code: string[], filename: string): string[] | null {
+  const language = extToLang(filename);
   if (!language || !hljs.getLanguage(language)) return null;
-  const code = file.lines.map((l) => (l.kind === 'hunk' || l.kind === 'note' ? '' : l.text)).join('\n');
-  const lines = splitHighlightedLines(hljs.highlight(code, { language, ignoreIllegals: true }).value);
-  return file.lines.map((_, n) => lines[n] ?? '');
+  const lines = splitHighlightedLines(hljs.highlight(code.join('\n'), { language, ignoreIllegals: true }).value);
+  return code.map((_, n) => lines[n] ?? '');
 }

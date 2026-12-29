@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDiff } from './diff';
-import { extToLang, highlight, splitHighlightedLines } from './highlight';
+import { extToLang, highlightLines, splitHighlightedLines } from './highlight';
 
 describe('extToLang', () => {
   it('maps common extensions', () => {
@@ -31,10 +30,10 @@ describe('splitHighlightedLines', () => {
   });
 });
 
-describe('highlight', () => {
-  const [ts] = parseDiff('diff --git a/a.ts b/a.ts\n@@ -1 +1,2 @@\n-const a = 1;\n+const a = "<b>";\n+}\n');
+describe('highlightLines', () => {
+  const code = ['', 'const a = 1;', 'const a = "<b>";', '}'];
   it('colours each line and escapes the code', () => {
-    const lines = highlight(ts)!;
+    const lines = highlightLines(code, 'src/a.ts')!;
     expect(lines).toHaveLength(4);
     expect(lines[0]).toBe('');
     expect(lines[1]).toContain('hljs-keyword');
@@ -42,6 +41,6 @@ describe('highlight', () => {
     expect(lines[3]).toBe('}');
   });
   it('leaves a file alone whose language it does not know', () => {
-    expect(highlight({ ...ts, path: 'a.xyz' })).toBeNull();
+    expect(highlightLines(code, 'a.xyz')).toBeNull();
   });
 });

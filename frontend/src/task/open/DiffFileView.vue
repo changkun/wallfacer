@@ -6,7 +6,7 @@ import type { RouteLocationRaw } from 'vue-router';
 import { plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import { placeOf, type DiffFile, type DiffLine } from './diff';
-import { highlight } from './highlight';
+import { highlightLines } from '../../lib/highlight';
 
 const props = defineProps<{
   file: DiffFile;
@@ -28,7 +28,9 @@ const open = ref(props.file.lines.length <= LONG);
 const root = ref<HTMLElement | null>(null);
 
 // Colours take time on a long file, and are not needed while it is closed.
-const colours = computed(() => (open.value ? highlight(props.file) : null));
+/** The lines between the changes are no code. */
+const codeOf = ({ kind, text }: DiffLine) => (kind === 'hunk' || kind === 'note' ? '' : text);
+const colours = computed(() => (open.value ? highlightLines(props.file.lines.map(codeOf), props.file.path) : null));
 const place = (line: DiffLine) => placeOf(props.file, line);
 const has = (line: DiffLine) => !!props.below?.size && line.kind !== 'hunk' && line.kind !== 'note' && props.below.has(place(line));
 const count = computed(() => props.file.lines.filter(has).length);
