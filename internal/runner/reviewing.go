@@ -47,9 +47,8 @@ type reviewers struct {
 	task  *store.Task
 	turns []*agentTurn
 
-	mu      sync.Mutex
-	last    int  // who was asked last
-	stopped bool // somebody has ended one of them
+	mu   sync.Mutex
+	last int // who was asked last
 }
 
 // review has agents judge the work on a task as a hook has it, in the turns after first. What they
@@ -172,7 +171,7 @@ func (v *reviewers) judge(ctx context.Context, hook hooks.Hook, run store.HookRu
 	if ok {
 		found, err = judge(ctx, hook, v.work(ctx, run.Trees), v)
 	}
-	if v.stopped || errors.Is(ctx.Err(), context.Canceled) {
+	if errors.Is(ctx.Err(), context.Canceled) {
 		return hookEnd{store.HookEnd{Outcome: hooks.Stopped, Answers: run.Answers}, errStopped}
 	}
 	if err != nil {
@@ -250,7 +249,7 @@ func (v *reviewers) Review(ctx context.Context, seat int, prompt string) (review
 	v.mu.Unlock()
 	turn := v.turns[seat]
 	out, err := turn.ask(ctx, prompt)
-	answer := v.said(ctx, out, err)
+	answer := said(out)
 	answer.Model = cmp.Or(answer.Model, turn.on.Model, turn.on.Harness.Provider().Label)
 	if err != nil {
 		return answer, errors.New(v.why(ctx, err))
@@ -275,19 +274,15 @@ func (v *reviewers) Defend(ctx context.Context, prompt func(knows bool) string) 
 	if out != nil {
 		v.r.recordUsage(v.id, store.SandboxActivityReview, turn, out)
 	}
-	return v.said(ctx, out, err), err
+	return said(out), err
 }
 
-func (v *reviewers) said(ctx context.Context, out *agentOutput, err error) (a review.Answer) {
-	if errors.Is(err, errStopped) && ctx.Err() == nil {
-		v.mu.Lock()
-		v.stopped = true
-		v.mu.Unlock()
+// said is what an agent has answered, which is nothing when it could not work.
+func said(out *agentOutput) review.Answer {
+	if out == nil {
+		return review.Answer{}
 	}
-	if out != nil {
-		a = review.Answer{Text: strings.TrimSpace(out.Answer), Model: out.Model, Usage: out.Usage}
-	}
-	return a
+	return review.Answer{Text: strings.TrimSpace(out.Answer), Model: out.Model, Usage: out.Usage}
 }
 
 // why is the error of an agent as a sentence for the person.

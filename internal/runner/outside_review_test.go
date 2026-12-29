@@ -209,6 +209,58 @@ func TestReview_ByHand(t *testing.T) {
 	wantDone(t, b.land(task))
 }
 
+// The automation has no last word: work that a review has not passed is reviewed again before it
+// lands without a person, also when the agent has had a turn since.
+func TestLandingReview_NotByTheAutomation(t *testing.T) {
+	t.Parallel()
+	b := ships(t, here, among(reviewers(append(slices.Repeat([]reply{says(fails)}, 4), says(passes))...),
+		rule{Replies: slices.Repeat([]reply{says("It is right as it is.")}, 4)}), runner.NewRepo(t))
+	b.atLanding(one)
+	task := b.addWork("work.txt", "edit")
+	wantStop(t, b.land(task), store.ProblemCheck, "The work does not pass the review. The agent tried 3 times.")
+	b.tell(task, "Are you sure?")
+	got := b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit})
+	wantDone(t, got)
+	if outcomes(got) != "Review: passed" {
+		t.Errorf("the work has landed with %q", outcomes(got))
+	}
+}
+
+// What changes in work that is in a pull request already is looked at there, and by a review only
+// when a person accepts it anew.
+func TestLandingReview_InAPullRequest(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, _ := onHost(t, pull, among(reviewers(says(passes), says(passes)), rule{Replies: []reply{edits("changed", "new.txt", "new")}}), repo)
+	b.atLanding(one)
+	task := b.land(b.addWork("work.txt", "work"))
+	wantOnHost(t, task, repo, 1)
+	first, _ := task.Reviewed()
+
+	got := b.tell(task, "a reviewer wants more")
+	wantOnHost(t, got, repo, 1)
+	if last, _ := got.Reviewed(); last.ID != first.ID || got.Pulls[repo].Head == task.Pulls[repo].Head {
+		t.Errorf("after a turn the last review is %+v, and the pull request is at %s", last, got.Pulls[repo].Head)
+	}
+	if last, _ := b.land(task).Reviewed(); last.ID == first.ID || last.Outcome != hooks.Passed {
+		t.Errorf("accepted anew, the last review is %+v", last)
+	}
+}
+
+// A review by hand goes by what is set for its method.
+func TestReview_ByHandAsItIsSet(t *testing.T) {
+	t.Parallel()
+	b := ships(t, here, among(reviewers(slices.Repeat([]reply{says(passes)}, 3)...)), runner.NewRepo(t))
+	b.atLanding(hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"opus", "sonnet"}})
+	task := b.addWork("work.txt", "edit")
+	if n := len(votes(t, b.review(task, hooks.Consensus))); n != 2 {
+		t.Errorf("%d agents have reviewed the work, want the two that are set", n)
+	}
+	if n := len(votes(t, b.review(task, hooks.OneReviewer))); n != 1 {
+		t.Errorf("%d agents have reviewed the work by one reviewer", n)
+	}
+}
+
 // Work waits when nobody knows whether it passes, and says so.
 func TestReview_ByHandWithoutAnAnswer(t *testing.T) {
 	t.Parallel()
