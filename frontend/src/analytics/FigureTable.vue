@@ -26,9 +26,9 @@ defineProps<{
 </script>
 
 <template>
-  <section class="card" :aria-label="title">
-    <div class="card-head figures-head">
-      <h2 class="figures-title">{{ title }}</h2>
+  <section class="group" :aria-label="title">
+    <div class="group-head">
+      <h2>{{ title }}</h2>
       <span v-if="note" class="figures-note">{{ note }}</span>
     </div>
     <div class="figures-scroll">
@@ -55,20 +55,12 @@ defineProps<{
 </template>
 
 <style scoped>
-.figures-head {
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-.figures-title {
-  margin: 0;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-}
 .figures-note {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .figures-scroll {
+  margin-inline: 14px;
   overflow-x: auto;
 }
 .figures {
@@ -82,24 +74,22 @@ defineProps<{
 }
 .figures th,
 .figures td {
-  padding: 8px 6px;
-  border-top: 1px solid var(--rule);
+  padding: 6px;
   text-align: left;
   font-weight: 400;
 }
 .figures thead th {
-  border-top: none;
-  font-size: var(--fs-sm);
+  border-bottom: 1px solid var(--rule);
   color: var(--ink-3);
 }
 .figures th:first-child {
-  padding-left: 14px;
+  padding-left: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .figures tr > :last-child {
-  padding-right: 14px;
+  padding-right: 0;
 }
 .figures .num {
   width: var(--number);
@@ -111,7 +101,7 @@ defineProps<{
 }
 .figures tfoot th,
 .figures tfoot td {
-  border-top-color: var(--rule-2);
+  border-top: 1px solid var(--rule);
   font-weight: var(--fw-medium);
 }
 .figures-link {
@@ -127,7 +117,7 @@ defineProps<{
     position: sticky;
     left: 0;
     width: 130px;
-    background: var(--bg-card);
+    background: var(--bg);
   }
 }
 </style>

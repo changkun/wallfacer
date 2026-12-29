@@ -323,21 +323,13 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .state-pub { --tone: var(--purple); }
 
 /* ---- cards and rows ----
-   A row, a head and a foot are as high as each other: with its line and a control of
-   40px for a finger, each fits into 46px, and with a pointer each has 40. */
+   A row and a foot are as high as each other: with its line and a control of 40px for a
+   finger, each fits into 46px, and with a pointer each has 40. */
 .card {
   background: var(--bg-card);
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
   overflow: hidden;
-}
-.card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 3px 14px 2px;
-  border-bottom: 1px solid var(--rule);
 }
 .card-foot {
   display: flex;

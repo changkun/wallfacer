@@ -14,7 +14,7 @@ defineProps<{ tiles: Tile[] }>();
 </script>
 
 <template>
-  <dl class="card tiles">
+  <dl class="tiles">
     <div v-for="t in tiles" :key="t.name" class="tile" :title="t.exact">
       <dt :class="{ state: t.color }" :style="t.color && { '--tone': t.color }">{{ t.name }}</dt>
       <dd>{{ t.value }}<small v-if="t.note" class="tile-note">{{ t.note }}</small></dd>
@@ -26,25 +26,22 @@ defineProps<{ tiles: Tile[] }>();
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 16px 24px;
   margin: 0;
-}
-.tile {
-  padding: 12px 14px;
-  /* The lines between the tiles; those at the outer edge fall on the border. */
-  box-shadow: 1px 1px 0 0 var(--rule);
+  font-size: var(--fs-base);
 }
 .tile dt {
-  font-size: var(--fs-sm);
+  font-size: inherit;
   color: var(--ink-3);
 }
 .tile dd {
-  margin: 4px 0 0;
-  font-size: var(--fs-xl);
+  margin: 2px 0 0;
   font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
 }
 .tile-note {
   margin-left: 8px;
-  font-size: var(--fs-sm);
+  font-size: inherit;
   font-weight: 400;
   color: var(--ink-3);
 }
