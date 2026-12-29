@@ -39,6 +39,23 @@ func commitSince(ctx context.Context, before SpecsSnapshot, round Round, generat
 	return written.Commit(ctx, round, generate)
 }
 
+// TestCommitRound_NamesFilesReadably tells the agent that writes the message of the commit the
+// names of the files as they are.
+func TestCommitRound_NamesFilesReadably(t *testing.T) {
+	ws := spectest.Repo(t)
+	writeSpec(t, ws, "größe.md", "# Size\n")
+	var stat string
+	if _, err := commitRound(t.Context(), t, ws, "a spec", "done", func(_ context.Context, data prompts.CommitData) (string, error) {
+		stat = data.DiffStat
+		return "specs: size", nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stat, "specs/größe.md") {
+		t.Errorf("the agent reads %q", stat)
+	}
+}
+
 func TestCommitRound_DirtySpecs(t *testing.T) {
 	ws := spectest.Repo(t)
 	writeSpec(t, ws, "foo.md", "# Foo\n")

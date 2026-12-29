@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -131,9 +132,7 @@ func parseDirective(line string) *directive {
 			continue
 		}
 		key := strings.ToLower(strings.TrimSpace(tok[:eq]))
-		val := strings.TrimSpace(tok[eq+1:])
-		val = strings.TrimPrefix(val, `"`)
-		val = strings.TrimSuffix(val, `"`)
+		val := unquoted(strings.TrimSpace(tok[eq+1:]))
 		switch key {
 		case "title":
 			d.Title = val
@@ -146,16 +145,33 @@ func parseDirective(line string) *directive {
 	return d
 }
 
-// tokenize splits a directive argument string on whitespace while
-// respecting double-quoted runs so `title="two words"` survives as a
-// single token. Escape sequences are not supported — quoted values
-// cannot contain a literal double quote.
+// quoted is a value as a directive has it: in quotes, and with a backslash before each quote
+// and backslash of its own.
+func quoted(value string) string { return `"` + escapes.Replace(value) + `"` }
+
+func unquoted(value string) string {
+	return unescapes.Replace(strings.TrimSuffix(strings.TrimPrefix(value, `"`), `"`))
+}
+
+var (
+	escapes   = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+	unescapes = strings.NewReplacer(`\\`, `\`, `\"`, `"`)
+)
+
+// tokenize splits the values of a directive at the spaces that are not in quotes, so that
+// title="two words" is one of them.
 func tokenize(s string) []string {
 	var out []string
 	var cur strings.Builder
-	inQuote := false
+	inQuote, escaped := false, false
 	for _, r := range s {
 		switch {
+		case escaped:
+			escaped = false
+			cur.WriteRune(r)
+		case r == '\\' && inQuote:
+			escaped = true
+			cur.WriteRune(r)
 		case r == '"':
 			inQuote = !inQuote
 			cur.WriteRune(r)
@@ -196,7 +212,7 @@ func scaffoldDirective(workspace string, d directive, now time.Time) error {
 		Path:    d.Path,
 		Title:   cmp.Or(d.Title, spec.TitleFromFilename(d.Path)),
 		Status:  cmp.Or(d.Status, spec.StatusVague),
-		Summary: firstSentence(d.Body),
+		Summary: headline.Sentence(d.Body),
 	}); err != nil {
 		return errors.Join(ErrSpecNotListed, err)
 	}
@@ -217,46 +233,6 @@ func DirectiveProblem(path string, err error) string {
 		return "Couldn't create " + path + ", because this file exists already."
 	}
 	return "Couldn't create " + path + ": " + err.Error()
-}
-
-// firstSentence returns the leading sentence of a markdown body so it
-// can be used as the README's "Delivers" column. Sentence boundaries
-// are approximated by the first `.`, `!`, `?`, or end-of-line outside
-// of a code fence. Returns an empty string when the body has no
-// meaningful prose.
-func firstSentence(body string) string {
-	if body == "" {
-		return ""
-	}
-	inFence := false
-	var sentence strings.Builder
-	for line := range strings.SplitSeq(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "```") {
-			inFence = !inFence
-			continue
-		}
-		if inFence || trimmed == "" || strings.HasPrefix(trimmed, "#") ||
-			strings.HasPrefix(trimmed, "<!--") ||
-			strings.HasPrefix(trimmed, "|") {
-			// Skip structural lines — we only want prose.
-			if sentence.Len() > 0 {
-				break
-			}
-			continue
-		}
-		for _, r := range trimmed {
-			if r == '.' || r == '!' || r == '?' {
-				sentence.WriteRune(r)
-				return strings.TrimSpace(sentence.String())
-			}
-			sentence.WriteRune(r)
-		}
-		if sentence.Len() > 0 {
-			break
-		}
-	}
-	return strings.TrimSpace(sentence.String())
 }
 
 // resolveUniqueSpecPath returns a path that no spec of the folders has, live or archived.

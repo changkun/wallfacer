@@ -199,7 +199,7 @@ An agent proposes a task with a block of code whose info string is `task <title>
 
 The agent asks for a new spec with a line `/spec-new <path> title="…"` in its reply. `CreateRequestedSpecs` creates the file with a correct header, uses the text after the line as its content and adds the row in the roadmap. Such a line inside a code block is ignored. So every new spec has a valid header, whichever agent wrote the text.
 
-With `/create <title>`, the server creates the file before the agent is asked, and a path that is taken gets a number.
+With `/create <what it is about>`, the server creates the file before the agent is asked. Title and file name come from the first sentence (`internal/pkg/headline`), in the letters of any language. A path that is taken gets a number, and the agent gets the whole message, at the end of its request.
 
 `spec.HomeOf` decides in which folder of the workspace and in which track a new spec is: where most open specs are, or else where most specs are. The instructions for a workspace without specs name the same track for the first one. A path that the agent chose keeps its track, and is in the folder of the spec that the chat is about, or else in the one that has the track.
 

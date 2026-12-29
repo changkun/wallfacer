@@ -6,6 +6,7 @@
 package headline
 
 import (
+	"iter"
 	"regexp"
 	"strings"
 	"unicode"
@@ -24,19 +25,61 @@ const longestSentence = 200
 // Sentence returns what a text is about: the first sentence that is no heading, with its
 // marks.
 func Sentence(text string) string {
-	for line := range strings.Lines(text) {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "```") {
-			continue
+	for line := range lines(text) {
+		if !strings.HasPrefix(line, "#") {
+			return sanitize.TruncateTrimRight(line[:endOfSentence(line)], longestSentence, " ,;:")
 		}
-		line = oneLine(marks.ReplaceAllString(line, ""))
-		return sanitize.TruncateTrimRight(line[:endOfSentence(line)], longestSentence, " ,;:")
 	}
 	return ""
 }
 
+// longestTitle is how many letters a title has at most, which is what fits into a line.
+const longestTitle = 72
+
+// Title returns what to call a text that nobody has given a name: its first heading or
+// sentence without marks. A long one ends after a word, with an ellipsis.
+func Title(text string) string {
+	for line := range lines(text) {
+		line = Plain(strings.TrimSpace(strings.TrimLeft(line, "#")))
+		title := strings.TrimRight(line[:endOfSentence(line)], " .。,;:")
+		if title == "" {
+			continue
+		}
+		letters := []rune(title)
+		if len(letters) <= longestTitle {
+			return title
+		}
+		title = string(letters[:longestTitle-1])
+		if cut := strings.LastIndexByte(title, ' '); cut > 0 && letters[longestTitle-1] != ' ' {
+			title = title[:cut]
+		}
+		return strings.TrimRight(title, " .,;:") + "…"
+	}
+	return ""
+}
+
+// lines yields the lines of a text that have words, without what begins an entry of a list.
+// Code, comments and tables have none.
+func lines(text string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		inCode := false
+		for line := range strings.Lines(comment.ReplaceAllString(text, "")) {
+			line = strings.TrimSpace(line)
+			fence := strings.HasPrefix(line, "```")
+			inCode = inCode != fence
+			if line == "" || fence || inCode || strings.HasPrefix(line, "|") {
+				continue
+			}
+			if !yield(oneLine(marks.ReplaceAllString(line, ""))) {
+				return
+			}
+		}
+	}
+}
+
 var (
 	link      = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
+	comment   = regexp.MustCompile(`(?s)<!--.*?-->`)
 	textMarks = strings.NewReplacer("**", "", "__", "", "~~", "", "`", "")
 )
 
@@ -46,20 +89,25 @@ func Plain(line string) string { return textMarks.Replace(link.ReplaceAllString(
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // endOfSentence returns where the first sentence of a line ends. A point inside of a
-// word, as in 1.5, is no end.
+// word, as in 1.5, is no end, and neither is that of an abbreviation such as "e.g." or "z. B.".
 func endOfSentence(line string) int {
 	for i, r := range line {
 		switch r {
 		case '。', '！', '？':
 			return i + len(string(r))
 		case '.', '!', '?':
-			if rest := line[i+1:]; rest == "" || unicode.IsSpace(rune(rest[0])) {
+			rest := line[i+1:]
+			if rest == "" || unicode.IsSpace(rune(rest[0])) && (r != '.' || !abbreviation.MatchString(line[:i])) {
 				return i + 1
 			}
 		}
 	}
 	return len(line)
 }
+
+// abbreviation is the end of a text whose last word is one, without its last point: a letter, or
+// letters with points in between.
+var abbreviation = regexp.MustCompile(`(?:^|[\s(])(?:\p{L}{1,2}\.)*\p{L}$`)
 
 // notWords are the characters of a title that a file does not get.
 var notWords = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]+`)

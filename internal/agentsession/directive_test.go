@@ -341,21 +341,3 @@ func TestCreateNamedSpec_EmptySlugFromBlankCreate(t *testing.T) {
 		t.Fatalf("expected error for empty slug path")
 	}
 }
-
-func TestFirstSentence(t *testing.T) {
-	cases := []struct{ in, want string }{
-		{"", ""},
-		{"A short one-liner.", "A short one-liner."},
-		{"First sentence. Second one.", "First sentence."},
-		{"Question? Not this.", "Question?"},
-		{"## Heading\n\nBody sentence. Extra.", "Body sentence."},
-		{"```\ncode block\n```\nProse sentence. Rest.", "Prose sentence."},
-		{"<!-- comment -->\nReal prose here.", "Real prose here."},
-		{"No terminator but just text", "No terminator but just text"},
-	}
-	for _, tc := range cases {
-		if got := firstSentence(tc.in); got != tc.want {
-			t.Errorf("firstSentence(%q) = %q, want %q", tc.in, got, tc.want)
-		}
-	}
-}

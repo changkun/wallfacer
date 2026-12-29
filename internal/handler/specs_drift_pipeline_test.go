@@ -63,7 +63,7 @@ func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
 	ws := newDriftWorkspace(t)
 	base := gitOutput(t, ws, "rev-parse", "HEAD")
 	writeTestSpec(t, ws, "internal/x/a.go", "package x\n")
-	writeTestSpec(t, ws, "internal/x/b.go", "package x\n")
+	writeTestSpec(t, ws, "internal/x/größe.go", "package x\n")
 	runGit(t, ws, "add", ".")
 	runGit(t, ws, "commit", "-m", "implement")
 	tip := gitOutput(t, ws, "rev-parse", "HEAD")
@@ -78,7 +78,7 @@ func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
 		return driftFree, nil
 	}), base, tip)
 
-	if want := []string{"internal/x/a.go", "internal/x/b.go"}; !slices.Equal(got.ChangedFiles, want) {
+	if want := []string{"internal/x/a.go", "internal/x/größe.go"}; !slices.Equal(got.ChangedFiles, want) {
 		t.Errorf("changed files = %v, want %v", got.ChangedFiles, want)
 	}
 	if !strings.Contains(got.Diff, "+package x") {

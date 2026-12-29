@@ -92,7 +92,7 @@ These work anywhere:
 | `/next [subject]` | names three things that are worth doing next |
 | `/review [what to look for]` | reviews the changes that are not committed |
 | `/begin [idea]` | begins a new project with a few questions |
-| `/create <title>` | writes a new spec |
+| `/create <what it is about>` | writes a new spec. The first sentence is its title |
 | `/condense [which specs]` | keeps the ideas of archived specs and deletes their files, see [Condensing the archive](plan.md#condensing-the-archive) |
 
 These work on the spec that the message is about:
