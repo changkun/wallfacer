@@ -5,17 +5,14 @@ import { call } from '../stores/call';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useRulesStore } from '../rules/rules';
-import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { AUTOMATION, useAutomation, useStopped, type Automation } from './automation';
 
-const config = useConfigStore();
 const workspace = useOpenWorkspaceStore();
 const automation = useAutomation();
 const stopped = useStopped();
 const rules = useRulesStore();
 const possible = computed(() => AUTOMATION.filter(({ id }) => {
-  if (id === 'review') return config.server?.review_supported !== false; // not on every system
   if (id === 'repair' || id === 'revise') return !!workspace.state?.github?.length;
   return true;
 }));

@@ -8,19 +8,19 @@ import { control, openWorkspace, press, Refusal, serve, settle, show, stores } f
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => {
-  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, autosync: false, repair: false, revise: false };
+  const automation = { autoimplement: false, autosubmit: false, autosync: false, repair: false, revise: false };
   for (const id of which) automation[id] = true;
   return { automation };
 };
 /** What the server answers to a change: the switches, and nothing else of the workspace. */
 const nowOn = (...which: (keyof AutomationSwitches)[]) => on(...which).automation;
-const LOCAL = ['Start tasks from the backlog', 'Test each result', 'Review each result', 'Merge finished work', 'Sync waiting tasks with the base branch'];
+const LOCAL = ['Start tasks from the backlog', 'Merge finished work', 'Sync waiting tasks with the base branch'];
 const switches = () => [...document.querySelectorAll('[role=switch]')].map((s) => s.getAttribute('aria-label'));
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  openWorkspace('one', ['/srv/app'], on('autotest'));
+  openWorkspace('one', ['/srv/app'], on('autosync'));
   useConfigStore().server = {} as ServerConfig;
 });
 
@@ -34,7 +34,7 @@ describe('the automation', () => {
   });
 
   it('changes one switch of the workspace', async () => {
-    const server = serve({ 'PUT /automation': nowOn('autotest', 'autosubmit') });
+    const server = serve({ 'PUT /automation': nowOn('autosync', 'autosubmit') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     await press('Merge finished work');
@@ -46,27 +46,27 @@ describe('the automation', () => {
   it('keeps what the stream says while a switch is saved', async () => {
     const at = useOpenWorkspaceStore();
     serve({
-      // The server has switched Test off meanwhile, and says so before the answer is here.
+      // The server has switched the sync off meanwhile, and says so before the answer is here.
       'PUT /automation': () => {
         at.tell({ ...at.state!, ...on('autosubmit') });
-        return nowOn('autotest', 'autosubmit');
+        return nowOn('autosync', 'autosubmit');
       },
     });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     await press('Merge finished work');
     expect(control('Merge finished work').getAttribute('aria-checked')).toBe('true');
-    expect(control('Test each result').getAttribute('aria-checked')).toBe('false');
+    expect(control('Sync waiting tasks with the base branch').getAttribute('aria-checked')).toBe('false');
   });
 
   it('says which step has stopped by an error, until it goes on', async () => {
     const rests = (name: string) => ({ name, healthy: false, failures: 2, retry_at: '2026-06-01T10:00:00Z', last_reason: 'disk full' });
     const now = (...watcher_health: WorkspaceState['watcher_health'] & object) => {
-      openWorkspace('one', ['/srv/app'], { ...on('autotest', 'autosubmit'), watcher_health });
+      openWorkspace('one', ['/srv/app'], { ...on('repair', 'autosubmit'), watcher_health });
       return settle();
     };
     await show(AutomationMenu, { pinia });
-    await now({ name: 'auto-test', healthy: true }, rests('auto-submit'), rests('auto-sync'));
+    await now({ name: 'host', healthy: true }, rests('auto-submit'), rests('auto-sync'));
     await press('Automation: stopped by an error');
     const steps = () => [...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent).filter((t) => t!.includes('Stopped'));
     expect(steps()).toEqual([expect.stringMatching(/^Merge finished work\s*Stopped by an error\. Retrying soon\./)]);
@@ -82,21 +82,14 @@ describe('the automation', () => {
   });
 
   it('has a switch for each step, in the order in which they follow each other', async () => {
-    const server = serve({ 'PUT /automation': nowOn('review') });
+    const server = serve({ 'PUT /automation': nowOn('autoimplement') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     expect(switches()).toEqual(LOCAL);
     expect([...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent!.trim()), 'a name and its switch, nothing else').toEqual(LOCAL);
-    await press('Review each result');
-    expect(server.sent('PUT /automation')).toEqual([{ review: true }]);
-    expect(control('Review each result').getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('has no switch for a review on a computer that cannot run one', async () => {
-    useConfigStore().server = { review_supported: false } as ServerConfig;
-    await show(AutomationMenu, { pinia });
-    await press('Automation: on');
-    expect(switches()).toEqual(LOCAL.filter((name) => name !== 'Review each result'));
+    await press('Start tasks from the backlog');
+    expect(server.sent('PUT /automation')).toEqual([{ autoimplement: true }]);
+    expect(control('Start tasks from the backlog').getAttribute('aria-checked')).toBe('true');
   });
 
   it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
