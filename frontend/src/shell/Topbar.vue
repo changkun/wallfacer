@@ -11,6 +11,7 @@ import { useDockStore } from '../terminal/dock';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { pageAt } from './nav';
+import RecordingMark from './RecordingMark.vue';
 
 const route = useRoute();
 const ui = useUiStore();
@@ -30,6 +31,7 @@ const page = computed(() => pageAt(route.path));
         :aria-expanded="ui.railOpen" @click="ui.railOpen = true"
       ><AppIcon name="menu" /></button>
     </template>
+    <RecordingMark />
     <button
       v-if="workspaces.activeId && !chat.pageHasChat" type="button" class="icon-btn" :class="{ on: chat.open }" :aria-pressed="chat.open"
       aria-label="Chat" :title="`Chat (${hint('chat')})`" @click="chat.toggle()"

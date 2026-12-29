@@ -222,6 +222,14 @@ const age = computed(() => {
 .open-task__tabs > .tab {
   flex: none;
 }
+@media (max-width: 480px) {
+  .open-task__tabs {
+    gap: 0;
+  }
+  .open-task__tabs > .tab {
+    padding: 0 8px;
+  }
+}
 .open-task {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
