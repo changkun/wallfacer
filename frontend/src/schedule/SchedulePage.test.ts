@@ -324,6 +324,15 @@ test('an event is a sheet at the foot of a phone, with the ways into it first an
   expect(document.querySelector('.app-dialog:not([inert])')).toBeNull();
 });
 
+test('on a phone a new event has its reminder in short, so that all options are in one line', async () => {
+  windowIs(390);
+  await open([]);
+  await press('New event');
+  expect(wordsOf(control('Reminder'))).toBe('10 min');
+  await press('Reminder');
+  expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toContain('10 minutes before');
+});
+
 test('the note of an event is opened', async () => {
   const { server, router } = await open([anEvent()], { 'POST /notes/event': { id: '2026-12-26-review' } });
   await press(/Review/);
