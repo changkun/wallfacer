@@ -76,8 +76,8 @@ func TestParts_NoAnswerListsThem(t *testing.T) {
 		}
 	}
 	page := a.connect(t, "", "")
-	if got := <-page.counts; !strings.Contains(got, `"in_progress":0,"waiting":1`) {
-		t.Errorf("counted are %s, want the one task", got)
+	if got := <-page.counts; !strings.Contains(got, `"in_progress":1,"waiting":0`) {
+		t.Errorf("counted are %s, want the one task, at work while a part goes on", got)
 	}
 	wantReply(t, a.do(http.MethodGet, taskPath(parts[0]), ""), http.StatusOK, `"lead":"`+lead.String()+`"`)
 }

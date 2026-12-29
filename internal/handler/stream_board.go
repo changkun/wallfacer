@@ -192,11 +192,8 @@ func (s *boardStream) sendCounts() error {
 func (h *Handler) taskCounts(viewer *store.Principal) []taskCounts {
 	counts := []taskCounts{}
 	for _, open := range h.workspace.Opened() {
-		c := taskCounts{
-			Workspace:  open.WorkspaceID,
-			InProgress: open.Store.CountForPrincipal(viewer, store.TaskStatusInProgress, store.TaskStatusCommitting),
-			Waiting:    open.Store.CountForPrincipal(viewer, store.TaskStatusWaiting, store.TaskStatusFailed),
-		}
+		n := open.Store.CountForPrincipal(viewer)
+		c := taskCounts{Workspace: open.WorkspaceID, InProgress: n.AtWork, Waiting: n.Waiting}
 		if c.InProgress+c.Waiting > 0 {
 			counts = append(counts, c)
 		}

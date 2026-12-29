@@ -41,17 +41,24 @@ func (s *Store) TasksForPrincipal(_ context.Context, p *Principal, includeArchiv
 	return s.tasksForPrincipal(p, includeArchived)
 }
 
-// CountForPrincipal returns how many tasks TasksForPrincipal has with one of the statuses,
-// without the archived ones. It looks at no task with another status, so it costs little in a
-// store with a long history.
-func (s *Store) CountForPrincipal(p *Principal, statuses ...TaskStatus) int {
+// OpenCount is how many tasks are at work, and how many wait for their person.
+type OpenCount struct{ AtWork, Waiting int }
+
+// CountForPrincipal counts the open tasks of TasksForPrincipal without the archived ones. A task
+// whose parts go on is at work. It looks at no task that has ended or has not begun, so it costs
+// little in a store with a long history.
+func (s *Store) CountForPrincipal(p *Principal) (count OpenCount) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	count := 0
-	for _, status := range statuses {
+	for _, status := range []TaskStatus{TaskStatusInProgress, TaskStatusCommitting, TaskStatusWaiting, TaskStatusFailed} {
 		for id := range s.tasksByStatus[status] {
-			if t := s.tasks[id]; t != nil && !t.Archived && !t.IsPart() && p.Sees(t) {
-				count++
+			t := s.tasks[id]
+			switch {
+			case t == nil || t.Archived || t.IsPart() || !p.Sees(t):
+			case t.Status == TaskStatusInProgress || t.Status == TaskStatusCommitting || t.WaitsForParts():
+				count.AtWork++
+			default:
+				count.Waiting++
 			}
 		}
 	}

@@ -6,7 +6,6 @@ package store_test
 import (
 	"context"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -236,7 +235,7 @@ func TestTasksForPrincipal_ArchivedFlag(t *testing.T) {
 // page asks for it at every change of any workspace.
 func TestCountForPrincipal(t *testing.T) {
 	s, insert := newFiltStore(t)
-	statuses := []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusCommitting, store.TaskStatusWaiting, store.TaskStatusDone}
+	statuses := []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusCommitting, store.TaskStatusWaiting, store.TaskStatusFailed, store.TaskStatusDone}
 	for _, status := range statuses {
 		for _, who := range []store.Principal{{}, {Sub: "alice"}, {Sub: "alice", OrgID: "acme"}, {Sub: "bob"}} {
 			for _, archived := range []bool{false, true} {
@@ -246,19 +245,20 @@ func TestCountForPrincipal(t *testing.T) {
 		}
 	}
 	for _, viewer := range []*store.Principal{nil, {Sub: "alice"}, {Sub: "alice", OrgID: "acme"}, {Sub: "carol"}} {
-		for _, of := range [][]store.TaskStatus{{store.TaskStatusWaiting}, {store.TaskStatusInProgress, store.TaskStatusCommitting}, {store.TaskStatusFailed}, {}} {
-			want := 0
-			for _, task := range s.TasksForPrincipal(t.Context(), viewer, false) {
-				if slices.Contains(of, task.Status) {
-					want++
-				}
-			}
-			if got := s.CountForPrincipal(viewer, of...); got != want {
-				t.Errorf("%+v has %d tasks with %v, want %d", viewer, got, of, want)
+		want := store.OpenCount{}
+		for _, task := range s.TasksForPrincipal(t.Context(), viewer, false) {
+			switch task.Status {
+			case store.TaskStatusInProgress, store.TaskStatusCommitting:
+				want.AtWork++
+			case store.TaskStatusWaiting, store.TaskStatusFailed:
+				want.Waiting++
 			}
 		}
+		if got := s.CountForPrincipal(viewer); got != want || got.AtWork == 0 {
+			t.Errorf("%+v has %+v, want %+v", viewer, got, want)
+		}
 	}
-	if copies := testing.AllocsPerRun(10, func() { s.CountForPrincipal(nil, store.TaskStatusWaiting) }); copies != 0 {
+	if copies := testing.AllocsPerRun(10, func() { s.CountForPrincipal(nil) }); copies != 0 {
 		t.Errorf("a count takes memory %v times, want none", copies)
 	}
 }

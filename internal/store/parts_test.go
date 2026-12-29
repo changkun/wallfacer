@@ -95,13 +95,18 @@ func TestParts_NoListHasThem(t *testing.T) {
 	same("ListTasks", s.ListTasks(ctx, true), want...)
 	same("ListTasksByStatus", s.ListTasksByStatus(ctx, store.TaskStatusBacklog), want...)
 	same("TasksForPrincipal", s.TasksForPrincipal(ctx, alice, true), want...)
-	if n := s.CountForPrincipal(alice, store.TaskStatusBacklog); n != 2 {
-		t.Errorf("%d tasks are counted, want 2", n)
-	}
 	if found, err := s.SearchTasks(ctx, alice, "do"); err != nil || len(found) != 0 {
 		t.Errorf("the search finds %d parts (%v)", len(found), err)
 	}
 
+	s.becomes(t, "first", store.TaskStatusInProgress)
+	if n := s.CountForPrincipal(alice); n != (store.OpenCount{}) {
+		t.Errorf("%+v are counted, want none, since both tasks are in the backlog", n)
+	}
+	must(t, s.ForceUpdateTaskStatus(ctx, s.lead, store.TaskStatusWaiting))
+	if n := s.CountForPrincipal(alice); n != (store.OpenCount{AtWork: 1}) {
+		t.Errorf("%+v are counted, want the one task at work whose part goes on", n)
+	}
 	s.becomes(t, "first", store.TaskStatusDone)
 	must(t, s.ForceUpdateTaskStatus(ctx, s.lead, store.TaskStatusDone))
 	must(t, s.SetTaskArchived(ctx, s.parts["first"], true))

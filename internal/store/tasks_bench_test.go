@@ -138,7 +138,7 @@ func BenchmarkCountForPrincipal(b *testing.B) {
 		}
 	}
 	for b.Loop() {
-		if n := s.CountForPrincipal(nil, TaskStatusWaiting); n != 10 {
+		if n := s.CountForPrincipal(nil).Waiting; n != 10 {
 			b.Fatalf("%d tasks wait, want 10", n)
 		}
 	}
