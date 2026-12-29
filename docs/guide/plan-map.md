@@ -1,6 +1,6 @@
 # The map of the plan
 
-**Map**, at the top left of [Plan](plan.md), draws every spec and every task of the workspace in one graph, each after what it depends on. Use it to see what holds up what, and what you can do next. **List** goes back. Plan opens with the one that you chose last.
+**Map**, in the menu **Display** of [Plan](plan.md), draws every spec and every task of the workspace in one graph, each after what it depends on. Use it to see what holds up what, and what you can do next. **List** in the same menu goes back. Plan opens with the one that you chose last.
 
 ![The specs and tasks of a workspace as a map](images/plan-map.png)
 
@@ -35,7 +35,7 @@ Drag a node to put it somewhere else. **Reset layout** puts all of them back.
 
 - **Show** has a box for every state. Done and cancelled are hidden at first. The choice is kept in this browser, and a line in the graph says what is hidden.
 - **Find** keeps the specs and tasks with that text in their name.
-- **Show archived** adds archived specs and tasks. They are drawn as outlines without a filling.
+- **Archived**, in **Display**, adds archived specs and tasks. They are drawn as outlines without a filling.
 
 ## Acting
 
