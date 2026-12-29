@@ -214,10 +214,35 @@ func TestEdge_NothingToShow(t *testing.T) {
 	asks := writes("I wait.", "to: "+shortID(other)+"\nasks: yes\n\nDo you call it?")
 	asks.Mute, asks.Files["theme.css"] = true, "dark"
 	b.follow(among(rule{Match: "", Replies: []reply{says("It is a theme."), asks}}))
-	for range 2 {
+	for _, count := range []evidence.Count{{}, {NotChecked: 1}} {
 		task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "what is it?", Criteria: "It is dark"}))
-		if task.Status != store.TaskStatusWaiting || len(b.launchedWith(asksForEvidence)) != 0 {
-			t.Errorf("status %s, asked %q", task.Status, b.launchedWith(asksForEvidence))
+		if task.Status != store.TaskStatusWaiting || len(b.launchedWith(asksForEvidence)) != 0 || task.Evidence != count {
+			t.Errorf("status %s, asked %q, counted %+v, want %+v", task.Status, b.launchedWith(asksForEvidence), task.Evidence, count)
+		}
+	}
+}
+
+// TestEdge_NothingIsShown has an agent change files and show nothing, also when it is asked. It
+// stays so until the files are as they were.
+func TestEdge_NothingIsShown(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	undoes := says("It is as it was.")
+	undoes.Mute, undoes.Git = true, [][]string{{"clean", "-fdq"}}
+	b.follow(among(rule{Match: "", Replies: []reply{
+		says("It is a theme."), showing("dark", "", map[string]string{"theme.css": "dark"}), says("I have nothing."), says("Because."), undoes, says("Nothing is left."),
+	}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	for _, step := range []struct {
+		say   string // is empty for what the task was created with
+		count evidence.Count
+		turns int
+	}{{"", evidence.Count{}, 1}, {"make it dark", evidence.Count{Nothing: true}, 3}, {"why?", evidence.Count{Nothing: true}, 4}, {"undo it", evidence.Count{}, 6}} {
+		if step.say != "" {
+			task = b.tell(task, step.say)
+		}
+		if n := len(b.taskLaunches()); task.Evidence != step.count || n != step.turns {
+			t.Errorf("%q: counted %+v after %d turns, want %+v after %d", step.say, task.Evidence, n, step.count, step.turns)
 		}
 	}
 }

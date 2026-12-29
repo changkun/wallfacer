@@ -46,7 +46,7 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 A waiting task is accepted, so that it is [merged](board.md#merging), when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work could not be merged and waits for you.
 
-A task with a [requirement](board.md#requirements) that is **Not checked** waits for you as well, also when its test passed. Its card has "1 not checked". Accept the work yourself, or have the agent check the rest.
+A task with a [requirement](board.md#requirements) that is **Not checked** waits for you as well, also when its test passed. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Accept the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
 
 #### Files that a person always looks at
 

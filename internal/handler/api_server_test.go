@@ -30,6 +30,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge"
+	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -528,10 +529,14 @@ func (a *api) seed(t *testing.T, status store.TaskStatus, session string) uuid.U
 	return task.ID
 }
 
-// seedWith is seed for a task that has a worktree of repo at path.
+// checked is what the agent of a task shows for its work.
+var checked = []evidence.Entry{{Says: "It parses", By: evidence.Output, Run: "tally parse", After: "ok"}}
+
+// seedWith is seed for a task that has a worktree of repo at path, whose agent has checked its work.
 func (a *api) seedWith(t *testing.T, status store.TaskStatus, session, repo, path string) uuid.UUID {
 	t.Helper()
 	id := a.seed(t, status, session)
+	must(t, a.s.KeepEvidence(t.Context(), id, checked, nil))
 	must(t, a.s.UpdateTaskWorktrees(context.Background(), id, map[string]string{repo: path}, "task/x"))
 	return id
 }

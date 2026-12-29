@@ -99,6 +99,7 @@ describe('the notes on a card', () => {
   it('say what its agent has not checked, until a person has decided', () => {
     const evidence = { shown: 3, not_checked: 2 };
     expect(notes({ status: 'waiting', evidence })).toEqual(['warn: 2 not checked']);
+    expect(notes({ status: 'waiting', evidence: { nothing: true } })).toEqual(['warn: Not checked']);
     expect(notes({ status: 'waiting', evidence: { shown: 3 } })).toEqual([]);
     expect(notes({ status: 'in_progress', evidence })).toEqual([]);
     expect(notes({ status: 'done', evidence })).toEqual([]);

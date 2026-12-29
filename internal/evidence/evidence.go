@@ -84,10 +84,17 @@ type Entry struct {
 type Count struct {
 	Shown      int `json:"shown,omitzero"`
 	NotChecked int `json:"not_checked,omitzero"`
+	// Nothing is set when files have changed and there is not even a requirement.
+	Nothing bool `json:"nothing,omitzero"`
 }
 
-// CountOf counts entries.
+// LacksSomething reports whether something was not checked. Automation leaves such work to a
+// person.
+func (c Count) LacksSomething() bool { return c.NotChecked > 0 || c.Nothing }
+
+// CountOf counts entries of work that has changed files.
 func CountOf(entries []Entry) (c Count) {
+	c.Nothing = len(entries) == 0
 	for _, e := range entries {
 		if e.By == None {
 			c.NotChecked++

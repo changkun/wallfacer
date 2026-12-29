@@ -526,7 +526,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.TestFailCount, t.Alone = 0, 0
 	t.clearReview()
 	if freshStart {
-		t.Evidence = evidence.Count{}
+		t.Evidence, t.Unchanged = evidence.Count{}, false
 		t.Conversations = nil
 		t.WorktreePaths = nil
 		t.BranchName = ""

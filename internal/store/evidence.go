@@ -48,6 +48,7 @@ func (s *Store) Evidence(id uuid.UUID) ([]evidence.Entry, error) {
 
 // countEvidence has a task that waits say what is checked of its requirements, as they are now: a
 // run can end without evidence, and the board of a team can change the text of a task that waits.
+// Without a changed file there is nothing that could be shown.
 func (s *Store) countEvidence(t *Task) {
 	shown, err := s.Evidence(t.ID)
 	if err != nil { // the count that it has is the last that is known
@@ -55,6 +56,17 @@ func (s *Store) countEvidence(t *Task) {
 		return
 	}
 	t.Evidence = evidence.CountOf(evidence.Carry(shown, t.Given()))
+	if t.Unchanged {
+		t.Evidence.NotChecked, t.Evidence.Nothing = 0, false
+	}
+}
+
+// SetUnchanged stores whether a task has not a single changed file.
+func (s *Store) SetUnchanged(_ context.Context, id uuid.UUID, unchanged bool) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.Unchanged = unchanged
+		return nil
+	})
 }
 
 // EvidencePictures returns the folder with the pictures of the evidence.

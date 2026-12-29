@@ -62,6 +62,9 @@ func (x *taskRun) openEvidence(ctx context.Context) {
 	before, err := x.store.Evidence(x.id)
 	x.check("the evidence of a task", err)
 	s.entries = evidence.Carry(before, s.given)
+	if x.task.Unchanged { // until this run has ended, nobody knows
+		x.check("that files can change", x.store.SetUnchanged(x.ctx, x.id, false))
+	}
 	if err := x.layOutEvidence(before); err != nil {
 		logger.Runner.Warn("an agent does not find its earlier evidence", "task", x.id, "error", err)
 	}
@@ -366,6 +369,30 @@ func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 		logger.Runner.Warn("an agent has not shown what is missing", "task", x.id, "error", err)
 	}
 	return nil
+}
+
+// sayUnchanged has the task say at the end of a run when nothing of its work has to be shown,
+// because there is not a single changed file. Files that cannot be compared can have changed.
+func (x *taskRun) sayUnchanged(ctx context.Context) {
+	if x.r.isCancelled(x.id) { // the files are gone, or about to go
+		return
+	}
+	task, err := x.read()
+	if err != nil {
+		x.check("whether files have changed", err)
+		return
+	}
+	for folder := range task.WorktreePaths {
+		files, err := changedIn(ctx, task, folder)
+		if err != nil {
+			logger.Runner.Warn("a task does not know whether it has changed files", "task", x.id, "folder", folder, "error", err)
+			return
+		}
+		if len(files) > 0 {
+			return
+		}
+	}
+	x.check("that no file has changed", x.store.SetUnchanged(x.ctx, x.id, true))
 }
 
 // isNeeded reports whether the task goes on after this run, so that its work is not finished: it

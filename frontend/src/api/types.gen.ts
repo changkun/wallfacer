@@ -1343,6 +1343,8 @@ export interface Evidence {
 export interface EvidenceCount {
   shown?: number;
   not_checked?: number;
+  /** Nothing is set when files have changed and there is not even a requirement. */
+  nothing?: boolean;
 }
 
 /** Kind is how a requirement was checked. */
@@ -4128,6 +4130,11 @@ export interface Task {
    * What it has shown is in [Store.Evidence].
    */
   evidence?: EvidenceCount;
+  /**
+   * Unchanged is set once its agents have ended their work without a changed file. It is not
+   * set for a task that waits since before there was evidence, of which nobody knows.
+   */
+  unchanged?: boolean;
   prompt_history?: string[];
   retry_history?: RetryRecord[];
   /**

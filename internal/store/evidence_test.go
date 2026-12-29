@@ -4,6 +4,8 @@
 package store
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -41,6 +43,16 @@ func TestEvidence_IsCountedWhenATaskWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	want("after its team has changed a requirement", evidence.Count{Shown: 1, NotChecked: 1})
+	for _, unchanged := range []bool{true, false} {
+		if err := errors.Join(s.SetUnchanged(ctx, made.ID, unchanged), s.ForceUpdateTaskStatus(ctx, made.ID, TaskStatusInProgress), s.ForceUpdateTaskStatus(ctx, made.ID, TaskStatusWaiting)); err != nil {
+			t.Fatal(err)
+		}
+		count := evidence.Count{Shown: 1}
+		if !unchanged {
+			count.NotChecked = 1
+		}
+		want(fmt.Sprintf("when that no file has changed is %v,", unchanged), count)
+	}
 }
 
 // TestEvidence_OfAnEarlierVersion opens a task that waits since before there was evidence.
@@ -50,15 +62,17 @@ func TestEvidence_OfAnEarlierVersion(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, id.String()), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	content := `{"id":"` + id.String() + `","prompt":"One","criteria":"It is one","status":"waiting","last_test_result":"pass"}`
-	if err := os.WriteFile(filepath.Join(dir, id.String(), "task.json"), []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s, err := newTestFileStore(t, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := mustTask(t, s, id).Evidence; got != (evidence.Count{NotChecked: 1}) {
-		t.Errorf("it has %+v, want its requirement as not checked", got)
+	for criteria, want := range map[string]evidence.Count{"It is one": {NotChecked: 1}, "": {Nothing: true}} {
+		content := `{"id":"` + id.String() + `","prompt":"One","criteria":"` + criteria + `","status":"waiting","last_test_result":"pass"}`
+		if err := os.WriteFile(filepath.Join(dir, id.String(), "task.json"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := newTestFileStore(t, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := mustTask(t, s, id).Evidence; got != want {
+			t.Errorf("with the requirement %q it has %+v, want %+v", criteria, got, want)
+		}
 	}
 }

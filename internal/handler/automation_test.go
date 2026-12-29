@@ -367,8 +367,10 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 			"all of it":            {"It parses", []evidence.Entry{shown}, evidence.Count{Shown: 1}},
 			"not what it found":    {"It parses", []evidence.Entry{shown, {Says: "It is fast", By: evidence.None}}, evidence.Count{Shown: 1, NotChecked: 1}},
 			"nothing of its agent": {"It parses\nIt is fast", nil, evidence.Count{NotChecked: 2}},
+			"nothing at all":       {"", nil, evidence.Count{Nothing: true}},
 		} {
-			id := a.seedWith(t, store.TaskStatusBacklog, "sess-1", repo, repo)
+			id := a.seed(t, store.TaskStatusBacklog, "sess-1")
+			must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: repo}, "task/x"))
 			must(t, a.s.EditTask(t.Context(), id, store.TaskEdit{Criteria: &test.criteria}))
 			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
 			if test.shows != nil {
@@ -382,7 +384,7 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 			if task.Evidence != test.count {
 				t.Errorf("%s: the task has %+v, want %+v", name, task.Evidence, test.count)
 			}
-			if test.count.NotChecked == 0 {
+			if !test.count.LacksSomething() {
 				if task.Status != store.TaskStatusCommitting {
 					t.Errorf("%s: the task is %s", name, task.Status)
 				}
@@ -392,8 +394,12 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 			if task.Status != store.TaskStatusWaiting {
 				t.Errorf("%s: the task is %s", name, task.Status)
 			}
+			what := "Some requirements were"
+			if test.count.Nothing {
+				what = "The changes were"
+			}
 			wantTold(t, told(), notice.Notice{
-				Title: "add a parser", Text: "Some requirements were not checked. Have the agent check them, or accept the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
+				Title: "add a parser", Text: what + " not checked. Have the agent check them, or accept the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
 			})
 			wantReply(t, a.post(id, "/done", ""), http.StatusOK, "ok")
 		}
