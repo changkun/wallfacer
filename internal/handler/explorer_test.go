@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json/v2"
@@ -13,9 +12,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"latere.ai/x/pkg/wait"
@@ -629,82 +630,38 @@ func TestExplorerWriteFile_CreateParentDirs(t *testing.T) {
 	}
 }
 
+// followExplorer opens the stream of the open folders, in a bubble in which its waits cost no
+// time. It returns what the browser is told once change was made and the stream has looked again.
+func followExplorer(t *testing.T, h *Board, open string, change func(t *testing.T)) (told string) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		rec := newSyncSSERecorder()
+		startStream(t, h.ExplorerStream, rec, "/api/explorer/stream?paths="+url.QueryEscape(open))
+		synctest.Wait()
+		if !strings.Contains(rec.body(), "event: connected") {
+			t.Fatalf("the stream begins with %q", rec.body())
+		}
+		change(t)
+		time.Sleep(explorerPollInterval + time.Second)
+		told = rec.body()
+	})
+	return told
+}
+
 func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
 	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
-
-	// Use a short-lived context so the SSE handler exits quickly.
-	ctx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest(http.MethodGet, "/api/explorer/stream", nil).WithContext(ctx)
-	w := newSyncResponseWriter()
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		h.ExplorerStream(w, req)
-	}()
-
-	// Wait for the connected event.
-	deadline := time.After(testwait.Limit)
-	for {
-		select {
-		case <-deadline:
-			cancel()
-			testwait.Closed(t, done)
-			t.Fatal("timed out waiting for connected event")
-		default:
+	told := followExplorer(t, h, "", func(t *testing.T) {
+		if err := os.WriteFile(filepath.Join(ws, "newfile.txt"), []byte("hello"), 0o644); err != nil {
+			t.Fatal(err)
 		}
-		if strings.Contains(w.bodyString(), "event: connected") {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
+	})
+	_, data, _ := strings.Cut(told, "event: refresh\ndata: ")
+	data, _, _ = strings.Cut(data, "\n")
+	var changed foldersChangedEvent
+	if err := json.Unmarshal([]byte(data), &changed, jsonopt.Read); err != nil || !slices.Equal(changed.Paths, []string{ws}) {
+		t.Errorf("changed = %q (%v), want %s, in:\n%s", changed.Paths, err, ws, told)
 	}
-
-	// Create a file to trigger a change.
-	if err := os.WriteFile(filepath.Join(ws, "newfile.txt"), []byte("hello"), 0644); err != nil {
-		cancel()
-		testwait.Closed(t, done)
-		t.Fatal(err)
-	}
-
-	// Wait for a refresh event (poll interval is 3s).
-	deadline = time.After(testwait.Limit)
-	for {
-		select {
-		case <-deadline:
-			cancel()
-			testwait.Closed(t, done)
-			t.Fatal("timed out waiting for refresh event")
-		default:
-		}
-		if strings.Contains(w.bodyString(), "event: refresh") {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-
-	cancel()
-	testwait.Closed(t, done)
-
-	// Verify the refresh event contains workspace info.
-	body := w.bodyString()
-	scanner := bufio.NewScanner(strings.NewReader(body))
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.HasPrefix(line, "data: ") && strings.Contains(line, "paths") {
-			var payload struct {
-				Paths []string `json:"paths"`
-			}
-			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &payload, jsonopt.Read); err != nil {
-				t.Fatalf("failed to parse refresh data: %v", err)
-			}
-			if len(payload.Paths) == 0 {
-				t.Error("expected at least one path in refresh event")
-			}
-			return
-		}
-	}
-	t.Error("refresh event data not found in response body")
 }
 
 // TestExplorerStream_DetectsDeepChangeInExpandedDir verifies that a change two
@@ -715,80 +672,25 @@ func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
 func TestExplorerStream_DetectsDeepChangeInExpandedDir(t *testing.T) {
 	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
-
 	deepDir := filepath.Join(ws, "a", "b")
 	if err := os.MkdirAll(deepDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest(http.MethodGet, "/api/explorer/stream?paths="+url.QueryEscape(deepDir), nil).WithContext(ctx)
-	w := newSyncResponseWriter()
-
-	done := make(chan struct{})
-	go func() { defer close(done); h.ExplorerStream(w, req) }()
-
-	deadline := time.After(testwait.Limit)
-	for !strings.Contains(w.bodyString(), "event: connected") {
-		select {
-		case <-deadline:
-			cancel()
-			testwait.Closed(t, done)
-			t.Fatal("timed out waiting for connected event")
-		default:
+	told := followExplorer(t, h, deepDir, func(t *testing.T) {
+		if err := os.WriteFile(filepath.Join(deepDir, "deep.txt"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(10 * time.Millisecond)
+	})
+	if !strings.Contains(told, "event: refresh") {
+		t.Errorf("the browser is told of no change:\n%s", told)
 	}
-
-	// Change a file two levels below the root, inside the expanded dir. The root
-	// listing is unaffected (ws/a's mtime does not change), so only fingerprinting
-	// the expanded dir can detect this.
-	if err := os.WriteFile(filepath.Join(deepDir, "deep.txt"), []byte("x"), 0o644); err != nil {
-		cancel()
-		testwait.Closed(t, done)
-		t.Fatal(err)
-	}
-
-	deadline = time.After(testwait.Limit)
-	for !strings.Contains(w.bodyString(), "event: refresh") {
-		select {
-		case <-deadline:
-			cancel()
-			testwait.Closed(t, done)
-			t.Fatal("timed out waiting for refresh event for deep change")
-		default:
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	cancel()
-	testwait.Closed(t, done)
 }
 
 func TestExplorerStream_NoRefreshWhenUnchanged(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest(http.MethodGet, "/api/explorer/stream", nil).WithContext(ctx)
-	w := httptest.NewRecorder()
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		h.ExplorerStream(w, req)
-	}()
-
-	// Wait for connected event + one poll cycle (3s).
-	time.Sleep(4 * time.Second)
-	cancel()
-	testwait.Closed(t, done)
-
-	body := w.Body.String()
-	if strings.Contains(body, "event: refresh") {
-		t.Error("expected no refresh event when workspace is unchanged")
-	}
-	if !strings.Contains(body, "event: connected") {
-		t.Error("expected connected event")
+	if told := followExplorer(t, h, "", func(*testing.T) {}); strings.Contains(told, "event: refresh") {
+		t.Errorf("without a change the browser is told:\n%s", told)
 	}
 }
 
