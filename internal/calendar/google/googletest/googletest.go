@@ -68,6 +68,9 @@ func New(t testing.TB) *Server {
 	mux.HandleFunc("POST /v3/calendars/{calendar}/events", s.api(s.insert))
 	mux.HandleFunc("/v3/calendars/{calendar}/events/{id}", s.api(s.one))
 	s.Server = httptest.NewServer(mux)
+	// Whoever asks after Close is refused a connection. On one from before, it could write its
+	// request without having seen that it was closed, and would not know what became of it.
+	s.Config.SetKeepAlivesEnabled(false)
 	t.Cleanup(s.Close)
 	s.Service = google.Service{Authorize: s.URL + "/auth", Token: s.URL + "/token", Revoke: s.URL + "/revoke", API: s.URL + "/v3"}
 	return s
