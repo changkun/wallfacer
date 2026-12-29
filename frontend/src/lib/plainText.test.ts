@@ -15,5 +15,6 @@ it('leaves out the source of a diagram', () => {
 
 it('leaves characters that are no marks', () => {
   expect(plainText('2 * 3 * 4, snake_case_name and a_b - c')).toBe('2 * 3 * 4, snake_case_name and a_b - c');
+  expect(plainText('Export it in __init__.py and `__main__`, __not later__')).toBe('Export it in __init__.py and __main__, not later');
   expect(plainText(null)).toBe('');
 });

@@ -357,6 +357,7 @@ describe('what is seen', () => {
     ['a quote', '> said\n\n|', 'said'],
     ['a tag, as it was typed', '<goal>**x**</goal>\n|', '<goal>x</goal>'],
     ['a word with underscores', 'src/a_b_c.go\n|', 'src/a_b_c.go'],
+    ['a name with underscores around it', 'Export it in __init__.py, __not now__\n|', 'Export it in __init__.py, not now'],
   ])('is %s', async (_, before, first) => {
     const value = await write(before);
     expect(lines()[0]).toBe(first);

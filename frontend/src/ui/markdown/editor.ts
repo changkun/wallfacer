@@ -7,6 +7,7 @@ import { languages } from '@codemirror/language-data';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, placeholder, type ViewUpdate } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { CODE_NAME } from '../../lib/codeNames';
 import { CODE_COLORS } from '../codeColors';
 import { isComposing } from '../composing';
 import { SHORTCUTS } from '../shortcuts';
@@ -15,11 +16,28 @@ import { markdownKeys } from './keys';
 import { live } from './live';
 import { parts, type Parts } from './parts';
 
+/** The end of the name that begins at a place of a text, or -1. */
+function endOfCodeName(text: string, at: number): number {
+  const name = new RegExp(CODE_NAME, 'y');
+  name.lastIndex = at;
+  return name.test(text) ? name.lastIndex : -1;
+}
+
 // What the console reads as Markdown; see renderMarkdown. A tag is text there.
 const language = markdown({
   base: markdownLanguage,
   codeLanguages: languages,
-  extensions: [{ remove: ['HTMLBlock', 'HTMLTag', 'Subscript', 'Superscript', 'Emoji'] }],
+  extensions: [{
+    remove: ['HTMLBlock', 'HTMLTag', 'Subscript', 'Superscript', 'Emoji'],
+    parseInline: [{
+      name: 'CodeName',
+      before: 'Emphasis',
+      parse({ text, offset }, _next, at) {
+        const end = endOfCodeName(text, at - offset);
+        return end < 0 ? -1 : end + offset;
+      },
+    }],
+  }],
   addKeymap: false,
   completeHTMLTags: false,
 });

@@ -47,6 +47,12 @@ describe('what people and agents say', () => {
     expect(other.textContent).toBe('return "<b>"\n');
   });
 
+  it('keeps the underscores of a name in code, and makes words bold', () => {
+    const root = page(renderMarkdown('- **__init__.py** exports it, __dirname and dates/__main__.py do not\n\n__Not now__ and **now**'));
+    expect(root.querySelector('li')!.textContent).toBe('__init__.py exports it, __dirname and dates/__main__.py do not');
+    expect([...root.querySelectorAll('strong')].map((e) => e.textContent)).toEqual(['__init__.py', 'Not now', 'now']);
+  });
+
   it('loads no picture, and links to it instead', () => {
     const root = page(renderMarkdown('![the plan](https://example.com/a.png?secret=1)'));
     expect(root.querySelector('img')).toBeNull();

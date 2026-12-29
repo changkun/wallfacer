@@ -11,6 +11,7 @@ import MarkdownIt from 'markdown-it';
 import anchor from 'markdown-it-anchor';
 import DOMPurify from 'dompurify';
 import { withAuthToken } from '../api/client';
+import { CODE_NAME } from './codeNames';
 import { highlightCode } from './highlight';
 import { escapeHtml } from './html';
 
@@ -41,6 +42,15 @@ function markdown(html: boolean): MarkdownIt {
 }
 
 const said = markdown(false);
+const codeName = new RegExp(CODE_NAME, 'y');
+said.inline.ruler.before('emphasis', 'code_name', (state, silent) => {
+  codeName.lastIndex = state.pos;
+  const [name] = codeName.exec(state.src) ?? [];
+  if (!name) return false;
+  if (!silent) state.pending += name;
+  state.pos += name.length;
+  return true;
+});
 // A picture is a link: loading it would tell its server what the agent put in
 // the address.
 said.renderer.rules.image = (tokens, i, options, env, self) => {
