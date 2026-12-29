@@ -1,12 +1,15 @@
 <script setup lang="ts">
 // One open file: whether it is saved and its tools, which are in the bar while it is on top,
 // and its text, or what a browser makes of it. When the file was changed by someone else meanwhile, it says
-// so and waits for the person to choose.
+// so and waits for the person to choose. Alone on a narrow page it has its name in the bar as
+// well, with what else a list has for it, and nothing beside its lines.
 import { computed, nextTick, ref, watch } from 'vue';
+import AskField from '../chat/AskField.vue';
 import CommentCard from '../comments/CommentCard.vue';
 import CommentForm from '../comments/CommentForm.vue';
 import SendComments from '../comments/SendComments.vue';
 import { bytes, time } from '../lib/format';
+import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -22,15 +25,18 @@ import DiffFileView from '../task/open/DiffFileView.vue';
 import CodeEditor from './CodeEditor.vue';
 import { compare } from './compare';
 import { useEditorTabsStore } from './editorTabs';
-import { useFileTreeStore } from './fileTree';
+import { CHANGE, useEntries } from './entries';
+import EntryName from './EntryName.vue';
+import { entryAt, useFileTreeStore } from './fileTree';
 import { useCommentsHere } from './commentsHere';
 import MarkdownFile from './MarkdownFile.vue';
 import PageMenu from './PageMenu.vue';
 import { usePagesStore } from './pages';
 import PageView from './PageView.vue';
 import PictureView from './PictureView.vue';
+import { useTouchedStore } from './touched';
 
-const props = defineProps<{ path: string; /** It is the one that is seen. */ onTop: boolean }>();
+const props = defineProps<{ path: string; /** It is the one that is seen. */ onTop: boolean; /** No list and no tabs are beside it. */ alone: boolean }>();
 const tabs = useEditorTabsStore();
 const tree = useFileTreeStore();
 
@@ -54,9 +60,6 @@ const isMarkdown = computed(() => /\.(md|markdown)$/i.test(props.path));
 const look = ref<'page' | 'source'>(edited.value ? 'source' : 'page');
 const LOOKS = computed(() => [{ value: 'page', label: isMarkdown.value ? 'Preview' : page.value && pages.isWebPage(page.value) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
 const hasLooks = computed(() => tab.value?.state === 'text' && (!!page.value || isMarkdown.value));
-/** Where the bar has no room for the choice beside the menu, it is in it. */
-const looks = computed<MenuItem[]>(() => (barIsTight.value && hasLooks.value ? LOOKS.value.map(({ value, label }) => ({ id: value, label, checked: look.value === value })) : []));
-const show = (id: string) => { look.value = id === 'page' ? 'page' : 'source'; };
 // A page can be too long for the editor, and a picture has no text.
 const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
 const asRead = computed(() => isMarkdown.value && tab.value?.state === 'text' && look.value === 'page');
@@ -65,14 +68,19 @@ watch(() => tab.value?.state, () => { if (isMarkdown.value && tab.value?.state =
 watch(() => tabs.wanted, (wanted) => { if (wanted?.path === props.path) look.value = wanted.line ? 'source' : look.value; }, { immediate: true });
 watch(() => tab.value?.savedAt, () => { if (page.value) void pages.list.reload(); });
 
+const touched = useTouchedStore();
+watch(() => tab.value?.disk?.version, (version) => { if (version) void touched.list.reload(); });
+/** Whose change is on disk, when it is known. */
+const changedBy = computed(() => touched.taskOf(props.path));
 const comparing = ref(false);
 const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tree.placeOf(tab.value.workspace, props.path), tab.value.text, tab.value.disk.text) : null));
 watch(() => tab.value?.disk, (disk) => { if (!disk) comparing.value = false; });
 
 // The server takes comments on the files of repositories.
-const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk && !isKept.value);
+const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk && !isKept.value, () => props.alone);
 
 const editor = ref<InstanceType<typeof CodeEditor> | null>(null);
+const writing = ref(false);
 watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : null), async (wanted) => {
   if (!wanted) return;
   tabs.wanted = null;
@@ -80,34 +88,56 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
   editor.value?.focus(wanted.line);
   if (wanted.line) comments.open(wanted.line);
 }, { immediate: true, flush: 'post' });
+
+// --- What is in the menu of the bar ---
+
+const entries = useEntries();
+const entry = computed(() => entryAt(tab.value!.workspace, props.path, false, isKept.value ? tabs.labelFor(tab.value!) : undefined));
+const title = ref<InstanceType<typeof EntryName> | null>(null);
+/** Where the bar has no room for the choice beside the menu, it is in it. */
+const looks = computed<MenuItem[]>(() => (barIsTight.value && hasLooks.value ? LOOKS.value.map(({ value, label }) => ({ id: value, label, checked: look.value === value })) : []));
+const inSource = computed(() => tab.value?.state === 'text' && !asPage.value && !asRead.value);
+const onLines = computed<MenuItem[]>(() => (props.alone && inSource.value && comments.signs.value ? [
+  { id: 'comment', label: 'Comment', icon: 'chat', separated: true },
+  ...(comments.hasDone.value ? [{ id: 'done', label: 'Resolved comments', checked: comments.showDone.value }] : []),
+] : []));
+const first = computed(() => [...looks.value, ...onLines.value]);
+const last = computed<readonly MenuItem[]>(() => (props.alone && !isKept.value ? CHANGE : []));
+function pick(id: string) {
+  if (id === 'page' || id === 'source') look.value = id;
+  else if (id === 'comment') comments.begin(editor.value!.linesHere());
+  else if (id === 'done') comments.showDone.value = !comments.showDone.value;
+  else if (id === 'rename') title.value?.rename();
+  else if (id === 'delete') void entries.remove(entry.value);
+}
 </script>
 
 <template>
   <section v-if="tab" class="file-editor" :aria-label="name">
+    <EntryName v-if="onTop && alone" ref="title" :of="entry" />
     <InBar v-if="onTop" place="tools">
       <span class="file-editor__said" :class="barIsTight ? 'file-editor__said--heard' : 'topbar__yields'" role="status" :title="said">{{ said }}</span>
       <!-- It comes and goes, so it stands before what stays. -->
       <button
-        v-if="tab.state === 'text' && (!(asPage || asRead) || edited)" type="button" class="btn ghost" :disabled="!edited || tab.saving || !!tab.disk"
+        v-if="edited && !tab.disk" type="button" class="btn ghost" :disabled="tab.saving"
         :title="`Save (${hint('save')})`" @click="tabs.save(path)"
       >Save</button>
       <AppSegments v-if="hasLooks && !barIsTight" v-model="look" label="View" :options="LOOKS" />
-      <PageMenu v-if="page" :of="page" :first="looks" @select="show" />
-      <BarMenu v-else-if="looks.length" :items="looks" :label="`More for “${name}”`" @select="show" />
+      <PageMenu v-if="page" :of="page" :first="first" :last="last" @select="pick" />
+      <BarMenu v-else-if="first.length || last.length" :items="[...first, ...last]" :label="`More for “${name}”`" @select="pick" />
     </InBar>
 
-    <div v-if="tab.disk" class="file-editor__bar" role="alert">
+    <div v-if="tab.disk" class="file-editor__bar file-editor__bar--line" role="alert">
       <AppIcon name="warning" />
-      <p v-if="tab.disk.gone">This file was deleted on disk.</p>
-      <p v-else>This file was changed on disk. Your changes are not saved.</p>
       <template v-if="tab.disk.gone">
+        <p>This file was deleted on disk.</p>
         <button type="button" class="btn quiet" @click="tabs.close(path)">Close</button>
         <button type="button" class="btn sm" :disabled="tab.saving" @click="tabs.overwrite(path)">Restore</button>
       </template>
       <template v-else>
-        <button type="button" class="btn quiet" @click="comparing = true">Compare</button>
-        <button type="button" class="btn quiet" @click="tabs.reload(path)">Reload</button>
-        <button type="button" class="btn quiet danger" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
+        <p v-if="changedBy" :title="changedBy.title">Changed by <RouterLink :to="taskLink(changedBy.id)">{{ changedBy.title }}</RouterLink></p>
+        <p v-else>This file was changed on disk.</p>
+        <button type="button" class="btn sm" @click="comparing = true">Compare</button>
       </template>
     </div>
     <div v-if="tab.failure" class="file-editor__bar file-editor__bar--failed" role="alert">
@@ -117,8 +147,8 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
     <PageView v-if="asPage" :key="pages.pathOf(page!)" :of="page!" />
     <MarkdownFile v-else-if="asRead" :text="tab.text" :folder="tab.workspace" :path="path" @open="tabs.openFile(tab.workspace, $event)" />
     <CodeEditor
-      v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value"
-      @change="tabs.setText(path, $event)" @comment="comments.press"
+      v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value" :plain="alone"
+      @change="tabs.setText(path, $event)" @comment="comments.press" @focusin="writing = true" @focusout="writing = false"
     >
       <template #below="{ line }">
         <CommentCard v-for="t in comments.shownAt(line)" :key="t.id" about="" :thread="t" />
@@ -140,14 +170,16 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
     </div>
     <LoadingLines v-else class="file-editor__loading" :lines="8" />
 
+    <!-- The keyboard leaves no room for a second field. -->
+    <AskField v-if="alone && onTop && !writing" :label="page ? 'Ask about this page' : 'Ask about this file'" />
     <AtFoot v-if="onTop && comments.toSend.value.length" v-slot="{ there }" as="step"><SendComments :class="{ 'file-editor__send': !there }" :of="comments.toSend.value" /></AtFoot>
 
     <AppDialog :open="comparing" size="wide" :title="name" description="Green: on disk. Red: your version." @close="comparing = false">
       <DiffFileView v-if="changes" :file="changes" />
       <template #foot>
         <button type="button" class="btn ghost" @click="comparing = false">Cancel</button>
-        <button type="button" class="btn ghost" @click="tabs.reload(path)">Reload</button>
-        <button type="button" class="btn ghost danger" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
+        <button type="button" class="btn ghost danger" title="Discards your version" @click="tabs.reload(path)">Reload</button>
+        <button type="button" class="btn ghost danger" title="Replaces the version on disk" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
       </template>
     </AppDialog>
   </section>
@@ -199,6 +231,16 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
 .file-editor__bar > p {
   flex: 1 1 240px;
   margin: 0;
+}
+.file-editor__bar--line {
+  flex-wrap: nowrap;
+}
+.file-editor__bar--line > p {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .file-editor__text {
   flex: 1;

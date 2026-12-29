@@ -7,12 +7,15 @@ import type { Sign } from './commentLines';
 import type { FileTab } from './editorTabs';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
+/** Lines of the file, and what is on them. */
+interface Lines { from: number; to: number; lines: string }
 
 /**
  * asSaved says whether the text in the editor is the one on disk. In any other the lines are
- * elsewhere, so what is on them is out of sight until the file is saved.
+ * elsewhere, so what is on them is out of sight until the file is saved. allOpen says whether
+ * comments are shown without a press, where nothing beside the lines tells of them.
  */
-export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => boolean) {
+export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => boolean, allOpen: () => boolean) {
   const threads = useThreadStore();
   const workspace = useOpenWorkspaceStore();
   const all = computed(() => threads.of(''));
@@ -34,9 +37,12 @@ export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => bo
   // --- What is open below the lines ---
 
   const opened = ref(new Set<string>());
-  const writing = ref<{ from: number; to: number; lines: string } | null>(null);
+  /** Those that nobody has to look at any more too, where all are open. */
+  const showDone = ref(false);
+  const hasDone = computed(() => [...byLine.value.values()].flat().some((t) => t.state === 'resolved'));
+  const writing = ref<Lines | null>(null);
   const text = ref('');
-  const shownAt = (line: number) => (byLine.value.get(line) ?? []).filter((t) => opened.value.has(t.id));
+  const shownAt = (line: number) => (byLine.value.get(line) ?? []).filter((t) => opened.value.has(t.id) || (allOpen() && (showDone.value || t.state !== 'resolved')));
   const below = computed(() => {
     if (!asSaved()) return [];
     const lines = new Set([...byLine.value.keys()].filter((line) => shownAt(line).length));
@@ -48,11 +54,14 @@ export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => bo
     for (const t of byLine.value.get(line) ?? []) opened.value.add(t.id);
   }
   /** Shows what is on a line, or puts it away. On a line without comments, one begins. */
-  function press(at: { from: number; to: number; lines: string }) {
+  function press(at: Lines) {
     const on = byLine.value.get(at.to) ?? [];
-    if (!on.length) writing.value = at;
+    if (!on.length) begin(at);
     else if (shownAt(at.to).length) on.forEach((t) => opened.value.delete(t.id));
     else open(at.to);
+  }
+  function begin(at: Lines) {
+    writing.value = at;
   }
   function stop() {
     writing.value = null;
@@ -71,5 +80,5 @@ export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => bo
     return about.length ? about : ownUnsent(all.value).filter((t) => t.receiver?.kind === 'task');
   });
 
-  return { signs, below, shownAt, writing, text, toSend, open, press, write, stop };
+  return { signs, below, shownAt, showDone, hasDone, writing, text, toSend, open, press, begin, write, stop };
 }

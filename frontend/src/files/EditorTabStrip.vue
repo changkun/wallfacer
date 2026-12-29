@@ -1,18 +1,12 @@
 <script setup lang="ts">
 // The open files as tabs, in the bar over what they show.
 import { nextTick, ref, watch } from 'vue';
-import { basename, parentOf } from '../lib/paths';
+import { basename } from '../lib/paths';
 import AppIcon from '../ui/AppIcon.vue';
-import { useShortcuts } from '../ui/shortcuts';
 import { useEditorTabsStore } from './editorTabs';
 import { fileIcon } from './fileIcon';
-import { useFolderChanges } from './folderChanges';
 
 const tabs = useEditorTabsStore();
-
-// With nothing to save too, where the browser would offer to save the page.
-useShortcuts({ save: () => { void tabs.save(tabs.activeId); } });
-useFolderChanges(() => tabs.tabs.map((t) => parentOf(t.path)), tabs.lookAgain);
 
 const strip = ref<HTMLElement | null>(null);
 const active = () => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]');

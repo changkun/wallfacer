@@ -9,12 +9,11 @@ import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import LoadingLines from '../ui/LoadingLines.vue';
 import RenameField from '../ui/RenameField.vue';
 import { useEditorTabsStore } from './editorTabs';
-import { useEntries, type Made } from './entries';
+import { CHANGE, useEntries, type Made } from './entries';
 import { fileIcon } from './fileIcon';
 import { useFileTreeStore, type FileRow } from './fileTree';
 import { useFolderChanges } from './folderChanges';
 
-const emit = defineEmits<{ chosen: [] }>();
 const tree = useFileTreeStore();
 const tabs = useEditorTabsStore();
 useFolderChanges(() => tree.openFolders, tree.lookAgain);
@@ -44,17 +43,13 @@ watch(() => shownRow.value?.id, (id) => {
 function choose(row: FileRow, options: { keep?: boolean; focus?: boolean } = {}) {
   tree.at = row.id;
   if (row.isFolder) tree.toggle(row);
-  else {
-    tabs.openFile(row.root, row.path, options);
-    emit('chosen');
-  }
+  else tabs.openFile(row.root, row.path, options);
 }
 
 const entries = useEntries();
 type Command = 'new-file' | 'new-folder' | 'rename' | 'delete';
 const NEW: MenuItem<Command>[] = [{ id: 'new-file', label: 'New file', icon: 'file' }, { id: 'new-folder', label: 'New folder', icon: 'folder' }];
-const CHANGE: MenuItem<Command>[] = [{ id: 'rename', label: 'Rename', icon: 'edit', separated: true }, { id: 'delete', label: 'Delete', icon: 'trash', danger: true }];
-const itemsOf = (row: FileRow) => (row.level === 1 ? NEW : row.isFolder ? [...NEW, ...CHANGE] : CHANGE);
+const itemsOf = (row: FileRow): MenuItem<Command>[] => (row.level === 1 ? NEW : row.isFolder ? [...NEW, ...CHANGE] : [...CHANGE]);
 
 /** The row under the pointer, and the one whose menu is open. Only they and the one with the focus have a menu. */
 const pointed = ref('');
@@ -76,7 +71,6 @@ async function make(type: Made, row: FileRow, name: string) {
   if (type === 'dir') return named(row.root, path);
   tree.naming = null;
   tabs.openFile(row.root, path, { keep: true, focus: true });
-  emit('chosen');
 }
 const rename = async (row: FileRow, name: string) => named(row.root, await entries.rename(row, name));
 /** The field is gone. The focus that it had goes to the row, and one that is elsewhere by now stays. */

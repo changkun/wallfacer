@@ -144,6 +144,11 @@ of the workspace. A repository has no such folder, and a report for a person doe
 not belong into its commits, so Wallfacer keeps them for each workspace now. The
 folder is still read.
 
+*Changed on 2026-12-29:* the page begins with the work of agents and not with an empty
+editor. The pages are small pictures there instead of rows above the tree, and below them are the files that tasks
+changed last, each below its task. **New** is one menu for a page, a file and a
+folder. On a phone each folder is a page.
+
 ## Whiteboard
 
 - **Several drawings**, each with a name. They are files in the folder

@@ -111,6 +111,11 @@ export function fileLink(path: string, line?: number): RouteLocationPathRaw {
   return { path: FILES, query: line ? { file: path, line: String(line) } : { file: path }, force: true };
 }
 
+/** What is in a folder of the workspace, as a page of its own. */
+export function folderLink(path: string): RouteLocationPathRaw {
+  return { path: FILES, query: { folder: path } };
+}
+
 /** The pages of the settings that are about one workspace. */
 export type WorkspacePage = 'workspace' | 'hooks' | 'shipping' | 'team' | 'linear-teams';
 

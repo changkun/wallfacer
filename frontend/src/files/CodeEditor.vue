@@ -6,8 +6,8 @@ import { LanguageDescription } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { basicSetup } from 'codemirror';
-import { commentLines, linesAt, showLines, type Sign } from './commentLines';
+import { basicSetup, minimalSetup } from 'codemirror';
+import { belowLines, commentLines, linesAt, showLines, type Sign } from './commentLines';
 import { consoleTheme } from './editorTheme';
 
 const props = withDefaults(defineProps<{
@@ -18,6 +18,8 @@ const props = withDefaults(defineProps<{
   signs?: Map<number, Sign>;
   /** The lines below which there is something, in the slot. */
   below?: number[];
+  /** Without anything beside the lines, which are broken where the window ends. */
+  plain?: boolean;
 }>(), { signs: undefined, below: () => [] });
 const emit = defineEmits<{ change: [string]; comment: [at: { from: number; to: number; lines: string }] }>();
 defineSlots<{ below?(props: { line: number }): unknown }>();
@@ -25,8 +27,11 @@ defineSlots<{ below?(props: { line: number }): unknown }>();
 const host = ref<HTMLElement | null>(null);
 const language = new Compartment();
 const theme = new Compartment();
+const setup = new Compartment();
 let view: EditorView;
 defineExpose({
+  /** The lines that are selected, or the one that the cursor is in. */
+  linesHere: () => linesAt(view.state, view.state.doc.lineAt(view.state.selection.main.head).number),
   /** Puts the cursor into the text, at the beginning of a line when one is named. */
   focus(line?: number) {
     if (line) {
@@ -43,6 +48,10 @@ const isDark = () => document.documentElement.dataset.theme === 'dark';
 /** Text for people, of which a line is a paragraph. */
 const isProse = /\.(md|markdown|mdx|txt)$/i;
 
+const setupNow = () => (props.plain
+  ? [belowLines, minimalSetup, EditorView.lineWrapping]
+  : [commentLines((line) => emit('comment', linesAt(view.state, line))), basicSetup, isProse.test(props.name) ? EditorView.lineWrapping : []]);
+
 /** What ends a line. In a file with both kinds each "\r" stays where it is, as a sign of its own. */
 const lineEnd = (text: string) => (/\r\n/.test(text) && !/(^|[^\r])\n/.test(text) ? '\r\n' : '\n');
 
@@ -53,10 +62,8 @@ function stateOf(text: string): EditorState {
     extensions: [
       EditorState.lineSeparator.of(end),
       EditorView.clipboardInputFilter.of((pasted) => pasted.replace(/\r\n?|\n/g, end)),
-      commentLines((line) => emit('comment', linesAt(view.state, line))),
-      basicSetup,
+      setup.of(setupNow()),
       keymap.of([indentWithTab]),
-      isProse.test(props.name) ? EditorView.lineWrapping : [],
       language.of([]),
       theme.of(consoleTheme(isDark())),
       EditorView.updateListener.of((u) => { if (u.docChanged) emit('change', u.state.sliceDoc()); }),
@@ -88,6 +95,10 @@ function showBoxes() {
   showLines(view, props.signs, boxes.value);
 }
 watch(() => [props.signs, props.below], showBoxes);
+watch(() => props.plain, () => {
+  view.dispatch({ effects: setup.reconfigure(setupNow()) });
+  showBoxes();
+});
 
 const themes = new MutationObserver(() => view.dispatch({ effects: theme.reconfigure(consoleTheme(isDark())) }));
 onMounted(() => {
@@ -116,7 +127,7 @@ watch(() => props.text, (text) => {
 </script>
 
 <template>
-  <div ref="host" class="code-editor">
+  <div ref="host" class="code-editor" :class="{ 'code-editor--plain': plain }">
     <Teleport v-for="[line, el] in boxes" :key="line" :to="el"><slot name="below" :line="line" /></Teleport>
   </div>
 </template>
@@ -145,5 +156,13 @@ watch(() => props.text, (text) => {
   width: min(640px, 100cqw - 100px);
   padding: 6px 0 8px 8px;
   white-space: normal;
+}
+.code-editor--plain :deep(.cm-line) {
+  padding: 0 16px;
+}
+.code-editor--plain :deep(.code-editor__box) {
+  left: 0;
+  width: 100%;
+  padding: 6px 16px 8px;
 }
 </style>

@@ -43,7 +43,8 @@ export function showLines(view: EditorView, signs: Map<number, Sign> | undefined
     .map(([line, el]) => Decoration.widget({ widget: new Box(el), block: true, side: 1 }).range(doc.line(line).to));
   view.dispatch({ effects: show.of({ signs, boxes: Decoration.set(boxes) }) });
   // The editor hides the whole bar beside the text from screen readers, for it knows only numbers in it.
-  const bar = view.dom.querySelector('.cm-gutters')!;
+  const bar = view.dom.querySelector('.cm-gutters');
+  if (!bar) return;
   bar.removeAttribute('aria-hidden');
   for (const other of bar.querySelectorAll('.cm-gutter:not(.cm-comments)')) other.setAttribute('aria-hidden', 'true');
 }
@@ -85,9 +86,12 @@ export function linesAt(state: EditorState, line: number): { from: number; to: n
   return { from, to, lines: state.sliceDoc(state.doc.line(from).from, state.doc.line(to).to) };
 }
 
+/** What showLines() puts below lines, in a text without the buttons beside it. */
+export const belowLines: Extension = shown;
+
 export function commentLines(press: (line: number) => void): Extension {
   return [
-    shown,
+    belowLines,
     gutter({
       class: 'cm-comments',
       lineMarker(view, block) {

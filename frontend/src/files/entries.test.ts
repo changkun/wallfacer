@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { beforeEach, expect, it } from 'vitest';
 import { h } from 'vue';
 import Topbar from '../shell/Topbar.vue';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import { useEditorTabsStore } from './editorTabs';
 import FilesPage from './FilesPage.vue';
@@ -27,7 +27,7 @@ type Renamed = { path: string; name: string };
 
 async function open(at = '/files') {
   const server = serve({
-    'GET /pages': { pages: [] }, 'GET /comments': { threads: [] }, 'GET /git/status': [],
+    'GET /pages': { pages: [] }, 'GET /files/touched': [], 'GET /comments': { threads: [] }, 'GET /git/status': [],
     'GET /explorer/tree': (_: never, url: URL) => listed(url.searchParams.get('path')!),
     'GET /explorer/file': (_: never, url: URL) => new Response(disk.get(url.searchParams.get('path')!) ?? '', { headers: { 'Content-Type': 'text/plain', ETag: '"1"' } }),
     'POST /explorer/entry': ({ folder, name, type }: Made) => {
@@ -87,7 +87,8 @@ it('makes a file in a folder, and opens it', async () => {
 it('makes a file from the bar in the folder that the person is in', async () => {
   const { server } = await open('/files?file=/w/app/src/cart.ts');
   const make = async (name: string) => {
-    await press('New file');
+    await press('New');
+    await press('File');
     await fill(field('File name'), name);
     await key(field('File name'), 'Enter');
   };
@@ -184,12 +185,4 @@ it('names what a folder has in it before that is deleted too', async () => {
   await press('Delete');
   expect(asked()).toEqual([{ workspace: '/w/app', path: '/w/app/empty' }, { workspace: '/w/app', path: '/w/app/src', contents: 'true' }]);
   expect(names()).toEqual(['app', 'go.mod', 'lib', 'index.ts']);
-});
-
-it('has "New file" beside the list where a narrow window has only one of them', async () => {
-  windowIs(390);
-  await open();
-  expect(control('New file')).toBeTruthy();
-  await choose('index.ts');
-  expect(() => control('New file')).toThrow();
 });

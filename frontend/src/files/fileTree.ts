@@ -9,7 +9,10 @@ import { reason } from '../ui/action';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
-export interface FileRow {
+const idOf = (root: string, path: string) => `${root}\n${path}`;
+
+/** A file or a folder of the workspace. */
+export interface Entry {
   /** The path, after the folder of the workspace: one of these may lie in another. */
   id: string;
   path: string;
@@ -17,6 +20,9 @@ export interface FileRow {
   /** The folder of the workspace that it is in. */
   root: string;
   isFolder: boolean;
+}
+
+export interface FileRow extends Entry {
   open: boolean;
   /** 1 for a folder of the workspace. */
   level: number;
@@ -30,13 +36,13 @@ export interface FileRow {
   problem: string;
 }
 
+export const entryAt = (root: string, path: string, isFolder: boolean, name = basename(path)): Entry => ({ id: idOf(root, path), root, path, name, isFolder });
+
 /** The row that gets another name, or the folder in which something new gets its first one. */
 export interface Naming { row: string; make?: 'file' | 'dir' }
 
 // Git's own data; the server refuses to change it.
 const shown = (entry: FileEntry) => entry.name !== '.git';
-
-const idOf = (root: string, path: string) => `${root}\n${path}`;
 
 export const useFileTreeStore = defineStore('fileTree', () => {
   const workspace = useOpenWorkspaceStore();
@@ -92,6 +98,16 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     return list;
   });
 
+  /** The folders of the workspace. */
+  const roots = computed(() => workspace.folders.map((root) => entryAt(root, root, true, names.value.get(root)!)));
+  /** What is in one folder, for a page that shows that alone: undefined until it is read. */
+  function contentOf(folder: Entry): { entries: Entry[] | undefined; problem: string } {
+    return {
+      entries: entries.get(folder.path)?.map((it) => entryAt(folder.root, pathIn(folder.path, it.name), it.type === 'dir')),
+      problem: problems.get(folder.path) ?? '',
+    };
+  }
+
   const openRows = computed(() => rows.value.filter((row) => row.open));
 
   function toggle(row: FileRow) {
@@ -117,7 +133,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
   }
 
   /** Asks in the list for the name of something new: in the folder that the person is at, or in that of the file. */
-  function begin(make: 'file' | 'dir', row = rows.value.find((r) => r.id === at.value) ?? rows.value[0]) {
+  function begin(make: 'file' | 'dir', row: Entry | undefined = rows.value.find((r) => r.id === at.value) ?? rows.value[0]) {
     if (!row) return;
     const folder = row.isFolder ? row.path : parentOf(row.path);
     reveal(row.root, pathIn(folder, ''));
@@ -148,7 +164,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
   }
 
   return {
-    rows, wanted, at, naming, begin, move,
+    rows, roots, contentOf, wanted, at, naming, begin, move,
     openFolders: computed(() => openRows.value.map((row) => row.path)), toggle, reveal, lookAgain, load, placeOf,
   };
 });
