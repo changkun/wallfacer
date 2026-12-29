@@ -1,6 +1,6 @@
 // The issues that a task can begin with, on GitHub and in Linear.
 import { ApiError } from '../api/client';
-import type { WorkspaceState } from '../api/types';
+import type { TaskRecord, WorkspaceState } from '../api/types';
 import type { IssueNote, TaskAbout, UnreadIssues } from '../api/types.gen';
 
 const UNCONNECTED = new Set(['github_no_app', 'github_not_connected', 'github_connection_ended']);
@@ -28,6 +28,13 @@ export function issueName({ tracker, source, id, url }: Pick<TaskAbout, 'tracker
 
 /** What a task is for in a word: the number of its issue, or that it is an error in production. */
 export const originName = (about: TaskAbout, places: Places) => (about.kind === 'issue' ? issueName(about, places) : 'Production error');
+
+/** What becomes of the issue of a task when its work lands, or has become of it, or ''. */
+export function issueOutcome({ about, issue_outcome: outcome, status }: Pick<TaskRecord, 'about' | 'issue_outcome' | 'status'>): string {
+  if (outcome?.problem) return `Stays open. ${outcome.problem}`;
+  if (!about?.closes || status === 'cancelled') return '';
+  return outcome ? 'Closed' : 'Closes when merged into the default branch';
+}
 
 const ON_GITHUB = /^(https?:\/\/[^/\s]+)(\/[\w.-]+\/[\w.-]+)\/issues\/([1-9]\d*)(?:[/?#]\S*)?$/;
 const IN_LINEAR = /^(https:\/\/linear\.app\/[\w-]+\/issue\/)(\w*[a-z]\w*-[1-9]\d*)(?:[/?#]\S*)?$/i;

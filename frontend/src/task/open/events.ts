@@ -240,13 +240,13 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
 export const stateStart = (events: TaskEvent[]): number => instant(events.findLast((e) => e.event_type === 'state_change')?.created_at);
 
 /** When the agent began what it is doing now, or NaN. */
-export function runStart(events: TaskEvent[]): number {
+function runStart(events: TaskEvent[]): number {
   const start = events.findLast((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
   return instant(start?.created_at);
 }
 
 /** What goes on before the agent of a run has said anything. */
-export function startOf(events: TaskEvent[]): Now {
+function startOf(events: TaskEvent[]): Now {
   const began = events.findLastIndex((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
   if (began < 0) return NOT_BEGUN;
   const span = events.slice(began).findLast((e) => (e.event_type === 'span_start' || e.event_type === 'span_end') && ['worktree_setup', 'hook'].includes(text(data(e).phase)));
@@ -255,6 +255,13 @@ export function startOf(events: TaskEvent[]): Now {
     return { what: phase === 'hook' ? `Running ${text(label)}` : 'Setting up the working copy', since: instant(span.created_at) };
   }
   return { ...NOT_BEGUN, since: instant((span ?? events[began]).created_at) };
+}
+
+/** What a task at work is at. Until its agent says something the output ends with the run before. */
+export function nowOf({ status }: Pick<Task, 'status'>, events: TaskEvent[], last: Now): Now {
+  if (status === 'committing') return { what: 'Committing the changes' };
+  const before = last.since !== undefined && last.since < runStart(events);
+  return last === NOT_BEGUN || before ? startOf(events) : last;
 }
 
 /** When an agent stopped the last time, or NaN. */

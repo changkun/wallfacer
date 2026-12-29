@@ -35,6 +35,8 @@ export const useReplyStore = defineStore('replies', () => {
 
   const threads = useThreadStore();
   const written = (taskId: string) => of(taskId).comments.filter((c) => c.text.trim());
+  /** Whether there is something to send. */
+  const isBegun = (taskId: string) => !!of(taskId).text.trim() || !!of(taskId).files.length || !!written(taskId).length || !!unsent(threads.of(aboutTask(taskId))).length;
   /** Hands a comment to the server. It is no draft any more then. */
   async function post(taskId: string, c: LineComment) {
     await threads.begin(aboutTask(taskId), { folder: c.repository, path: c.path, removed: c.removed, from: c.line, to: c.line, lines: c.code, text: c.text.trim() });
@@ -62,5 +64,5 @@ export const useReplyStore = defineStore('replies', () => {
     if (comments.length) await threads.load(aboutTask(taskId));
   }
 
-  return { of, write, add, attach, comment, remove, written, post, send, takeBack, stopTurn };
+  return { of, write, add, attach, comment, remove, written, isBegun, post, send, takeBack, stopTurn };
 });

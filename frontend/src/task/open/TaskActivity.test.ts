@@ -15,7 +15,7 @@ beforeEach(() => {
   pinia = stores();
   useConfigStore().server = settingsWith();
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 const panel = () => document.querySelector('#open-task-panel')!;
@@ -57,6 +57,8 @@ async function prints(...events: object[]) {
   await new Promise((r) => { setTimeout(r, 160); });
   await settle();
 }
+/** Presses an entry of the menu of the activity. */
+const inMore = async (label: string) => { await press('More'); await press(label); };
 const headings = () => [...document.querySelectorAll('.part')].map((p) => `${(p as HTMLDetailsElement).open ? '▾' : '▸'} ${wordsOf(p.querySelector('.part__title')!)}`);
 const items = () => [...document.querySelectorAll('.story > li')].map((li) => textsIn(li.querySelector('summary') ?? li).replace(/ [AP]M$/, ''));
 
@@ -75,8 +77,9 @@ describe('the story of a task', () => {
     await open({ turns: 2 }, { 'GET /tasks/t1/events': historyOf(happened()) });
     await printed(...work);
     expect(items()).toEqual([
-      'Started 10:00', expect.stringMatching(/^Turn 1 .* 10:01$/), 'It greets.', 'Shorter, please', expect.stringMatching(/^Turn 2 .* 10:21$/), 'It is shorter.', 'Waiting 10:22',
+      'Started 10:00', expect.stringMatching(/^Turn 1 \d+m$/), 'It greets.', 'Shorter, please', expect.stringMatching(/^Turn 2 \d+m$/), 'It is shorter.', 'Waiting 10:22',
     ]);
+    expect([...document.querySelectorAll('.part__head')].map((h) => h.getAttribute('title'))).toEqual([expect.stringMatching(/^10:01/), expect.stringMatching(/^10:21/)]);
     expect(document.querySelector('.message strong')?.textContent).toBe('please');
     expect(headings()).toEqual(['▾ Turn 1', '▾ Turn 2']);
   });
@@ -90,9 +93,9 @@ describe('the story of a task', () => {
     await press(/^Add the greeting/);
     expect(headings()).toEqual(['▸ Read the code', '▾ Add the greeting', '▸ Shorten it']);
     expect(textsIn(document.querySelector('.part__body')!)).toMatch(/^About Add the greeting Edit/);
-    await press('Expand');
+    await inMore('Expand');
     expect(headings()).toEqual(['▾ Read the code', '▾ Add the greeting', '▾ Shorten it']);
-    await press('Collapse');
+    await inMore('Collapse');
     expect(headings()).toEqual(['▸ Read the code', '▸ Add the greeting', '▸ Shorten it']);
   });
 
@@ -134,7 +137,7 @@ describe('the story of a task', () => {
   it('is there before an agent has worked on the task', async () => {
     await open({ status: 'backlog', turns: 0 }, { 'GET /tasks/t1/events': historyOf([event('state_change', { from: '', to: 'backlog', trigger: 'user' })]) }, 'events');
     expect(items()).toEqual(['Created 10:00']);
-    expect(() => control('Raw')).toThrow();
+    expect(() => control('More')).toThrow();
   });
 
   it('says what a task was made from that nobody has written', async () => {
@@ -226,6 +229,8 @@ describe('the steps', () => {
   it('are looked through when one is searched, also those that are not on the page', async () => {
     await open();
     await printed(...steps(450));
+    expect(() => field('Filter steps')).toThrow();
+    await inMore('Filter');
     await fill(field('Filter steps'), 'tool-7');
     expect(drawn()).toEqual(['tool-7', ...Array.from({ length: 10 }, (_, i) => `tool-7${i}`)]);
     expect(says()).toContain('11 steps of 450');
@@ -234,8 +239,11 @@ describe('the steps', () => {
   it('can be seen as the output, which can be downloaded', async () => {
     await open();
     await printed(tool('Read'));
-    expect(control('Download log').getAttribute('href')).toContain('/tasks/t1/logs');
-    await press('Raw');
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.href, this.download); });
+    await inMore('Download log');
+    expect(saved).toEqual([expect.stringContaining('/tasks/t1/logs'), 'task-t1.log']);
+    await inMore('Raw');
     const raw = FakeStream.of('/tasks/t1/logs?last');
     raw.print('all that it printed');
     raw.end();

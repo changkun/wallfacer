@@ -15,6 +15,8 @@ const button = (page, name, options = {}) => page.getByRole('button', { name, ex
 const press = (name) => (page) => button(page, name).first().click();
 /** Opens a row that folds what belongs to it. A space can stand before the beginning of its text. */
 const opened = (name) => (page) => page.locator('summary').filter({ hasText: new RegExp(name.source.replace(/^\^/, '^\\s*')) }).first().click();
+/** The line of an open task that counts what has passed and what is proven. */
+const proven = opened(/^\d+ [a-z]/);
 /** For a button that a narrow screen does without. */
 const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
 /** Opens a part of the board that is closed at first on a phone. In a wide window a press would fold it. */
@@ -707,9 +709,9 @@ export const SCENES = {
   'task-preview-form': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: steps(press('Edit…'), press('Add program')) },
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Quote') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
-  'task-test': { at: task(TASK.signIn, 'overview'), open: opened(/^Test/) },
-  'task-requirements': { at: task(TASK.csv, 'overview'), open: opened(/^Names with commas/) },
-  'task-requirements-picture': { at: task(TASK.running, 'overview'), open: opened(/^The page says which project/) },
+  'task-test': { at: task(TASK.signIn, 'overview'), open: steps(proven, opened(/^Test/)) },
+  'task-requirements': { at: task(TASK.csv, 'overview'), open: steps(proven, opened(/^Names with commas/)) },
+  'task-requirements-picture': { at: task(TASK.running, 'overview'), open: steps(proven, opened(/^The page says which project/)) },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
   'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Uncommitted changes').first().waitFor() },
@@ -719,16 +721,18 @@ export const SCENES = {
   'task-letters': { at: task(TASK.csv, 'activity'), before: letters, open: (page) => page.locator('.story').getByText('Answer from').scrollIntoViewIfNeeded() },
   'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => page.getByText('Paused after 5 turns').first().waitFor() },
   'task-running': { at: task(TASK.signOut, 'activity') },
+  'task-running-now': { at: task(TASK.signOut) },
   'task-message': { at: task(TASK.signOut, 'activity'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).click() },
   'task-reply-files': { at: task(TASK.csv, 'overview'), open: attach },
-  'task-check': { at: task(TASK.csv, 'overview'), open: steps(opened(/^make test/), opened(/^Every command/)) },
+  'task-check': { at: task(TASK.csv, 'overview'), open: steps(proven, opened(/^make test/), opened(/^Every command/)) },
   'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByText('make test').first().waitFor() },
   'board-check-runs': { at: '/board', before: checking },
-  'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^Review/) },
+  'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^The hours equal/) },
   'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => page.getByText('Reviewing').first().waitFor() },
-  'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(opened(/^2 passed/), opened(/^Review/)) },
-  'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
-  'task-review-ways': { at: task(TASK.csv), open: press('Review method') },
+  'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(proven, opened(/^Review/)) },
+  'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^app\.js:31/) },
+  'task-prompt': { at: task(TASK.csv), open: steps(opened(/^Prompt/), opened(/^Details/)) },
+  'task-review-ways': { at: task(TASK.csv), open: steps(pressIfShown('Review method'), pressIfShown('Actions')) },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
   'task-failed': { at: task(TASK.tags) },
