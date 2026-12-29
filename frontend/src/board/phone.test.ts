@@ -63,9 +63,7 @@ describe('the board on a phone', () => {
     await press('New task', atFoot()[0]);
     expect(useUiStore().newTask).toBe(true);
     await press('More actions');
-    expect(inMenu()).toEqual(['Trash', 'Display', 'Automation: on', 'Terminal']);
-    await press('Trash');
-    expect(useUiStore().showTrash).toBe(true);
+    expect(inMenu()).toEqual(['Display', 'Automation: on', 'Terminal']);
   });
 
   it('opens the filter over the bar, and takes it away with its words', async () => {

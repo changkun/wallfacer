@@ -36,6 +36,8 @@ function openArchive(id: string) {
 }
 const partsOf = (g: Group) => (rows.value === 'none' ? [] : groupsOf(rows.value, g).filter((part) => part.all.length));
 const isStatus = (g: Group, id: string) => group.value === 'status' && g.id === id;
+/** Where no column has them, what is over is below all. */
+const hasDone = computed(() => groups.value.some((g) => isStatus(g, 'done')));
 
 const frame = ref<InstanceType<typeof BoardFrame> | null>(null);
 const parts = { ...props.parts, placed: () => frame.value?.placed() };
@@ -52,7 +54,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
         <div class="part__head"><GroupHead :of="part" :filtered="board.filtered" :spent="spentOn(part.shown)" /></div>
         <BoardCards :cards="part.shown" :head="g" :lane="part" :parts="parts" />
       </section>
-      <BoardCards v-if="!partsOf(g).length" class="cards" :cards="g.shown" :head="g" :parts="parts" />
+      <BoardCards v-if="!partsOf(g).length" class="cards" :class="{ 'cards--closed': isStatus(g, 'done') }" :cards="g.shown" :head="g" :parts="parts" />
       <template #strip>
         <!-- It lies over the strip only while a card is dragged, so that the strip can be pressed. -->
         <BoardCards class="cards cards--over" :class="{ 'cards--ready': dragged }" :cards="[]" :head="g" :parts="parts" />
@@ -62,6 +64,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
       <template v-if="isStatus(g, 'done')" #bottom><ArchivedTasks :opened="archiveAsked" /></template>
     </BoardColumn>
   </BoardFrame>
+  <ArchivedTasks v-if="!hasDone" class="over" row />
 </template>
 
 <style scoped>
@@ -69,6 +72,17 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
 .cards {
   flex: 1 0 auto;
   min-height: 48px;
+}
+/* No task is dropped there, and what is over follows the last card. */
+.cards--closed {
+  flex: none;
+  min-height: 0;
+}
+.over {
+  flex: none;
+  max-height: 50%;
+  padding: 0 var(--sp-4) calc(8px + var(--foot-room));
+  overflow-y: auto;
 }
 .part + .part {
   margin-top: 8px;
