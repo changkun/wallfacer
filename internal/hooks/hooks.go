@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path"
@@ -44,6 +45,9 @@ const (
 	// published, and nothing is published when it fails.
 	Landing Moment = "landing"
 )
+
+// Moments are all of them, in their order.
+var Moments = []Moment{Made, Done, Landing}
 
 // usualLimits has each moment, with how long a hook may take there when nothing is set.
 var usualLimits = map[Moment]time.Duration{
@@ -173,17 +177,34 @@ var (
 	ErrMany    = errors.New("a moment has too many hooks")
 )
 
-// Tidy returns the hooks without the space around what a person typed. It fails when one of
-// them cannot run.
+// NotTaken is a hook that is not taken, by its place.
+type NotTaken struct {
+	Moment Moment
+	At     int   // in the list, from 1; 0 when it is about the whole list
+	Err    error // one of the reasons
+}
+
+func (e *NotTaken) Error() string {
+	if e.At == 0 {
+		return fmt.Sprintf("%s: %v", e.Moment, e.Err)
+	}
+	return fmt.Sprintf("hook %d of %s: %v", e.At, e.Moment, e.Err)
+}
+
+func (e *NotTaken) Unwrap() error { return e.Err }
+
+// Tidy returns the hooks without the space around what a person typed. The error is a
+// [*NotTaken] when one of them cannot run.
 func (h Hooks) Tidy() (Hooks, error) {
 	tidy := make(Hooks, len(h))
-	for moment, list := range h {
+	for _, moment := range slices.Sorted(maps.Keys(h)) {
+		list := h[moment]
 		_, known := usualLimits[moment]
 		switch {
 		case !known:
-			return nil, fmt.Errorf("%w: %q", ErrMoment, moment)
+			return nil, &NotTaken{moment, 0, ErrMoment}
 		case len(list) > MostHooks:
-			return nil, fmt.Errorf("%s: %w", moment, ErrMany)
+			return nil, &NotTaken{moment, 0, ErrMany}
 		}
 		tidy[moment] = make([]Hook, 0, len(list))
 		for at, hook := range list {
@@ -196,7 +217,7 @@ func (h Hooks) Tidy() (Hooks, error) {
 				err = ErrChanges
 			}
 			if err != nil {
-				return nil, fmt.Errorf("hook %d of %s: %w", at+1, moment, err)
+				return nil, &NotTaken{moment, at + 1, err}
 			}
 			tidy[moment] = append(tidy[moment], hook)
 		}
