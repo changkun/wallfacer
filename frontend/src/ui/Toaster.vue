@@ -20,7 +20,10 @@ useGlide(stack, 'toast', () => toast.toasts.map((t) => t.id).join());
         :role="t.kind === 'error' ? 'alert' : 'status'"
       >
         <span class="toast__dot" aria-hidden="true"></span>
-        <span class="toast__msg">{{ t.message }}</span>
+        <span class="toast__msg">
+          {{ t.message }}
+          <span v-if="t.text" class="toast__text">{{ t.text }}</span>
+        </span>
         <button
           v-if="t.action"
           type="button"
@@ -73,6 +76,11 @@ useGlide(stack, 'toast', () => toast.toasts.map((t) => t.id).join());
   min-width: 0;
   overflow-wrap: anywhere;
   line-height: 1.4;
+}
+.toast__text {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 .toast__action {
   white-space: nowrap;

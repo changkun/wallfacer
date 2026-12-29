@@ -12,12 +12,15 @@ export interface ToastAction {
 export interface Toast {
   id: number;
   message: string;
+  /** A second line below the message. */
+  text?: string;
   kind: 'info' | 'success' | 'error';
   action?: ToastAction;
 }
 
 export interface ToastOptions {
   kind?: Toast['kind'];
+  text?: string;
   action?: ToastAction;
   /** Auto-dismiss after this many ms (0 = sticky). Default 6000. */
   timeout?: number;
@@ -40,7 +43,7 @@ export const useToastStore = defineStore('toast', () => {
 
   function push(message: string, opts: ToastOptions = {}): number {
     const id = ++seq;
-    toasts.value.push({ id, message, kind: opts.kind ?? 'info', action: opts.action });
+    toasts.value.push({ id, message, text: opts.text, kind: opts.kind ?? 'info', action: opts.action });
     // Drop oldest if we've exceeded the visible cap. Always evict the
     // single overflow so the cap holds even when many pushes race.
     while (toasts.value.length > MAX_VISIBLE_TOASTS) {
