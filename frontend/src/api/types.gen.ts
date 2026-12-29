@@ -2343,14 +2343,6 @@ export interface OversightPhase {
   summary: string;
 }
 
-/**
- * oversightResponse wraps TaskOversight with a precomputed phase_count field
- * so the card accordion can show the count without counting phases client-side.
- */
-export interface OversightResponse extends TaskOversight {
-  phase_count: number;
-}
-
 /** OversightStatus represents the generation state of a task's aggregated oversight summary. */
 export type OversightStatus = 'failed' | 'generating' | 'pending' | 'ready';
 
@@ -3529,7 +3521,6 @@ export interface ShippingRepository {
   failure: ShippingFailure | null;
   /** Waiting is what came onto the branch after the newest release, newest first. */
   waiting: ShippingChange[];
-  waiting_tasks: number;
   /** in commits */
   waiting_total: number;
   /** Course is when the commits came, and before the first release what came lately. */

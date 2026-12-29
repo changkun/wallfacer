@@ -12,13 +12,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// oversightResponse wraps TaskOversight with a precomputed phase_count field
-// so the card accordion can show the count without counting phases client-side.
-type oversightResponse struct {
-	store.TaskOversight
-	PhaseCount int `json:"phase_count"`
-}
-
 var failTaskOversight = newFailure(http.StatusInternalServerError, "task_oversight_unreadable",
 	"The summary of the task could not be loaded. See the server log.")
 
@@ -45,10 +38,7 @@ func (b *Board) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	reply.JSON(w, http.StatusOK, oversightResponse{
-		TaskOversight: *oversight,
-		PhaseCount:    len(oversight.Phases),
-	})
+	reply.JSON(w, http.StatusOK, *oversight)
 }
 
 // summariesStarted says for which tasks a summary is being written.

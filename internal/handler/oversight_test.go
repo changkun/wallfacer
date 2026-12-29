@@ -85,7 +85,7 @@ func TestGetOversight_TestPhase_ReturnsStoredOversight(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
-	var resp oversightResponse
+	var resp store.TaskOversight
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp.Status != store.OversightStatusReady {
@@ -93,9 +93,6 @@ func TestGetOversight_TestPhase_ReturnsStoredOversight(t *testing.T) {
 	}
 	if len(resp.Phases) == 0 || resp.Phases[0].Summary != "Test passed" {
 		t.Errorf("expected phase summary 'Test passed', got %+v", resp.Phases)
-	}
-	if resp.PhaseCount != 1 {
-		t.Errorf("expected phase_count=1, got %d", resp.PhaseCount)
 	}
 }
 
@@ -130,7 +127,7 @@ func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
-	var resp oversightResponse
+	var resp store.TaskOversight
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 	if got := resp.Phases[0].Summary; got != "test summary" {
 		t.Errorf("phase=test summary: want %q, got %q", "test summary", got)

@@ -57,8 +57,8 @@ func TestCommitsAreShownAsTheirTask(t *testing.T) {
 	if got := titles(r.Waiting); got != "subject of f@f, New logo@e, subject of b@b" {
 		t.Errorf("waiting: %s", got)
 	}
-	if r.WaitingTasks != 1 || r.WaitingTotal != 5 || r.Releases[0].Tasks != 1 {
-		t.Errorf("%d tasks of %d commits wait, %d were released", r.WaitingTasks, r.WaitingTotal, r.Releases[0].Tasks)
+	if r.WaitingTotal != 5 || r.Releases[0].Tasks != 1 {
+		t.Errorf("%d commits wait, %d tasks were released", r.WaitingTotal, r.Releases[0].Tasks)
 	}
 	if fmt.Sprint(r.Next) != "[v0.7.1]" || r.Command != "make release" {
 		t.Errorf("next is one of %v by %q", r.Next, r.Command)
@@ -73,10 +73,16 @@ func TestCommitsAreShownAsTheirTask(t *testing.T) {
 
 func TestATaskThatLandedTwiceIsOneTask(t *testing.T) {
 	logo := task("New logo")
-	r := one(t, shipping.Source{Sent: "e", History: release.History{Waiting: commits("e d c b"), WaitingTotal: 4}},
+	r := one(t, shipping.Source{Sent: "e", History: release.History{
+		Waiting: commits("e d c b"), WaitingTotal: 4,
+		Releases: []release.Release{{Tag: "v0.7.0", Commits: commits("e d c b")}},
+	}},
 		shipping.Work{Task: logo, Base: "d", Tip: "e"}, shipping.Work{Task: logo, Base: "b", Tip: "c"})
-	if got := titles(r.Waiting); got != "New logo@e, subject of d@d, New logo@c, subject of b@b" || r.WaitingTasks != 1 {
-		t.Errorf("%d tasks wait: %s", r.WaitingTasks, got)
+	if got := titles(r.Waiting); got != "New logo@e, subject of d@d, New logo@c, subject of b@b" {
+		t.Errorf("waiting: %s", got)
+	}
+	if r.Releases[0].Tasks != 1 {
+		t.Errorf("%d tasks were released", r.Releases[0].Tasks)
 	}
 }
 
