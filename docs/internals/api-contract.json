@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 294,
+  "route_count": 295,
   "routes": [
     {
       "method": "GET",
@@ -127,6 +127,16 @@
       "description": "Open a workspace, remember it as the one opened last, and return what GetWorkspace does. Nobody else's window changes.",
       "tags": [
         "workspaces"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/workspaces/{id}/move-specs",
+      "name": "MoveSpecs",
+      "description": "Write the specs that the app has of a repository into a folder of it, and commit them there. All of them, or none.",
+      "tags": [
+        "workspaces",
+        "specs"
       ]
     },
     {
