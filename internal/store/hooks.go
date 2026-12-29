@@ -108,30 +108,28 @@ func (t *Task) NotPassed() (HookRun, bool) {
 	return t.Hooks[at], true
 }
 
-// BeginHook stores that a hook runs, in place of its last run in the same folder, and
-// returns the ID of the run.
+// BeginHook stores that a hook runs, in the place of its last run in the same folder, and
+// returns the ID of the run. A task that has mostHookRuns loses the oldest for another one.
 func (s *Store) BeginHook(_ context.Context, id uuid.UUID, run HookRun) (string, error) {
 	run.ID, run.Started = uuid.NewString(), time.Now().UTC()
-	var gone []HookRun
+	var gone HookRun
 	err := s.mutateTask(id, func(t *Task) error {
-		t.Hooks = slices.DeleteFunc(t.Hooks, func(r HookRun) bool {
-			if r.repeats(run) {
-				gone = append(gone, r)
-			}
-			return r.repeats(run)
-		})
-		t.Hooks = append(t.Hooks, run)
-		if more := len(t.Hooks) - mostHookRuns; more > 0 {
-			gone = append(gone, t.Hooks[:more]...)
-			t.Hooks = slices.Delete(t.Hooks, 0, more)
+		if at := slices.IndexFunc(t.Hooks, run.repeats); at >= 0 {
+			gone, t.Hooks[at] = t.Hooks[at], run
+			return nil
 		}
+		if len(t.Hooks) == mostHookRuns {
+			gone = slices.MinFunc(t.Hooks, func(a, b HookRun) int { return a.Started.Compare(b.Started) })
+			t.Hooks = slices.DeleteFunc(t.Hooks, func(r HookRun) bool { return r.ID == gone.ID })
+		}
+		t.Hooks = append(t.Hooks, run)
 		return nil
 	})
 	if err != nil {
 		return "", err
 	}
-	for _, r := range gone {
-		s.dropHookOutputs(id, r)
+	if gone.ID != "" {
+		s.dropHookOutputs(id, gone)
 	}
 	return run.ID, nil
 }

@@ -288,7 +288,8 @@ type Task struct {
 	// Steps are the turns of the agents in the present attempt, the first one first. A task
 	// that is in progress has those that work now among them.
 	Steps []StepRun `json:"steps,omitempty"`
-	// Hooks are the last run of each hook in each folder, the last one last, see [HookRun].
+	// Hooks are the last run of each hook in each folder, in the order in which these ran for the
+	// first time, see [HookRun].
 	Hooks []HookRun `json:"hooks,omitempty"`
 	// HookRounds is how many times in a row the agent was done and hooks failed on its work,
 	// without a word from the person.

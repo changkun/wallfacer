@@ -52,7 +52,7 @@ func TestHooks_TheLastRunOfEachIsKept(t *testing.T) {
 
 	b.restart()
 	runs := b.task().Hooks
-	if len(runs) != 2 || runs[0].ID != other || runs[1].ID != last || runs[1].Outcome != hooks.Passed || runs[1].Name != "make check" || runs[1].Ended.IsZero() {
+	if len(runs) != 2 || runs[0].ID != last || runs[1].ID != other || runs[0].Outcome != hooks.Passed || runs[0].Name != "make check" || runs[0].Ended.IsZero() {
 		t.Errorf("the runs are %+v", runs)
 	}
 	b.wantOutput(last, "fine")
@@ -65,9 +65,10 @@ func TestHooks_TheLastRunOfEachIsKept(t *testing.T) {
 
 	for i := range 45 {
 		b.ran(runOf(fmt.Sprintf("make %d", i), "/repo", "two"), hooks.Passed, "")
+		b.ran(runOf("make check", "/repo", "two"), hooks.Passed, "") // the first in the list, and never the oldest
 	}
-	if runs := b.task().Hooks; len(runs) != 40 || runs[39].Name != "make 44" || b.outputs() != 40 {
-		t.Errorf("%d runs with %d outputs, the last one %q", len(runs), b.outputs(), runs[len(runs)-1].Name)
+	if runs := b.task().Hooks; len(runs) != 40 || runs[0].Name != "make check" || runs[1].Name != "make 6" || runs[39].Name != "make 44" || b.outputs() != 40 {
+		t.Errorf("%d runs with %d outputs, from %q to %q", len(runs), b.outputs(), runs[0].Name, runs[len(runs)-1].Name)
 	}
 }
 
