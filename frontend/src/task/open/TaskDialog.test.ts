@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf, type Answers } from '../../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
 import { aThread, commentsOnTask, said } from '../../../tests/comments';
+import { atFoot, fieldAtFoot } from '../../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { aTask, historyOf, toTask } from '../../../tests/task';
@@ -901,5 +902,52 @@ describe('the timeline', () => {
     }, 'events');
     expect([...document.querySelectorAll('.timeline li')].map((li) => [...li.querySelectorAll('span')].map((s) => s.textContent!.trim()).filter(Boolean))).toEqual([['Turn 1', '1m', '$0.42'], ['Remove the working copy', '1s']]);
     expect(fact('Duration')).toBe('1m 1s');
+  });
+});
+
+describe('on a phone', () => {
+  beforeEach(() => { windowIs(390); });
+  const said: Remark = { id: 'r1', person: 'bo', name: 'Bo', text: 'Does it read tabs?', sent: '2026-12-25T10:00:00Z' };
+
+  it('has the main step and the field for the agent at the foot', async () => {
+    const { server } = await open({ status: 'waiting' }, { 'POST /tasks/{id}/feedback': { status: 'ok' } });
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    expect(atFoot().some((e) => e.contains(document.querySelector('.side__main')))).toBe(true);
+    await fill(field('Message to the agent'), 'Nearly.');
+    await press('Send');
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Nearly.' }]);
+  });
+
+  it('gives the foot to a comment on a line until it is sent or left', async () => {
+    await open({}, { 'GET /tasks/{id}/diff': { diff: PATCH, behind_counts: {} }, ...commentsOnTask([]) }, 'changes');
+    await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
+    expect(fieldAtFoot()).toBe(field('Comment on line 2'));
+    await press('Comment', atFoot()[0]).catch(() => { /* There is nothing in it yet. */ });
+    await fill(field('Comment on line 2'), 'Not this word');
+    await press('Comment', fieldAtFoot()!.closest<HTMLElement>('.at-foot')!);
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    expect(control('Send with 1 comment')).toBeTruthy();
+  });
+
+  it('shows a comment that was begun earlier at its line, and goes on with it at the foot', async () => {
+    const diff = { 'GET /tasks/{id}/diff': { diff: PATCH, behind_counts: {} }, ...commentsOnTask([]) };
+    await open({}, diff, 'changes');
+    await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
+    await fill(field('Comment on line 2'), 'Not this word');
+    await press('Overview');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    await press('Changes');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    await press(/^Not this word/);
+    expect(textIn(fieldAtFoot()!)).toBe('Not this word');
+  });
+
+  it('answers the team when somebody asks for that', async () => {
+    await open({ remarks: [said] }, { 'POST /tasks/{id}/remarks/read': null }, 'overview');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
+    await press('Reply');
+    expect(fieldAtFoot()).toBe(field('Reply to the team'));
+    await press('Cancel');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
   });
 });
