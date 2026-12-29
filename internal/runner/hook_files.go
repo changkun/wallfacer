@@ -108,6 +108,9 @@ func (r *Runner) HookFiles(ctx context.Context, key, folder string, commits ...s
 	for _, task := range append(waiting, h.store.ListTasksByStatus(ctx, store.TaskStatusDone)...) {
 		if held := task.HeldHooks; held != nil && held.Folder == folder {
 			file, err := r.hookFileFor(ctx, h, &task, folder, held.Moment)
+			if _, gone := errors.AsType[*gitbranch.Gone](err); gone {
+				continue // no answer helps the task, and its merge says that the branch is gone
+			}
 			if err != nil {
 				return nil, err
 			}
