@@ -356,6 +356,19 @@ describe('what a component may set by itself', () => {
     expect(blocksOf(read('src/ui/PageTabs.vue').split('<style scoped>')[1]!).find((r) => r.on === '.page-tabs')?.does).toContain('min-height: var(--touch)');
   });
 
+  // The field for a text (ui/markdown) lays out the buttons in it by itself.
+  it('no component gives a button a height, a padding or a width in pixels', () => {
+    const files = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel);
+    const own = files.filter((f) => !/\/primitives\.css$|\/ui\/markdown\//.test(f)).flatMap((file) => {
+      const css = file.endsWith('.vue') ? read(file).split(/<style[^>]*>/).slice(1).join('\n') : read(file);
+      const isButton = (on: string) => on.replace(/:(not|has)\([^)]*\)/g, '').split(',').some((one) => /\.(icon-)?btn\b[^\s>+~:]*(:(?!:)[^\s>+~]*)?$/.test(one.trim()));
+      return blocksOf(css.replace(/@media[^{]*\{/g, ''))
+        .filter(({ on, does }) => isButton(on) && /(?<![-\w])((min|max)-)?(height|width|padding[a-z-]*): [^;]*(?<!- )\b[1-9]\d*px/.test(does))
+        .map(({ on }) => `${file.split('/').at(-1)} ${on}`);
+    });
+    expect(own).toEqual(['WorkspaceBranches.vue .branches--folded .btn.branch-offer']); // a mark over its word, in the folded rail
+  });
+
   // What a finger presses is higher than the line, and would lie over the line above.
   it('the last run of a routine lies over nothing of its name on a phone', () => {
     const wrapped = read('src/routines/RoutineRow.vue').split('@media (max-width: 720px) {')[1]!;

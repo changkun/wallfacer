@@ -17,8 +17,6 @@ const atFoot = useIsAtFoot();
 
 <style scoped>
 .send-button {
-  width: 40px;
-  height: 40px;
   border-radius: 50%;
 }
 </style>
