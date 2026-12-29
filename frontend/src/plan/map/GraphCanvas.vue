@@ -153,7 +153,7 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
       </g>
     </svg>
     <ViewTools :zoom-by="zoomBy" :show-all="showAll">
-      <button v-if="moved.size" type="button" class="btn quiet" @click="reset">Reset layout</button>
+      <button v-if="moved.size" type="button" class="btn quiet" aria-label="Reset layout" title="Reset layout" @click="reset">Reset</button>
     </ViewTools>
     <div class="graph__note"><slot /></div>
   </div>

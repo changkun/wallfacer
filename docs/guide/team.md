@@ -63,7 +63,7 @@ Agents do not get these messages. **Quote** puts one into the field for your nex
 
 **The [projects](projects.md) are the same for all.** Everybody can make one, and whoever makes it leads it: they change its name and its goal, close it, and can leave it to somebody else in its form. A task that you take is in the project that it had. A project is not closed while anybody has open work in it. The owner of the board leads the first one.
 
-**A [note](notes.md) is yours alone until you share it.** Choose **Share with team** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it summarized or delete it.
+**A [note](notes.md) is yours alone until you share it.** Choose **Share** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it summarized or delete it.
 
 - **When two people write at the same time**, the text that reaches the server first counts. What the other one wrote becomes a note of their own, with "(my version)" in its title, and the shared note has a link to it.
 - **Stop sharing** takes a note away from the others. You keep it.
