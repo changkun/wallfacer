@@ -63,6 +63,7 @@ p {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  padding-block: calc((var(--touch) - 20px) / 2);
 }
 .ask__what small {
   display: block;

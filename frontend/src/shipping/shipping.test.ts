@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
-import { alerts, aWorkspace, control, field, fill, press, Refusal, settle, textIn, textsIn, wordsOf } from '../../tests/page';
-import type { CheckState, CommitCourse, ShippingChanges } from '../api/types.gen';
+import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, settle, textIn, textsIn, wordsOf } from '../../tests/page';
+import type { CheckState, CommitCourse, HookRun, ShippingChanges } from '../api/types.gen';
 import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
@@ -340,6 +340,48 @@ test('a command that failed leaves the dialog open with what it printed', async 
   expect(() => field('Notes')).toThrow();
   await press('Release v0.7.1');
   expect(alerts().join()).toContain('tally was not released. The command ended without making the tag.');
+});
+
+test('a release waits for the hooks that would follow it to be allowed', async () => {
+  await open(aPage(), { 'POST /shipping/release': new Refusal(409, 'The hooks of this repository are not allowed yet.', 'hooks_not_allowed') });
+  await press('Release…');
+  await press('Release v0.7.1');
+  expect(alerts().join()).toContain('tally was not released. The hooks of this repository are not allowed yet.');
+  await press('Allow hooks…');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  const { editWorkspaceId, hooksToRead } = useUiStore();
+  expect([editWorkspaceId, hooksToRead]).toEqual(['one', '/code/tally']);
+});
+
+test('a release that is made all the same says what went wrong after it', async () => {
+  await open(aPage(), { 'POST /shipping/release': { tag: 'v0.7.1', output: '', problem: 'The hooks for after a release did not all start.' } });
+  await press('Release…');
+  await press('Release v0.7.1');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(useToastStore().toasts.map((t) => `${t.kind}: ${t.message}`)).toContain('error: The hooks for after a release did not all start.');
+});
+
+test('a version has what ran after it here, which can run again', async () => {
+  const run = (id: string, name: string, over: Partial<HookRun> = {}): HookRun => ({ id, name, kind: 'command', moment: 'released', of: name, folder: '/code/tally', trees: {}, started: minutesAgo(5), ended: minutesAgo(4), outcome: 'passed', version: 'v0.7.0', ...over });
+  let runs = [run('1', 'npm publish', { outcome: 'failed' }), run('2', 'make announce', { version: 'v0.6.0' })];
+  const AGAIN = 'POST /shipping/hooks/1/again';
+  const server = await open(aPage(), {
+    'GET /shipping/hooks': () => ({ runs }),
+    [AGAIN]: () => { runs = [run('3', 'npm publish', { outcome: undefined, ended: undefined })]; return { status: 'running' }; },
+    'GET /shipping/changes': { changes: [], next: 0 },
+  }, '/shipping?tab=releases');
+  expect(server.calls.find((c) => c.call === 'GET /shipping/hooks')!.query).toEqual({ folder: '/code/tally' });
+  expect(textsIn(part('Releases').querySelector('.release')!)).toMatch(/^v0\.7\.0 npm publish: Failed/);
+  await press('v0.7.0');
+  const checks = () => [...part('Hooks').querySelectorAll('.check')].map(textsIn);
+  expect(checks()).toEqual(['npm publish Failed']);
+  await press(/^npm publish/, part('Hooks'));
+  FakeStream.of('/shipping/hooks/1/output').print('no access');
+  await expect.poll(() => textsIn(part('Hooks'))).toContain('no access');
+  await press('Run again');
+  expect(server.sent(AGAIN)).toHaveLength(1);
+  expect(checks()).toEqual(['npm publish Running']);
+  expect(() => control('Run again')).toThrow();
 });
 
 test('nothing can be released while no commit has passed', async () => {

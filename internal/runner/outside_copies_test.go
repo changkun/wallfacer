@@ -217,10 +217,12 @@ func TestEdge_AStartDeletesWhatWasRemoved(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, nil)
 	_, wt := b.addWorktreeTask(store.TaskStatusWaiting)
-	aside := filepath.Join(b.cfg.WorktreesDir, ".removed-1")
-	writeFile(t, filepath.Join(aside, "app", "file.txt"), "old")
+	aside, released := filepath.Join(b.cfg.WorktreesDir, ".removed-1"), filepath.Join(b.cfg.WorktreesDir, "after-1")
+	for _, dir := range []string{aside, released} {
+		writeFile(t, filepath.Join(dir, "app", "file.txt"), "old")
+	}
 	defer start(t, b.StartWorktreeGC)()
-	runner.WaitUntil(t, "what was removed is deleted", func() bool { return !exists(aside) })
+	runner.WaitUntil(t, "what was removed is deleted", func() bool { return !exists(aside) && !exists(released) })
 	if (workcopy.Copy{Folder: b.cfg.Workspaces[0], Dir: wt}).State() != workcopy.Here {
 		t.Error("the copy of a task that waits is gone")
 	}
@@ -242,5 +244,39 @@ func TestEdge_ACommitHasTheNameOfThePerson(t *testing.T) {
 	}
 	if got := git(t, repo, "config", "user.name"); got != "Ada" {
 		t.Errorf("the name in the repository is %s", got)
+	}
+}
+
+// TestEdge_TheCopyOfAFolder finds the copy that has the files of a folder: its own, or that of
+// another folder of the same repository, which has all of it.
+func TestEdge_TheCopyOfAFolder(t *testing.T) {
+	t.Parallel()
+	repo, other := runner.NewRepo(t), runner.NewRepo(t)
+	inside := filepath.Join(repo, "docs")
+	writeFile(t, filepath.Join(inside, "a.md"), "a")
+	copies := map[string]string{repo: "copy of all"}
+	for folder, want := range map[string]string{repo: "copy of all", inside: "copy of all", other: "", t.TempDir(): ""} {
+		if got := runner.CopyOf(folder, copies); got != want {
+			t.Errorf("the copy of %s is %q, want %q", folder, got, want)
+		}
+	}
+}
+
+// TestEdge_MoreWorkAfterTheFirstWasTakenOut has a person take the merged work of a task out of
+// their branch, go on with another one, and then ask the task for more. It begins at the branch
+// that it was for as that is now, and does not bring back what was taken out.
+func TestEdge_MoreWorkAfterTheFirstWasTakenOut(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, among(rule{Match: "", Replies: []reply{edits("done", "first.txt", "first"), edits("done", "second.txt", "second")}}))
+	task := b.land(b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})))
+	wantDone(t, task)
+	git(t, repo, "reset", "-q", "--hard", "HEAD~1")
+	commit(t, repo, "mine.txt", "mine")
+	git(t, repo, "switch", "-q", "-c", "other")
+	commit(t, repo, "other.txt", "other")
+	wantDone(t, b.land(b.tell(task, "and the second")))
+	if files := git(t, repo, "ls-tree", "--name-only", "main"); files != "README.md\nmine.txt\nsecond.txt" {
+		t.Errorf("main has %q", files)
 	}
 }

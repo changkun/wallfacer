@@ -19,6 +19,10 @@ The bar at the foot of the window leads to **Chat**, **Board**, **Plan** and **S
 
 The bar is away while you read or write one thing, such as a chat, a task, a spec, a file or a note. The arrow at the top left leads back. **…** at the top right has what else can be done on the page, and opens the terminal.
 
+You write at the foot of the window, right above the bar: a new note, a message in a chat, a reply to a task, a comment, the text of a new task. **+** has what can be added, such as a file, and the round button sends. While the keyboard is open, the field is on top of it and the bar is away. The round **+** over the end of a list adds something to the list, such as a task or an event.
+
+A search or a filter is behind its icon in the bar at the top.
+
 The board shows one column at a time. Press the name of another one above it, or swipe.
 
 ## Connection

@@ -44,16 +44,27 @@ const (
 	// Landing is when accepted work has its turn: a hook sees exactly what is about to be
 	// published, and nothing is published when it fails.
 	Landing Moment = "landing"
+	// Landed is when the work is on its branch. A hook has a new copy of the commit and does
+	// something with it, such as to deploy it. Whatever comes of it, the work stays.
+	Landed Moment = "landed"
+	// Released is the same for a release that a person has made here.
+	Released Moment = "released"
 )
 
 // Moments are all of them, in their order.
-var Moments = []Moment{Made, Done, Landing}
+var Moments = []Moment{Made, Done, Landing, Landed, Released}
+
+// IsAfter reports whether the work is with others already at the moment. An instruction is then
+// a task of its own, because whatever its agent changes has to land too.
+func (m Moment) IsAfter() bool { return m == Landed || m == Released }
 
 // usualLimits has each moment, with how long a hook may take there when nothing is set.
 var usualLimits = map[Moment]time.Duration{
-	Made:    15 * time.Minute,
-	Done:    30 * time.Minute,
-	Landing: 30 * time.Minute,
+	Made:     15 * time.Minute,
+	Done:     30 * time.Minute,
+	Landing:  30 * time.Minute,
+	Landed:   30 * time.Minute,
+	Released: 30 * time.Minute,
 }
 
 // Kind is what a hook is, and so who does it.
@@ -136,6 +147,10 @@ type Hook struct {
 	Again []string `json:"again,omitempty"`
 	// Minutes is how long the hook may take. 0 is the usual limit.
 	Minutes int `json:"minutes,omitzero"`
+	// Variables is the full path of a file with variables for the command, such as the secrets
+	// of a deployment. It is only for the moments after the work has landed, because an agent
+	// sees what a command prints before. A repository cannot name one.
+	Variables string `json:"variables,omitempty" yaml:"-"`
 }
 
 // Hooks are those of each moment, in the order in which they run. A moment with an empty list
@@ -196,6 +211,9 @@ func (h Hook) Label() string {
 // in the same place. Work that was reviewed by one method is not reviewed again by another.
 func (h Hook) Of() string {
 	what := h.Within + "\n" + h.Line()
+	if h.Variables != "" {
+		what += "\x00" + h.Variables
+	}
 	switch h.Kind() {
 	case Review:
 		return string(Review)
@@ -240,6 +258,8 @@ var (
 	ErrReview  = errors.New("a review is not the only one before the merge")
 	ErrSeats   = errors.New("a review has reviewers that its method cannot have")
 	ErrRounds  = errors.New("a review has a limit that cannot be kept")
+	ErrEarly   = errors.New("a hook has a file with variables while agents see its output")
+	ErrPath    = errors.New("a hook has a file with variables whose folder is not known")
 )
 
 // NotTaken is a hook that is not taken, by its place.
@@ -286,9 +306,14 @@ func (h Hooks) Tidy() (Hooks, error) {
 				err = ErrAsk
 			case hook.Changes && moment == Landing:
 				err = ErrChanges
+			case hook.Variables != "" && !moment.IsAfter():
+				err = ErrEarly
 			}
 			if err != nil {
 				return nil, &NotTaken{moment, at + 1, err}
+			}
+			if moment.IsAfter() && hook.Kind() == Instruction {
+				hook.Changes, hook.Minutes = false, 0 // it is a task, which has its own
 			}
 			tidy[moment] = append(tidy[moment], hook)
 		}
@@ -298,7 +323,7 @@ func (h Hooks) Tidy() (Hooks, error) {
 
 // tidy leaves out what does not belong to the kind of the hook.
 func (h Hook) tidy() (Hook, error) {
-	for _, text := range []*string{&h.Run, &h.Ask, &h.Name, &h.Windows, &h.Model} {
+	for _, text := range []*string{&h.Run, &h.Ask, &h.Name, &h.Windows, &h.Model, &h.Variables} {
 		*text = strings.TrimSpace(*text)
 	}
 	if h.Kind() == Review {
@@ -307,7 +332,7 @@ func (h Hook) tidy() (Hook, error) {
 	h.Reviewers, h.All, h.Rounds, h.Tokens = nil, false, 0, 0
 	h.Within = path.Clean(filepath.ToSlash(strings.TrimSpace(h.Within)))
 	if h.Kind() == Instruction {
-		h.Within, h.Windows, h.Again = ".", "", nil
+		h.Within, h.Windows, h.Again, h.Variables = ".", "", nil, ""
 	} else {
 		h.Model, h.Changes = "", false
 	}
@@ -327,6 +352,8 @@ func (h Hook) tidy() (Hook, error) {
 		return h, ErrAgain
 	case h.Minutes < 0 || h.Minutes > mostMinutes:
 		return h, ErrMinutes
+	case h.Variables != "" && !filepath.IsAbs(h.Variables) && !strings.HasPrefix(filepath.ToSlash(h.Variables), "~/"):
+		return h, ErrPath
 	}
 	if h.Within == "." {
 		h.Within = ""
@@ -390,13 +417,17 @@ var (
 		fmt.Sprintf("Choose between 1 and %d reviewers.", mostReviewers))
 	failRounds = failure.New(http.StatusUnprocessableEntity, "review_limit_invalid",
 		fmt.Sprintf("Enter between 1 and %d rounds, and a token limit of 0 or more.", mostRounds))
+	failEarly = failure.New(http.StatusUnprocessableEntity, "hook_variables_too_early",
+		"An environment file can only be used after merging or after a release.")
+	failPath = failure.New(http.StatusUnprocessableEntity, "hook_variables_path_invalid",
+		"Enter the full path of the environment file.")
 )
 
 // Failure returns how to answer a request with hooks that were refused here, and false when
 // err is about something else.
 func Failure(err error) (failure.Failure, bool) {
 	for reason, answer := range map[error]failure.Failure{
-		ErrMoment: failMoment, ErrRun: failRun, ErrBoth: failBoth, ErrAsk: failAsk, ErrChanges: failChanges, ErrWithin: failWithin, ErrAgain: failAgain, ErrMinutes: failMinutes, ErrMany: failMany,
+		ErrMoment: failMoment, ErrRun: failRun, ErrBoth: failBoth, ErrAsk: failAsk, ErrChanges: failChanges, ErrWithin: failWithin, ErrAgain: failAgain, ErrMinutes: failMinutes, ErrMany: failMany, ErrEarly: failEarly, ErrPath: failPath,
 		ErrMethod: failMethod, ErrReview: failReview, ErrSeats: failSeats, ErrRounds: failRounds,
 	} {
 		if errors.Is(err, reason) {

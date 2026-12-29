@@ -90,7 +90,7 @@ Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpo
 1. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
 2. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for a drawing. A longer one gets 413 `body_too_large`.
 3. The [workspace](#the-address-of-a-workspace) in the address, for every route that has one.
-4. `needsFolder`: the workspace has a folder, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync, test and review of a task. Starting a task with `PATCH …/tasks/{id}` asks the same in its handler. Every other route also answers for a workspace of which only the history is left.
+4. `needsFolder`: the workspace has a folder, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync and hooks of a task, a review among them. Starting a task with `PATCH …/tasks/{id}` asks the same in its handler. Every other route also answers for a workspace of which only the history is left.
 
 ### Routes Outside the Contract
 
@@ -139,7 +139,7 @@ A client that shows something live opens a stream. Most are server-sent events: 
 
 Each stream sends an event `heartbeat` every 15 seconds, and ends when its workspace is deleted. The streams that look at fixed intervals send something only when it differs from what they sent last.
 
-Two more routes stream plain text, because they pass on what an agent does. `…/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its program prints. `phase=impl` and `phase=test` choose the turns before and after the start of the test. With `format=events` it is what the agents did, one `AgentEvent` a line, in a form that is the same for every program. `…/agent/messages/stream` sends the events of the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line.
+Two more routes stream plain text, because they pass on what an agent does. `…/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its program prints. With `format=events` it is what the agents did, one `AgentEvent` a line, in a form that is the same for every program. `…/agent/messages/stream` sends the events of the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line.
 
 ### Only What Is New
 

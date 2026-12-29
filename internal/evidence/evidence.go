@@ -37,7 +37,7 @@ const (
 	MostPicture = 5 << 20
 	// MostOutput is how many bytes of an output are kept, the last ones.
 	MostOutput = 2 << 10
-	mostSays   = 200
+	MostSays   = 200
 	// mostKept is how many are kept beside those that were given. It is more than the agent is
 	// told, because one of the entries over that can say what was not checked.
 	mostKept = 40
@@ -272,7 +272,7 @@ func (e Entry) named() string {
 	if e.Given == 0 {
 		return e.Says
 	}
-	return fmt.Sprintf("%d. %s", e.Given, sanitize.Truncate(e.Says, mostSays))
+	return fmt.Sprintf("%d. %s", e.Given, sanitize.Truncate(e.Says, MostSays))
 }
 
 // endings are the types of pictures that every browser shows and that cannot run anything.
@@ -303,9 +303,9 @@ func (r *reader) take(file string) (name, wrong string) {
 	return name, ""
 }
 
-// short returns a text in one line of at most mostSays characters.
+// short returns a text in one line of at most MostSays characters.
 func short(text string) string {
-	return sanitize.Truncate(strings.Join(strings.Fields(text), " "), mostSays)
+	return sanitize.Truncate(strings.Join(strings.Fields(text), " "), MostSays)
 }
 
 // end returns the last part of what a program has printed, where its result is, from the

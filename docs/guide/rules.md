@@ -15,7 +15,7 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 | Rule | Choices |
 |---|---|
 | **Merge** | By pull request, by a person in a pull request, or by direct push |
-| **Review before merge** | By an agent, which is the [review](automation.md#how-a-review-works), or by another person, who approves the pull request on GitHub |
+| **Review before merge** | By an agent, which is the [review](workspaces.md#review), or by another person, who approves the pull request on GitHub |
 | **Files a person must review** | Files and folders, such as `migrations/` or `*.sql` |
 | **Only owners can release** | On or off. It is about releases with a tag |
 | **Record approval in commits** | On or off. See [Who approved a change](shipping.md#who-approved-a-change) |
@@ -30,7 +30,7 @@ A rule holds for repositories. A board with one of them follows the rules, wheth
 
 - **Merge** takes the place of what the workspace has chosen. Your choice is kept, and counts again when the rule is gone. Work that is merged only on your computer still is, since nobody else gets it. A branch other than the main one is not affected.
 - **Another person** is somebody who approves the pull request on GitHub. Until then, Wallfacer does not merge it.
-- **An agent** has to have looked at the work as it is now. What it found is for you to judge.
+- **An agent** reviews the work before it is merged, in the way that the workspace has chosen, or by one reviewer when it is **Off** there. What it found is for you to judge.
 - **Automation may** is about the [automation](automation.md) and about [routines](routines.md). A switch that a rule stops says so.
 - **Models**: a task that has chosen another one runs on one that is allowed, and says so. If none of those is connected, no agent starts.
 - **Money** is not limited by a rule. A task can have a [budget](board.md#writing-a-task), and owners see [what members spend](#what-members-spend).

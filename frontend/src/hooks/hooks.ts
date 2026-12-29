@@ -1,6 +1,7 @@
 // The hooks of a workspace, and of those of its repositories that have a list of their own.
 import type { Workspace } from '../api/types';
 import type { FoundHook, Hook, HookMoment, Hooks } from '../api/types.gen';
+import { HOOK_MOMENT } from '../lib/labels';
 
 export type HooksPatch = { hooks: Hooks } | { hooks_of: Record<string, Hooks> };
 
@@ -9,6 +10,16 @@ export type HooksPatch = { hooks: Hooks } | { hooks_of: Record<string, Hooks> };
  * again when one of its files has changed.
  */
 export const CHECKOUT: HookMoment = 'made';
+
+/** Once the work is with others. No agent sees what a command prints then, so it can have secrets. */
+export const isAfter = (moment: HookMoment) => moment === 'landed' || moment === 'released';
+
+/** Whether a version tag makes a release somewhere in the workspace. Nothing else has hooks after it. */
+const releases = ({ shipping, shipping_of }: Workspace) => [shipping, ...Object.values(shipping_of)].some((s) => s.release === 'tag');
+
+/** The moments at which something can run in a workspace, or is set to. */
+export const momentsOf = (workspace: Workspace): HookMoment[] => (Object.keys(HOOK_MOMENT) as HookMoment[]).filter((m) => m !== 'released' || releases(workspace)
+  || [workspace.hooks, ...Object.values(workspace.hooks_of)].some((hooks) => hooks[m]?.length));
 
 /** What an agent does, and not a command. */
 export const isInstruction = (hook: Hook) => !!hook.ask;

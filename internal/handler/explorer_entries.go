@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"unicode/utf16"
 
 	"latere.ai/x/pkg/relpath"
 
@@ -93,6 +94,10 @@ func (b *Board) findEntryAt(path, workspace string) (entry, *refusal) {
 	return b.findEntry(folder, name, workspace)
 }
 
+// longestOnWindows is how long a name can be on every disk of Windows. Other systems are asked, as
+// their disks differ, and have an error for it; Windows only says that something about it is wrong.
+const longestOnWindows = 255
+
 // isEntryName reports whether name can be the name of a file, and is no path.
 func isEntryName(name string) bool {
 	never := `/\`
@@ -100,6 +105,9 @@ func isEntryName(name string) bool {
 		never += `<>:"|?*`
 		if strings.TrimRight(name, ". ") != name {
 			return false // Windows drops them, and the file has another name
+		}
+		if len(utf16.Encode([]rune(name))) > longestOnWindows {
+			return false
 		}
 	}
 	return name != "." && filepath.IsLocal(name) &&
@@ -157,6 +165,9 @@ func (b *Board) ExplorerCreate(w http.ResponseWriter, r *http.Request) {
 			return root.Mkdir(made.path, 0o755)
 		}
 		file, err := root.OpenFile(made.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, syscall.EISDIR) { // only Windows tells a folder with this name from a file
+			return fs.ErrExist
+		}
 		if err != nil {
 			return err
 		}

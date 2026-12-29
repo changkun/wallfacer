@@ -8,7 +8,7 @@ import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { allReleased, fourRepositories, mainFails, neverReleased, onItsWay, undecided, withoutGitHub } from './shipping.mjs';
+import { allReleased, fourRepositories, mainFails, neverReleased, onItsWay, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
 import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -17,6 +17,12 @@ const press = (name) => (page) => button(page, name).first().click();
 const opened = (name) => (page) => page.locator('summary').filter({ hasText: new RegExp(name.source.replace(/^\^/, '^\\s*')) }).first().click();
 /** For a button that a narrow screen does without. */
 const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
+/** Shows a column of the board on a phone. A wide board has them all, and a press on a name there folds one. */
+const inColumn = (name) => async (page) => {
+  const tab = page.locator('button.tab').filter({ hasText: name });
+  await button(page, new RegExp(`^${name}`)).first().waitFor();
+  if (await tab.isVisible()) await tab.click();
+};
 const chooseIn = (list, name) => async (page) => {
   await page.getByLabel(list, { exact: true }).last().click();
   await page.getByRole('option', { name }).click();
@@ -33,6 +39,18 @@ const tool = (name, inMenu = name) => async (page) => {
   if (page.viewportSize().width > 600) return press(name)(page);
   await press('More actions')(page);
   await page.locator('[role^="menuitem"]').filter({ hasText: inMenu }).first().click();
+};
+/** Looks for something in the bar, where a tight one has the field behind an icon. */
+const look = (name, words) => async (page) => {
+  const field = page.getByRole('textbox', { name });
+  if (!await field.isVisible()) await press(name)(page);
+  await field.fill(words);
+};
+/** Adds something to a field, which has one button for all of it at the foot of a phone. */
+const adds = (name, inMenu) => async (page) => {
+  const phone = page.viewportSize().width <= 600;
+  await press(phone ? 'Add' : name)(page);
+  if (phone && inMenu) await item(inMenu)(page);
 };
 /** Opens what else can be done with what the page shows. */
 const more = (name) => (page) => press(page.viewportSize().width > 600 ? name : 'More actions')(page);
@@ -313,6 +331,12 @@ const hooked = (own) => workspacesAre((workspace) => {
 });
 /** What the workspace runs before work is merged, with this review. */
 const reviewedBy = (...review) => workspacesAre((workspace) => ({ ...workspace, hooks: { landing: [{ run: 'make lint', name: 'Lint' }, ...review] } }));
+/** The only repository is deployed after each merge, and published with each release. */
+const DEPLOY = { run: './scripts/deploy.sh production', name: 'Deploy', variables: '~/.config/tally/deploy.env' };
+const deploys = workspacesAre((workspace) => ({
+  ...workspace, shipping: { land: 'push', release: 'tag', command: '' },
+  hooks: { made: [INSTALL], done: [{ run: 'make test' }], landing: [{ run: 'make check' }], landed: [DEPLOY, { ask: 'Update the docs.' }], released: [{ run: 'npm publish' }] },
+}));
 const settingsOf = steps(pressIfShown('More'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
@@ -403,6 +427,11 @@ const hasPassed = async (page) => {
   await changed({ [TASK.csv]: () => ({ hooks: [aRun('make test', 'passed'), aReview({ id: 'passed', outcome: 'passed', ended: now(), since: 2, problems: 1, answers: VOTES.map(({ model, outcome }, i) => ({ turn: i + 3, model, outcome })) })] }) })(page);
   await page.route('**/hooks/passed/verdict', (route) => route.fulfill({ json: { outcome: 'passed', votes: VOTES } }));
 };
+/** The work is merged, and has not come where it should. */
+const afterMerging = changed({
+  [TASK.signIn]: () => ({ hooks: [{ ...aRun('Deploy', 'failed'), moment: 'landed' }] }),
+  [TASK.links]: () => ({ held_hooks: { moment: 'landed', folder: '/tally' } }),
+});
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
 const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
@@ -439,7 +468,7 @@ const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 async function comment(page) {
   const file = page.locator('.diff-file', { hasText: 'internal/cli/cli.go' });
   await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
-  await file.getByRole('textbox').fill('`tally help` has to name this command too.');
+  await page.getByRole('textbox', { name: 'Comment on line 28' }).fill('`tally help` has to name this command too.');
 }
 const showSource = tool('Source');
 const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
@@ -587,8 +616,8 @@ export const SCENES = {
   'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a cent. Round each line first.')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
-  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option').first().waitFor()) },
-  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
+  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
+  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: tool('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
@@ -639,6 +668,7 @@ export const SCENES = {
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
+  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow hooks…').waitFor()) },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
   'shipping-no-releases': { at: '/shipping', before: neverReleased },
@@ -687,15 +717,15 @@ export const SCENES = {
   'chat-waiting': { at: '/chat?view=chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat?view=chat', before: answering, open: steps(write('And this one?'), attach) },
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
-  'chat-attach': { at: '/chat?view=chat', open: press('Attach') },
-  'chat-attach-spec': { at: '/chat?view=chat', open: steps(press('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
+  'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
+  'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
   'chat-model': { at: '/chat?view=chat', open: press(/^Model:/) },
   'chat-list': { at: '/chat', narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
-  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
-  'notes-paste': { at: '/notes', open: press('Transcript') },
+  'notes-nothing': { at: '/notes', open: look('Search notes', 'zebra'), settle: 900 },
+  'notes-paste': { at: '/notes', open: adds('Transcript', 'Transcript…') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
   'note-proposal': { at: '/notes', open: steps(openNote(/^Plan the week/), press(/^Entries that are there twice/)) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
@@ -863,13 +893,17 @@ export const SCENES = {
   'workspace-hooks-file': { at: '/board', before: bringsHooks(), open: settingsOf },
   'workspace-hooks-read': { at: '/board', before: bringsHooks(), open: steps(settingsOf, press(/^neutron\.yaml/)) },
   'workspace-hooks-fault': { at: '/board', before: bringsHooks({ hooks: {}, fault: 'Line 12 of neutron.yaml has the unknown key “comand”.' }), open: steps(settingsOf, press(/^neutron\.yaml/)) },
-  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(pressIfShown(/^Waiting/), (page) => page.getByText('Hooks to allow').first().waitFor()) },
-  'board-review-runs': { at: '/board', before: underReview, open: steps(pressIfShown(/^In progress/), (page) => page.getByText('Reviewing').first().waitFor()) },
+  'board-review-runs': { at: '/board', before: underReview, open: steps(inColumn('In progress'), (page) => page.getByText('Reviewing').first().waitFor()) },
   'workspace-review': { at: '/board', before: reviewedBy(), open: steps(settingsOf, choose('Review')) },
   'workspace-review-one': { at: '/board', before: reviewedBy({ review: 'one', reviewers: ['opus'] }), open: steps(settingsOf, press('Options')) },
   'workspace-review-consensus': { at: '/board', before: reviewedBy({ review: 'consensus', reviewers: ['opus', '', ''] }), open: steps(settingsOf, press('Options')) },
   'workspace-review-debate': { at: '/board', before: reviewedBy({ review: 'debate' }), open: steps(settingsOf, press('Options')) },
   'workspace-review-file': { at: '/board', before: bringsHooks({ hooks: { landing: [{ run: 'make check' }, { review: 'consensus', reviewers: ['opus', ''], all: true }] } }), open: steps(settingsOf, press(/^neutron\.yaml/)) },
+  'workspace-hooks-after': { at: '/board', before: deploys, open: steps(settingsOf, press('Deploy')) },
+  'workspace-hooks-after-task': { at: '/board', before: deploys, open: steps(settingsOf, press('Update the docs.'), press('More options')) },
+  'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('Deploy failed').first().waitFor()) },
+  'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText('Deploy', { exact: true }).first().waitFor() },
+  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(inColumn('Waiting'), (page) => page.getByText('Hooks to allow').first().waitFor()) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),
@@ -925,7 +959,7 @@ export async function visit(browser, base, name, { width, height, theme = 'light
     await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
     await context.close();
   };
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(PATIENCE);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (r) => { if (r.status() >= 400 && r.status() !== scene.refused) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
@@ -939,13 +973,17 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   return { page, errors, close };
 }
 
+// How long a screen may take for each step. A computer with much to do needs many times as long as
+// one that is idle, and a screen that comes up is not waited for.
+const PATIENCE = 30_000;
+
 async function comesUp(page, scene, base, errors) {
   await scene.before?.(page);
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
   // ready once the frame stands and nothing says that it is loading.
   await page.locator('.app-main, .connect-page').first().waitFor();
-  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => errors.push('something is still loading after 8 seconds'));
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => errors.push(`something is still loading after ${PATIENCE / 1000} seconds`));
   await page.waitForTimeout(400);
   await scene.open?.(page);
   await page.waitForTimeout(scene.settle ?? 300);

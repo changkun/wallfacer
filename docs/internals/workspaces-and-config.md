@@ -39,7 +39,7 @@ An agent keeps the tasks of its workspace open by itself, also when the board ha
 
 ### Limits
 
-The record of a workspace has three limits: `max_parallel` and `max_test_parallel`, see [Parallel Tasks](automation.md#parallel-tasks), and `max_turns_alone`, the turns in a row that a task takes because [other tasks write to it](task-lifecycle.md#messages-between-tasks). For each, a missing value means the default and 0 means no limit. `turns_alone` in the answers of the API is the number that counts, so that the console does not have to know the default.
+The record of a workspace has three limits: `max_parallel` and `max_checks`, see [Parallel Tasks](automation.md#parallel-tasks), and `max_turns_alone`, the turns in a row that a task takes because [other tasks write to it](task-lifecycle.md#messages-between-tasks). For each, a missing value means the default and 0 means no limit. `turns_alone` in the answers of the API is the number that counts, so that the console does not have to know the default.
 
 ### Opening a Folder
 
@@ -107,8 +107,8 @@ A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-
 `choiceFor` in `internal/runner/routing.go` takes the first of these that says something:
 
 1. The agent definition.
-2. The task's harness for this activity (`sandbox_by_activity`), for tests, titles, summaries and commit messages. Only the API sets it.
-3. For the work on a task, the task's own model, and then the settings. For a test it is the other way around: `WALLFACER_REVIEW_MODEL` first, because a person sets it to have another model look at the work. For titles, summaries and commit messages it is `WALLFACER_SMALL_MODEL`, and then the small model of the account that has the default model (`Provider.Small`). An account has none when `models.go` names none, when its address is not one of the provider, or when the name of the default model says nothing about its account: nobody then knows what is there, and the default model does it.
+2. The task's harness for this activity (`sandbox_by_activity`), for titles, summaries and commit messages. Only the API sets it.
+3. For the work on a task, the task's own model, and then the settings. What a reviewer runs on is chosen by its hook, see [How a Review Runs](hooks.md#how-a-review-runs). For titles, summaries and commit messages it is `WALLFACER_SMALL_MODEL`, and then the small model of the account that has the default model (`Provider.Small`). An account has none when `models.go` names none, when its address is not one of the provider, or when the name of the default model says nothing about its account: nobody then knows what is there, and the default model does it.
 4. The default, `WALLFACER_MODEL`.
 5. The first account that is ready, in the order of `providers`.
 
@@ -154,15 +154,15 @@ What the agents are told is in templates (`internal/prompts/*.tmpl`), which are 
 | `oversight` | The summary of a run |
 | `commit_message` | The commit message |
 | `conflict_resolution` | The message to the agent about a conflict, in a landing or a sync |
-| `test_verification` | The test |
+| `review` | A [review](hooks.md#how-a-review-runs) of finished work, other than a debate |
 | `task_prompt_refine` | The chat that improves the text of a task |
 | `spec_system_empty`, `spec_system_nonempty` | The planning chat, without and with specs |
 
 A `Manager` with a prompt directory reads the file each time it renders a prompt, so a change counts at once. A template that cannot be parsed or executed is logged, and the built-in one is used. `PUT /api/system-prompts/{name}` also tries the template with sample data before it saves it, so a misspelled field is refused.
 
-The manager of the runner has the prompt directory, and tasks, tests and chats are told what it renders. The templates that cannot be replaced, for notes, reviews of pull requests, evidence and the draft of an agent, are rendered by `prompts.Default`.
+The manager of the runner has the prompt directory, and tasks, reviewers and chats are told what it renders. The templates that cannot be replaced, for notes, reviews of pull requests, evidence and the draft of an agent, are rendered by `prompts.Default`.
 
-A variable that a template had in an earlier version keeps its meaning, because somebody's own template may use it: `{{.ActivityLog}}` of `oversight` is what `{{.Record}}` is now, and `{{.Diff}}` of `test_verification` what `{{.Changes}}` is.
+A variable that a template had in an earlier version keeps its meaning, because somebody's own template may use it: `{{.ActivityLog}}` of `oversight` is what `{{.Record}}` is now.
 
 ### Long Material
 

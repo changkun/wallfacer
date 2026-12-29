@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// What a review has found: its problems, and who has voted how. The slot is at the end of the
-// line of the reviewers.
+// What a review has found: its problems, and who has voted how.
 import { computed } from 'vue';
 import type { HookOutcome, HookRun, WorkVerdict } from '../../api/types.gen';
 import { ApiError } from '../../api/client';
@@ -8,6 +7,7 @@ import { HOOK_OUTCOME, type Glyph } from '../../lib/labels';
 import { logoOf, modelName } from '../../models/models';
 import { call } from '../../stores/call';
 import { useConfigStore } from '../../stores/config';
+import { inWorkspace } from '../../stores/openWorkspace';
 import LoadState from '../../ui/LoadState.vue';
 import LogoMark from '../../ui/LogoMark.vue';
 import { useResource } from '../../ui/resource';
@@ -15,8 +15,9 @@ import StateGlyph from '../../ui/StateGlyph.vue';
 import CheckList from './CheckList.vue';
 import HookAnswers from './HookAnswers.vue';
 import { problemsOf } from './problems';
+import RunAgain from './RunAgain.vue';
 
-const props = defineProps<{ task: string; run: HookRun; /** Where the output of the run is. */ output: string }>();
+const props = defineProps<{ task: string; run: HookRun; /** Runs the review again, where that is possible now. */ again?: () => Promise<unknown> }>();
 const config = useConfigStore();
 
 const GLYPH: Record<HookOutcome, Glyph> = { passed: 'done', failed: 'failed', impossible: 'wait', stopped: 'cancelled' };
@@ -31,6 +32,7 @@ const verdict = useResource(async (signal): Promise<WorkVerdict | null> => {
   }
 }, { forgetOn: [() => props.run.id] });
 
+const output = computed(() => inWorkspace(`/tasks/${props.task}/hooks/${props.run.id}/output`));
 const markOf = (model: string) => ({ logo: logoOf(config.server, model), name: modelName(config.server, model) });
 const several = computed(() => (verdict.data.value?.votes.length ?? 0) > 1);
 /** Of one reviewer alone all of them are. */
@@ -49,7 +51,7 @@ const votes = computed(() => (verdict.data.value?.votes ?? []).map(({ model = ''
           <StateGlyph v-if="several" :glyph="GLYPH[v.outcome]" :label="HOOK_OUTCOME[v.outcome]" :size="13" />
         </li>
       </ul>
-      <slot />
+      <RunAgain v-if="again" :again="again" />
     </div>
   </LoadState>
 </template>

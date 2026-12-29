@@ -156,7 +156,7 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 		end := l.span("commit", "cleanup")
 		l.r.CleanupWorktrees(l.id, task.WorktreePaths, task.BranchName)
 		end()
-		l.check("that the work has landed", l.store.Landed(l.ctx, l.id))
+		l.hasLanded()
 		return nil
 	case errors.Is(err, errTakenOut):
 		err = l.store.TakeOut(l.taskRecord.ctx, l.id)

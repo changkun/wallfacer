@@ -9,10 +9,9 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 ### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
-- **Parallel tasks per workspace** (1 or more): `WALLFACER_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `WALLFACER_MAX_TEST_PARALLEL`. As many commands of [hooks](workspaces.md#hooks) run at the same time. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
+- **Parallel tasks per workspace** (1 or more): `WALLFACER_MAX_PARALLEL`. **Parallel checks per workspace** (1 or more): how many commands of [hooks](workspaces.md#hooks) run at the same time, `WALLFACER_MAX_CHECKS`. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Prevent sleep**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
-- **Review**: how many critics look at a change, how many rounds they go at most, and how many tokens a review may use. See [How a review works](automation.md#how-a-review-works).
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
 
 ### Models
@@ -20,7 +19,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 Which models your agents use, and the accounts that have them.
 
 - **Default model**: used for tasks, chats and agents without a model of their own. If not set, Wallfacer uses the default model of the first connected account on the page.
-- **Model for reviews**: reviews the changes of a task. If not set, it is the default model.
+- **Model for reviews**: [reviews](workspaces.md#review) the changes of a task. If not set, it is the default model.
 - **Model for titles and summaries**: also writes commit messages. If not set, it is the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model.
 
 An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
@@ -108,7 +107,7 @@ If the browser may show them and none appears, look at the notification settings
 
 The switches under **Notify me about** are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
 
-- **Tasks waiting for you**: a task waits for you or has failed, work cannot be merged, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is merged by itself, and a remote that does not answer, get ten minutes first.
+- **Tasks waiting for you**: a task waits for you or has failed, work cannot be merged, a [hook](workspaces.md#after-merging-and-after-a-release) failed after a merge or a release, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as another try. Work that is merged by itself, and a remote that does not answer, get ten minutes first.
 - **Failing checks on GitHub**: checks begin to fail on a branch that work is merged into. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after a merge.
 - **Errors and outages in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
 - **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-waits-for-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
@@ -224,7 +223,7 @@ Built-in Go templates tell each agent what to do. There are eight. Settings → 
 |---|---|---|
 | Refine a prompt | `task_prompt_refine.tmpl` | Turns a short prompt into a full description of the task |
 | Write a title | `title.tmpl` | Names a task that was created without a title |
-| Test a change | `test_verification.tmpl` | Checks the result of a task |
+| Review a change | `review.tmpl` | What a [reviewer](workspaces.md#review) of finished work is told. A debate has words of its own |
 | Resolve conflicts | `conflict_resolution.tmpl` | What the agent of a task is told when its work conflicts with that of others, on a rebase or a merge |
 | Write a commit message | `commit_message.tmpl` | Runs when the changes of a task are committed |
 | Summarize a task | `oversight.tmpl` | Writes the summary of what the agent did |
@@ -535,12 +534,9 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | Variable | Default | Description |
 |---|---|---|
 | `WALLFACER_MAX_PARALLEL` | `1` | Concurrent running tasks. It is 1 at first because the programs that run the models share state in folders such as `~/.claude` and `~/.codex` |
-| `WALLFACER_MAX_TEST_PARALLEL` | `2` | Concurrent test verification runs |
-| `WALLFACER_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks and tests run. `0` is no limit |
+| `WALLFACER_MAX_CHECKS` | `2` | How many commands of [hooks](workspaces.md#hooks) run at the same time |
+| `WALLFACER_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks run. `0` is no limit |
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
-| `WALLFACER_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
-| `WALLFACER_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
-| `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run. Tokens read from or written to the cache do not count |
 | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time |
 | `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |

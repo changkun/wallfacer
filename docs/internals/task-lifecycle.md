@@ -116,7 +116,7 @@ When the agents have come to an answer, what they have not [shown](#evidence) is
 
 ### Messages
 
-Everything that is said to the agent of a task is a `Message` on that task (`Inbox`): what a person writes, what another task writes, what a failed test found, a conflict, and the output of a failed check. There is one way to start a turn, and it takes what waits there. `internal/store/messages.go` has the rules and `internal/runner/messages.go` the words.
+Everything that is said to the agent of a task is a `Message` on that task (`Inbox`): what a person writes, what another task writes, a conflict, and what a failed check or a review has found. There is one way to start a turn, and it takes what waits there. `internal/store/messages.go` has the rules and `internal/runner/messages.go` the words.
 
 When a message is read depends on the state of the task:
 
@@ -137,9 +137,9 @@ These hold for every message:
 - **It is on the timeline** as an event `message`, from the turn on that it was given in. A message that was given twice is there twice with the same ID.
 - **It can be taken back** until it is given, with `DELETE …/tasks/{id}/messages/{message}`.
 - **It can have files**, which are in the [folder of the task](data-and-storage.md#files-of-a-person). They are removed with a message that is taken back, and stay with one that was given.
-- **Wallfacer has one message about each topic**: the test (`test`), the conflict (`conflict`), the check (`check`) and files that another task changes too (`files`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
+- **Wallfacer has one message about each topic**: the conflict (`conflict`), the check (`check`) and files that another task changes too (`files`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
 
-A message that starts a turn clears the test result and the review, because they were about the work as it was. One that is about something else than the work (`Aside`), such as a question of another task, leaves them, and they go only when the turn has changed files. A task that has used up its cost or tokens keeps its messages until the limit is raised.
+A message can be about something else than the work (`Aside`), such as a question of another task. A task that has used up its cost or tokens keeps its messages until the limit is raised.
 
 `POST …/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person. With `{"wait": true}` it waits for them in any case: the category `stopped` is stored before the agent is ended, so that no other agent of the workflow begins, no message wakes the task, and the automation leaves the work alone. What waited is read when the person writes or resumes.
 
@@ -150,7 +150,7 @@ An agent writes to another task with a file in its [folder](#the-folder-of-a-tas
 `Store.Send` gives the message to the other task:
 
 - **It arrives once.** Its ID is made from the sender and the content, so what is sent again after a restart changes nothing. The timeline of the sender has it as an event `letter`, which may be there twice with the same ID.
-- **A question is open on the task that asked** (`Asked`) until the answer comes. The turn ends in the meantime, nothing waits inside one, so two tasks that ask each other do not block each other. A task with an open question is `waiting`. It is not tested, reviewed or submitted by itself (`WaitsForAnswer`), and accepted work does not land.
+- **A question is open on the task that asked** (`Asked`) until the answer comes. The turn ends in the meantime, nothing waits inside one, so two tasks that ask each other do not block each other. A task with an open question is `waiting`. It is not submitted by itself (`WaitsForAnswer`), and accepted work does not land.
 - **Every question is answered.** The task that was asked is given it in a turn. If it writes back, that is the answer; if it does not, the text that it ends the turn with is. When the turn was cut off, the question is given again. Such a turn does not replace the `Result` of the task.
 - **A task that is over does not answer.** When it is done, has failed or was cancelled, Wallfacer tells the sender so, with the commit of the work that has landed. `SettleLetters` does the same for a task that ends with unread messages of others.
 - **Only tasks of the same workspace reach each other.** An unknown receiver, a file without text and one that is too long come back to the sender as a message that says what is wrong.
@@ -174,8 +174,7 @@ A task that is `done` goes on when its person writes to it. `Merges` keeps each 
 | send a waiting message now | `in_progress` | The agent stops and reads the messages that wait. |
 | stop | `in_progress` | The agent stops. The changes stay, and the task is `waiting` with the category `stopped`. |
 | resume | `failed`, `waiting` | The agent continues in its session. Refused without a session. |
-| test | `waiting` | See [Test Verification](#test-verification). |
-| review | `waiting` | Other agents question the work, see [Automation](automation.md#review). |
+| review | `waiting` | Other agents judge the work, see [How a Review Runs](hooks.md#how-a-review-runs). |
 | sync | `waiting`, `failed` | The newest changes of the main branch are brought into the working copy, see [Worktrees & Git](git-worktrees.md#sync). |
 | done | `waiting` | The task enters the line, see [Commit Pipeline](git-worktrees.md#commit-pipeline). |
 | take out | `committing` | The task waits again. Refused with `task_being_published` once others may have the work. |
@@ -190,11 +189,11 @@ A message of a person, resume and sync do not wait for a free place. They work o
 
 **A task that goes back** starts at once with a retry, under one lock, so that nothing else starts or changes it in between. When it cannot start, because as many tasks run as the workspace allows, it stays in the backlog and the answer says why.
 
-Both put a record of the attempt into `RetryHistory`, clear the result and the test, and grant a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. `backlog` with `fresh_start` drops both, and the task begins again from the main branch.
+Both put a record of the attempt into `RetryHistory`, clear the result, and grant a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. `backlog` with `fresh_start` drops both, and the task begins again from the main branch.
 
 ### Session Continuity
 
-The harness keeps a conversation and names it with a session ID. The next turn passes this ID on, so the agent remembers what it did. When the harness has lost the session, the agent starts a new one and is told the task, how its last turn ended and the messages. A test always has a session of its own, and the session of the work stays on the task.
+The harness keeps a conversation and names it with a session ID. The next turn passes this ID on, so the agent remembers what it did. When the harness has lost the session, the agent starts a new one and is told the task, how its last turn ended and the messages. An agent that judges the work of another always has a session of its own.
 
 ## Failure Categories
 
@@ -220,17 +219,6 @@ A failed task goes back to the backlog by itself when three things hold. Its cat
 
 `Store.AutoRetryTask` checks and spends a retry in one step. Only a retry by a person grants new ones. Automatic retries happen even when the switch for the automatic start is off. The task then stays in the backlog until someone starts it.
 
-## Test Verification
-
-A test is a second run of a waiting task with another agent, in a new session. It gets the prompt, the requirements, the answer of the first agent and the diff. During the test the task is `in_progress` with `IsTestRun` set. When it ends, the task is `waiting` again, and `LastTestResult` holds the verdict:
-
-- **pass** or **fail** comes from the answer. The patterns that the user gave the task are tried first, those for a failure before those for a pass. Otherwise the last line that ends with PASS or FAIL counts. An answer without a verdict counts as a failure, so nothing is merged on the strength of it.
-- **unknown** means that the test agent failed or was ended by the guard against silence. This says nothing about the work. No automation acts on it.
-
-A failed test leaves its answer as a [message](#messages) for the agent and raises `TestFailCount`. When the automatic start is on, the agent of the task goes to work on it, until three tests in a row have failed. A message of a person sets the count back. Without the automatic start, the answer is read together with the next message of the person.
-
-If the working copy changes after a test, for example because a conflict had to be resolved, the verdict is dropped. If it was only put on newer commits, the verdict stays and counts them, see [What a Test Has Seen](git-worktrees.md#what-a-test-has-seen).
-
 ## Evidence
 
 An agent that changes files shows how it has checked each requirement: one thing that has to be true when the task is done. `internal/evidence` has the form of it and the rules, `internal/runner/evidence.go` what happens in a run. It is the word of the agent. The code sees to it that something was handed in, and never calls it passed.
@@ -243,7 +231,7 @@ An agent that changes files shows how it has checked each requirement: one thing
 - **What is missing or old** is asked for once in a run, at its end and of the agent that worked last (`askForEvidence`), when files have changed, nobody has asked the person something and no message waits. This turn is not the result of the task, and a failure in it does not fail the run. If the agent changes files in it, because it has found a fault, it is a turn like any other.
 - **A question** to the person, `{"question": "…"}` in place of the requirements, leaves what was shown before and asks for nothing.
 
-A test and a review neither get evidence nor write any.
+A reviewer is told where the evidence is and that it is the word of the agent. It writes none.
 
 ## The Folder of a Task
 

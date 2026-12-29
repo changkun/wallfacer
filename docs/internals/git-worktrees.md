@@ -154,10 +154,6 @@ If git refuses and the work was pushed, the task is done and its timeline says t
 
 The commits, the commits before them and the diffs of folders without git are stored on the task, because the diff view needs them after the working copies are gone.
 
-### What a Test Has Seen
-
-`Tested` has, for each repository, the commit that the work was built on when it was tested, and how many commits of others it was put on since. The console says so beside the result. The number says how much the test did not see; it does not keep the work from landing. A hook before the landing does, because it runs on the result.
-
 ## Sync
 
 `POST …/tasks/{id}/sync`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), brings the commits of the target branch into the working copies of a task that waits or has failed. Nothing is merged.
@@ -167,8 +163,6 @@ The task is in progress for that time. `SyncWorktrees` uses the parts of a landi
 Afterwards the task waits again. The timeline has one entry for each repository, also for one that was skipped: a folder without git, a missing copy, or one whose user's branch and remote have both gone on.
 
 A conflict goes to the task's agent as a message, as in a landing. The repositories after that one are not synced. Any other error fails the task with the category `sync_error`.
-
-The results of the last test and the last review are dropped when there was a conflict, because neither has seen its resolution. After a rebase without conflicts they stay, and the test counts what came in.
 
 A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in a working copy.
 
@@ -196,7 +190,7 @@ Files that git ignores, such as installed packages, are not saved. The timeline 
 
 ## Repair and Removal
 
-A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Its folder is moved aside at once, to `.removed-…` in `~/.wallfacer/worktrees`, and deleted in the background; the next start deletes what is left of it. Processes that still run in it are stopped first. The folders beside it go with it: [`.task`](task-lifecycle.md#the-folder-of-a-task) and the records of a [review](automation.md#review). The records of the task stay (see [Data and Storage](data-and-storage.md)).
+A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Its folder is moved aside at once, to `.removed-…` in `~/.wallfacer/worktrees`, and deleted in the background; the next start deletes what is left of it. Processes that still run in it are stopped first. The folder [`.task`](task-lifecycle.md#the-folder-of-a-task) beside it goes with it. The records of the task stay (see [Data and Storage](data-and-storage.md)).
 
 Two background jobs cover what a crash or a stray command leaves behind.
 

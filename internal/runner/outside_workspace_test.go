@@ -215,3 +215,45 @@ func TestEdge_ARunLeavesNoFolderWithoutWorktrees(t *testing.T) {
 		t.Errorf("folders = %v, %v, want none", entries, err)
 	}
 }
+
+// TestEdge_AFolderLeavesTheWorkspace takes the folder of a task out of its workspace while the
+// task waits. Its agent goes on where the work is, and not in the folder that is there now.
+func TestEdge_AFolderLeavesTheWorkspace(t *testing.T) {
+	t.Parallel()
+	b, mgr, _ := newManagedBench(t, runner.NewRepo(t), among(rule{Match: "", Replies: []reply{says("done"), says("better")}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	if _, err := mgr.Update(mgr.Opened()[0].WorkspaceID, func(w *workspace.Workspace) error {
+		w.Folders = []string{runner.NewRepo(t)}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	b.tell(task, "make it better")
+	if all := b.taskLaunches(); len(all) != 2 || all[1].Dir != all[0].Dir {
+		t.Errorf("the agents worked in %+v, want the same folder twice", all)
+	}
+}
+
+// TestEdge_ADeletedWorkspaceLetsAMergeEnd deletes a workspace while work of it lands. A merge
+// that is cut off could leave half of it, so it ends first and removes its copy itself.
+func TestEdge_ADeletedWorkspaceLetsAMergeEnd(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, mgr, _ := newManagedBench(t, repo, nil)
+	task := b.addWork("work.txt", "work")
+	begun, goOn := filepath.Join(t.TempDir(), "begun"), filepath.Join(t.TempDir(), "go")
+	inHook(t, repo, "post-merge", "touch "+begun+"; while [ ! -e "+goOn+" ]; do sleep 0.01; done")
+	b.accept(task)
+	runner.WaitUntil(t, "the work lands", func() bool { return exists(begun) })
+	if err := mgr.Delete(mgr.Opened()[0].WorkspaceID); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(task.WorktreePaths[repo]) {
+		t.Error("the copy went under the merge")
+	}
+	writeFile(t, goOn, "")
+	b.settle()
+	if got := readFile(filepath.Join(repo, "work.txt")); got != "work" || exists(task.WorktreePaths[repo]) {
+		t.Errorf("the folder has %q, and the copy is there: %v", got, exists(task.WorktreePaths[repo]))
+	}
+}

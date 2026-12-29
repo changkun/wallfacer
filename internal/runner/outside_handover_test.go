@@ -214,3 +214,40 @@ func TestTakeUp_AnotherTarget(t *testing.T) {
 		t.Errorf("a worktree is left:\n%s", left)
 	}
 }
+
+// TestHandOver_WithAFolderWithoutGit has a workspace with a folder that no remote has a place
+// for. The rest is handed over, and the other computer begins with that folder as it is there.
+func TestHandOver_WithAFolderWithoutGit(t *testing.T) {
+	t.Parallel()
+	app, hersPlain, hisPlain := runner.NewRepo(t), t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(hersPlain, "notes.txt"), "hers")
+	writeFile(t, filepath.Join(hisPlain, "notes.txt"), "his")
+	there := clone(t, testrepo.Publish(t, app))
+	hers, his := newBench(t, []string{app, hersPlain}, nil), newBench(t, []string{there, hisPlain}, nil)
+	task, worktree := hers.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, worktree, "first.txt", "first")
+	writeFile(t, filepath.Join(task.WorktreePaths[hersPlain], "notes.txt"), "changed")
+	handed := hers.handsOver(task)
+	if len(handed) != 1 || handed[app].Commit == "" {
+		t.Fatalf("handed over is %+v, want only what is in the repository", handed)
+	}
+	got, lost := his.takesUp(map[string]teamboard.Work{there: handed[app]})
+	if len(lost) != 0 || readFile(filepath.Join(got.WorktreePaths[there], "first.txt")) != "first" || readFile(filepath.Join(got.WorktreePaths[hisPlain], "notes.txt")) != "his" {
+		t.Errorf("the other computer goes on in %+v, without %v", got.WorktreePaths, lost)
+	}
+}
+
+// TestHandOver_TheTargetIsGone hands work over although nothing says any more that others have
+// it: the branch that it was for is gone here and on the remote.
+func TestHandOver_TheTargetIsGone(t *testing.T) {
+	t.Parallel()
+	hers, _, app, _ := twoComputers(t)
+	git(t, app, "switch", "-q", "-c", "feature")
+	task, worktree := hers.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, worktree, "first.txt", "first")
+	git(t, app, "switch", "-q", "main")
+	git(t, app, "branch", "-q", "-D", "feature")
+	if work := hers.handsOver(task)[app]; work.Commit != testrepo.Tip(t, worktree, "HEAD") || work.Target != "feature" {
+		t.Errorf("handed over is %+v", work)
+	}
+}

@@ -7,10 +7,10 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // noted is a file in the repository of a copy with what somebody knows about its files.
@@ -24,7 +24,7 @@ func Note(ctx context.Context, dir string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	note, err := os.ReadFile(filepath.Join(at.Own, noted))
+	note, err := wholefile.Read(filepath.Join(at.Own, noted))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

@@ -26,6 +26,7 @@ import { taskName, useDependencies } from '../task/dependencies';
 import { nameOf, titleOf } from '../team/board';
 import { teamNotes } from '../team/here';
 import { useTeamStore } from '../team/team';
+import { originName, placesOf } from '../task/issues';
 import { notesOf, underState, type Note } from '../task/notes';
 import { takenBackBy } from '../task/takeBack';
 import { matches, type ShortcutId } from '../ui/shortcuts';
@@ -113,6 +114,8 @@ export function useTaskCard(props: TaskCardProps) {
   const excerpt = computed(() => (shows('text') || board.asked.words.some((w) => !name.value.toLowerCase().includes(w.toLowerCase())) ? text.value : ''));
   const tags = computed(() => (!shows('tags') ? [] : cardTags(props.task.tags ?? [], board.view.order === 'impact' && props.task.status === 'backlog')));
 
+  /** The issue or the error that it is for. */
+  const origin = computed(() => props.task.about && { ...props.task.about, name: originName(props.task.about, placesOf(workspace.state)) });
   const project = computed(() => (shows('project') ? projects.nameBeside(props.task.project) : ''));
   const spec = computed(() => (shows('spec') ? props.task.spec_source_path?.split('/').at(-1)?.replace(/\.md$/, '') ?? '' : ''));
 
@@ -159,5 +162,5 @@ export function useTaskCard(props: TaskCardProps) {
   });
   onBeforeUnmount(() => clearTimeout(calm));
 
-  return { board, actions, name, naming, notes, late, reporter, app, live, model, excerpt, tags, project, spec, size, age, spent, exceeded, main, menu, onKeydown, fresh };
+  return { board, actions, name, naming, notes, late, reporter, app, live, model, excerpt, tags, origin, project, spec, size, age, spent, exceeded, main, menu, onKeydown, fresh };
 }

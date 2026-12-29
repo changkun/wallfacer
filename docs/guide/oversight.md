@@ -15,13 +15,13 @@ Open the task on the [board](board.md). The tabs answer different questions:
 
 ### The activity
 
-**Activity** tells what has happened to the task, the first thing first: your messages, what the agent did and what it answered, and each start, test and merge with its time. Everything that the agent did stands under headings, which are the phases of its work. A heading has how long the phase took, and opens to what was done and to its steps. **Expand all** opens every heading. Until there is a summary, the headings are the turns of the agent.
+**Activity** tells what has happened to the task, the first thing first: your messages, what the agent did and what it answered, and each start, check and merge with its time. Everything that the agent did stands under headings, which are the phases of its work. A heading has how long the phase took, and opens to what was done and to its steps. **Expand all** opens every heading. Until there is a summary, the headings are the turns of the agent.
 
 Attempts that failed before are folded at the beginning.
 
 ### The summary
 
-The phases come from a summary. When an agent stops and the task waits for you, another agent reads its output and writes in a sentence or two what was done in each phase of the work. A test gets a summary of its own.
+The phases come from a summary. When an agent stops and the task waits for you, another agent reads its output and writes in a sentence or two what was done in each phase of the work.
 
 - A failed task gets no summary by itself. **Generate missing summaries** under Settings › Execution writes them for all finished, waiting and failed tasks that have none.
 - What the summarizing agent is told can be changed under Settings › Execution › **System prompts**, *Summarize a task*.
@@ -44,7 +44,7 @@ The filter finds steps wherever they stand. **Raw output** shows what the progra
 
 In **Timeline**, each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work. What follows when you merge the work is one bar, such as **Commit and merge**, or **Check for changes** when the task has changed nothing.
 
-Below the bars is a table of what the work was spent on: writing the change, testing, reviewing, summarizing, finding a title, and so on.
+Below the bars is a table of what the work was spent on: writing the change, reviewing, summarizing, finding a title, and so on.
 
 ## The workspace
 
@@ -98,6 +98,6 @@ curl -s -H "$key" "$server/api/o/local/w/$workspace/tasks/summaries"
 ## See also
 
 - [Board](board.md): the states of a task and the open task
-- [Automation](automation.md): tests, reviews and retries
+- [Automation](automation.md): what goes on by itself, and retries
 - [Configuration](configuration.md): settings and variables
 - [API and transport](../internals/api-and-transport.md): how a program uses the server, with the list of all addresses

@@ -100,7 +100,21 @@ test('what cannot run again has no button, and one that was refused says why', a
   expect(() => control('Run again')).toThrow();
   await press(/^make test/);
   await press('Run again');
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The check was not started. The task is not waiting.']);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The hook was not started. The task is not waiting.']);
+});
+
+test('what has run after the merge can run again once it has ended', async () => {
+  const deploy = (over: Partial<HookRun> = {}) => run('make deploy', { moment: 'landed', outcome: 'failed', ...over });
+  const call = 'POST /tasks/t1/hooks/make-deploy/again';
+  const { server, store } = await open([deploy(), run('make announce', { moment: 'landed', queued: true, outcome: undefined, ended: undefined })], { status: 'done' }, { [call]: { status: 'running' } });
+  expect(rows()).toEqual(['make deploy Failed', 'make announce Queued']);
+  await press(/^make deploy/);
+  await press('Run again');
+  expect(server.sent(call)).toHaveLength(1);
+  store.put(aTask({ id: 't1', status: 'done', hooks: [deploy({ outcome: undefined, ended: undefined })] }));
+  await settle();
+  expect(rows()).toEqual(['make deploy Running']);
+  expect(() => control('Run again')).toThrow();
 });
 
 test('a test of an earlier version is what came of it, and cannot run again', async () => {

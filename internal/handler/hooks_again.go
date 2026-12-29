@@ -6,11 +6,13 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/reply"
+	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
 )
 
@@ -34,10 +36,20 @@ func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	answerChecking(w, r, b.work.Review(r.Context(), id, req.Review))
 }
 
-// RunHookAgain checks the work of a waiting task again by a hook that ran when its agent was done,
-// or by its review.
+// RunHookAgain runs a hook of a task again: one that ran when the agent of a waiting task was
+// done, its review, or one that ran after its work had landed.
 func (b *Board) RunHookAgain(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	answerChecking(w, r, b.work.RunHook(r.Context(), id, r.PathValue("run")))
+	task, err := b.store.GetTask(r.Context(), id)
+	if err != nil {
+		fail(w, r, failTaskNotFound, nil)
+		return
+	}
+	run := r.PathValue("run")
+	if at := slices.IndexFunc(task.Hooks, func(h store.HookRun) bool { return h.ID == run && h.Moment == hooks.Landed }); at >= 0 {
+		runAgainAfterwards(w, r, task.Hooks[at], func() error { return b.runner.RunAgainAfterLanding(r.Context(), id, task.Hooks[at]) })
+		return
+	}
+	answerChecking(w, r, b.work.RunHook(r.Context(), id, run))
 }
 
 func answerChecking(w http.ResponseWriter, r *http.Request, err error) {

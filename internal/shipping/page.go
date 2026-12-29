@@ -569,4 +569,6 @@ type ReleaseResult struct {
 	Tag string `json:"tag"`
 	// Output is what the command said, or empty.
 	Output string `json:"output"`
+	// Problem is what went wrong after it, in a sentence. The release is made all the same.
+	Problem string `json:"problem,omitempty"`
 }

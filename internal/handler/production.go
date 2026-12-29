@@ -89,22 +89,24 @@ var fieldFailures = map[string]failure{
 
 // failProduction answers a request that asked for production and got err.
 func failProduction(w http.ResponseWriter, r *http.Request, err error) {
+	productionRefusal(err).answer(w, r)
+}
+
+// productionRefusal is what somebody is answered who asked for production and got err.
+func productionRefusal(err error) *refusal {
 	if field, ok := errors.AsType[*production.FieldError](err); ok {
-		fail(w, r, fieldFailures[field.Field], err)
-		return
+		return &refusal{failure: fieldFailures[field.Field], cause: err}
 	}
 	if _, ok := errors.AsType[*production.SourceError](err); ok {
-		failWith(w, r, sourceFailures[production.ProblemOf(err)], err, map[string]any{"said": production.SaidIn(err)})
-		return
+		return &refusal{failure: sourceFailures[production.ProblemOf(err)], cause: err, details: map[string]any{"said": production.SaidIn(err)}}
 	}
 	switch {
 	case errors.Is(err, production.ErrUnknown):
-		fail(w, r, failErrorUnknown, nil)
+		return &refusal{failure: failErrorUnknown}
 	case errors.Is(err, production.ErrMany):
-		fail(w, r, failSourcesMany, nil)
-	default:
-		fail(w, r, failProductionStored, err)
+		return &refusal{failure: failSourcesMany}
 	}
+	return &refusal{failure: failProductionStored, cause: err}
 }
 
 // sourcesIn returns the sources of the workspace whose data is in the folder data, until ctx
@@ -128,15 +130,15 @@ func (b *Board) GetProduction(w http.ResponseWriter, r *http.Request) {
 	var sources []shipping.Source
 	var work []shipping.Work
 	if len(states) > 0 {
-		sources, work = b.whatShipped(r)
+		sources, work = b.whatShipped(r.Context(), principalFromRequest(r))
 	}
 	reply.JSON(w, http.StatusOK, b.origins.Production(r.Context(), states, sources, work, time.Now()))
 }
 
-// whatShipped returns the repositories of the workspace and the work in them that the person
-// may see.
-func (b *Board) whatShipped(r *http.Request) ([]shipping.Source, []shipping.Work) {
-	return b.repositories(r.Context(), b.record()), workOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true))
+// whatShipped returns the repositories of the workspace and the work in them that somebody may
+// see.
+func (b *Board) whatShipped(ctx context.Context, who *store.Principal) ([]shipping.Source, []shipping.Work) {
+	return b.repositories(ctx, b.record()), workOf(b.store.TasksForPrincipal(ctx, who, true))
 }
 
 // ConnectProduction connects a source to the workspace when it answers.
@@ -167,6 +169,7 @@ func (b *Board) ConnectProduction(w http.ResponseWriter, r *http.Request) {
 		failProduction(w, r, err)
 		return
 	}
+	b.boards.settings.Publish(struct{}{}) // errors can become tasks now
 	reply.JSON(w, http.StatusCreated, source)
 }
 
@@ -176,6 +179,7 @@ func (b *Board) ForgetProduction(w http.ResponseWriter, r *http.Request) {
 		failProduction(w, r, err)
 		return
 	}
+	b.boards.settings.Publish(struct{}{})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -189,14 +193,23 @@ type productionError struct {
 
 // GetProductionError answers with all that is known about one error.
 func (b *Board) GetProductionError(w http.ResponseWriter, r *http.Request) {
-	of, found, err := b.production.Look(r.Context(), r.PathValue("source"), r.PathValue("error"))
+	details, err := b.lookInto(r.Context(), principalFromRequest(r), r.PathValue("source"), r.PathValue("error"))
 	if err != nil {
 		failProduction(w, r, err)
 		return
 	}
-	sources, work := b.whatShipped(r)
-	note := b.origins.Explain(r.Context(), of, found, sources, work, time.Now())
-	reply.JSON(w, http.StatusOK, productionError{ErrorNote: note, Prompt: shipping.AboutProduction(note, of)})
+	reply.JSON(w, http.StatusOK, details)
+}
+
+// lookInto returns all that is known about one error to somebody who sees the tasks of who.
+func (b *Board) lookInto(ctx context.Context, who *store.Principal, source, fault string) (productionError, error) {
+	of, found, err := b.production.Look(ctx, source, fault)
+	if err != nil {
+		return productionError{}, err
+	}
+	sources, work := b.whatShipped(ctx, who)
+	note := b.origins.Explain(ctx, of, found, sources, work, time.Now())
+	return productionError{ErrorNote: note, Prompt: shipping.AboutProduction(note, of)}, nil
 }
 
 // PutErrorAside hides an error until it happens in a newer release.
@@ -214,8 +227,9 @@ func (b *Board) startProductionWatcher(ctx context.Context) {
 	b.startWatcher(ctx, "production", watcher.Config{Interval: constants.ProductionInterval, Init: b.lookAtProduction, Action: b.lookAtProduction})
 }
 
-// lookAtProduction asks the sources whose answers are too old. All that is new at once is
-// one notice. What is new while the person does not want to be told is no news later.
+// lookAtProduction asks the sources whose answers are too old, and makes tasks of new errors
+// with the switch for it. All that is new at once is one notice. What is new while the person
+// does not want to be told is no news later.
 func (b *Board) lookAtProduction(ctx context.Context) {
 	if !b.hasSources() {
 		return
@@ -231,6 +245,9 @@ func (b *Board) lookAtProduction(ctx context.Context) {
 	}
 	if err != nil {
 		logger.Handler.WarnContext(ctx, "it is not known what is wrong in production", "workspace", b.id, "error", err)
+	}
+	if left := b.tasksFromErrors(ctx, states); left > 0 && b.tellErrorsWait(ctx, left) {
+		return // it has said how many there are
 	}
 	if len(news) > 0 && b.tellsOfProduction() {
 		b.crier(ctx, b.noticeOfProduction(news))

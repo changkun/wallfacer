@@ -49,7 +49,7 @@ set at first.
 | **Hook** | A command or an instruction that runs at a **moment**: `made`, `done`, `landing`, `landed`, or `released`, which is `landed` for a release |
 | **Hook run** | One run of a hook for a task: on which files, how it ended, its output |
 | **Evidence** | What the agent shows for each **requirement**, one thing that has to be true when the task is done |
-| **Review** | A hook that comes with Wallfacer: another agent looks at the change |
+| **Review** | A hook that comes with Wallfacer: other agents look at the change, by a [method](#review) |
 
 ```go
 type Hooks map[Moment][]Hook // package hooks; in the order in which they run
@@ -57,7 +57,11 @@ type Hooks map[Moment][]Hook // package hooks; in the order in which they run
 type Hook struct {
 	Run       string   // a command line, or
 	Ask       string   // an instruction for an agent, or
-	Review    bool     // the instruction that comes with Wallfacer
+	Review    Method   // how other agents look at the change: one, consensus or debate; at landing only
+	Reviewers []string // the model of each; empty: chosen by itself
+	All       bool     // a consensus needs all of them
+	Rounds    int      // of a debate; 0: 1
+	Tokens    int      // of a debate; 0: 50000
 	Name      string   // empty: the command, or the first words of the instruction
 	Within    string   // folder in the repository in which the command runs
 	Windows   string   // the command there, if it is another one
@@ -82,7 +86,8 @@ hooks:
 
 **Whose list counts** is decided for each moment: the person's exception for the repository, else its file, else
 the workspace. Lists are never mixed, and an empty one means that nothing runs. Only Review is different, so
-that a file cannot switch it off: it runs when the workspace, the file or a rule asks for it. The person's
+that a file cannot switch it off: it runs when the workspace, the file or a rule asks for it. The method is that of
+the file, if it names one. The person's
 exception for the repository can switch it off, but not against a rule.
 
 | Moment | Command | Agent that only reads | Agent that may change files |
@@ -282,7 +287,9 @@ An agent is a program of the same user; nothing here is a wall against one.
 ```go
 type HookRun struct { // in Task.Hooks: the last run of each hook in each folder, at most 40
 	ID, Name       string
-	Kind           hooks.Kind        // command, instruction, later review
+	Kind           hooks.Kind        // command, instruction or review
+	Method         hooks.Method      // of a review
+	Problems       int               // that stand after a review
 	Moment         hooks.Moment
 	Of             string            // hash of what ran, to find it again
 	Folder         string            // empty for an instruction
@@ -303,7 +310,8 @@ type HookRun struct { // in Task.Hooks: the last run of each hook in each folder
 | `GET …/hooks`, `GET …/hooks/proposals` | For each repository the list that counts, where it is from, whether it is confirmed; what its files suggest |
 | `PUT …/hooks/trust` | `{folder, hash, answer}`; 409 when the file is another one by now |
 | `POST …/tasks/{id}/hooks/{run}/again` | Run a hook again that ran at `done`, while the task waits |
-| `POST …/tasks/{id}/hooks` | `{review: true}`: run it now. In place of `…/test` and `…/review` |
+| `POST …/tasks/{id}/hooks` | `{review: "one"}`, or another method: review it now. In place of `…/test` and `…/review` |
+| `GET …/tasks/{id}/hooks/{run}/verdict` | What a review has found, by reviewer |
 | `GET …/tasks/{id}/hooks/{run}/output` | The output, followed while the hook runs; `?answer=` for one of several agents |
 | `GET …/tasks/{id}/evidence`, `…/evidence/{file}` | The list, and a picture |
 
@@ -397,12 +405,11 @@ request.
 | 2. `made` (done) | In place of `Prepare`; `Again`; copies that were put away; the proposals for `made` | 1 |
 | 3. `done` (done) | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card; instructions at `landing` too. *Run again* is at each hook and not in the head. The proposals for `done` and `landing` are open | 1 |
 | 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
-| 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |
+| 5. Review (done) | The hook with its three methods, the rule, *Submit*; Testing has gone with its switches, routes and settings, and what is stored is converted. A model of its own for title, summary and commit message each is open | 3, 4 |
 | 6. Repositories (done) | The file, confirmation, waiting in automation and in the line. A check that an organization proposes is offered as a hook at `landing` already | 1 |
-| 7. Afterwards | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |
+| 7. Afterwards (done) | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |
 
-1 and 4 can begin at the same time; after 1 also 2, 3, 6 and 7. Until step 5 the test agent works as today. Each
-step updates its guide.
+1 and 4 can begin at the same time; after 1 also 2, 3, 6 and 7. Each step updates its guide.
 
 ## Tests
 

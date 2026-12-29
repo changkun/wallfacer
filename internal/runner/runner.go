@@ -109,6 +109,7 @@ type Runner struct {
 	changed          changedFiles                     // what the tasks have changed
 	working          workingAgents                    // the agents that work on a task right now
 	hooking          hooking                          // the hooks that run right now
+	after            afterwards                       // the turns of those that come after a landing or a release
 	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
 	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents
 	backend          executor.Backend                 // starts the agents

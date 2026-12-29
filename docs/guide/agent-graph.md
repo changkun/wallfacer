@@ -10,23 +10,19 @@ Your agents are listed below, with their last runs. **Read-only** and **No files
 
 ## Your first own workflow
 
-1. Press **New workflow**, and give it a name.
-2. Press **Add agent** in the drawing, and choose **Implementation**. It does the work.
-3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Send back until it passes**.
-4. Press **Save**, then **Try**. Say what the agents should work on and press **Create and start**.
+1. Press **Reviewer**, one of the [templates](#making-an-agent) at the end of the page, and then **Save**. The agent is yours now.
+2. Press **New workflow**, and give it a name.
+3. Press **Add agent** in the drawing, and choose **Implementation**. It does the work.
+4. Press **+** after it and choose **Reviewer**. Select it in the drawing, and turn on **Send back until it passes**.
+5. Press **Save**, then **Try**. Say what the agents should work on and press **Create and start**.
 
 The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
-## The built-in workflows
+## The built-in workflow
 
-| Workflow | What it does |
-|---|---|
-| Implement | One agent |
-| Implement and check | A second agent tests until it passes, at most 3 times |
+**Implement** is one agent that does the work and shows how it has checked it. It stays as it is; **Duplicate** gives you one that you can change.
 
-They stay as they are. **Duplicate** gives you one that you can change.
-
-New tasks run **Implement**. To give them another one, press **Use** on its card. This is for the workspace that is open, and for tasks that you make from then on. The card then says **Default**.
+New tasks run **Implement**. To have other agents look at the work before it is merged, you need no other workflow: set a [review](workspaces.md#review) in the workspace. To give tasks another workflow, press **Use** on its card. This is for the workspace that is open, and for tasks that you make from then on. The card then says **Default**.
 
 ## The drawing
 
@@ -43,7 +39,7 @@ You are asked before changes that are not saved are lost.
 
 Every agent gets its instructions, the task, and what the agents before it have answered. With **Input** you can limit that to the answer of one of them, or leave the answers out with **Task only**, for an agent that should judge for itself. All of them work in the task's own copy of the folders, so an agent also finds the files as the ones before it have left them.
 
-When you write to the agent of a task, your message goes to the first agent, and the work goes through the others again. Each agent remembers what was said to it before. Testing is the exception: it begins anew each time, so that it judges only what is there.
+When you write to the agent of a task, your message goes to the first agent, and the work goes through the others again. Each agent remembers what was said to it before.
 
 ### Checking the work
 
@@ -53,8 +49,6 @@ When you write to the agent of a task, your message goes to the first agent, and
 - With **FAIL**, the agent under **Send back to** gets the work again, with the reason. All agents from there on work again.
 - An answer without either counts as **FAIL**.
 - When the work was sent back as often as **Rounds** allows and still does not pass, the task waits for you, with what is wrong.
-
-The answer of Testing is also the test result of the task. [Automation](automation.md) that submits tested work goes by it.
 
 ### When an agent fails
 
@@ -106,7 +100,9 @@ To begin with nothing, press **New agent**. Write under **Purpose** what the age
 
 **Try** gives a task to this agent alone. **Used in** names the workflows that have it; an agent that is used cannot be deleted before you remove it from them.
 
-**Implementation** and **Testing** are built in and are not among your agents. To read or copy their instructions, select one in the drawing of a workflow and press **Open agent**.
+**Implementation** is built in and is not among your agents. To read or copy its instructions, select it in the drawing of a workflow and press **Open agent**.
+
+If a workflow of yours had the agent **Testing** of an earlier version, it goes on with an agent of that name, which is yours now.
 
 Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves. Which model they use is a [setting](configuration.md#models).
 
@@ -123,11 +119,11 @@ Your agents are YAML files in `~/.wallfacer/agents/`, and your workflows in `~/.
 This is the workflow of the steps above:
 
 ```yaml
-slug: implement-and-test
-name: Implement and test
+slug: implement-and-review
+name: Implement and review
 steps:
   - agent_slug: impl
-  - agent_slug: test
+  - agent_slug: reviewer
     back_to: impl
     at_most: 3
 ```

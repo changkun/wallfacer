@@ -46,6 +46,9 @@ const BY_ITSELF: Record<string, string> = {
   auto_promote: 'automation', auto_retry: 'automation', auto_test: 'automation', auto_submit: 'automation',
 };
 
+/** What a task was made from without anybody asking. */
+const MADE_FROM: Record<string, string> = { issue: 'Created from an issue', error: 'Created from an error in production' };
+
 function change({ from, to, trigger }: Data): { text: string; tone: Tone } | null {
   const by = BY_ITSELF[text(trigger)] ? ' by automation' : '';
   switch (to) {
@@ -63,7 +66,7 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
     case 'failed': return { text: 'Failed', tone: 'err' };
     case 'cancelled': return { text: 'Cancelled', tone: 'pub' };
     case 'backlog':
-      if (!from) return { text: 'Created', tone: 'neutral' };
+      if (!from) return { text: MADE_FROM[text(trigger)] ?? 'Created', tone: 'neutral' };
       return { text: `Moved back to the backlog${by}`, tone: 'neutral' };
     default: return null;
   }

@@ -280,7 +280,7 @@ func TestPost_ToATaskThatIsDone(t *testing.T) {
 		for folder, commit := range commits {
 			must(t, b.LandedIn(t.Context(), b.id, folder, store.LandedCommits{Base: "base of " + commit, Tip: commit}))
 		}
-		must(t, b.Landed(t.Context(), b.id))
+		must(t, b.Landed(t.Context(), b.id, store.Following{}))
 		return b.task()
 	}
 	must(t, b.UpdateTaskWorktrees(t.Context(), b.id, map[string]string{"/a": "/wt/a", "/b": "/wt/b"}, "task/x"),

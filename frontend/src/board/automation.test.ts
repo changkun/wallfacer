@@ -7,7 +7,7 @@ import { control, openWorkspace, press, Refusal, serve, settle, show, stores } f
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => {
-  const automation = { autoimplement: false, autosubmit: false, repair: false };
+  const automation = { autoimplement: false, autosubmit: false, repair: false, errors: false };
   for (const id of which) automation[id] = true;
   return { automation };
 };
@@ -107,6 +107,17 @@ describe('the automation', () => {
     await press('Fix failed checks');
     expect(server.sent('PUT /automation')).toEqual([{ repair: false }]);
     expect(control('Fix failed checks').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('begins with the errors in production, where there is a source of them', async () => {
+    openWorkspace('one', ['/srv/app'], { ...on(), automation_rows: ['autoimplement', 'autosubmit', 'errors'] });
+    const server = serve({ 'PUT /automation': nowOn('errors') });
+    await show(AutomationMenu, { pinia });
+    await press('Automation: off');
+    expect(switches()).toEqual(['Create tasks from errors', 'Start tasks', 'Merge finished work']);
+    await press('Create tasks from errors');
+    expect(server.sent('PUT /automation')).toEqual([{ errors: true }]);
+    expect(control('Create tasks from errors').getAttribute('aria-checked')).toBe('true');
   });
 
   it('leaves the switch as it was when the server refuses, and says so', async () => {

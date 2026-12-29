@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answer, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answer, type Answers } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
 import type { IssueList, IssueNote, TaskAbout } from '../api/types.gen';
@@ -79,6 +79,16 @@ describe('a task for an issue', () => {
       about: { kind: 'issue', source: 'acme/app', id: '3', title: 'The export has the wrong week', url: `${APP}/issues/3`, closes: true },
     }]);
     expect(useNewTaskStore().untouched).toBe(true);
+  });
+
+  it('is one of what the field can add on a phone', async () => {
+    windowIs(390);
+    server();
+    await open();
+    await press('Add');
+    await press('Issue…', document.querySelector('[role="menu"]')!);
+    await key(search(), 'Enter');
+    expect(textIn(prompt())).toBe('Resolve the issue #3 of acme/app.');
   });
 
   it('can leave the issue open, and can be for none again', async () => {

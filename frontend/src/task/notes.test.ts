@@ -31,6 +31,17 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'waiting', held_hooks, landing: { accepted_at: '', stop: { problem: 'hooks', text: '' } } })).toEqual(['warn: Hooks to allow']);
   });
 
+  it('say what has not worked once the work was merged', () => {
+    const after = (outcome: HookRun['outcome'], name = 'make deploy'): HookRun => ({ id: name, name, kind: 'command', moment: 'landed', of: name, folder: '/srv/app', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome });
+    const done = (...hooks: HookRun[]) => notes({ status: 'done', hooks });
+    expect(done(after('passed'))).toEqual([]);
+    expect(done(after('passed'), after('failed', 'make announce'))).toEqual(['err: make announce failed']);
+    expect(done(after('failed'), after('failed', 'make announce'))).toEqual(['err: 2 hooks failed']);
+    expect(done(after('impossible'))).toEqual(['warn: make deploy could not run']);
+    expect(done(after('stopped'))).toEqual(['warn: make deploy was interrupted']);
+    expect(notes({ status: 'done', held_hooks: { moment: 'landed', folder: '/srv/app' } })).toEqual(['warn: Hooks to allow']);
+  });
+
   it('say what a task in the backlog waits for', () => {
     expect(notes({}, on('open'))).toEqual(['warn: Blocked by 1 task']);
     expect(notes({}, on('open', 'done', 'open'))).toEqual(['warn: Blocked by 2 tasks']);

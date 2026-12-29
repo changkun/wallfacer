@@ -71,6 +71,7 @@ async function answer(what: 'allowed' | 'never') {
 .repo-hooks {
   gap: 8px;
   width: 100%;
+  min-height: var(--touch);
   background: none;
   font-size: var(--fs-base);
   text-align: left;

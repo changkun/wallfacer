@@ -27,7 +27,7 @@ data/<data-key>/
     ├── turn-usage.jsonl       # tokens and cost, one line for each turn
     ├── commit-history.json    # every commit of the task, with its patch
     ├── oversight.json         # summary of what the agent did
-    ├── oversight-test.json    # the same for the test agent
+    ├── oversight-test.json    # the same for the test agent of an earlier version
     ├── comments.json          # what was said about lines of its changes
     ├── hooks/                 # what each hook has printed, one file for each run, or for each agent in it
     ├── files/                 # what a person gave with the task and with messages to it
@@ -41,7 +41,7 @@ The rounds of the chat and the write-ups of notes are counted in a separate plac
 
 The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.wallfacer/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), `released.json` with the folder `released` the [hooks after releases](hooks.md#once-work-is-with-others), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
 ### Files of a Person
 
@@ -66,7 +66,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 |---|---|---|
 | Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath`, `NoteID` | `Kind` is empty for a task and `routine` for a routine. `FlowID` names the workflow, or one agent as `agent/<slug>`; an empty or unknown one means `implement`. |
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
-| Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the requirements that the person has written, one per line or as any other text. Every agent that changes files, the test agent and the reviewers read them. |
+| Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the requirements that the person has written, one per line or as any other text. Every agent that changes files and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Steps`, `Conversations`, `Environment` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Steps` are the turns of the agents in this attempt, and `Conversations` where each agent goes on; `SessionID` is that of the agent that has changed the files last. See [Workflows](agents.md#workflows). |
 | Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
 | Evidence | `Evidence`, `Unchanged` | How many requirements have something to show and how many have not, or that nothing at all is shown; right while the task waits. `Unchanged` is that no file has changed, so that there is nothing to show. [Automation](automation.md#submitting) accepts nothing that was not checked. The entries are [next to the task](#records-next-to-the-task). A retry that starts afresh drops both. |
@@ -76,10 +76,8 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
 | Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
 | Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done. |
-| Hooks | `Hooks`, `HookRounds` | The last run of each hook in each folder, with the files that it ran on, see [The Runs](hooks.md#the-runs). `HookRounds` counts how often in a row they have failed on finished work. |
+| Hooks | `Hooks`, `HookRounds` | The last run of each hook in each folder, and of the [review](hooks.md#how-a-review-runs), with the files that it ran on, see [The Runs](hooks.md#the-runs). `HookRounds` counts how often in a row they have failed on finished work. |
 | Outside | `About`, `IssueOutcome` | `About` names the issue or the error that the task is for. `IssueOutcome` is what became of an issue that Wallfacer has to close itself, see [A Task for an Issue](shipping.md#closing-it). It belongs to the last landing and goes when the task goes on. |
-| Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
-| Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
 | Routine | `RoutineIntervalSeconds`, `RoutineDaily`, `RoutineSetAt`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`, which has either an interval or a time of day. See [Automation](automation.md#routines). |
 | Team | `Shared`, `Remarks` | `Shared` ties the task to a [board of a team](team-boards.md#how-a-computer-keeps-in-step) and is nil for one that is only here. `Remarks` is what the team has said about it, which no agent is told. |
 | Owner | `CreatedBy`, `OrgID` | Empty when nobody was signed in. See [Tenant Filtering](#tenant-filtering). |
@@ -91,11 +89,11 @@ An activity names the kind of work an agent did for a task. Costs are recorded b
 | Activity | Harness can be named for it | What it is |
 |---|---|---|
 | `implementation` | yes | the work itself |
-| `testing` | yes | a test run |
 | `title`, `oversight`, `commit_message` | yes | short texts about the task |
 | `agent-session` | accepted, but the chat has its own model | a round of the chat |
-| `refinement` | accepted, but no agent runs under it | older records only |
-| `test`, `oversight-test`, `review` | no | names for the cost of a test, its summary and a review |
+| `review` | no | the reviewers, and the answers of the author in a debate |
+| `hook` | no | an agent that follows the instruction of a hook |
+| `refinement`, `testing`, `test`, `oversight-test` | no | older records only |
 
 ### Records Next to the Task
 
@@ -118,7 +116,7 @@ Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the statu
 
 - **A change is on disk before anyone sees it.** `mutateTask` copies the task, lets the caller change the copy, and saves the copy. Only then does the copy replace the task in memory. When the change or the save fails, nothing has changed.
 - **Readers get copies.** `GetTask`, `ListTasks` and the others return deep copies, so a caller cannot change the store by accident. `scripts/gen-clone.go` writes the copying function. Run `go generate ./internal/store` after you change a field.
-- **A file is replaced as a whole.** The new content goes to a temporary file in the same directory, which is then renamed (`internal/pkg/wholefile`). A crash of the server leaves the earlier version intact. Windows does not replace a file that somebody reads at the moment, and nobody can read one while it is replaced. So there both are tried again for up to five seconds, which is why such a file is read with `wholefile.Read`.
+- **A file is replaced as a whole.** The new content goes to a temporary file in the same directory, which is then renamed (`internal/pkg/wholefile`). A crash of the server leaves the earlier version intact. Windows does not replace a file that somebody reads at the moment, and nobody can read one while it is replaced. So there both are tried again for up to five seconds, which is why such a file is read with `wholefile.Read`. The same holds for what is moved: `wholefile.Rename` waits until nobody has the file open, or a file in the folder. Only two places use `os.Rename`, because they have another way when the move fails: the folder of a task that is removed, and a file that another computer sends twice at the same time.
 - **What a loss of power must not take is synchronized.** The system writes a file to the disk some seconds after its rename, and one that is new can be empty after a loss of power. `wholefile.WriteSync` waits for the disk, which takes some milliseconds, and is used in three places: for `workspaces.json`, for the first `task.json` of a task, and for `compact.ndjson` before the single files of the events are removed. A later `task.json` is not waited for, because a task changes often. The usual file systems then have the version before it.
 - **A folder that is not there is empty; a file in its place is an error.** `internal/pkg/folderlist` reads it so on every system. Windows alone would call such a folder missing, and what a person has written would seem to be gone.
 - **One lock guards everything.** `Store.mu` is a read-write lock. A function given to `mutateTask` runs under it and must not call the store.
@@ -211,7 +209,7 @@ What happened to a task is a list of events that only grows. An event has a numb
 | `span_start`, `span_end` | a phase and a label that mark the beginning and end of a piece of work |
 | `prompt_round`, `prompt_round_revert` | a change of the prompt that was made in the chat, and its undoing |
 
-The trigger of a `state_change` says who or what caused it: `user`, `feedback`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `sync`, `recovery` or `system`.
+The trigger of a `state_change` says who or what caused it: `user`, `feedback`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `sync`, `recovery` or `system`. A task that was made by itself has `issue` or `error`, by what it is for.
 
 `ComputeSpans` pairs the beginning and end of each span, and the timeline of a task is drawn from the result. A span without an end is returned with an empty end time. When the same phase and label begin twice, the later beginning counts. The steps of a landing have the phase `commit`, and the name of the step (`store.LandingStep`) or `cleanup` as the label. The timeline shows them as one row (`frontend/src/task/open/spans.ts`).
 

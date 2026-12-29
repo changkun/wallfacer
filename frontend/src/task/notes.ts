@@ -2,7 +2,7 @@
 // what came of its checks, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
 import type { Task, TaskStatus, TaskUsage } from '../api/types';
-import type { HookRun, LookFile, SenderKind } from '../api/types.gen';
+import type { HookOutcome, HookRun, LookFile, SenderKind } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
 import type { Way } from '../landing/way';
@@ -97,17 +97,23 @@ export function isOutdated(task: Task, run: HookRun): boolean {
   return run.moment === 'done' && since && (works || !!task.asked?.length || isCutOff(task));
 }
 
-/** The commands, the agents and the review that have not passed the work. */
-function hooked(task: Task): Note | null {
-  const runs = (task.hooks ?? []).filter((r) => (r.moment === 'done' || r.kind === 'review') && !isOutdated(task, r));
-  const [failed, others] = [runs.filter((r) => r.outcome === 'failed'), runs.filter((r) => r.outcome === 'impossible')];
-  const [only] = failed;
-  if (failed.length === 1 && only.problems) return { text: `${only.name} found ${plural(only.problems, 'problem')}`, tone: 'err', check: true };
-  const [these, how, tone] = failed.length ? [failed, 'failed', 'err'] as const : [others, 'could not run', 'warn'] as const;
-  if (!these.length) return null;
-  const names = [...new Set(these.map((r) => r.name))];
-  return { text: `${names.length > 1 ? plural(names.length, 'check') : names[0]} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true };
+/**
+ * The commands and agents of the workspace that have not passed the work, with what a review has
+ * found, or those that have not worked after the merge.
+ */
+function hooked(task: Task, moment: 'done' | 'landed' = 'done'): Note | null {
+  const runs = (task.hooks ?? []).filter((r) => (r.moment === moment || (moment === 'done' && r.kind === 'review')) && !isOutdated(task, r));
+  const failed = runs.filter((r) => r.outcome === 'failed');
+  if (failed.length === 1 && failed[0].problems) return { text: `${failed[0].name} found ${plural(failed[0].problems, 'problem')}`, tone: 'err', check: true };
+  const ended = (outcome: HookOutcome) => [...new Set(runs.filter((r) => r.outcome === outcome).map((r) => r.name))];
+  const note = (names: string[], how: string, tone: Tone): Note | null => (names.length
+    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : names[0]} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
+  // Before the merge it is the person who has stopped one.
+  return note(ended('failed'), 'failed', 'err') ?? note(ended('impossible'), 'could not run', 'warn') ?? (moment === 'landed' ? note(ended('stopped'), 'was interrupted', 'warn') : null);
 }
+
+/** The hooks of a repository that the person has to allow before the task goes on, or anything follows its merge. */
+const toAllow = ({ held_hooks: held }: Task): Note | null => (held ? { text: 'Hooks to allow', tone: 'warn', title: `From ${HOOK_FILE} of ${basename(held.folder)}` } : null);
 
 /** Whether a person has stopped its agent, which takes a moment to end. */
 export const isStopping = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'in_progress' && task.failure_category === 'stopped';
@@ -170,7 +176,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown) || 'Failed', tone: 'err' });
       break;
     case 'waiting':
-      if (task.held_hooks) notes.push({ text: 'Hooks to allow', tone: 'warn', title: `From ${HOOK_FILE} of ${basename(task.held_hooks.folder)}` });
+      if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral' });
@@ -178,6 +184,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));
       break;
     case 'done':
+      notes.push(toAllow(task), hooked(task, 'landed'));
       if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Reverted', tone: 'pub' } : { text: 'Reverting', tone: 'run' });
       break;
     case 'cancelled':

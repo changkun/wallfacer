@@ -16,6 +16,9 @@ func (b *Board) automationRows(ctx context.Context) []string {
 	if b.isOnGitHub(ctx) {
 		rows = append(rows, "repair")
 	}
+	if b.hasErrors(ctx) {
+		rows = append(rows, "errors")
+	}
 	return rows
 }
 

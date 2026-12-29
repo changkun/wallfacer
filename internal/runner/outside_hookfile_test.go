@@ -114,7 +114,7 @@ func (b *bench) goesOn(task *store.Task) *store.Task {
 // answered. Then the task goes on where it stood.
 func TestRepositoryHooks_WaitForAnAnswer(t *testing.T) {
 	t.Parallel()
-	for _, moment := range hooks.Moments {
+	for _, moment := range []hooks.Moment{hooks.Made, hooks.Done, hooks.Landing} {
 		t.Run(string(moment), func(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
@@ -150,6 +150,26 @@ func TestRepositoryHooks_WaitForAnAnswer(t *testing.T) {
 				t.Errorf("the task is %s with %q after %d agents", task.Status, text(task.Result), len(b.taskLaunches()))
 			}
 		})
+	}
+}
+
+// The branch that a task works for is deleted. The hooks of the version on which its work
+// began are those that count, and none of them is left out.
+func TestRepositoryHooks_OfABranchThatIsGone(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	command, ran := tracing(t, repo, "true")
+	git(t, repo, "switch", "-q", "-c", "feature")
+	brings(t, repo, hooks.Hooks{hooks.Done: {{Run: command + " theirs"}}})
+	b := asks(t, taskRules(edits("done", "work.txt", "yes")), repo)
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	git(t, repo, "switch", "-q", "--detach")
+	git(t, repo, "branch", "-q", "-D", "feature")
+	task = b.tell(task, "do it")
+	b.wantHeld(task, hooks.Done, repo)
+	b.allow(repo)
+	if task = b.goesOn(task); ran() != "theirs" || task.Status != store.TaskStatusWaiting {
+		t.Errorf("after the answer: ran %s, and the task is %s", ran(), task.Status)
 	}
 }
 

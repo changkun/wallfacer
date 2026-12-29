@@ -33,4 +33,9 @@ const place = computed(() => kept.value?.label ?? inFolder(file.value, props.fol
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
 </style>

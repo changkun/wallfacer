@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -280,7 +281,7 @@ func makeFolderCopy(folder, dir string) error {
 	if err := foldercopy.Make(folder, next); err != nil {
 		return err
 	}
-	return os.Rename(next, dir)
+	return wholefile.Rename(next, dir)
 }
 
 // relinkFolderCopy gives the copy of a folder a history again without touching its files, so
@@ -301,7 +302,7 @@ func relinkFolderCopy(folder, dir string) error {
 	if err := os.Remove(link); err != nil && !os.IsNotExist(err) {
 		return failed(err)
 	}
-	if err := os.Rename(filepath.Join(donor, ".git"), link); err != nil {
+	if err := wholefile.Rename(filepath.Join(donor, ".git"), link); err != nil {
 		return failed(err)
 	}
 	return nil
@@ -495,7 +496,7 @@ func (r *Runner) deleteRemoved() {
 		logger.Runner.Warn("list the working copies that are to be deleted", "error", err)
 	}
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), removedPrefix) {
+		if strings.HasPrefix(entry.Name(), removedPrefix) || strings.HasPrefix(entry.Name(), afterPrefix) {
 			deleteAside(filepath.Join(r.worktreesDir, entry.Name()))
 		}
 	}

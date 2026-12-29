@@ -129,7 +129,7 @@ func TestBook_At(t *testing.T) {
 	b := open(t, t.TempDir())
 	const held = "held"
 	at := func(w workspace.Workspace, folder string, f *hookfile.File) (ran string) {
-		for _, moment := range hooks.Moments {
+		for _, moment := range []hooks.Moment{hooks.Made, hooks.Done, hooks.Landing} {
 			list, err := b.At(w, folder, f, moment)
 			what := "nothing"
 			if _, isHeld := errors.AsType[*hookfile.Held](err); isHeld {
@@ -160,6 +160,10 @@ func TestBook_At(t *testing.T) {
 	mine := own(f.Folder, hooks.Hooks{hooks.Done: {{Run: "mine"}}, hooks.Landing: {}})
 	check("own lists in place of it", mine, f, f.Folder, "made:ws done:mine landing:nothing ", false)
 	check("own lists of another folder", own("/other", hooks.Hooks{hooks.Done: {}}), f, f.Folder, "made:ws done:held landing:held ", true)
+
+	late, release := of(t, "hooks: {landed: [{run: file}]}"), of(t, "hooks: {released: [{run: file}]}")
+	check("one for after the landing", w, late, late.Folder, "made:ws done:ws landing:ws ", true)
+	check("one for releases", w, release, release.Folder, "made:ws done:ws landing:ws ", false)
 
 	must(t, b.Allow(f))
 	check("an allowed file", w, f, f.Folder, "made:ws done:file landing:nothing ", false)
