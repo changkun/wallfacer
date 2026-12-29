@@ -11,6 +11,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceHooks from '../hooks/WorkspaceHooks.vue';
+import WorkspaceSpecs from '../plan/WorkspaceSpecs.vue';
 import WorkspaceAccepting from './WorkspaceAccepting.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspaceLimits from './WorkspaceLimits.vue';
@@ -80,6 +81,7 @@ async function remove() {
               <input v-model="name" class="field" type="text" :placeholder="workspaceLabel('', workspace.folders)" autocomplete="off" @change="saveName" @keydown.enter.prevent="saveName">
             </span>
           </label>
+          <WorkspaceSpecs v-if="workspace.folders.length" :workspace="workspace" :busy="saving.busy" @save="save" />
           <WorkspaceLimits :key="workspace.id" :workspace="workspace" />
           <div class="row">
             <span class="row-main"><span class="row-title">Share notes with agents</span></span>
