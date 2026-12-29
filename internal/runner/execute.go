@@ -126,7 +126,7 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	}
 	run.flow = r.flows.get().For(task.FlowID)
 	if task.FlowID != "" && run.flow.Slug != task.FlowID {
-		run.note(fmt.Sprintf("The workflow %q does not exist any more. One agent does the work.", task.FlowID))
+		run.note(fmt.Sprintf("The workflow %q no longer exists. A single agent does the work.", task.FlowID))
 	}
 	if task.Turns == 0 && task.FreshStart {
 		run.session, task.SessionID = "", nil // of an attempt that was given up
@@ -308,7 +308,7 @@ func (x *taskRun) end(answer string, err error) {
 
 // notPassed hands work to its person that an agent has sent back as often as it may.
 func (x *taskRun) notPassed(verdict flow.Answer) {
-	x.note(fmt.Sprintf("The work still does not pass %s and goes back no more. Read why, then write to the task.", x.titleOf(verdict.Agent)))
+	x.note(fmt.Sprintf("The work still does not pass %s, and the limit of returns is reached. Read its answer, then message the agent.", x.titleOf(verdict.Agent)))
 	x.check("that the work does not land", x.store.GiveUpLanding(x.ctx, x.id))
 	x.waitAfter(x.store.EndNotPassed(x.ctx, x.id, x.sayNotPassed(verdict)))
 }
@@ -351,7 +351,7 @@ func (x *taskRun) breakOff() {
 			x.failsFor(store.FailureCategorySilent)
 		}
 	} else {
-		x.note("The turn was stopped before the agent had answered.")
+		x.note("The turn was stopped before the agent answered.")
 	}
 	x.check("that the work does not land", x.store.GiveUpLanding(x.ctx, x.id))
 	if x.testing {

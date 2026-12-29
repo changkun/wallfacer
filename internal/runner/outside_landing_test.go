@@ -513,7 +513,7 @@ func TestLine_ACheckThatNeverPasses(t *testing.T) {
 	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, "echo 'fixed.txt is missing'; exit 1")},
 		taskRules(says("no idea"), says("no idea"), says("no idea")), repo)
 	got := b.land(b.addWork("work.txt", "edit"))
-	wantStop(t, got, store.ProblemCheck, "The agent has tried 3 times.")
+	wantStop(t, got, store.ProblemCheck, "The agent tried 3 times.")
 	if said := strings.TrimSpace(got.Landing.Stop.Detail); said != "fixed.txt is missing" {
 		t.Errorf("the person is told %q, want what the command said", said)
 	}
@@ -570,7 +570,7 @@ func TestLine_ACheckThatCannotRun(t *testing.T) {
 	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
-	wantStop(t, b.land(task), store.ProblemCheck, "could not run")
+	wantStop(t, b.land(task), store.ProblemCheck, "did not finish")
 }
 
 // TestLine_AFolderWithoutHistory checks a folder that is no repository, in which

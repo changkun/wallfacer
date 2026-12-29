@@ -14,7 +14,7 @@ import (
 type silentError struct{ limit time.Duration }
 
 func (e *silentError) Error() string {
-	return fmt.Sprintf("The agent printed nothing for %s and was ended.", strings.TrimSuffix(e.limit.String(), "0m0s"))
+	return fmt.Sprintf("The agent did not respond for %s and was stopped.", strings.TrimSuffix(e.limit.String(), "0m0s"))
 }
 
 // silence ends an agent that hangs. It hears what the agent prints and does not measure how

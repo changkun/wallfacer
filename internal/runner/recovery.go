@@ -53,7 +53,7 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 		t.endTest()
 	}
 	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) == nil {
-		t.note("The server was restarted while the agent worked. The agent has ended; read what it did, then reply to it or finish the task.")
+		t.note("The server restarted while the agent was working, and the agent was stopped. Check its work, then message it or accept the task.")
 	}
 }
 

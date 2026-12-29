@@ -81,7 +81,7 @@ func (l *landing) notOnHost(p *part) error {
 		return forPerson(store.ProblemHost, nil, "%s requires pull requests, but %s is not on GitHub. An owner of %[1]s can exclude it from the rules.",
 			l.r.rules.From(p.folder).Organization, p.name())
 	}
-	return forPerson(store.ProblemHost, nil, "%s is not on GitHub, so there can be no pull request. Choose another way for it in the settings of the workspace.", p.name())
+	return forPerson(store.ProblemHost, nil, "%s is not on GitHub, so it cannot have pull requests. Choose another way to merge in the workspace settings.", p.name())
 }
 
 // pullOf returns the pull request that a part is in, or nil. A closed one can be
@@ -203,11 +203,11 @@ func (l *landing) hostRefuses(ctx context.Context, p *part, err error) error {
 	case ctx.Err() != nil:
 		return err
 	case errors.Is(err, github.ErrNotConnected), errors.Is(err, github.ErrNoApp), errors.Is(err, github.ErrUnauthorized), errors.Is(err, github.ErrNotRead):
-		return forPerson(store.ProblemHost, err, "There is no connection to GitHub, which the pull request for %s needs. Connect it in the settings, then accept the work again.", p.name())
+		return forPerson(store.ProblemHost, err, "GitHub is not connected, so no pull request could be opened for %s. Connect it in Settings › GitHub, then accept the work again.", p.name())
 	case errors.Is(err, github.ErrForbidden), errors.Is(err, github.ErrNotFound):
-		return forPerson(store.ProblemHost, err, "GitHub does not let wallfacer work with the pull requests of %s. Add the repository to the connection in the settings, then accept the work again.", p.name())
+		return forPerson(store.ProblemHost, err, "Wallfacer has no access to the pull requests of %s. Add the repository in Settings › GitHub, then accept the work again.", p.name())
 	case errors.Is(err, github.ErrRefused):
-		return forPerson(store.ProblemRefused, err, "GitHub does not take the pull request for %s.", p.name())
+		return forPerson(store.ProblemRefused, err, "GitHub rejected the pull request for %s.", p.name())
 	default:
 		return &standstill{&Question{Folder: p.folder, Branch: p.target, NoAnswer: err.Error()}}
 	}
