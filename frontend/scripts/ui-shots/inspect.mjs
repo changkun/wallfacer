@@ -166,6 +166,19 @@ export function inspect({ foreign }) {
     if (border || bar) say('a box has a colored line at its left', el);
   }
 
+  // 7. An icon beside words stands on their line, and not on one of its own above them.
+  for (const icon of all.filter((el) => el.matches('svg.app-icon'))) {
+    const around = icon.parentElement;
+    if (/flex|grid/.test(style(around).display)) continue;
+    const words = [...around.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+    if (!words.length) continue;
+    const range = document.createRange();
+    range.selectNodeContents(words[0]);
+    const line = range.getClientRects()[0];
+    const box = icon.getBoundingClientRect();
+    if (line && (box.bottom <= line.top + 1 || box.top >= line.bottom - 1)) say('an icon is on another line than its words', around);
+  }
+
   const ids = new Map();
   for (const el of document.querySelectorAll('[id]')) if (outside(el)) ids.set(el.id, (ids.get(el.id) ?? 0) + 1);
   for (const [id, n] of ids) if (n > 1) found.push(`the id “${id}” is on ${n} elements`);

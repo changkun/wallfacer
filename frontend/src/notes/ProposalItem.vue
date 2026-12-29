@@ -100,9 +100,6 @@ blockquote {
 .proposal__doubt {
   color: var(--warn-ink);
 }
-.proposal__doubt svg {
-  vertical-align: -2px;
-}
 .proposal__actions {
   display: flex;
   align-items: center;

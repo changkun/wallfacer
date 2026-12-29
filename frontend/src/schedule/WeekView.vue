@@ -220,10 +220,6 @@ function begin(e: MouseEvent, day: number) {
 :is(.week__entry, .week__whole).task:is(:hover, .chosen) {
   background: var(--bg-deep);
 }
-:is(.week__title, .week__whole) :deep(svg) {
-  display: inline;
-  vertical-align: -1px;
-}
 .week__title,
 .week__time,
 .week__whole {

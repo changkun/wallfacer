@@ -19,6 +19,9 @@ withDefaults(defineProps<{ name: IconName; size?: number }>(), { size: 16 });
 <style scoped>
 .app-icon {
   flex: none;
+  /* In a text it stands on the line, at the height of the letters. */
+  display: inline-block;
+  vertical-align: -0.16em;
 }
 .app-icon--spin {
   animation: spin 0.8s linear infinite;

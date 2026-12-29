@@ -44,10 +44,6 @@ const starting = useAction(async () => { emit('change', await writeBrief(props.n
   font-size: var(--fs-base);
   line-height: 1.5;
 }
-.brief__line svg {
-  display: inline-block;
-  vertical-align: -2px;
-}
 .brief__failed {
   color: var(--err-ink);
 }
