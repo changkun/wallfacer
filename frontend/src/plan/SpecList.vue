@@ -3,7 +3,6 @@
 // tasks, and for each folder its roadmap and its specs.
 import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { plural } from '../lib/format';
 import { folderNames } from '../lib/paths';
 import { NEXT } from '../lib/links';
 import ProjectInBar from '../projects/ProjectInBar.vue';

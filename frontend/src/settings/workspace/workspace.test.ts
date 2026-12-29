@@ -158,7 +158,7 @@ it('saves a limit, and shows the one of the settings while there is none', async
 it('sets and edits the start command', async () => {
   const { server } = await settings('hooks', { 'PUT /api/workspaces/two': (body: object) => ({ ...two, ...body }) });
   await press('Add start command');
-  await fill(field('Start command'), 'make dev');
+  await fill(field('Command'), 'make dev');
   await press('Save');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([{ programs: [{ name: 'app', folder: two.folders[0], within: '', start: 'make dev', variables: '' }] }]);
   expect(document.querySelector('.programs code')!.textContent).toBe('make dev');
@@ -224,8 +224,8 @@ it('has the way from a finished task to a release, and saves each change of a st
   await press(/^Merge/);
   await press(/^Push/);
   await press(/^Release/);
-  await press(/^Version tag/);
-  await fill(field('Release command'), 'make release V={version}');
+  await press(/^Tag/);
+  await fill(field('Command'), 'make release V={version}');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([
     { shipping: { land: 'push', release: 'none', command: '' } },
     { shipping: { land: 'push', release: 'tag', command: '' } },
@@ -233,7 +233,7 @@ it('has the way from a finished task to a release, and saves each change of a st
   ]);
   // Only the repositories of the workspace that is open can be asked.
   expect(server.calls.map((c) => c.call)).not.toContain('GET /shipping/proposals');
-  expect(() => control('Override for a repository')).toThrow();
+  expect(() => control(/^Override/)).toThrow();
 });
 
 it('names the files that a person looks at, and has commits say who accepted the work', async () => {
@@ -284,16 +284,16 @@ it('keeps a command that the server does not take, and says why', async () => {
   useWorkspacesStore().workspaces = [{ ...two, shipping: tag }];
   await settings('shipping', { 'PUT /api/workspaces/two': new Refusal(422, 'The command needs {version}.') });
   await press(/^Release/);
-  await fill(field('Release command'), 'make release');
+  await fill(field('Command'), 'make release');
   expect(alerts().join()).toContain('The command needs {version}.');
-  expect((field('Release command') as HTMLInputElement).value).toBe('make release');
+  expect((field('Command') as HTMLInputElement).value).toBe('make release');
 });
 
 it('lets one repository differ, and follow the others again', async () => {
   const both = { ...named('two', 'site', ['/srv/api', '/srv/web']), shipping: { land: 'push', release: 'none', command: '' } as const };
   useWorkspacesStore().workspaces = [both];
   const { server } = await settings('shipping', { 'PUT /api/workspaces/two': ({ shipping_of }: Partial<Workspace>) => ({ ...both, shipping_of }) });
-  await press('Override for a repository');
+  await press(/^Override/);
   await press(/^web/);
   const web = document.querySelector('section[aria-label="web"]')!;
   await press(/^Merge/, web);

@@ -237,19 +237,7 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
 });
 
 /** Has the server say that the workspace has no task. */
-const withoutTasks = (page) => page.routeWebSocket('**/api/live*', (socket) => {
-  const server = socket.connectToServer();
-  let stream;
-  socket.onMessage((message) => {
-    const { open, path } = JSON.parse(message);
-    if (path?.endsWith('/tasks/stream')) stream = open;
-    server.send(message);
-  });
-  server.onMessage((message) => {
-    const isList = typeof message !== 'string' && message.readUInt32BE(0) === stream && message.includes('event: snapshot');
-    socket.send(isList ? Buffer.concat([message.subarray(0, 4), Buffer.from('event: snapshot\ndata: []\n\n')]) : message);
-  });
-});
+const withoutTasks = withEvents({ '/tasks/stream': { snapshot: () => [] } });
 
 /** Has the server say that the workspace has neither a task nor a spec. */
 const withoutWork = async (page) => {
@@ -708,7 +696,8 @@ export const SCENES = {
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
   'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
   'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
-  'chat-model': { at: '/chat?view=chat', open: press(/^Model:/) },
+  // A phone shows the model once somebody writes.
+  'chat-model': { at: '/chat?view=chat', open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
   'chat-list': { at: '/chat', narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },

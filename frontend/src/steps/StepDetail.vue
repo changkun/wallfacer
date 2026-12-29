@@ -23,7 +23,7 @@ const htmlOf = (code: string, file: string) => colored.value(code, file)?.join('
         <!-- eslint-disable-next-line vue/no-v-html -->
         <pre v-if="htmlOf(part.text, part.kind === 'code' ? part.path : 'command.sh')" class="hljs" v-html="htmlOf(part.text, part.kind === 'code' ? part.path : 'command.sh')" />
         <pre v-else>{{ part.text }}</pre>
-        <CopyButton class="detail__copy" :text="part.text" :label="part.kind === 'command' ? 'Copy the command' : 'Copy the text'" />
+        <CopyButton class="detail__copy" :text="part.text" :label="part.kind === 'command' ? 'Copy command' : 'Copy text'" />
       </div>
       <div v-else-if="part.kind === 'change'" class="detail__code">
         <div v-for="(line, n) in part.lines" :key="n" class="detail__line" :class="{ 'is-add': line.sign === '+', 'is-del': line.sign === '-' }"><span>{{ line.sign }}</span>{{ line.text }}</div>

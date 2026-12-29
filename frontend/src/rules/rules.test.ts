@@ -66,7 +66,7 @@ describe('a card', () => {
     const later = { status: 'backlog' as const, scheduled_at: tomorrow() };
     expect((await notes(later))[0][0]).toMatch(/^Starts /);
     underRules({ alone: 'nothing' }, { idle: ['autoimplement'] });
-    expect(await notes(later)).toEqual([['Needs a manual start', 'Acme does not allow automatic starts']]);
+    expect(await notes(later)).toEqual([['Manual start', 'Acme does not allow automatic starts']]);
   });
 });
 

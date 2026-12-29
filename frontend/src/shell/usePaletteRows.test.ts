@@ -30,7 +30,7 @@ describe('the search before anything is typed', () => {
 
   it('says the state of a thing in words beside its mark', async () => {
     await openSearch({ tasks: [...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6), task('dddddddd', 'Sign out', 'in_progress', 1)], busy: 'one' });
-    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waiting for you', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
+    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waiting', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
     expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['Failed', expect.stringContaining('· Failed ·')]);
     expect([state('Sign out'), says('Sign out')]).toEqual(['Running', expect.stringContaining('· In progress ·')]);
     expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['Running', 'Names of the parts · Answering']);
@@ -292,7 +292,7 @@ describe('the search for a text', () => {
       { ...task('cccccccc', 'Audit', 'waiting', 3, { tags: ['spawned-by:88888888', 'impact:4'] }), matched_field: 'tags', snippet: 'spawned-by:88888888' },
     ] } });
     await look('by');
-    expect(says('Audit')).toContain('impact 4, from a routine');
+    expect(says('Audit')).toContain('impact 4, routine');
   });
 
   it('says what was not searched when the server does not answer', async () => {

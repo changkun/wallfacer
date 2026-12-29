@@ -34,11 +34,11 @@ const earlier = computed(() => props.rows.length - shown.value.length);
       <span class="chain__tools">{{ toolsOf(rows) }}</span>
       <span class="chain__end">
         <span v-if="failed" class="chain__failed">{{ failed }} failed</span>
-        <span v-if="thought">{{ tokens(thought) }} thinking tokens</span>
+        <span v-if="thought" title="Thinking">{{ tokens(thought) }} tokens</span>
         <span v-if="took">{{ took }}</span>
       </span>
     </summary>
-    <button v-if="portions && earlier" type="button" class="btn quiet chain__earlier" @click="portions++">Show {{ plural(Math.min(earlier, PORTION), 'earlier step') }}</button>
+    <button v-if="portions && earlier" type="button" class="btn quiet chain__earlier" @click="portions++">{{ Math.min(earlier, PORTION) }} earlier</button>
     <ol v-if="portions">
       <li v-for="(row, i) in shown" :key="earlier + i"><StepRow :row="row" :folders="folders" :opens="opens" @open="emit('open', $event)" /></li>
     </ol>
