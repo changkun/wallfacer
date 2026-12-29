@@ -23,7 +23,7 @@ Only the server for one person has these routes and a connection. A server for s
 
 A person can want a pull request for one task (`pull_request` when they accept it). `Landing.InPull` has the folders until the pull request is open, and `PullRef.Wanted` says it from then on, so that later changes go there as well. `Task.WantsPull` answers for both, and `runner.LandsBy` asks it after the choice and the rules. The same holds for a task that goes on with the pull request of somebody else. Once a pull request is closed without a merge, the choice of the workspace counts again.
 
-`Source.Propose` compares the choices with what the host and the workflow files say, and suggests others. Nothing is changed without a press.
+`Source.Propose` compares the choices with what the host and the workflow files say, and suggests others. Version tags without a workflow for them are enough to suggest a release by tag while the choice is none, because somebody has released that way. Nothing is changed without a press.
 
 An organization at a server can propose choices as well. The computer asks the server for them (`GET /api/edge/shipping`) when somebody looks for the proposals of a workspace that is shown to that organization, and keeps nothing. After three seconds without an answer the proposals of the repositories come alone. `shipchoice.Suggested` is what it proposes: the choices, and a check, which becomes one more [hook](hooks.md#before-work-lands) of whoever takes it. The commands run with the rights of that person, who has read them, so `Suggested.Proposal` refuses characters that do not show, at the server and again on the computer. `Shipping.Over` keeps the release command of the workspace where the organization names none.
 
@@ -134,13 +134,15 @@ The page gets one `shipping.Work` for each landing (`workOf`). So the commits of
 
 ## What Is Not Released
 
-`release.History` reads the commits after the newest tag with one `git log` and gives the page the newest 500 of them. Three things need more than that list:
+`release.History` reads the commits after the newest tag with one `git log` and gives the page the newest 500 of them. `record.Changes` makes changes of them: the commits that came onto the branch as one step, or that belong to one task, are one row, with what their messages say about who accepted it. The same function makes the rows of a release, so a change has one title and one form wherever it stands.
 
-- **The number is counted by git** (`git rev-list --count`), so it is right however long the list would be.
-- **The course** (`release.CourseOf`) is what the page draws: the commits by hour, day, week, month or year, whichever gives a picture of few bars, each split by kind. It reads at most 5000 commits. Without a release it covers 30 days.
-- **The rest of the list** comes from `GET /shipping/changes`, 100 commits in each part, with `after` as the number of commits that are there already. The same route has the commits of a version (`release`).
+- **The number of commits is counted by git** (`git rev-list --count`), so it is right however long the list would be. The heading of the page counts tasks. It counts them in the rows that the page has, so among the newest 500 commits, and falls back to commits where no task made any of the rows.
+- **The rest of the rows** comes from `GET …/shipping/changes`, with `from` as the commit that the part begins with. `release` names a version, and `only` narrows the rows by their record.
+- **Older versions** come from `GET …/shipping/releases`, with `before` as the tag that is known already.
 
 A kind is what stands before the colon in the subject of a commit: the word in `fix(cli): …`, or the first part of a path. Nothing is assumed about which kinds a repository has. The four most frequent ones have a name (`release.Kinds`) and the rest is one part. If fewer than half of the commits name a kind, all are counted together. The console gives the kinds their colors by that order, see `frontend/src/shipping/kinds.ts`.
+
+`release.Commit.Breaks` tells whether others have to follow a commit: by a `!` before that colon, or by a line `BREAKING CHANGE:`. The console chooses the next version from the kinds of the changes that a release has (`versionOf` in `frontend/src/shipping/release.ts`). The server only lists the three versions that can follow.
 
 A task whose commits a part would cut is read to its end, so a change never has two rows.
 

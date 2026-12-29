@@ -4,21 +4,23 @@ This page explains how a finished task gets into your branch, through a pull req
 
 ## The Shipping page
 
-**Shipping** in the navigation answers one question: what is not released yet? A large number says it, for example "154 commits since v0.8.0", with the state of your branch below and the button **Release…** beside it. If your project makes no releases, the number is the commits of the last 30 days.
+**Shipping** in the navigation shows what is finished and not released yet.
 
-![The Shipping page with what waits for you, the number of commits that are not released and the course of them](images/shipping.png)
+1. **What waits for you** is at the top: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Each has its button beside it. Nothing is there when nothing waits.
+2. **What you can release** is next, counted in tasks, for example "9 tasks to release", with the button **Release…**. The tooltip of the number has the commits.
+3. **The work itself** is below, in tabs.
 
-What waits for you stands above the number: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Nothing is there when nothing waits.
+![The Shipping page with what waits for you, the number of tasks to release and the commits below](images/shipping.png)
 
 With several repositories, press one to see it. The page opens with one that fails, or else with one that has something to release.
 
 | Tab | What it has |
 |---|---|
-| **Unreleased** | When the commits came, colored by their kind if your messages begin with one, such as `fix:`. Below it are the tasks and pull requests on their way, those of others, and the commits. |
-| **Releases** | The last deployment to each environment and the versions. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-a-release) that ran after it. |
-| **Activity** | [Who approved](#who-approved-a-change) each change, by release. If your project makes no releases, what **Unreleased** has above its commits is here. |
+| **Unreleased** | The tasks and pull requests on their way, those of others, and the commits that no release has yet. If your project makes no releases, the tab has all commits. |
+| **Releases** | The last deployment to each environment and the versions, each with a bar of its features, fixes and other kinds of commits if your messages begin with one, such as `fix:`. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-a-release) that ran after it. |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
-| **Setup** | [How your project merges and releases](#setup), and the connections to GitHub and to the sources of errors |
+
+The commits of a task are one row, wherever it stands. A row says only what is missing: **Not tested** or **Not approved** (see [Who approved a change](#who-approved-a-change)). The filter above the rows shows only those.
 
 A press on a commit opens what it changes. A press on a pull request that belongs to no task opens it for [your review](#reviewing-a-pull-request).
 
@@ -30,7 +32,7 @@ A press on a commit opens what it changes. A press on a pull request that belong
 | Amber half | Waits for you |
 | Dotted ring | Has not begun, or has no result |
 
-A dot beside **Shipping** in the navigation says that a branch fails, or that an error in production waits for you.
+The number beside **Shipping** in the navigation is how many things wait for you there. The one beside **Board** counts the tasks that wait for you or have failed.
 
 A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
 
@@ -40,7 +42,7 @@ The open task shows the same for its own work under **Shipping**, from its pull 
 
 ## Setup
 
-The tab **Setup** shows the two steps from a finished task to a release. Press one to change it. The settings of the [workspace](workspaces.md#changing-one) have the same steps under **Shipping**. A command that has to pass before a merge, such as `make check`, is a [hook](workspaces.md#hooks).
+Two choices say how a finished task gets into a release: **Merge** and **Release**. They are on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one); the gear on the Shipping page leads there. A command that has to pass before a merge, such as `make check`, is a [hook](workspaces.md#hooks).
 
 **Merge** is how finished work gets into your branch:
 
@@ -59,21 +61,23 @@ The tab **Setup** shows the two steps from a finished task to a release. Press o
 | **Tag** | You press **Release…**, and Wallfacer makes the tag. If your project has a command for it, such as `make release VERSION={version}`, enter it, and Wallfacer runs that. What follows a release, such as `npm publish`, can be a [hook](workspaces.md#hooks). |
 | **Every merge** | The project is deployed or published from its branch, and Wallfacer has nothing to do. |
 
+If **Release** is **None** in a project that has versions already, the Shipping page has **Set up…** where **Release…** would be.
+
 The setup holds for all repositories of the workspace. **Override** gives one of them its own. A repository without a remote always merges on this computer.
 
 A push is never forced, and a tag is never moved or deleted.
 
 ### A suggested setup
 
-When a repository takes pull requests only, has a merge queue, starts a workflow from version tags, or deploys most of its commits, Wallfacer suggests the steps that fit. The first time, the suggestion stands at the top of the Shipping page, later in the tab Setup.
+When a repository takes pull requests only, has a merge queue, has version tags, or deploys most of its commits, Wallfacer suggests the setup that fits, for example "Pull request → Tag". The first time, and whenever there are version tags but no way to release, the suggestion is on the Shipping page. Later it is in the settings.
 
 - **Use** saves it.
-- **Change…** opens it in the tab Setup, where you change it and press **Save**.
+- **Change** opens the choices in its place, on the Shipping page. **Save** keeps them.
 - **Dismiss** puts it aside.
 
 ### A setup for an organization
 
-On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with **Suggest**. It has the same two steps, and before them **Check**, a command that has to pass before a merge.
+On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with **Suggest**. It has the same two choices, and **Check**, a command that has to pass before a merge.
 
 A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use**. Read the commands before: they run on your computer. The check becomes one more [hook](workspaces.md#hooks) of the workspace, beside those that are there. If the organization suggests no release command, yours stays. When the owner suggests something else later, you are asked again.
 
@@ -132,9 +136,17 @@ Later work stays. Only files are reverted: what the change did while it was in u
 
 ## Releasing
 
-**Release…**, on the Shipping page, asks for the version and the commit. The next versions are offered. Only commits whose checks passed can be chosen; the newest is selected. Without checks, it is the newest commit that is on the remote.
+**Release…**, on the Shipping page, asks for the version and the commit. The version follows from the changes, if your commit messages say what they are:
 
-Without a command, Wallfacer writes the notes from the titles of the tasks, which you can change, makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
+| The release has | Version after v1.4.2 | Version after v0.4.2 |
+|---|---|---|
+| A breaking change, such as `feat!:` or a line `BREAKING CHANGE:` | v2.0.0 | v0.5.0 |
+| A feature, such as `feat:` | v1.5.0 | v0.5.0 |
+| Anything else | v1.4.3 | v0.4.3 |
+
+You can choose another one. Only commits whose checks passed can be chosen; the newest is selected. Without checks, it is the newest commit that is on the remote.
+
+Without a command, Wallfacer writes the notes: one line for each task, and one for each fix or feature that no task made. Chores, tests and similar commits are left out. You can change the text. Wallfacer then makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
 
 A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over. Only a person releases; the automation never does.
 
@@ -153,13 +165,20 @@ The name is the one that git has for you. **Accepted-by: automation** means that
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
-**Activity**, a tab of the Shipping page, lists what is on the branch under the first release that has it: each change with who approved it, and with signs for a test, a review and an [exception](rules.md#bypassing-a-rule). A press on one opens its changes. You can narrow it to what was approved by automation, was not tested, has an exception, or is not recorded. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
+On the Shipping page, a commit that nobody tested or approved says so in its row, and the page of the commit has everything that is recorded. The filter above the commits, in **Unreleased** and in **Releases**, narrows them:
+
+| Filter | What it shows |
+|---|---|
+| **Automatic** | Approved by automation |
+| **Untested** | Not tested |
+| **Exceptions** | Merged with an [exception](rules.md#bypassing-a-rule) |
+| **Unrecorded** | No record: commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete |
 
 This is in git and nowhere else, so whoever can read the repository can read it, and nobody else. If GitHub squashes a pull request, it writes its own commit message and the lines may be missing there. The text of the pull request has them.
 
 ## In production
 
-After a release, the Shipping page can also show the errors of your app. Open the tab **Setup**, press **Set up…** beside **Errors** and choose where they come from:
+After a release, the Shipping page can also show the errors of your app. On the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), press **Set up…** beside **Errors** and choose where they come from:
 
 | Source | What you enter | What counts as an error |
 |---|---|---|

@@ -48,7 +48,7 @@ const wrong = computed(() => starting.error.value || (props.connecting?.problem 
       <a v-if="connecting?.page" class="btn sm" :href="connecting.page" target="_blank" rel="noopener" aria-label="Open Google">Open <AppIcon name="external" /></a>
     </span>
     <span v-else class="row-end">
-      <button type="button" class="btn ghost sm" :aria-label="label" :disabled="starting.busy()" @click="starting.run()">{{ button }}</button>
+      <button type="button" class="btn quiet lead" :aria-label="label" :disabled="starting.busy()" @click="starting.run()">{{ button }}</button>
     </span>
   </div>
 </template>

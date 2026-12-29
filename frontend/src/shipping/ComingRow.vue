@@ -9,7 +9,7 @@ import MergeButton from './MergeButton.vue';
 import PullReviews from './PullReviews.vue';
 import ShippingRow from './ShippingRow.vue';
 import UpdateButton from './UpdateButton.vue';
-import { factOf, mergeable, moreOf, TELLS, type Coming, type Repository } from './facts';
+import { factOf, mergeable, moreOf, type Coming, type Repository } from './facts';
 
 const props = defineProps<{ work: Coming; repository: Repository; /** The workspace has several, so the row names its own. */ several: boolean }>();
 defineEmits<{ changed: [] }>();
@@ -26,8 +26,8 @@ const text = computed(() => [props.several && props.repository.name, author.valu
     :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="to" :fact="text" :more="moreOf(pull)"
   >
     <RouterLink v-if="to && pull?.waits_for_me" class="btn quiet lead" :to="to">Review</RouterLink>
-    <AgentButton v-else-if="work.task && pull?.tell" to="tell" class="quiet lead" :of="{ folder: repository.folder, number: pull.number }" :title="TELLS" @told="$emit('changed')">Fix</AgentButton>
-    <AgentButton v-else-if="pull?.continue" to="continue" class="quiet" :of="{ folder: repository.folder, number: pull.number }" title="Fixes the failed checks and the review comments in a new task" @told="$emit('changed')">Fix</AgentButton>
+    <AgentButton v-else-if="work.task && pull?.tell" to="tell" class="quiet lead" :of="{ folder: repository.folder, number: pull.number }" @told="$emit('changed')">Fix</AgentButton>
+    <AgentButton v-else-if="pull?.continue" to="continue" class="quiet" :of="{ folder: repository.folder, number: pull.number }" @told="$emit('changed')">Fix</AgentButton>
     <MergeButton v-else-if="pull && mergeable(pull)" :pull="pull" :folder="repository.folder" :branch="repository.branch" @merged="$emit('changed')" />
     <UpdateButton v-else-if="work.task && pull?.update && fact.behind" :task="work.task" :branch="repository.branch" @updated="$emit('changed')" />
     <template #below>

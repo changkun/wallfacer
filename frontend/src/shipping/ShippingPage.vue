@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // What of the work is out and what is not. What waits for the person comes first, then how
 // much is ready to go out, with the button that releases it, and below that the work itself.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { workspaceSettings } from '../lib/links';
 import ErrorsTab from '../production/ErrorsTab.vue';
 import { useProductionStore } from '../production/production';
 import SourcesDialog from '../production/SourcesDialog.vue';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import AppIcon from '../ui/AppIcon.vue';
 import { barIsTight, useBarCommands } from '../ui/bar';
 import EmptyPage from '../ui/EmptyPage.vue';
 import InBar from '../ui/InBar.vue';
@@ -16,9 +18,8 @@ import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import { useWhileSeen } from '../ui/whileSeen';
 import { releases } from './answer';
-import { found, type Patch } from './choices';
+import type { Patch } from './choices';
 import type { Page, Repository } from './facts';
-import FirstChoice from './FirstChoice.vue';
 import { needsOf, onItsWay } from './needs';
 import NeedsYou from './NeedsYou.vue';
 import { useOffersStore } from './offers';
@@ -26,7 +27,7 @@ import ReleaseButton from './ReleaseButton.vue';
 import ReleaseDialog from './ReleaseDialog.vue';
 import ReleasesTab from './ReleasesTab.vue';
 import RepositoryTiles from './RepositoryTiles.vue';
-import SetupTab from './SetupTab.vue';
+import ShipSetup from './ShipSetup.vue';
 import StandingHead from './StandingHead.vue';
 import { useShippingStore } from './state';
 import UnreleasedTab from './UnreleasedTab.vue';
@@ -55,26 +56,35 @@ const linkOf = (r: Repository) => ({ path: route.path, query: { ...route.query, 
 const needs = computed(() => !!page.data.value && needsOf(page.data.value, production.data.value).count > 0);
 
 const github = computed(() => repository.value?.url || undefined);
-useBarCommands(() => (github.value ? [{ id: 'github', label: 'GitHub', icon: 'github', run: () => { window.open(github.value, '_blank', 'noopener'); } }] : []));
+const SETUP = workspaceSettings('shipping');
+useBarCommands(() => (!repository.value ? [] : [
+  { id: 'setup', label: 'Setup', icon: 'settings', run: () => { void router.push(SETUP); } },
+  ...(github.value ? [{ id: 'github', label: 'GitHub', icon: 'github', run: () => { window.open(github.value, '_blank', 'noopener'); } } as const] : []),
+]));
 
-// The first time, what was found in the repositories stands where the number will be.
-const first = computed(() => (offers.undecided && !draft.value ? offers.offers.find((o) => !o.names.length || o.names.includes(repository.value?.name ?? '')) : undefined));
+// Until a repository makes releases, the page has what was found in it, and the way to begin.
+const open = useOpenWorkspaceStore();
 const draft = ref<Patch | null>(null);
-function change(patch: Patch) {
-  draft.value = patch;
-  void show('setup');
+watch(() => repository.value?.folder, () => { draft.value = null; });
+const isUnset = (r: Repository) => !r.by_tag && (open.state?.workspace.shipping_of[r.folder] ?? open.state?.workspace.shipping)?.release === 'none';
+const offer = computed(() => offers.offers.find((o) => (!o.names.length || o.names.includes(repository.value?.name ?? ''))
+  && (offers.undecided || (o.shipping.release === 'tag' && !!repository.value && isUnset(repository.value)))));
+function begin({ folder }: Repository) {
+  const { shipping, shipping_of, folders } = open.state!.workspace;
+  const own = shipping_of[folder];
+  draft.value = own || folders.length > 1 ? { shipping_of: { ...shipping_of, [folder]: own ?? shipping } } : { shipping };
 }
+const hasHead = (r: Repository) => releases(r) || offers.undecided;
 
 const sources = computed(() => production.data.value?.sources.length ?? 0);
 const choosingSources = ref(false);
-type Tab = 'unreleased' | 'releases' | 'errors' | 'setup';
+type Tab = 'unreleased' | 'releases' | 'errors';
 const show = (tab: Tab) => router.replace({ query: { ...route.query, tab } });
 const isWaiting = (r: Repository) => r.waiting.length > 0 || !!r.problem || onItsWay(page.data.value!, production.data.value, r.folder).any;
 const tabsOf = (r: Repository) => [
   ...(!releases(r) || isWaiting(r) ? [{ id: 'unreleased', label: releases(r) ? 'Unreleased' : 'Commits' } as const] : []),
   ...(r.releases.length || r.deployed.length ? [{ id: 'releases', label: 'Releases' } as const] : []),
   ...(sources.value || production.error.value ? [{ id: 'errors', label: 'Errors' } as const] : []),
-  { id: 'setup', label: 'Setup' } as const,
 ];
 
 const releasing = ref<Repository | null>(null);
@@ -92,27 +102,28 @@ const nothing = (all: Page) => !all.repositories.length;
       <NeedsYou v-if="page.data.value" :page="page.data.value" :production="production.data.value" @changed="page.reload()" @errors-changed="production.reload()" />
       <RepositoryTiles v-if="several" :repositories="repositories" :chosen="repository!.folder" :link-of="linkOf" />
     </template>
-    <template v-if="repository ? first || releases(repository) : page.loading.value" #name>
+    <template v-if="repository ? hasHead(repository) || !offers.known : page.loading.value" #name>
       <h1 v-if="!repository || !offers.known" class="shipping__blank" aria-label="Shipping" />
-      <FirstChoice v-else-if="first" :offer="first" :text="found(first, repository.releases[0]?.tag, several)" :busy="offers.busy()" @take="offers.take(first)" @change="change(first.patch)" @aside="offers.putAside(first)" />
       <StandingHead v-else :repository="repository" />
     </template>
-    <template v-if="repository && offers.known && !first && releases(repository)" #actions>
-      <ReleaseButton :repository="repository" :second="needs" @release="releasing = repository" />
+    <template v-if="repository && offers.known && hasHead(repository)" #actions>
+      <button v-if="isUnset(repository) && !offer && !draft" type="button" class="btn ghost" @click="begin(repository)">Set up…</button>
+      <ReleaseButton v-else :repository="repository" :second="needs" @release="releasing = repository" />
     </template>
-    <InBar v-if="github && !barIsTight" place="tools">
-      <a class="icon-btn" :href="github" target="_blank" rel="noopener" :aria-label="`${repository!.name} on GitHub`" title="GitHub"><LogoMark name="github" plain :size="18" /></a>
+    <InBar v-if="repository && !barIsTight" place="tools">
+      <RouterLink class="icon-btn" :to="SETUP" aria-label="Setup" title="Setup"><AppIcon name="settings" :size="16" /></RouterLink>
+      <a v-if="github" class="icon-btn" :href="github" target="_blank" rel="noopener" :aria-label="`${repository!.name} on GitHub`" title="GitHub"><LogoMark name="github" plain :size="18" /></a>
     </InBar>
     <LoadState :of="page" failed="The repositories could not be loaded." :is-empty="nothing">
       <template #default="{ value }">
         <template v-if="repository">
           <PageTabs v-slot="{ tab }" label="Shipping" :tabs="tabsOf(repository)" of-page>
+            <ShipSetup v-if="tab !== 'errors'" v-model:draft="draft" :repository="repository" :offer="offer" :first="!needs && !repository.by_tag" />
             <UnreleasedTab v-if="tab === 'unreleased'" :page="value" :production="production.data.value" :repository="repository" @changed="page.reload()" @errors-changed="production.reload()" />
             <ReleasesTab v-else-if="tab === 'releases'" :repository="repository" />
-            <LoadState v-else-if="tab === 'errors'" :of="production" failed="The errors could not be loaded.">
+            <LoadState v-else :of="production" failed="The errors could not be loaded.">
               <template #default="{ value: state }"><ErrorsTab :state="state" @sources="choosingSources = true" @changed="production.reload()" /></template>
             </LoadState>
-            <SetupTab v-else v-model:draft="draft" :repositories="value.repositories" :sources="sources" :above="first" @sources="choosingSources = true" />
           </PageTabs>
         </template>
       </template>
