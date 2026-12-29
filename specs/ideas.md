@@ -97,7 +97,7 @@ git show <commit>^:<path>
 *From* `…/spec-planning-ux.md`, `…/spec-archival.md`
 
 ### Give a task what its spec builds on
-**Open.** A task could get the full prompt, the result and a summary of the changes of the tasks it depends on, and little about the rest. Today `board.json` shortens all others alike, to 500 characters of the prompt and 1,000 of the result, and a dispatched task gets its own spec without the design in the parent. Close to it are [messages between tasks](shared/messages-between-tasks.md) and question 8 of [sessions that spawn and fork](shared/sessions-that-spawn-and-fork.md).
+**Open.** A task could get the full prompt, the result and a summary of the changes of the tasks it depends on, and little about the rest. Today `board.json` shortens all others alike, to 500 characters of the prompt and 1,000 of the result, and a dispatched task gets its own spec without the design in the parent. Close to it are [messages between tasks](shared/messages-between-tasks.md) and the second question of [sessions that fork](shared/sessions-that-spawn-and-fork.md).
 *From* `local/spec-coordination/spec-coordination.md`
 
 ### How far an agent goes alone follows from the spec
@@ -155,7 +155,7 @@ git show <commit>^:<path>
 ## Agents and workflows
 
 ### Conditions other than a verdict
-**Open.** A step can judge the work and send it back, see [Agents and Workflows](shared/agents-and-workflows.md). A workflow cannot choose between two ways by another fact, such as which files have changed, and nobody had a concrete case for that. Decide it together with [sessions that spawn and fork](shared/sessions-that-spawn-and-fork.md), where the agent chooses at run time and nobody arranges agents in advance.
+**Open.** A step can judge the work and send it back, see [Agents and Workflows](shared/agents-and-workflows.md). A workflow cannot choose between two ways by another fact, such as which files have changed, and nobody had a concrete case for that. In [workflows that agents make](shared/workflows-by-agents.md) the agent chooses at run time, and that may be enough.
 *From* `local/agents-and-flows.md`, `local/agents-and-flows/flow-engine.md`, `shared/agent-abstraction.md`
 
 ### Agents, workflows and prompts that belong to a repository
