@@ -316,7 +316,7 @@ Before you update:
 
 - API: `GET` and `POST …/projects`, `PATCH …/projects/{project}` and
   `POST …/projects/{project}/work`. Tasks, routines, chats and notes have `project`, and
-  `GET …/tasks?archived=true` takes it. The stream of tasks has the event `projects`.
+  `GET …/tasks/archived` takes it. The stream of tasks has the event `projects`.
   `POST …/notes/{note}/share` shares a note with the team, and `DELETE` takes it back.
 
 - API: `POST …/projects/{project}/lead` leaves a project to somebody else on a shared board.
@@ -644,6 +644,33 @@ Before you update:
 
 - What a chat has cost stands in its heading, and no longer below each answer.
 
+### The board
+
+- **The backlog has an order without dragging.** **Move to the top** in the menu of a task puts
+  it before all others, also those that the filter hides. With the focus on a card, **Alt** and
+  the up or down arrow move it by one place.
+
+- **The board says when a part of the automation has stopped.** The dot on **Automation** is
+  amber, and the switch inside says that it was stopped by an error and tries again soon. Point
+  at that sentence to read the error.
+
+- **Editing a task no longer replaces a text that you have not seen.** When the text was changed
+  elsewhere while you edited it, the form shows the other text, and you choose which one stays.
+
+- **Every open window shows the workspace as it is.** Its name, its folders, the switches of the
+  automation and its other settings follow a change in another window, or one that Wallfacer
+  has made, at once.
+
+- A board with many tasks needs far less of the browser: a card is drawn again only when
+  something on it has changed.
+
+- API: `PATCH …/tasks/{id}` takes `was`, the `prompt` and the `criteria` that a new text was
+  written for. If the task has another text by now, nothing is changed, and the answer is 409 with
+  the code `task_text_changed` and the present text in `details`.
+
+- API: the stream of tasks has the event `workspace` with the state of the workspace, at the
+  start and after each change.
+
 ### Schedule
 
 - **The week is in sight as a whole.** It scrolls neither sideways nor up and down inside
@@ -818,6 +845,10 @@ Before you update:
 
 - API: a list without entries is `[]` in every answer and every stream. Some were `null`.
 
+- API: the archived tasks are at `GET …/tasks/archived`, in place of `GET …/tasks?archived=true`.
+  `GET …/tasks/{id}/events` answers in one form: an object with `events`, also without a query,
+  where it was a plain list.
+
 - API: `PATCH /api/auth/me` is gone, use `POST /api/me/switch-org`. `POST …/git/open-folder`
   takes `workspace` and not `path`. A message to an agent is the event `message`, also in
   older tasks, where it was `feedback`.
@@ -862,6 +893,17 @@ Before you update:
 
 - A task whose agent crashed while no agents could be started is tried again by itself once
   they can.
+
+- What an agent answers to a shared comment always arrives. It could get lost when the comment
+  was sent to the agent again just as its earlier answer reached the server.
+
+- After a switch to another workspace, its comments no longer show the error of the one before.
+
+- A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the
+  page says that the file is no text, or shows the text.
+
+- When something other than Wallfacer answers a request, such as the page of a network to sign
+  in, the console says so.
 
 - A chat says that its reply was stopped when Wallfacer or the computer ended while the agent
   answered.

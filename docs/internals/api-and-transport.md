@@ -229,14 +229,14 @@ The connection ends with its last shell. A shell belongs to the workspace in whi
 
 ## The Events of a Task
 
-`GET …/tasks/{id}/events` gives the whole history of a task as a list. With `after`, `limit` or `types` it gives a page:
+`GET …/tasks/{id}/events` gives the history of a task: all of it, or a page with `after`, `limit` or `types`. Both have one form:
 
 ```json
 { "events": [], "next_after": 347, "has_more": true, "total_filtered": 250 }
 ```
 
 - `after` is the number of the last event that the client has. The next page is asked for with `next_after`.
-- `limit` is 200 unless given, and at most 1,000.
+- `limit` is 200 for a page unless given, and at most 1,000.
 - `types` names [kinds of events](data-and-storage.md#events), separated by commas. An unknown one is refused.
 - `total_filtered` counts all events of these types after `after`.
 
@@ -256,7 +256,8 @@ The console imports types from `frontend/src/api/types.ts`, which passes the gen
 2. Write its handler. One about a workspace is a method of `Board` in `internal/handler`, which has the tasks, chats and folders of that workspace. It is called only after the check, so it does not ask who may see the workspace. Any other is a method of `Handler`. Read the body with `decodeBody`, refuse with `fail`, answer with `reply.JSON`, open a stream with `openStream`. What only the computer of a person can do, such as a window of its system, is a method of `Edge` in `internal/edge`, or a function there that is given the board.
 3. Add it to a table in `internal/edge/endpoints.go`, under the same name, with what a request needs: `coreEndpoints`, or `ownEndpoints` for what is in `internal/edge` or needs the credentials of the person. A handler about a workspace stands in `board`, any other in `serve`. `handler.WithTask` reads the `{id}` of a task. The server does not start with a route that has no entry, with an entry that has no route, nor with a route about a workspace that its board does not answer.
 4. Run `make api-contract`. It finds the types of the body and of the answer itself. `//ts:export Name` gives a type another name in the console, and marks one that no route gives, such as that of an event in a stream.
-5. Test it with a request, and test each refusal by its code. `internal/edge/server_workspace_access_test.go` asks every route as somebody who may not see the workspace, and covers the new one by itself.
+5. In the console, ask with `call('METHOD /address', { … })` from `frontend/src/stores/call.ts`. The compiler knows from the address which parts and which body it needs, and what comes back. `request` in `api/client.ts` is for what is no JSON, such as a file.
+6. Test it with a request, and test each refusal by its code. `internal/edge/server_workspace_access_test.go` asks every route as somebody who may not see the workspace, and covers the new one by itself.
 
 ## Metrics
 
