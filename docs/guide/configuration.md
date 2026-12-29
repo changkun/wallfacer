@@ -158,7 +158,7 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 
 Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
 
-1. Press **Create a key in Linear**. It opens the page of your account there where you create a personal key. Let it read and write; with a key that only reads, issues are listed and stay open when the work is merged.
+1. Press **Create a key with read and write access**. It opens the page of your account in Linear where you create a personal key. With a key that only reads, issues are listed and stay open when the work is merged.
 2. Enter the key and press **Connect**. Wallfacer tries the key at once and shows whose it is.
 
 Wallfacer sees the issues that you see, and what it closes carries your name. The key is kept where the [API keys](#key-storage) are, in the keyring or in the file `linear.secret`, and is not shown again. Agents do not get it. A person has one key here, so the issues are those of one workspace of Linear.
