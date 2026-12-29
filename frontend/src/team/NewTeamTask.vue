@@ -29,10 +29,9 @@ async function add() {
 
 <template>
   <AppDialog :open="open" title="New task" size="wide" :initial-focus="() => fields?.element()" @close="emit('close')">
-    <div class="new-team-task">
-      <WhoField v-model="draft.who" :board="board" />
-      <TeamTaskFields ref="fields" v-model="draft.text" :board="board" @submit="add" />
-    </div>
+    <TeamTaskFields ref="fields" v-model="draft.text" :board="board" @submit="add">
+      <template #who><WhoField v-model="draft.who" :board="board" /></template>
+    </TeamTaskFields>
     <template #foot>
       <p class="new-team-task__error" role="alert">{{ adding.error.value }}</p>
       <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add task' }}</button>
@@ -41,11 +40,6 @@ async function add() {
 </template>
 
 <style scoped>
-.new-team-task {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 .new-team-task__error {
   flex: 1;
   margin: 0;

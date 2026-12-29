@@ -82,6 +82,9 @@ export function matches(id: ShortcutId, e: KeyboardEvent, mac = isMac()): boolea
   return e.key.toLowerCase() === key || (key === '`' && e.code === 'Backquote');
 }
 
+/** Whether a key in a form sends it. Both keys do on every system. */
+export const isSubmit = (e: KeyboardEvent) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented;
+
 export function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement
     && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));

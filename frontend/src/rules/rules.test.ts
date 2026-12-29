@@ -94,7 +94,6 @@ describe('a choice of the model', () => {
     serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'GET /agent/commands': [], 'GET /files': { files: [] } });
     underRules({ accounts: ['claude'] });
     await show(screen, { pinia, props });
-    if ('open' in props) await press(/^More options/);
     await press(field);
     expect(options()).toContainEqual(['Sonnet', null, undefined]);
     expect(options()).toContainEqual(['CursorNot allowed', 'true', 'Not allowed by Acme']);

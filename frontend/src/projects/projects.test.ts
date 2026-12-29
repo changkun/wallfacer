@@ -150,14 +150,14 @@ describe('a new task', () => {
     };
     await add();
     expect(control('Project').textContent).toContain('General');
-    await press('Add to backlog');
+    await press('Add task');
     await open('Reports');
     await add();
     expect(control('Project').textContent).toContain('Reports');
-    await press('Add to backlog');
+    await press('Add task');
     await add();
     await choose('Project', 'General');
-    await press('Add to backlog');
+    await press('Add task');
     expect(server.sent('POST /tasks').map((b) => (b as { project?: string }).project)).toEqual([undefined, 'p1', undefined]);
   });
 });

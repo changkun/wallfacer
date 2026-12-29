@@ -49,7 +49,7 @@ const mayLeave = () => !before.value || JSON.stringify(form.value) === before.va
 <template>
   <AppDialog open title="Fix error" :description="note.fault.title" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
     <LoadState :of="details" failed="The error details could not be loaded.">
-      <TaskForm ref="fields" v-model="form" @submit="add(!!names.start)" />
+      <TaskForm ref="fields" v-model="form" @submit="add(false)" />
     </LoadState>
     <template #foot>
       <p class="repair__error" role="alert">{{ adding.error.value }}</p>
