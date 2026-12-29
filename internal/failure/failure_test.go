@@ -39,6 +39,7 @@ func TestAnswer_LogsNoRequestThatWasGivenUp(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
 	t.Cleanup(func() { slog.SetDefault(before) })
 	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
 	r := httptest.NewRequestWithContext(ctx, "GET", "/diff", nil)
 	for _, want := range []int{1, 1} {
 		failure.Internal.Answer(httptest.NewRecorder(), r, errors.New("git: signal: killed"))
