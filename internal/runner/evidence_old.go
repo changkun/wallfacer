@@ -8,8 +8,10 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -45,6 +47,48 @@ func (x *taskRun) haveChanged(ctx context.Context, files trees) bool {
 		}
 	}
 	return false
+}
+
+// checkedLast reports whether the agent has written its evidence after its last change of a file.
+// It has seen the work as it is then, and what it left as it was still stands. An answer to the
+// contrary costs a whole turn, so nothing that is not known counts as checked.
+func (x *taskRun) checkedLast(ctx context.Context) bool {
+	written, err := os.Stat(x.evidenceFile())
+	if err != nil {
+		return false // it is missing, which the agent is told
+	}
+	task, err := x.read()
+	if err != nil {
+		x.check("whether files have changed since they were checked", err)
+		return false
+	}
+	for folder, worktree := range task.WorktreePaths {
+		files, err := changedIn(ctx, task, folder)
+		if err != nil {
+			logger.Runner.Warn("the evidence counts as older than the files", "task", x.id, "folder", folder, "error", err)
+			return false
+		}
+		for _, file := range files {
+			if changed, err := lastChange(filepath.Join(worktree, filepath.FromSlash(file))); err != nil || changed.After(written.ModTime()) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// lastChange returns when a file was written, or for one that is deleted when the folder in which
+// it was has changed.
+func lastChange(file string) (time.Time, error) {
+	info, err := os.Lstat(file)
+	for errors.Is(err, fs.ErrNotExist) && filepath.Dir(file) != file {
+		file = filepath.Dir(file)
+		info, err = os.Stat(file)
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
 }
 
 // onlyMerged reports whether the files of a working copy have gone from one tree to another only

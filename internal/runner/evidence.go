@@ -206,7 +206,7 @@ func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput,
 	case now.Question != "":
 		now = x.pause(now)
 	}
-	evidence.Follow(s.entries, now.Entries, changed)
+	evidence.Follow(s.entries, now.Entries, changed && !x.checkedLast(ctx))
 	s.missing, s.pauses = slices.Concat(now.Missing, evidence.ToRepeat(now.Entries)), now.Question != ""
 	if len(now.Entries) == 0 || !changed && slices.Equal(now.Entries, s.entries) {
 		return

@@ -4,11 +4,13 @@
 package runner_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,6 +43,7 @@ type reply struct {
 	Hold   bool              // wait until the test calls release
 	Files  map[string]string // files to write in the working folder, or at a path with a variable
 	Git    [][]string        // git commands to run there
+	Late   map[string]string // files that it writes after those, when it has handed in its evidence
 	Mute   bool              // hand in no evidence for that by itself
 	Stdout string
 	Stderr string
@@ -131,10 +134,13 @@ func runFakeAgent(dir string) int {
 			return fail(err)
 		}
 	}
-	for name, content := range rep.Files {
-		name = os.ExpandEnv(name)
-		if err := errors.Join(os.MkdirAll(filepath.Dir(name), 0o755), os.WriteFile(name, []byte(content), 0o600)); err != nil {
-			return fail(err)
+	now := time.Now()
+	for i, files := range []map[string]string{rep.Files, rep.Late} {
+		for _, name := range slices.SortedFunc(maps.Keys(files), evidenceLast) {
+			to, at := os.ExpandEnv(name), now.Add(time.Duration(i)*time.Second) // later for a clock that ticks slowly too
+			if err := errors.Join(os.MkdirAll(filepath.Dir(to), 0o755), os.WriteFile(to, []byte(files[name]), 0o600), os.Chtimes(to, at, at)); err != nil {
+				return fail(err)
+			}
 		}
 	}
 	for _, args := range rep.Git {
@@ -153,6 +159,13 @@ func runFakeAgent(dir string) int {
 
 // someEvidence is what an agent hands in for its work in a test that is about something else.
 const someEvidence = `{"requirements": [{"says": "It works", "by": "output", "run": "true", "after": "exit code 0"}]}`
+
+// evidenceLast is the order in which an agent writes files: it shows what it has checked when the
+// work is done.
+func evidenceLast(a, b string) int {
+	last := func(name string) int { return strings.Count(name, handedIn) }
+	return cmp.Or(cmp.Compare(last(a), last(b)), cmp.Compare(a, b))
+}
 
 // materialIn returns the files of a folder that was made for one agent, and nothing for any
 // other folder.

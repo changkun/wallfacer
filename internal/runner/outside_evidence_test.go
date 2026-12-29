@@ -37,6 +37,12 @@ func showing(text, evidence string, files map[string]string) reply {
 	return rep
 }
 
+// late has the agent change a file after it has shown what it has checked.
+func late(rep reply, file, content string) reply {
+	rep.Late = map[string]string{file: content}
+	return rep
+}
+
 // showChecked has the agent of a task show that it has checked its work.
 func (b *bench) showChecked(task *store.Task) {
 	b.t.Helper()
@@ -99,7 +105,7 @@ func TestEdge_Evidence(t *testing.T) {
 	if b.tell(task, "Why dark?"); len(b.taskLaunches()) != 3 {
 		t.Errorf("%d turns, want that an agent which has changed nothing is not asked", len(b.taskLaunches()))
 	}
-	if again := b.told(2); !strings.Contains(again, "Why dark?\n\nWhen you change files, test your work again and bring") || strings.Contains(again, "These requirements are given") {
+	if again := b.told(2); !strings.Contains(again, "Why dark?\n\nWhen you change files, test your work again, and then bring") || strings.Contains(again, "These requirements are given") {
 		t.Errorf("the agent is told %q, want a reminder alone", again)
 	}
 }
@@ -157,9 +163,9 @@ func TestEdge_EvidenceGetsOld(t *testing.T) {
 	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
 		showing("dark", both, map[string]string{"theme.css": "dark"}),
 		says("I only looked."),
-		showing("darker", strings.Replace(both, "1 s", "2 s", 1), map[string]string{"theme.css": "darker"}),
+		late(showing("darker", strings.Replace(both, "1 s", "2 s", 1), nil), "theme.css", "darker"),
 		showing("It is still dark.", strings.Replace(both, "1 s", "2 s", 1), nil),
-		showing("black", strings.Replace(both, "1 s", "3 s", 1), map[string]string{"theme.css": "black"}),
+		late(showing("black", strings.Replace(both, "1 s", "3 s", 1), nil), "theme.css", "black"),
 		says("I do not know."),
 		held(showing("", "", map[string]string{"theme.css": "darkest"})),
 	}}))
@@ -190,6 +196,21 @@ func TestEdge_EvidenceGetsOld(t *testing.T) {
 	b.settle()
 	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast (old)\n"; got != want {
 		t.Errorf("after a turn that was stopped %q is stored, want %q", got, want)
+	}
+}
+
+// TestEdge_EvidenceWrittenLast has an agent show what it has checked after its last change. What it
+// left as it was still stands, and it is not asked for each of them once more.
+func TestEdge_EvidenceWrittenLast(t *testing.T) {
+	t.Parallel()
+	const dark = `{"requirements": [{"says": "It is dark", "by": "test", "run": "check", "after": "ok"}`
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
+		showing("dark", dark+"]}", map[string]string{"theme.css": "dark", "old.css": ""}),
+		showing("darker", dark+`, {"says": "It is fast", "by": "output", "run": "time it", "after": "1 s"}]}`, map[string]string{"theme.css": "darker"}),
+	}}))
+	task := b.tell(b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})), "darker")
+	if n := len(b.taskLaunches()); n != 2 || task.Evidence != (evidence.Count{Shown: 2}) {
+		t.Errorf("counted %+v after %d turns, want both to stand after 2", task.Evidence, n)
 	}
 }
 
