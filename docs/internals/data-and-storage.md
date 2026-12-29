@@ -253,7 +253,7 @@ Everything that answers about many tasks at once follows the rule too: lists, su
 
 The store keeps the title, the prompt, the tags and the summary text of every task in lower case in memory, so that a search does not read the disk.
 
-A search has at least two characters. Each word that starts with `#` must equal a whole tag. `#"two words"` stands for a tag with a space. Every other word must occur in the title, the prompt, the tags or the summary, or be the beginning of the ID. All words must match. The answer has at most 50 tasks, the last changed first, and includes archived ones.
+A search has at least two characters. Each word that starts with `#` must equal a whole tag. `#"two words"` stands for a tag with a space. Every other word must occur in the title, the prompt, the tags or the summary, or be the beginning of the ID. One with up to three letters counts only at the beginning of a word, since "re" is in "there" as well; `internal/pkg/wordplace` has this rule for all searches of the server, and `lib/wordPlace.ts` for those of the console. All words must match. The answer has at most 50 tasks, the last changed first, and includes archived ones.
 
 ## Costs
 
