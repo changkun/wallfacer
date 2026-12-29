@@ -19,7 +19,12 @@ const select = (id: K) => router.replace({ query: { ...route.query, tab: id } })
 
 // In a narrow window not all tabs have room, and a link can lead to one beside those that are seen.
 const chosen = () => list.value?.querySelector<HTMLElement>('[aria-selected="true"]');
-const bringIntoSight = () => chosen()?.scrollIntoView({ block: 'nearest', inline: 'center' });
+// Only the line of tabs moves: the page opens at its top, whatever it has above them.
+function bringIntoSight() {
+  const tab = chosen()?.getBoundingClientRect();
+  const bar = list.value?.getBoundingClientRect();
+  if (tab && bar) list.value!.scrollLeft += tab.left + tab.width / 2 - (bar.left + bar.width / 2);
+}
 onMounted(bringIntoSight);
 watch(open, bringIntoSight, { flush: 'post' });
 
