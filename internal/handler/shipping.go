@@ -45,7 +45,7 @@ const (
 
 var (
 	failReleaseNotByTag = newFailure(http.StatusConflict, "release_not_by_tag",
-		"This repository is not released by version tags. Choose that on the page Shipping, under Setup.")
+		"This repository is not released by version tags. Choose that in the settings of the workspace, under Shipping.")
 	failReleaseVersion = newFailure(http.StatusUnprocessableEntity, "release_version_invalid",
 		"This cannot be the name of a version. Use letters, digits, dots and dashes, such as v1.0.0.")
 	failReleaseExists = newFailure(http.StatusConflict, "release_exists",
