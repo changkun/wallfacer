@@ -69,7 +69,7 @@ watch(() => route.fullPath, closeDrawer);
         :title="collapsed ? 'Widen the navigation' : 'Narrow the navigation'"
         :aria-label="collapsed ? 'Widen the navigation' : 'Narrow the navigation'" @click="emit('toggle')"
       ><AppIcon name="sidebar" :size="14" /></button>
-      <WorkspaceBranches v-if="!folded && workspace.id" />
+      <WorkspaceBranches v-if="workspace.id" :folded="folded" />
     </div>
 
     <nav v-marker class="rail-nav" aria-label="Pages">

@@ -152,9 +152,24 @@ describe('the branches', () => {
     serve({ 'GET /git/status': [folder, { ...folder, path: '/x', name: 'notes', is_git_repo: false }] });
     const { host } = await show(WorkspaceBranches, { pinia });
     expect(host.querySelectorAll('li')).toHaveLength(1);
-    expect(control('Push').title).toBe('Push 1 commit to the remote');
-    expect(control('Rebase').title).toBe('Rebase topic on main, which has 3 new commits');
-    expect(() => control('Pull')).toThrow();
+    expect(control('Push 1 commit to the remote').textContent!.replace(/\s+/g, '')).toBe('Push1');
+    expect(control('Rebase topic on main, which has 3 new commits')).toBeTruthy();
+    expect(() => control(/^Pull/)).toThrow();
+  });
+
+  it('offers nothing where nothing would change', async () => {
+    serve({ 'GET /git/status': [{ ...folder, ahead_count: 0, behind_main_count: 0 }] });
+    const { host } = await show(WorkspaceBranches, { pinia });
+    expect(host.textContent).toContain('topic');
+    expect([...host.querySelectorAll('button')].map((b) => b.textContent!.trim())).toEqual(['topic']);
+  });
+
+  it('says in the narrow sidebar too that there are commits to pull, and pulls them', async () => {
+    const server = serve({ 'GET /git/status': [{ ...folder, ahead_count: 0, behind_count: 2 }], 'POST /git/sync': {} });
+    const { host } = await show(WorkspaceBranches, { pinia, props: { folded: true } });
+    expect(host.textContent).not.toContain('topic');
+    await press('Pull 2 commits from the remote');
+    expect(server.sent('POST /git/sync')).toHaveLength(1);
   });
 
   it('follows the stream', async () => {
@@ -181,7 +196,7 @@ describe('the branches', () => {
     await show(WorkspaceBranches, { pinia });
     openWorkspace('two', two.folders);
     await settle();
-    await press('Pull');
+    await press('Pull 1 commit from the remote');
     expect(server.sent('POST /git/sync')).toHaveLength(1);
     expect(toasts()).toEqual(['topic is up to date with its remote.']);
   });
@@ -192,7 +207,7 @@ describe('the branches', () => {
       'POST /git/rebase-on-main': new Refusal(409, 'The work of a task is landing in this repository now.', 'git_work_lands'),
     });
     await show(WorkspaceBranches, { pinia });
-    await press('Rebase');
+    await press(/^Rebase topic/);
     expect(toasts()).toEqual([expect.stringContaining('The work of a task is landing in this repository now.')]);
   });
 
