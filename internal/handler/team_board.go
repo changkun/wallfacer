@@ -119,9 +119,12 @@ func (s teamSide) Changed() {
 
 // standing says how a task stands, for others.
 func (b *Board) standing(ctx context.Context, t *store.Task, now time.Time) teamboard.Standing {
-	stands := b.whyItNeedsPerson(ctx, t)
+	stands, status := b.whyItNeedsPerson(ctx, t), t.Status
+	if t.WaitsForParts() {
+		status = store.TaskStatusInProgress // others know of no parts
+	}
 	return teamboard.Standing{
-		Status: teamboard.Status(t.Status), Since: standsSince(t), Pulls: pullsOf(t),
+		Status: teamboard.Status(status), Since: standsSince(t), Pulls: pullsOf(t),
 		NeedsPerson: stands.why != "" && now.Sub(t.UpdatedAt) >= stands.after,
 	}
 }
@@ -202,8 +205,12 @@ var errAlreadyLanded = errors.New("the work has landed or is about to")
 // agentStops is how long an agent may take to end when its task goes to somebody else.
 const agentStops = 30 * time.Second
 
-// HandOver ends what works on the task and pushes what there is.
+// HandOver ends what works on the task and pushes what there is. A task with open parts stays,
+// because only this computer knows of them.
 func (s teamSide) HandOver(ctx context.Context, t *store.Task) ([]teamboard.Work, error) {
+	if t.Parts.Open() > 0 {
+		return nil, work.ErrPartsOpen
+	}
 	if t.Status == store.TaskStatusCommitting {
 		if err := s.runner.TakeOut(ctx, t.ID); err != nil {
 			return nil, errors.Join(errAlreadyLanded, err)
@@ -259,6 +266,11 @@ func (s teamSide) LetGo(ctx context.Context, t *store.Task, handedOver bool) err
 	t, err := s.store.GetTask(ctx, t.ID) // handing it over can have ended what it was at
 	if err != nil {
 		return err
+	}
+	if t.Parts.Going > 0 {
+		if err := s.work.Stop(ctx, t.ID); err != nil && !errors.Is(err, store.ErrNotWorking) {
+			return err
+		}
 	}
 	switch t.Status {
 	case store.TaskStatusDone, store.TaskStatusCancelled:

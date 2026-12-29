@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -78,14 +79,30 @@ func (h *Handler) AtWorkspace(id string, do func(*Board) error) error {
 // WithTask hands a request to the board together with the id of the task that
 // its address names. It answers the request itself when the board has no such
 // task or the caller may not see it, so that no route about a task has to ask.
+// A part of a task can only be looked at by this, see [WithTaskOrPart].
 func WithTask(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID)) func(*Board, http.ResponseWriter, *http.Request) {
+	return withTask(serve, func(r *http.Request, t *store.TaskRecord) bool { return !t.IsPart() || r.Method == http.MethodGet })
+}
+
+// WithTaskOrPart is [WithTask] for a change that people can make to a part of a task too. What
+// becomes of its work is otherwise up to the agent that has split the task.
+func WithTaskOrPart(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID)) func(*Board, http.ResponseWriter, *http.Request) {
+	return withTask(serve, func(*http.Request, *store.TaskRecord) bool { return true })
+}
+
+func withTask(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID), may func(*http.Request, *store.TaskRecord) bool) func(*Board, http.ResponseWriter, *http.Request) {
 	return func(b *Board, w http.ResponseWriter, r *http.Request) {
 		id, ok := PathID(w, r)
 		if !ok {
 			return
 		}
-		if _, ok := b.store.FindTask(r.Context(), principalFromRequest(r), id); !ok {
+		task, ok := b.store.FindTask(r.Context(), principalFromRequest(r), id)
+		if !ok {
 			fail(w, r, failTaskNotFound, nil)
+			return
+		}
+		if !may(r, &task) {
+			fail(w, r, failTaskIsPart, nil)
 			return
 		}
 		serve(b, w, r, id)
