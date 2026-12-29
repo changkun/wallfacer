@@ -59,8 +59,9 @@
 .md-field--writing > :deep(.md-field__add) {
   order: 3;
 }
+/* With a width of nothing it would stay in the line of the text, under it, where nobody can press it. */
 .md-field--writing > .prompt-box__bar {
-  flex: 1;
+  flex: 1 1 80px;
   justify-content: flex-end;
   min-width: 0;
 }

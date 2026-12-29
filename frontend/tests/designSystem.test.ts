@@ -459,10 +459,14 @@ describe('what a component may set by itself', () => {
     expect(sizes, 'sizes that have a token').toEqual([]);
   });
 
-  // A date that is chosen makes the line longer than a phone is wide.
-  it('the options of a task stay in one line on a phone, and its schedule has rows for a finger', () => {
+  // With a width of nothing the bar stayed in the line of the text and under it, so Save of a new note could not be pressed.
+  it('the bar of a field at the foot has a width of its own, which puts it below the text', () => {
+    expect(rules.find(({ at }) => at === 'foot-field.css .md-field--writing > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
+  });
+
+  it('two lines of the options of a task leave each other the room of a finger, and its schedule has rows for one', () => {
     const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
-    expect(onPhone).toMatch(/\.option-line \{\s*flex-wrap: nowrap;\s*overflow-x: auto;/);
+    expect(onPhone).toMatch(/\.option-line \{\s*row-gap: calc\(var\(--touch\) - var\(--h-control-sm\)\);/);
     expect(rules.find(({ at }) => at === 'ScheduleField.vue .schedule-field__ways > button')!.does).toContain('var(--touch)');
   });
 

@@ -74,6 +74,7 @@ const most = computed(() => Math.max(1, ...all.value.map((r) => r.commits)));
 .releases__tool {
   display: flex;
   justify-content: flex-end;
+  margin-bottom: calc((max(var(--touch), var(--h-control-sm)) - var(--h-control-sm)) / 2);
 }
 .releases {
   display: grid;

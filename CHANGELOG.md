@@ -10,1473 +10,686 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
-Wallfacer now works for a team. Several people share **one board**, each with agents on a
-computer of their own, and an organization can say what it requires of the work. You choose
-a **model** and no longer a program, and one account is enough, whichever it is. You can try
-a change in a **preview** before you merge it, write **comments** that an agent answers,
-review pull requests of others, begin a task with an issue on GitHub or in Linear, and see
-what is wrong **in production**. A workspace can have **projects**, and every screen says less.
-
-Before you update:
-
-- **Stop Wallfacer.** This version converts what earlier ones have stored, once, when you start
-  it for the first time. An earlier one that still runs would write its old form over it. The
-  files that change are kept as they were; see "The first start after this update".
-- **No limit stops a task any more.** If you relied on one to keep costs down, read "Budgets in
-  place of limits" first: automation and routines go on without it.
-- If you had chosen the program or the model for your agents, look at **Settings › Models**
-  after the start; see "Models".
-- If you pressed **Sign in** for Claude or OpenAI in the settings of an earlier
-  version, sign in once more under **Settings › Models**. A sign-in from the terminal, an API key
-  and a token of `claude setup-token` go on working; see "Signing in to Claude and OpenAI".
-- **The first start converts the working copies of all tasks**, and v0.8.0 cannot go on with them
-  afterwards. If you may want to go back, first finish the tasks that have begun, also those that
-  failed, or cancel the ones whose changes you do not need.
-- **The first start also deletes the files of tasks that have not changed for 7 days**, such as
-  installed packages. Their changes stay. So do the files of a copy with a `.env` file, a key
-  or a database that your folder does not have. If git ignores something else that you need,
-  copy it out of `~/.wallfacer/worktrees` first; see "Working copies of tasks".
-- If you made agents of your own before v0.7.0, or wrote their files yourself, look at **Files of
-  the task** in each. One that only reads is now started so that it changes no files; see "Agents
-  and workflows".
-- If you open the console through a proxy or a tunnel, it now asks for a code. Get one under
-  **Settings › Devices** at the computer where Wallfacer runs. If others could open it in
-  this way, make a new key as well; see "Fixed".
-- **In a team**, update the server first and then the computers of all members. Save the
-  database with `pg_dump` and stop the old server before you start the new one: v0.8.0 does
-  not start with a database that this version has changed. An updated server exchanges no
-  comments with a computer that has v0.8.0 or older, and such a computer does not follow the
-  rules of the organization.
-- The computer stays awake while Wallfacer runs, and Wallfacer asks GitHub each day whether there
-  is a newer version. You can switch off both; see "Settings".
-- If you are signed in to the console with a latere.ai account, sign in once more after the
-  update.
-- Scripts that use the API: the entries that begin with "API" say what is new and what is
-  gone.
-
-### Signing in to Claude and OpenAI
-
-- **A sign-in lasts, and the settings show it.** **Sign in** for Claude and
-  OpenAI now start Claude Code and Codex, which keep the sign-in and renew it. Until now
-  Wallfacer signed in itself, with a token that ended within hours. If you have signed in this
-  way before, sign in once more. The old token of Claude counts before a sign-in from the
-  terminal until you do, or until you press **Remove**. That of OpenAI is gone after the first
-  start, also when your keys are in the keyring of the computer.
-
-- **Each account is one row that says whether it works**: Connected, Not working, Not tested or
-  Not connected, and what is used, such as who is signed in. A press opens the rest: the reason
-  when it does not work, **Sign in**, **Test** and the fields for a key. A new sign-in and a
-  new key are tested by themselves.
-
-- **Remove** takes a saved token or key away. A saved API key counts before your sign-in, so
-  remove it to use the sign-in.
-
-- **A key that was exported in the terminal no longer counts before your sign-in.** Until now runs
-  were paid with it, or failed with "Invalid API key" when it was not valid. To go on with this
-  key, enter it in the settings.
-
-- **The API key of OpenAI and an address of your own reach Codex.** They did not before.
-
-- The list of the models of OpenAI is that of today.
-
-- API: `POST /api/auth/openai/start` signs in to OpenAI, where the address had `codex`. It returns
-  no `authorize_url` any more. `GET /api/auth/{account}/status` says with what an account is used.
-
-### One Wallfacer for each folder
-
-- **When Wallfacer runs already, `wallfacer run` opens it** in the browser and says where it is.
-  Until now a second one began on another port, worked on the same tasks and wrote over the
-  changes of the first. If the first is just being stopped, the new one waits for it, up to 15
-  seconds.
-
-- **Closing the terminal ends Wallfacer in good order**, together with the agents that work at
-  that moment, as Ctrl-C does. To let it run without its terminal on Linux or macOS, start it
-  with `nohup wallfacer run &`.
-
-- **After a crash, the next start ends the agents that went on.** A second agent could be put to
-  work beside the first in the same files. This works on Linux and macOS.
-
-- **What an agent starts in the background ends with its turn**, such as a development server.
-  A preview and what you start in the terminal go on.
-
-### A second Wallfacer beside the first
-
-- **`wallfacer run -home <folder>` starts one with a folder of its own**: its workspaces, tasks,
-  chats and settings are separate from yours, so you can try something and delete the folder.
-  The sign-ins to Claude, OpenAI and latere.ai are shared. The variable for it is
-  `WALLFACER_HOME`. `status`, `doctor`, `auth`, `backup` and `restore` have the flag too; `status`
-  needs the address with `-addr` as well. `-data` moves only the tasks and notes, as before.
-
-### Fewer pages, each with one purpose
-
-- **The navigation has two groups**: the way of the work, Chat, Plan, Board and Shipping, and
-  what is at hand along it, Schedule, Notes, Files, Whiteboard and Agents.
-
-- **Mission Control is a view of Plan.** **View** in Plan offers the **List**, **Columns** by
-  status and the **Map**, and Plan opens with the one that you chose last. The map does all
-  that Mission Control did, and its old address leads there. A phone has the list and the map.
-
-- **View shows each arrangement as a small drawing of your own specs**, as it does on the board
-  with your tasks. The list is grouped by folder, status or project, in the order that you
-  choose. The menu beside the search lists only the open specs, or those with one status.
-
-- **Plan shows what comes next** while no spec is open: tasks that wait for you, tasks that can
-  start, and specs to go on with. Most have a button for the step; work that you have to look
-  at first opens when you press its name. On a phone, **Next steps** above the list leads
-  there.
-
-- **A finished spec whose code has changed since is Outdated**, everywhere with this one word.
-  **Code changed** on its page shows what is different, **Reopen** makes it a draft again, and
-  **Dismiss** confirms that it still describes the code. One row above the list shows only such
-  specs, and **Dismiss** there confirms all of them; it was called **Dismiss all**.
-
-- **The page of a spec begins with one line**: its status, what speaks against going on, and
-  the next step. The text follows. What else is known of it is under **More**, and what is done
-  rarely is in the menu **⋯**.
-
-- **An empty board shows its four columns**, and **New task** in the backlog. It no longer
-  looks like the chat. A workspace without specs shows the plan too, and **New** begins a spec
-  in the chat.
-
-- **Notes begins with Record and a field.** Press **Record**, write a thought and save it, or
-  add a **Transcript**. There is no empty note to make first, and what you have not saved stays
-  in the field.
-
-- **A recording becomes a note without another press.** After **Stop**, what was said is
-  transcribed, and then an agent writes the summary. While no transcription is chosen, the
-  recording is kept, and both follow once it is.
-
-- **What there is to do stands in the note.** Each entry has **Task** or **Spec** at its end,
-  and then the state of what was made of it. A press on the entry shows its prompt and the
-  sentence it is from. The list beside the text is gone.
-
-- **Every note has a name.** Without a title, it is its first sentence, and a recording is
-  called by its day and time. A note that is still empty when you leave it is deleted.
-
-- **Shipping begins with what waits for you, and then with what you can release**, such as "9
-  tasks to release" with **Release…** beside it. The changes, the releases and the errors of
-  the released app are in tabs below. A row stands for one task, pull request or commit, looks
-  the same everywhere, and says only what is missing.
-
-- **The version and the notes of a release are proposed.** A breaking change raises the first
-  number, a feature the middle one, and everything else the last, if your commit messages say
-  what they are. The notes have one line for each task, and one for each fix or feature that no
-  task made. You can change both.
-
-- **Files is a page.** It begins with what agents have made and with the files that tasks
-  changed last, each below its task. Beside it are the folders of the workspace and a field
-  that finds a file by its name. Files stood beside the board until now, behind a small button.
-  A place such as `main.go:12` in an answer, a file in the changes of a commit, and a file that
-  a spec is behind open there, and the address names the file. New are the comments on code. A
-  picture is shown as one, and a Markdown file as it reads, with **Source** for its text.
-
-- **Files and folders are made, renamed and deleted in the list**, in the menu of a row or with a
-  right click. F2 renames and Delete deletes.
-
-- **Artifacts is a part of Files, and is called Pages.** Pages that agents make for you, such
-  as slides, a report or a chart, are the first thing there. **New** › **Page** begins a
-  request for one in the chat, and old addresses lead there. Wallfacer keeps new pages for each
-  workspace, so that they are no files of your repository. You can download and delete them.
-
-- **Any web page of a repository opens as a page**, wherever its `.html` file is, also those in
-  a folder `artifacts`. **Source** shows its text.
-
-- **A workspace has several drawings.** The name above the drawing leads to the others and to
-  **New**, and beside it you see when it was saved. A drawing can be downloaded as a
-  file, and a file of Excalidraw opened. Your drawing from before is the first one.
-
-- **Shapes**, in the menu **⋯**, has symbols for the whiteboard that are ready: servers,
-  databases, people, documents, the steps of a process, the parts of a screen. Press one or
-  drag it to its place. You can keep shapes of your own there, in this browser, and add
-  libraries of Excalidraw.
-
-- API: `…/whiteboards` has the drawings of a workspace, in place of `…/whiteboard`, which had
-  one. `…/pages` has the pages, in place of `…/artifacts`. `GET …/files/touched` has the files
-  that tasks changed last, and `GET …/explorer/page` the address of a web page in a repository.
-  The list of notes has `name` in place of `title`.
-
-- **An agent makes a spec or tasks of a drawing**: press **Spec** or **Tasks** above it. For a
-  question of your own, press the chat button. The agent gets the picture and the words in it,
-  or only what you have selected.
-
-- **An agent can draw.** Ask for a change in the chat, or on a phone in the field below the
-  drawing. What you draw meanwhile is not lost: when both have changed the drawing, yours is
-  kept beside it as one of its own. The same holds for two windows that change the same shape.
-
-- **Each page has one bar**, with its name, what is open and its tools. The chat button there takes
-  the open drawing, file or note along.
-
-- **How work ships is two choices, Merge and Release**, on the page **Shipping** of the
-  settings of the workspace. The first time, the Shipping page suggests what fits your
-  repository, and you can change it before you take it.
-
-- **Analytics begins with what the money brought**: what was spent for how many tasks, and how
-  many of these were merged, wait, failed or were cancelled. The tasks that cost the most
-  without a result are named. Tokens, tables and times are under **Details**.
-
-### Easier to see and to press
-
-- **Buttons, menus and headings are one or two words**, and rows are lower. What a word leaves
-  open is in its tooltip. On a phone a button is drawn smaller than the place where you can
-  press it, and nothing stays grey after a press.
-
-- **Commits to pull or to push are a colored button** with their number, under the name of the
-  workspace, also in the narrow sidebar. It is only there while there is something to do. Before,
-  it was grey text beside a small arrow. **Rebase** is offered only while the main branch has
-  commits that yours lacks.
-
-- **New commits of a remote are counted without a press.** While you look at Wallfacer, it asks
-  the remote of each repository every three minutes, whatever host it is on. It never asks for
-  a password. On a phone, a dot at **More** tells of them.
-
-- **The frame around a control is there for the keyboard only.** It also came around a tab, a card
-  or a whole conversation that you had pressed with the mouse, as soon as you pressed any key, and
-  a part of it was often cut off.
-
-- An icon beside words stands on their line. Some stood above it.
-
-- **A press on a row of the Shipping page opens its page**: a commit with what it does to the
-  files, who approved it, its task and its checks, a task, or a pull request. Only the arrow at
-  the end unfolds the row.
-
-- The search and the chat window have the text size of the rest of the console.
-
-- **A diagram opens from the keyboard.** **Tab** goes to it and **Enter** enlarges it. You can
-  now move the enlarged diagram with a finger and change its size with two, and its links are
-  listed below it. The mouse wheel moves it, as it moves the map of Plan, where it changed the
-  size before; with **Ctrl** or **⌘** it still does.
-
-- **With the keyboard you stay where you are.** After an action, the focus was lost: at the button
-  that you had pressed, at the card of a task that went to another column, and after a question
-  that an entry of a menu had asked. It comes back now, and follows the card.
-
-- **With several folders, New shell asks in which one it opens.** It was always the first.
-
-- **The terminal changes its size with a finger**, and with the arrow keys once its edge has the
-  focus. A finger can also move it to another side.
-
-### Agents and workflows
-
-- **A workflow is a list of its steps**, from the task to you. Until now it was called a fleet.
-  **+** puts an agent in between two steps, and a press on a step shows what you can set, such
-  as whether it also gets the answers of the agents before it. On a computer a drawing above
-  shows the same. **Try** starts a task with the workflow and shows on the drawing how each
-  agent does, with its time and cost. The page lists the tasks that it has worked on. Most
-  tasks from before the update are not among them.
-
-- **An agent can check the work and send it back** to an earlier one, up to 10 times. The new
-  workflow **Implement and check** does that: a second agent tests the work and sends it back until
-  it holds, at most 3 times. After that the task waits for you.
-
-- **A new agent begins with a template**, such as **Reviewer**, **Bug hunter** or **Docs
-  writer**, or with a sentence about what it should be good at. An agent then writes the name,
-  the description and the instructions, and you change what you want before you save it.
-
-- **One agent can work on a task alone.** The field **Workflow** of tasks, routines and entries of
-  the schedule offers the workflows and, below them, each agent.
-
-- **A workspace has a workflow for its new tasks.** Choose **Default** in the menu of a
-  workflow. A task in the backlog can be given another one with **Edit**.
-
-- **A task with several agents shows the drawing on its page**, and its timeline names the agent of
-  each turn.
-
-- **The page Agents begins with who has the work**: the workflow that takes new tasks, and
-  beside each agent the task that it works on now. The other workflows and all agents are rows
-  below, each with how its last run ended. An agent can have an icon.
-
-- **What the drawing shows is what runs.** In a fixed order, every agent gets the task and the
-  answers of all agents before it, unless you limit that. Until now it got only the task, or one
-  answer in its place. When the work comes back to an agent, it remembers what was said; on Codex it
-  is told again, and **Testing** always looks afresh. Each works on the model that you chose for it.
-  **Implement** has one agent, because that is what it always ran.
-
-- **Workflows in which agents share out the work run like all others**, with your sign-in and the
-  model of each agent. They needed an API key for Claude, ran on one model, and had no web search.
-  What they do waits for your review, where it was merged at once. It has steps and a summary, can
-  be tested, and goes on when you write to it. The agents work one after the other, as before.
-
-- **An agent that only reads the files is started so that it does not change them.** Until now it
-  could. This is no lock: on Claude it can still change a file with a command. Agents that you
-  made in the console of v0.7.0 or v0.8.0 change files as before. If an older one is meant to
-  write, choose **Read and write** under **File access**.
-
-- Title, Oversight and Commit message are no longer steps of a workflow. In a fixed order they did
-  nothing. Where agents share out the work, they no longer take part. Your files stay as they
-  are; such a step in them is not read.
-
-- The drawing arranges itself, so agents can no longer be dragged. A phone has only the list.
-
-- API: `flow` of a task also takes `agent/` with the name of an agent, for one alone, and
-  `PATCH …/tasks/{id}` changes it while the task is in the backlog. `workflow` of a workspace is
-  the one for new tasks. A step has `back_to` and `at_most`. A workflow with `agentic` is refused.
-  A task has `steps` in place of `trace`, and `…/tasks/{id}/trace` is gone.
-
-### The first minutes
-
-- **The first time, Wallfacer opens on the chat**, and later on the page that you left. An
-  empty chat has ways to begin that fit your project: **Explain this project** until the
-  first chat, **Find a bug**, **What should I do next?**, **Review my changes** when some
-  are not committed, or **Start a new project** in an empty folder. One press sends the
-  question. They are also commands: `/explain`, `/find-bug`, `/next`, `/review`, `/begin`.
-
-- **An answer proposes tasks.** **Start** below the answer makes the task and starts it. The
-  line then shows how far it is and opens the task. The agent of the chat knows what became
-  of its tasks.
-
-- If you start Wallfacer in a git repository, the first page offers that folder.
-
-- **`/` in the field of a task offers texts that are ready**: `/fix`, `/test`, `/simplify`,
-  `/update`, `/docs` and `/speed` for a new task, and `/test`, `/explain`, `/smaller` and
-  `/undo` for an answer. The text is put into the field, and you write over the part that is
-  selected.
-
-- **`/condense`**, in a chat or in the field of a new task, writes what is worth keeping of
-  archived specs into `specs/ideas.md` and deletes their files. In a chat, **Undo the
-  changes** brings them back.
-
-- API: `GET …/agent/starts` has the ways to begin that fit the folders.
-
-### Checking the work
-
-- **You see how each requirement was checked.** What has to be true at the end is called
-  **Requirements**, for a task, a spec and a review. An agent that has changed files shows for each
-  one a test, a command with its output, a picture or a place in the code. Where it has shown
-  nothing, the task says **Not checked**. All of this comes from the agent: Wallfacer looks that
-  something is there, not that it is right.
-
-- **Automation leaves work to you when a requirement was not checked**, also when a test has
-  passed. The card says how many are checked, such as "2 of 3". You can merge it all the same,
-  or tell the agent what is missing.
-
-- **Hooks run at three moments of every task**: **After checkout**, such as `npm ci`, before the
-  agent starts; **Agent done**, such as `make test`; and **Before merging**, such as
-  `make check`. When one fails, the agent reads why and goes on working.
-
-- **Hooks also run after a merge and after a release**, for example to deploy or to publish. They
-  run in a new copy of what was merged, one merge after the other. Passwords and keys come from a
-  file that you name, and are hidden in the output. A failed hook leaves the task done: the card
-  names the hook, and **Run again** repeats it. A release waits until the hooks that follow it are
-  allowed. Instead of a command, a new task can begin there.
-
-- **A hook is a command, or an agent with instructions of yours**, such as "Check that every new
-  option is documented". A workspace can have several, and a repository can have others. They are
-  in the settings of the workspace. The one command under **Shipping** and the one that prepared
-  an app for its preview are kept as hooks.
-
-- **A repository can bring its hooks in a file `neutron.yaml`**, so that everybody who works on it
-  has the same ones. Nothing of it runs before you have read and allowed it on your computer, and
-  a file that has changed asks again. A change of this file is never merged without you.
-
-- **Everything that was checked is one list at the task**: the requirements, the hooks, the test and
-  the review. A line opens to the output or to what was found.
-
-- API: `GET …/tasks/{id}/evidence` has what was shown, and `…/hooks/{run}/output` what a hook
-  printed. `GET …/specs/changes` has what has changed in the code of a spec, and `…/stats` the
-  cost by what became of the work.
-
-### Watching an agent
-
-- **An open task and a chat say what the agent does at this moment**, from the first second: setting
-  up the working copy, thinking, which command runs, and since when. Under the steps of a task that
-  has ended is how it ended, and how long that took. Until now a task said "The agent is at work…"
-  all the time.
-
-- **What the agent says can be read.** Its words have the size of text, and three or more steps
-  between them are one line, such as "9 steps, Bash ×8, Read, 1 failed, 5m 38s". Press it to see
-  them.
-
-- **You see that an agent thinks, how much, and what about**, where its program tells it.
-
-- **A step opens as what it is**: a command with what it printed, a change line by line, a file in
-  colors, a list of what is to do. Before, it was the data that the tool was called with, and what
-  came of it was not there. An error is at the step that had it.
-
-- **An open task has one field for messages**, at the bottom, at the same place on every tab. There
-  was one on Overview, another one on Changes and a third in the preview.
-
-- **An open task has three tabs**: **Overview** with the result, what was checked and what you
-  asked for, **Activity** with all that has happened, and **Changes**. Preview comes with changes.
-  The merge of a task is one row in Activity; there were five rows "Commit" for the parts of it.
-
-- **A card shows what matters in its state**: in the backlog what blocks the task or when it
-  starts, in progress what the agent does now, in waiting its question, the last sentence of
-  its answer or what has failed, and when it is done the size of the change and the branch. The
-  model, the project and a tag are there only where they differ between your tasks.
-
-- **The result of a task is what the agent did for it.** After a conflict or a rebase, the report on
-  that took its place.
-
-- **When an agent breaks down, the task says so in one sentence**, with the output beside it.
-
-- **An open task stays on the tab that you read** when its state changes.
-
-- **Code in an answer has the colors of its language**, and the name of a page that the agent has made
-  opens it. **@** offers your pages too.
-
-- **Notifications come from your browser**, once for all tabs, and a press opens the task. On a Mac
-  they came in the name of Script Editor. The first one asks whether this browser may show them,
-  and **Settings › Notifications** says whether it does.
-
-- **An answer in a chat is over when the agent has ended.** In a new chat it went on for some
-  seconds more, until the chat had its title.
-
-### Models
-
-- You choose a model, and Wallfacer finds the program on your computer that runs it.
-  Tasks, chats and agents have one field for it, in place of a harness and a model. The
-  list has the models of your accounts, and any other can be entered by its name.
-
-- **Settings** has the page **Models** in place of **Harness**: a model for work, one for tests
-  and one for small things such as titles, and a row for each account. The row says what is
-  missing before the account can be used, and opens to the command that installs it. Your
-  earlier settings become the new ones; see "The first start after this update".
-
-- One account is enough, whichever it is. Claude Code had to be installed even if you
-  used another one. `wallfacer doctor` lists the accounts, and what is missing for each.
-
-- **A model is chosen from a short list**, with the logo of its company. Older versions and other
-  providers are one press further.
-
-- **Titles, summaries and commit messages cost a fraction of what they did.** They run on the
-  small model of your account, unless you choose another one. An agent reads long logs and changes
-  from files, where it was sent all of them.
-
-- **The summary of a long task leaves out no command.**
-
-- A program that you install or sign in to while Wallfacer runs can be used at once. An
-  API key of OpenAI counts without a test first.
-
-- A review works with every account. Work that was not done by Claude could not be
-  reviewed. The agent that did the work now reads what the critics say, which it was not
-  told, and a fault that it admits stays open until it is repaired.
-
-- The steps, the use of tokens, the errors and the summary of a task work with every
-  account. For OpenAI, tokens from the cache were counted twice. When an agent has lost
-  its session, the task goes on in a new one; with some accounts it failed.
-
-- A task that waits goes on with the same model when you change the settings meanwhile,
-  so that its agent still knows what it did. When you change the model of a chat, the new
-  one is told what was said.
-
-- In a chat about the text of a task, the agent gets no tools that edit files, whichever
-  account it uses. Until now this was so only with Claude.
-
-- A chat uses the model of the settings, as a task does. With Claude it used the one of Claude
-  Code, whatever you had set. With other accounts, a chat showed no steps, forgot what was
-  said and did not count its cost.
-
-- `CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` still say which model stands for an account
-  when none is chosen, but only in `~/.wallfacer/.env`: they have no field in the settings.
-
-- API: `GET /api/config` has `models`, the accounts with their models, and `model` in place
-  of `sandboxes`, `sandbox_usable`, `sandbox_reasons`, `default_sandbox`, `default_model`
-  and the other fields about harnesses. `/api/env` has `model`, `test_model` and
-  `small_model` in place of `default_model`, `codex_default_model`, `default_sandbox` and
-  their like, and `POST /api/env/test` takes an `account`. A message to `…/agent/messages`
-  and an agent take `model`. `GET …/tasks/{id}/logs?format=events` has what an agent did in
-  one form for every program, in place of `format=normalized`, and so has `events` of an
-  answer in a chat, in place of `raw_output`. A review names its `author` and `critics`,
-  which were `proposer_model` and `critic_models`.
-
-### Budgets in place of limits
-
-- **No task is stopped any more because of its time, cost or tokens.** A task had 60 minutes
-  for a run unless you set another time, and a run that was cut left half a change. An agent
-  now works until it is done or you stop it.
-
-- **If you relied on a limit, nothing stops the spending now**, except that of a review, which
-  ends after `WALLFACER_REVIEW_COST_CAP` tokens. What you had set as the limit of a
-  task or a routine is kept as its budget, except for the 60 minutes. To keep costs down,
-  look at the cost on the board and in **Settings › Analytics**, and set a limit at the provider of your
-  model. How many agents work at the same time can still be limited in the settings.
-
-- **A task can have a budget** of minutes and US dollars, under **More options**. The agent knows
-  it, can look at any time how much is used, and brings its work to an end when little is
-  left. The open task shows what is used, and the card says so once it is all.
-
-- An agent that has printed nothing for two hours is stopped, because it hangs. Its task
-  waits and says "The agent did not respond", and **Resume** lets it go on.
-
-- A task that had stopped at a limit goes on with **Resume**. **Raise the limit** is gone.
-
-- API: tasks and routines have `budget`, with `minutes`, `cost_usd` and `tokens`, in place of
-  `timeout`, `max_cost_usd` and `max_input_tokens`. A request with one of the old names is
-  refused. `worked_ms` of a task is how long agents have worked on it.
-  `failure_category` can be `silent`.
-
-### Projects
-
-- **A workspace can have projects**, one for each goal. The board, the plan, the chat and the
-  notes show one of them or all. **New project…** is in the menu of workspaces. If you make
-  none, nothing changes.
-
-- **The agents of a project know what belongs to it**: what should come out of it, its tasks,
-  specs and notes. Of the other projects they read only which tasks are open. They can still
-  write to these, and are told when both change the same file.
-
-- What comes from a chat, a note, a spec or a routine is in the same project. A task, a chat, a
-  note or a spec can be moved to another one, where it is open.
-
-- API: `GET` and `POST …/projects`, `PATCH …/projects/{project}` and
-  `POST …/projects/{project}/work`. Tasks, routines, chats and notes have `project`, and
-  `GET …/tasks/archived` takes it. The stream of tasks has the event `projects`.
-  `POST …/notes/{note}/share` shares a note with the team, and `DELETE` takes it back.
-
-- API: `POST …/projects/{project}/lead` leaves a project to somebody else on a shared board.
-
-### Comments
-
-- **A comment reaches an agent, and the agent answers it.** Write comments on lines of a spec, of
-  code, or of the changes of a task, and send them with one press. The agent does what they ask
-  and says below each one what it did. You resolve it when you agree, or answer. The new page
-  [Comments](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md) of the
-  guide has the details.
-
-- **On a spec**, comments go to the chat about it, or to a new one. This needs no server and no
-  account any more: only sharing them with others does.
-
-- **On code**, on the page **Files**: press **+** beside a line. The comment goes to the task that
-  wrote the line, also when it is done, and otherwise to a new task. **Comments** below the
-  files lists all that are open.
-
-- **On the changes of a task**, comments stay after you have sent them, with the answers. They
-  were deleted when they were sent, and were only in your browser before.
-
-- A comment stays with its lines when they are changed. When they are gone, it is listed with
-  the words that it was about.
-
-- On a shared spec, the others see what your agent says as "Kim's agent". Your agent gets
-  the comment of somebody else only when you send it. Once a comment is shared, it cannot be
-  changed or removed; answer or resolve it.
-
-- A repository can have any number of comments. More than 32 KB of them, also in one long thread,
-  ended the connection to the server again and again, and no comment arrived.
-
-- Comments on specs have the name and the picture of who wrote them. Others were
-  "Person 1" and so on. The server has to be of this version, too.
-
-- What you share with your team in a comment can have 20,000 characters, and so can the lines
-  that it is on. Wallfacer says so before it sends more. When a thread has no more room, begin
-  another one on the same lines. A longer answer of an agent is cut and says so at its end; its
-  chat has all of it. Threads that are too long already are shortened when they are sent, and the
-  server keeps the whole text.
-
-- API: `…/comments` has the comments on specs and code, and `…/tasks/{id}/comments` those on
-  the changes of a task, both with `POST`, `PATCH` and, for the first, `/send` and `/stream`.
-  `…/spec-comments` is gone. In `POST …/tasks/{id}/feedback`, `comments` has the IDs of the
-  comments that go with the message.
-
-### Preview
-
-- A task has the tab **Preview**. It starts your app from the working copy of the task and
-  shows its page, so that you can try a change before you merge it. **Without it** shows
-  the app as it is in your own folder.
-
-- Wallfacer proposes how the app starts, from `package.json`, `Makefile`, `Procfile`,
-  `manage.py`, `bin/rails` or `index.html`, or you write it down once for the workspace.
-  An app can have several programs. Each preview has a port of its own, so several run
-  at the same time.
-
-- When the app ends or prints an error, **Tell the agent** puts the output into your next
-  message.
-
-- API: `…/previews/{of}` starts and stops a preview, `…/previews/{of}/output` has what it
-  prints, `…/previews/proposals` how the repositories say that they start, and `programs`
-  of `PUT /api/workspaces/{id}` is the choice of the workspace.
-
-### Reviews of other people's pull requests
-
-- **A pull request that no task made opens in Wallfacer.** On the Shipping page, open
-  **Unreleased** (or **Commits**) and choose it under **Others**. You see its description and
-  its changes, comment on lines, and post one review in your name: a comment, an approval, or a
-  request for changes.
-
-- An agent that reads a pull request goes by the rules of the repository, whichever program they
-  were written for. It read only `AGENTS.md` and `CLAUDE.md`.
-
-- **Review with agents** has one agent look for faults and another one check them. What holds
-  up is put into your review, where you change or remove it. Nothing reaches GitHub before you
-  post. The agents run none of its code.
-
-- What GitHub gives as the reason for a refusal is shown, such as "No commits between main
-  and work" in place of "Validation Failed".
-
-- API: `GET …/shipping/review` has a pull request to review, and `POST` posts the review.
-  `…/shipping/review/reading` has agents read it, and what they found.
-
-### Production
-
-- The Shipping page shows what is wrong with the released app. Connect the address of
-  the app, a Sentry organization, or a command that prints the errors.
-
-- An error names the release that it came with, and the task that probably caused it. **Fix**
-  opens the form for a new task with what is known, and **Revert** undoes the task. Afterwards
-  the row says whether the repair is released, and whether the error is gone.
-
-- **Errors**, in the automation of the board, puts each new error into the
-  backlog as a task, at most ten in 24 hours. It is off at first.
-
-- You can be told of new errors and when an address is down. This is off until you switch it on
-  in **Settings**, **Notifications**.
-
-- API: `…/production` has the sources and the errors, and `about` of `POST …/tasks` names the
-  error that a task is for.
-
-### Issues
-
-- A new task can begin with an issue on GitHub or in Linear. The issue button below the
-  text lists the open ones of both, yours first, and finds any other by its number, its name such
-  as `ENG-123`, or its address. You read the text of the issue and change it before an agent
-  gets it.
-
-- The issue is closed when the work is on the default branch, unless you switch that off.
-  GitHub does it by itself. In Linear, Wallfacer does it under your name, and tries again
-  when Linear cannot be reached. An open task links to its issue and says when one in Linear
-  stays open, and why.
-
-- **Issues**, in the automation of the board, puts each open issue with a label
-  that you choose into the backlog as a task, once. On GitHub the label counts when somebody who
-  belongs to the repository has set it. It is off at first.
-
-- **Settings › Connections** connects your account in Linear with a personal key. The settings
-  of a workspace choose the teams whose issues it offers.
-
-- For issues on GitHub, the app that connects Wallfacer to GitHub needs one more permission.
-  Add **Issues: Read-only** in the settings of your app there, and allow it when GitHub asks.
-  Everything else works without it.
-
-- API: `…/issues` lists the issues, with those that could not be read in `unread`. The automation
-  has `issues` and `issue_label`.
-  `…/issues/text` has the text for a task, by `url` or by `name`. `about` of
-  `PATCH …/tasks/{id}` changes what a task in the backlog is for; its `tracker` is `github` or
-  `linear`. `issue_outcome` of a task is what became of its issue in Linear. `/api/linear`
-  has the connection, and `linear_teams` of a workspace its teams. The state of a workspace
-  has the addresses of its repositories in `github`, in place of `on_github`.
-
-### Files for an agent
-
-- You can give an agent files: drop them on the text, paste a screenshot into it, or
-  choose them. This works for a new task, one in the backlog, a routine, a message to the
-  agent and a chat. The files are kept with the task and not in your project, so they do
-  not get into a commit. Up to 20 go with one text, each of up to 25 MB.
-
-- API: `POST …/attachments?name=` keeps a file until it is sent, for up to seven days. The
-  requests that create or change a task or a routine, and those that send a message, take
-  the IDs in `files`.
-
-### The record
-
-- Commits can say who approved the work, and what had tested and reviewed it. Switch on
-  **Approval** in **Settings › Shipping**. This needs no server.
-
-- **On the Shipping page, a change that nobody tested or approved says so.** Its page has who
-  approved it, what had checked it, and the release that has it. A filter above the rows shows
-  what the automation approved, what was not tested, what has an exception, or what is not
-  recorded.
-
-- **A person looks at the changes in files that you name**, such as `migrations/`, under
-  **Review** in **Settings › Shipping**. The automation does not merge work that changes one of
-  them, and you see these changes before you merge it.
-
-- API: `…/shipping/changes`, `…/shipping/releases` and `…/shipping/commit` have the changes,
-  the releases and one change with its record, `…/tasks/to-look-at` the tasks that wait for a
-  look, and `…/rules/holders` who else holds the rules. `POST …/tasks/{id}/done` takes
-  `looked_at` and `anyway`. A task has `exceptions`, and its `landing` has `looked_at`.
-
-### One board for a team
-
-- **A team can work on one board.** Everybody writes tasks on it, takes them, and sees who
-  does what. The agents of each member run on their own computer, with their own accounts.
-  Join your organization in **Settings › Organizations**, and press **Share…** under
-  **Team** in the settings of a workspace that belongs to it. A board that you do not share
-  stays yours alone, on your computer. The new page
-  [Team](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md) of the guide
-  has the details.
-
-- A task has somebody who wrote it and somebody who does it. Leave it to whoever takes it,
-  ask a member, who can decline, or keep it. **Assign…** gives a task to somebody else
-  with the commits, the pull request and what the team has said about it.
-
-- The text of the open tasks on a shared board, their files, what the team says about them,
-  and the notes that you share are stored on the server of your team, because the others
-  could not read them otherwise. Code, changes and what agents say stay on your computer.
-  The question before you share says so.
-
-- A board is there only for members who can read all of its repositories. To check this,
-  Wallfacer puts a small reference into each of them, `refs/wallfacer/access/…`, so whoever
-  shares a board has to be able to push there. The others are not told that the board
-  exists.
-
-- **The files and pictures of a task go with it**, and the agent of whoever takes the task gets
-  them. A board can have 1 GB of files.
-
-- **The projects of a shared board are the same for all.** A project in which somebody has open
-  work cannot be closed by anybody.
-
-- **A note can be shared**: choose **Share** in its menu. Everybody on the board can
-  then read it and write in it, and their agents are told of it. Its recording and transcript
-  stay with you. A note that you do not share is on your computer alone.
-
-- You are told when somebody asks you to take a task, writes about one of yours, or has
-  finished one that you wrote. When somebody changes the text of a task of yours, the
+Wallfacer now works for a team as well as for one person, and shows more of what an agent did
+before you merge it.
+
+- **Teams.** Several people share one board, each with agents on a computer of their own. An
+  organization can set rules for the work.
+- **Models.** You choose a model instead of a harness. One account is enough, whichever it is.
+- **Checks.** An agent shows how it checked each requirement, your own commands run before a
+  merge, and a preview starts the app of a task.
+- **Comments.** Write on lines of a spec, of code or of a change, and an agent answers each
+  comment.
+- **Shipping.** Begin a task with an issue from GitHub or Linear, review pull requests of
+  others, and see the errors of the released app.
+- **On a phone.** Open your board on a phone, and get notifications in Slack.
+
+### Before you update
+
+- **Stop Wallfacer.** The first start converts your tasks, chats and settings, and an earlier
+  version that still runs would write over them. See "The first start after this update".
+- **Finish or cancel the tasks that have begun, if you may want to go back.** This includes
+  tasks that failed. Their working copies are converted, and v0.8.0 cannot go on with them.
+- **Save files that git ignores.** The first start deletes the files of tasks that have not
+  changed for 7 days. Copy what you need out of `~/.wallfacer/worktrees`; "Working copies" says
+  what stays.
+- **Do not rely on limits.** Time, cost and tokens no longer stop a task, not even one that the
+  automation or a routine starts. See "Budgets in place of limits".
+- **Sign in once more** under **Settings › Models**, if you signed in to Claude or OpenAI in
+  the settings of an earlier version. A sign-in from the terminal, an API key and a token of
+  `claude setup-token` go on working.
+- **Sign in to latere.ai again**, if you use it to sign in to the console.
+- **Look at Settings › Models** after the start, if you had chosen a harness or a model.
+- **Look at Files in your own agents**, if you made them before v0.7.0 or wrote them by hand.
+  One that only reads is now started so that it changes none; choose **Write** if it should.
+- **Get a code for a proxy or a tunnel.** The console now asks for one; it is under **Settings
+  › Devices** on the computer where Wallfacer runs. If others could open your console in this
+  way, make a new key; see "Security".
+- **In a team, update the server first**, then the computers of all members. Save the database
+  with `pg_dump`, and stop the old server before you start the new one. v0.8.0 does not start
+  with a database that this version has changed, and a computer with v0.8.0 gets no comments
+  from an updated server.
+- **Two things are on at first.** The computer stays awake while Wallfacer runs, and Wallfacer
+  asks GitHub each day for a newer version. "Settings" says how to switch them off.
+- **Change scripts that use the API**; see "API".
+
+### New names
+
+| In v0.8.0 | Now |
+|---|---|
+| **Done** on a task, **Take out**, **Run again** | **Merge**, **Leave queue**, **Retry** |
+| **Take back**, **Waits for** | **Revert**, **Blocked by** |
+| **Implement**, **Submit** in the automation | **Start**, **Merge** |
+| **Repair** and **Revise** in the automation | **Fix**, on if one of them was |
+| **Send to the agent**, **Continue in a task**, **Fix it** in Shipping | **Fix** |
+| Fleet, harness | Workflow, model |
+| Mission Control | **Map**, in the menu **View** of Plan |
+| Artifacts | **Pages**, in Files |
+| **Write up** in Notes | **Summarize** |
+| **Show it to …** | **Share…** |
+
+### Teams
+
+- **Several people share one board.** The agents of each member run on their own computer with
+  their own accounts. Join your organization in **Settings › Organizations**, and press
+  **Share…** on the page **Team** of a workspace. See
+  [Team](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md).
+
+- **A task has an author and an assignee.** Leave it to whoever takes it, ask a member, or keep
+  it. **Assign…** hands it over with its files, its commits, its pull request and its messages.
+
+- **The server stores what the others have to read**: open tasks with their files and messages,
+  projects, notes that you share, and comments on specs with the answers of agents. Code,
+  changes and everything else that agents write stay on your computer.
+
+- **Only people who can read all repositories of a board see it**, and only those who can read
+  a repository get the comments on its specs. In v0.8.0 every member of the organization saw
+  the tasks of a shown workspace.
+
+- **Wallfacer checks this with your git credentials once an hour.** For that it puts a small
+  reference `refs/wallfacer/access/…` into each repository. To share a board you have to be
+  able to push there.
+
+- **You get a notification** when somebody asks you to take a task, writes about one of yours
+  or finishes one that you wrote. When somebody changes the text of a task of yours, the
   automation waits until you have read it.
 
-- Sharing takes the place of **Show it to …**. A workspace that you show stays shown until
-  you share it or press **Stop showing it**.
+- **A project has a lead, and a board an owner.** They can take a task from somebody and close
+  a project. Everything else is open to all who see the board.
 
-- API: `/api/team/boards` lists the boards that you can open, and `POST …/team` shares the one
-  of a workspace. `POST …/tasks/{id}/seen` says that you have read a text that somebody
-  changed.
+- **A computer can join several organizations**, also at different servers. Each workspace
+  belongs to one of them or only to you. Until now, joining a second one ended the first.
 
-### Who sees what in a team
+- **A workspace that you already show stays shown** until you share it or press **Hide**. No
+  other one can be shown.
 
-- On a server, others see a workspace that you show them only if they can read all of
-  its repositories, for example at GitHub. Until now, every member of the organization saw
-  the titles, the pull requests and the messages of its tasks. The owners of the
-  organization are no exception.
-
-- Comments on specs go to those who can read the repository. A folder with the address of
-  the repository was enough until now. To check this, Wallfacer puts a small reference into
-  the repository with the first comment, `refs/wallfacer/access/comments`, if the person who
-  writes it can push there. Who cannot push writes comments as before.
-  [Who gets a comment](https://github.com/changkun/wallfacer/blob/main/docs/guide/plan.md#who-gets-a-comment)
-  has the details.
-
-- To know this, Wallfacer asks the hosts of your repositories with your git credentials,
-  when it connects to a server and once an hour. If a host refuses, the line under a spec
-  says so.
-
-- **Update the server and the computers of all members.** An updated server sends no
-  comments to a computer with v0.8.0 or older, and takes none from it. The person at that
-  computer sees only their own work there, and the others do not see it.
-
-- If a folder of a workspace has no address at a host, nobody else sees the workspace,
-  because nobody can be asked who may read it.
-
-### Who can do what in a team
-
-- **A project has a lead**: whoever makes it, until they leave it to somebody else in its form. Only
-  the lead and the owner of the board change its name and its goal and close it.
-
-- **The lead can also** take a task of the project from somebody, withdraw one, and end that a
-  note in it is shared, as the owner of the board can.
-
-- When the owner of a board has left, anybody can take it over. It can be renamed and taken
-  down after that.
-
-- The guide says who can do what in [one table](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md#who-can-do-what).
-
-### Several organizations
-
-- **A computer can join several organizations**, also at different servers, and you work for all of
-  them at the same time. Until now, joining a second one ended the first.
-
-- **Each workspace belongs to one organization, or only to you.** **Owner**, under **Team** in the
-  settings of a workspace, says to which. What you have stays with the first one that you
-  join. With two or more, Wallfacer asks when you open a new folder, and the menu of
-  workspaces has a group for each.
-
-- **A server is told only of the workspaces of its organization.** It does not learn the
-  repositories of another one, or of a workspace that is only yours.
-
-- **Settings › Organizations** joins an organization and leaves one, without a terminal. It says
-  what is wrong when one is not connected.
-
-- When a computer leaves an organization, its workspaces stay, and are only yours until it
-  joins again. The section [Several
-  organizations](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md#several-organizations)
-  of the guide has the details.
-
-- `wallfacer auth logout --server <address>` leaves the organizations at that server. Without
-  the address, `logout` leaves all of them. Until now, `--server` took no address.
-
-- API: `/api/organizations` has the organizations and the switch for their connections, in place
-  of `/api/coordination/status` and `/api/coordination/opt-in`. A workspace has `organization`.
-  `POST /api/workspaces` and `/api/workspaces/open` take it, and with several organizations a new
-  workspace is refused without it.
+- **`wallfacer auth logout --server <address>` leaves the organizations at that server**, and
+  `logout` alone leaves all. `--server` took no address before.
 
 ### Rules for a team
 
-- **An owner can say what the organization requires** of the work in its repositories: how
-  it is merged, who looks at it before, what agents may do without a person, whose models may
-  read the code, and who makes releases. The rules are on the page of the organization on
-  your server, and hold on the computers of all members, also without a connection. The new
-  page [Rules](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md) of the
-  guide has the details.
+- **An owner can set what the organization requires** of work in its repositories: how it is
+  merged, who reviews it, what the automation may do, which models may read the code, and who
+  makes releases. See
+  [Rules](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md).
 
-- The rules are about repositories. They hold on every board with one of them, shared or
-  not, and on no other.
+- **A person can bypass a rule and give the reason.** This is possible for merging, the review
+  by an agent and releases. The reason goes into the commit or the tag, and an owner can switch
+  it off.
 
-- When the rule on how work is merged, on the review by an agent or on releases is in the way, a
-  person can **do it anyway** and say why. The reason goes into the commit, or into the tag of
-  a release. An owner can switch this off for each of the three.
-
-- In the settings of a workspace, the rules on pull requests, on approval by another person and
-  on releases say whether GitHub holds them as well, or only Wallfacer.
-
-- A computer with v0.8.0 or older does not follow the rules. **Computers**, on the page of the
-  organization, shows which computers do.
-
-- Owners see what each member spends in a month on work in these repositories, and members
+- **Owners see what each member spends in a month** on work in these repositories, and members
   see their own. An owner can switch this off.
 
-### A plainer console
+- **A computer with v0.8.0 or older does not follow the rules.** **Computers**, on the page of
+  the organization, shows which do.
 
-- **The logo is new**: a letter n with a golden ball in its door, dark on light pages and light on
-  dark ones, also in the tab of the browser and on the home screen of a phone.
+### Models and accounts
 
-- **A new chat begins with what waits for you**, each task with the reason and its next step,
-  and then with those that agents work on. The field for new work is below. Chat opens with
-  this after an hour without a message, and on a phone each time.
+- **You choose a model, and Wallfacer finds the program that runs it.** Tasks, chats and agents
+  have one field for it. The list has the newest models of your accounts, and you can enter any
+  other by its name.
 
-- **The list of chats says what came of each**, such as "2 tasks, 1 waiting".
+- **One account is enough, whichever it is.** Claude Code had to be installed before. Reviews,
+  steps and costs work with every account, and `wallfacer doctor` lists what is missing for
+  each account.
 
-- **Fewer colors to choose from, and better ones.** **Graphite**, the usual one, has clear greys.
-  **Midnight** has a dark blue sidebar and **Wine** a dark red one. Paper, Amber, Rose and Copper
-  are gone; whoever had chosen one of them sees Graphite. Choose in **Settings › Appearance**.
+- **Settings › Models takes the place of Harness.** It has a model for work, one for tests and
+  one for titles, and a row for each account with **Sign in**, **Test** and the fields for a
+  key.
 
-- **The sidebar, the page and the cards are told apart at a glance**, in light and in dark. The
-  light theme was close to white all over, and in dark the sidebar had almost the grey of a card.
+- **Titles, summaries and commit messages cost much less.** They run on the small model of your
+  account, unless you choose another one.
 
-- **A state has a clear color**: blue is at work, amber waits for you, green is done, red has
-  failed. They are the same with all colors that you can choose.
+- **A sign-in lasts.** **Sign in** starts Claude Code or Codex, which keep it and renew it.
+  Until now it ended within hours.
 
-- The theme and the colors that you choose in one tab hold in the other tabs of the browser at
-  once. Before, a tab that was open kept its theme until you loaded it again, also after you
-  had gone back to **System**.
+- **A key from the environment of the terminal no longer counts before your sign-in.** Runs
+  were paid with it until now. To go on with it, save it in the settings; **Remove** takes a
+  saved key away.
 
-- **Every screen says less.** Sentences that repeated a title or explained the design are gone,
-  and buttons say what they do in a few words. Facts that few need are folded away: in an open
-  task under **More**, and what is done rarely is in the menu **⋯**.
+- **The API key and the API base URL of OpenAI reach Codex.** They did not before.
 
-- **A state is one small round mark**, the same on every page, in place of a filled badge.
+- **A change of the model keeps the conversation**, in a task and in a chat.
 
-- **One dialog is seen at a time.** One that opens another steps aside for it, and a question is
-  asked inside the dialog that it belongs to. The cross and Escape close a dialog; a second
-  button for that is gone.
+- **The harness Topos is no longer offered.** A task or an agent that has it keeps it. As the
+  default in the settings it becomes Claude.
 
-- Everything that loads is drawn in the same way and takes the room of what comes, so nothing
-  jumps.
+- **`CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` are only in `~/.wallfacer/.env`.** They
+  still set the default model of an account.
 
-- **A press anywhere on a row opens it.** A routine opens like this too, and **Run now** and
-  **Delete** are in its menu.
+### Budgets in place of limits
 
-- **Buttons, settings and error messages use the usual words**: Merge, Revert, Sync, Retry,
-  Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
-  and what to do.
+- **No task is stopped because of its time, cost or tokens.** Until now a run had 60 minutes,
+  and one that was cut left half a change. **Raise the limit** is gone.
 
-- **A setting is a name and its value**, without a line that explains it.
+- **A task can have a budget** in minutes and US dollars. The agent knows it and brings its
+  work to an end when little is left. A limit that you had set is kept as the budget, except
+  for the 60 minutes.
 
-- **Buttons, switches and menus are one word where that is enough, and rows are lower**, also on a
-  phone. What a word leaves open is in its tooltip.
+- **To keep costs down**, set a limit at the provider of your model, or have fewer agents work
+  at the same time. Only a review still stops by itself, after `WALLFACER_REVIEW_COST_CAP`
+  tokens.
 
-- **The automation has fewer switches.** **Implement** is **Start** and **Submit** is **Merge**.
-  **Fix** takes the place of **Repair** and **Revise**, and is there once GitHub is connected; an agent that cannot repair the checks waits
-  for you after the turns that your workspace allows without you. **Catch up** is gone, because a
-  merge brings the work up to date by itself; **Sync** at a task does it at any time.
+- **An agent that prints nothing for two hours is stopped**, because it hangs. The task then
+  waits, and you continue it with **Resume**.
 
-- **A task is summarized when it stops**, and no longer every few minutes while it works. The setting
-  for that and `WALLFACER_OVERSIGHT_INTERVAL` are gone; **Activity** shows the work as it happens.
+### Tasks and the board
 
-- What a chat has cost stands in its heading, and no longer below each answer.
+- **A new task is a text, one line and one button.** The line has the workflow, the model and
+  when the task starts: **Later**, **Now**, at a **Date**, or again and again with **Repeat**.
+  **+** adds tags, requirements, a budget and what blocks the task.
 
-- The lower parts of letters such as g and y are no longer cut off in titles and on buttons.
+- **A task can begin with an issue** on GitHub or in Linear. The issue is closed when the work
+  is on the default branch, unless you switch that off. For GitHub, your app there needs one
+  more permission, **Issues: Read-only**.
 
-### Specs
+- **You can give an agent files.** Drop them on a text or paste a screenshot, in a task, a
+  routine, a message or a chat. They get into no commit; up to 20 go with one text, each of up
+  to 25 MB.
 
-- **Specs no longer need a folder in your repository.** In a repository without `specs/`, they are
-  in the app: planning leaves no files and no commits there. **Move…** in the
-  settings of the workspace commits them to the folder that you choose. A repository that has
-  `specs/` stays as it is, and one that keeps such texts elsewhere, in `docs/specs` for example,
-  can use that folder.
+- **`/` offers texts that are ready**, such as `/fix` and `/test` for a new task, and
+  `/explain` and `/undo` for an answer.
 
-- **What a chat changed in specs that are in the app can be undone**, and a backup has them. Comments
-  on them stay on your computer. When you delete a workspace, those that no other workspace has are
-  deleted too; Wallfacer asks first and says how many.
+- **View arranges the board** as columns, a list or lanes. It also groups the tasks by status,
+  project, person, tag or model, and orders them.
 
-- **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
-  task. An agent was asked to do it, and it often could not.
+- **Stop ends the turn of an agent and keeps its changes.** Until now you could only cancel the
+  task, which threw them away.
 
-- **`/wrapup` completes the spec.** An agent writes what came of it, Wallfacer sets the status and the
-  row in `specs/README.md`, and **Undo the changes** takes back all of it.
+- **Retry starts the task at once.** Before, it went to the backlog, which **To backlog** does
+  now.
 
-- **`/create` puts a new spec where your open specs are**, in any folder of the workspace, and
-  names it after the first sentence of what you write. The whole text became its title and the
-  name of its file.
+- **A task that you start while there is no room starts next.** The start was refused before.
 
-- **New spec asks what should be built.** You no longer see or type a command for it, the spec
-  opens beside the chat, and it is **Drafted** once the agent has written its text.
+- **Uncommitted changes that are in the way of a merge can be committed in the task.**
+  **Commit** commits exactly the files that it names, and the merge goes on.
 
-- **`/` in a chat offers only the commands that fit the spec.** A complete spec can be opened
-  again as a draft on its page.
+- **Archived and Trash are below the last finished task.** The menu of **Done** sets which
+  finished tasks are shown.
 
-- Over a spec, the chat window opens with the last chat about this spec. A message that you have
-  begun stays about the spec that you began it for.
+### Automation
 
-- **A spec that depends on a file that does not exist is not dispatched**, and you see which one.
-  Its task started without waiting.
+- **Issues and Errors are new switches.** They put issues with a label that you choose, and new
+  errors of the released app, into the backlog. Both are off at first.
 
-- **Wallfacer no longer creates `specs/README.md`.** If you have one, it is kept up to date.
+- **Catch up is gone**, because a merge brings the work up to date by itself. **Sync** on a
+  task does it at any time.
 
-- A task from a spec has the title of the spec, and no longer the tags `spec-dispatched` and the
-  name of its folder.
+- **Some work waits for you**: work with a requirement that was not checked, and changes to
+  files that you have named, such as `migrations/`, on the page **Shipping** of the settings of
+  the workspace.
 
-- **The critical path of the map has only open work.** It counted what is complete, done, cancelled
-  or archived too, so the longest chain could be one that nobody waits for.
+### Watching an agent
 
-- **Links to a spec still lead to it after you archive it** or bring it back, in every Markdown
-  file of the repository, and the list of specs in `specs/README.md` says its new status. They
-  led nowhere, and the list kept the old status.
+- **You see what an agent does at this moment**, in a task and in a chat, and since when.
 
-- **A button that changes a spec commits only that change**, and pushes it where the workspace
-  pushes its work. What you had edited yourself went into the same commit.
+- **Each step shows what it did**: a command with its output, a change line by line, and an
+  error at the step that had it.
 
-- Archived specs are found with the status **Archived**. The switch for them is gone. A
-  validated spec can be archived too, without marking it as stale first.
+- **An open task has three tabs, Overview, Activity and Changes**, and **Preview** once it has
+  changes. Activity has what was in History and Timeline, and Overview the test and the review.
+  The field for messages is below all of them.
 
-### The board
-
-- **A new task is a text, one line and one button.** The line shows how the task will run, such
-  as its workflow and its model, and a press on a value changes it. **Schedule** says when it
-  starts: **Later**, **Now**, at a **Date**, or again and again with **Repeat**. The button is
-  **Start** for now and **Add** otherwise. The form had eight fields, one below the other.
-
-- **Stop ends the turn of an agent and keeps its changes.** The task waits for you, and you can
-  write to the agent or merge what there is. Until now an agent at work could only be cancelled,
-  which threw its changes away.
-
-- **Retry starts the task.** It went to the backlog, where you had to start it a second time.
-
-- **The button on finished work says what happens**: **Merge**, **Create pull request** or **Update
-  pull request**, by how your workspace ships.
-
-- **The board has columns, a list or lanes**, as you like. **View** in the bar shows each as a
-  small drawing of your own tasks. It groups them by status, project, person, tag or model,
-  orders them, and makes the cards small or large.
-
-- **What is over is in one place.** The menu of **Done** says which finished tasks are shown,
-  and **Archived** and **Trash** are right below the last one.
-
-- **The backlog has an order without dragging.** **To top** in the menu of a task puts
-  it before all others, also those that the filter hides. With the focus on a card, **Alt** and
-  the up or down arrow move it by one place. Neither is there while the backlog is sorted by
-  impact.
-
-- **A task that you start while there is no room starts next.** The start was refused until now.
-  The card says **Starts next**, and the task starts as soon as another one is done, also when the
-  automation is off. **Leave queue** in its menu takes the start back.
-
-- **What keeps work from being merged can be committed at the task.** When your folder has
-  changes in the same files, **Commit** commits exactly these files, and the merge
-  goes on. Until now you had to do it in a terminal.
-
-- **The board says when a part of the automation has stopped.** The dot on **Automation** is
-  amber, and the switch inside says that it was stopped by an error and tries again soon. Point
-  at that sentence to read the error.
-
-- **Editing a task no longer replaces a text that you have not seen.** When the text was changed
-  elsewhere while you edited it, the form shows the other text, and you choose which one stays.
-
-- **Every open window shows the workspace as it is.** Its name, its folders, the switches of the
-  automation and its other settings follow a change in another window, or one that Wallfacer
-  has made, at once.
-
-- A board with many tasks needs far less of the browser: a card is drawn again only when
-  something on it has changed.
-
-- API: `PATCH …/tasks/{id}` takes `was`, the `prompt` and the `criteria` that a new text was
-  written for. If the task has another text by now, nothing is changed, and the answer is 409 with
-  the code `task_text_changed` and the present text in `details`.
-
-- API: the stream of tasks has the event `workspace` with the state of the workspace, at the
-  start and after each change.
-
-### Schedule
-
-- **The week is in sight as a whole.** It scrolls neither sideways nor up and down inside its
-  frame. It has the hours from 8:00 to 20:00, or more when something is earlier or later, and
-  they share the height of the window. The names of whole days no longer push the columns
-  apart. An event opens beside the place that you pressed, over the week, and no day moves or
-  shrinks for it.
-
-- **On a phone the schedule is an agenda first**, with the start and the full name of each
-  event, and above it what waits for you. The week shows its seven days in one line and the
-  chosen one below. An open event is a sheet at the foot, where **Join** and **Note** come
-  first.
-
-- **A new event is a title, a time and one line**, in which each option shows its value. **+**
-  adds a location and a description.
-
-- **The week shows every run of a routine**, as a small icon at the edge of its day. It showed
-  only the next one, which the agenda still does.
-
-- **Show more** in the agenda goes on with the next day that has something. The button
-  **Show two more weeks** did nothing that could be seen when those weeks were empty. At the
-  end the agenda says until when nothing else is planned.
-
-- **A new event keeps its length when you move its start.** An end before the start became one on
-  the next day, and nothing showed it. After you save, the page goes to the day of the new event
-  and opens it there.
-
-- **The list of routines says what the last run brought**, and a press on it opens the task. A
-  routine shows its last runs in its window. A new routine is written in the window of a new
-  task, with **Repeat** chosen, and the list offers examples while it is empty.
-
-- **An event shows the task that it started**, and the task links to the event.
-
-- An event of the agenda opens beside its row, and the list stays where it is.
-
-- To close a new entry in which nothing was written no longer asks whether to discard it.
-
-- The line of the present time no longer crosses out the title of an event.
-
-- A reminder says how soon the event is, such as "In 10 minutes", without a time in another format
-  than the page.
-
-- API: `GET …/routines/runs?from=…&to=…` has the runs of the routines.
-
-### Search
-
-- **`Cmd+K` says why a task waits**, for each that waits for you, and how long the others have
-  been running.
-
-- What has your words comes first. Up to three letters are found only where a word begins, so
-  "re" no longer finds "there".
-
-- `Cmd+K` finds notes and events as well: notes by their title, people and text, events
-  by their title, place and people. An event opens in its week.
-
-- It finds agents and workflows, by their name and by what they are for.
-
-- Enter runs the command whose name you typed. The documentation comes last, and what it finds
-  there is plain text, without Markdown.
-
-- A file that was just made is found at once, also with **@**.
-
-- API: `GET /api/schedule/search?q=` finds events.
-
-### Backup
-
-- `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while
-  Wallfacer runs. `wallfacer restore` puts it back and moves aside what was there.
-
-- **Settings › This computer** has the backups: choose a folder, press **Back up**, or have a
-  backup made each day. The last seven daily ones stay, and you are told when one fails.
-
-- Keys, repositories and the changes of tasks that are not merged are not in a backup.
-  `wallfacer backup --with-secrets` adds the keys. The guide has a page about it.
-
-- API: `/api/backup` has the folder, how the last backups went, and makes one.
-
-### Running a server
-
-- `wallfacer web` can run twice at one database. The process that was started last serves,
-  and the other stands by and takes over when it is gone. An update or a crash interrupts
-  nobody for longer than a moment. `/readyz` answers 200 only where the server serves, and
-  503 on the other. Before, two processes each had half of the connected computers. For the
-  update from v0.8.0, stop the old server first, because it does not stand by.
-  `WALLFACER_DATABASE_URL` has to be the address of the database itself. The one of a
-  connection pooler goes into `WALLFACER_DATABASE_POOL_URL`.
-
-- `wallfacer web backup` saves the database of a server in one file while it runs, and
-  `wallfacer web restore` writes it into an empty one. With `WALLFACER_BACKUP_DIR` the
-  server makes one each day and keeps the last seven.
-
-- `wallfacer web` followed by a word that is no command says so. It started a server.
-
-- One person can own 50 organizations, and one organization can have 200 open invitations.
-
-- A computer that is asleep or has a very slow connection no longer holds up the comments of
-  the others. The server disconnects it after a moment, and it gets all comments when it is back.
-
-- Two computers with a copy of the same settings both get the comments of the team. Only the one
-  that had connected last did.
-
-- The secret of an invitation and the code of a computer that asks to join no longer appear in
-  the logs and traces of the server.
-
-### Windows
-
-- **Tasks begin, are merged and are shown faster**, because Wallfacer starts about half as many git
-  processes. Each takes much longer on Windows than elsewhere.
-
-- The terminal works on Windows, from Windows 10 1809. It opens PowerShell, or the
-  shell that the environment variable `SHELL` names.
-
-- Stopping a task on Windows also ends the programs that its agent started, such as a
-  build or a server. They went on.
-
-- Something is no longer lost now and then on Windows because it was read while it was saved. A
-  task also no longer fails to merge because another program was reading its settings.
-
-- A file has one tab on Windows. It got a second one when an agent named it by its full path.
-
-### Working copies of tasks
-
-- **Many tasks at once leave your repository alone.** Each task works in a copy that shares
-  nothing with your repository but its history. Until now all copies had one list of branches,
-  one stash and one configuration with it: `git branch` showed a branch for every task, an agent
-  that ran `git stash pop` could take the changes of another one or yours, and one that ran
-  `git config` changed your settings.
-
-- **The branch of a task is only in its copy.** To look at it or push it yourself, run git in the
-  copy, `~/.wallfacer/worktrees/<task>/<folder>`. The first start removes the branches `task/…`
-  that Wallfacer had made in your repository. One that you have checked out stays, and so does
-  one with commits that are nowhere else.
-
-- **You can pull, rebase, switch and create branches while tasks are at work.** This was refused
-  as long as a task was in progress or waited. Now it is refused only while work is merged in the
-  same repository.
-
-- **Open a pull request** in a task does all of it: it commits the work, pushes its branch and
-  opens the pull request, also in a workspace that uses none. Later changes go into the same one,
-  and the task is done when it is merged. Until now you had to push the branch yourself from the
-  folder of the project, where it is no more.
-
-- **Files that nobody needs are deleted.** When a task has not changed for 7 days, the files of
-  its copy go. Its changes stay, also those that are not committed, and the files are written
-  again when the task goes on. What git ignores does not come back, such as installed packages.
-  This cannot be switched off. The files stay while an agent, a review or a preview works with
-  them, in a folder without git, and when the copy has a `.env` file, a key or a database that
-  your folder does not have. **Settings › This computer** shows what all copies take, and
-  **Free space** deletes the files of all that are not in use at once, also those with such a
-  file.
-
-- Two folders of a workspace in one repository share one copy. Each had its own, and the
-  commit of the second undid the work of the first. A task that began before the update still
-  has two, so merge it before, and look at the result.
-
-- When you have taken a commit out of your branch, a task that began on it no longer brings it
-  back when it is merged.
-
-- A repository that an agent makes inside the copy is no longer merged as an empty entry. Its files
-  were lost. The agent is asked to put it right.
-
-- An agent sees the branches of your repository as they were when the task started or last went
-  on. What you pull meanwhile, it finds the next time.
-
-- **Continue in a task** puts what it adds into the pull request of somebody else also when the
-  workspace uses no pull requests. There the work was merged past it.
-
-- API: `POST …/tasks/{id}/done` takes `pull_request`, in place of `POST …/tasks/{id}/pr`, which is
-  gone. `GET …/tasks/{id}/pr` says with `offered` whether that is possible, and `branch_on_github`
+- **A task is summarized when it stops**, and no longer every few minutes. The setting for that
   is gone.
 
-- API: `GET /api/storage` says what the copies take, and `DELETE /api/storage` deletes their
-  files. The code `git_tasks_depend` is gone; `git_work_lands` says that work is being merged
-  in the repository.
+### Checks and hooks
+
+- **You see how each requirement was checked.** An agent that has changed files shows a test, a
+  command with its output, a picture or a place in the code for each, or the task has **Not
+  checked**. This comes from the agent; Wallfacer checks that something is there, not that it
+  is right.
+
+- **Hooks run your commands in every task**: after checkout, such as `npm ci`, when the agent
+  is done, such as `make test`, and before merging. When one fails, the agent reads why and
+  goes on working. A command that you had under **Shipping** is now a hook before merging.
+
+- **Hooks also run after a merge and after a release**, for example to deploy. A failed one
+  leaves the task done, and **Run again** repeats it.
+
+- **A hook can be an agent** with your instructions, such as "Check that every new option is
+  documented".
+
+- **A repository can bring its hooks in `neutron.yaml`.** Nothing in it runs before you have
+  allowed it on your computer, and a changed file asks again. See
+  [Hooks](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#hooks).
+
+### Preview
+
+- **Preview starts the app from the working copy of a task**, so that you can try a change
+  before you merge it. **Before** shows the app as it is in your own folder.
+
+- **Wallfacer suggests how the app starts**, from files such as `package.json`, `Makefile` or
+  `Procfile`. You save it once for the workspace. See
+  [Preview](https://github.com/changkun/wallfacer/blob/main/docs/guide/preview.md).
+
+### Comments
+
+- **An agent answers each comment where you wrote it.** Write comments on lines of a spec, of
+  code or of the changes of a task, and send them with one press. See
+  [Comments](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md).
+
+- **They go to the agent that knows the lines**: the chat about the spec, or the task that
+  wrote the code, also when it is done.
+
+- **Comments on a change stay after you have sent them.** They were only in your browser, and
+  were deleted when they were sent.
+
+- **Comments on specs need no server and no account.** Only sharing them does. A shared comment
+  has the name of who wrote it, and nobody can change it afterwards.
+
+### Shipping
+
+- **The page begins with what waits for you, then what you can release.** The changes, the
+  releases and the errors are in tabs below, and a row shows only what a change lacks, such as
+  **Not tested**.
+
+- **The version and the notes of a release are proposed.** The version follows from your commit
+  messages, if they begin with `feat:` or `fix:`. The notes have a line for each task.
+
+- **How work ships is two choices, Merge and Release**, on the page **Shipping** of the
+  settings of a workspace. The first time, the page suggests what fits your repository.
+
+- **Create pull request on a task does all of it**: it commits the work, pushes the branch and
+  opens the pull request, also in a workspace that uses none.
+
+- **You can review pull requests of others.** Comment on lines and post one review in your
+  name. With **Agent review** agents look at it first, and you change or remove what they
+  found.
+
+- **The errors of the released app are on the page** once you connect its address, Sentry or a
+  command that prints them. An error names the task that probably caused it; **Fix** begins a
+  new task, and **Revert** undoes the earlier one.
+
+- **Commits can record who approved the work**, and what tested and reviewed it. Switch on
+  **Approval** on the page **Shipping** of the settings of the workspace.
+
+- **New commits of a remote are found every three minutes**, on any host. **Pull**, **Push**
+  and **Rebase** appear with their number under the name of the workspace. See
+  [Shipping](https://github.com/changkun/wallfacer/blob/main/docs/guide/shipping.md).
+
+### Working copies
+
+- **Tasks leave your repository alone.** Each works in a copy that shares only the history.
+  Until now an agent that ran `git stash pop` or `git config` could change your stash and your
+  settings.
+
+- **The branch of a task is only in its copy**, `~/.wallfacer/worktrees/<task>/<folder>`; push
+  it from there. The first start removes the branches `task/…` from your repository, except one
+  that is checked out or has commits that are nowhere else.
+
+- **You can pull, rebase and switch branches while tasks are at work.** It is refused only
+  while work is merged in the same repository.
+
+- **The files of a copy are deleted after 7 days without a change**, and written again when the
+  task goes on. What git ignores does not come back, such as installed packages. A copy with a
+  `.env` file, a key or a database that your folder does not have keeps its files, and so does
+  one in a folder without git.
+
+- **Settings › This computer shows what the copies take.** **Free space** there deletes the
+  files of all that are not in use, also those with a `.env` file, a key or a database.
+
+- **Two folders of a workspace in one repository share one copy.** Until now the commit of the
+  second undid the work of the first. A task that began before the update still has two, so
+  look closely at the result when you merge it.
+
+### Plan and specs
+
+- **View shows the specs as a list, in columns by status, or as the map** that was Mission
+  Control. While no spec is open, the page has the next steps: tasks that wait for you or can
+  start, and specs to go on with.
+
+- **A finished spec whose code has changed is called Outdated**, and no longer stale. **Code
+  changed** shows what is different, **Reopen** makes it a draft, and **Dismiss** confirms that
+  it is still right.
+
+- **Specs no longer need a folder in your repository.** Without `specs/` they are kept in the
+  app, and **Move…** in the settings of the workspace commits them to a folder of your choice.
+  Repositories that have `specs/` stay as they are, and Wallfacer no longer creates
+  `specs/README.md`.
+
+- **`/dispatch`, `/status` and `/validate` work at once and cost nothing.** `/create` names a
+  spec after the first sentence of your text.
+
+- **`/condense` clears the archive.** It keeps the ideas of archived specs in `specs/ideas.md`
+  and deletes their files, and **Undo** brings them back.
+
+- **A spec that depends on a missing file is not dispatched.** Its task started without waiting
+  before.
+
+### Chat and search
+
+- **Chat begins with what waits for you**, each task with the reason and its next step.
+
+- **An empty chat has ways to begin** that fit your project. They are also commands:
+  `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
+
+- **An answer can propose tasks.** **Start** below it makes one and starts it, and the line
+  then shows its state.
+
+- **`Cmd+K` also finds notes, events, files, agents and workflows.** It begins with the tasks
+  that wait for you.
+
+### Agents and workflows
+
+- **The page Agents begins with who has the work**: the workflow for new tasks, and beside each
+  agent the task that it works on. **Default** in the menu of a workflow makes it the one for
+  new tasks.
+
+- **A workflow is a list of steps** from the task to you. **+** adds an agent between two of
+  them, and **Try** starts a task and shows how each agent does. See
+  [Agents and workflows](https://github.com/changkun/wallfacer/blob/main/docs/guide/agent-graph.md).
+
+- **An agent can send the work back** to an earlier one, up to 10 times. In the new workflow
+  **Implement and check** a second agent tests the work until it passes, at most 3 times.
+
+- **A new agent begins with a template**, or with a sentence about what it should be good at,
+  from which an agent writes the rest.
+
+- **Every agent gets the task and the answers of all agents before it**, unless you limit that.
+  Before, it got the task or one answer.
+
+- **Agents that share out the work wait for your review**, like all others. Before, they needed
+  an API key for Claude, and their work was merged at once.
+
+- **Title, Oversight and Commit message are no longer steps.** They still work for every task.
+  Such a step in your files is not read, and your files stay as they are.
+
+### Projects
+
+- **A workspace can have several projects**, one for each goal. The board, the plan, the chat
+  and the notes show one of them or all. **New project…** is in the menu of workspaces, and
+  without one nothing changes.
+
+- **The agents of a project know its goal, tasks, specs and notes.** Of other projects they
+  know only which tasks are open. See
+  [Projects](https://github.com/changkun/wallfacer/blob/main/docs/guide/projects.md).
+
+### Files, pages and whiteboard
+
+- **Files is a page of its own** and no longer opens beside the board. Files and folders can be
+  made, renamed and deleted there. A place such as `main.go:12` in an answer opens the file at
+  this line.
+
+- **Artifacts are called Pages and are part of Files.** Wallfacer keeps new ones for each
+  workspace, so they are no files of your repository. Those in a folder `artifacts` still open,
+  as does any other `.html` file.
+
+- **An agent can draw on the whiteboard.** Ask for a change in the chat with the drawing
+  attached.
+
+- **Spec and Tasks give a drawing to an agent.** It gets the picture, the words in it and what
+  its arrows connect.
+
+- **A workspace can have several drawings**, and each can be downloaded and opened as a file of
+  Excalidraw. Your drawing from before is the first one.
+
+### Notes and schedule
+
+- **A recording becomes a note by itself.** After **Stop**, it is transcribed and summarized
+  without another press.
+
+- **What there is to do is in the note.** **Task** or **Spec** at the end of an entry makes one
+  of it, and the entry then shows its state.
+
+- **Every note has a name.** Without a title it is the first sentence, or the time of a
+  recording. A note that is still empty when you leave it is deleted.
+
+- **The week fits the window without scrolling**, and shows every run of a routine as a small
+  icon. An event shows the task that it started.
+
+- **A routine is written in the window of a new task**, with **Repeat**. The list of routines
+  shows what the last run brought, and has **Run**, **Pause** and **Edit** in a menu.
 
 ### On a phone
 
-- **Open your board on a phone.** **Settings › Devices** shows a code for the camera of the phone,
-  in your own network or over Tailscale. You can shut each device out again. The guide says
-  [how](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
+- **Open your board on a phone.** **Settings › Devices** shows a code for its camera, in your
+  own network or over Tailscale, and shuts a device out again. See
+  [Devices](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
 
-- **Chat, Board, Plan and Shipping are one press away**, in a bar at the bottom. **More** has the
-  other pages.
+- **Chat, Board, Plan and Shipping are in a bar at the bottom**, and **More** has the other
+  pages. Each page fits the phone.
 
-- **The board is one page on a phone** that begins with what waits. Then come the running
-  tasks, the backlog as lines, and the finished tasks, which open with a press.
+### Look and controls
 
-- **A new task, an open event and other forms are sheets at the foot**, with the page in sight
-  above them. Settings and Docs begin with the list of their pages, and changes with the list
-  of the files.
+- **The logo and the colors are new.** **Graphite**, the usual choice, has clear greys,
+  **Midnight** a dark blue sidebar and **Wine** a dark red one. Paper, Amber, Rose and Copper
+  are gone; whoever had one of them sees Graphite.
 
-- **A comment opens below its line** on a phone, and **Next comment** leads through all of
-  them.
+- **The navigation has two groups**: Chat, Plan, Board and Shipping, and then Schedule, Notes,
+  Files, Whiteboard and Agents. **Board** and **Shipping** have the number of what waits for
+  you.
 
-- **What you write in is at the bottom, above the keyboard**: the field of a chat, of a note, of a
-  comment, of a new agent and of a task, and beside it the main button of what is open.
-
-- What you open fills the screen, and the arrow at its top left leads back. Nothing has to be moved
-  sideways, and everything that you press is large enough for a finger.
+- **More works from the keyboard.** The focus stays where you are after an action. In the map
+  and in diagrams the wheel moves the view, and with **Ctrl** or **⌘** it zooms.
 
 ### Settings
 
-- **The pages of Settings are a list at the side**, in three groups, in place of a row of
-  tabs. In a narrow window they are in a list to choose from. Links to a page of the
-  settings go on working, and what you typed on one is still there after a look at another.
+- **The pages of Settings are a list at the side**, with those of the workspace in a group with
+  its name. **Connections** has GitHub, Linear and the calendars, and **This computer** the
+  storage, the backup and the version.
 
-- **GitHub, Linear and the calendars are one page, Connections**, with a row for each.
-  **Storage, Backup and About are one page, This computer.** Old links lead there.
+- **Analytics is a page of Settings** and begins with how many tasks were merged, wait, failed
+  or were cancelled, and which cost the most without a result.
 
-- **The settings of a workspace are pages of Settings**, in a group with its name, in place of a
-  long window over the board. Each page has an address of its own, and a notice about a hook
-  leads straight to it.
+- **Notifications come from your browser**, and a press opens the task. While you are away they
+  can go to your own **Slack**; connect it under **Settings › Notifications**.
 
-- **Analytics is a page of Settings.** The menu at the bottom of the navigation leads to it and
-  shows what the workspace has spent, usually in the last 30 days. Old links to it go on working.
+- **The computer stays awake while Wallfacer runs.** The screen can still turn off, and a
+  laptop that you close still sleeps. Switch it off under **Prevent sleep** in **Settings ›
+  Execution**, or with `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`.
 
-- **Notifications reach you in Slack while you are away.** Connect it under **Settings ›
-  Notifications**. When nobody has used Wallfacer for two minutes, a notification goes to
-  your own Slack, which brings it to the phone. Only its title and text are sent, with
-  a link once a phone is connected, and nothing before you connect it.
+- **Wallfacer shows when there is a newer version**, with the command that installs it. For
+  this it asks GitHub once a day and sends nothing about you.
+  `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env` ends that.
 
-- **The computer stays awake while Wallfacer runs**, so that agents work on while you are
-  away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
-  off under **Prevent sleep** in **Settings › Execution**, or with
-  `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
+### Backup
 
-- **Wallfacer says when there is a newer version.** **Settings › This computer** names it, with
-  a link to what is new and, on macOS and Linux, the command that installs it. The menu at the
-  bottom of the navigation has a dot. For this, Wallfacer asks GitHub when it starts and then
-  once a day which version is the newest. It sends nothing about you, your computer or your
-  version. Switch it off with `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
+- **`wallfacer backup` saves your tasks, notes, chats and settings in one file**, also while
+  Wallfacer runs. `wallfacer restore` puts it back and moves aside what was there.
 
-- `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
-  `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
+- **A backup can be made each day.** Choose a folder in **Settings › This computer**. The last
+  seven stay.
 
-### The first start after this update
+- **Keys, repositories and changes that are not merged are not in it.** `--with-secrets` adds
+  the keys. See [Backup](https://github.com/changkun/wallfacer/blob/main/docs/guide/backup.md).
 
-- **What earlier versions have stored is converted once**, the first time you start this
-  version: tasks, chats, drawings, workspaces and settings. Until now old files were read in their old
-  form each time. The files that changed are kept in `~/.wallfacer/before-migration-…`, and
-  the guide says [how to go back](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update).
+### Starting and stopping
 
-- **Stop Wallfacer before you start this version for the first time.** An earlier one that
-  goes on would write its old form over what was converted. This version does not start while
-  it finds one at its address, by default `:8080`. One at another address is not noticed.
+- **When Wallfacer runs already, `wallfacer run` opens it** in the browser. Before, a second
+  one began on another port, and both wrote over the same tasks.
 
-- **An earlier version cannot go on with tasks that have begun.** The first start converts the
-  working copies of all your workspaces, with what is not committed in them. The files from
-  before are not kept for these. So settle such tasks before the update if you may want to go
-  back.
+- **`wallfacer run -home <folder>` starts a separate one**, with workspaces, tasks and settings
+  of its own. The variable for it is `WALLFACER_HOME`.
 
-- **Settings that named a program name a model now.** `WALLFACER_DEFAULT_SANDBOX` and
-  `WALLFACER_SANDBOX_IMPLEMENTATION` become `WALLFACER_MODEL`, `WALLFACER_SANDBOX_TESTING`
-  becomes `WALLFACER_TEST_MODEL`, and the ones for titles, summaries and commit messages
-  become one `WALLFACER_SMALL_MODEL`, with `CLAUDE_TITLE_MODEL` or `CODEX_TITLE_MODEL`. The
-  program for the work counts before the default one, and one for titles before those for
-  summaries and commit messages. `pi` and `opencode` become the account `others`, which takes
-  OpenCode when it is installed. Look at **Settings › Models** if you had chosen one of these.
+- **Closing the terminal ends Wallfacer and its agents**, as Ctrl-C does. To let it run without
+  the terminal, use `nohup wallfacer run &`.
 
-- `WALLFACER_PLANNING_WINDOW_DAYS` is `WALLFACER_AGENT_SESSION_WINDOW_DAYS`. Old names that are
-  written into the env file later are converted at the next start.
+- **What an agent starts in the background ends with its turn**, such as a development server.
 
-- API: a new routine no longer takes `spawn_kind`. A task no longer has `model`, `lineage`,
-  `schema_version`, `refine_sessions` and `current_refinement`; the model that was chosen for
-  it is `model_override`.
+- **`wallfacer run` prints its address and no longer each request.** `-log-level debug` shows
+  them.
 
-- API: a list without entries is `[]` in every answer and every stream. Some were `null`.
+### Servers
 
-- API: the archived tasks are at `GET …/tasks/archived`, in place of `GET …/tasks?archived=true`.
-  `GET …/tasks/{id}/events` answers in one form: an object with `events`, also without a query,
-  where it was a plain list.
+- **`wallfacer web` can run twice at one database.** The one that was started last serves, and
+  the other takes over when it is gone. `/readyz` answers 200 only where the server serves, and
+  503 on the other.
 
-- API: these addresses are gone, because nothing used them: `…/agent` (`GET`, `POST` and `DELETE`),
-  `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`,
-  `…/tasks/{id}/outputs/{filename}`, `…/rebuild-index`, `/api/auth/orgs`, `/api/github/pulls` and
-  `/api/github/comments`. `…/usage` is gone too, use `…/stats`. The output of a turn is at `…/logs`,
-  and a person's organizations are in `/api/me`. Restart the server to build the search index
-  anew. A task has no `truncated_turns` and `last_fetch_error` any more.
+- **`WALLFACER_DATABASE_URL` has to be the address of the database itself.** That of a
+  connection pooler goes into `WALLFACER_DATABASE_POOL_URL`.
 
-- API: on the server of a team, what an account shows is at `/api/me/profile`, in place of
-  `/api/me`.
+- **`wallfacer web backup` saves the database of a server**, and `wallfacer web restore` writes
+  it into an empty one. With `WALLFACER_BACKUP_DIR` the server makes a backup each day and
+  keeps seven.
 
-- API: `PATCH /api/auth/me` is gone, use `POST /api/me/switch-org`. `POST …/git/open-folder`
-  takes `workspace` and not `path`. A message to an agent is the event `message`, also in
-  older tasks, where it was `feedback`.
+- **`wallfacer web` with an unknown word is an error.** It started a server before.
+
+- **One person can own 50 organizations**, and one organization can have 200 open invitations.
+
+### Windows
+
+- **The terminal works on Windows**, from Windows 10 1809. It opens PowerShell, or the shell
+  that the environment variable `SHELL` names.
+
+- **Tasks begin and are merged faster**, and stopping one also ends the programs that its agent
+  started.
+
+### Security
+
+- **Only a browser on this computer gets the key of the console.** Before, anyone who opened
+  the console through a proxy or a tunnel got it, and could start agents with it. If others
+  could do that, stop Wallfacer, delete `~/.wallfacer/server-api-key` and start it again, or
+  change `WALLFACER_SERVER_API_KEY` if you have set it.
+
+- **A proxy has to pass on the requested name** in `Host`, or add `X-Forwarded-For`, as most
+  do. Behind one that does neither, everybody still gets the key.
+
+- **Agents no longer get the secrets of Wallfacer itself**, such as the key of the console.
+  They still get your other variables, except a key for Claude or Codex that is not in use.
+
+- **A diagram in a chat, a message, a comment or a review loads no pictures from other
+  websites.** Their addresses could tell another server what an agent had read. Diagrams in
+  files still show them.
+
+- **The logs of a server no longer have the secret of an invitation** or the code of a computer
+  that joins.
+
+- **A link on a website can no longer sign you out**, and changing the organization asks for a
+  code at the sign-in service.
 
 ### Fixed
 
-- **A diagram that an agent draws loads nothing from other websites** when it is in a chat, a
-  message, a comment or a review. The address of a picture could have told another server what
-  the agent had read. Diagrams in files still show such pictures.
+- **The switches of the automation on the board can be pressed again.** In v0.8.0 a switch did
+  change, but the page showed an error and then an empty board.
 
-- A chat that is open in one tab shows what was said in it in another tab or on another device,
-  without a reload.
+- **A review, a test and a merge count only for the work that they looked at.** When the agent
+  went on meanwhile, its new work could be merged unseen.
 
-- An empty panel that an older version had left beside the board is gone.
+- **A task that began again shows only the steps of its new run.** Those of the run before
+  stood among them.
 
-- When the theme changes, a diagram changes its colors in place. Before, its source was seen for
-  a moment.
+- **A task goes on when the branch that it works for was deleted.** Each turn ended as failed
+  before.
 
-- **A task that begins again no longer shows the steps of its earlier run.** After a retry the
-  last turns of the run before stood among the new ones, and the summary told of both. How the
-  earlier run ended is still in the task.
+- **A task whose merge met a conflict waits for you.** Where pull requests merge themselves, it
+  could go back into the queue, and the reason was gone.
 
-- **A review counts only for the work that it looked at.** When you wrote to the agent while a
-  review ran, its result could count for the changed work, which could then be submitted
-  without a review.
+- **A loss of power no longer takes a new task** or the list of workspaces. The board also
+  names a task whose file it cannot read.
 
-- A loss of power no longer takes a task that was just created, the history of a task that has
-  just ended, or the list of workspaces.
+- **Long tasks and chats stay quick**, and a slow repository no longer holds up the other
+  workspaces.
 
-- The board says when it cannot read the file of a task, and names its folder. Such a task was
-  missing without a word.
+- **A message that you had not sent is kept** when you write one in another tab of the browser.
 
-- A very long entry no longer hides the history of its task or keeps the workspace from
-  opening. Of a program that printed very much, the history has the beginning and the end.
+- **All comments of a team arrive**, also those that were written at the same moment or while a
+  computer connected.
 
-- A repository with a slow disk or a large diff no longer holds up replies and starts in all
-  other workspaces while a task is tested or synced. When the task has changed meanwhile, a
-  request to test, sync or merge it is refused with a sentence; in the API this is the code
-  `task_changed`.
+- **Ctrl-C also ends the agents in `wallfacer run | tee wallfacer.log`.**
 
-- **Automation tests, merges and syncs a task only as it has seen it.** When the agent went on
-  meanwhile, its new work could be tested by the old changes or merged unseen, and a merge or
-  a rebase that it had just begun could be broken off.
+- **Your git settings no longer confuse Wallfacer.** Paths and lines were wrong with
+  `diff.mnemonicPrefix` or a `textconv` filter, and commits did not always have the name that
+  git has for the repository.
 
-- A task that you cancel, delete or start afresh begins again only when its working copy is gone.
-  Before, the new run could lose the copy in which it had just begun. This takes a moment while
-  an agent is still in it; the API then answers with `task_changed`.
+- **Wallfacer works in your folders when a git hook or an alias starts it**, and no longer in
+  the repository of that command.
 
-- A task whose merge met a conflict waits for you. In a workspace whose pull requests merge
-  themselves, it could go back into the line by itself, and the reason was gone.
+- **A commit that you took out of your branch does not come back** with the merge of a task
+  that began on it.
 
-- A repair that begins by itself keeps to `WALLFACER_MAX_AGENTS` and waits while agents cannot be
-  started. The history of its task says that automation has started it.
+- **The installation script works where many people share one internet address.** GitHub
+  refused it there after 60 requests an hour.
 
-- With **Start** on in the automation, a repair that you had asked for could be reported as
-  not started, although an agent worked on it.
+### The first start after this update
 
-- Chats about a task go to the archive whenever it is cancelled, also by its spec, by an undo or
-  by its routine, and come back when it begins again.
+- **What earlier versions have stored is converted once**: tasks, chats, drawings, workspaces
+  and settings. The files that change are kept in `~/.wallfacer/before-migration-…`, except the
+  working copies of tasks. See
+  [After an update](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update).
 
-- API: tasks that start when their specs are dispatched, with `run`, keep to the limit of parallel
-  tasks. Those without a place stay in the backlog, and `errors` lists them with the code
-  `parallel_limit`.
+- **Wallfacer does not start while an earlier version runs at its address**, by default
+  `:8080`. One at another address is not noticed, so stop it yourself.
 
-- A remote is asked once for all waiting tasks and not once for each. One that does not answer
-  no longer holds up the end of Wallfacer.
+- **Settings that named a harness name a model now.** `pi` and `opencode` become the account
+  `others`, which takes OpenCode when it is installed. An old name that you write into `.env`
+  later is converted at the next start.
 
-- A task whose agent crashed while no agents could be started is tried again by itself once
-  they can.
+| Before | Now |
+|---|---|
+| `WALLFACER_DEFAULT_SANDBOX`, `WALLFACER_SANDBOX_IMPLEMENTATION` | `WALLFACER_MODEL` |
+| `WALLFACER_SANDBOX_TESTING` | `WALLFACER_TEST_MODEL` |
+| `WALLFACER_SANDBOX_TITLE`, `WALLFACER_SANDBOX_OVERSIGHT`, `WALLFACER_SANDBOX_COMMIT_MESSAGE`, `CLAUDE_TITLE_MODEL`, `CODEX_TITLE_MODEL` | `WALLFACER_SMALL_MODEL` |
+| `WALLFACER_PLANNING_WINDOW_DAYS` | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` |
+| `WALLFACER_OVERSIGHT_INTERVAL`, `WALLFACER_ARCHIVED_TASKS_PER_PAGE`, `WALLFACER_REFINE_SESSIONS_LIMIT` | Nothing; these settings are gone |
 
-- In a team, two comments or answers that were written in one moment could take the place of each
-  other, and one that was written while a computer connected was missing there. Now all of them
-  arrive.
+### API
 
-- A computer on a slow line stays connected to the server of its team while it gets many comments.
-  It lost the connection in the middle, connected again, and got all of them from the beginning.
+All addresses are in
+[`api-contract.json`](https://github.com/changkun/wallfacer/blob/main/docs/internals/api-contract.json).
+Below, `…` stands for `/api/o/{org}/w/{workspace}`.
 
-- When a task has used up what its model can read at once, Wallfacer switches **Start**
-  off in the automation of the workspace. A restart no longer switches it on again.
+| Gone | Use |
+|---|---|
+| `…/spec-comments` | `…/comments` |
+| `…/whiteboard` | `…/whiteboards` |
+| `…/artifacts` | `…/pages` |
+| `…/usage` | `…/stats` |
+| `…/tasks?archived=true` | `…/tasks/archived` |
+| `POST …/tasks/{id}/pr` | `POST …/tasks/{id}/done` with `pull_request` |
+| `…/tasks/{id}/trace` | `steps` of the task |
+| `…/tasks/{id}/outputs/{filename}` | `…/tasks/{id}/logs` |
+| `/api/coordination/status`, `/api/coordination/opt-in` | `/api/organizations` |
+| `/api/auth/codex/…` | `/api/auth/openai/…`; `start` returns no `authorize_url` for any account |
+| `/api/auth/orgs` | `/api/me` |
+| `PATCH /api/auth/me` | `POST /api/me/switch-org` |
+| `GET /logout` | `POST /logout`, which returns the next address in `redirect` |
+| `/api/me` on the server of a team, for what an account shows | `/api/me/profile` |
+| `…/rebuild-index` | A restart |
+| `…/agent` itself, `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`, `/api/github/pulls`, `/api/github/comments` | Nothing |
 
-- A page that is open follows when somebody edits, adds or removes the file of an agent or a
-  workflow, as it did when that was changed in Wallfacer.
+These fields have changed:
 
-- The error that has stopped a part of the automation opens with a press. It was only in a tooltip,
-  which a phone and the keyboard do not reach.
+| Where | Gone | Now |
+|---|---|---|
+| Tasks and routines | `timeout`, `max_cost_usd`, `max_input_tokens` | `budget` with `minutes`, `cost_usd` and `tokens`; a request with an old name is refused |
+| Tasks | `model` | `model_override` |
+| Tasks | `lineage`, `schema_version`, `refine_sessions`, `current_refinement`, `truncated_turns`, `last_fetch_error`, `last_fetch_error_at`, `pending_test_feedback` | Nothing |
+| Events of a task | `feedback` | `message`, also in older tasks |
+| Pull request of a task | `branch_on_github` | `offered` |
+| Routines | `spawn_kind` | Nothing |
+| Workflows | `agentic` | Nothing; a workflow with it is refused |
+| Automation | `autosync` | Nothing |
+| Automation | `revise` | `repair` |
+| Messages to a chat | `harness` | `model` |
+| Answers in a chat | `raw_output` | `events` |
+| Reviews | `proposer_model`, `critic_models` | `author`, `critics` |
+| Shipping of a workspace | `check` | `hooks` of the workspace |
+| List of notes | `title` | `name` |
+| State of a workspace | `on_github` | `github` |
+| State of a workspace | `payload_limits` | Nothing |
+| `/api/config` | `default_model`, `default_sandbox`, `sandboxes` and the other fields about harnesses | `model`, `small_model`, `models` |
+| `/api/env` | `default_model`, `title_model`, `codex_default_model`, `codex_title_model`, `default_sandbox`, `sandbox_by_activity` | `model`, `test_model`, `small_model` |
+| `/api/env` | `oversight_interval`, `archived_tasks_per_page` | Nothing |
+| `POST /api/env/test` | `sandbox` | `account` |
+| `…/git/open-folder` | `path` | `workspace` |
+| `…/tasks/{id}/logs` | `format=normalized` | `format=events` |
 
-- After a switch to another workspace, its comments no longer show the error of the one before.
+- **A list without entries is `[]`** in every answer and stream; some were `null`.
+  `GET …/tasks/{id}/events` always answers with an object that has `events`.
 
-- A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the
-  page says that the file is no text, or shows the text.
+- **A new workspace needs `organization`** when the computer has joined several.
 
-- When something other than Wallfacer answers a request, such as the page of a network to sign
-  in, the console says so.
+- **There are new codes.** `task_changed` is for a task that has changed meanwhile, and
+  `task_text_changed` for a `was` in `PATCH …/tasks/{id}` that is no longer its text.
+  `git_work_lands` takes the place of `git_tasks_depend`, and `failure_category` can be
+  `silent`.
 
-- A chat says that its reply was stopped when Wallfacer or the computer ended while the agent
-  answered.
+- **Specs that are dispatched with `run` keep to the limit of parallel tasks.** Those without a
+  place stay in the backlog, and `errors` lists them with `parallel_limit`.
 
-- A chat stays at its end while the agent answers, until you scroll up.
-
-- A file name such as `README.md` in an answer is no longer a link to a website.
-
-- The steps of a task show what you wrote to the agent, where it was written.
-
-- To summarize a note again replaces the earlier summary. It was added a second time.
-
-- While Wallfacer is away, a page says so once, and no longer has an error for each of its parts.
-
-- Commits have the name and address that git has for the repository, also when it has settings of
-  its own.
-
-- With several pages open and many tasks, Wallfacer uses less of the processor.
-
-- **Long tasks and long chats stay quick.** The page asks only for what is new, where it loaded
-  everything again after each turn and each message. The steps of an answer in a chat are drawn
-  when you open them. In a task, a button shows 200 earlier ones at a time, and the page stays
-  where you read; it added all at once.
-
-- API: with `format=events`, `…/tasks/{id}/logs` has a line of the kind `turn` before each turn.
-  `after` leaves out the turns up to that number, and `last` gives about so many bytes from the
-  end; both also work without `format=events`. `from` in `…/agent/messages` is the time of a
-  message and gives the messages from that one on, or all when none has this time.
-
-- **Agents no longer get the secrets of Wallfacer itself**: the key of the server, the secret of
-  the sign-in and the key of the session, when these are in the settings file or the
-  environment. They still get your other variables, except a key for Claude or Codex that is not
-  used, for example because you are signed in. Commands that the agent runs do not see it either.
-
-- Agents went on after Ctrl-C when the log of Wallfacer went to another program, as in
-  `wallfacer run | tee wallfacer.log`.
-
-- A link on a website can no longer sign you out of the console and of this computer.
-
-- To change the organization asks you to confirm a code at the sign-in service. It also works
-  when Wallfacer listens on another port than usual.
-
-- Connections that send nothing are closed after 10 seconds, and those without a new request
-  after 2 minutes. Invented HTTP methods no longer fill the metrics; they are counted under
-  `other`.
-
-- API: `/logout` takes only `POST`, and answers with the address to go to next.
-
-- A switch of the **automation** on the board can be pressed again. In v0.8.0 the switch did
-  change, but the page said that it had not, and then showed an empty board until it was
-  loaded again.
-
-- **The key of the console is given only to a browser at this computer.** Whoever opened the
-  console through a proxy or a tunnel on your computer got it with the page, and so could a
-  website whose name was made to lead there. With the key, one can start agents. If you have
-  opened your console to others in this way, stop Wallfacer, delete
-  `~/.wallfacer/server-api-key` and start it again: it makes a new key. If you set
-  `WALLFACER_SERVER_API_KEY` yourself, change that instead. The proxy has to pass on the name
-  that was asked for in `Host`, or add `X-Forwarded-For`, as most do. Behind one that does
-  neither, everybody still gets the key.
-
-- With `diff.mnemonicPrefix` in your git settings, the changes of a task showed wrong paths,
-  such as `w/main.go`, and comments on lines named them too.
-
-- With a `textconv` filter in your git settings, comments were on the wrong lines of a file.
-
-- Started from a hook of git, and sometimes from an alias, Wallfacer and its agents worked in the
-  repository of that command, and not in the folders of the workspace.
-
-- A message to an agent that you had not sent yet was lost when you wrote one in another tab
-  of the browser.
-
-- A notice that your computer cannot show, for example that a task waits for you, now
-  also reaches a page that you open at that moment. Before, only the page after it got it.
-
-- Notices appear at the top of the window. At the bottom right they covered the field of the
-  chat window.
-
-- **A task goes on when the branch that it works for was deleted.** Each turn ended as failed then,
-  although the agent had done its work. The merge says which branch is missing.
-
-- The first line of a commit message is its subject, also when the agent leaves out the empty
-  line after it. The whole message was the subject then.
-
-- The list of commits of a task has each change once. After its work was synced with the branch, it
-  had two commits for one change.
-
-- **An answer to a comment on a file leads to its task until the work is merged.** The answer
-  named the new lines, and the file beside it still had the old ones.
-
-- A transcription service without a URL is called that. The settings showed "Transcription is
-  off." under the service that was on.
-
-- The connection to GitHub names one way to connect, and no longer two that contradict each
-  other.
-
-- Long lines of Markdown and plain text wrap in the editor of a file.
-
-- `wallfacer run` prints the address of the console, and no longer a line for each request.
-  `-log-level debug` shows them.
-
-### Installation
-
-- The installation script finds the newest release also when many people share one
-  address on the internet. GitHub answered it with the error 403 after 60 requests an hour.
-
-### Website
-
-- **The website has the colors of the console** and says in plain words what the app does. On a
-  phone the parts of the console open one by one.
+- **`…/tasks/{id}/logs` takes `after` and `last`, and `…/agent/messages` takes `from`**, to
+  load only a part. The stream of tasks also has the events `projects` and `workspace`.
 
 ## v0.8.0 - 2026-12-27
 

@@ -52,7 +52,7 @@ h3 {
 h3 > a {
   overflow: hidden;
   color: var(--ink-2);
-  line-height: max(20px, var(--touch) * 0.6);
+  line-height: max(20px, var(--touch));
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -35,7 +35,8 @@ const changing = ref(false);
 @container (max-width: 560px) {
   .start-command {
     flex-wrap: wrap;
-    row-gap: 4px;
+    row-gap: 6px;
+    padding-block: 6px;
   }
   .start-command__set {
     flex: 1 1 100%;
