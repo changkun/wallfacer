@@ -452,7 +452,7 @@ func TestParts_GoToAnotherAgent(t *testing.T) {
 	told := strings.Join(ran[i].Args, " ")
 	wantIn(t, "the first agent", b.told(0), "You do one part of a task")
 	wantIn(t, "the second agent", told, "Another agent has worked on this part before you", "I am stuck", "do it well")
-	if ran[i].Dir != copied || strings.Contains(told, "--resume") {
+	if !sameFile(ran[i].Dir, copied) || strings.Contains(told, "--resume") {
 		t.Errorf("the second agent works in %s, want %s, in a conversation of its own", ran[i].Dir, copied)
 	}
 }
