@@ -3,19 +3,11 @@
 import { computed, watch, type Ref } from 'vue';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
-import { useTurned, type Head } from '../ui/groups';
+import { useTurned } from '../ui/groups';
 import { usePlanDisplay } from './display';
-import { SPEC_STATUS, statusOf, type Standing } from './specStatus';
-import { keyOfGroup, narrows, rowsInGroups, rowsOf, wayTo, type Grouping, type Making, type TreeFilter, type TreeRow } from './tree';
-
-/** The way of a spec, but what is done comes after what is not. */
-const STATUSES = ['vague', 'drafted', 'validated', 'testing', 'stale', 'complete', 'archived'] as const;
-const headFor = (id: string, { label, glyph, share }: Standing): Head => ({ id, name: label, glyph, share });
-const byStatus: Grouping = {
-  by: 'status',
-  headOf: (spec) => (spec.spec.doc ? { id: '', name: 'Documents' } : headFor(spec.spec.status, statusOf(spec))),
-  first: STATUSES.map((status) => headFor(status, SPEC_STATUS[status])),
-};
+import { groupingBy } from './groups';
+import { useMarks } from './marks';
+import { keyOfGroup, lets, narrows, rowsInGroups, rowsOf, wayTo, type Making, type TreeFilter, type TreeRow } from './tree';
 
 /** The specs of one folder of the workspace, or those of all. */
 export interface Section {
@@ -34,25 +26,25 @@ export function useSpecRows(text: Ref<string>, outdated: Ref<boolean>) {
   const keyOf: Making['keyOf'] = ({ workspace, path }) => (several.value ? workspace : '') + path;
 
   const filter = computed<TreeFilter>(() => ({
-    text: text.value, shows: projects.shows, status: view.value.status, archived: view.value.archived,
-    ...(outdated.value && { status: 'all', archived: false, only: (spec) => !!specs.staleOf(spec) }),
+    text: text.value, shows: projects.shows, status: view.value.status,
+    ...(outdated.value && { status: 'all', only: (spec) => !!specs.staleOf(spec) }),
   }));
   // What is folded while a filter narrows the list is open again with the next one.
   const kept = useTurned('wallfacer-spec-expanded');
   const meanwhile = useTurned();
-  watch([text, outdated, () => view.value.status, () => view.value.archived], meanwhile.clear);
+  watch([text, outdated, () => view.value.status], meanwhile.clear);
   const folds = computed(() => (narrows(filter.value) ? meanwhile : kept));
 
-  const grouping = computed<Grouping | undefined>(() => {
-    if (view.value.group === 'status') return byStatus;
-    if (view.value.group === 'project') return { by: 'project', headOf: (s) => projects.headOf(s.project ?? ''), first: projects.open.map((p) => projects.headOf(p.id)) };
-    return undefined;
-  });
+  const grouping = computed(() => (view.value.group === 'folder' ? undefined : groupingBy(view.value.group, projects)));
   const sections = computed<Section[]>(() => {
     const making: Making = { filter: filter.value, order: view.value.order, turned: folds.value.turned.value, keyOf };
     if (view.value.group === 'folder') return specs.folders.map((folder) => ({ folders: [folder], rows: rowsOf(folder, making) }));
     return [{ folders: specs.folders, rows: rowsInGroups(specs.tree, making, grouping.value) }];
   });
+
+  /** Folding changes nothing of what the rows show. */
+  const found = computed(() => specs.tree.filter((spec) => lets(filter.value, spec)));
+  const marks = useMarks(() => found.value, () => view.value.group, () => view.value.order);
 
   /** What has to be turned for a spec to be seen. */
   function hiding(spec: Spec): string[] {
@@ -65,5 +57,5 @@ export function useSpecRows(text: Ref<string>, outdated: Ref<boolean>) {
   const current = computed(() => (specs.focusedNode ? keyOf(specs.focusedNode) : ''));
   watch([current, () => view.value.group], () => { if (specs.focusedNode) hiding(specs.focusedNode).forEach((key) => folds.value.turn(key)); }, { immediate: true });
 
-  return { several, sections, filter, current, keyOf, turn: (key: string) => { folds.value.turn(key); } };
+  return { several, sections, marks, filter, current, keyOf, turn: (key: string) => { folds.value.turn(key); } };
 }

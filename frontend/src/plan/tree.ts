@@ -2,13 +2,12 @@
 // where a spec stands below another as its file does, and those in groups of another kind.
 import type { Spec, SpecFolder } from '../stores/specs';
 import { groupsOf, type Group, type Head } from '../ui/groups';
+import type { Grouping } from './groups';
 import { nameOf, SPEC_STATUS } from './specStatus';
 import type { OrderBy, StatusFilter } from './view';
 
 export interface TreeFilter {
   status: StatusFilter;
-  /** Whether the archived ones are there too, whatever status was chosen. */
-  archived: boolean;
   text: string;
   /** Whether the specs of a project are shown at all. Nothing is opened because of it. */
   shows: (project?: string) => boolean;
@@ -41,16 +40,11 @@ export interface Making {
 /** While a filter narrows the list, everything in it is open at first. */
 export const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.trim() !== '' || !!filter.only;
 
-function lets(filter: TreeFilter, spec: Spec): boolean {
+export function lets(filter: TreeFilter, spec: Spec): boolean {
   if (!filter.shows(spec.project) || (filter.only && !filter.only(spec))) return false;
   const { status, doc } = spec.spec;
-  if (isArchived(spec)) {
-    if (!filter.archived) return false;
-  } else if (filter.status === 'open') {
-    if (doc || status === 'complete') return false;
-  } else if (filter.status !== 'all' && (doc || status !== filter.status)) {
-    return false;
-  }
+  if (isArchived(spec) && filter.status !== 'archived') return false;
+  if (filter.status === 'open' ? doc || status === 'complete' : filter.status !== 'all' && (doc || status !== filter.status)) return false;
   const words = filter.text.trim().toLowerCase();
   return !words || nameOf(spec).toLowerCase().includes(words) || spec.path.toLowerCase().includes(words);
 }
@@ -61,7 +55,7 @@ const VALUE: Record<Exclude<OrderBy, 'plan'>, (a: Spec, b: Spec) => number> = {
   changed: (a, b) => b.spec.updated.localeCompare(a.spec.updated),
   name: (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }),
 };
-const ordered = (specs: Spec[], by: OrderBy) => (by === 'plan' ? specs : [...specs].sort(VALUE[by]));
+export const ordered = (specs: Spec[], by: OrderBy) => (by === 'plan' ? specs : [...specs].sort(VALUE[by]));
 
 const keyOfTrack = (prefix: string, track: string) => `${prefix}__track__${track || 'other'}`;
 const prefixOf = ({ workspace }: SpecFolder, keyOf: Making['keyOf']) => keyOf({ workspace, path: '' });
@@ -100,13 +94,6 @@ export function rowsOf(folder: SpecFolder, { filter, order, turned, keyOf }: Mak
     if (open) for (const root of ordered(roots, order)) add(root, 2, key);
   }
   return rows;
-}
-
-/** Where every spec stands by itself: what is over each, and the heads that come first, in their order. */
-export interface Grouping {
-  by: string;
-  headOf: (spec: Spec) => Head;
-  first: Head[];
 }
 
 export const keyOfGroup = ({ by }: Grouping, { id }: Head) => `__group__${by}:${id}`;

@@ -23,8 +23,9 @@ const ui = useUiStore();
 const { groups, group } = props.parts.grouping;
 
 const byStatus = computed(() => group.value === 'status');
-/** A task is added to the backlog and dropped into what is at work, so both have their heads also with nothing in them. */
-const shown = computed(() => groups.value.filter((g) => g.all.length || board.view.empty || (byStatus.value && ['backlog', 'progress'].includes(g.id))));
+/** A task is added to the backlog and dropped into what is at work, and the head of Done has what is hidden of it, so these stay with nothing in them. */
+const staying = computed(() => (byStatus.value ? ['backlog', 'progress', ...board.hidden ? ['done'] : []] : []));
+const shown = computed(() => groups.value.filter((g) => g.all.length || staying.value.includes(g.id)));
 const { turned: closed, turn } = useTurned();
 
 const actions = useTaskActions();
@@ -46,7 +47,7 @@ const parts = { ...props.parts, placed: glide.placed };
         <button type="button" class="board-list__toggle" :aria-expanded="!closed.has(g.id)" @click="turn(g.id)">
           <AppIcon :name="closed.has(g.id) ? 'chevron-right' : 'chevron-down'" :size="13" /><GroupHead :of="g" :filtered="board.filtered" :spent="spentOn(g.shown)" />
         </button>
-        <GroupControls :of="g" />
+        <GroupControls v-if="byStatus" :of="g" />
         <button v-if="byStatus && g.id === 'backlog' && !barIsTight" type="button" class="icon-btn sm" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /></button>
       </header>
       <BoardCards v-if="!closed.has(g.id)" class="board-list__cards" :cards="g.shown" :head="g" :parts="parts" row />

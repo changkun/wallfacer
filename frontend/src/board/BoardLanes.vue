@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The columns of the board divided once more, across: a row for each project, tag, person or
-// model. The heads of the columns stay in sight.
+// The states as columns, with a lane across them for each project, tag, person or model. The heads
+// of the columns stay in sight.
 import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import GroupHead from '../ui/GroupHead.vue';
@@ -9,20 +9,14 @@ import ArchivedTasks from './ArchivedTasks.vue';
 import { useBoardStore } from './board';
 import BoardCards from './BoardCards.vue';
 import GroupControls from './GroupControls.vue';
-import type { Group } from './grouping';
 import type { Parts } from './parts';
 import { spentOn } from './spent';
 
 const props = defineProps<{ parts: Parts }>();
 const board = useBoardStore();
-const { groups, group, lanes, groupsOf } = props.parts.grouping;
+const { groups, lanes, groupsOf } = props.parts.grouping;
 
 const { turned: closed, turn } = useTurned();
-/** Of a row, the cards of each column. A row does not have the columns that are empty in it. */
-const cellsOf = (lane: Group) => {
-  const cells = new Map(groupsOf(group.value, lane).map((g) => [g.id, g]));
-  return groups.value.map((g) => cells.get(g.id) ?? { ...g, all: [], shown: [] });
-};
 const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr))`);
 </script>
 
@@ -36,7 +30,7 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
         <AppIcon :name="closed.has(lane.id) ? 'chevron-right' : 'chevron-down'" :size="13" /><GroupHead :of="lane" :filtered="board.filtered" :spent="spentOn(lane.shown)" />
       </button>
       <div v-if="!closed.has(lane.id)" class="lane__cells">
-        <div v-for="g in cellsOf(lane)" :key="g.id" class="lane__cell" data-board-column role="group" :aria-label="g.name"><BoardCards class="lane__cards" :cards="g.shown" :head="g" :lane="lane" :parts="parts" /></div>
+        <div v-for="g in groupsOf('status', lane)" :key="g.id" class="lane__cell" data-board-column role="group" :aria-label="g.name"><BoardCards class="lane__cards" :cards="g.shown" :head="g" :lane="lane" :parts="parts" /></div>
       </div>
     </section>
     <ArchivedTasks class="lanes__over" row />

@@ -3,11 +3,13 @@
 // tasks, and for each folder its roadmap and its specs.
 import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
+import { choicesIn } from '../lib/display';
 import { folderNames } from '../lib/paths';
 import { NEXT } from '../lib/links';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
+import AppSelect from '../ui/AppSelect.vue';
 import SearchField from '../ui/SearchField.vue';
 import { useDispatch } from './dispatch';
 import { usePlanDisplay } from './display';
@@ -18,20 +20,19 @@ import TaskPrompts from './TaskPrompts.vue';
 import { between, nothingFor, type TreeRow } from './tree';
 import { useSpecLink } from './useSpecLink';
 import { useSpecRows, type Section } from './useSpecRows';
+import { STATUSES } from './view';
 
+/** What is looked for. */
+const text = defineModel<string>('words', { required: true });
 const emit = defineEmits<{ fold: [] }>();
 
 const router = useRouter();
 const specs = useSpecStore();
-const { view } = usePlanDisplay();
+const { view, change } = usePlanDisplay();
 
-const text = ref('');
 const outdated = ref(false);
-const { several, sections, filter, current, keyOf, turn } = useSpecRows(text, outdated);
+const { several, sections, marks, filter, current, keyOf, turn } = useSpecRows(text, outdated);
 const nothing = computed(() => specs.tree.length > 0 && sections.value.every((s) => !s.rows.length));
-/** What the rows show of their specs; the head of a group says the rest. */
-const shown = computed(() => view.value.shown.filter((what) => what !== view.value.group));
-
 const folderName = computed(() => folderNames(specs.folders.map((f) => f.workspace)));
 /** The folder of a section, where there are others. */
 const nameOf = ({ folders }: Section) => (several.value && folders.length === 1 ? folderName.value.get(folders[0].workspace)! : '');
@@ -64,6 +65,7 @@ async function dispatchSelected() {
     <div v-if="!specs.none" class="list__head">
       <div class="list__line">
         <SearchField v-model="text" label="Find a spec" />
+        <AppSelect :model-value="view.status" :options="choicesIn(STATUSES)" aria-label="Status" title="Status" small @update:model-value="change({ status: $event })" />
         <button type="button" class="icon-btn sm list__fold" title="Hide list" aria-label="Hide list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
       <RouterLink class="list__next" :to="NEXT">Next steps <AppIcon name="chevron-right" :size="13" /></RouterLink>
@@ -82,7 +84,7 @@ async function dispatchSelected() {
           ><AppIcon name="docs" :size="12" /> Roadmap <small v-if="section.folders.length > 1">{{ folderName.get(folder.workspace) }}</small></button>
         </template>
         <SpecTree
-          v-if="section.rows.length" :label="nameOf(section) ? `Specs of ${nameOf(section)}` : 'Specs'" :rows="section.rows" :shown="shown" :current="current" :selected="keys"
+          v-if="section.rows.length" :label="nameOf(section) ? `Specs of ${nameOf(section)}` : 'Specs'" :rows="section.rows" :shown="marks" :current="current" :selected="keys"
           @open="(s) => router.push(link(s.path, s.workspace))" @toggle="turn" @select="(row, range) => select(section.rows, row, range)"
         />
       </section>

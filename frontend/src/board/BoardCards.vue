@@ -16,7 +16,7 @@ import TaskCard from './TaskCard.vue';
 const props = defineProps<{
   cards: Placed[];
   head: Head;
-  /** The group of the other kind that they are in as well, on a board with rows. */
+  /** The group of the other kind that they are in as well, on a board with lanes. */
   lane?: Head;
   parts: Parts;
   row?: boolean;
@@ -24,12 +24,12 @@ const props = defineProps<{
 
 const board = useBoardStore();
 const team = useTeamStore();
-const { headOf, group, rows } = props.parts.grouping;
+const { headOf, group, lanesBy } = props.parts.grouping;
 const { dragged, into } = props.parts.dropping;
 
 /** What a drop here does, or undefined where the card cannot be dropped. */
 function dropOf(card: Placed): (() => unknown)[] | undefined {
-  const places = [{ by: group.value, head: props.head }, ...props.lane ? [{ by: rows.value, head: props.lane }] : []];
+  const places = [{ by: group.value, head: props.head }, ...props.lane ? [{ by: lanesBy.value, head: props.lane }] : []];
   const does = places.filter(({ by, head }) => headOf(by, card).id !== head.id).map(({ by, head }) => into(by, head, card));
   return does.length && !does.includes(undefined) ? does as (() => unknown)[] : undefined;
 }

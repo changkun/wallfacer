@@ -33,6 +33,9 @@ export const SPECS: RouteLocationPathRaw = { path: PLAN, query: { view: 'list' }
 /** What comes next in the plan, which a narrow screen shows in place of the list. */
 export const NEXT: RouteLocationPathRaw = { path: PLAN, query: { view: 'next' } };
 
+/** The plan with a column for each status. */
+export const COLUMNS: RouteLocationPathRaw = { path: PLAN, query: { view: 'columns' } };
+
 /** The plan as a map of what depends on what. */
 export const MAP: RouteLocationPathRaw = { path: PLAN, query: { view: 'map' } };
 

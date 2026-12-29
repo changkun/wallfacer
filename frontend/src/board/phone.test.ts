@@ -73,7 +73,7 @@ describe('the board on a phone', () => {
 
   it('follows no choice of a layout, and offers none', async () => {
     useBoardStore().$dispose();
-    localStorage.setItem('wallfacer-display:board', JSON.stringify({ layout: 'list', group: 'tag', rows: 'project', order: 'newest' }));
+    localStorage.setItem('wallfacer-display:board', JSON.stringify({ layout: 'list', group: 'tag', order: 'newest', finished: 'none' }));
     await board(ALL.map((t) => ({ ...t, tags: ['ui'] })));
     expect(heads()).toEqual(['Waiting2', 'In progress1', 'Backlog2', 'Done1']);
     expect(cards('Backlog'), 'in the order in which they start').toEqual(['b1', 'b2']);

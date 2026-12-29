@@ -91,9 +91,9 @@ exists they are in the line and cannot be pressed. Closing it asks before change
 
 ### Map of the plan
 
-`plan/map/MapPage.vue` is the second view of Plan (`/plan?view=map`): the search in the bar over
-the page, whether archived ones are shown in the menu Display, below them the graph at the left and a panel of 300px at the right,
-both as high as the window. Below 1180px the panel goes
+`plan/map/MapPage.vue` is the third view of Plan (`/plan?view=map`): the search in the bar over
+the page, below it the graph at the left and a panel of 300px at the right,
+both as high as the window. The key of the states also has a box for what is archived. Below 1180px the panel goes
 under the graph. The graph is the answer of `GET /api/graph` with the generated
 types, asked for again when a task or a spec changes. `graph.ts` holds what the page makes
 of it without drawing: names, the filter, the neighbors of a node, its next step,

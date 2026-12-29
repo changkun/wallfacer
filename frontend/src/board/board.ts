@@ -18,7 +18,7 @@ import { ONE_COLUMN } from './folding';
 import { ordered } from './order';
 import { cardsOf, columnOf, found, onTeam, type Placed } from './placed';
 import { parseFilter, tagFilter } from './taskFilter';
-import { STANDARD, type BoardView, type Property } from './view';
+import { SAYS, STANDARD, VALUES, type BoardView, type Property } from './view';
 
 // The person can go on with their own, so these come first.
 const byPlace = (a: Placed, b: Placed) => Number(!!a.team) - Number(!!b.team) || a.place - b.place || a.made - b.made;
@@ -53,15 +53,17 @@ export const useBoardStore = defineStore('board', () => {
     whose.value = EVERYBODY;
   }
 
-  const display = useDisplay<BoardView>('board', STANDARD);
+  const { view: chosen, change } = useDisplay<BoardView>('board', STANDARD, VALUES);
   const onPhone = useMedia(ONE_COLUMN);
-  // What a person wants of the board on a phone is known, so nothing of it is a choice there but which finished tasks there are.
-  const shownAs = computed(() => (onPhone.value ? { ...STANDARD, finished: display.view.value.finished } : display.view.value));
-  /** Whether a card says something: the person wants it, and the head of its group does not say it already. */
-  const shows = (what: Property) => shownAs.value.shown.includes(what) && what !== shownAs.value.group
-    && (shownAs.value.layout === 'list' || what !== shownAs.value.rows);
+  // What a person wants of the board on a phone is known, so nothing of it is a choice there.
+  const shownAs = computed(() => (onPhone.value ? STANDARD : chosen.value));
+  /** Whether a card says something: there is room for it, and the head of its group does not say it already. */
+  function shows(what: Property): boolean {
+    const { layout, group, lanes, cards } = shownAs.value;
+    return SAYS[layout === 'list' ? 'small' : cards].includes(what) && what !== (layout === 'lanes' ? lanes : group);
+  }
   // The order of the backlog was a choice of its own before there were others.
-  if (getStored(EARLIER_ORDER) === 'impact') display.change({ order: 'impact' });
+  if (getStored(EARLIER_ORDER) === 'impact') change({ order: 'impact' });
   removeStored(EARLIER_ORDER);
 
   // The order of a backlog that a team shares, from when the person has changed it until the server tells it.
@@ -97,6 +99,9 @@ export const useBoardStore = defineStore('board', () => {
     };
     return { backlog: column('backlog'), progress: column('progress'), waiting: column('waiting'), done: column('done') };
   });
+
+  /** How many finished tasks the choice of the person leaves out. */
+  const hidden = computed(() => placed.value.done.filter((card) => inView(card) && !isWanted(card)).length);
 
   /** All that the board can show, whatever the filter leaves. */
   const cards = computed(() => Object.values(columns.value).flatMap((c) => c.all));
@@ -157,5 +162,5 @@ export const useBoardStore = defineStore('board', () => {
     filter.value = tagFilter(tag);
   }
 
-  return { filter, asked, people, whose, filtered, showAll, onPhone, view: shownAs, shows, viewChanged: display.changed, change: display.change, resetView: display.reset, columns, cards, drop, canMoveUp, move, moveToTop, filterByTag };
+  return { filter, asked, people, whose, filtered, showAll, onPhone, view: shownAs, shows, change, columns, hidden, cards, drop, canMoveUp, move, moveToTop, filterByTag };
 });
