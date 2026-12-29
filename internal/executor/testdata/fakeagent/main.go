@@ -81,7 +81,7 @@ func main() {
 		"type":     "system",
 		"subtype":  "init",
 		"cwd":      cwd,
-		"agent":    os.Getenv("WALLFACER_AGENT"),
+		"agent":    os.Getenv("NEUTRON_AGENT"),
 		"resume":   *resume,
 		"model":    *model,
 		"append":   *appendSys,
@@ -116,7 +116,7 @@ func main() {
 // envEcho returns a subset of env vars the tests care about, so they can
 // assert env-file merge / spec.Env overlay without dumping the full parent env.
 func envEcho() map[string]string {
-	keys := []string{"FAKEAGENT_A", "FAKEAGENT_B", "FAKEAGENT_C", "WALLFACER_AGENT",
+	keys := []string{"FAKEAGENT_A", "FAKEAGENT_B", "FAKEAGENT_C", "NEUTRON_AGENT", "WALLFACER_AGENT", "NEUTRON_TASK_DIR", "WALLFACER_TASK_DIR",
 		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CODEX_API_KEY"}
 	out := make(map[string]string, len(keys))
 	for _, k := range keys {

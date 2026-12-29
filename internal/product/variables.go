@@ -5,6 +5,7 @@ package product
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -25,6 +26,15 @@ func Variable(name string) string {
 	}
 	if rest, old := strings.CutPrefix(name, OldPrefix); old {
 		return Prefix + rest
+	}
+	return name
+}
+
+// OldVariable returns the name that a variable had up to v0.8.0. One that is not of the program
+// has only the name that it has.
+func OldVariable(name string) string {
+	if rest, ours := strings.CutPrefix(name, Prefix); ours {
+		return OldPrefix + rest
 	}
 	return name
 }
@@ -53,4 +63,11 @@ func RenameVariables() ([]string, error) {
 	}
 	slices.Sort(renamed)
 	return renamed, nil
+}
+
+// SayRenamed logs what [RenameVariables] has returned, for whoever wants to set the present names.
+func SayRenamed(log *slog.Logger, renamed []string) {
+	if len(renamed) > 0 {
+		log.Info("variables have a new name; the old one still counts where the new one is not set", "names", strings.Join(renamed, ", "))
+	}
 }

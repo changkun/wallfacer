@@ -19,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/product"
 	"latere.ai/x/wallfacer/internal/webserver"
 )
 
@@ -26,13 +27,14 @@ import (
 // sign in there when a sign-in service is configured, and their computers join
 // it. It passes comments on specs between the instances that connect. console
 // holds the built frontend. version is that of this program, empty in a
-// development build.
-func Run(addr, version string, console fs.FS) error {
+// development build, and renamed what [product.RenameVariables] has returned.
+func Run(addr, version string, renamed []string, console fs.FS) error {
 	logger, shutdown, logsErr := otel.Bootstrap(context.Background(), otel.Config{ServiceName: "wallfacer-web", Version: version})
 	if logsErr != nil {
 		logger.Warn("otlp logs init failed; continuing on stdout", "err", logsErr)
 	}
 	defer func() { _ = shutdown(context.Background()) }()
+	product.SayRenamed(logger, renamed)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

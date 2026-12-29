@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
+	"latere.ai/x/wallfacer/internal/product"
 	"latere.ai/x/wallfacer/internal/programlogin"
 )
 
@@ -234,10 +235,13 @@ func (b *HostBackend) buildChildEnv(ctx context.Context, spec Spec, bin string) 
 		name, _, _ := strings.Cut(variable, "=")
 		return envconfig.IsOwnSecret(name)
 	})
+	// A conversation that goes on, and instructions that a person has written, use the old name.
+	give := func(name, value string) { env = setEnv(setEnv(env, name, value), product.OldVariable(name), value) }
 	for k, v := range spec.Env {
-		env = setEnv(env, k, v)
+		give(k, v)
 	}
-	return setEnv(env, "NEUTRON_AGENT", string(spec.Harness)), nil
+	give("NEUTRON_AGENT", string(spec.Harness))
+	return env, nil
 }
 
 // List returns info about the host processes currently tracked by the

@@ -32,7 +32,7 @@ func TestCommand_RunInAFolderOfItsOwn(t *testing.T) {
 		}
 	}
 	s := startCommand(t, func(addr string) {
-		RunServer(mine, []string{"-no-browser", "-addr", addr, "-home", other}, edgetest.Console(), edgetest.Docs())
+		RunServer(mine, []string{"-no-browser", "-addr", addr, "-home", other}, nil, edgetest.Console(), edgetest.Docs())
 	})
 	s.key = "key-of-the-other"
 	if resp, body := s.do(t, http.MethodGet, "/api/agents", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, "An agent of this folder") {

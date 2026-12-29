@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/google/uuid"
@@ -18,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 const secretService = "wallfacer"
@@ -50,11 +50,17 @@ type secretBundle struct {
 	Values  map[string]string `json:"values"`
 }
 
+// rawValues returns the values in a file by their present names. A file that was not converted
+// yet, or into which somebody has copied a line from an older text, has old ones: a value that
+// counted under no name would be missed, and a secret among them would reach every agent.
 func rawValues(raw []byte) map[string]string {
-	values := make(map[string]string)
-	for line := range strings.SplitSeq(string(raw), "\n") {
-		if k, v, ok := dotenv.ParseLine(line); ok {
-			values[k] = v
+	values := dotenv.Parse(raw)
+	for name, value := range values {
+		if now := product.Variable(name); now != name {
+			delete(values, name)
+			if _, set := values[now]; !set {
+				values[now] = value
+			}
 		}
 	}
 	return values

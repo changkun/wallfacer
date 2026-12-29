@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/migrate"
 	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
+	"latere.ai/x/wallfacer/internal/product"
 	"latere.ai/x/wallfacer/internal/running"
 )
 
@@ -31,10 +32,11 @@ func warnWithoutAccount(envFile string) {
 	}
 }
 
-// RunServer implements the `neutron run` subcommand.
+// RunServer implements the `neutron run` subcommand. renamed is what
+// product.RenameVariables has returned.
 // vueDist and docsFS are the embedded filesystems containing the Vue SPA
 // dist (frontend/dist) and docs/ directory tree respectively.
-func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
+func RunServer(configDir string, args, renamed []string, vueDist, docsFS fs.FS) {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 
 	logFormat := fs.String("log-format", cmp.Or(os.Getenv("LOG_FORMAT"), "text"), `log output format: "text" or "json"`)
@@ -48,6 +50,8 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 		fs.PrintDefaults()
 	}
 	_ = fs.Parse(args)
+	logger.Init(*logFormat)
+	product.SayRenamed(logger.Main, renamed)
 
 	at := place()
 	warnWithoutAccount(at.EnvFile)

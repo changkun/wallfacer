@@ -135,7 +135,7 @@ func startRunWith(t *testing.T, dataDir string, args []string) *liveServer {
 		t.Fatal(err)
 	}
 	s := startCommand(t, func(addr string) {
-		RunServer(ConfigDir(), append([]string{"-no-browser", "-addr", addr}, args...), edgetest.Console(), edgetest.Docs())
+		RunServer(ConfigDir(), append([]string{"-no-browser", "-addr", addr}, args...), nil, edgetest.Console(), edgetest.Docs())
 	})
 	s.key = "key-1"
 	return s

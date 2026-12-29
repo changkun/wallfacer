@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/account"
@@ -17,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // Settings that this version does not have any more.
@@ -75,6 +77,72 @@ func (m *migration) earlierLines() (earlier, others []byte, err error) {
 	return earlier, others, nil
 }
 
+// oldNamed is the beginning of a line that sets something, or would without the # before it.
+var oldNamed = regexp.MustCompile(`^(\s*(?:#\s*)?(?:export\s+)?)(\w+)\s*=`)
+
+// presentNames returns the env file with the present names in it, and the lines that had old
+// ones. Where a setting has a line with each of its names, the one with the present name counts.
+func (m *migration) presentNames() (file, earlier []byte, err error) {
+	raw, err := wholefile.Read(m.EnvFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("read the settings: %w", err)
+	}
+	present := dotenv.Parse(raw)
+	for line := range bytes.Lines(raw) {
+		at := oldNamed.FindSubmatchIndex(line)
+		if at == nil {
+			file = append(file, line...)
+			continue
+		}
+		old := string(line[at[4]:at[5]])
+		name := product.Variable(old)
+		if name == old || earlierSettings[old] {
+			file = append(file, line...)
+			continue
+		}
+		earlier = append(earlier, line...)
+		_, sets, _ := dotenv.ParseLine(string(line))
+		if _, set := present[name]; set && sets != "" {
+			continue
+		}
+		file = append(append(append(file, line[:at[4]]...), name...), line[at[5]:]...)
+	}
+	return file, earlier, nil
+}
+
+func (m *migration) hasOldNames() (bool, error) {
+	_, lines, err := m.presentNames()
+	return len(lines) > 0, err
+}
+
+func (m *migration) convertNames() error {
+	file, lines, err := m.presentNames()
+	if err != nil {
+		return err
+	}
+	if err := m.keepLines(lines); err != nil {
+		return err
+	}
+	return wholefile.Write(m.EnvFile, file, 0o600)
+}
+
+// keepLines keeps lines of the env file that are replaced. The rest of it can be keys, so only
+// these are kept.
+func (m *migration) keepLines(lines []byte) error {
+	kept, err := m.config.placeFor(m.EnvFile)
+	if err != nil {
+		return err
+	}
+	before, err := wholefile.Read(kept)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return wholefile.Write(kept, append(before, lines...), 0o600)
+}
+
 func (m *migration) hasEarlierSettings() (bool, error) {
 	lines, _, err := m.earlierLines()
 	return len(lines) > 0, err
@@ -87,12 +155,7 @@ func (m *migration) convertSettings() error {
 	if err != nil {
 		return err
 	}
-	// The rest of the file can be keys, so only these lines are kept.
-	kept, err := m.config.placeFor(m.EnvFile)
-	if err != nil {
-		return err
-	}
-	if err := wholefile.Write(kept, lines, 0o600); err != nil {
+	if err := m.keepLines(lines); err != nil {
 		return err
 	}
 	was, present := dotenv.Parse(lines), dotenv.Parse(others)

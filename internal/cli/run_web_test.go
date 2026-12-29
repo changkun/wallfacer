@@ -34,7 +34,7 @@ import (
 func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
 	t.Helper()
 	webSettings(t, map[string]string{"AUTH_URL": ids.URL, "AUTH_AUDIENCE": audience})
-	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, edgetest.Console()) })
+	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, nil, edgetest.Console()) })
 }
 
 // webSettings sets the variables that `neutron web` reads, and clears those that
@@ -73,7 +73,7 @@ func startWebOf(t *testing.T, ids *identityService, company *signintest.Service,
 		name, value, _ := strings.Cut(line, "=")
 		t.Setenv(name, value)
 	}
-	web := startCommandAt(t, addr, func() { RunWeb([]string{"-addr", addr}, edgetest.Console()) })
+	web := startCommandAt(t, addr, func() { RunWeb([]string{"-addr", addr}, nil, edgetest.Console()) })
 	waittest.For(t, 20*time.Second, func() bool {
 		resp, err := http.Get(web.URL + "/readyz")
 		if err != nil {

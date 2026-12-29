@@ -150,7 +150,7 @@ func startRun(t *testing.T, dir string, docs fs.FS, lines ...string) *liveServer
 		t.Fatal(err)
 	}
 	s := startCommand(t, func(addr string) {
-		RunServer(dir, []string{"-no-browser", "-addr", addr}, edgetest.Console(), docs)
+		RunServer(dir, []string{"-no-browser", "-addr", addr}, nil, edgetest.Console(), docs)
 	})
 	s.key = "key-1"
 	return s
@@ -231,7 +231,7 @@ func TestCommand_RunTwice(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			RunServer(dir, append(flags, "-addr", freeAddress(t)), edgetest.Console(), edgetest.Docs())
+			RunServer(dir, append(flags, "-addr", freeAddress(t)), nil, edgetest.Console(), edgetest.Docs())
 		}()
 		testwait.Closed(t, done)
 	}
@@ -255,7 +255,7 @@ func TestCommand_RunOpensTheBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := startCommand(t, func(addr string) {
-		RunServer(dir, []string{"-addr", addr, "-env-file", env, "-data", filepath.Join(dir, "tasks")}, edgetest.Console(), edgetest.Docs())
+		RunServer(dir, []string{"-addr", addr, "-env-file", env, "-data", filepath.Join(dir, "tasks")}, nil, edgetest.Console(), edgetest.Docs())
 	})
 
 	var got []byte

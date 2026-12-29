@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // OutputLimit is how much of the output is kept, in bytes. The end is kept,
@@ -81,7 +82,7 @@ func Serve(ctx context.Context, dir, line string, env []string, out io.Writer) e
 // Environment returns the variables for a command of a person: those of this process without
 // the settings of Neutron, which are not for the command, and without colors.
 func Environment() []string {
-	env := slices.DeleteFunc(os.Environ(), func(variable string) bool { return strings.HasPrefix(variable, "NEUTRON_") })
+	env := slices.DeleteFunc(os.Environ(), func(variable string) bool { return strings.HasPrefix(variable, product.Prefix) })
 	return append(env, "NO_COLOR=1")
 }
 

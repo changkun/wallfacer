@@ -11,6 +11,9 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // Version is set at build time via -ldflags (e.g. -X cli.Version=1.2.3).
@@ -30,12 +33,16 @@ func Main(args []string, console, docs fs.FS) {
 		PrintUsage()
 		os.Exit(1)
 	}
+	renamed, err := product.RenameVariables()
+	if err != nil {
+		logger.Fatal(err.Error())
+	}
 	configDir, name, args := ConfigDir(), args[0], args[1:]
 	switch name {
 	case "doctor", "env":
 		RunDoctor(configDir, args)
 	case "run":
-		RunServer(configDir, args, console, docs)
+		RunServer(configDir, args, renamed, console, docs)
 	case "status":
 		RunStatus(configDir, args)
 	case "spec":
@@ -47,7 +54,7 @@ func Main(args []string, console, docs fs.FS) {
 	case "auth":
 		RunAuth(configDir, args)
 	case "web":
-		RunWeb(args, console)
+		RunWeb(args, renamed, console)
 	case "-help", "--help", "-h":
 		PrintUsage()
 	default:

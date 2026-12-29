@@ -36,6 +36,7 @@ wallfacer(-server)?-backup\.json	**	in the backups, so that every version can re
 ruleHolder = "wallfacer|'unknown' \| 'wallfacer|`wallfacer` or `unknown`|wallfacer: 'Not enforced|"land":"wallfacer|review: 'wallfacer	**	who holds a rule, for programs
 
 # About the old name
+(?i)wallfacer	**/oldnames_test.go	the tests of what reads the old names
 WALLFACER_(PLANNING_WINDOW_DAYS|AUTO_PUSH\w*|DEFAULT_SANDBOX|SANDBOX_\w+|ARCHIVED_TASKS_PER_PAGE|REFINE_SESSIONS_LIMIT)\b	**	settings that are gone and had no other name
 (?i)wallfacer	install.sh install_test.go internal/newer/command_test.go	the command and the variables that people have from v0.8.0
 "wallfacer-(server-daily-)?	internal/backup/keeper_test.go internal/server/daily_test.go	backups that are there already

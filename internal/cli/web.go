@@ -14,8 +14,9 @@ import (
 )
 
 // RunWeb implements `neutron web`, the server where people meet, and the commands for
-// what it keeps. console holds the built frontend.
-func RunWeb(args []string, console fs.FS) {
+// what it keeps. renamed is what product.RenameVariables has returned, and console holds the
+// built frontend.
+func RunWeb(args, renamed []string, console fs.FS) {
 	if len(args) > 0 {
 		switch args[0] {
 		case "backup":
@@ -39,7 +40,7 @@ Other commands:
 		os.Exit(2)
 	}
 
-	if err := server.Run(cmp.Or(os.Getenv("NEUTRON_WEB_ADDR"), *addr), Version, console); err != nil {
+	if err := server.Run(cmp.Or(os.Getenv("NEUTRON_WEB_ADDR"), *addr), Version, renamed, console); err != nil {
 		slog.Error("server error", "error", err)
 		os.Exit(1)
 	}

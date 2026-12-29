@@ -55,10 +55,11 @@ func Run(p backup.Place) error {
 	return run(p, (*migration).parts)
 }
 
-// Organizations converts only which organizations this computer has joined, for the commands
-// that read nothing else.
+// Organizations converts only which organizations this computer has joined, and the names of the
+// settings, which say where the tokens for them are. It is for the commands that read nothing
+// else.
 func Organizations(p backup.Place) error {
-	return run(p, func(m *migration) []part { return []part{m.organizations()} })
+	return run(p, func(m *migration) []part { return []part{m.names(), m.organizations()} })
 }
 
 func run(p backup.Place, of func(*migration) []part) error {
@@ -133,12 +134,17 @@ func (m *migration) parts() []part {
 		{"the chats and the workspaces", func() (bool, error) { return isBehind(m.Config) }, m.convertFolder},
 		{"the tasks", m.hasEarlierTasks, m.convertData},
 		// These are of the env file or beside it, which can be another one at each start. The
-		// keys are first, because they say which account the agents use.
+		// keys are before the settings, because they say which account the agents use.
+		m.names(),
 		{"the keys", m.isWrongInKeyring, m.cleanKeyring},
 		{"the settings", m.hasEarlierSettings, m.convertSettings},
 		{"the drawings", m.hasSingleDrawings, m.convertDrawings},
 		m.organizations(),
 	}
+}
+
+func (m *migration) names() part {
+	return part{"the names of the settings", m.hasOldNames, m.convertNames}
 }
 
 func (m *migration) organizations() part {

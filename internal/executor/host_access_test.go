@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
@@ -89,7 +90,7 @@ func TestWhatAnAgentGetsInWith(t *testing.T) {
 			got := map[string]string{}
 			echo, _ := said["env_echo"].(map[string]any)
 			for name, value := range echo {
-				if name != "NEUTRON_AGENT" {
+				if !strings.HasSuffix(name, "_AGENT") {
 					got[name], _ = value.(string)
 				}
 			}

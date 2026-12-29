@@ -11,8 +11,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // Config holds the known configuration values from the .env file.
@@ -121,7 +121,7 @@ var knownKeys = []string{
 // Parse reads the env file at path and returns the known configuration values.
 // Lines that are blank or start with "#" are ignored. Unknown keys are skipped.
 func Parse(path string) (Config, error) {
-	raw, values, err := readConfigFile(path)
+	_, values, err := readConfigFile(path)
 	if err != nil {
 		return Config{}, err
 	}
@@ -143,11 +143,7 @@ func Parse(path string) (Config, error) {
 		AgentSessionWindowDays: 30,
 		MaxAgents:              constants.DefaultMaxAgents,
 	}
-	for line := range strings.SplitSeq(string(raw), "\n") {
-		k, v, ok := dotenv.ParseLine(line)
-		if !ok {
-			continue
-		}
+	for k, v := range values {
 		switch k {
 		case secretModeKey:
 			cfg.SecretStore = v
@@ -248,12 +244,6 @@ func Parse(path string) (Config, error) {
 			cfg.Binaries[id] = at
 		}
 	}
-	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
-	cfg.APIKey = values["ANTHROPIC_API_KEY"]
-	cfg.AuthToken = values["ANTHROPIC_AUTH_TOKEN"]
-	cfg.OpenAIAPIKey = values["OPENAI_API_KEY"]
-	cfg.CursorAPIKey = values["CURSOR_API_KEY"]
-	cfg.OpenCodeServerPassword = values["OPENCODE_SERVER_PASSWORD"]
 	return cfg, nil
 }
 
@@ -413,6 +403,10 @@ func renderUpdates(raw []byte, updates map[string]*string) []byte {
 		}
 		k = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(k), "export "))
 		ptr, known := updates[k]
+		if !known {
+			k = product.Variable(k)
+			ptr, known = updates[k]
+		}
 		if !known {
 			continue
 		}
