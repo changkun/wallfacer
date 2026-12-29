@@ -243,7 +243,7 @@ asks: yes
 Do you still rename Store.Get? I am about to call it in internal/runner.
 ```
 
-An agent is a program of the same user and could read and write more than this folder. The folder is an arrangement and no protection. Codex and Cursor hold their agents back by a sandbox. Codex is started with this folder as one more that may be written (`Request.Writable`); Cursor has no option for that, so its agent writes at the end of the answer. The key of the server is not in the environment of an agent.
+An agent is a program of the same user and could read and write more than this folder. The folder is an arrangement and no protection. Codex and Cursor hold their agents back by a sandbox. Codex is started with this folder and that of the [pages](data-and-storage.md#pages) as ones that may be written too (`Request.Writable`); Cursor has no option for that, so its agent writes at the end of the answer. The key of the server is not in the environment of an agent.
 
 ### The Budget
 

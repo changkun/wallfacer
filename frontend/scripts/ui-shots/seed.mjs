@@ -12,8 +12,9 @@
 //   agents.mjs      agents and workflows of one's own
 //   notes.mjs       the notes and their transcripts
 //   whiteboard.mjs  the drawings
+//   pages           what agents made for a person to look at
 //   clock.mjs       when it all happened: up to now
-import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +50,7 @@ const copies = writeWorkingCopies(workspace, commits, worktrees);
 const tasks = stories(commits).map((story) => writeTask(story, { store, workspace, copies: worktrees, commit: story.commit, copy: copies[story.id] }));
 writeNotes(store, workspace);
 writeDrawings(join(store, 'whiteboards'));
+cpSync(join(dirname(fileURLToPath(import.meta.url)), 'seed', 'pages'), join(store, 'pages'), { recursive: true });
 
 const chats = join(config, 'agent-sessions', key);
 mkdirSync(chats, { recursive: true });

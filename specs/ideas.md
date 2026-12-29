@@ -306,7 +306,7 @@ git show <commit>^:<path>
 ## Files and panels
 
 ### Files that shows what git and the tasks changed
-**Open.** The tree shows names only. Planned were a mark at files that are changed or new, a search by name inside the tree, and the choice of a task whose working copy is shown in place of the folder. With the last, a person could read whole files of a task before it is done, where **Changes** has only the changed lines, and see the pages it wrote before they land.
+**Open.** The tree shows names only. Planned were a mark at files that are changed or new, a search by name inside the tree, and the choice of a task whose working copy is shown in place of the folder. With the last, a person could read whole files of a task before it is done, where **Changes** has only the changed lines.
 *From* `foundations/file-explorer.md`, `local/static-artifacts.md`
 
 ### Create, rename and delete files

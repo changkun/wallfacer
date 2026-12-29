@@ -160,6 +160,9 @@ an empty one would invite to draw over what is there.
 
 ### Artifacts
 
+*Since then these are the pages in Files, see
+[One purpose per page](../one-purpose-per-page.md).*
+
 `ArtifactsView.vue` is a full-width `PageFrame`: a line that says what the page
 shows and from which folder, the list of files, a link that opens the file alone,
 and the file in a frame that takes the rest of the height. Pages stand before the

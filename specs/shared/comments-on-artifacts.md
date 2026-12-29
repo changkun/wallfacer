@@ -26,7 +26,7 @@ and says what it should do.
 
 ## Problem
 
-- A page that an agent wrote (`artifacts/`) and the whiteboard take no comments.
+- A page that an agent wrote and the whiteboard take no comments.
 - **The console cannot be pointed at.** To change a screen of wallfacer, a person takes a picture, describes where to
   look, and leaves it to the agent to find the component.
 

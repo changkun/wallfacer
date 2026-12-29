@@ -406,6 +406,7 @@ const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
 
 // A page of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
+const openPage = press(/^The month in hours/);
 const pageOfParts = async (page) => {
   const frame = page.frameLocator('iframe');
   await frame.getByText('Work on 19 of 22 days.').waitFor();
@@ -552,9 +553,11 @@ export const SCENES = {
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
   'whiteboard-ask': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('Ask an agent') },
   'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('Ask an agent'), (page) => page.getByRole('menuitem', { name: 'Write a spec' }).click(), (page) => page.locator('.chat-window').getByText('How the parts talk.png').waitFor()) },
-  'file-page': { at: '/files?file=artifacts/month/index.html' },
-  'file-page-of-parts': { at: '/files?file=artifacts/month/index.html', open: pageOfParts },
-  'file-page-source': { at: '/files?file=artifacts/month/index.html&line=12' },
+  'file-page': { at: '/files', open: openPage },
+  'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
+  'file-page-source': { at: '/files', open: steps(openPage, press('Source')) },
+  'file-page-delete': { at: '/files', open: steps(openPage, press('Delete page')) },
+  'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-usual': { at: '/agents' },
   'workflow-run': { at: '/agents/workflow/careful-change', open: press(/^Show what is running/) },

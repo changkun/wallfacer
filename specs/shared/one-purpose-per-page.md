@@ -16,7 +16,7 @@ affects:
   - docs/guide/
 effort: large
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -134,10 +134,15 @@ line, so that a file can be linked to: from an answer, from the changes of a
 commit, and from a spec that is behind the code. **Find a file** takes a few
 letters of a name, and so does the search.
 
-Artifacts are files, so they are a part of this page: the web pages under
-`artifacts/` stand above the tree. An opened one is shown as a page, and
+Pages are a part of this page: slides, reports and charts that an agent made for
+the person stand above the tree. An opened one is shown as a page, and
 **Source** shows its text. **New page** asks what it should be, and an agent
 writes it in a chat.
+
+*Changed on 2026-12-29:* the pages were files in `artifacts/` of the first folder
+of the workspace. A repository has no such folder, and a report for a person does
+not belong into its commits, so Wallfacer keeps them for each workspace now. The
+folder is still read.
 
 ## Whiteboard
 

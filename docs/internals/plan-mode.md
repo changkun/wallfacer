@@ -152,7 +152,7 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
-`internal/agentsession/chat.md` is part of the instructions in every chat. It says what the console makes of an answer: Markdown, a diagram, a place such as `main.go:12` as a link, and a proposed task.
+`internal/agentsession/chat.md` is part of the instructions in every chat. It says what the console makes of an answer: Markdown, a diagram, a place such as `main.go:12` as a link, and a proposed task. After it stands where the agent writes a [page](data-and-storage.md#pages) for the person.
 
 A person can stop the agent. The part of the reply that was there is kept.
 

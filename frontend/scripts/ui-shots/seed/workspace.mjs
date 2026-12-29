@@ -230,7 +230,6 @@ export function writeWorkspace(dir) {
     git(dir, ['commit', '-q', '-m', subject], at);
     commits.push({ key, at, subject, hash: git(dir, ['rev-parse', 'HEAD']), parent: commits.at(-1)?.hash });
   }
-  cpSync(join(here, 'artifacts'), join(dir, 'artifacts'), { recursive: true });
   return commits;
 }
 

@@ -38,7 +38,7 @@ A file exists only when there is something to put in it. A directory with a UUID
 
 The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
 ### Files of a Person
 
@@ -163,6 +163,18 @@ The numbers start again each time the store is opened. `OpenID` identifies one o
 - **A workspace always has a drawing.** While the folder is empty, the list answers with one whose ID is `first` and that has no file. The first save writes it.
 - **A save names the version that it started from** with `If-Match`, the `ETag` of the answer before. When another one was saved since, it gets 409 `drawing_changed`. The console then reads the drawing, joins both by shape (`frontend/src/whiteboard/merge.ts`) and saves again. The server does not look into a drawing.
 - **What a browser keeps** is a draft of what is not saved yet, by the address of the drawing, and the shapes that a person has added.
+
+## Pages
+
+`internal/page` keeps what agents make for a person to look at in `pages/`: HTML files and pictures, with the names that the person reads. They are no part of a project, so nothing about them is in a repository.
+
+- **An agent is told where the folder is** by `Folder.Tell`, one text for chats and tasks. In a chat it stands before everything that changes from message to message, so the provider can keep it in its cache. In a task it is in the first prompt of a conversation. The chat about the prompt of a task is not told, because its agent only reads.
+- **The folder is made before an agent starts** and is in `Request.Writable`. Codex lets its agent write only into folders that it was given, and takes one only when it is there. Cursor has no option for that.
+- **What belongs to a page is no page.** `Folder.List` marks as `Part` what is in a folder with an `index.html`, and pictures in a folder with a web page. The parts are in the answer all the same, because one that is opened from the list of the files is shown by a browser too.
+- **The folder `artifacts/` of each repository is read as well** (`page.In`), since earlier versions had the pages there. Files lists its web pages and not its pictures, because a project can have a folder of this name for the results of a build. They are never deleted by the server.
+- **The explorer opens files of the folder** beside those of the workspace (`opensFilesOf`), for the source of a page. It makes no commit there, also when the data of Wallfacer lie in a repository, as they do for a person who keeps the home folder in one.
+
+The addresses at which a browser shows a page are in [API & Transport](api-and-transport.md#pages).
 
 ## Limits on What Is Kept
 
