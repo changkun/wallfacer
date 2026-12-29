@@ -238,9 +238,10 @@ func inheritsIsolation() bool {
 	return len(AgentCLIsOnPath()) == 0
 }
 
-// isolate points every per-user directory variable into root, records root in
-// isolatedHomeVar for the processes this one starts, then confirms that the
-// standard library resolves the home, config and cache directories inside it.
+// isolate points every per-user directory variable into root, has git read no
+// settings of the computer, records root in isolatedHomeVar for the processes
+// this one starts, then confirms that the standard library resolves the home,
+// config and cache directories inside it.
 func isolate(root string) error {
 	vars := [][2]string{
 		{isolatedHomeVar, root},
@@ -255,6 +256,9 @@ func isolate(root string) error {
 		// A test binary built with the race detector sleeps a second before it
 		// exits, once for every child a test starts from it.
 		{"GORACE", strings.TrimSpace(os.Getenv("GORACE") + " atexit_sleep_ms=0")},
+		// The settings of the computer say how files are written, and Git for
+		// Windows comes with some that a test does not expect.
+		{"GIT_CONFIG_NOSYSTEM", "1"},
 		// After a commit git tidies the repository in a process of its own,
 		// while the test already copies or removes the folder.
 		{"GIT_CONFIG_COUNT", "2"},
@@ -265,6 +269,9 @@ func isolate(root string) error {
 		if err := os.Setenv(kv[0], kv[1]); err != nil {
 			return fmt.Errorf("set %s: %w", kv[0], err)
 		}
+	}
+	if err := os.Unsetenv("GIT_CONFIG_GLOBAL"); err != nil { // which git reads in place of the one in HOME
+		return err
 	}
 	resolvers := []struct {
 		name    string

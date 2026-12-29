@@ -235,7 +235,6 @@ func TestCopy_OfUnusualRepositories(t *testing.T) {
 		inner, outer := aFolder(t), aFolder(t)
 		git(t, outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", filepath.ToSlash(inner), "inner")
 		folder := filepath.Join(outer, "inner")
-		git(t, folder, "config", "core.autocrlf", "false")
 		git(t, folder, "config", "user.name", "Test")
 		git(t, folder, "config", "user.email", "test@example.com")
 		c := aCopy(t, folder, "one")

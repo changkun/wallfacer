@@ -493,8 +493,6 @@ func TestCommitRound_IgnoresPollutedLocalIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", globalGitConfig)
-	// Also neutralize the system-level config so nothing stray on CI leaks in.
-	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 
 	// Stage 3: produce a pending specs/ change and commit it via the planning
 	// round path. Use a nil genCommit to force the deterministic subject.

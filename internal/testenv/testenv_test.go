@@ -24,7 +24,7 @@ import (
 // run, which is the one that makes a home of its own.
 func restoreEnvAfter(t *testing.T) {
 	t.Helper()
-	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", "PATH"}, goEnvVars...) {
+	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", "PATH"}, goEnvVars...) {
 		t.Setenv(k, os.Getenv(k))
 	}
 	t.Setenv(isolatedHomeVar, "")
@@ -229,6 +229,28 @@ func TestForgetOpenedFiles(t *testing.T) {
 	forgetOpenedFiles()
 	if now := record.Value.String(); now != "" {
 		t.Errorf("the files are still recorded, in %s", now)
+	}
+}
+
+// The tests run the same on every computer, whatever git is told there.
+func TestRunIsolatedReadsNoGitSettingsOfTheComputer(t *testing.T) {
+	restoreEnvAfter(t)
+	presetGoEnv(t)
+	for _, name := range []string{"GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"} {
+		file := filepath.Join(t.TempDir(), "config")
+		if err := os.WriteFile(file, []byte("[core]\n\tautocrlf = true\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(name, file)
+	}
+	code := runIsolated(func() int {
+		if out, err := exec.Command("git", "config", "--show-origin", "--get", "core.autocrlf").Output(); len(out) > 0 {
+			t.Errorf("git reads %s (%v)", out, err)
+		}
+		return 0
+	}, io.Discard)
+	if code != 0 {
+		t.Fatalf("the isolated run ended with %d", code)
 	}
 }
 
