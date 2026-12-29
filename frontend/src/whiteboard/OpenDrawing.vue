@@ -5,6 +5,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSubject, useSubjectStore } from '../chat/subject';
 import { onReturn, useConnection } from '../lib/connection';
+import { download } from '../lib/download';
 import { instant, plural } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
@@ -63,10 +64,9 @@ function ask(what: Request, selection: boolean) {
   chat.begin({ text: beginning(what, props.drawing.name, selection) });
 }
 
-function download() {
+function save() {
   const address = URL.createObjectURL(new Blob([canvas.value!.text()], { type: 'application/json' }));
-  const link = Object.assign(document.createElement('a'), { href: address, download: `${props.drawing.name}.excalidraw` });
-  link.click();
+  download(address, `${props.drawing.name}.excalidraw`);
   URL.revokeObjectURL(address);
 }
 
@@ -89,7 +89,7 @@ async function remove() {
     <DrawingBar
       :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :empty="!counts.all" :selected="counts.selected"
       :shapes="shapes" @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
-      @save="download" @delete="remove" @shapes="showShapes(!shapes)" @ask="ask"
+      @save="save" @delete="remove" @shapes="showShapes(!shapes)" @ask="ask"
     />
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />
