@@ -1,30 +1,29 @@
 /* --- What is written on one sheet ---
-   The text of a task or the title of an event, under it what is set for it, and at the foot
-   one line with all that can be added and the button that sends. See AppDialog paper. */
-
-/* What a person types is in a box, so that it is seen where to type. What is chosen has none. */
-.sheet-box {
-  box-sizing: border-box;
-  padding: 0 12px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-lg);
-  background: var(--bg-card);
-  transition: border-color var(--dur-hover);
+   The field in which somebody writes, the line that belongs to it, and a row for each thing
+   that is set. A phone has them the other way round: the field is at the foot, within reach of
+   the thumb and on the keyboard, and what is set stands above it. See AppDialog paper. */
+.sheet {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-base);
 }
-.title-field + .files-field {
-  margin-top: 8px;
-}
-.sheet-box:hover,
-.sheet-box:focus-within {
-  border-color: var(--ink-4);
+.sheet-write {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-/* A row for each value: the names under each other and the values under each other, on the
-   edge of the text. A row that opens something is pressed anywhere on it. */
+.sheet > .under-field {
+  gap: 0;
+}
+
+/* A row for each value: the names below the text of the field, and the values under each
+   other. A row that opens something is pressed anywhere on it. */
 .options {
   display: flex;
   flex-direction: column;
-  margin: 12px -8px 0;
+  margin-top: 4px;
 }
 .options:empty {
   display: none;
@@ -35,7 +34,7 @@
   box-sizing: border-box;
   width: 100%;
   min-height: var(--h-control);
-  padding: 0 8px;
+  padding: 0 12px;
   border-radius: var(--r-sm);
   color: var(--ink);
   font-size: var(--fs-base);
@@ -73,43 +72,6 @@
   box-shadow: none;
 }
 
-/* It stays in sight while what is above it goes by. */
-.sheet-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin: auto calc(-1 * var(--sheet-side)) 0;
-  padding: 8px calc(var(--sheet-side) - 4px) calc(12px + var(--foot-room)) calc(var(--sheet-side) - (var(--h-control) - 16px) / 2);
-  background: var(--bg-card);
-}
-.sheet-bar::before {
-  content: "";
-  position: absolute;
-  inset: -16px 0 100%;
-  background: linear-gradient(transparent, var(--bg-card));
-  pointer-events: none;
-}
-.sheet-bar .icon-btn {
-  width: var(--h-control);
-  height: var(--h-control);
-  margin-block: 0;
-}
-.sheet-bar__room {
-  flex: 1;
-}
-/* What is chosen there gives way to the button that sends. */
-.sheet-bar > button.select-button {
-  flex: 0 1 auto;
-  width: auto;
-  min-width: 0;
-}
-.sheet-bar > .btn:last-child {
-  flex: none;
-  margin-left: 6px;
-}
 /* What went wrong stands above the button that was pressed. */
 .sheet-error {
   margin: 6px 0;
@@ -118,15 +80,28 @@
 .sheet-error:empty {
   display: none;
 }
-@media (max-width: 860px) {
-  /* The button at the foot of a phone is drawn as high as it is pressed. */
-  .sheet-bar {
-    --h-button: 40px;
-    --beside: 18px;
+@media (max-width: 720px) {
+  .sheet > :is(.options, .under-field) {
+    margin-inline: -8px;
   }
-  .sheet-bar > button.select-button {
-    min-height: var(--touch);
-    padding-inline: 8px;
-    font-size: var(--fs-base);
+  .sheet > .under-field,
+  .sheet > .sheet-error {
+    order: 1;
+  }
+  .sheet-write {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    order: 2;
+    margin: auto -8px 0;
+    padding: 4px 0 calc(12px + var(--foot-room));
+    background: var(--bg-card);
+  }
+  .sheet-write::before {
+    content: "";
+    position: absolute;
+    inset: -16px 0 100%;
+    background: linear-gradient(transparent, var(--bg-card));
+    pointer-events: none;
   }
 }

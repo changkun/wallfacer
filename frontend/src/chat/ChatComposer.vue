@@ -10,6 +10,8 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import SendButton from '../ui/SendButton.vue';
 import type { MenuItem } from '../ui/AppMenu.vue';
+import UnderField from '../ui/markdown/UnderField.vue';
+import { useUsed } from '../ui/used';
 import { firstWord, type Source } from '../ui/markdown/useSuggestions';
 import { useAbout } from './about';
 import SubjectLine from './SubjectLine.vue';
@@ -23,6 +25,8 @@ import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
 
 const props = defineProps<{
   chat: string;
+  /** What the field asks while nothing is in it. */
+  asks?: string;
 }>();
 const emit = defineEmits<{ sent: [] }>();
 
@@ -77,6 +81,13 @@ const more = computed(() => {
 function attach(what: string) {
   if (what === 'spec') findSpec.value = true;
   else subject.attach();
+}
+
+// At the foot of a phone the model is there while somebody writes, as the buttons of the field
+// are, and the field does not become smaller while the model is chosen.
+const { used, onFocusout } = useUsed(() => [root.value]);
+function onFocusin(e: FocusEvent) {
+  if (e.target === field.value?.element()) used.value = true;
 }
 
 // --- Sending -------------------------------------------------------------------
@@ -142,18 +153,20 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="root" class="composer">
+  <div ref="root" class="composer" @focusin="onFocusin" @focusout="onFocusout">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" :placeholder="newSpec ? 'What should be built?' : 'Message the agent…'" :rows="1" :sources="sources" :more="more" quiet @attach="attach" @keydown="onKeydown">
-      <template #with><SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" /></template>
-      <template #default="{ resting }">
-        <ModelField v-if="!resting" v-model="prefs.model" :rules="rules.here" class="composer__model" label="Model" />
-        <button
-          v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
-        ><AppIcon name="stop" :size="14" /></button>
-        <SendButton icon label="Send" :title="`Send (${sendKeys})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
-      </template>
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" :used="used" label="Message" :placeholder="newSpec ? 'What should be built?' : asks || 'Message the agent…'" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
+      <!-- While nothing is written it takes the place of the button that sends. -->
+      <button
+        v-if="answering" type="button" class="icon-btn" :class="{ 'solid send-button': !something }" aria-label="Stop" title="Stop the answer"
+        :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
+      ><AppIcon name="stop" :size="14" /></button>
+      <SendButton v-if="!answering || something" label="Send" :title="`Send (${sendKeys})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
     </FilesField>
+    <UnderField class="composer__under">
+      <ModelField v-if="!field?.resting" v-model="prefs.model" :rules="rules.here" class="composer__model" label="Model" />
+      <SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" />
+    </UnderField>
     <SpecPicker v-model:open="findSpec" :specs="about.choices.value" :current="about.spec.value" :anchor="root" @choose="about.choose" />
   </div>
 </template>
@@ -164,7 +177,6 @@ defineExpose({
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-  container-type: inline-size;
 }
 .composer__error {
   display: flex;
@@ -174,8 +186,18 @@ defineExpose({
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
+/* The logo stands below the mark of what can be added, and the names below the text. */
+.composer__under {
+  margin-top: -2px;
+  gap: 0 8px;
+}
 .composer__model {
   flex: none;
-  margin-left: auto;
+}
+@media (max-width: 860px) {
+  .composer__under {
+    margin-top: -6px;
+    gap: 0 2px;
+  }
 }
 </style>

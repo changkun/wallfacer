@@ -25,7 +25,7 @@ const props = withDefaults(defineProps<{
   size?: 'small' | 'wide' | 'full';
   /** A wide one that is a sheet on a phone, and not the whole window. */
   sheet?: boolean;
-  /** One sheet on which the person writes: the field in it has the line at the foot. */
+  /** One sheet on which the person writes (styles/sheet.css). It grows downwards, and on a phone upwards, so that the field stays where it is. */
   paper?: boolean;
   /** The content reaches the edges and scrolls by itself. */
   flush?: boolean;
@@ -129,10 +129,14 @@ defineExpose({ close });
   --sheet-side: 20px;
   display: flex;
   flex-direction: column;
-  padding: 0 var(--sheet-side);
+  padding: 0 var(--sheet-side) 14px;
+}
+.app-dialog:has(> .is-paper) {
+  align-items: flex-start;
+  padding-top: 14vh;
 }
 .is-paper {
-  min-height: min(440px, 88vh);
+  max-height: 80vh;
 }
 @media (max-width: 720px) {
   .app-dialog {
@@ -153,10 +157,13 @@ defineExpose({ close });
     overflow: visible;
   }
   .app-dialog:has(> .is-paper) {
-    padding-bottom: var(--covered, 0px);
+    align-items: flex-end;
+    padding: 0 0 var(--covered, 0px);
+  }
+  .app-dialog__paper {
+    padding-bottom: 0;
   }
   .is-paper {
-    min-height: min(380px, 94dvh - var(--covered, 0px));
     max-height: calc(94dvh - var(--covered, 0px));
   }
 }

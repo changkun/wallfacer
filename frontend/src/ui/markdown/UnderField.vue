@@ -1,0 +1,41 @@
+<script setup lang="ts">
+// The line under a field, from its left edge: what the text goes with, in words without a frame.
+// A press on it leaves the cursor in the text.
+</script>
+
+<template>
+  <div class="under-field" @mousedown.prevent><slot /></div>
+</template>
+
+<style scoped>
+.under-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  min-width: 0;
+  min-height: var(--h-control-sm);
+  padding: 0 8px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.under-field:empty {
+  display: none;
+}
+/* What opens is as wide as its words, and as high as the line. */
+.under-field > :deep(.select-button) {
+  width: auto;
+  max-width: 100%;
+  min-height: var(--h-control-sm);
+}
+/* A button for a finger is wider than its mark, which stays on the line of the marks in the field. */
+@media (max-width: 860px) {
+  .under-field {
+    padding: 0;
+  }
+  .under-field > :deep(.select-button) {
+    min-height: 40px;
+    margin-left: -6px;
+  }
+}
+</style>

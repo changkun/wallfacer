@@ -559,24 +559,15 @@ kbd.key {
 }
 
 /* ---- the box in which a person writes to an agent ----
-   The text and what concerns it have one frame, MarkdownField: the tools are above
-   the text, and the line below it holds the controls. */
+   The text and what concerns it have one frame, MarkdownField, which has its shape. */
 .prompt-box {
   display: flex;
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--rule-2);
-  border-radius: var(--r-xl);
   background: var(--bg-card);
-  box-shadow: var(--sh-2);
   transition: border-color var(--dur-hover);
 }
 .prompt-box:focus-within {
   border-color: var(--ink-4);
-}
-.prompt-box__bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px 8px;
 }

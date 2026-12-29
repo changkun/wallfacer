@@ -95,9 +95,8 @@
   border-radius: var(--r-xs);
 }
 .prose-content pre {
-  background: var(--tint-neutral);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  border-radius: var(--r-md);
   padding: 12px 14px;
   font-size: var(--fs-sm);
   line-height: 1.6;
@@ -125,8 +124,9 @@
   line-height: 1.55;
 }
 
-/* A table that is wider than its text scrolls in its own frame. No word of a cell is broken to
-   make it fit, whatever the text around it does. */
+/* Rows with a line between them, which begin on the edge of the text. A table that is wider than
+   its text scrolls by itself, and fades where it goes on (ui/goesOn.ts). No word of a cell is
+   broken to make it fit, whatever the text around it does. */
 .prose-content table {
   display: block;
   width: max-content;
@@ -138,20 +138,28 @@
   font-size: var(--fs-sm);
   overflow-wrap: normal;
 }
+.prose-content table[data-goes-on] {
+  mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+}
 .prose-content th,
 .prose-content td code {
   white-space: nowrap;
 }
 .prose-content th,
 .prose-content td {
-  border: 1px solid var(--rule);
-  padding: 6px 12px;
+  border-bottom: 1px solid var(--rule);
+  padding: 7px 24px 7px 0;
   text-align: left;
 }
+.prose-content :is(th, td):last-child {
+  padding-right: 0;
+}
+.prose-content tr:last-child > td {
+  border-bottom: none;
+}
 .prose-content th {
-  background: var(--tint-neutral);
-  font-weight: var(--fw-strong);
-  color: var(--ink);
+  font-weight: var(--fw-medium);
+  color: var(--ink-3);
 }
 
 .prose-content a {

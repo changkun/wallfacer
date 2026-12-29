@@ -8,7 +8,7 @@ affects:
   - frontend/src/steps/StepList.vue
 effort: medium
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -61,9 +61,10 @@ storage before it is sent, so that two tabs do not send it twice.
 
 ## What a message is about
 
-It is a chip above the tools of the field (`SubjectLine.vue`); none is the whole workspace.
-A chat about the prompt of a task is about nothing else. Otherwise it is the choice of
-the person, made with the one paper clip of the field (`SpecPicker.vue`), else what a
+It stands under the field in grey words (`SubjectLine.vue`): the name of a spec leads to it, and
+× takes it off. None is the whole workspace. A message says "Context: …" itself only when it was
+about another spec than the one under the field, so that one name does not stand twice. A chat about the prompt of a task is about nothing else. Otherwise it is the choice of
+the person, made with **+** of the field (`SpecPicker.vue`), else what a
 message that is begun was begun for (`Kept.writtenFor`), else the spec that Plan shows, else the one the
 chat was about last. A command that needs a spec is not sent without one. The
 specs are loaded again when an answer ends, since it may have written one.
@@ -71,8 +72,8 @@ specs are loaded again when an answer ends, since it may have written one.
 While Plan shows the prompt of a task, the window shows the chat about it. That
 chat is made with its first message.
 
-A drawing, a file or a note that is open goes with a message as a chip of the same
-kind, and the paper clip attaches it as well. It is taken when the message is sent, so that the agent gets it as it is then. When
+A drawing, a file or a note that is open goes with a message in the same way, and **+**
+attaches it as well. It is taken when the message is sent, so that the agent gets it as it is then. When
 the page shows something else, a message that was begun keeps what was attached, and an
 empty one does not. A message that could not be sent is in the field again.
 
@@ -86,14 +87,15 @@ goes to the last chat about the spec that has the focus, or to a new one.
 
 - `ConversationView.vue`: the messages, what waits, and the field. It opens at
   the end and stays there until the person scrolls back. They are one pane, and
-  the field stays at its foot while the messages scroll beneath it. On the Chat page an
-  empty chat begins with the work (below). Without any, and in the other places, it
-  asks a question over the field and has what chats are often used for below it
-  (`ChatStart.vue`), a little above the middle of the page.
+  the field stays at its foot while the messages scroll beneath it. An empty chat is the
+  field and nothing that greets: what it asks is the placeholder. On the Chat page the
+  field stands in the upper part, always in the same place, and below it is the work
+  (below) or, without any, what chats are often used for (`ChatStart.vue`). In the window
+  the field is at the foot from the beginning, with these above it.
 - `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
   out. While the agent works, one line says what it does and for how long.
-- `ChatComposer.vue`: a [Markdown field](text-fields.md) and, below its text, what
-  the message is about, the model, Stop and Send. The key that sends is chosen in
+- `ChatComposer.vue`: a [Markdown field](text-fields.md) with Stop or Send, and under it
+  the logo of the model and what the message is about. The project is in the title. The key that sends is chosen in
   Settings › General, since it is chosen once. The field has the menus for `@`
   and `/`; `mentions.ts` gives the files to other forms too.
 - `WaitingList.vue`: the messages that wait.
@@ -101,19 +103,19 @@ goes to the last chat about the spec that has the focus, or to a new one.
   tight bar has the cost in its menu. The model is in the field and not here a second
   time. A new chat has none of them. In the window and on Plan the name also opens the
   other chats.
-- `ChatList.vue`: the chats by age, each with what came of it (`outcome.ts`: "2 tasks, 1
-  waiting"), and the archive. On a phone a row has no buttons: what can be done with a
+- `ChatList.vue`: the chats by age, a line for each, and the archive. What came of a chat
+  (`outcome.ts`: "2 tasks, 1 waiting") is in its tooltip, and a gold dot says that a task waits. On a phone a row has no buttons: what can be done with a
   chat is in the menu of the open one.
 
 ## What Chat begins with
 
 Agents do the work and a person decides, so Chat begins with what is to be decided and not
 with old chats. `WorkNow.vue` has the tasks that need the person and those at work
-(`needsPerson` in `task/now.ts`), above the field. A row that waits has the reason in full
+(`needsPerson` in `task/now.ts`), below the field. A row that waits has the reason in full
 (`reasonOf`, from the notes of the card) and the main step of the task (`main` in
 `task/actions.ts`), the same that its card has. Where no step is right in most cases, as
-after a failed check, there is none, and the row opens the task. With work the field is at the
-foot from the beginning, on both devices; without, a computer has it in the middle.
+after a failed check, there is none, and the row opens the task. On a phone the
+field is at the foot and the work above it.
 
 A computer goes on with the chat that was open last for an hour after its last message
 (`RESUMED_MS` in `chats.ts`), and begins anew after that. A narrow screen has three addresses:

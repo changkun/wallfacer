@@ -157,7 +157,7 @@ it('has the ways to begin a note at the foot of a phone, with Record at its end'
   expect(fieldAtFoot()).toBe(field('New note'));
   const buttons = () => atFoot().flatMap((e) => [...e.querySelectorAll('button')]).map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
   expect(fieldAtFoot()!.closest('.md-field')!.textContent).toContain('Write a note…');
-  expect(buttons()).toEqual(['Transcript', 'Record']);
+  expect(buttons()).toEqual(['Insert', 'Transcript', 'Record']);
   await press('Transcript');
   expect(dialog().textContent).toContain('New note');
   await press('Close');

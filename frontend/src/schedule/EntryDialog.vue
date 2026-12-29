@@ -123,8 +123,14 @@ function onKeydown(e: KeyboardEvent) {
       <template #error><p class="sheet-error" role="alert">{{ saving.error.value }}</p></template>
       <template #send><BeginButton :problem="problem" :busy="saving.busy()" @click="save" /></template>
     </TaskForm>
-    <div v-else class="entry-form" @keydown="onKeydown">
-      <TitleField v-model="form.title" label="Title" @keydown.enter="save" />
+    <div v-else class="sheet" @keydown="onKeydown">
+      <div class="sheet-write">
+        <TitleField v-model="form.title" label="Title" @keydown.enter="save">
+          <template #adds><AppMenu v-if="options.more.length" :items="options.more" label="Insert" icon="add" align="start" @select="options.open[$event] = true" /></template>
+          <SubmitButton :problem="problem" :disabled="saving.busy() || (!!event && !changed)" @click="save">{{ saving.busy() ? 'Saving…' : event ? 'Save' : 'Add' }}</SubmitButton>
+        </TitleField>
+      </div>
+      <p class="sheet-error" role="alert">{{ saving.error.value }}</p>
       <OptionRows>
         <EntryWhen v-model="form" :fixed="event?.other_repeat" />
         <RepeatField v-if="!event?.occurrence && !event?.other_repeat" v-model:again="form.again" v-model:days="form.days" v-model:until="form.until" :from="form.day" />
@@ -138,23 +144,11 @@ function onKeydown(e: KeyboardEvent) {
         <label v-if="options.shows('text')" class="option option--lines"><span class="option__name">Description</span>
           <textarea ref="text" v-model="form.text" class="field option__value entry-form__text" rows="3" aria-label="Description" placeholder="Description" @blur="options.open.text = false" /></label>
       </OptionRows>
-      <p class="sheet-error" role="alert">{{ saving.error.value }}</p>
-      <div class="sheet-bar">
-        <AppMenu v-if="options.more.length" :items="options.more" label="Add option" icon="add" align="start" @select="options.open[$event] = true" />
-        <span class="sheet-bar__room" />
-        <SubmitButton :problem="problem" :disabled="saving.busy() || (!!event && !changed)" @click="save">{{ saving.busy() ? 'Saving…' : event ? 'Save' : 'Add' }}</SubmitButton>
-      </div>
     </div>
   </AppDialog>
 </template>
 
 <style scoped>
-.entry-form {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  font-size: var(--fs-base);
-}
 .entry-form__text {
   padding-block: calc((var(--h-control) - 1.5em) / 2) !important;
   line-height: 1.5;

@@ -48,7 +48,7 @@ function byHand() {
       <AtFoot>
         <h2 v-if="!phone" class="new-agent__label">Purpose</h2>
         <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
-        <MarkdownField v-model="purpose" quiet :rows="4" label="Purpose" :placeholder="phone ? 'Purpose of the agent' : 'Finds input that is not validated'">
+        <MarkdownField v-model="purpose" :rows="4" label="Purpose" :placeholder="phone ? 'Purpose of the agent' : 'Finds input that is not validated'">
           <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
         </MarkdownField>
       </AtFoot>

@@ -27,9 +27,9 @@ const asking = useAction(async (words: string, about: Subject | null) => {
 <template>
   <AtFoot v-if="phone">
     <p v-if="asking.error.value" class="ask-field__error" role="alert">{{ asking.error.value }}</p>
-    <MarkdownField v-model="text" small :rows="1" :label="label" :placeholder="label">
+    <MarkdownField v-model="text" :label="label" :placeholder="label">
       <template v-if="$slots.rest" #rest><slot name="rest" /></template>
-      <SendButton icon label="Send" :disabled="!text.trim()" :busy="asking.busy()" @click="asking.run(text.trim(), subject.here)" />
+      <SendButton label="Send" :disabled="!text.trim()" :busy="asking.busy()" @click="asking.run(text.trim(), subject.here)" />
     </MarkdownField>
   </AtFoot>
 </template>

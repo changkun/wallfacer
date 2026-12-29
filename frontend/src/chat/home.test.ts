@@ -13,13 +13,12 @@ beforeEach(() => {
   pinia = stores();
   useConfigStore().server = settingsWith();
 });
-const headed = (text: string) => [...document.querySelectorAll('h2')].find((h) => h.textContent === text) ?? expect.fail(`no heading “${text}”`);
 const section = (title: string) => document.querySelector(`section[aria-label="${title}"]`);
 const listed = (title: string) => [...section(title)?.querySelectorAll('a') ?? []].map((a) => textsIn(a));
 const isBefore = (one: Element, other: Element) => !!(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('a new chat', () => {
-  it('begins with the tasks that need the person, each with why, then those at work, then the field', async () => {
+  it('is the field, then the tasks that need the person, each with why, then those at work', async () => {
     serveChats([]);
     const hooks = [{ id: 'h', name: 'Every command is documented', moment: 'done', outcome: 'failed', ended: '2026-03-02T10:00:00Z' }] as never;
     useTaskStore().replace([
@@ -37,8 +36,7 @@ describe('a new chat', () => {
       expect.stringMatching(/^Names Which one do you mean\? · /),
     ]);
     expect(listed('Running')).toEqual(['Sign out Write the code 2m']);
-    expect(isBefore(section('Waiting')!, section('Running')!) && isBefore(section('Running')!, field('Message'))).toBe(true);
-    expect(document.body.textContent).not.toContain('What should we work on?');
+    expect(isBefore(field('Message'), section('Waiting')!) && isBefore(section('Waiting')!, section('Running')!)).toBe(true);
     await press(/^Sign out/);
     expect(router.currentRoute.value.fullPath).toBe('/board?task=r');
   });
@@ -70,7 +68,7 @@ describe('a new chat', () => {
     expect(listed('Waiting').at(-1)).toBe('2 more');
   });
 
-  it('asks what to do when there is no work, with ways to begin below the field; a chat has neither', async () => {
+  it('has ways to begin below the field when there is no work; a chat has neither', async () => {
     const server = serveChats([aChat('a')]);
     server.state.messages.a = [message('user', 'Hello')];
     useTaskStore().replace([aTask({ id: 'w', title: 'Export', status: 'waiting' })]);
@@ -80,7 +78,7 @@ describe('a new chat', () => {
     expect(listed('Waiting')).toHaveLength(1);
     useTaskStore().replace([]);
     await settle();
-    expect(isBefore(headed('What should we work on?'), field('Message')) && isBefore(field('Message'), control('Explain project'))).toBe(true);
+    expect(isBefore(field('Message'), control('Explain project'))).toBe(true);
   });
 
   it('comes first after an hour, and not the chat that was open last', async () => {
@@ -90,16 +88,16 @@ describe('a new chat', () => {
       const server = serveChats([aChat('a', 'Rail', { updated: new Date(Date.now() - minutes * 60_000).toISOString() })]);
       server.state.messages.a = [message('user', 'Hello')];
       await show(ChatPage, { pinia: stores(), at: '/chat' });
-      return [...document.querySelectorAll('h2')].filter((h) => !h.closest('nav')).map((h) => h.textContent);
+      return document.body.textContent!.includes('What should we work on?') ? 'a new one' : textsIn(document.querySelector('.title h2')!);
     };
-    expect(await opened(70)).toEqual(['What should we work on?']);
-    expect(await opened(50)).toEqual(['Rail']);
+    expect(await opened(70)).toBe('a new one');
+    expect(await opened(50)).toBe('Rail');
   });
 });
 
 describe('the list of the chats', () => {
   const rows = () => [...document.querySelectorAll('[data-chat]')].map((row) => textsIn(row));
-  it('says what came of a chat', async () => {
+  it('has a line for each chat, whose tooltip and mark say what came of it', async () => {
     serveChats([aChat('a', 'Rail'), aChat('b', 'Export'), aChat('c', 'Docs'), aChat('d', 'Hello')]);
     const made = (chat: string, id: string, status: Task['status']) => aTask({ id, status, from_chat: { chat, proposal: id } });
     useTaskStore().replace([
@@ -107,5 +105,8 @@ describe('the list of the chats', () => {
     ]);
     await show(ChatPage, { pinia, at: '/chat' });
     expect(rows()).toEqual(['Rail 3 tasks, 1 waiting', 'Export 2 tasks, 1 running', 'Docs 1 task done', 'Hello']);
+    const names = [...document.querySelectorAll('[data-chat] > button')];
+    expect(names.map((b) => (b as HTMLElement).title.split('\n')[1]).slice(0, 3)).toEqual(['3 tasks, 1 waiting', '2 tasks, 1 running', '1 task done']);
+    expect(names.map((b) => !!b.querySelector('.chats__dot'))).toEqual([true, false, false, false]);
   });
 });

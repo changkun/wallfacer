@@ -9,6 +9,8 @@ const EDGE = 8;
 export interface PlaceOptions {
   /** Puts the panel at the side of the anchor when there is room, and otherwise below or above it. */
   beside?: boolean;
+  /** Puts the panel above the anchor when there is room. What is below it is read next. */
+  above?: boolean;
   /** Which edge of the anchor the panel lines up with. */
   align?: 'start' | 'end';
   /** Makes the panel at least as wide as the anchor. */
@@ -19,6 +21,8 @@ export interface PlaceOptions {
 
 interface Size { width: number; height: number }
 interface Box { top: number; bottom: number; left: number; right: number; width: number }
+/** A part of the page, or something in it that has no element of its own. */
+export interface Anchor { getBoundingClientRect: () => Box }
 
 const UNFOLDS = { animation: 'unfold var(--dur-in) var(--ease-fluid)' };
 
@@ -45,7 +49,7 @@ export function place(anchor: Box, panel: Size, view: Size, options: PlaceOption
   const below = view.height - anchor.bottom - GAP - EDGE;
   const above = anchor.top - GAP - EDGE;
   const wants = Math.min(panel.height, options.maxHeight ?? Infinity);
-  const up = wants > below && above > below;
+  const up = options.above ? wants <= above || above > below : wants > below && above > below;
   const wanted = options.align === 'end' ? anchor.right - panel.width : anchor.left;
   const left = Math.max(EDGE, Math.min(wanted, view.width - panel.width - EDGE));
   return {
@@ -61,7 +65,7 @@ export function place(anchor: Box, panel: Size, view: Size, options: PlaceOption
 }
 
 /** Keeps the panel's style in step with the anchor while open() is true. */
-export function usePlace(anchor: Ref<HTMLElement | null>, panel: Ref<HTMLElement | null>, open: () => boolean, options: PlaceOptions = {}): Ref<CSSProperties> {
+export function usePlace(anchor: Ref<Anchor | null>, panel: Ref<HTMLElement | null>, open: () => boolean, options: PlaceOptions = {}): Ref<CSSProperties> {
   // Out of sight until the panel exists and can be measured.
   const style = ref<CSSProperties>({ position: 'fixed', visibility: 'hidden' });
 
@@ -84,7 +88,7 @@ export function usePlace(anchor: Ref<HTMLElement | null>, panel: Ref<HTMLElement
     follow(now);
     sizes?.disconnect();
     if (!now) return;
-    for (const el of [anchor.value, panel.value]) if (el) sizes?.observe(el);
+    for (const el of [anchor.value, panel.value]) if (el instanceof Element) sizes?.observe(el);
     update();
   }, { immediate: typeof window !== 'undefined', flush: 'post' });
   onBeforeUnmount(() => { follow(false); sizes?.disconnect(); });

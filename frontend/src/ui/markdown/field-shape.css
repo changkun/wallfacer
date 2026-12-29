@@ -1,0 +1,135 @@
+/* The shape of every field with a frame: what can be added at its left, the text, and at its
+   right what speaks and sends. The buttons stay on the last line while the text grows. With
+   lines of its own (--stacked) the text has the whole width and the buttons are below it.
+
+   A button lies in the corner of the field and has the corners of it less the room between. */
+.md-field:not(.md-field--bare) {
+  --in: 32px;
+  --edge: 5px;
+  --corner: var(--r-lg);
+  --md-side: 6px;
+  flex-flow: row wrap;
+  align-items: flex-end;
+  padding: var(--edge);
+  border-radius: var(--r-float);
+}
+.md-field--small:not(.md-field--bare) {
+  --in: 26px;
+  --edge: 4px;
+  --corner: var(--r-sm);
+  border-radius: var(--r-lg);
+}
+.md-field:not(.md-field--bare) > .md-field__tools {
+  flex: 0 0 100%;
+}
+.md-field:not(.md-field--bare) > .md-field__under {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.md-field:not(.md-field--bare) > :deep(.md-field__add) {
+  order: 2;
+}
+/* With a width of nothing it would stay in the line above, which is full, and be invisible. */
+.md-field:not(.md-field--bare) > .md-field__text {
+  flex: 1 1 1px;
+  order: 3;
+}
+.md-field:not(.md-field--bare) > .md-field__text :deep(.cm-editor .cm-content) {
+  min-height: var(--in);
+  padding: calc((var(--in) - 1.5em) / 2) 0;
+}
+.md-field:not(.md-field--bare) > .prompt-box__bar {
+  order: 4;
+}
+.md-field--stacked:not(.md-field--bare) {
+  --md-side: 8px; /* above the mark of the first button */
+}
+.md-field--stacked:not(.md-field--bare) > .md-field__text {
+  flex-basis: 100%;
+  order: 1;
+}
+.md-field--stacked:not(.md-field--bare) > .md-field__text :deep(.cm-editor .cm-content) {
+  min-height: calc(var(--rows) * 1.5em + 12px);
+}
+/* What a page is there for has more of the window than a field that lies over it. */
+.md-field--tall {
+  --md-max: calc((100dvh - var(--foot-covered, 0px)) * 0.55);
+}
+
+/* ---- the buttons ---- */
+.prompt-box__bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.md-field:not(.md-field--bare) > .prompt-box__bar {
+  flex: none;
+  min-height: var(--in);
+  margin-left: auto;
+}
+.md-field--stacked:not(.md-field--bare) > .prompt-box__bar {
+  flex: 1 1 80px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.md-field:not(.md-field--bare) > :deep(.md-field__add),
+.md-field:not(.md-field--bare) > .prompt-box__bar :deep(.icon-btn) {
+  position: relative;
+  width: var(--in);
+  height: var(--in);
+  margin-block: 0;
+  border-radius: var(--corner);
+}
+/* What is used while writing stands beside what adds, and what sends is alone at the right. */
+.prompt-box__room {
+  flex: 1;
+}
+/* The button of a form in the corner of its field: as high as the others, and only words until it can be pressed. */
+.md-field:not(.md-field--bare) > .prompt-box__bar {
+  --h-button: var(--in);
+}
+.md-field:not(.md-field--bare) > .prompt-box__bar > :deep(.btn) {
+  order: 2;
+  margin-left: 4px;
+  border-radius: var(--corner);
+}
+.prompt-box__bar > :deep(.btn:disabled) {
+  background: none !important;
+  color: var(--ink-3) !important;
+}
+/* What speaks and what sends are always the last two. */
+.prompt-box__bar > .md-field__speak {
+  display: flex;
+  align-items: center;
+  order: 1;
+}
+.prompt-box__bar > :deep(.send-button) {
+  order: 2;
+}
+/* There is nothing to send yet. */
+.md-field--resting > .prompt-box__bar > :deep(.send-button:disabled) {
+  display: none;
+}
+.md-field--resting > .md-field__text :deep(.cm-editor .cm-placeholder) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A finger has the whole height of the field, and a line of it is no higher than a finger needs. */
+@media (max-width: 860px) {
+  .md-field:not(.md-field--bare) {
+    --in: 36px;
+    --edge: 3px;
+    --corner: var(--r-xl);
+  }
+  .md-field:not(.md-field--bare) > :deep(.md-field__add)::after,
+  .md-field:not(.md-field--bare) > .prompt-box__bar :deep(.icon-btn)::after {
+    content: "";
+    position: absolute;
+    inset: -4px -2px;
+  }
+  .md-field:not(.md-field--bare) > .prompt-box__bar {
+    gap: 4px;
+  }
+}

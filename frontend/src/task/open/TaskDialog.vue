@@ -105,9 +105,6 @@ const writes = computed(() => (props.task.status !== 'backlog' && takesMessages(
 const form = ref<InstanceType<typeof ReplyForm> | null>(null);
 const foot = ref<HTMLElement | null>(null);
 useKeptEnd(foot, () => [body.value]);
-/** It becomes smaller again only after a press elsewhere is over, or that would miss what it was for. */
-const writing = ref(false);
-watch(current, () => { writing.value = false; });
 // What others say comes in between, so the field may only have come with it.
 async function write() {
   await nextTick();
@@ -180,7 +177,7 @@ const age = computed(() => {
       </div>
     </template>
     <div ref="body" class="open-task">
-      <div id="open-task-panel" :key="current" class="open-task__panel" :class="{ 'open-task__panel--read': isRead }" role="tabpanel" :aria-labelledby="`open-task-${current}`" @click="writing = false">
+      <div id="open-task-panel" :key="current" class="open-task__panel" :class="{ 'open-task__panel--read': isRead }" role="tabpanel" :aria-labelledby="`open-task-${current}`">
         <p v-if="events.error.value" class="open-task__problem" role="alert">
           <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
           <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Retry</button>
@@ -194,7 +191,7 @@ const age = computed(() => {
         <PreviewTab v-else :task="task" :events="history" @write="write" />
       </div>
       <AtFoot v-if="writes" v-slot="{ there }">
-        <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot frost frost--foot'"><ReplyForm ref="form" v-model:used="writing" class="open-task__reply" :task="task" :beside-comments="current === 'changes'" @goto="goto" /></div>
+        <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot frost frost--foot'"><ReplyForm ref="form" class="open-task__reply" :task="task" :beside-comments="current === 'changes'" @goto="goto" /></div>
       </AtFoot>
     </div>
   </AppDialog>

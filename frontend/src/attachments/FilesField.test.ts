@@ -110,6 +110,6 @@ describe('files for an agent', () => {
     expect(await drop(document.body, { files: [aFile('a.txt')] })).toBe(false);
     expect(await drop(document.body, { text: 'words' })).toBe(true);
     expect(s.calls).toEqual([]);
-    expect(control('Attach files')).toBeTruthy();
+    expect(control('Insert')).toBeTruthy();
   });
 });

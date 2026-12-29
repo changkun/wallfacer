@@ -66,7 +66,7 @@ defineExpose({ anchor: computed(() => (props.row ? value.value : button.value)) 
 }
 .select-button.option {
   gap: 0;
-  padding: 0 8px;
+  padding: 0 12px;
   border: none;
   background: none;
 }

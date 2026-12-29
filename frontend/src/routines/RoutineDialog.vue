@@ -61,13 +61,11 @@ const mayLeave = () => !changed.value || dialog.discard(lost);
     open title="Edit routine" size="wide" sheet paper :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
     @close="emit('close')"
   >
-    <TitleField v-model="form.title" label="Name" @keydown.enter="save" />
     <TaskForm ref="fields" v-model="form.task" routine :task-id="routine.id" @submit="save">
-      <template #error>
-        <TaskRuns class="routine-dialog__runs" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Runs" />
-        <p v-if="error" class="sheet-error" role="alert">{{ error }}</p>
-      </template>
+      <template #title><TitleField v-model="form.title" label="Name" @keydown.enter="save" /></template>
+      <template #error><p class="sheet-error" role="alert">{{ error }}</p></template>
       <template #send><SubmitButton :problem="problem" :disabled="busy || !changed" @click="save">{{ busy ? 'Saving…' : 'Save' }}</SubmitButton></template>
+      <TaskRuns class="routine-dialog__runs" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Runs" />
     </TaskForm>
   </AppDialog>
 </template>

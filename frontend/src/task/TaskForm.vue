@@ -7,6 +7,7 @@ import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import { fileOf, unsent } from '../attachments/files';
 import { fileSource } from '../chat/mentions';
+import { useMedia } from '../lib/useSize';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
 import ProjectSelect from '../projects/ProjectSelect.vue';
@@ -16,6 +17,7 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import type { MenuItem } from '../ui/AppMenu.vue';
+import UnderField from '../ui/markdown/UnderField.vue';
 import { isSubmit } from '../ui/shortcuts';
 import BudgetField from './BudgetField.vue';
 import DependencyPicker from './DependencyPicker.vue';
@@ -42,6 +44,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ submit: [] }>();
 
+const onPhone = useMedia('(max-width: 720px)');
 const config = useConfigStore();
 const rules = useRulesStore();
 const projects = useProjectsStore();
@@ -125,31 +128,33 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="task-form" @keydown="onKeydown">
-    <FilesField
-      ref="prompt" v-model="form.prompt" v-model:files="form.files" sheet :at="fileAt" :rows="3" label="Prompt" placeholder="Describe the task"
-      :sources="[fileSource, taskTexts]" :more="adds" @attach="add"
-    >
-      <template #rows>
-        <OptionRows>
-          <slot name="who" />
-          <ProjectSelect v-if="projects.several && (routine || !taskId)" v-model="form.project" row />
-          <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
-          <IssuePicker v-if="fromIssue" ref="issues" v-model:about="form.about" v-model:prompt="form.prompt" />
-          <SplitChoice v-if="splits" v-model="form.split" :into="splits" />
-          <RequirementsField v-if="options.shows('criteria')" v-model="form.criteria" v-model:open="options.open.criteria" :sources="[fileSource]" />
-          <WorkflowField v-if="options.shows('workflow')" v-model="workflow" v-model:open="options.open.workflow" row :disabled="!!kept" :title="kept" />
-          <TagField v-if="options.shows('tags')" v-model="form.tags" v-model:open="options.open.tags" :disabled="!!kept" :title="kept" />
-          <DependencyPicker v-if="options.shows('blockers')" v-model="form.dependsOn" v-model:open="options.open.blockers" :not="taskId" />
-          <BudgetField v-if="options.shows('budget')" v-model:minutes="form.minutes" v-model:cost="form.cost" v-model:open="options.open.budget" />
-        </OptionRows>
-        <slot name="error" />
-      </template>
+  <div class="sheet" @keydown="onKeydown">
+    <div class="sheet-write">
+      <slot name="title" />
+      <FilesField
+        ref="prompt" v-model="form.prompt" v-model:files="form.files" used :at="fileAt" :rows="onPhone ? 1 : 5" label="Prompt" placeholder="Describe the task"
+        :sources="[fileSource, taskTexts]" :more="adds" @attach="add"
+      >
+        <slot name="send" />
+      </FilesField>
+    </div>
+    <UnderField>
       <ModelField v-model="chosen" label="Model" :rules="rules.here" />
       <ScheduleField v-model:begin="begin" v-model:at="form.at" v-model:daily="form.daily" v-model:every="form.every" :ways="ways" :blocked="blocked" />
-      <slot name="send" />
-    </FilesField>
+    </UnderField>
+    <slot name="error" />
+    <OptionRows>
+      <slot name="who" />
+      <ProjectSelect v-if="projects.several && (routine || !taskId)" v-model="form.project" row />
+      <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
+      <IssuePicker v-if="fromIssue" ref="issues" v-model:about="form.about" v-model:prompt="form.prompt" />
+      <SplitChoice v-if="splits" v-model="form.split" :into="splits" />
+      <RequirementsField v-if="options.shows('criteria')" v-model="form.criteria" v-model:open="options.open.criteria" :sources="[fileSource]" />
+      <WorkflowField v-if="options.shows('workflow')" v-model="workflow" v-model:open="options.open.workflow" row :disabled="!!kept" :title="kept" />
+      <TagField v-if="options.shows('tags')" v-model="form.tags" v-model:open="options.open.tags" :disabled="!!kept" :title="kept" />
+      <DependencyPicker v-if="options.shows('blockers')" v-model="form.dependsOn" v-model:open="options.open.blockers" :not="taskId" />
+      <BudgetField v-if="options.shows('budget')" v-model:minutes="form.minutes" v-model:cost="form.cost" v-model:open="options.open.budget" />
+    </OptionRows>
+    <slot />
   </div>
 </template>
-
-<style scoped src="./task-form.css"></style>

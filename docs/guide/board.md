@@ -112,9 +112,9 @@ An issue for which there is a task already says **Already a task** in the list. 
 
 ### Files and pictures
 
-Show the agent what you mean: a screenshot of what is wrong, a drawing, a log or a PDF. Drop files on the text, paste a picture into it, or press the paper clip below it. In the form of a task it is **Files** under **+**. This works for a task, a [routine](routines.md), a [message to an agent](#writing-to-the-agent) and a message in a [chat](chat.md).
+Show the agent what you mean: a screenshot of what is wrong, a drawing, a log or a PDF. Drop files on the text, paste a picture into it, or press **+** and **Files…**. This works for a task, a [routine](routines.md), a [message to an agent](#writing-to-the-agent) and a message in a [chat](chat.md).
 
-The files are listed under the text, pictures with a small view. A press on one opens it, and the cross takes it away again. Up to 20 files go with one text, each of up to 25 MB; a folder cannot be added.
+The files are listed with the text, pictures with a small view. A press on one opens it, and the cross takes it away again. Up to 20 files go with one text, each of up to 25 MB; a folder cannot be added.
 
 The agent is told where the files are. They are kept with the task and are not in your project, so they do not get into a commit. Whoever reviews the work is told of them as well. An open task shows its files under **Overview** and those of a message with that message. They are deleted when the task is deleted for good.
 
@@ -287,7 +287,7 @@ A [review](workspaces.md#review) that passed says how it ended, with several rev
 
 ### Writing to the agent
 
-You can write to the agent at any time, unless the task is cancelled. The field is at the bottom of the open task and stays there, whichever tab you read. A text that you have begun stays in it. In **Changes** you can also write a [comment](comments.md) on a line. All comments and the message are sent together.
+You can write to the agent at any time, unless the task is cancelled. The field is at the bottom of the open task and stays there, whichever tab you read. A text that you have begun stays in it. In **Changes** you can also write a [comment](comments.md) on a line. All comments and the message are sent together. Under the field stands how many comments there are: press it to go to one of them.
 
 | The task | When the agent reads the message |
 |---|---|

@@ -119,10 +119,9 @@ its content where the page has it.
 | `button` | the first step of a list (`FootButton.vue`), a round button over its end | while one thing is open, and with the keyboard |
 
 The place sets `--foot-room` to its own height, so what is behind it ends above it. At rest a
-field is one line: its placeholder, **+** (`adds` of `MarkdownField`) and the microphone. It
-grows to 40% of what is seen, and has the tools behind **Aa**. `SendButton.vue` is round there. A
-text that is a page of its own, such as a note or a file, stays in the page (`stays`). So does the
-text of a task: its sheet lies at the foot already ([a new task](agents-move-the-work.md#a-new-task)). `inspect.mjs` fails on a field for something new in the upper half.
+field is one line: **+**, its placeholder and the microphone
+([Text fields](text-fields.md#the-shape)). It grows to 40% of what is seen. A
+text that is a page of its own, such as a note, a file or a routine, stays in the page (`stays`). `inspect.mjs` fails on a field for something new in the upper half.
 
 **A search or a filter is no field in a tight bar** but an icon that opens one over the bar
 (`BarSearch.vue`). Where the bar has room it is a word among the other tools, without a frame, and
@@ -171,8 +170,7 @@ or no room (`off`), the part stands where the page has it.
 
 It is the one way from a page to the chat. A page with something open that can go
 with a message calls `useSubject` (`chat/subject.ts`), and the button then opens the
-window with that attached. It is a chip below the text of the message that one press
-removes. In a window that is open already, the field offers to attach it. So no page
+window with that attached. Its name is under the field, and one press removes it. In a window that is open already, the field offers to attach it. So no page
 has a button of its own with the icon of the chat.
 
 ## Search

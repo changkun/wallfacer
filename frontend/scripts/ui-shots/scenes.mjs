@@ -90,7 +90,7 @@ const chooseAssignee = (page) => page.getByRole('dialog').getByRole('combobox', 
 const describe = (text) => (page) => page.getByRole('textbox', { name: 'Prompt' }).fill(text);
 /** A task with everything that a task can have. */
 const writeTask = async (page) => {
-  const add = (name) => steps(press('Add option'), item(name))(page);
+  const add = (name) => steps(press('Insert'), item(name))(page);
   await describe('The export leaves out the last day of the month.\n\n- [ ] Look at the time zone first\n- [ ] Compare with `report.go`, which has it right')(page);
   await add('Tags');
   await page.keyboard.type('export, priority:high');
@@ -686,17 +686,17 @@ export const SCENES = {
   'file-changed-by-task': { at: '/files', before: withTouched, open: steps(openFile, showSource, changeBoth) },
   'file-compare': { at: '/files', open: steps(openFile, showSource, changeBoth, press('Compare')) },
   'new-task': { at: '/board', open: keys('n') },
-  'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
+  'new-task-options': { at: '/board', open: steps(keys('n'), press('Insert')) },
   'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Date')) },
   'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
   'edit-task': { at: '/board', open: ofTask('Report of the month', 'Edit') },
   'new-task-team': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee) },
   'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a cent. Round each line first.')) },
-  'new-task-workflow': { at: '/board', open: steps(keys('n'), press('Add option'), item('Workflow')) },
+  'new-task-workflow': { at: '/board', open: steps(keys('n'), press('Insert'), item('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
-  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('Add option'), item('Issue…'), (page) => page.getByRole('option').first().waitFor()) },
-  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('Add option'), item('Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
+  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('Insert'), item('Issue…'), (page) => page.getByRole('option').first().waitFor()) },
+  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('Insert'), item('Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: steps(inColumn('Done'), press('Trash')) },
   archive: { at: '/board', open: steps(inColumn('Done'), press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”'), wide: true },
@@ -807,8 +807,8 @@ export const SCENES = {
   'chat-waiting': { at: '/chat?view=all', before: answering, open: steps(press(/^How the sign-in waits/), write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat?view=all', before: answering, open: steps(press(/^How the sign-in waits/), write('And this one?'), attach) },
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
-  'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
-  'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
+  'chat-attach': { at: '/chat?view=chat', open: press('Insert') },
+  'chat-attach-spec': { at: '/chat?view=chat', open: steps(press('Insert'), item('Spec…')) },
   // A phone shows the model once somebody writes.
   'chat-model': { at: '/chat?view=chat', open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
   'chat-list': { at: '/chat?view=all', narrow: true },
