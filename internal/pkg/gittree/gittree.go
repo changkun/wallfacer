@@ -58,8 +58,8 @@ func Of(ctx context.Context, worktree string) (string, error) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) { // there are no files
 		return "", err
 	}
-	now := writtenTree{index: sha256.Sum256(content), at: time.Now()}
-	if last := written.last(at.Own); last.index == now.index && now.at.Sub(last.at) < treesStay {
+	now := writtenTree{index: sha256.Sum256(content)}
+	if last := written.last(at.Own); last.index == now.index && isKept(at, last.id) {
 		return last.id, nil
 	}
 	if now.id, err = git("write-tree"); err != nil {
@@ -74,12 +74,14 @@ func Of(ctx context.Context, worktree string) (string, error) {
 type writtenTree struct {
 	index [sha256.Size]byte
 	id    string
-	at    time.Time
 }
 
-// treesStay is how long a tree that nothing leads to is there for certain: git deletes it after two
-// weeks.
-const treesStay = 24 * time.Hour
+// isKept reports whether a repository still has a tree in a file of its own, and has it count as new,
+// as git does when it writes one again. Git deletes a tree that nothing leads to after two weeks, or
+// at once when somebody asks for that.
+func isKept(repo gitfolder.Place, tree string) bool {
+	return os.Chtimes(filepath.Join(repo.Common, "objects", tree[:2], tree[2:]), time.Time{}, time.Now()) == nil
+}
 
 // writtenTrees has the last tree of each repository, by its folder. Most often nothing has changed
 // since: a task asks before and after each turn and each hook. The start of git takes longer than

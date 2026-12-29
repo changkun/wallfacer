@@ -133,6 +133,24 @@ func TestOf_WritesATreeOnce(t *testing.T) {
 	}
 }
 
+// An agent can tidy the repository between two turns. Git then deletes the tree, to which nothing leads.
+func TestOf_AfterGitHasDeletedTheTree(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	write(t, filepath.Join(dir, "a.txt"), "one")
+	for range 2 {
+		tree, err := gittree.Of(t.Context(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if content := git(t, dir, "show", tree+":a.txt"); content != "one" {
+			t.Errorf("the tree has %q", content)
+		}
+		git(t, dir, "gc", "-q", "--prune=now")
+	}
+}
+
 func TestOf_NoRepository(t *testing.T) {
 	t.Parallel()
 	if tree, err := gittree.Of(t.Context(), t.TempDir()); err == nil {
