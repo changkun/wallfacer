@@ -2,15 +2,16 @@
 // The name of a chat and what can be done with it. In a small surface the name
 // is also the way to the other chats.
 import { computed, nextTick, ref, watch } from 'vue';
-import { shortModelName } from '../models/models';
+import { logoOf, shortModelName } from '../models/models';
 import { cost, count, percent } from '../lib/format';
 import ProjectOf from '../projects/ProjectOf.vue';
 import { useProjectsStore } from '../projects/projects';
+import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
-import { barIsTight } from '../ui/bar';
 import { useDialogStore } from '../ui/dialog';
+import LogoMark from '../ui/LogoMark.vue';
 import RenameField from '../ui/RenameField.vue';
 import { newestFirst } from './chatList';
 import { useChatStore } from './chats';
@@ -22,6 +23,7 @@ const props = defineProps<{ chat: string; switcher?: boolean }>();
 const emit = defineEmits<{ choose: [chat: string] }>();
 
 const chats = useChatStore();
+const config = useConfigStore();
 const dialog = useDialogStore();
 const projects = useProjectsStore();
 const name = computed(() => chats.nameOf(props.chat));
@@ -90,7 +92,7 @@ async function renamed() {
     <h2 v-else class="title__name" :title="name">{{ name }}</h2>
     <template v-if="!isNew(chat)">
       <span class="title__facts">
-        <span v-if="model && (switcher || !barIsTight)" :title="model">{{ shortModelName(model) }}</span>
+        <LogoMark v-if="model" :name="logoOf(config.server, model)" :label="shortModelName(model)" />
         <span v-if="used.answers" :title="usedLong">{{ cost(used.cost) }}</span>
       </span>
       <ProjectOf v-if="movable" class="title__project" :project="chats.find(chat)?.project" :work="{ chats: [chat] }" @moved="chats.list.reload()" />
@@ -132,6 +134,7 @@ async function renamed() {
 }
 .title__facts {
   display: flex;
+  align-items: center;
   flex: none;
   gap: 12px;
   margin-left: auto;

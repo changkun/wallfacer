@@ -1886,6 +1886,8 @@ export interface ModelChoice {
   /** what is stored when it is chosen */
   id: string;
   label: string;
+  /** Older is a certain version, for who does not want the newest of its kind. */
+  older?: boolean;
 }
 
 /**

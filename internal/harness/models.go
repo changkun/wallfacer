@@ -17,6 +17,20 @@ import (
 type Model struct {
 	ID    string `json:"id"` // what is stored when it is chosen
 	Label string `json:"label"`
+	// Older is a certain version, for who does not want the newest of its kind.
+	Older bool `json:"older,omitempty"`
+}
+
+// models lists the newest of each kind and then certain versions, each by its ID and label.
+func models(newest, versions [][2]string) []Model {
+	list := make([]Model, 0, len(newest)+len(versions))
+	for _, m := range newest {
+		list = append(list, Model{ID: m[0], Label: m[1]})
+	}
+	for _, m := range versions {
+		list = append(list, Model{ID: m[0], Label: m[1], Older: true})
+	}
+	return list
 }
 
 // Provider is an account with what this version of wallfacer knows of it. It is the only
@@ -24,8 +38,8 @@ type Model struct {
 type Provider struct {
 	Account account.ID
 	Label   string
-	// Models has the newest of each kind first, by a name that stays when a newer one comes
-	// out, and then those of a certain version.
+	// Models has the newest of each kind first, where there is one by a name that stays when a
+	// newer one comes out, and then those of a certain version.
 	Models []Model
 	// Small is the model for titles, summaries and commit messages, unless a person has chosen
 	// one. It is empty for an account of which none is known.
@@ -45,14 +59,15 @@ type way struct {
 // chosen any.
 func Providers() []Provider { return slices.Clone(providers) }
 
-var claudeModels = []Model{
+var claudeModels = models([][2]string{
 	{"opus", "Opus"}, {"sonnet", "Sonnet"}, {"haiku", "Haiku"}, {"fable", "Fable"},
+}, [][2]string{
 	{"claude-opus-5-6", "Opus 5.6"}, {"claude-fable-5-2", "Fable 5.2"},
 	{"claude-sonnet-5-6", "Sonnet 5.6"}, {"claude-haiku-5-5", "Haiku 5.5"},
 	{"claude-opus-5", "Opus 5"}, {"claude-sonnet-5", "Sonnet 5"},
 	{"claude-opus-4-8", "Opus 4.8"}, {"claude-opus-4-7", "Opus 4.7"}, {"claude-opus-4-6", "Opus 4.6"},
 	{"claude-sonnet-4-6", "Sonnet 4.6"}, {"claude-haiku-4-5", "Haiku 4.5"},
-}
+})
 
 var providers = []Provider{
 	{
@@ -67,13 +82,14 @@ var providers = []Provider{
 	},
 	{
 		Account: account.OpenAI, Label: "OpenAI",
-		Models: []Model{
+		Models: models([][2]string{
 			{"gpt-6.3-astra", "GPT-6.3 Astra"}, {"gpt-6.2-sol", "GPT-6.2 Sol"}, {"gpt-6.1-terra", "GPT-6.1 Terra"},
 			{"gpt-6-luna", "GPT-6 Luna"},
+		}, [][2]string{
 			{"gpt-6.2-astra", "GPT-6.2 Astra"}, {"gpt-6.1-sol", "GPT-6.1 Sol"}, {"gpt-6-astra", "GPT-6 Astra"},
 			{"gpt-6-sol", "GPT-6 Sol"}, {"gpt-5.6-sol", "GPT-5.6 Sol"}, {"gpt-5.6-terra", "GPT-5.6 Terra"},
 			{"gpt-5.6-luna", "GPT-5.6 Luna"}, {"gpt-5.5", "GPT-5.5"},
-		},
+		}),
 		Small: "gpt-6-luna",
 		ways: []way{
 			{Codex, func(c Computer) bool { return c.Keys[account.OpenAI] || c.codexSignedIn() }, asIs},

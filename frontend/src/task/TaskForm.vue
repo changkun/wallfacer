@@ -132,7 +132,7 @@ function onKeydown(e: KeyboardEvent) {
       <div class="task-form__grid">
         <div class="task-form__cell">
           <span class="task-form__label">Model</span>
-          <ModelField v-model="chosen" label="Model" :rules="rules.here" />
+          <ModelField framed v-model="chosen" label="Model" :rules="rules.here" />
         </div>
         <div class="task-form__cell" role="group" aria-label="Budget">
           <span class="task-form__label" title="The agent plans with it. Nothing stops when it is used up.">Budget</span>

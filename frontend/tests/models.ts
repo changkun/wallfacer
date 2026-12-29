@@ -5,7 +5,7 @@ import type { ServerConfig } from '../src/api/types';
 export const MODELS: ServerConfig['models'] = [
   {
     account: 'claude', label: 'Claude', ready: true, harnesses: ['claude', 'topos'],
-    models: [{ id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }, { id: 'claude-opus-4-6', label: 'Opus 4.6' }],
+    models: [{ id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }, { id: 'claude-opus-4-6', label: 'Opus 4.6', older: true }],
   },
   {
     account: 'openai', label: 'OpenAI', ready: false, missing: 'OpenAI is not connected. Sign in or add an API key in Settings > Models.', harnesses: ['codex'], reads: true,

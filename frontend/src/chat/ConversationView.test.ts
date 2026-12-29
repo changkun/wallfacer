@@ -62,10 +62,11 @@ describe('writing a message', () => {
   it('sends the chosen model, also with the next message, until its account cannot be used', async () => {
     const server = serveChats([aChat('a')]);
     await page();
-    expect(control('Model for the next message').textContent).toContain('Claude');
-    await press('Model for the next message');
-    await press(/^Opus 4.6/);
-    expect(control('Model for the next message').textContent).toContain('Opus 4.6');
+    expect(control(/^Model:/).title).toBe('Model: Claude, the default');
+    await press(/^Model:/);
+    await press('Older versions');
+    await press('Opus 4.6');
+    expect(control(/^Model:/).title).toBe('Model: Opus 4.6');
     for (const text of ['Hello', 'And more']) {
       await write(text);
       await key(box(), 'Enter');
@@ -74,7 +75,7 @@ describe('writing a message', () => {
     const config = useConfigStore();
     config.server = settingsWith({ model: 'cursor', models: config.server!.models!.map((m) => ({ ...m, ready: m.account !== 'claude' })) });
     await settle();
-    expect(control('Model for the next message').textContent).toContain('Cursor');
+    expect(control(/^Model:/).title).toContain('Cursor');
   });
 
   it('keeps the text of each chat', async () => {

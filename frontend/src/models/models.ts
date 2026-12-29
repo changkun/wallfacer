@@ -2,6 +2,7 @@
 // stores it: the name of a model, that of an account for the default one of it, or both as
 // account/model. '' is no choice.
 import type { BoardRules, ServerConfig } from '../api/types';
+import type { LogoName } from '../ui/logos';
 
 type Settings = Pick<ServerConfig, 'models' | 'model'> | null;
 
@@ -11,14 +12,23 @@ export interface Chosen {
   harness?: string | null;
 }
 
+/** The lists of the menu: the newest models, certain versions, and any model by its name. */
+export type ModelPage = 'newest' | 'older' | 'others';
+
 export interface ModelRow {
   key: string;
   label: string;
-  /** Whose it is. */
-  account?: string;
-  /** Why it cannot be chosen, or what it stands for. */
-  hint?: string;
+  /** Whose it is; the first row of an account has its logo and name above it. */
+  group?: string;
+  /** For a row that stands for an account. */
+  logo?: LogoName;
+  /** In grey behind the name. */
+  note?: string;
+  /** Why it cannot be chosen. */
+  why?: string;
   disabled?: boolean;
+  /** It shows another list and chooses nothing. */
+  opens?: ModelPage;
 }
 
 const accounts = (settings: Settings) => settings?.models ?? [];
@@ -51,18 +61,67 @@ export function modelOfTask(settings: Settings, task: { model_override?: string 
 /** Why the rules of an organization do not allow the models of an account, or ''. */
 const barred = (rules: BoardRules | null, account: string) => (rules?.rules.accounts.length && !rules.rules.accounts.some((a) => a === account) ? `Not allowed by ${rules.organization}` : '');
 
-/** What can be chosen, of which every word of `words` is a part. A name that is not among them is the last one. */
-export function modelRows(settings: Settings, words: string, rules: BoardRules | null = null): ModelRow[] {
+type Account = ServerConfig['models'][number];
+
+/** The makers of models by what their names have in them, for models that no list of ours has. */
+const MAKERS: [RegExp, LogoName][] = [
+  [/claude|anthropic|^(opus|sonnet|haiku|fable)\b/, 'claude'], [/gemini|gemma|google/, 'gemini'], [/grok|\bx-?ai\b/, 'grok'], [/deepseek/, 'deepseek'],
+  [/kimi|moonshot/, 'kimi'], [/\bmeta\b|(?<!o)llama/, 'meta'], [/mi[sx]tral|codestral|devstral/, 'mistral'], [/qwen/, 'qwen'], [/\bglm|\bz-?ai\b/, 'zai'],
+  [/gpt|codex|openai|^o\d/, 'openai'], [/cursor/, 'cursor'], [/openrouter/, 'openrouter'], [/opencode/, 'opencode'], [/^pi$/, 'pi'],
+];
+export const ACCOUNT_LOGO: Record<Account['account'], LogoName> = { claude: 'claude', openai: 'openai', cursor: 'cursor', others: 'several' };
+
+/** The account that a choice is of, as far as its name tells. */
+function ownerOf(settings: Settings, choice: string): Account | undefined {
+  const all = accounts(settings);
+  const by = (id: string) => all.find((a) => a.account === id);
+  const [first] = choice.split('/');
+  if (first !== choice) return by(first) ?? by('others');
+  const maker = MAKERS.find(([name]) => name.test(choice.toLowerCase()))?.[1];
+  return by(choice) ?? all.find((a) => a.models.some((m) => m.id === choice)) ?? (maker === 'claude' || maker === 'openai' ? by(maker) : undefined);
+}
+
+/** The logo that stands for a model: of the account that runs it, or of who made it. */
+export function logoOf(settings: Settings, choice: string): LogoName {
+  const wanted = choice || settings?.model || '';
+  const owner = ownerOf(settings, wanted);
+  if (owner && owner.account !== 'others') return ACCOUNT_LOGO[owner.account];
+  return MAKERS.find(([name]) => name.test(wanted.toLowerCase()))?.[1] ?? 'several';
+}
+
+const ownDefault = (settings: Settings, a: Account): ModelRow => ({ key: a.account, label: 'Its default model', note: a.model ? modelName(settings, a.model) : undefined, group: a.label });
+
+/** The first list: a few models of each account, what is chosen now, and the ways to the others. */
+export function newestModels(settings: Settings, chosen: string, rules: BoardRules | null = null): ModelRow[] {
+  const all = accounts(settings);
+  const usable = all.filter((a) => a.ready && !barred(rules, a.account));
+  const owner = ownerOf(settings, chosen);
+  const rows = usable.flatMap((a): ModelRow[] => {
+    const listed: ModelRow[] = a.models.filter((m) => !m.older).map((m) => ({ key: m.id, label: m.label, group: a.label }));
+    if (a.account === 'others') listed.push({ key: 'others…', label: a.label, logo: ACCOUNT_LOGO.others, opens: 'others' });
+    else if (!a.models.length) listed.push({ key: a.account, label: a.label, logo: ACCOUNT_LOGO[a.account] });
+    if (owner !== a || listed.some((r) => r.key === chosen)) return listed;
+    return [...listed, chosen === a.account ? ownDefault(settings, a) : { key: chosen, label: modelName(settings, chosen), group: a.models.length ? a.label : undefined }];
+  });
+  if (chosen && !owner) rows.unshift({ key: chosen, label: modelName(settings, chosen) });
+  if (usable.some((a) => a.models.some((m) => m.older))) rows.push({ key: 'older…', label: 'Older versions', opens: 'older' });
+  const lacking = all.filter((a) => !usable.includes(a)).map((a): ModelRow => {
+    const rule = barred(rules, a.account);
+    return { key: a.account, label: a.label, logo: ACCOUNT_LOGO[a.account], note: rule ? 'Not allowed' : 'Not set up', why: rule || a.missing, disabled: true };
+  });
+  return [...rows, ...lacking];
+}
+
+/** A list that is searched: every word is a part of what is found, and a name that is not in it can be used too. */
+export function foundModels(settings: Settings, page: 'older' | 'others', words: string, rules: BoardRules | null = null): ModelRow[] {
   const typed = words.trim();
   const wanted = typed.toLowerCase().split(/\s+/).filter(Boolean);
-  const rows = accounts(settings).flatMap((a): ModelRow[] => (a.ready && !barred(rules, a.account)
-    ? [
-      { key: a.account, label: a.label, hint: a.model ? `Its default model: ${modelName(settings, a.model)}` : 'Its default model' },
-      ...a.models.map((m) => ({ key: m.id, label: m.label, account: a.label })),
-    ]
-    : [{ key: a.account, label: a.label, disabled: true, hint: barred(rules, a.account) || a.missing }]))
-    .filter((r) => wanted.every((w) => [r.key, r.label, r.account].some((part) => part?.toLowerCase().includes(w))));
-  if (wanted.length === 1 && !rows.some((r) => r.key === typed)) rows.push({ key: typed, label: `Use “${typed}”`, hint: 'By the name that its provider has for it' });
+  const all = accounts(settings).filter((a) => a.ready && !barred(rules, a.account) && (page === 'others' ? a.account === 'others' : a.models.length));
+  const rows = all.flatMap((a): ModelRow[] => [
+    { ...ownDefault(settings, a), group: page === 'others' ? undefined : a.label },
+    ...a.models.filter((m) => m.older || wanted.length).map((m) => ({ key: m.id, label: m.label, group: a.label })),
+  ]).filter((r) => wanted.every((w) => [r.key, r.label, r.group].some((part) => part?.toLowerCase().includes(w))));
+  if (wanted.length === 1 && !rows.some((r) => r.key === typed)) rows.push({ key: typed, label: `Use “${typed}”`, logo: logoOf(settings, typed) });
   return rows;
 }
 

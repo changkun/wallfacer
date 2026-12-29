@@ -120,7 +120,7 @@ defineExpose({
     <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" :placeholder="asks ?? 'Message the agent…'" :rows="asks ? 2 : 1" :sources="SOURCES" @keydown="onKeydown">
       <template #with><SubjectLine :chat="chat" /></template>
       <AboutLine :chat="chat" />
-      <ModelField v-model="prefs.model" small :rules="rules.here" class="composer__model" label="Model for the next message" />
+      <ModelField v-model="prefs.model" :rules="rules.here" class="composer__model" label="Model" />
       <button
         v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
       ><AppIcon name="stop" :size="14" /></button>

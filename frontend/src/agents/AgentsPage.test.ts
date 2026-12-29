@@ -251,8 +251,8 @@ test('an agent has a page, and gets another model in the place of the program in
   await press(/^Pathfinder/, list());
   expect(router.currentRoute.value.path).toBe('/agents/agent/scout');
   expect(textIn(field('Instructions'))).toBe('Look first.');
-  expect(control('Model').textContent).toContain('Other providers');
-  await press('Model');
+  expect(control(/^Model:/).title).toContain('Other providers');
+  await press(/^Model:/);
   expect(control('The model of the task')).toBeTruthy();
   await press(/^Cursor/);
   await press('Save');

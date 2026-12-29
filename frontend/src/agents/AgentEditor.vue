@@ -103,7 +103,7 @@ const trying = ref(false);
         </section>
         <section>
           <h2>Model</h2>
-          <ModelField v-model="model" label="Model" none="The model of the task" />
+          <ModelField framed v-model="model" label="Model" none="The model of the task" />
         </section>
       </div>
       <section v-if="usedBy?.length">

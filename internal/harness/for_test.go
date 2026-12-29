@@ -327,6 +327,9 @@ func TestProviders(t *testing.T) {
 		if a, model, ok := AccountOf(string(p.Account)); !ok || a != p.Account || model != "" {
 			t.Errorf("AccountOf(%q) = %q, %q, %v", p.Account, a, model, ok)
 		}
+		if versions := slices.IndexFunc(p.Models, func(m Model) bool { return m.Older }); len(p.Models) > 0 && (versions <= 0 || slices.ContainsFunc(p.Models[versions:], func(m Model) bool { return !m.Older })) {
+			t.Errorf("%s: the newest of each kind do not stand before the certain versions: %+v", p.Account, p.Models)
+		}
 		for _, m := range p.Models {
 			if a, model, ok := AccountOf(m.ID); !ok || a != p.Account || model != m.ID || m.Label == "" {
 				t.Errorf("AccountOf(%q) = %q, %q, %v", m.ID, a, model, ok)

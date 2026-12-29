@@ -1,21 +1,23 @@
 <script setup lang="ts">
-// Chooses the model that an agent runs on, by a look at what there is or by its name. Every
-// place in which one can be chosen has this field.
-import { computed, ref } from 'vue';
+// Chooses the model that an agent runs on. The button is the logo of whose model it is, and
+// its name is the tooltip. The list has the newest models of each account; certain versions
+// and models by their name are behind a row each. Every place in which a model can be
+// chosen has this field.
+import { computed, ref, watch } from 'vue';
 import type { BoardRules } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
+import LogoMark from '../ui/LogoMark.vue';
 import SearchList from '../ui/SearchList.vue';
-import SelectButton from '../ui/SelectButton.vue';
-import { modelName, modelRows, type ModelRow } from './models';
+import { foundModels, logoOf, modelName, newestModels, type ModelPage, type ModelRow } from './models';
 
 const model = defineModel<string>({ required: true });
 const props = defineProps<{
   label: string;
   /** What no choice means. Without it, that is the model of the settings. */
   none?: string;
-  /** Without a frame, for the content of a page. */
-  small?: boolean;
+  /** With a line around it, among the fields of a form. */
+  framed?: boolean;
   disabled?: boolean;
   /** The rules that hold where the agent works. */
   rules?: BoardRules | null;
@@ -23,53 +25,83 @@ const props = defineProps<{
 
 const config = useConfigStore();
 const open = ref(false);
+const page = ref<ModelPage>('newest');
 const words = ref('');
 const anchor = ref<HTMLElement | null>(null);
+watch(open, () => { page.value = 'newest'; });
 
-const standard = computed(() => modelName(config.server, config.server?.model ?? ''));
-const nothing = computed(() => props.none ?? (standard.value ? `Default (${standard.value})` : 'Default'));
-const shown = computed(() => modelName(config.server, model.value) || (props.small && !props.none && standard.value) || nothing.value);
-const rows = computed<ModelRow[]>(() => [...(words.value.trim() ? [] : [{ key: '', label: nothing.value }]), ...modelRows(config.server, words.value, props.rules)]);
+const standard = computed(() => config.server?.model ?? '');
+/** The logo says the account already. */
+const standardNote = computed(() => (config.server?.models.some((a) => a.account === standard.value) ? '' : modelName(config.server, standard.value)));
+const shown = computed(() => modelName(config.server, model.value) || props.none || (standard.value ? `${modelName(config.server, standard.value)}, the default` : 'Default'));
 
-function choose({ key }: ModelRow) {
+const BACK = 'back…';
+const TITLES = { older: 'Older versions', others: 'Other providers' };
+const rows = computed<ModelRow[]>(() => {
+  if (page.value !== 'newest') {
+    const found = foundModels(config.server, page.value, words.value, props.rules);
+    return words.value.trim() ? found : [{ key: BACK, label: TITLES[page.value], opens: 'newest' }, ...found];
+  }
+  const nothing: ModelRow = props.none ? { key: '', label: props.none } : { key: '', label: 'Default', note: standardNote.value, logo: logoOf(config.server, standard.value) };
+  return [nothing, ...newestModels(config.server, model.value, props.rules)];
+});
+const find = computed(() => (page.value === 'others' ? 'provider/model' : 'Find a model, or enter its name'));
+
+function choose({ key, opens }: ModelRow) {
+  words.value = '';
+  if (opens) {
+    page.value = opens;
+    return;
+  }
   open.value = false;
   if (key !== model.value) model.value = key;
 }
 </script>
 
 <template>
-  <span ref="anchor" class="model-field" :class="{ small }">
-    <SelectButton :text="shown" :small="small" :open="open" :title="model || undefined" :aria-label="label" :disabled="disabled" @click="open = !open" @keydown.down.prevent="open = true" />
-    <SearchList v-model:open="open" v-model:words="words" :anchor="anchor" :items="rows" label="Find a model, or enter its name" placeholder="Find a model, or enter its name" list-label="Models" @choose="choose">
-      <template #row="{ item }">
-        <span class="model-row">
-          <span class="model-row__name">{{ item.label }} <span v-if="item.account" class="model-row__quiet">{{ item.account }}</span></span>
-          <span v-if="item.hint" class="model-row__quiet">{{ item.hint }}</span>
-        </span>
-        <AppIcon v-if="item.key === model" name="check" :size="14" />
-      </template>
-    </SearchList>
-  </span>
+  <span class="model-field"><button
+    ref="anchor" type="button" class="icon-btn" :class="{ on: open, 'model-field__framed': framed }" :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`"
+    :disabled="disabled" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open" @keydown.down.prevent="open = true"
+  ><LogoMark :name="logoOf(config.server, model)" plain :size="18" /></button>
+  <SearchList
+    v-model:open="open" v-model:words="words" :anchor="anchor" :items="rows" :bare="page === 'newest'" :current="model"
+    label="Find a model, or enter its name" :placeholder="find" list-label="Models" @choose="choose"
+  >
+    <template #group="{ item }"><LogoMark :name="logoOf(config.server, item.key)" plain :size="14" /> {{ item.group }}</template>
+    <template #row="{ item }">
+      <AppIcon v-if="item.opens === 'newest'" name="chevron-left" :size="14" />
+      <LogoMark v-else-if="item.logo && item.key" :name="item.logo" plain :size="14" />
+      <span class="model-row" :class="{ 'model-row--inside': item.group }">{{ item.label }}</span>
+      <LogoMark v-if="item.logo && !item.key" :name="item.logo" :plain="!!item.note" :size="14" />
+      <span v-if="item.note" class="model-row__note" :role="item.why ? 'img' : undefined" :aria-label="item.why" :title="item.why">{{ item.note }}</span>
+      <AppIcon v-if="item.key === model" name="check" :size="14" />
+      <AppIcon v-else-if="item.opens && item.opens !== 'newest'" class="model-row__more" name="chevron-right" :size="14" />
+    </template>
+  </SearchList></span>
 </template>
 
 <style scoped>
 .model-field {
-  display: block;
+  display: inline-flex;
+  flex: none;
 }
-.model-field.small {
-  display: inline-block;
+.model-field__framed {
+  border: 1px solid var(--rule-2);
+  background: var(--bg-card);
 }
 .model-row {
-  display: flex;
   flex: 1;
-  flex-direction: column;
   min-width: 0;
-}
-.model-row__name {
   overflow-wrap: anywhere;
 }
-.model-row__quiet {
+.model-row--inside {
+  padding-left: 22px; /* below the name of the account, behind its logo */
+}
+.model-row__note {
   font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.model-row__more {
   color: var(--ink-3);
 }
 </style>

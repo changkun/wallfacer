@@ -5,12 +5,14 @@
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
-import StateGlyph from '../ui/StateGlyph.vue';
 import { useLayer } from '../ui/layers';
+import LogoMark from '../ui/LogoMark.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { plural } from '../lib/format';
 import { vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
+import { logoOf, modelName } from '../models/models';
 import { useWaitingErrors } from '../production/waiting';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
@@ -24,7 +26,7 @@ import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 import { SHELF_PAGES, WAY_PAGES, pageOf } from './nav';
 import { atWorkOnWall } from '../wall/work';
-import { derivePresence } from './presence';
+import { derivePresence, type PresenceEntry } from './presence';
 import { useNewTasks } from './useNewTasks';
 
 const props = defineProps<{ collapsed: boolean }>();
@@ -54,6 +56,7 @@ const presence = computed(() => derivePresence({
   me: auth.me,
   settings: config.server,
 }).filter((p) => !folded.value || p.to));
+const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.server, p.model)].filter(Boolean).join(', ');
 
 const rail = ref<HTMLElement | null>(null);
 const closeDrawer = () => { ui.railOpen = false; };
@@ -105,7 +108,7 @@ watch(() => route.fullPath, closeDrawer);
       <div class="eyebrow rail-eyebrow" aria-hidden="true">At work</div>
       <component
         :is="p.to ? RouterLink : 'div'" v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item" :class="{ 'rail-presence-item--self': p.kind === 'self' }"
-        :title="p.doing ? `${p.name}\n${p.doing}` : p.name" :aria-label="p.doing ? `${p.name}. ${p.doing}` : undefined"
+        :title="p.doing ? `${p.name}\n${detail(p)}` : p.name" :aria-label="p.doing ? `${p.name}. ${detail(p)}` : undefined"
         @click="p.kind === 'chat' && chats.choose(p.id)"
       >
         <StateGlyph class="rail-presence-glyph" :glyph="p.kind === 'self' ? 'ready' : 'run'" label="" :size="14" />
@@ -113,6 +116,7 @@ watch(() => route.fullPath, closeDrawer);
           <span class="rail-presence-name">{{ p.name }}</span>
           <span v-if="p.doing" class="rail-presence-doing">{{ p.doing }}</span>
         </span>
+        <LogoMark v-if="p.model" class="rail-presence-logo" :name="logoOf(config.server, p.model)" plain :size="13" />
       </component>
     </div>
 

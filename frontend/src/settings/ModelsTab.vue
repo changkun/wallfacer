@@ -49,7 +49,7 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
           <span class="row-help">{{ m.help }}</span>
         </span>
         <span class="row-end models__choice">
-          <ModelField :model-value="value[m.id]" :label="m.label" :none="m.none" :disabled="choosing.busy(m.id)" @update:model-value="choosing.run({ [m.id]: $event })" />
+          <ModelField framed :model-value="value[m.id]" :label="m.label" :none="m.none" :disabled="choosing.busy(m.id)" @update:model-value="choosing.run({ [m.id]: $event })" />
         </span>
       </div>
       <p v-if="choosing.error.value" class="row models__error" role="alert">{{ choosing.error.value }}</p>

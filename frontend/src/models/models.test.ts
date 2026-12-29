@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { BoardRules } from '../api/types';
 import { settingsWith } from '../../tests/models';
-import { modelName, modelOfTask, modelRows, shortModelName } from './models';
+import { foundModels, logoOf, modelName, modelOfTask, newestModels, shortModelName } from './models';
 
 const settings = settingsWith();
 
@@ -19,19 +20,51 @@ describe('the name of a model', () => {
   });
 });
 
-describe('the list', () => {
-  const keys = (words: string) => modelRows(settings, words).map((r) => r.key);
+describe('the logo of a model', () => {
+  it('is that of its account, and of its maker where the account has models of many', () => {
+    expect(['claude', 'claude-opus-4-6', 'gpt-5', 'claude/mine', 'cursor', 'cursor/gpt-5', ''].map((m) => logoOf(settings, m))).toEqual(['claude', 'claude', 'openai', 'claude', 'cursor', 'cursor', 'claude']);
+    expect(['google/gemini-3', 'anthropic/claude-opus-9', 'ollama/llama', 'meta/llama-5', 'others', 'somebody/else'].map((m) => logoOf(settings, m))).toEqual(['gemini', 'claude', 'meta', 'meta', 'several', 'several']);
+  });
+});
 
-  it('has the models of the accounts that are ready, and the others with what they lack', () => {
-    expect(keys('')).toEqual(['claude', 'opus', 'sonnet', 'claude-opus-4-6', 'openai', 'cursor', 'others']);
-    expect(modelRows(settings, '').filter((r) => r.disabled).map((r) => r.hint)).toEqual([expect.stringContaining('is not connected')]);
+describe('the first list', () => {
+  const keys = (chosen: string) => newestModels(settings, chosen).map((r) => r.key);
+
+  it('has the newest models, the ways to the others, and what is not set up with the reason', () => {
+    expect(newestModels(settings, '').map((r) => [r.group ?? '', r.label, r.note ?? ''])).toEqual([
+      ['Claude', 'Opus', ''], ['Claude', 'Sonnet', ''], ['', 'Cursor', ''], ['', 'Other providers', ''], ['', 'Older versions', ''], ['', 'OpenAI', 'Not set up'],
+    ]);
+    expect(newestModels(settings, '').at(-1)).toMatchObject({ disabled: true, why: expect.stringContaining('is not connected') });
   });
 
-  it('is searched by every word, and ends with the name that was written', () => {
+  it('has what is chosen, wherever it is from', () => {
+    expect(keys('claude-opus-4-6').slice(0, 3)).toEqual(['opus', 'sonnet', 'claude-opus-4-6']);
+    expect(keys('claude').slice(0, 3)).toEqual(['opus', 'sonnet', 'claude']);
+    expect(keys('google/gemini-3').filter((k) => k === 'google/gemini-3')).toHaveLength(1);
+    expect(keys('my-model')[0]).toBe('my-model');
+  });
+
+  it('leaves out nothing that the rules forbid, and says by whom', () => {
+    const rules = { organization: 'Chess club', rules: { accounts: ['cursor'] } } as BoardRules;
+    expect(newestModels(settings, '', rules).filter((r) => r.disabled).map((r) => [r.label, r.note, r.why])).toEqual([
+      ['Claude', 'Not allowed', 'Not allowed by Chess club'], ['OpenAI', 'Not allowed', 'Not allowed by Chess club'], ['Other providers', 'Not allowed', 'Not allowed by Chess club'],
+    ]);
+  });
+});
+
+describe('the list of older versions', () => {
+  const keys = (words: string) => foundModels(settings, 'older', words).map((r) => r.key);
+
+  it('is searched by every word, also for the newest, and ends with the name that was written', () => {
+    expect(keys('')).toEqual(['claude', 'claude-opus-4-6']);
     expect(keys('claude 4.6')).toEqual(['claude-opus-4-6']);
     expect(keys('opus')).toEqual(['opus', 'claude-opus-4-6']);
     expect(keys('opu')).toEqual(['opus', 'claude-opus-4-6', 'opu']);
     expect(keys('google/gemini-3')).toEqual(['google/gemini-3']);
+  });
+
+  it('of the other providers takes any name', () => {
+    expect(foundModels(settings, 'others', 'z-ai/glm-6')).toMatchObject([{ key: 'z-ai/glm-6', logo: 'zai' }]);
   });
 });
 

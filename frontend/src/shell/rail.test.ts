@@ -58,7 +58,7 @@ describe('the rail', () => {
     useTaskStore().replace([task('a', 'in_progress'), task('b', 'waiting')]);
     const { host, router } = await rail({ collapsed: true }, '/plan');
     const work = [...host.querySelectorAll<HTMLElement>('.rail-presence-item')];
-    expect(work.map((a) => a.title)).toEqual(['a\nImplementing · Claude']);
+    expect(work.map((a) => a.title)).toEqual(['a\nImplementing, Claude']);
     work[0].click();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a');

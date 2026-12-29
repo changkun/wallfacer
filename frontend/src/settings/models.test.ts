@@ -70,18 +70,20 @@ it('says whose agents can read files while they write up a note', async () => {
 
 it('has a model for each kind of work, which is saved at once', async () => {
   const { saved } = await open({}, { test_model: 'gpt-5' });
-  expect(control('Model for work').textContent).toContain('The first account that is ready');
-  expect(control('Model for tests').textContent).toContain('GPT-5');
-  await press('Model for work');
-  await press(/^Opus 4.6/);
-  await press('Model for tests');
+  expect(control(/^Model for work/).title).toContain('The first account that is ready');
+  expect(control(/^Model for tests/).title).toContain('GPT-5');
+  await press(/^Model for work/);
+  await press('Older versions');
+  await press('Opus 4.6');
+  await press(/^Model for tests/);
   await press('The model of the task');
-  await press('Model for small things');
+  await press(/^Model for small things/);
+  await press('Older versions');
   await fill(fieldNamed('Find a model, or enter its name'), 'claude/a-model-of-mine');
   await key(fieldNamed('Find a model, or enter its name'), 'Enter');
   expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { test_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
-  expect(control('Model for work').textContent).toContain('Opus 4.6');
-  expect(control('Model for small things').textContent).toContain('a-model-of-mine');
+  expect(control(/^Model for work/).title).toContain('Opus 4.6');
+  expect(control(/^Model for small things/).title).toContain('a-model-of-mine');
 });
 
 it.each([

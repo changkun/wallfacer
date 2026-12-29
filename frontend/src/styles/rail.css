@@ -172,6 +172,9 @@ a.rail-presence-item:hover {
 .rail-presence-glyph {
   margin-top: 1px;
 }
+.rail-presence-logo {
+  margin: 2px 0 0 auto;
+}
 .rail-presence-text {
   min-width: 0;
 }
@@ -190,7 +193,7 @@ a.rail-presence-item:hover {
   justify-content: center;
   padding: 8px 0;
 }
-.app-rail--fold .rail-presence-text {
+.app-rail--fold :is(.rail-presence-text, .rail-presence-logo) {
   display: none;
 }
 

@@ -77,7 +77,7 @@ Models of other providers, and those that run on this computer, are used through
 - **A provider such as Google, xAI or OpenRouter**: run `opencode auth login`, or `/login` in `pi`, and choose it. OpenRouter [describes its setup for OpenCode](https://openrouter.ai/docs/cookbook/coding-agents/opencode-integration).
 - **Models on this computer**: set up Ollama as a provider, as [Ollama describes for OpenCode](https://docs.ollama.com/integrations/opencode).
 
-Then enter the model by its name wherever you choose one, as `provider/model`, for example `ollama/qwen3-coder`. If both programs are installed, OpenCode is used.
+Then press the logo wherever you choose a model, open **Other providers** and enter the model as `provider/model`, for example `ollama/qwen3-coder`. If both programs are installed, OpenCode is used.
 
 #### Connectors of an organization in Claude
 
