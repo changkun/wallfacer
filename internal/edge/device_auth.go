@@ -111,8 +111,6 @@ func deviceUnavailable(w http.ResponseWriter, r *http.Request) {
 
 // startRequest says for whom the person signs in. Without both, the sign-in
 // service decides.
-//
-//ts:export DeviceSignInRequest
 type startRequest struct {
 	OrgID    string `json:"org_id,omitempty"`
 	Personal bool   `json:"personal,omitzero"` // the personal account, and no organization

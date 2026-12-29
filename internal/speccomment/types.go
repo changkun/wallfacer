@@ -41,8 +41,6 @@ const (
 // server-side authority on position. LineHash is the primary exact key;
 // SectionPath plus Prefix/Suffix are the fuzzy reposition windows; LineHint and
 // the git SHAs are advisory and never trusted.
-//
-//ts:export SpecAnchor
 type Anchor struct {
 	SectionPath []string `json:"section_path"`
 	LineHash    string   `json:"line_hash"`

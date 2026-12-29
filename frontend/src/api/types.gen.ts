@@ -374,25 +374,6 @@ export interface BoardFile extends AttachedFile {
   missing?: boolean;
 }
 
-/** A Message is what somebody says about a task. */
-export interface BoardMessage {
-  text: string;
-}
-
-/** An OwnerChange is about who carries a task. */
-export interface BoardOwnerChange {
-  do: BoardOwnerStep;
-  /** To is who is asked to take it, with Ask and, if anybody is, with GiveBack. */
-  to?: string;
-  /**
-   * From is the owner from whom it is taken, with Take, and empty for a task without one.
-   * When it has another owner by now, nothing is taken.
-   */
-  from?: string;
-  /** what is given back with the task */
-  work?: BoardWork[];
-}
-
 /** OwnerStep is what a person does about the owner of a task. */
 export type BoardOwnerStep = 'ask' | 'carry' | 'decline' | 'give_back' | 'take';
 
@@ -529,55 +510,6 @@ export interface BoardTaskDetail extends BoardTask {
   work: BoardWork[];
 }
 
-/**
- * BoardTask is a sanitized view of a single task exposed in board.json.
- * SessionID is deliberately absent to prevent session hijacking.
- */
-export interface BoardTaskForAgent {
-  id: string;
-  short_id: string;
-  title?: string;
-  prompt: string;
-  status: TaskStatus;
-  is_self: boolean;
-  turns: number;
-  result: string | null;
-  stop_reason: string | null;
-  usage: TaskUsage;
-  branch_name?: string;
-  /**
-   * WorktreeMount is the folder of the sibling's first repository. All of them
-   * are in the list of sibling worktrees that the agent gets as well.
-   */
-  worktree_mount: string | null;
-  /**
-   * WaitsFor are the short ids of the tasks that have to be done first, or that
-   * this one has asked something.
-   */
-  waits_for?: string[];
-  /**
-   * Files are those that the task has changed and that are not merged, up to
-   * maxBoardFiles of them. MoreFiles is the number of the others.
-   */
-  files?: string[];
-  more_files?: number;
-  /**
-   * Merged is, by the name of the folder, the last commit of the work that has
-   * landed.
-   */
-  merged?: Record<string, string>;
-  created_at: string;
-  updated_at: string;
-}
-
-/**
- * A Place is that of a task in the backlog: behind another one, or the first when After is
- * empty.
- */
-export interface BoardTaskPlace {
-  after: string;
-}
-
 /** A Status is the state of a task that a computer can say it is in. */
 export type BoardTaskStatus = 'backlog' | 'cancelled' | 'committing' | 'done' | 'failed' | 'in_progress' | 'waiting';
 
@@ -593,15 +525,6 @@ export interface BoardTaskText {
   needs: string[];
   /** those that go with the text */
   files: BoardFile[];
-}
-
-/** A TextChange replaces what a person wrote. */
-export interface BoardTextChange extends BoardTaskText {
-  /**
-   * Version is the one that was changed. When somebody else has changed it since, this
-   * change is refused.
-   */
-  version: number;
 }
 
 /** Work is what an owner before has done in a repository, as the host has it. */
@@ -1106,16 +1029,6 @@ export interface DeviceSignInProgress {
   error?: string;
 }
 
-/**
- * startRequest says for whom the person signs in. Without both, the sign-in
- * service decides.
- */
-export interface DeviceSignInRequest {
-  org_id?: string;
-  /** the personal account, and no organization */
-  personal?: boolean;
-}
-
 export type DeviceStatus = 'denied' | 'done' | 'expired' | 'failed' | 'idle' | 'pending';
 
 /** A Way is an address under which a device may find this computer. */
@@ -1349,10 +1262,6 @@ export interface ExecutionEnvironment {
 
 /** FailureCategory identifies the root cause of a task failure. */
 export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'hook' | 'model_credential_missing' | 'silent' | 'stopped' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
-
-export interface FileChanged {
-  path: string;
-}
 
 export interface FileEntry {
   name: string;
@@ -1848,11 +1757,6 @@ export interface LaunchBreakerStatus {
   failures: number;
 }
 
-/** A Letter is a message on the timeline of the task that has written it. */
-export interface Letter extends Message {
-  to: Sender;
-}
-
 /**
  * A LineComment is written on a line that the pull request shows. GitHub refuses a review
  * with one on any other line.
@@ -2023,34 +1927,6 @@ export interface Morning {
   at: string;
   /** 0 is Sunday; empty for every day */
   days?: number[];
-}
-
-/** A NamePatch gives a person or an organization another name. */
-export interface NamePatch {
-  name: string;
-}
-
-/** A NewTask is one that somebody writes. */
-export interface NewBoardTask extends BoardTaskText {
-  /** Mine makes whoever writes it the owner. Otherwise Ask is who should take it, or empty. */
-  mine?: boolean;
-  ask?: string;
-  /**
-   * ID and Standing are those of a task that is on a computer already, and ID is empty for
-   * any other one. To write it a second time changes nothing.
-   */
-  id?: string;
-  status: BoardTaskStatus;
-  /** when it was written, its agent started, or it came to rest */
-  since: string;
-  needs_person: boolean;
-  /** the addresses of its pull requests */
-  pulls: string[];
-}
-
-/** NewLead says who leads a project from now on. */
-export interface NewProjectLead {
-  person: string;
 }
 
 /** A NewSpec is a spec that was made in a chat. */
@@ -3022,11 +2898,6 @@ export type ReviewVerdict = 'approve' | 'changes' | 'comment';
 /** A Role is what a member may do. */
 export type Role = 'member' | 'owner';
 
-/** A RolePatch gives a member another role. */
-export interface RolePatch {
-  role: Role;
-}
-
 /** RoundPoint is a single point on the chat cost sparkline of a workspace. */
 export interface RoundPoint {
   timestamp: string;
@@ -3308,12 +3179,6 @@ export interface SharedBoard {
   repositories: string[];
   /** KeysDue is set for its owner when the keys in the repositories are to be new ones. */
   keys_due?: boolean;
-}
-
-/** A BoardChange gives a board another name or another owner. What is empty stays. */
-export interface SharedBoardChange {
-  name?: string;
-  owner?: string;
 }
 
 /** A View is a board as the person who asks sees it. */
@@ -3687,15 +3552,6 @@ export interface SignInAddress {
 }
 
 /**
- * A SignInChoice names a sign-in service by its id, and the page to come back
- * to.
- */
-export interface SignInChoice {
-  service: string;
-  return: string;
-}
-
-/**
  * A SignInFailure is why the browser came back from a service without being
  * signed in. The page it comes back to has it as ?failed=.
  */
@@ -3748,26 +3604,6 @@ export interface SpanStatsResponse {
   tasks_scanned: number;
   spans_total: number;
   throughput: TaskThroughput;
-}
-
-/**
- * Anchor pins a thread to a line or section of a spec. It is computed against
- * the canonical source markdown (never the rendered DOM) so the coordinator and
- * a future git-export path resolve a thread to the same line without a
- * server-side authority on position. LineHash is the primary exact key;
- * SectionPath plus Prefix/Suffix are the fuzzy reposition windows; LineHint and
- * the git SHAs are advisory and never trusted.
- */
-export interface SpecAnchor {
-  section_path: string[];
-  line_hash: string;
-  prefix: string;
-  suffix: string;
-  /** snapshot of the anchored text (triage display) */
-  exact_text: string;
-  line_hint: number;
-  commit_sha?: string;
-  blob_sha?: string;
 }
 
 /** Person is who wrote a comment, as the server that keeps the comments knows them. */

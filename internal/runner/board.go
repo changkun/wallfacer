@@ -43,8 +43,6 @@ type ElsewhereTask struct {
 
 // BoardTask is a sanitized view of a single task exposed in board.json.
 // SessionID is deliberately absent to prevent session hijacking.
-//
-//ts:export BoardTaskForAgent
 type BoardTask struct {
 	ID         string           `json:"id"`
 	ShortID    string           `json:"short_id"`
