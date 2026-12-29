@@ -113,11 +113,7 @@ func validateSpecs(specsDir string, paths []string) (*spec.Tree, []spec.Result, 
 	if _, err := os.Stat(root); err != nil {
 		return nil, nil, fmt.Errorf("specs directory: %w", err)
 	}
-	tree, err := spec.BuildTree(root)
-	if err != nil {
-		return nil, nil, fmt.Errorf("build tree from %s: %w", specsDir, err)
-	}
-	unusable, err := unusableFiles(tree)
+	tree, results, err := spec.CheckDir(root)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build tree from %s: %w", specsDir, err)
 	}
@@ -125,30 +121,10 @@ func validateSpecs(specsDir string, paths []string) (*spec.Tree, []spec.Result, 
 	if err != nil {
 		return nil, nil, err
 	}
-	results := append(spec.ValidateTree(tree, filepath.Dir(root)), unusable...)
 	if filter != nil {
 		results = filterResults(results, filter)
 	}
 	return tree, results, nil
-}
-
-// unusableFiles returns a finding for every file that is missing from the tree
-// because it cannot be used, or an error when a directory could not be read.
-func unusableFiles(tree *spec.Tree) ([]spec.Result, error) {
-	var results []spec.Result
-	for _, err := range tree.Errs {
-		file, ok := errors.AsType[*spec.FileError](err)
-		if !ok {
-			return nil, err
-		}
-		results = append(results, spec.Result{
-			Path:     file.Path,
-			Severity: spec.SeverityError,
-			Rule:     "parse",
-			Message:  file.Err.Error(),
-		})
-	}
-	return results, nil
 }
 
 // pathFilter returns the logical paths ("specs/local/foo.md") of the given

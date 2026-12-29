@@ -4,6 +4,7 @@
 package spec
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -152,6 +153,24 @@ func checkAffectsExist(s *Spec, repoRoot string) []Result {
 		}
 	}
 	return results
+}
+
+// CheckDir checks every spec below the directory root, also one whose header cannot be
+// read. It fails when one of the directories cannot be.
+func CheckDir(root string) (*Tree, []Result, error) {
+	tree, err := BuildTree(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	results := ValidateTree(tree, filepath.Dir(root))
+	for _, err := range tree.Errs {
+		file, ok := errors.AsType[*FileError](err)
+		if !ok {
+			return nil, nil, err
+		}
+		results = append(results, Result{file.Path, SeverityError, "parse", file.Err.Error()})
+	}
+	return tree, results, nil
 }
 
 // ValidateTree runs all per-spec and cross-spec validation rules on the tree.
