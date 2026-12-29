@@ -58,6 +58,7 @@ watch(() => props.agents, (agents) => {
 });
 
 const steps = computed(() => draft.value.stages.flat());
+const bySlug = computed(() => new Map(props.agents.map((a) => [a.slug, a])));
 const offered = computed(() => (props.builtin ? undefined : props.agents.filter((a) => !steps.value.some((s) => s.agent === a.slug))));
 const chosen = ref('');
 /** The first one, until another is chosen and after that is taken out. */
@@ -142,10 +143,10 @@ function started(task: string) {
       <label v-if="draft.how === 'mesh'">up to <input v-model.number="draft.depth" type="number" class="field" min="1" step="1" aria-label="How often in a row"> times in a row</label>
     </div>
     <WorkflowDrawing
-      class="workflow__drawing" :stages="draft.stages" :how="draft.how" :offered="offered" :selected="step?.agent ?? ''" :states="states"
+      class="workflow__drawing" :stages="draft.stages" :how="draft.how" :offered="offered" :selected="step?.agent ?? ''" :agents="bySlug" :states="states"
       @select="chosen = $event" @add="add"
     />
-    <StepSettings v-if="step" v-model="draft.stages" :step="step" :agent="agents.find((a) => a.slug === step!.agent)" :how="draft.how" :builtin="builtin" />
+    <StepSettings v-if="step" v-model="draft.stages" :step="step" :agent="bySlug.get(step.agent)" :how="draft.how" :builtin="builtin" />
     <p v-else class="workflow__empty">Press + to put in the first agent.</p>
     <WorkflowRuns v-if="slug" :workflow="slug" :shown="shown" @show="show" />
     <TryDialog v-if="trying" :workflow="slug" :name="start.name" @close="trying = false" @started="started" />

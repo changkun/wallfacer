@@ -10,8 +10,8 @@ import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
-import { isWorking } from '../task/open/live';
 import AppIcon from '../ui/AppIcon.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { hasRun, workflowOfTask } from './usage';
 
 const props = defineProps<{
@@ -42,9 +42,9 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
           :is="shown === undefined ? RouterLink : 'button'" v-bind="shown === undefined ? { to: taskLink(t.id) } : { type: 'button', 'aria-pressed': t.id === shown }"
           class="runs__run" @click="shown !== undefined && emit('show', t.id)"
         >
+          <StateGlyph :glyph="TASK_STATUS[t.status].glyph" :label="TASK_STATUS[t.status].label" :size="14" />
           <span class="runs__name">{{ taskName(t) }}</span>
           <span class="runs__facts" :title="dateTime(t.updated_at, now)">{{ facts(t) }}</span>
-          <span class="state" :class="[`state-${TASK_STATUS[t.status].tone}`, { pulse: isWorking(t) }]">{{ TASK_STATUS[t.status].label }}</span>
         </component>
         <RouterLink v-if="shown !== undefined" class="icon-btn sm" :to="taskLink(t.id)" :aria-label="`Open “${taskName(t)}”`" title="Open the task"><AppIcon name="forward" :size="13" /></RouterLink>
       </li>
@@ -112,9 +112,6 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
   flex: none;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.runs__run > .state {
-  min-width: 84px;
 }
 .runs > .btn {
   margin-top: 6px;

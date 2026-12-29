@@ -1,14 +1,14 @@
 // How the agents of a workflow do in a task, for its drawing.
 import type { TaskRecord, TurnUsageRecord } from '../api/types';
 import { cost, duration, instant, plural } from '../lib/format';
-import { STEP_OUTCOME, type Tone } from '../lib/labels';
+import { STEP_OUTCOME, type Glyph } from '../lib/labels';
 import { attemptStart } from '../task/open/events';
 import { isWorking } from '../task/open/live';
 import { costOfTurns } from '../task/turns';
 
 export interface AgentState {
   label: string;
-  tone: Tone;
+  glyph: Glyph;
   working: boolean;
   /** Its turns, how long they took and what they cost. */
   numbers: string;
@@ -28,7 +28,7 @@ export function statesOf(task: TaskRecord, usage: readonly TurnUsageRecord[], no
     }, 0);
     const paid = turns.reduce((sum, s) => sum + (costs.get(s.turn) ?? 0), 0);
     all[agent] = {
-      ...working ? { label: 'Working', tone: 'run' } : STEP_OUTCOME[last.outcome || 'stopped'], working,
+      ...working ? { label: 'Working', glyph: 'run' as const } : STEP_OUTCOME[last.outcome || 'stopped'], working,
       numbers: [turns.length > 1 && plural(turns.length, 'turn'), took >= 1000 && duration(Math.floor(took / 1000) * 1000), paid && cost(paid)].filter(Boolean).join(' · '),
     };
   }

@@ -300,11 +300,12 @@ test('a run is put on the drawing', async () => {
   ]);
   await open('/agents/workflow/team', { 'GET /tasks/run-1/turn-usage': [{ turn: 1, timestamp: new Date().toISOString(), cost_usd: 0.25, sub_agent: 'implementation' }] });
   expect(text()).not.toMatch(/Of another|Not begun/);
-  await press(/^Mend the login/);
+  await press(/^Done\s*Mend the login/);
   expect(control(/^Implementation/, drawing()).textContent).toMatch(/Done.*\$0\.25/);
   expect(control(/^Pathfinder/, drawing()).textContent).toContain('Not passed');
-  await press(/^Mend the login/);
+  await press(/^Done\s*Mend the login/);
   expect(drawing().textContent).not.toContain('Done');
+  expect(drawing().querySelectorAll('.mark-tile')).toHaveLength(2);
 });
 
 test('an agent has a page, and gets another model in the place of the program in its file', async () => {

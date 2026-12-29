@@ -5,7 +5,10 @@ import { computed, ref } from 'vue';
 import type { Agent } from '../api/types';
 import { useSize } from '../lib/useSize';
 import AppMenu from '../ui/AppMenu.vue';
+import MarkTile from '../ui/MarkTile.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { draw, HEIGHT, PERSON, TASK, type Box } from './drawing';
+import { markOf } from './marks';
 import type { AgentState } from './run';
 import type { Coordination, Step } from './workflow';
 
@@ -16,6 +19,8 @@ const props = defineProps<{
   offered?: Agent[];
   /** The agent whose settings are shown. Without it, no agent can be pressed. */
   selected?: string;
+  /** All agents by their short names, for the marks of those in the drawing. */
+  agents?: ReadonlyMap<string, Agent>;
   /** How the agents did in a task. */
   states?: Record<string, AgentState>;
 }>();
@@ -29,6 +34,12 @@ const choices = computed(() => (props.offered ?? []).map((a) => ({ id: a.slug, l
 
 const place = (b: Box) => ({ left: `${b.x}px`, top: `${b.y}px`, width: `${b.width}px`, height: `${HEIGHT}px` });
 const middle = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px` });
+/** The mark of an agent, where its box has room for one. */
+const WIDE = 128;
+function mark({ id, width }: Box) {
+  const agent = props.agents?.get(id);
+  return agent && width >= WIDE ? markOf(agent, agent.title || id) : undefined;
+}
 /** What is said of an agent while no task is shown. */
 function about(agent: string): string {
   const step = steps.value.get(agent);
@@ -60,12 +71,15 @@ function about(agent: string): string {
         :aria-pressed="selected === undefined ? undefined : selected === box.id" :title="steps.get(box.id)?.name || box.id"
         @click="selected !== undefined && emit('select', box.id)"
       >
-        <span class="node__name">{{ steps.get(box.id)?.name || box.id }}</span>
-        <template v-if="states?.[box.id]">
-          <span class="state node__state" :class="[`state-${states[box.id].tone}`, { pulse: states[box.id].working }]">{{ states[box.id].label }}</span>
-          <span class="node__note" :title="states[box.id].numbers">{{ states[box.id].numbers }}</span>
-        </template>
-        <span v-else-if="about(box.id)" class="node__note">{{ about(box.id) }}</span>
+        <MarkTile v-if="mark(box)" v-bind="mark(box)!" :size="30" />
+        <span class="node__words" :class="{ 'node__words--beside': mark(box) }">
+          <span class="node__name">{{ steps.get(box.id)?.name || box.id }}</span>
+          <template v-if="states?.[box.id]">
+            <span class="node__state"><StateGlyph :glyph="states[box.id].glyph" label="" :size="11" /> {{ states[box.id].label }}</span>
+            <span class="node__note" :title="states[box.id].numbers">{{ states[box.id].numbers }}</span>
+          </template>
+          <span v-else-if="about(box.id)" class="node__note">{{ about(box.id) }}</span>
+        </span>
       </component>
     </template>
 
@@ -148,10 +162,9 @@ function about(agent: string): string {
 .node {
   position: absolute;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 9px;
   box-sizing: border-box;
   padding: 0 4px;
   border: 1px solid var(--rule-2);
@@ -183,6 +196,16 @@ button.node.is-selected:hover {
   border-color: var(--err);
   color: var(--err-ink);
 }
+.node__words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+.node__words--beside {
+  align-items: flex-start;
+}
 .node__name {
   display: -webkit-box;
   max-width: 100%;
@@ -195,8 +218,17 @@ button.node.is-selected:hover {
   hyphens: auto;
   overflow-wrap: anywhere;
 }
-.node:has(.node__state, .node__note) > .node__name {
+.node:has(.node__state, .node__note) .node__name {
   -webkit-line-clamp: 1;
+}
+.node__words--beside > .node__name {
+  text-align: left;
+}
+.node__state {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
 }
 .node__state,
 .node__note {
@@ -210,7 +242,7 @@ button.node.is-selected:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.node--missing > .node__note {
+.node--missing .node__note {
   color: inherit;
 }
 </style>
