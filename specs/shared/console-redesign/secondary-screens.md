@@ -79,12 +79,12 @@ screen the controls go under the name. `schedule.ts` holds how an interval and a
 run read and the two requests for them; the board's card uses it too. Deleting
 is an action of `task/actions.ts`, with the trash and Undo.
 
-`RoutineDialog.vue` makes and changes a routine with `task/TaskForm.vue`, plus a
-field for the name. The form has a mode for routines, which leaves out the
-choice of a start. `routineForm.ts` turns the form into requests: the text and
+`RoutineDialog.vue` makes and changes a routine with `task/TaskForm.vue`, plus its name
+above the text (`ui/TitleField.vue`). In the mode for routines, **Schedule** in the line
+under the text opens the times alone. `routineForm.ts` turns the form into requests: the text and
 the limits go to `PATCH /api/routines/{id}`, the interval to its `/schedule`.
-The API takes the workflow and the tags only when a routine is made, so the dialog
-names them for one that exists. Closing it asks before changes are lost.
+The API takes the workflow and the tags only when a routine is made, so for one that
+exists they are in the line and cannot be pressed. Closing it asks before changes are lost.
 
 ### Map of the plan
 
