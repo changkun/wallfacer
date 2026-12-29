@@ -65,8 +65,6 @@ export const useChatStore = defineStore('chats', () => {
 
   /** The one of the Chat page and of the window. */
   const open = ref(NEW);
-  /** The one of the start page of Plan, which begins with a new one. */
-  const planning = ref(NEW);
 
   const onScreen = reactive(new Map<symbol, string>());
   const isShown = (key: string) => [...onScreen.values()].includes(key);
@@ -115,7 +113,6 @@ export const useChatStore = defineStore('chats', () => {
     const { text, files, writtenFor } = kept(key);
     keep(chat.id, { text, files, writtenFor, spec: message.spec });
     keep(key, { text: '', files: [] });
-    if (planning.value === key) planning.value = chat.id;
     if (open.value === key) choose(chat.id);
     return chat.id;
   }
@@ -148,7 +145,6 @@ export const useChatStore = defineStore('chats', () => {
     put(await call('PATCH /agent/sessions/{id}', { id, body: { state: on ? 'archived' : 'visible' } }));
     if (!on) return;
     if (open.value === id) choose(newestFirst(shown.value)[0]?.id ?? NEW);
-    if (planning.value === id) planning.value = NEW;
   }
 
   async function remove(id: string) {
@@ -191,7 +187,6 @@ export const useChatStore = defineStore('chats', () => {
       begun = true;
       const known = shown.value.some((c) => c.id === now.active);
       if (known && getStored(AT_NEW) !== workspace.id) open.value = now.active;
-      if (now.busy) planning.value = now.busy;
     }
     sending.learn(now.busy, now.asked);
     for (const key of new Set(onScreen.values())) void sending.catchUp(key);
@@ -201,7 +196,6 @@ export const useChatStore = defineStore('chats', () => {
     sending.reset();
     talks.reset();
     open.value = NEW;
-    planning.value = NEW;
     begun = false;
     list.data.value = undefined;
     void list.reload();
@@ -214,7 +208,7 @@ export const useChatStore = defineStore('chats', () => {
 
   return {
     list: markRaw(list), chats, shown, archived, find, nameOf,
-    open, planning, choose, shows,
+    open, choose, shows,
     talk, kept, keep, known: talks.known,
     running: sending.running, busy: sending.busy, isAnswering: sending.isAnswering,
     send: sending.send, giveBack: sending.giveBack, stop: sending.stop,
