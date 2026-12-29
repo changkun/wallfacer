@@ -10,6 +10,7 @@ import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
+import TaskRuns from '../task/TaskRuns.vue';
 import { useAction } from '../ui/action';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -21,9 +22,9 @@ import { statesOf } from './run';
 import { shortNameFor } from './shortName';
 import StepSettings from './StepSettings.vue';
 import TryDialog from './TryDialog.vue';
+import { runsOf } from './usage';
 import { added, bodyOf, problemOf, type Coordination, type Workflow } from './workflow';
 import WorkflowDrawing from './WorkflowDrawing.vue';
-import WorkflowRuns from './WorkflowRuns.vue';
 
 const props = defineProps<{
   /** As it is saved, or how a new one begins, which has no short name. */
@@ -144,7 +145,7 @@ function started(task: string) {
     />
     <StepSettings v-if="step" v-model="draft.stages" :step="step" :agent="bySlug.get(step.agent)" :how="draft.how" :builtin="builtin" />
     <p v-else class="workflow__empty">Press + to add an agent.</p>
-    <WorkflowRuns v-if="slug" :workflow="slug" :shown="shown" @show="show" />
+    <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, slug)" :shown="shown" @show="show" />
     <TryDialog v-if="trying" :workflow="slug" :name="start.name" @close="trying = false" @started="started" />
   </PageFrame>
 </template>

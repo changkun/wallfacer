@@ -10,6 +10,8 @@ import { chosenModel } from '../models/models';
 import { useUnsaved } from '../settings/unsaved';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
+import { useTaskStore } from '../stores/tasks';
+import TaskRuns from '../task/TaskRuns.vue';
 import { useAction } from '../ui/action';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
@@ -22,7 +24,7 @@ import MarkField from './MarkField.vue';
 import NameFields from './NameFields.vue';
 import { shortNameFor } from './shortName';
 import TryDialog from './TryDialog.vue';
-import WorkflowRuns from './WorkflowRuns.vue';
+import { runsOf } from './usage';
 
 const props = defineProps<{
   start: AgentForm;
@@ -36,6 +38,7 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: [slug: string]; copy: []; deleted: [] }>();
 
 const config = useConfigStore();
+const tasks = useTaskStore();
 const dialog = useDialogStore();
 
 const slug = props.agent && !props.copy ? props.agent.slug : '';
@@ -114,7 +117,7 @@ const trying = ref(false);
         <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
       </section>
     </div>
-    <WorkflowRuns v-if="slug" :workflow="alone(slug)" />
+    <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, alone(slug))" />
     <TryDialog v-if="trying" :workflow="alone(slug)" :name="agent!.title" @close="trying = false" @started="trying = false" />
   </PageFrame>
 </template>
