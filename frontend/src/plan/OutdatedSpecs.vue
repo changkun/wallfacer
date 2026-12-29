@@ -1,43 +1,23 @@
 <script setup lang="ts">
 // The specs whose code has changed since: how many there are, in one row that shows only
-// them in the list. It looks when the plan opens, and again while somebody looks at it.
-import { computed, onMounted, ref, watch } from 'vue';
-import { onReturn, useConnection } from '../lib/connection';
+// them in the list.
+import { computed, watch } from 'vue';
+import { useConnection } from '../lib/connection';
 import { plural } from '../lib/format';
 import { call } from '../stores/call';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
-import { reason, useAction } from '../ui/action';
+import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { useDialogStore } from '../ui/dialog';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { useWhileSeen } from '../ui/whileSeen';
 import { SPEC_STATUS } from './specStatus';
 
 /** The list shows only them. */
 const only = defineModel<boolean>({ required: true });
 
-const EVERY_MS = 5 * 60_000;
-const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 const dialog = useDialogStore();
 const connection = useConnection();
-
-const failed = ref('');
-let last = 0;
-async function check() {
-  const mine = ++last;
-  failed.value = '';
-  try {
-    await specs.findStale();
-  } catch (e) {
-    if (mine === last) failed.value = `The specs could not be compared with the code. ${reason(e)}`;
-  }
-}
-onMounted(check);
-useWhileSeen(check, EVERY_MS);
-watch(() => workspace.foldersKey, check);
-onReturn(() => { if (failed.value) void check(); });
 
 const found = computed(() => specs.tree.filter((s) => s.state === 'stale').length);
 /** Those that are taken for complete until somebody answers. */
@@ -59,7 +39,7 @@ async function ask() {
 </script>
 
 <template>
-  <p v-if="failed && !connection.offline" class="outdated__failed" role="alert">{{ failed }}</p>
+  <p v-if="specs.staleError && !connection.offline" class="outdated__failed" role="alert">The specs could not be compared with the code. {{ specs.staleError }}</p>
   <div v-else-if="found" class="outdated">
     <button type="button" class="outdated__row" title="The code has changed since" :aria-pressed="only" @click="only = !only">
       <StateGlyph :glyph="SPEC_STATUS.stale.glyph" label="" :size="14" />

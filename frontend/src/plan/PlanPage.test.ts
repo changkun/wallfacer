@@ -802,6 +802,11 @@ describe('the specs in columns', () => {
     expect(router.currentRoute.value.fullPath).toBe('/plan?view=columns');
   });
 
+  it('has a finished spec whose code has changed among the outdated ones', async () => {
+    await open({ [WS]: PLAN }, '/plan?view=columns', { 'GET /specs/stale-candidates': { candidates: [{ path: 'specs/web/c.md', files: ['src/cart.ts'] }] } });
+    expect(columns()).toEqual({ Drafted: ['Alpha', 'Beta'], Outdated: ['Gamma'] });
+  });
+
   it('has on a card what tells it apart, and not its status', async () => {
     await open({ [WS]: [...PLAN, aSpec('specs/notes.md', { title: 'Notes', status: '' as never, doc: true })] }, '/plan?view=columns');
     expect(columns().Documents).toEqual(['Notes']);
