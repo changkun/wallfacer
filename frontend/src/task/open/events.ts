@@ -131,13 +131,16 @@ export function answersOf(events: TaskEvent[], steps: Steps = []): Answer[] {
 export const resultOf = (events: TaskEvent[], steps?: Steps): Answer | undefined => answersOf(events, steps).findLast((a) => !a.test && !a.aside);
 
 /** What Wallfacer itself has told the agent. */
-const TOLD: Record<MessageTopic, string> = {
+const TOLD: Record<MessageTopic | 'test', string> = {
   test: 'Test report sent to the agent',
   conflict: 'Agent asked to resolve a conflict',
   check: 'Failed check sent to the agent',
   verdict: 'Findings sent to the agent',
   files: 'Agent told about tasks that change the same files',
   handover: 'Earlier work on the task sent to the agent',
+  parts: 'Progress of the parts sent to the agent',
+  plan: 'New instructions sent to the agent',
+  restart: 'Agent told about the restart',
 };
 
 /** The other task of a message, from which or to which it went. */

@@ -59,8 +59,10 @@ describe('the history of a task', () => {
       event('message', message), event('output', { result: 'Interrupted' }), event('message', message),
       event('message', { id: 'm2', from: { kind: 'wallfacer' }, about: 'test', text: 'It does not start' }),
       event('message', { id: 'm3', from: { kind: 'wallfacer' }, about: 'conflict', text: 'a.go' }),
+      event('message', { id: 'm4', from: { kind: 'wallfacer' }, about: 'parts', text: 'import is done.' }),
     ])).toEqual([
       'Message to the agent: Port 80', 'Test report sent to the agent: It does not start', 'Agent asked to resolve a conflict: a.go',
+      'Progress of the parts sent to the agent: import is done.',
     ]);
   });
 

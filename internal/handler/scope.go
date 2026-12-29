@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -81,32 +80,40 @@ func (h *Handler) AtWorkspace(id string, do func(*Board) error) error {
 // task or the caller may not see it, so that no route about a task has to ask.
 // A part of a task can only be looked at by this, see [WithTaskOrPart].
 func WithTask(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID)) func(*Board, http.ResponseWriter, *http.Request) {
-	return withTask(serve, func(r *http.Request, t *store.TaskRecord) bool { return !t.IsPart() || r.Method == http.MethodGet })
+	return func(b *Board, w http.ResponseWriter, r *http.Request) {
+		if id, ok := b.taskOf(w, r, r.Method == http.MethodGet); ok {
+			serve(b, w, r, id)
+		}
+	}
 }
 
 // WithTaskOrPart is [WithTask] for a change that people can make to a part of a task too. What
 // becomes of its work is otherwise up to the agent that has split the task.
 func WithTaskOrPart(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID)) func(*Board, http.ResponseWriter, *http.Request) {
-	return withTask(serve, func(*http.Request, *store.TaskRecord) bool { return true })
+	return func(b *Board, w http.ResponseWriter, r *http.Request) {
+		if id, ok := b.taskOf(w, r, true); ok {
+			serve(b, w, r, id)
+		}
+	}
 }
 
-func withTask(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID), may func(*http.Request, *store.TaskRecord) bool) func(*Board, http.ResponseWriter, *http.Request) {
-	return func(b *Board, w http.ResponseWriter, r *http.Request) {
-		id, ok := PathID(w, r)
-		if !ok {
-			return
-		}
-		task, ok := b.store.FindTask(r.Context(), principalFromRequest(r), id)
-		if !ok {
-			fail(w, r, failTaskNotFound, nil)
-			return
-		}
-		if !may(r, &task) {
-			fail(w, r, failTaskIsPart, nil)
-			return
-		}
-		serve(b, w, r, id)
+// taskOf returns the id of the task, or of the part if that will do, which the address of a
+// request names. It has answered the request when there is none.
+func (b *Board) taskOf(w http.ResponseWriter, r *http.Request, orPart bool) (id uuid.UUID, ok bool) {
+	id, ok = PathID(w, r)
+	if !ok {
+		return id, false
 	}
+	task, found := b.store.FindTask(r.Context(), principalFromRequest(r), id)
+	switch {
+	case !found:
+		fail(w, r, failTaskNotFound, nil)
+	case task.IsPart() && !orPart:
+		fail(w, r, failTaskIsPart, nil)
+	default:
+		return id, true
+	}
+	return id, false
 }
 
 // WithFolder refuses a request about a workspace of which only the history is

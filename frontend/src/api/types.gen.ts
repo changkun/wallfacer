@@ -1976,7 +1976,7 @@ export interface Message {
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
-export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'verdict';
+export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'parts' | 'plan' | 'restart' | 'verdict';
 
 /**
  * ID is whose models an agent uses, and so whom the person pays for it. A person chooses
@@ -3184,6 +3184,11 @@ export interface Sender {
   /** Task is the task whose agent writes, and Name what it was called then. */
   task?: string;
   name?: string;
+  /**
+   * Part is set between a task and its parts: parts.NameOfLead for the task, and the name of the
+   * part for a part. The other one writes to it by this name.
+   */
+  part?: string;
 }
 
 /** SenderKind tells people from programs. */
