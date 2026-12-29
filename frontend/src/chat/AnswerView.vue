@@ -12,9 +12,10 @@ import WorkLine from '../steps/WorkLine.vue';
 import { cost, count } from '../lib/format';
 import { fileLink } from '../lib/links';
 import type { Inside } from '../lib/paths';
+import type { ChatChange } from '../api/types';
 import AppIcon from '../ui/AppIcon.vue';
 import ProposedTask from './ProposedTask.vue';
-import { partsOf, type Proposed } from './proposals';
+import { partsOf, partsSoFar, type Proposed } from './proposals';
 import type { Answer } from './talks';
 import type { Turn } from './turn';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -22,6 +23,9 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 const props = defineProps<{
   turn: Turn;
   chat: string;
+  /** The text of the answer as the server has it, and what it asks for there. */
+  content?: string;
+  changes?: ChatChange[];
   /** What became of the tasks that were proposed in the chat. */
   proposed: Proposed;
   /** Set while the agent is at work on it. */
@@ -49,7 +53,7 @@ const unfolded = ref(false);
 const open = computed(() => !!props.live || (!!props.cut && !props.turn.answer));
 const lines = computed(() => linesOf(props.turn.steps, { now: props.live && props.turn.now.row, fold: open.value || 'several' }));
 
-const parts = computed(() => partsOf(props.turn.answer, !!props.live));
+const parts = computed(() => (props.turn.answer && props.content && props.changes?.length ? partsOf(props.content, props.changes) : partsSoFar(props.turn.answer)));
 
 const problem = computed(() => {
   const { failure } = props.turn;
@@ -82,7 +86,7 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
     <template v-for="(part, i) in parts" :key="i">
       <AgentText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :folders="workspace.folders" />
       <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" :folders="workspace.folders" />
-      <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
+      <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing changes…</p>
     </template>
     <WorkLine v-if="live" :now="now" :used="turn.used" :folders="workspace.folders" />
     <p v-if="!turn.answer && !live && !problem && !cut" class="answer__line">No answer from the agent.</p>

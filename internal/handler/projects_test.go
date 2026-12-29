@@ -128,31 +128,6 @@ func TestProjects(t *testing.T) {
 	}
 }
 
-// TestProjects_WorkGoesWhereItComesFrom checks what a task belongs to that a person did not
-// begin from nothing, also when the project that it comes from is closed.
-func TestProjects_WorkGoesWhereItComesFrom(t *testing.T) {
-	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
-	reports := a.project(t, "Reports", "")
-	rec := a.do(http.MethodPost, "/agent/sessions", body(t, map[string]any{"project": reports.ID}))
-	wantReply(t, rec, http.StatusCreated, `"project":"`+reports.ID)
-	chat := decode[struct{ ID string }](t, rec).ID
-	from := func(proposal string) string {
-		_, in := a.taskOf(t, http.MethodPost, "/tasks", map[string]any{"prompt": "p", "from_chat": map[string]any{"chat": chat, "proposal": proposal}})
-		return in
-	}
-	if in := from("a"); in != reports.ID {
-		t.Errorf("the task of a chat is in %q", in)
-	}
-	for _, task := range a.s.ListTasks(t.Context(), false) {
-		must(t, a.s.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCancelled))
-	}
-	wantReply(t, a.do(http.MethodPatch, "/projects/"+reports.ID, `{"closed":true}`), http.StatusOK, "")
-	if in := from("b"); in != project.First {
-		t.Errorf("the task of a chat in a closed project is in %q", in)
-	}
-}
-
 // TestProjects_OfATaskMadeForAnother checks the tasks that are made for a note, a comment and a
 // task that is taken back, and those of a routine.
 func TestProjects_OfATaskMadeForAnother(t *testing.T) {

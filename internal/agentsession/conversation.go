@@ -50,6 +50,9 @@ type Message struct {
 	Tasks []string `json:"tasks,omitempty"`
 	// NewSpecs are those that the message, or the agent with this reply, has made.
 	NewSpecs []NewSpec `json:"new_specs,omitempty"`
+	// Changes are those that the agent asks for in Content. What became of them is kept apart,
+	// see [ConversationStore.Settled]. One of before they were read has none here.
+	Changes []Change `json:"changes,omitempty"`
 }
 
 // Said is the text with what the person asks for at lines of files.
@@ -175,14 +178,14 @@ func (s *ConversationStore) stopReply(to string) (asked bool, err error) {
 	return true, s.AppendMessage(Stopped(messages[at].FocusedSpec, messages[at].FocusedTask))
 }
 
-// Clear removes the message log, the files and the session file, starting a fresh
-// conversation.
+// Clear removes the messages with their files and what became of their changes, and the session,
+// starting a fresh conversation.
 func (s *ConversationStore) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	errs := []error{os.RemoveAll(string(s.Files()))}
-	for _, name := range []string{messagesFile, sessionFile} {
+	for _, name := range []string{messagesFile, sessionFile, changesFile} {
 		if err := os.Remove(filepath.Join(s.dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			errs = append(errs, err)
 		}

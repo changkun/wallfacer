@@ -3,7 +3,7 @@
 // told; once it is one, its state, and a press opens it.
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import type { Task } from '../api/types';
+import type { ChatChange, Task } from '../api/types';
 import AgentText from '../files/AgentText.vue';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
@@ -12,11 +12,10 @@ import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import type { ProposedTask } from './proposals';
 
 const props = defineProps<{
   chat: string;
-  task: ProposedTask;
+  task: ChatChange;
   /** What it became, if anything. */
   made?: Task;
   /** Whether that is known. */
@@ -28,9 +27,8 @@ const tasks = useTaskStore();
 
 const row = ref<HTMLElement | null>(null);
 const making = useAction(async (start: boolean) => {
-  const { title, text: prompt, id: proposal } = props.task;
-  const task = await call('POST /tasks', { body: { title, prompt, from_chat: { chat: props.chat, proposal }, ...(start && { start }) } });
-  tasks.put(task);
+  const { task } = await call('POST /agent/sessions/{id}/changes/{change}', { id: props.chat, change: props.task.id, body: { start } });
+  if (task) tasks.put(task);
   await nextTick();
   row.value?.querySelector('a')?.focus(); // the button that was pressed is gone
 }, { failed: 'The task was not created.' });
@@ -49,12 +47,13 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
       <summary class="proposed__line">
         <AppIcon class="proposed__fold" name="chevron-right" :size="14" />
         <span class="proposed__title">{{ task.title }}</span>
-        <span class="proposed__do">
+        <span v-if="task.state === 'refused'" class="proposed__state" :title="task.why">Not possible</span>
+        <span v-else class="proposed__do">
           <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add</button>
           <button type="button" class="btn quiet lead" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
         </span>
       </summary>
-      <AgentText class="proposed__text" :text="task.text" :folders="folders" />
+      <AgentText class="proposed__text" :text="task.text ?? ''" :folders="folders" />
     </details>
   </div>
 </template>

@@ -1,5 +1,5 @@
 // The messages of a chat as the page shows them.
-import type { AttachedFile, ChatMessage, NewSpec } from '../api/types';
+import type { AttachedFile, ChatChange, ChatMessage, NewSpec } from '../api/types';
 import { withCommentNames } from '../steps/events';
 import { nothingYet, readTurn, type Turn } from './turn';
 
@@ -16,6 +16,8 @@ export interface Entry {
   spec: string;
   /** What the agent did, for an answer. */
   turn: Turn | null;
+  /** What the agent asks for in it, on the board. */
+  changes: ChatChange[];
   /** The number of the change that came with the answer, or 0. */
   round: number;
   undone: boolean;
@@ -49,6 +51,7 @@ export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
       comments: (m.comments ?? []).map((c) => c.thread), files: m.files ?? [], at: m.timestamp,
       spec: about === spec || m.new_specs?.length ? '' : about,
       turn: who === 'agent' ? turnOf(m) : null,
+      changes: m.changes ?? [],
       round: m.plan_round ?? 0,
       undone: undone.includes(m.plan_round ?? 0),
       tasks: m.tasks ?? [],

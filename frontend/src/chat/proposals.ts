@@ -1,70 +1,61 @@
-// The tasks that an agent proposes in an answer. It writes each as a block of its own, which
-// says what the agent of the task will be told; see internal/agentsession/chat.md.
+// The tasks that an agent proposes in an answer. The server reads them when the answer is there and
+// gives each with the place at which it stood; see internal/agentsession/chat.md.
 import { computed, type ComputedRef } from 'vue';
-import type { Task } from '../api/types';
+import type { ChatChange, Task } from '../api/types';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
+import { withCommentNames } from '../steps/events';
 import { useResource, type Resource } from '../ui/resource';
 import { isNew } from './talks';
 
-export interface ProposedTask {
-  title: string;
-  text: string;
-  /** Stands for what it says, so that the same proposal is the same task wherever it is shown. */
-  id: string;
-}
-
-export type Part = { kind: 'text'; text: string } | { kind: 'task'; task: ProposedTask } | { kind: 'writing' };
-
-const FENCE = /^([ \t]*)(`{3,}|~{3,})[ \t]*(.*)$/;
-const TASK = /^task\b[ \t]*/;
-
-/** A short name for a text. Two texts have the same one only by a very rare accident. */
-function nameOf(text: string): string {
-  let [a, b] = [0xdeadbeef, 0x41c6ce57];
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 2654435761);
-    b = Math.imul(b ^ c, 1597334677);
-  }
-  return [a, b].map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
-}
-
-function taskOf(title: string, lines: string[], indent: string): ProposedTask {
-  const text = lines.map((l) => (l.startsWith(indent) ? l.slice(indent.length) : l.trimStart())).join('\n').trim();
-  const name = title.replace(/^["“*`]+|["”*`]+$/g, '').trim() || text.split('\n')[0];
-  return { title: name, text: text || name, id: nameOf(`${name}\n${text}`) };
-}
+export type Part = { kind: 'text'; text: string } | { kind: 'task'; task: ChatChange } | { kind: 'writing' };
 
 /** Whether an answer proposes a task. */
-export const proposes = (answer: string) => /^[ \t]*[`~]{3,}[ \t]*task\b/m.test(answer);
+export const proposes = (changes: ChatChange[]) => changes.some((c) => c.kind === 'task');
 
-/** Divides an answer into its text and the tasks that it proposes. The last block of one that is being written may not have ended. */
-export function partsOf(answer: string, live = false): Part[] {
+/** Divides an answer into its text and the tasks that it proposes. */
+export function partsOf(content: string, changes: ChatChange[]): Part[] {
+  const lines = content.split('\n');
+  const parts: Part[] = [];
+  let next = 0;
+  const textTo = (end: number) => {
+    const text = lines.slice(next, end).join('\n');
+    if (text.trim()) parts.push({ kind: 'text', text: withCommentNames(text) });
+  };
+  for (const task of changes.filter((c) => c.kind === 'task')) {
+    textTo(task.line);
+    parts.push({ kind: 'task', task });
+    next = task.line + task.lines;
+  }
+  textTo(lines.length);
+  return parts;
+}
+
+const FENCE = /^[ \t]*(`{3,}|~{3,})[ \t]*(.*)$/;
+const CHANGES = /^(task|board)\b/;
+
+/** The same for an answer that is being written: until the server has read it, a line stands in the place of its changes. */
+export function partsSoFar(answer: string): Part[] {
   const parts: Part[] = [];
   let text: string[] = [];
-  let open: { fence: string; indent: string; title: string | null; lines: string[] } | null = null;
+  let [fence, hidden] = ['', false];
   const flush = () => {
     if (text.join('').trim()) parts.push({ kind: 'text', text: text.join('\n') });
     text = [];
   };
   for (const line of answer.split('\n')) {
-    const [, indent = '', fence = '', info = ''] = FENCE.exec(line) ?? [];
-    if (open) {
-      const ends = fence.startsWith(open.fence) && !info.trim();
-      if (open.title === null) text.push(line);
-      else if (!ends) open.lines.push(line);
-      else parts.push({ kind: 'task', task: taskOf(open.title, open.lines, open.indent) });
-      if (ends) open = null;
-      continue;
+    const [, marks = '', info = ''] = FENCE.exec(line) ?? [];
+    const begins = !fence && !!marks;
+    const ends = !!fence && marks.startsWith(fence) && !info.trim();
+    if (begins) [fence, hidden] = [marks, CHANGES.test(info)];
+    if (!hidden) text.push(line);
+    else if (begins) {
+      flush();
+      if (parts.at(-1)?.kind !== 'writing') parts.push({ kind: 'writing' });
     }
-    const isTask = !!fence && TASK.test(info);
-    if (fence) open = { fence, indent, title: isTask ? info.replace(TASK, '').trim() : null, lines: [] };
-    if (isTask) flush();
-    else text.push(line);
+    if (ends) [fence, hidden] = ['', false];
   }
   flush();
-  if (open?.title != null) parts.push(live ? { kind: 'writing' } : { kind: 'task', task: taskOf(open.title, open.lines, open.indent) });
   return parts;
 }
 

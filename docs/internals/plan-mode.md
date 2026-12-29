@@ -194,7 +194,7 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
 An agent that goes on with its session is told only the instructions that it does not have in the same words. `ResumeInfo.Told` keeps a hash of each. A prompt that repeats them costs their tokens again with this message and, because they stay in the conversation, with every later one, and the model reads the part that did not change from its cache. They are all told again when Claude Code reports that it has shortened the conversation (`Output.Shortened`), and what came with a message that failed is told with the next one.
 
-`internal/agentsession/chat.md` is part of the instructions in every chat. It says what the console makes of an answer: Markdown, a diagram, a place such as `main.go:12` as a link, and a proposed task.
+`internal/agentsession/chat.md` is part of the instructions in every chat. It says what the console makes of an answer: Markdown, a diagram, a place such as `main.go:12`, a task and a spec as links, and the [changes of the board](#changes-of-the-board-out-of-a-chat).
 
 A person can stop the agent. The part of the reply that was there is kept.
 
@@ -206,18 +206,23 @@ A command says in `CommandRegistry` how it is called, whether it needs a spec, a
 
 ### Commands Without an Agent
 
-An agent has no key for the server, so it cannot change the board, and a change of status by its hand would pass by the lifecycle. A command that needs this is a step of the server (`chatSteps` in `agentsession_steps.go`, the steps in `specs_commands.go`). It takes the turn of the workspace like a message, so it waits when the agent is busy.
+An agent has no key for the server, so it changes the board only by [what it writes into its answer](#changes-of-the-board-out-of-a-chat), and a change of the status of a spec by its hand would pass by the lifecycle. A command that needs this is a step of the server (`chatSteps` in `agentsession_steps.go`, the steps in `specs_commands.go`). It takes the turn of the workspace like a message, so it waits when the agent is busy.
 
 - A step that returns a sentence is all that happens. The sentence is stored as a message with the role `system`, for `/dispatch` with the IDs of the new tasks. No agent is asked, so no model has to be ready. `/dispatch`, `/status` and `/validate` always end so, and have no template.
 - A step that returns nothing leaves the message to the agent. `/wrapup` first checks that the spec can be finished, and `/condense` that there are archived specs.
 - `/wrapup` has a second half (`finishSpec`). The agent writes only the section `## Outcome`. When that has changed, the server makes the spec complete and restates its row after it has asked what the agent wrote (`SpecsWritten`) and before the round is committed. So the commit has all of it without an edit of the user in the roadmap, and Undo takes it back. The specs that depend on it do not become stale by this: it is what they wait for.
 - The harness of the chat has not seen any of this. `ResumeInfo.Steps` keeps what was done until the next message tells the agent.
 
-### Tasks Out of a Chat
+### Changes of the Board Out of a Chat
 
-An agent proposes a task with a block of code whose info string is `task <title>`. The console divides an answer at these blocks (`frontend/src/chat/proposals.ts`); the server stores the answer as it was written and does nothing about them. So no text of an agent starts work, only a press.
+An agent changes the board by blocks of code in its answer, which `chat.md` tells it: `task <title>` for a new task, and `board` with one change in each line (`start`, `message`, `after`, `first`, `stop`, `cancel`). `ReadChanges` in `internal/agentsession/changes.go` reads them once, when the answer is stored, and the message keeps them in `changes`: each with its ID, its kind, the task, and the lines of the message at which its block stands, because the console shows it there. An answer from before that has none and is read when the messages are given out.
 
-`POST …/tasks` then carries `from_chat` with the ID of the chat and the name of the proposal, a hash of its title and its text. The server makes one task for each pair. A second press, also from another tab, gets the task that is there. One in the trash does not count. `GET …/tasks?chat=<id>` has the tasks of a chat with the archived ones, and every message to the agent says what became of them, with the working copy or the commits.
+- **Nothing else is possible.** A line that is none of the six is refused when it is read. So no agent merges, releases, deletes, or changes a setting, whatever it writes and whoever presses.
+- **A change is about the project of the chat** (`changesIn` in `internal/handler/chat_changes.go`). An ID may be the short one of `board.json`. A task that is not in the project, a routine and a part of a task are refused.
+- **The ID of a new task is a hash of its title and its text**, so the same proposal is one task in a chat, however often it is written. The ID of any other change has the time of the message in it.
+- **What became of a change** is in `changes.json` beside the messages (`outcomes.go`), which are only added to. For a new task it is the task itself, by its `from_chat`: one in the trash can be made again. The agent is told of each outcome once, with its next message (`News`).
+
+A person has a change done with `POST …/agent/sessions/{id}/changes/{change}`, and `{"start": true}` starts a new task when all that it waits for has landed. `doChange` in `chat_changes_do.go` has one function for each kind, and each calls what a press on the board calls, with the rights of whoever presses. A second press gets what is there. What is not possible at the moment is answered with the failure that the board gives and can be tried again; a change that was refused stays so (`chat_change_refused`).
 
 ### Messages That Wait
 

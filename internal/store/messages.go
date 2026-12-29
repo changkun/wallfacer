@@ -61,6 +61,9 @@ type Sender struct {
 	// Task is the task whose agent writes, and Name what it was called then.
 	Task uuid.UUID `json:"task,omitzero"`
 	Name string    `json:"name,omitempty"`
+	// Chat is set when the agent of a chat writes for the person, and Name is then the name of
+	// the chat.
+	Chat string `json:"chat,omitempty"`
 	// Part is set between a task and its parts: parts.NameOfLead for the task, and the name of the
 	// part for a part. The other one writes to it by this name.
 	Part string `json:"part,omitempty"`

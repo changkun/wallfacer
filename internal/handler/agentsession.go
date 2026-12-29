@@ -107,6 +107,10 @@ func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	if !before.IsZero() {
 		stored = slices.DeleteFunc(stored, func(m agentsession.Message) bool { return !m.Timestamp.Before(before) })
 	}
+	if err := b.showChanges(r.Context(), id, chat, stored); err != nil {
+		fail(w, r, failChatUnreadable, err)
+		return
+	}
 	reply.JSON(w, http.StatusOK, append([]agentsession.Message{}, stored...))
 }
 

@@ -135,6 +135,14 @@ type refusal struct {
 	theirs  *joining.Refusal // of the server of the team, which is told in its own words
 }
 
+// sentence is why, for the person.
+func (f *refusal) sentence() string {
+	if f.theirs != nil {
+		return f.theirs.Message
+	}
+	return f.failure.Message()
+}
+
 // about names the task of a batch that is refused.
 func (f *refusal) about(ref string) *refusal {
 	if f.details == nil {

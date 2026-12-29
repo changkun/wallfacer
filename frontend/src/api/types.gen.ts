@@ -676,6 +676,65 @@ export interface ChatAcknowledgement {
   status: ChatOutcome;
 }
 
+/**
+ * An Awaited is a task that another one waits for: one of the board or, with the ID of its
+ * change, one that the same answer proposes.
+ */
+export interface ChatAwaited {
+  task?: string;
+  change?: string;
+  title?: string;
+}
+
+/**
+ * A Change is one thing that the agent of a chat wants done on the board. It writes each into
+ * its answer, see chat.md: a new task as a block `task`, all else as a line of a block `board`.
+ */
+export interface ChatChange {
+  /**
+   * ID is the same whenever the same answer is read. That of a new task stands for its title
+   * and its text alone, so what is proposed twice in a chat is one task.
+   */
+  id: string;
+  kind: ChatChangeKind;
+  /**
+   * Line is the line of the message at which the block of the change begins, counted from 0,
+   * and Lines is how many it has with both of its fences. All that stands in one block has the
+   * same ones.
+   */
+  line: number;
+  lines: number;
+  /** Title is that of the new task, or of the one that is changed. */
+  title?: string;
+  /** Text is what the agent of a new task is told, a message, or a line that is no change. */
+  text?: string;
+  /**
+   * Task is the task that is changed or, once it is there, the one that was made. An agent may
+   * write the first characters of its ID.
+   */
+  task?: string;
+  /** After are the tasks that have to land first. */
+  after?: ChatAwaited[];
+  state?: ChatChangeState;
+  /** Why is one sentence that says why it was refused. */
+  why?: string;
+}
+
+/**
+ * chatChangeDone is a change that a person has had done, and its task as it is then, or null when
+ * that is gone.
+ */
+export interface ChatChangeDone {
+  change: ChatChange;
+  task: Task | null;
+}
+
+/** ChangeKind is what a change does. */
+export type ChatChangeKind = 'after' | 'cancel' | 'first' | 'message' | 'start' | 'stop' | 'task' | 'unread';
+
+/** ChangeState says how far a change is. */
+export type ChatChangeState = '' | 'done' | 'refused';
+
 /** Command describes a slash command available in the agent session. */
 export interface ChatCommand {
   name: string;
@@ -721,6 +780,11 @@ export interface ChatMessage {
   tasks?: string[];
   /** NewSpecs are those that the message, or the agent with this reply, has made. */
   new_specs?: NewSpec[];
+  /**
+   * Changes are those that the agent asks for in Content. What became of them is kept apart,
+   * see [ConversationStore.Settled]. One of before they were read has none here.
+   */
+  changes?: ChatChange[];
 }
 
 /** chatMode is what a chat is about. */
@@ -2676,6 +2740,20 @@ export interface Project {
   created?: string;
   /** zero while it is open */
   closed?: string;
+  /**
+   * Alone is set when the agents of its chats change the board by themselves, as far as the
+   * rules of the organization let them. Otherwise a person presses for each change.
+   */
+  alone?: boolean;
+}
+
+/** projectHere is a project as it is in the workspace. */
+export interface ProjectHere extends Project {
+  /**
+   * AloneHeld is the sentence that says why the agents of its chats change nothing by
+   * themselves, whatever Alone says. It is empty when nothing holds them.
+   */
+  alone_held?: string;
 }
 
 /**
@@ -2683,7 +2761,7 @@ export interface Project {
  * those that are closed at the end.
  */
 export interface ProjectList {
-  projects: Project[];
+  projects: ProjectHere[];
 }
 
 /**
@@ -3198,6 +3276,11 @@ export interface Sender {
   /** Task is the task whose agent writes, and Name what it was called then. */
   task?: string;
   name?: string;
+  /**
+   * Chat is set when the agent of a chat writes for the person, and Name is then the name of
+   * the chat.
+   */
+  chat?: string;
   /**
    * Part is set between a task and its parts: parts.NameOfLead for the task, and the name of the
    * part for a part. The other one writes to it by this name.
@@ -4343,6 +4426,13 @@ export interface Task {
    */
   queued_at?: string;
   /**
+   * StartsWhenReady is who has started the task while something that it depends on had not
+   * landed, and is empty otherwise. It starts once that has landed and there is room, in the
+   * name of the one who did, whether or not the workspace starts tasks. Like QueuedAt it ends
+   * with the start.
+   */
+  starts_when_ready?: Trigger;
+  /**
    * FailureCategory is why the task failed last. It is set before the task
    * becomes TaskStatusFailed, because a retry is decided by it at that moment.
    * Empty when the task has not failed.
@@ -4817,6 +4907,12 @@ export interface TouchedFile {
   at: string;
   task: ShippingTask;
 }
+
+/**
+ * Trigger identifies what caused a state_change event. Used in the Data payload
+ * of EventTypeStateChange events for audit trail attribution.
+ */
+export type Trigger = 'auto_promote' | 'auto_retry' | 'auto_submit' | 'chat' | 'error' | 'feedback' | 'issue' | 'recovery' | 'sync' | 'system' | 'user';
 
 /** TurnUsageRecord captures token consumption and stop reason for a single agent turn. */
 export interface TurnUsageRecord {

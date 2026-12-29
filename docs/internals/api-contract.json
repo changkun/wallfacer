@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 296,
+  "route_count": 297,
   "routes": [
     {
       "method": "GET",
@@ -780,6 +780,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}/messages/{message}",
       "name": "TakeChatMessageBack",
       "description": "Take back a message that waits for its turn in an agent session.",
+      "tags": [
+        "agent"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}/changes/{change}",
+      "name": "DoChatChange",
+      "description": "Do what the agent of a session has asked for on the board, once. {start: true} starts a task that is made, when what it waits for has landed.",
       "tags": [
         "agent"
       ]

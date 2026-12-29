@@ -79,7 +79,7 @@ const hasWork = computed(() => props.home && (needs.value.length > 0 || atWork.v
 /** Until it is known nothing is seen below the field, or one thing would take the place of another. */
 const isAsked = computed(() => props.home && !tasks.loaded && !tasks.error && !tasks.tasks.length);
 
-const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e.turn && proposes(e.turn.answer)));
+const proposed = useProposed(() => props.chat, () => entries.value.some((e) => proposes(e.changes)));
 
 // --- Going along with what is written ----------------------------------------
 
@@ -149,7 +149,7 @@ defineExpose({ focus: () => composer.value?.focus() });
               <FileList class="talk__files" label="Attachments" :files="filesOf(chatFiles(chat), entry.files)" />
             </div>
             <AnswerView
-              v-else :turn="entry.turn!" :chat="chat" :proposed="proposed" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
+              v-else :turn="entry.turn!" :chat="chat" :content="entry.text" :changes="entry.changes" :proposed="proposed" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
               :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
               :can-retry="entry === last && !!lastSaid && !chats.busy"
               @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"

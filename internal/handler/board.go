@@ -72,7 +72,7 @@ type Board struct {
 	breakers map[string]*watcherBreaker
 
 	agentSession *agentsession.Runtime // its chats
-	proposed     sync.Mutex            // held while a proposal of a chat becomes a task
+	changing     sync.Mutex            // held while something is done that the agent of a chat asks for
 	sending      sync.Mutex            // held while comments are given to agents
 
 	// telling is held while an agent, or the person, is told what became of work on

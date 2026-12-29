@@ -344,6 +344,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"CreateAgentSession":  {board: (*handler.Board).CreateAgentSession},
 		"PatchAgentSession":   {board: (*handler.Board).PatchAgentSession},
 		"TakeChatMessageBack": {board: (*handler.Board).TakeChatMessageBack},
+		"DoChatChange":        {board: (*handler.Board).DoChatChange},
 		"DeleteAgentSession":  {board: (*handler.Board).DeleteAgentSession},
 
 		// Environment configuration.

@@ -22,9 +22,9 @@ import type {
   CalendarEvent,
   CalendarSettings,
   ChatAcknowledgement,
+  ChatChangeDone,
   ChatCommand,
   ChatMessage,
-  ChatOrigin,
   ChatPromptUndoResult,
   ChatSession,
   ChatSessionList,
@@ -101,7 +101,7 @@ import type {
   ProductionKind,
   ProductionSource,
   Profile,
-  Project,
+  ProjectHere,
   ProjectList,
   ProjectSpec,
   PullReadingAnswer,
@@ -783,6 +783,14 @@ export interface Routes {
   'DELETE /agent/sessions/{id}/messages/{message}': {
     answer: ChatAcknowledgement;
   };
+  /** Do what the agent of a session has asked for on the board, once. {start: true} starts a task that is made, when what it waits for has landed. */
+  'POST /agent/sessions/{id}/changes/{change}': {
+    body?: {
+      /** a task that is made, now or when what comes before it has landed */
+      start?: boolean;
+    };
+    answer: ChatChangeDone;
+  };
   /** Get environment configuration (tokens masked). */
   'GET /api/env': {
     answer: EnvConfig;
@@ -893,7 +901,7 @@ export interface Routes {
       name: string;
       goal: string;
     };
-    answer: Project;
+    answer: ProjectHere;
   };
   /** Change the name or the goal of a project, close it or open it again. "first" stands for the first one. A project with open tasks is not closed. */
   'PATCH /projects/{project}': {
@@ -901,8 +909,9 @@ export interface Routes {
       name?: string | null;
       goal?: string | null;
       closed?: boolean | null;
+      alone?: boolean | null;
     };
-    answer: Project;
+    answer: ProjectHere;
   };
   /** Make another member of the team the lead of a project, by the ID of the person. The first project has none: the owner of the board leads it. */
   'POST /projects/{project}/lead': {
@@ -1337,8 +1346,6 @@ export interface Routes {
       sandbox_by_activity?: Record<string, HarnessID> | null;
       /** what the task is for, or null */
       about?: TaskAbout | null;
-      /** where it was proposed, or null */
-      from_chat?: ChatOrigin | null;
       /** now, or when there is room for one more */
       start?: boolean;
     };
