@@ -44,7 +44,8 @@ a > .icon { margin-left: 0.35em; }
 .brand-mark, .brand-mark svg { display: block; width: 26px; height: 26px; }
 .top nav { display: flex; align-items: center; gap: 2px; margin-right: -9px; }
 .top nav > * { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font-size: 14px; font-weight: var(--fw-medium); text-decoration: none; white-space: nowrap; }
-.top nav > :hover, .top nav > [aria-current] { color: var(--ink); background: var(--bg-sunk); }
+.top nav > :hover { color: var(--ink); background: var(--bg-hover); }
+.top nav > [aria-current] { color: var(--ink); background: var(--bg-active); }
 .top nav > .square { width: 32px; padding: 0; font-size: 17px; }
 :root:not([data-theme="dark"]) .top button svg:last-child, [data-theme="dark"] .top button svg:first-child { display: none; }
 :root:not(.js) [data-theme-button], :root:not(.js) [data-copy] { display: none; }
@@ -146,16 +147,23 @@ section.film { margin-top: 64px; }
 .install-first p { margin-top: 10px; }
 
 /* Documents */
-.doc { display: grid; grid-template-columns: 200px minmax(0, 1fr) 190px; gap: 0 44px; padding-top: 34px; }
+.doc { display: grid; grid-template-columns: 200px minmax(0, 1fr) 190px; gap: 0 44px; }
+.prose { padding-top: 34px; }
 .doc--changelog { grid-template-columns: minmax(0, 1fr) 150px; }
-.pages, .contents { position: sticky; top: calc(var(--bar) + 34px); align-self: start; max-height: calc(100vh - var(--bar) - 60px); overflow-y: auto; scrollbar-width: thin; font-size: 14.5px; line-height: 1.4; }
+/* They reach from the bar to the end of the window, so that a line is cut off only there. */
+.pages, .contents { position: sticky; top: var(--bar); align-self: start; max-height: calc(100vh - var(--bar)); padding: 34px 0; overflow-y: auto; scrollbar-width: thin; font-size: 14.5px; line-height: 1.4; }
 .pages summary { display: none; }
 .pages h2, .contents h2 { margin: 18px 0 5px; color: var(--ink-3); font-size: 13px; font-weight: 400; letter-spacing: 0; }
 .contents h2 { margin-top: 0; }
 .pages a, .contents a { display: block; padding: 4px 0; color: var(--ink-2); text-decoration: none; }
-.pages a:hover, .contents a:hover { color: var(--ink); text-decoration: underline; }
-.pages [aria-current], .contents [aria-current] { color: var(--ink); }
-.contents { position: sticky; font-size: 13.5px; }
+.pages a:hover, .contents a:hover, .contents [aria-current] { color: var(--ink); }
+/* A row lies on a fill when it is open, as in the lists of the console. */
+.pages { margin-left: -8px; }
+.pages h2 { padding-left: 8px; }
+.pages a { padding: 4px 8px; border-radius: 6px; }
+.pages a:hover { background: var(--bg-hover); }
+.pages [aria-current] { background: var(--bg-active); color: var(--ink); }
+.contents { font-size: 13.5px; }
 .contents .level-3 a { padding-left: 14px; }
 .prose { min-width: 0; font-size: 16px; line-height: 1.65; }
 .prose h1 { margin-bottom: 18px; font-size: clamp(28px, 4vw, 36px); }
@@ -214,13 +222,14 @@ section.film { margin-top: 64px; }
   .js .screens li:not(.open) .screen { display: none; }
 }
 @media (max-width: 899px) {
-  .doc { display: block; padding-top: 18px; }
-  .pages { position: static; max-height: none; margin-bottom: 24px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-card); }
+  .doc { display: block; }
+  .doc:not(.doc--changelog) .prose { padding-top: 0; }
+  .pages { position: static; max-height: none; margin: 18px 0 24px; padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-card); }
   .pages summary { display: list-item; padding: 11px 16px; font-weight: var(--fw-medium); cursor: pointer; }
-  .pages nav { padding: 0 16px 14px; columns: 2; }
+  .pages nav { padding: 0 8px 12px; columns: 2; }
   .pages nav h2:first-child { margin-top: 0; }
   .pages nav ul { break-inside: avoid; }
-  .pages a { padding: 9px 0; }
+  .pages a { padding: 9px 8px; }
   .contents { display: none; }
   .install, .autonomy-row { grid-template-columns: minmax(0, 1fr); }
   .film-parts, .facts { grid-template-columns: repeat(2, 1fr); }
@@ -246,6 +255,10 @@ section.film { margin-top: 64px; }
   .facts { gap: 18px; }
   .install-first dl > div { grid-template-columns: 1fr; gap: 0; padding: 5px 0; }
   .pages nav { columns: 1; }
+  /* A table is moved sideways before its texts become strips of single words. */
+  .table :is(th, td):not(:first-child) { min-width: 150px; }
+  .table td:first-child:has(code) { min-width: 158px; }
+  .prose .table td:first-child code { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
