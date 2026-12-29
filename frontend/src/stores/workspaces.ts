@@ -9,8 +9,8 @@ import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
 import { onReturn } from '../lib/connection';
 import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
-import type { StartedIn, TaskCounts, Workspace, WorkspaceState } from '../api/types';
-import type { AppProgram, Hooks, Shipping, SpecsChoice } from '../api/types.gen';
+import type { TaskCounts, Workspace, WorkspaceState } from '../api/types';
+import type { AppProgram, Hooks, Shipping, SpecsChoice, StartedIn } from '../api/types.gen';
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
   const opened = useOpenWorkspaceStore();

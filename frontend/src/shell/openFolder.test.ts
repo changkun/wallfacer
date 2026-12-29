@@ -5,7 +5,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Said } from '../../tests/page';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import WhoseWorkspace from './WhoseWorkspace.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 

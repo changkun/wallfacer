@@ -2,7 +2,7 @@
 // The repository in which the person started the server, with what a press on its button does:
 // it becomes a workspace, and where there is code and a model, an agent begins to look through it.
 import { computed } from 'vue';
-import type { StartedIn } from '../api/types';
+import type { StartedIn } from '../api/types.gen';
 import { basename } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
 import { someReady } from '../models/models';

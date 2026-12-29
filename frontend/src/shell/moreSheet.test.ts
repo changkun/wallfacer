@@ -1,7 +1,6 @@
 // The rest of the navigation of a phone, behind More.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerConfig, Task, Workspace } from '../api/types';
-import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';

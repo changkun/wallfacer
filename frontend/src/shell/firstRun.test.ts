@@ -2,7 +2,8 @@
 // around it. The folder window is always a stand-in for the answer of the server.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RouteRecordRaw } from 'vue-router';
-import type { ServerConfig, StartedIn, Workspace } from '../api/types';
+import type { ServerConfig, Workspace } from '../api/types';
+import type { StartedIn } from '../api/types.gen';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useUiStore } from '../stores/ui';
 import { serveChats } from '../../tests/chat';
