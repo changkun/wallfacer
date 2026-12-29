@@ -154,6 +154,9 @@ describe('the open task', () => {
     document.body.replaceChildren();
     await open({ about: { kind: 'error', source: 's1', id: '4107', title: 'week is undefined', url: 'https://sentry.example/4107' } });
     expect(fact('Fixes')).toBe('week is undefined');
+    document.body.replaceChildren();
+    await open({ about: { kind: 'error', source: 's1', id: '4108', title: 'no memory left', url: '' } });
+    expect(fact('Fixes')).toBe('no memory left');
   });
 
   it('says what became of an issue that the server closes', async () => {

@@ -129,8 +129,9 @@ const reporter = computed(() => {
           <template v-if="working && task.turns && !budgeted('time')"><dt>Duration</dt><dd title="Excludes waiting time">{{ duration(working) }}</dd></template>
           <template v-if="usage.cost && !budgeted('cost')"><dt>Cost</dt><dd>{{ cost(usage.cost) }}</dd></template>
           <template v-if="budget.length"><dt>Budget</dt><dd><span v-for="p in budget" :key="p.of" class="side__line" :class="{ 'side__over': p.over }">{{ p.text }}</span></dd></template>
-          <template v-if="task.about?.url"><dt>{{ issue ? 'Issue' : 'Fixes' }}</dt><dd>
-            <a class="link" :href="task.about.url" target="_blank" rel="noopener">{{ issue ? `${issue} ` : '' }}{{ task.about.title }}</a>
+          <template v-if="task.about"><dt>{{ issue ? 'Issue' : 'Fixes' }}</dt><dd>
+            <a v-if="task.about.url" class="link" :href="task.about.url" target="_blank" rel="noopener">{{ issue ? `${issue} ` : '' }}{{ task.about.title }}</a>
+            <template v-else>{{ task.about.title }}</template>
             <span v-if="task.issue_outcome?.problem" class="side__line">Stays open. {{ task.issue_outcome.problem }}</span>
             <span v-else-if="task.about.closes && task.status !== 'cancelled'" class="side__line side__quiet">{{ task.issue_outcome ? 'Closed' : 'Closes when merged into the default branch' }}</span>
           </dd></template>
