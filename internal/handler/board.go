@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
+	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -36,6 +37,7 @@ type Board struct {
 	id    string       // of the workspace
 	key   string       // of its data; the folders of its tasks and of its chats have this name
 	store *store.Store // its tasks
+	work  *work.Work   // changes them
 
 	slot *boardSlot
 	// open ends when the board closes, and with it the requests about it and its
@@ -131,6 +133,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 		reviewInFlight: make(map[uuid.UUID]struct{}),
 		failures:       map[string]string{},
 	}
+	b.work = b.workOfBoard()
 	b.agentSession = agentsession.New(agentsession.Config{
 		Backend:     h.runner.SandboxBackend(),
 		Folders:     b.Folders,

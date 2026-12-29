@@ -6,6 +6,7 @@ package handler
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // StartAutoPromoter starts tasks of the backlog whenever a task changed and
@@ -38,8 +40,7 @@ func (b *Board) StartAutoPromoter(ctx context.Context) {
 // hear what the test said, then tasks of the backlog as long as there is room.
 // While the switch is off, these are only the ones whose date has come.
 //
-// Finding them can read the disk, so promoteMu is taken only afterwards. Each
-// task is looked at again under the lock, because it can have changed meanwhile.
+// Finding them can read the disk, so each is looked at again when it is to start.
 func (b *Board) tryAutoPromote(ctx context.Context) {
 	if b.breakers["auto-promote"].isOpen() {
 		return
@@ -54,10 +55,7 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 	if len(failed)+len(ready) == 0 {
 		return
 	}
-
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	started := b.replyToFailedTests(ctx, s, failed) + b.startReadyTasks(ctx, s, ready)
+	started := b.replyToFailedTests(ctx, failed) + b.startReadyTasks(ctx, s, ready)
 	if started == 0 && b.AutoimplementEnabled() {
 		b.incAutoimplementPhase2Miss("auto_promoter")
 	}
@@ -87,39 +85,23 @@ func (b *Board) findFailedTests(ctx context.Context, s *store.Store) []uuid.UUID
 }
 
 // replyToFailedTests tells the agents what their tests said, and returns how
-// many went on. The caller holds promoteMu.
-func (b *Board) replyToFailedTests(ctx context.Context, s *store.Store, tasks []uuid.UUID) (started int) {
+// many went on.
+func (b *Board) replyToFailedTests(ctx context.Context, tasks []uuid.UUID) (started int) {
 	for _, id := range tasks {
-		goesOn, err := s.Wake(ctx, id, func(t *store.Task) bool {
+		err := b.work.GoOn(ctx, id, "Automation sent the agent what the test said.", func(t *store.Task) bool {
 			return failedTest(t) && t.TestFailCount < constants.MaxTestFailRetries
 		})
-		if err != nil {
-			b.promoteFailed(id, err)
-			continue
+		if b.promoted(id, err, "resumed_failed_test") {
+			started++
 		}
-		if !goesOn {
-			continue
-		}
-		b.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
-			"result": "Automation sent the agent what the test said.",
-		})
-		b.wake(id)
-		b.incAutoimplementAction("auto_promoter", "resumed_failed_test")
-		b.breakers["auto-promote"].recordSuccess()
-		started++
 	}
 	return started
-}
-
-// hasRoom reports whether one more task of the board may run.
-func (b *Board) hasRoom(s *store.Store) bool {
-	return s.CountRegularInProgress() < b.maxConcurrentTasks()
 }
 
 // findReadyTasks returns the tasks of the backlog that can start, if there is
 // room for any. The task that the longest chain of others waits for comes first.
 func (b *Board) findReadyTasks(ctx context.Context, s *store.Store) []uuid.UUID {
-	if !b.hasRoom(s) {
+	if !b.work.HasRoom() {
 		b.incAutoimplementAction("auto_promoter", "skipped_capacity")
 		return nil
 	}
@@ -188,21 +170,12 @@ func dateCounts(t *store.Task) bool {
 }
 
 // startReadyTasks starts tasks until there is no more room, on the board or on the
-// server, and returns how many started. The caller holds promoteMu.
+// server, and returns how many started.
 func (b *Board) startReadyTasks(ctx context.Context, s *store.Store, tasks []uuid.UUID) (started int) {
-	var t *store.Task
-	started, full := b.whileRoom(tasks, func(id uuid.UUID) bool {
-		var err error
-		t, err = s.GetTask(ctx, id)
-		return err == nil && b.canStart(ctx, s, t)
-	}, func(id uuid.UUID) error {
-		if err := b.startFromBacklog(ctx, s, t, store.TriggerAutoPromote); err != nil {
-			b.promoteFailed(id, err)
-			return err
-		}
-		b.incAutoimplementAction("auto_promoter", "promoted")
-		b.breakers["auto-promote"].recordSuccess()
-		return nil
+	started, full := b.whileRoom(tasks, func(id uuid.UUID) error {
+		err := b.work.Start(ctx, id, store.TriggerAutoPromote, func(t *store.Task) bool { return b.canStart(ctx, s, t) })
+		b.promoted(id, err, "promoted")
+		return err
 	})
 	if full {
 		b.incAutoimplementAction("auto_promoter", "skipped_capacity")
@@ -210,27 +183,25 @@ func (b *Board) startReadyTasks(ctx context.Context, s *store.Store, tasks []uui
 	return started
 }
 
-// whileRoom starts the tasks that are still ready until there is no more room, on
-// the board or on the server. It returns how many started, and whether the room
-// was the reason that no more did. The caller holds promoteMu.
-func (b *Board) whileRoom(tasks []uuid.UUID, ready func(uuid.UUID) bool, start func(uuid.UUID) error) (started int, full bool) {
+// whileRoom starts tasks one after the other until there is no room for the next, on the
+// board or on the server. It returns how many started, and whether the room was the reason
+// that no more did.
+func (b *Board) whileRoom(tasks []uuid.UUID, start func(uuid.UUID) error) (started int, full bool) {
 	for _, id := range tasks {
-		if !b.hasRoom(b.store) || !b.serverHasRoom() {
-			return started, true
-		}
-		if !ready(id) {
-			continue
-		}
 		// While agents cannot be started, every task would fail at once and make
 		// room for the next. The first agent after a pause is a trial, and no
 		// other starts next to it.
 		trial := b.runner.LaunchBreakerOpen()
-		if !b.runner.LaunchBreakerAllow() {
+		err := start(id)
+		if _, noRoom := errors.AsType[*work.NoRoomError](err); noRoom {
+			return started, true
+		}
+		switch {
+		case errors.Is(err, work.ErrNoAgents):
 			logger.Handler.Warn("no task is started, because agents cannot be started")
 			return started, false
-		}
-		if start(id) != nil {
-			continue
+		case err != nil:
+			continue // the next one can start all the same
 		}
 		started++
 		if trial {
@@ -240,9 +211,17 @@ func (b *Board) whileRoom(tasks []uuid.UUID, ready func(uuid.UUID) bool, start f
 	return started, false
 }
 
-func (b *Board) promoteFailed(task uuid.UUID, err error) {
-	logger.Handler.Error("automation could not start a task", "task", task, "error", err)
-	b.breakers["auto-promote"].recordFailure(&task, err.Error())
+// promoted counts a task that the automation has put to work, or that it could not.
+func (b *Board) promoted(task uuid.UUID, err error, as string) bool {
+	switch {
+	case err == nil:
+		b.incAutoimplementAction("auto_promoter", as)
+		b.breakers["auto-promote"].recordSuccess()
+	case !work.IsRefusal(err):
+		logger.Handler.Error("automation could not start a task", "task", task, "error", err)
+		b.breakers["auto-promote"].recordFailure(&task, err.Error())
+	}
+	return err == nil
 }
 
 // promoteWhenDue has the next scheduled task started at its time, instead of

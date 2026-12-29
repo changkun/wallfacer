@@ -6,7 +6,6 @@ package handler
 import (
 	"cmp"
 	"context"
-	"errors"
 	"net/http"
 	"os"
 	"slices"
@@ -21,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -83,21 +83,10 @@ func (h *Handler) leftWaiting(ctx context.Context, s *store.Store, id uuid.UUID,
 		store.NewStateChangeData(store.TaskStatusWaiting, to, trigger, nil))
 }
 
-// cancellableStatuses lists the statuses a task may be cancelled from.
-var cancellableStatuses = map[store.TaskStatus]bool{
-	store.TaskStatusBacklog:    true,
-	store.TaskStatusInProgress: true,
-	store.TaskStatusWaiting:    true,
-	store.TaskStatusFailed:     true,
-}
-
-// errNotCancellable refuses to cancel a task that is over or being committed.
-var errNotCancellable = errors.New("the task is not in a status that can be cancelled")
-
 // applyCancel cancels a task and what belongs to it: the live tasks of a routine or
 // the routine whose last live task this was.
 func (b *Board) applyCancel(ctx context.Context, s *store.Store, id uuid.UUID) error {
-	before, err := b.cancelTaskInternal(ctx, s, id)
+	before, err := b.work.Cancel(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -193,43 +182,6 @@ func (b *Board) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, can
 		"routine", routineID, "instance", canceled.ID)
 }
 
-// cancelTaskInternal cancels the task and answers how it was before. The new
-// status is stored first, because a run that is between two turns has no agent
-// to stop and looks there before it starts the next. The working copy goes when
-// no agent uses it any more. The chats about the task are put away.
-func (b *Board) cancelTaskInternal(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Task, error) {
-	task, err := markCancelled(ctx, s, id)
-	if err != nil {
-		return nil, err
-	}
-	b.runner.StopAgents(id)
-	if task.Status == store.TaskStatusWaiting {
-		b.closeFeedbackWaitingSpan(ctx, s, id)
-	}
-	b.insertEventOrLog(ctx, s, id, store.EventTypeStateChange,
-		store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
-	b.cascadeArchiveThreadsForTask(id.String())
-	if len(task.WorktreePaths) > 0 {
-		b.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
-	}
-	return task, nil
-}
-
-// markCancelled stores that the task is cancelled and answers how it was. It
-// holds promoteMu, so that no automation starts or submits the task meanwhile.
-func markCancelled(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Task, error) {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	task, err := s.GetTask(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if !cancellableStatuses[task.Status] {
-		return nil, errNotCancellable
-	}
-	return task, s.CancelTask(ctx, id)
-}
-
 // cascadeCancelRoutineChildren cancels any non-terminal instance tasks spawned
 // by the given routine card (tagged `spawned-by:<routineID>`). Terminal
 // children — done, failed, cancelled — are left alone so their results remain
@@ -247,7 +199,7 @@ func (b *Board) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid
 		}
 		switch t.Status {
 		case store.TaskStatusBacklog, store.TaskStatusInProgress, store.TaskStatusWaiting:
-			if _, err := b.cancelTaskInternal(ctx, s, t.ID); err != nil {
+			if _, err := b.work.Cancel(ctx, t.ID); err != nil {
 				logger.Handler.Warn("cascade cancel: cancel child", "routine", routineID, "child", t.ID, "error", err)
 			}
 		}
@@ -257,24 +209,25 @@ func (b *Board) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid
 // ResumeTask has the agent of a task that stopped go on in the conversation that
 // it had.
 func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.store
-
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
+	task, err := b.store.GetTask(r.Context(), id)
+	switch {
+	case err != nil:
 		fail(w, r, failTaskNotFound, nil)
-		return
-	}
-	if task.Status != store.TaskStatusFailed && task.Status != store.TaskStatusWaiting {
+	case !hasStopped(task):
 		fail(w, r, failTaskNotStopped, nil)
-		return
-	}
-	if value(task.SessionID) == "" {
+	case value(task.SessionID) == "":
 		fail(w, r, failTaskWithoutSession, nil)
-		return
+	default:
+		b.say(w, r, id, work.Word{
+			From: store.Sender{Kind: store.FromPerson}, Text: "Continue where you stopped.",
+			When: func(t *store.Task) bool { return hasStopped(t) && value(t.SessionID) != "" },
+		})
 	}
-	b.say(w, r, s, id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "Continue where you stopped."}, nil)
+}
+
+// hasStopped reports whether a task stands still and its work is not over.
+func hasStopped(t *store.Task) bool {
+	return t.Status == store.TaskStatusFailed || t.Status == store.TaskStatusWaiting
 }
 
 // applyArchive flips a task's archived flag and runs the matching thread

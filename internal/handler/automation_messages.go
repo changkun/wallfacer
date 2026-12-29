@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // startPostman has the tasks of the board go on when a message waits that makes
@@ -49,35 +50,17 @@ func (b *Board) deliver(ctx context.Context) {
 	if len(spoken)+len(waiting) == 0 {
 		return
 	}
-	limit, may := b.record().TurnsAlone(), b.may(rules.Start)
-	asked := func(t *store.Task) bool { return may && t.IsAsked(limit) }
-
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
+	wentOn := func(id uuid.UUID, err error) error {
+		if err != nil && !work.IsRefusal(err) {
+			logger.Handler.Error("a task does not go on with its messages", "task", id, "error", err)
+		}
+		return err
+	}
 	for _, id := range spoken {
-		b.goOn(ctx, id, (*store.Task).HasNews)
+		_ = wentOn(id, b.work.GoOn(ctx, id, "", (*store.Task).HasNews)) // the others go on all the same
 	}
-	b.whileRoom(waiting, func(id uuid.UUID) bool {
-		t, err := b.store.GetTask(ctx, id)
-		return err == nil && asked(t)
-	}, func(id uuid.UUID) error { b.goOn(ctx, id, asked); return nil })
-}
-
-// goOn has a task go on with the messages that wait, if the condition still holds.
-// The caller holds promoteMu.
-func (b *Board) goOn(ctx context.Context, id uuid.UUID, when func(*store.Task) bool) {
-	goesOn, err := b.store.Wake(ctx, id, when)
-	if err != nil {
-		logger.Handler.Error("a task does not go on with its messages", "task", id, "error", err)
-	}
-	if goesOn {
-		b.wake(id)
-	}
-}
-
-// wake starts the agent of a task that a message has put to work.
-func (b *Board) wake(id uuid.UUID) {
-	b.diffCache.invalidate(id)
-	b.cascadeUnarchiveThreadsForTask(id.String()) // one that was done may have been in the archive
-	b.runner.RunBackground(id)
+	limit, may := b.record().TurnsAlone(), b.may(rules.Start)
+	b.whileRoom(waiting, func(id uuid.UUID) error {
+		return wentOn(id, b.work.GoOnWithRoom(ctx, id, func(t *store.Task) bool { return may && t.IsAsked(limit) }))
+	})
 }

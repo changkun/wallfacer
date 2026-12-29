@@ -11,10 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 var (
@@ -62,11 +62,9 @@ func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.U
 		fail(w, r, failCommentSent, nil)
 		return
 	}
-	// The automatic submit changes a waiting task under the same lock. Without
-	// it, a commit could remove the worktrees that the agent is to go on in.
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	b.say(w, r, b.store, id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: req.Message}, on, files...)
+	b.say(w, r, id, work.Word{
+		From: store.Sender{Kind: store.FromPerson}, Text: req.Message, On: on, Files: files,
+	})
 }
 
 // openOnChanges returns those comments on the changes of a task that its agent was not given
@@ -84,54 +82,17 @@ func (b *Board) openOnChanges(ctx context.Context, id uuid.UUID, threads []strin
 }
 
 // say gives a task a message of the person who asks, and answers the request.
-// The caller holds promoteMu. There is no limit for how many tasks go on: the
-// task had its place before it stopped, and automation could keep all of them.
-func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id uuid.UUID, m store.Message, on []comments.Placed, files ...attachment.Source) {
-	posted, err := b.post(r.Context(), s, id, m, on, files...)
-	if err != nil {
-		postRefusal(err).answer(w, r)
+func (b *Board) say(w http.ResponseWriter, r *http.Request, id uuid.UUID, word work.Word) {
+	goesOn, err := b.work.Tell(r.Context(), id, word)
+	if refused := workRefusal(err, failTaskNotStopped); refused != nil {
+		refused.answer(w, r)
 		return
 	}
-	if !posted.Starts {
+	if !goesOn {
 		reply.JSON(w, http.StatusOK, statusAnswer{Status: "waits"})
 		return
 	}
 	reply.JSON(w, http.StatusOK, statusAnswer{Status: "resumed"})
-}
-
-// postRefusal tells the person why a task did not get a message.
-func postRefusal(err error) *refusal {
-	switch {
-	case errors.Is(err, store.ErrTaskNotFound):
-		return &refusal{failure: failTaskNotFound}
-	case errors.Is(err, store.ErrTaskClosed):
-		return &refusal{failure: failTaskReadsNothing}
-	default:
-		return &refusal{failure: failTaskNotSaved, cause: err}
-	}
-}
-
-// post gives a task a message with comments, which get numbers that none of its comments had
-// before, and has its agent go on when the message says so. The caller holds promoteMu.
-func (b *Board) post(ctx context.Context, s *store.Store, id uuid.UUID, m store.Message, on []comments.Placed, files ...attachment.Source) (store.Posted, error) {
-	task, err := s.GetTask(ctx, id)
-	if err != nil {
-		return store.Posted{}, err
-	}
-	m.Comments = comments.Ask(on, comments.Next(task.Comments))
-	// They are given first, because the agent can have answered them a moment later.
-	threads := s.CommentsFor(id)
-	if err := threads.Give(m.Comments, id.String(), ""); err != nil {
-		return store.Posted{}, err
-	}
-	posted, err := s.Post(ctx, id, m, files...)
-	if err != nil {
-		return posted, errors.Join(err, threads.TakeBack(m.Comments))
-	}
-	if posted.Starts {
-		b.wake(id)
-	}
-	return posted, nil
 }
 
 // TakeMessageBack removes a message that the agent has not been given yet.

@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 var (
@@ -49,8 +50,6 @@ func taskRefusal(err error) *refusal {
 		return &refusal{failure: failTaskNotInTrash}
 	case errors.Is(err, store.ErrEditTask):
 		return &refusal{failure: failTaskNotInBacklog}
-	case errors.Is(err, errNotCancellable):
-		return &refusal{failure: failTaskNotCancellable}
 	case errors.Is(err, statemachine.ErrInvalidTransition):
 		return &refusal{failure: failTaskStatus, cause: err}
 	default:
@@ -251,11 +250,11 @@ func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 func (b *Board) moveTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
 	switch *c.Status {
 	case store.TaskStatusCancelled:
-		return taskRefusal(b.applyCancel(ctx, s, task.ID))
+		return workRefusal(b.applyCancel(ctx, s, task.ID), failTaskNotCancellable)
 	case store.TaskStatusBacklog:
 		return b.retryTask(ctx, s, task, c)
 	default:
-		return b.startTask(ctx, s, task.ID)
+		return workRefusal(b.work.Start(ctx, task.ID, store.TriggerUser, nil), failTaskStatus)
 	}
 }
 
@@ -277,64 +276,25 @@ func (b *Board) retryTask(ctx context.Context, s *store.Store, task *store.Task,
 	return nil
 }
 
-// startTask starts the agent of a task in the backlog if one more may run. Tests
-// have a limit of their own.
-func (b *Board) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *refusal {
-	// The watchers count and start tasks under the same lock. Without it, both
-	// could take the last place.
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	task, err := s.GetTask(ctx, id) // the request may have changed it
-	if err != nil {
-		return &refusal{failure: failTaskNotFound}
-	}
-	if !task.IsTestRun && !b.hasRoom(s) {
-		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": b.maxConcurrentTasks()}}
-	}
-	if task.Shared != nil { // whoever starts it has read what it says
-		if err := s.TextSeen(ctx, id); err != nil {
-			return &refusal{failure: failTaskNotSaved, cause: err}
-		}
-	}
-	return taskRefusal(b.startFromBacklog(ctx, s, task, store.TriggerUser))
-}
-
 // startNew starts a task that was just made. Without room for one more, the task stays in the
 // backlog, where the person finds it.
 func (b *Board) startNew(ctx context.Context, id uuid.UUID) (started bool, refused *refusal) {
-	refused = b.startTask(ctx, b.store, id)
-	if refused != nil && refused.failure == failParallelLimit {
+	err := b.work.Start(ctx, id, store.TriggerUser, nil)
+	if _, full := errors.AsType[*work.NoRoomError](err); full {
 		return false, nil
 	}
-	return refused == nil, refused
+	return err == nil, workRefusal(err, failTaskStatus)
 }
 
-// startFromBacklog starts the agent of a task. The caller holds promoteMu and has seen
-// that there is room for one more.
-func (b *Board) startFromBacklog(ctx context.Context, s *store.Store, task *store.Task, trigger store.Trigger) error {
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		return err
-	}
-	b.recordMove(ctx, s, task, store.TaskStatusInProgress, trigger)
-	b.runner.RunBackground(task.ID)
-	return nil
-}
-
-// recordMove does what every change of status needs once it is stored. task is
-// as it was before. The chats about it are put away when its agent starts, and come
-// back with it to the backlog, where its prompt can be changed again.
+// recordMove writes into the history that a task has another status, and has what belongs to it
+// follow. task is as it was before.
 func (b *Board) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus, trigger store.Trigger) {
 	if task.Status == store.TaskStatusWaiting {
 		b.closeFeedbackWaitingSpan(ctx, s, task.ID)
 	}
 	b.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(task.Status, to, trigger, nil))
-	b.diffCache.invalidate(task.ID)
-	if to == store.TaskStatusBacklog {
-		b.cascadeUnarchiveThreadsForTask(task.ID.String())
-	} else {
-		b.cascadeArchiveThreadsForTask(task.ID.String())
-	}
+	b.moved(task, to, trigger)
 }
 
 // parseSchedule reads the scheduled_at of a request: absent for no change, null

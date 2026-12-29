@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // receiverKind is what kind of work a comment goes to.
@@ -304,12 +305,8 @@ func (b *Board) handOver(r *http.Request, p parcel, project string) *refusal {
 }
 
 func (b *Board) tellTask(ctx context.Context, id uuid.UUID, about []comments.Placed) *refusal {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	if _, err := b.post(ctx, b.store, id, store.Message{From: store.Sender{Kind: store.FromPerson}}, about); err != nil {
-		return postRefusal(err)
-	}
-	return nil
+	_, err := b.work.Tell(ctx, id, work.Word{From: store.Sender{Kind: store.FromPerson}, On: about})
+	return workRefusal(err, failTaskReadsNothing)
 }
 
 // makeTaskOf makes a task of comments, and starts it when there is room for one more.

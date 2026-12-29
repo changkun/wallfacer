@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 var (
@@ -204,7 +205,7 @@ func (b *Board) undispatchSpec(ctx context.Context, s *store.Store, folders []st
 	id := *parsed.DispatchedTaskID
 	if err := b.cancelLinkedTask(ctx, s, id); errors.Is(err, errTaskHidden) {
 		return f, "", &refusal{failure: failTaskNotFound}
-	} else if errors.Is(err, errNotCancellable) {
+	} else if _, landing := errors.AsType[*work.StatusError](err); landing {
 		return f, "", &refusal{failure: failSpecTaskCommitting, cause: err}
 	} else if err != nil {
 		return f, "", &refusal{failure: failSpecTaskNotCancelled, cause: err}
@@ -236,7 +237,7 @@ func (b *Board) cancelLinkedTask(ctx context.Context, s *store.Store, link strin
 	if task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled {
 		return nil
 	}
-	if _, err := b.cancelTaskInternal(ctx, s, id); err != nil {
+	if _, err := b.work.Cancel(ctx, id); err != nil {
 		return fmt.Errorf("cancel task %s: %w", id, err)
 	}
 	return nil

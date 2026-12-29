@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/speech"
+	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -31,6 +32,7 @@ type Handler struct {
 	workspace *workspace.Manager
 	boards    *boards
 	runner    runner.Interface
+	work      *work.Server // changes the tasks of all boards
 	configDir string
 	envFile   string
 	startTime time.Time
@@ -121,6 +123,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		startTime:          time.Now(),
 		reg:                reg,
 	}
+	h.work = work.NewServer(r, h.openTasks, &promoteMu)
 	h.wishes = newLazy(func() wishes { return readWishes(h.envFile) })
 	h.cachedMaxParallel = newLazy(func() int {
 		cfg, err := envconfig.Parse(h.envFile)

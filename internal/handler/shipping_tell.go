@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // How an agent gets to know what became of its work on the host, when a person
@@ -138,19 +139,17 @@ func (b *Board) repair(ctx context.Context, broken brokenBranch, by store.Sender
 // waits there for the person, as it does when the agent was ended in the middle of its
 // work. It reports whether the agent goes to work.
 func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, by store.SenderKind) (works bool, err error) {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	posted, err := b.post(ctx, b.store, id, store.Message{From: store.Sender{Kind: by}, Text: letter.Text, News: letter.News}, nil)
-	if err != nil || posted.Starts || by == store.FromPerson {
-		return posted.Starts, err
+	works, err = b.work.Tell(ctx, id, work.Word{From: store.Sender{Kind: by}, Text: letter.Text, News: letter.News})
+	if err != nil || works || by == store.FromPerson {
+		return works, err
 	}
-	works, err = b.store.Wake(ctx, id, func(t *store.Task) bool {
+	err = b.work.GoOn(ctx, id, "", func(t *store.Task) bool {
 		return t.Status == store.TaskStatusWaiting && !t.IsCutOff()
 	})
-	if works {
-		b.wake(id)
+	if work.IsRefusal(err) {
+		return false, nil
 	}
-	return works, err
+	return err == nil, err
 }
 
 // pullName names a pull request in a request.
