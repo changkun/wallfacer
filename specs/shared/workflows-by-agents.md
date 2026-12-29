@@ -203,6 +203,7 @@ type Part struct {
 	Small   bool
 	Review  hooks.Method // empty when it reads
 	Returns int          // how often its work did not fit the copy of the lead
+	Dropped bool         // the lead has begun again from nothing; only the costs count
 }
 
 // PlanChange is one file that was taken: Task.Plan of the lead.
@@ -212,16 +213,26 @@ type PlanChange struct {
 	Why                       string
 	Added, Changed, Cancelled []string // names
 }
+
+// PartsCount is how far the parts are, and what they have used: Task.Parts of the lead.
+type PartsCount struct {
+	All, Done, Going int
+	Usage            TaskUsage
+	WorkedMS         int64
+}
 ```
 
 - `do` is `Prompt`, `done` is `Criteria`, `after` is `DependsOn`, the agent is the workflow `agent/<short name>`. The
   commits in the copy of the lead are `CommitHashes`.
-- **The lead has no list of its parts.** `Store.PartsOf(lead)` finds them, and "4 of 7" is counted from them.
+- **The lead has no list of its parts.** `Store.PartsOf(lead)` finds them. "4 of 7" is `Task.Parts`, which the store counts
+  with each change of a part and does not save, so that a card needs nothing else.
 - New parts and their `PlanChange` are one change of the store. The file is removed afterwards; read again after a
   crash, it changes nothing.
 - **`ListTasks` and what is built on it leave parts out.** Over 25 places would otherwise have to skip them, and one that
   is forgotten puts a part on the board. The few that need them ask `Store.ListWork`: recovery, places, the
   collection and repair of copies, the usage, and the stream of the board. A part is found by its ID like any task.
+- **The stream has parts beside the tasks**: an event `parts` before each `snapshot`, and `part-updated`. A page that knows
+  neither shows what it showed before.
 - `internal/parts` reads and checks the file, as `internal/evidence` does with its own. The type `part` in
   `internal/runner` (the work of a task in one folder) gets another name first.
 
@@ -493,7 +504,7 @@ parts, which nobody needed so far. The old orders with several agents work as to
 
 | Step | What | Size |
 |---|---|---|
-| 1. Room for it | The other name for the type `part`; the kind `part`; `ListWork`; `internal/parts` with the file and its refusals, which is there. Nobody sees anything | 20 files, 700 lines with tests |
+| 1. Room for it (built) | The other name for the type `part`; the kind `part`; `ListWork`; `internal/parts` with the file and its refusals, which is there. Nobody sees anything | 20 files, 700 lines with tests |
 | 2. Parts that read | The file at the end of a turn, start, places, the lead asleep and called, messages, stop, restart, costs, prompts. A part that changes files is refused until step 3. Useful alone: several look for something at the same time | 25 files, 1,500 lines |
 | 3. Parts that change files | Commit of the lead, copies from its copy, evidence, review, merge, conflicts, folders without git. Needs the methods of review | 15 files, 1,200 lines |
 | 4. Screens | Card, list, the part in the dialog, activity, phone | 15 files, 700 lines |
