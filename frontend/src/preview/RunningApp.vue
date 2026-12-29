@@ -2,14 +2,16 @@
 // An app that was started: how it stands, its page, and what it prints. One slot is for the
 // front of the bar, the other for what can be done with the output.
 import { computed, ref } from 'vue';
+import { CHECKOUT, listOf } from '../hooks/hooks';
 import { shortAddress } from '../lib/format';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { useAction } from '../ui/action';
 import AppPage from './AppPage.vue';
-import { leastOf, standingOf, usePreviews, type Running } from './previews';
+import { FOLDER, leastOf, standingOf, usePreviews, type Running } from './previews';
 import ProgramOutput from './ProgramOutput.vue';
 
 const props = defineProps<{
@@ -21,6 +23,7 @@ const emit = defineEmits<{ change: [] }>();
 defineSlots<{ default(): unknown; output(p: { text: string; ended: boolean }): unknown }>();
 
 const previews = usePreviews();
+const workspace = useOpenWorkspaceStore();
 const TONE = { preparing: 'run', starting: 'run', running: 'ok', ended: 'err' } as const;
 const least = computed(() => leastOf(props.preview));
 const several = computed(() => props.preview.programs.length > 1);
@@ -41,12 +44,17 @@ const names = (programs: { name: string }[]) => programs.map((p) => ({ value: p.
 
 const starting = useAction((prepare: boolean) => previews.start(props.preview.of, prepare), { failed: 'The app was not restarted.' });
 const stopping = useAction(() => previews.stop(props.preview.of), { failed: 'The app was not stopped.' });
-const more: MenuItem<'again' | 'prepare' | 'change'>[] = [
+/** The working copies have hooks that get them ready; the person's own folders get none. */
+const hasHooks = computed(() => {
+  const of = workspace.state?.workspace;
+  return props.preview.of !== FOLDER && !!of?.folders.some((folder) => listOf(of, folder, CHECKOUT).length);
+});
+const more = computed((): MenuItem<'again' | 'prepare' | 'change'>[] => [
   { id: 'again', label: 'Restart', icon: 'refresh' },
-  { id: 'prepare', label: 'Run setup and restart', icon: 'refresh' },
+  ...hasHooks.value ? [{ id: 'prepare', label: 'Run hooks and restart', icon: 'refresh' } as const] : [],
   { id: 'change', label: 'Edit start command…', icon: 'edit', separated: true },
-];
-function choose(id: (typeof more)[number]['id']) {
+]);
+function choose(id: 'again' | 'prepare' | 'change') {
   if (id === 'change') emit('change');
   else void starting.run(id === 'prepare');
 }
