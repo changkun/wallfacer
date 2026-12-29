@@ -20,6 +20,7 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair` |
 | production | The sources of errors | Makes tasks of new errors, see [Tasks That Make Themselves](#tasks-that-make-themselves), and tells the person | `errors` for the tasks |
 | issue-labels | The open issues with the label of the workspace | Makes tasks of them, see [Tasks That Make Themselves](#tasks-that-make-themselves) | `issues` |
+| release | What waits for a release, and what the host says about it | Makes the release that is due, see [Releases Without a Person](#releases-without-a-person) | `release` |
 | issues | Tasks whose work has landed and whose issue is still open | Closes the issue, see [A Task for an Issue](shipping.md#a-task-for-an-issue) | None, always on |
 | needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
 
@@ -33,7 +34,7 @@ All switches are off at first, are stored with the workspace, and are changed wi
 
 - **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
 - **A watcher looks twice.** The first look may be slow, because it can ask git, and holds no lock. The second is taken by `internal/work` in the same step as the change. A watcher that has asked git hands in the task as it was then (`Test`, `Sync`, `Accept`), and one that has gone by the store a condition (`Start`, `GoOn`). When the task is another one by now, nothing happens, and the watcher looks again with its next pass. The requests of a person go through the same methods and are refused with `task_changed`. One slow repository would otherwise hold up the replies in every workspace.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit and auto-review, 60 for issues and 2 minutes for issue-labels and host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit and auto-review, 60 for issues and 2 minutes for issue-labels, release and host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
 - **A closed board has no pass under way.** A pass that a request has started (`startPasses`) ends with the board, which is no failure.
 - **Work behind its branch is accepted.** Nothing brings waiting work up to date by itself, because that would change a diff that somebody has read. The [line of merges](git-worktrees.md#commit-pipeline) syncs it and runs the hooks on the result, so auto-submit only looks for conflicts that nobody has solved.
 - **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-test, auto-review and auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) have failed three times or could not run.
@@ -82,6 +83,20 @@ The host watcher does by itself what a person does with "Fix it" and "Send to ag
 - **They vouch for what was there at that moment** (`issues.Asked.Vouched`). When an outsider has changed the title or the text later, the issue is left until the label is set again. Comments that outsiders have written or changed later are left out. Such an issue is read again only when it changes.
 - **A label that is nowhere is refused** when it is set (`issue_label_unknown`). It would wait without a word.
 - **It is made in the name of the workspace**: `created_by` and the organization are those of its record, because no request has a person.
+
+### Releases Without a Person
+
+`makeReleases` in `internal/handler/automation_release.go` makes the release that is due, with the version that the dialog proposes first and through the same function (`makeRelease`). The switch `release` is `off`, `merge`, `day` or `week`, and is stored with the time of the choice (`shipchoice.Alone`).
+
+- **What is due follows from git** (`shipping.Source.DueRelease`): the last release is the newest version tag, and what waits are the commits after it. There is no clock of ours, so a computer that slept for a week makes one release, one that somebody else has made counts, and a restart changes nothing.
+- **A choice releases nothing at once.** `merge` counts from commits that are newer than the choice, and `day` and `week` from the choice when the last release is older.
+- **A branch that fails is not released**, also when an older commit has passed. While GitHub gives no answer nothing is due, because the branch could fail.
+- **The first release is for the person**, because nothing shows how versions look there.
+- **It is noted before it begins**, as an `Attempt` in `automation.json`. When the server finds one without an end, it looks whether the remote has the version. If not, that is a failure, because a command could have done half of its work.
+- **A commit whose release has failed is not tried again.** The page Shipping has the reason as `failed_release`, the person is told, and the next commit is tried. A release that the person makes ends the failure.
+- **Nothing was tried** while the hooks for after a release are not allowed or the person has changes in the folder that the command works in. It is looked at again later.
+- **Tags are fetched before it is decided.** When the remote refuses a version that it has by then, another computer was faster, which is no failure.
+- **A rule that leaves releases to the owners** holds the switch of everybody else.
 
 ### Telling the Person
 

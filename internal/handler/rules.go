@@ -151,7 +151,7 @@ func (b *Board) boardRules() *boardRules {
 		}
 	}
 	for automation := range actOf {
-		if !b.lets(automation) {
+		if !b.lets(automation) || automation == "release" && !b.mayReleaseAlone() {
 			shown.Idle = append(shown.Idle, automation)
 		}
 	}

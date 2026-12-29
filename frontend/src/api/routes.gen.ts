@@ -108,6 +108,7 @@ import type {
   PullToReview,
   RecordPage,
   ReleaseResult,
+  ReleaseRhythm,
   ReleasedHooks,
   ReviewStarted,
   ReviewTranscript,
@@ -295,7 +296,7 @@ export interface Routes {
   'GET ': {
     answer: WorkspaceState;
   };
-  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair, errors, issues with issue_label). */
+  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair, errors, issues with issue_label, release). */
   'PUT /automation': {
     body: {
       autoimplement?: boolean | null;
@@ -306,6 +307,7 @@ export interface Routes {
       errors?: boolean | null;
       issues?: boolean | null;
       issue_label?: string | null;
+      release?: ReleaseRhythm | null;
     };
     answer: AutomationSwitches;
   };

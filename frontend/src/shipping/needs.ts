@@ -29,6 +29,7 @@ export function needsOf(page: Page, production: State | undefined) {
   const needs = {
     down,
     failing: page.repositories.flatMap((repository) => (repository.failure ? [{ repository, failure: repository.failure }] : [])),
+    unreleased: page.repositories.flatMap((repository) => (repository.failed_release ? [{ repository, failed: repository.failed_release }] : [])),
     errors: (production?.errors ?? []).filter((note) => waitsForMe(note) && !down.some((d) => d.note === note)),
     works: [...worksOf(page, page.coming), ...worksOf(page, page.others)].filter(needsPerson),
     deployments: page.repositories.flatMap((r) => r.deployed.filter((d) => d.waits)),

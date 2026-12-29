@@ -273,18 +273,18 @@ func (b *Board) mayHaveBroken(ctx context.Context) bool {
 	return slices.ContainsFunc(b.store.ListTasks(ctx, true), func(t store.Task) bool { return time.Since(lastLanding(&t)) < productionHot })
 }
 
-const pathOfProduction = "/shipping"
+const pathOfShipping = "/shipping"
 
 func (b *Board) noticeOfProduction(news []production.News) notice.Notice {
 	if len(news) == 1 {
 		title, text := sayProduction(news[0])
-		return b.noticeAbout(title, text, pathOfProduction)
+		return b.noticeAbout(title, text, pathOfShipping)
 	}
 	titles := make([]string, 0, len(news))
 	for _, n := range news {
 		titles = append(titles, sanitize.Truncate(n.Title, longestSaid/4))
 	}
-	return b.noticeAbout(fmt.Sprintf("%d new errors in production", len(news)), sanitize.Truncate(strings.Join(titles, ", "), longestSaid), pathOfProduction)
+	return b.noticeAbout(fmt.Sprintf("%d new errors in production", len(news)), sanitize.Truncate(strings.Join(titles, ", "), longestSaid), pathOfShipping)
 }
 
 // sayProduction says what is wrong as the title of a message and the text below it.
@@ -305,7 +305,7 @@ func (b *Board) addProduction(ctx context.Context, d *Day) error {
 	}
 	for _, n := range shipping.Unanswered(states, b.store.TasksForPrincipal(ctx, principalFrom(ctx), true)) {
 		title, text := sayProduction(n)
-		d.Waiting = append(d.Waiting, DayItem{Workspace: b.id, Title: title, Text: text, Path: pathOfProduction, At: n.First})
+		d.Waiting = append(d.Waiting, DayItem{Workspace: b.id, Title: title, Text: text, Path: pathOfShipping, At: n.First})
 	}
 	return nil
 }

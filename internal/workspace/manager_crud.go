@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -288,11 +289,12 @@ type Switches struct {
 	ErrorsSince   *time.Time // the zero time takes it back
 	Issues        *bool
 	IssueLabel    *string
+	Releases      *shipchoice.Alone
 }
 
 // Switches returns the stored switches of the workspace.
 func (w Workspace) Switches() Switches {
-	return Switches{w.Autoimplement, w.Autotest, w.Autosubmit, w.Review, w.Repair, w.ErrorsSince, w.Issues, w.IssueLabel}
+	return Switches{w.Autoimplement, w.Autotest, w.Autosubmit, w.Review, w.Repair, w.ErrorsSince, w.Issues, w.IssueLabel, w.Releases}
 }
 
 // SetSwitches stores the switches that are set in s for a workspace.
@@ -305,6 +307,7 @@ func (m *Manager) SetSwitches(id string, s Switches) error {
 		ws.Repair = cmp.Or(s.Repair, ws.Repair)
 		ws.Issues = cmp.Or(s.Issues, ws.Issues)
 		ws.IssueLabel = cmp.Or(s.IssueLabel, ws.IssueLabel)
+		ws.Releases = cmp.Or(s.Releases, ws.Releases)
 		if ws.ErrorsSince = cmp.Or(s.ErrorsSince, ws.ErrorsSince); ws.ErrorsSince != nil && ws.ErrorsSince.IsZero() {
 			ws.ErrorsSince = nil
 		}

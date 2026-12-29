@@ -23,6 +23,9 @@ func (b *Board) automationRows(ctx context.Context) []string {
 	if b.hasIssues(ctx) {
 		rows = append(rows, "issues")
 	}
+	if b.hasReleases(ctx) {
+		rows = append(rows, "release")
+	}
 	if b.hasErrors(ctx) {
 		rows = append(rows, "errors")
 	}

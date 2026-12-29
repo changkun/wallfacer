@@ -195,12 +195,14 @@ What must not go wrong:
 | Case | What happens |
 |---|---|
 | A merge is under way | A tag names one commit that was checked, so it does not matter. A command works on the folder: it waits for the line, holds it, and then looks again whether its commit is the newest. If it is not, the next look decides |
-| The server stops in the middle | The attempt is written down before it begins. The same commit is not tried again by itself |
-| It fails | The same. The person is notified, sees it on the page Shipping, and releases by hand or merges something |
+| The server stops in the middle | The attempt is written down before it begins. The next server looks whether the remote has the version. If not, it has failed |
+| It fails | The same commit is not tried again by itself. The person is notified, sees it on the page Shipping, and releases by hand or merges something |
+| The hooks for after a release are not allowed yet | The person is notified in the same way. Nothing was tried, so it is made after they have allowed them |
+| The person has changes in the folder where the command works | Nothing was tried. The switch has the reason, and the next look decides |
 | Another computer releases at the same moment | The tags are fetched first. When the tag is there although it was not, that is no failure |
 | Two workspaces have the same folder | One release of a folder at a time, and the second look finds nothing to release |
 
-Afterwards the release is in the list Releases with "Released automatically". Success is no notice.
+Afterwards the release is in the list Releases, marked "automatic". Success is no notice.
 
 ## Data
 
@@ -212,23 +214,23 @@ Afterwards the release is in the list Releases with "Released automatically". Su
 | `issues` | bool | |
 | `issue_label` | string | |
 | `errors_since` | time | since when errors become tasks. Absent while the switch is off |
-| `release` | string | `merge`, `day` or `week`. Absent for off |
-| `release_since` | time | since when it is chosen |
+| `releases` | object | `rhythm`, which is `off`, `merge`, `day` or `week`, and `since`, the time of the choice. Absent until the first choice |
 
 `automation.json` in the folder of the workspace's tasks, the book of what was done by itself:
 
 ```go
-type Book struct {
+type pages struct {
 	Taken    map[string]time.Time // by what the task is about: an issue or an error
 	Waited   time.Time            // when the person was told that errors wait
-	Releases map[string]Attempt   // the last one of each folder
-	Made     []Release            // folder and tag of those that were made
+	Attempts map[string]Attempt   // the last release of each folder that was tried
+	Released map[string][]string  // the versions of each folder that were made so
 }
 type Attempt struct {
 	Commit, Version string
 	At              time.Time
-	Failed          string // the sentence for the person; "" while it runs and after it worked
-	Done            bool
+	Ended           bool   // false while it runs, and after the server stopped in the middle
+	Failed          string // the sentence for the person
+	Held            bool   // nothing was tried yet, because it waits for an answer of the person
 }
 ```
 

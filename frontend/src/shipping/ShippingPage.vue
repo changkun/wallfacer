@@ -53,7 +53,7 @@ const repositories = computed(() => page.data.value?.repositories ?? []);
 const several = computed(() => repositories.value.length > 1);
 /** The one that the address names, or the first with something to do. */
 const repository = computed(() => repositories.value.find((r) => r.name === route.query.repository)
-  ?? repositories.value.find((r) => r.failure) ?? repositories.value.find((r) => r.by_tag && r.waiting_total) ?? repositories.value[0]);
+  ?? repositories.value.find((r) => r.failure) ?? repositories.value.find((r) => r.failed_release) ?? repositories.value.find((r) => r.by_tag && r.waiting_total) ?? repositories.value[0]);
 const linkOf = (r: Repository) => ({ path: route.path, query: { ...route.query, repository: r.name } });
 const needs = computed(() => !!page.data.value && needsOf(page.data.value, production.data.value).any);
 

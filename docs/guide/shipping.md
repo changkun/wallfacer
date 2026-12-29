@@ -134,7 +134,9 @@ Later work stays. Only files are reverted: what the change did while it was in u
 
 Without a command, Wallfacer writes the notes from the titles of the tasks, which you can change, makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
 
-A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over. Only a person releases; the automation never does.
+A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over.
+
+[**Release**](automation.md) in the automation does this for you after every merge, once a day or once a week, as soon as the checks of your branch have passed. The first release is always yours.
 
 ## Who approved a change
 

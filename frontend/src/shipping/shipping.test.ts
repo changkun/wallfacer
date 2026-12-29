@@ -70,6 +70,20 @@ test('the page begins with how much is not released, and the commits are below',
   expect(control('tally on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally');
 });
 
+test('a release that was not made by itself has its reason, and the next one is marked', async () => {
+  const failed = { commit: commit(2), version: 'v0.7.1', at: minutesAgo(5), reason: 'The remote repository did not take the tag, so nothing was released.' };
+  const [last] = aRepository().releases;
+  await open(aPage({ repositories: [
+    aRepository({ folder: '/code/site', name: 'site' }),
+    aRepository({ failed_release: failed, releases: [{ ...last!, automatic: true }, { ...last!, tag: 'v0.6.0' }] }),
+  ] }));
+  expect(textsIn(part('Waiting for you'))).toBe('v0.7.1 of tally was not released The remote repository did not take the tag, so nothing was released.');
+  expect(heading(), 'the page opens with it').toBe('6 commits since v0.7.0');
+  expect(control('tally on GitHub')).toBeTruthy();
+  await tab('Releases');
+  expect([...part('Releases').querySelectorAll('.release__size')].map(wordsOf)).toEqual(['40 commits, 31 tasks, automatic', '40 commits, 31 tasks']);
+});
+
 test('the heading fits what there is to release', async () => {
   const shown = async (over: Parameters<typeof aRepository>[0]) => {
     document.body.innerHTML = '';

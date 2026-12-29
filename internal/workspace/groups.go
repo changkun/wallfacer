@@ -65,6 +65,8 @@ type Workspace struct {
 	// Issues has the issues with the label IssueLabel become tasks.
 	Issues     *bool   `json:"issues,omitzero"`
 	IssueLabel *string `json:"issue_label,omitzero"`
+	// Releases are those that are made without a person.
+	Releases *shipchoice.Alone `json:"releases,omitzero"`
 
 	// Shipping is how the work of all repositories gets to its users, and
 	// ShippingOf has the choices of those that differ, by folder. ShippingFor says

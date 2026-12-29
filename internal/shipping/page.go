@@ -121,6 +121,8 @@ type Repository struct {
 	Command string `json:"command"`
 	// Releasing is true while a release is being made.
 	Releasing bool `json:"releasing"`
+	// FailedRelease is the last one that was to be made without a person and was not, or null.
+	FailedRelease *FailedRelease `json:"failed_release"`
 	// ByOwners is set when a rule leaves releases to the owners of the organization and the
 	// person is none.
 	ByOwners OwnersOnly `json:"by_owners,omitzero"`
@@ -213,6 +215,18 @@ type Released struct {
 	// Commits is how many came with it, and Kinds what the newest of them were.
 	Commits int                 `json:"commits"`
 	Kinds   []release.KindCount `json:"kinds"`
+	// Automatic is true when it was made without a person.
+	Automatic bool `json:"automatic,omitzero"`
+}
+
+// FailedRelease is a release that was not made, with the reason in a sentence.
+//
+//ts:export
+type FailedRelease struct {
+	Commit  string    `json:"commit"`
+	Version string    `json:"version"`
+	At      time.Time `json:"at"`
+	Reason  string    `json:"reason"`
 }
 
 // Deployed is the last deployment to an environment. State is passed for one that
@@ -248,6 +262,10 @@ type Source struct {
 	Command   string
 	Releasing bool
 	ByOwners  OwnersOnly // see [Repository]
+	// Automatic has the versions that were made without a person, and Failed is the last such
+	// release when it was not made.
+	Automatic []string
+	Failed    *FailedRelease
 }
 
 // Work is what a task did, or does, in one repository.
@@ -319,10 +337,11 @@ func repository(s Source, work []Work) Repository {
 	r.Waiting = changes(s.History.Waiting, work, commits)
 	r.WaitingTasks = tasksIn(r.Waiting)
 	r.Failure = failureNote(s, work)
-	r.Releasable = releasable(s)
+	r.Releasable, r.FailedRelease = releasable(s), s.failedRelease()
 	for _, rel := range s.History.Releases {
 		r.Releases = append(r.Releases, Released{
 			Tag: rel.Tag, At: rel.At, Tasks: tasksIn(changes(rel.Commits, work, nil)), Commits: rel.Total, Kinds: release.Kinds(rel.Commits),
+			Automatic: slices.Contains(s.Automatic, rel.Tag),
 		})
 	}
 	if page := s.Known.State.Release; page != nil && len(r.Releases) > 0 {

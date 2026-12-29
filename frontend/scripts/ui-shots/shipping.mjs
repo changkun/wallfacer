@@ -44,7 +44,7 @@ const waiting = [
   commit('19fb5d08', 3010, 'feat: remember the last project'), commit('ab30e7c1', 3090, 'docs: how to go back to an earlier copy', { author: 'Bo Chen' }),
 ];
 const repository = {
-  folder, name: 'tally', branch: 'main', url: HOST, known_at: ago(1), checks: 'passed', failure: null,
+  folder, name: 'tally', branch: 'main', url: HOST, known_at: ago(1), checks: 'passed', failure: null, failed_release: null,
   waiting, waiting_tasks: 3, waiting_total: total(DAYS), course: course(DAYS), by_tag: true, releasing: false, next: ['v0.4.1', 'v0.5.0', 'v1.0.0'], releasable: sha('37f0b815'), command: '',
   deployed: [
     { environment: 'preview', commit: sha('37f0b815'), at: ago(80), url: 'https://preview.tally.example', state: 'passed', waits: false },

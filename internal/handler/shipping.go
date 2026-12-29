@@ -159,6 +159,9 @@ func (b *Board) shippingOf(ctx context.Context, folder string, choice shipchoice
 	}
 	source.Tags, source.Command = choice.Release == shipchoice.ReleaseTag, choice.Command
 	source.Releasing, source.ByOwners = b.releases.running(folder), b.releasedBy(folder, choice)
+	if source.Automatic, source.Failed, err = b.releasedAlone(folder); err != nil {
+		logger.Handler.WarnContext(ctx, "it is not known which releases were made without a person", "folder", folder, "error", err)
+	}
 	return source
 }
 
@@ -294,10 +297,8 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	// Any other error is one of the commit, which the release itself finds.
-	if err := b.runner.MayRelease(r.Context(), b.key, req.Folder, req.Commit); isHeld(err) {
-		b.releaseHeld.Store(&heldRelease{req.Folder, req.Commit})
-		fail(w, r, failHooksToAllow, err)
+	if refused := b.letHooks(r.Context(), req.Folder, req.Commit); refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	if !b.releases.begin(req.Folder) {
@@ -328,7 +329,20 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
+	if err := b.book.Forget(req.Folder); err != nil {
+		logger.Handler.WarnContext(ctx, "a release that was not made stays on the page although there is one now", "folder", req.Folder, "error", err)
+	}
 	reply.JSON(w, http.StatusOK, result)
+}
+
+// letHooks refuses a release while the person has not allowed the hooks that come after it.
+// Any other error is one of the commit, which the release itself finds.
+func (b *Board) letHooks(ctx context.Context, folder, commit string) *refusal {
+	if err := b.runner.MayRelease(ctx, b.key, folder, commit); isHeld(err) {
+		b.releaseHeld.Store(&heldRelease{folder, commit})
+		return &refusal{failure: failHooksToAllow, cause: err}
+	}
+	return nil
 }
 
 // makeRelease makes a release, with a tag that has the notes or with the command of the
@@ -350,6 +364,7 @@ func (b *Board) makeRelease(ctx context.Context, order release.Order, command, n
 		return shipping.ReleaseResult{}, notReleased(err, output)
 	}
 	b.released.Store(new(time.Now()))
+	b.boards.settings.Publish(struct{}{}) // after the first one, others can be made without a person
 	result := shipping.ReleaseResult{Tag: order.Tag, Output: output}
 	if err := b.runner.Released(context.WithoutCancel(ctx), b.key, order.Dir, order.Tag); err != nil {
 		logger.Handler.ErrorContext(ctx, "the hooks after a release do not begin", "folder", order.Dir, "tag", order.Tag, "error", err)

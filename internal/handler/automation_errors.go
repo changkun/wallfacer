@@ -146,7 +146,7 @@ func (b *Board) tellErrorsWait(ctx context.Context, left int) bool {
 		logger.Handler.WarnContext(ctx, "it is not known whether the person knows of the errors that wait", "workspace", b.id, "error", err)
 	}
 	if tell {
-		b.crier(ctx, b.noticeAbout(counted(left, "new error")+" in production", fmt.Sprintf("No tasks were created for them, because the limit is %d a day", mostFromErrors), pathOfProduction))
+		b.crier(ctx, b.noticeAbout(counted(left, "new error")+" in production", fmt.Sprintf("No tasks were created for them, because the limit is %d a day", mostFromErrors), pathOfShipping))
 	}
 	return tell
 }

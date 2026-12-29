@@ -25,7 +25,7 @@ export const aRepository = (over: Partial<Repository> = {}): Repository => ({
     aChange('Smaller menus', 1, { task: { id: 't2', title: 'Smaller menus' }, commits: 4, at: minutesAgo(200), checks: 'passed' }),
   ],
   waiting_tasks: 2, waiting_total: 6, course: { bars: [], kinds: [] }, by_tag: true, releasing: false, next: ['v0.7.1', 'v0.8.0', 'v1.0.0'], releasable: commit(2), deployed: [],
-  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '', commits: 40, kinds: [] }], command: '', ...over,
+  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '', commits: 40, kinds: [] }], command: '', failed_release: null, ...over,
 });
 export const aPage = (over: Partial<Page> = {}): Page => ({ repositories: [aRepository()], coming: [], others: [], others_total: 0, ...over });
 

@@ -106,6 +106,12 @@ func withoutLower(tags []versionTag, i int) []string {
 	return revs
 }
 
+// Any reports whether the repository has had a release, on whatever branch.
+func Any(ctx context.Context, dir string) (bool, error) {
+	tags, err := listTags(ctx, dir)
+	return len(tags) > 0, err
+}
+
 // ErrNoRelease is returned for a version that was not released from the branch.
 var ErrNoRelease = errors.New("there is no such release")
 

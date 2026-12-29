@@ -282,7 +282,8 @@ Then one of two things happens, by the settings:
 What the tag started is shown until it ends: "Release v0.8.0, 3 of 4 jobs passed". When it
 fails, there is the log, "Run again", and "Fix it".
 
-**Only a person releases.** A tag is seen by everybody, and tools keep copies of what it
+**Only a person decides that something is released**, with a press or once and for all with
+the switch [Release](../shared/automation.md#release). A tag is seen by everybody, and tools keep copies of what it
 named. For the same reason wallfacer never moves or deletes a tag. A broken release is
 followed by the next version.
 
@@ -362,7 +363,7 @@ value or field, not another design.
 
 - No force push, and no tag is moved or deleted.
 - Nothing leaves this computer before a person chose a way that does so.
-- A release is started by a person. Automation may land work, and does not release it.
+- A release is started by a person, or follows a rhythm that a person has chosen.
 - Without a host, and without a network, landing on this computer works as today.
 
 ## Steps
@@ -404,7 +405,7 @@ Steps 1 to 6 are built. Step 7 waits for the server.
 1. **May an owner fix a choice**, so that a workspace cannot leave out the pull request?
    The host can refuse the push already, which is the stronger rule. Suggested: later,
    when a team without such a rule asks for it.
-2. **A release on a schedule?** Suggested: no, see the constraint. A routine can prepare
-   one, and a person presses.
+2. **A release on a schedule?** Yes, see [What Runs by Itself](../shared/automation.md#release)
+   for what it does not release.
 3. **Is the release dialog also for *each landing*?** Some teams deploy each commit and
    still name versions. Suggested: they choose *a tag*; deployments are shown with it too.

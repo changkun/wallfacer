@@ -186,6 +186,7 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		}
 	}
 	maps.Copy(needs, b.failedAfterwards(tasks))
+	maps.Copy(needs, b.failedReleases())
 	maps.Copy(needs, b.hooksToAllow(held))
 	maps.Copy(needs, b.asksOfTeam())
 	if lands.IsZero() {
@@ -298,7 +299,7 @@ func (b *Board) tellOfFailure(ctx context.Context, folder string, broken brokenB
 		return
 	}
 	about := fmt.Sprintf("%s fails in %s", broken.source.Branch, broken.source.Name)
-	b.crier(ctx, b.noticeAbout(about, "Since “"+broken.note.Subject+"”", "/shipping"))
+	b.crier(ctx, b.noticeAbout(about, "Since “"+broken.note.Subject+"”", pathOfShipping))
 }
 
 // hasJustLanded reports whether the checks of the work of a task may still run on

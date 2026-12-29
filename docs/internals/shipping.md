@@ -149,7 +149,7 @@ A task whose commits a part would cut is read to its end, so a change never has 
 
 A command can commit and push, so it holds the line of the repository (`Runner.HoldRepository`): it waits for the landing at work, and the next landing waits for it. A tag alone holds nothing. There is one release at a time for each repository, also when it is in two workspaces.
 
-Only a press makes a release. No watcher calls these functions.
+`makeRelease` in `internal/handler/shipping.go` does this for a press and for the [automation](automation.md#releases-without-a-person), and then has the [hooks after a release](hooks.md#once-work-is-with-others) begin.
 
 ## What Comes Back From Production
 
