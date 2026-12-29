@@ -85,6 +85,7 @@ watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
   gap: 8px;
   padding: 18px 20px 16px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .confirm-within > .confirm {
   display: flex;
