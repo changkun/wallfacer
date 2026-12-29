@@ -57,9 +57,31 @@ func (w *Work) Test(ctx context.Context, seen *store.Task, by store.Trigger, pro
 	})
 }
 
-// RunHook runs a hook again that ran when the agents of a waiting task were done. What follows
-// is the same as after a turn, and how often its hooks have failed counts from here.
+// RunHook has the work of a waiting task checked again by what was a run of its hooks: a hook
+// that ran when its agents were done, or a review.
 func (w *Work) RunHook(ctx context.Context, id uuid.UUID, run string) error {
+	return w.checkAgain(ctx, id, func(seen *store.Task) (start func(Agents), err error) {
+		at := slices.IndexFunc(seen.Hooks, func(r store.HookRun) bool { return r.ID == run && (r.Moment == hooks.Done || r.Kind == hooks.Review) })
+		if at < 0 {
+			return nil, ErrNotRepeatable
+		}
+		if last := seen.Hooks[at]; last.Kind == hooks.Review {
+			return func(a Agents) { a.ReviewBackground(id, last.Method) }, nil
+		}
+		return func(a Agents) { a.HooksBackground(id, seen.Hooks[at].Of) }, nil
+	})
+}
+
+// Review has other agents review the work of a waiting task by a method.
+func (w *Work) Review(ctx context.Context, id uuid.UUID, method hooks.Method) error {
+	return w.checkAgain(ctx, id, func(*store.Task) (func(Agents), error) {
+		return func(a Agents) { a.ReviewBackground(id, method) }, nil
+	})
+}
+
+// checkAgain has the work of a waiting task checked, by what find returns for it. What follows is
+// the same as after a turn, and how often the checks have failed counts from here.
+func (w *Work) checkAgain(ctx context.Context, id uuid.UUID, find func(*store.Task) (start func(Agents), err error)) error {
 	return w.alone(func(h held) error {
 		seen, err := h.task(ctx, id)
 		if err != nil {
@@ -68,15 +90,15 @@ func (w *Work) RunHook(ctx context.Context, id uuid.UUID, run string) error {
 		if seen.Status != store.TaskStatusWaiting {
 			return &StatusError{seen.Status}
 		}
-		at := slices.IndexFunc(seen.Hooks, func(r store.HookRun) bool { return r.ID == run && r.Moment == hooks.Done })
-		if at < 0 {
-			return ErrNotRepeatable
+		start, err := find(seen)
+		if err != nil {
+			return err
 		}
 		if err := h.w.ws.Tasks.CheckAgain(ctx, id); err != nil {
 			return err
 		}
 		h.left(ctx, seen, store.TaskStatusInProgress, store.TriggerUser)
-		h.w.server.agents.HooksBackground(id, seen.Hooks[at].Of)
+		start(h.w.server.agents)
 		return nil
 	})
 }

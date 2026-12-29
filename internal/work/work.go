@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -33,6 +34,8 @@ type Agents interface {
 	// HooksBackground runs the hooks of work that is done: the one again, by its
 	// [hooks.Hook.Of], and those of which it is not known what they come to.
 	HooksBackground(task uuid.UUID, again string)
+	// ReviewBackground has other agents review work that is done.
+	ReviewBackground(task uuid.UUID, method hooks.Method)
 	// SyncWorktreesBackground puts the task back to a status when it is done, and calls ended
 	// after that.
 	SyncWorktreesBackground(task uuid.UUID, back store.TaskStatus, ended ...func())

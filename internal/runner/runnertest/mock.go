@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -146,6 +147,9 @@ func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackgroun
 
 // HooksBackground records the hooks as a run, too.
 func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
+
+// ReviewBackground records the review as a run, too.
+func (m *MockRunner) ReviewBackground(taskID uuid.UUID, _ hooks.Method) { m.RunBackground(taskID) }
 
 // HookReader reads HookLive, whichever run is asked for.
 func (m *MockRunner) HookReader(string) *livelog.Reader {

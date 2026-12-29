@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -236,6 +237,12 @@ func (r *Runner) TestBackground(taskID uuid.UUID, prompt string) {
 // HooksBackground runs the hooks of finished work and returns at once. See [Runner.RunHooks].
 func (r *Runner) HooksBackground(taskID uuid.UUID, again string) {
 	r.taskBackground("run", taskID, func() { r.RunHooks(taskID, again) })
+}
+
+// ReviewBackground has other agents review finished work and returns at once. See
+// [Runner.RunReview].
+func (r *Runner) ReviewBackground(taskID uuid.UUID, method hooks.Method) {
+	r.taskBackground("run", taskID, func() { r.RunReview(taskID, method) })
 }
 
 // taskBackground runs fn for a task on a goroutine that Shutdown waits for,

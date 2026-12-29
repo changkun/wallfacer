@@ -32,7 +32,7 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 		if task.Status == store.TaskStatusInProgress {
 			r.movePictures(task.ID, task.WorktreePaths)
 			t := r.recordIn(s, task.ID)
-			if hooksRan(&task) && len(missingWorktrees(task)) == 0 {
+			if _, open := hooksRan(&task); open && len(missingWorktrees(task)) == 0 {
 				t.openCopies(ctx, task)
 				r.hooking.goesOn(task.ID)
 				continue
@@ -75,32 +75,36 @@ func (t taskRecord) openCopies(ctx context.Context, task store.Task) {
 	}
 }
 
-// hooksRan reports whether the agents of a task in progress had finished and its hooks ran when
-// the server stopped: no agent has begun since, but those of the hooks.
-func hooksRan(task *store.Task) bool {
+// hooksRan reports whether the agents of a task in progress had finished and its hooks ran, or a
+// review, when the server stopped: no agent has begun since, but theirs. It returns the last run.
+func hooksRan(task *store.Task) (last store.HookRun, open bool) {
 	ofHooks := map[int]bool{}
-	var last store.HookRun
 	for _, run := range task.Hooks {
 		for _, answer := range run.Answers {
 			ofHooks[answer.Turn] = true
 		}
-		if run.Moment == hooks.Done && run.Started.After(last.Started) {
+		if (run.Moment == hooks.Done || run.Kind == hooks.Review && run.Outcome == hooks.Stopped) && run.Started.After(last.Started) {
 			last = run
 		}
 	}
-	return last.ID != "" && !task.IsTestRun && !slices.ContainsFunc(task.Steps, func(s store.StepRun) bool {
+	return last, last.ID != "" && !task.IsTestRun && !slices.ContainsFunc(task.Steps, func(s store.StepRun) bool {
 		return !ofHooks[s.Turn] && s.Started.After(last.Started)
 	})
 }
 
-// KeepHooks goes on with the hooks that ran on finished work when the server stopped, in every
+// KeepHooks goes on with the hooks or the review that ran on finished work when the server stopped, in every
 // workspace that is open or opened later. It returns when ctx ends.
 func (r *Runner) KeepHooks(ctx context.Context) {
 	r.atEveryOpening(ctx, func(h home) {
 		for _, task := range h.store.ListTasksByStatus(ctx, store.TaskStatusInProgress) {
-			if r.hooking.takesUp(task.ID) {
-				r.HooksBackground(task.ID, "")
+			if !r.hooking.takesUp(task.ID) {
+				continue
 			}
+			if last, _ := hooksRan(&task); last.Kind == hooks.Review {
+				r.ReviewBackground(task.ID, last.Method)
+				continue
+			}
+			r.HooksBackground(task.ID, "")
 		}
 	})
 }

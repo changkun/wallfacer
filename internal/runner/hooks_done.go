@@ -107,6 +107,37 @@ func (x *taskRun) atDone(ctx context.Context, err error) error {
 	return x.whileJoined(ctx, x.lookOver)
 }
 
+// byHooks is the part of a run without an agent of the task. The error is that of atDone.
+func (x *taskRun) byHooks(ctx context.Context) error {
+	if x.review == "" {
+		return x.atDone(ctx, nil)
+	}
+	return x.whileJoined(ctx, x.haveReviewed)
+}
+
+// haveReviewed has other agents review the work. The error is a [*verdict] unless it passes.
+func (x *taskRun) haveReviewed(ctx context.Context) error {
+	task, err := x.read()
+	if err != nil {
+		return err
+	}
+	d := due{Hook: x.r.reviewBy(task, x.review)}
+	ctx, cancel := context.WithTimeout(ctx, d.Limit(hooks.Landing))
+	defer cancel()
+	end, err := x.r.review(ctx, x.taskRecord, task, d.Hook, x.turns+1, x.meter)
+	switch {
+	case x.staysAsItIs():
+		return errStopped
+	case err != nil:
+		return fmt.Errorf("review the work: %w", err)
+	case end.Outcome == hooks.Failed:
+		return &verdict{failures: []string{x.sayFailure(d, end)}}
+	case end.Outcome != hooks.Passed:
+		return &verdict{open: true}
+	}
+	return nil
+}
+
 // lookOver runs the hooks. The error is a [*verdict] unless all have passed.
 func (x *taskRun) lookOver(ctx context.Context) error {
 	if x.r.isStopped(x.id) {
@@ -319,7 +350,7 @@ func (x *taskRun) hookChanged(hook hooks.Hook, before trees) trees {
 // sayFailure is what the agent hears of a hook that has failed.
 func (x *taskRun) sayFailure(d due, end hookEnd) string {
 	folder := x.r.folderOf(x.id)
-	if d.Kind() == hooks.Instruction {
+	if d.Kind() != hooks.Command {
 		return folder.howToPutRight(d.Hook, end)
 	}
 	in := ""

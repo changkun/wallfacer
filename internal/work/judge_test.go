@@ -176,3 +176,18 @@ func TestRunHook_Again(t *testing.T) {
 		t.Errorf("the task is %s after %d rounds, want the count to begin again", task.Status, task.HookRounds)
 	}
 }
+
+func TestReview(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	id := b.task(store.TaskStatusWaiting)
+	must(t, b.Review(t.Context(), id, hooks.Consensus))
+	b.heard("waiting to in_progress by user", "review: consensus")
+	b.refused(b.Review(t.Context(), id, hooks.OneReviewer), &work.StatusError{Status: store.TaskStatusInProgress})
+
+	run, err := b.tasks.BeginHook(t.Context(), id, store.HookRun{Kind: hooks.Review, Moment: hooks.Landing, Method: hooks.Consensus})
+	must(t, err)
+	must(t, b.tasks.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+	must(t, b.RunHook(t.Context(), id, run))
+	b.heard("waiting to in_progress by user", "review: consensus")
+}

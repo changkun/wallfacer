@@ -69,6 +69,17 @@ func (r *Runner) review(ctx context.Context, t taskRecord, task *store.Task, hoo
 	return end, errors.Join(err, was.putBack(t.ctx))
 }
 
+// reviewBy returns the review of a task by a method, as its workspace has it set.
+func (r *Runner) reviewBy(task *store.Task, method hooks.Method) hooks.Hook {
+	set := r.choicesOf(r.homeOf(task.ID))
+	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
+		if hook := reviewIn(set.HooksAt(folder, hooks.Landing)); hook.Review == method {
+			return hook
+		}
+	}
+	return hooks.Hook{Review: method}
+}
+
 func (r *Runner) reviewersOf(t taskRecord, task *store.Task, hook hooks.Hook, first int, m *meter) *reviewers {
 	by := &reviewers{taskRecord: t, r: r, task: task}
 	role := AgentRole{Slug: "review", Title: hook.Label(), Capabilities: []string{agents.CapWorkspaceRead}}

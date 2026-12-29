@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -31,6 +32,7 @@ type Interface interface {
 	RunBackground(taskID uuid.UUID)
 	TestBackground(taskID uuid.UUID, prompt string)
 	HooksBackground(taskID uuid.UUID, again string)
+	ReviewBackground(taskID uuid.UUID, method hooks.Method)
 	HookReader(run string) *livelog.Reader
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
 

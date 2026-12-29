@@ -162,7 +162,7 @@ func (i *instruction) prompt(ctx context.Context) string {
 // pass.
 func (f taskFolder) howToPutRight(hook hooks.Hook, end hookEnd) string {
 	if end.Verdict != nil {
-		return "Another agent has reviewed your work, and it does not pass:\n\n" + end.Verdict.Against()
+		return "A review has found this:\n\n" + end.Verdict.Against()
 	}
 	answer := end.output()
 	said, all := lastPart(answer, constants.HookOutputLimit), ""

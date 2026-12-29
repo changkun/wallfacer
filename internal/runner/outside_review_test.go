@@ -80,7 +80,7 @@ func TestLandingReview_BeforeTheMerge(t *testing.T) {
 	if outcomes(got) != "Review: passed" || !slices.Equal(votes(t, got), []hooks.Outcome{hooks.Passed}) {
 		t.Errorf("the runs are %s: %+v", outcomes(got), got.Hooks)
 	}
-	if told := b.told(1); !strings.Contains(told, "Another agent has reviewed your work, and it does not pass:\n\n- work.txt:1: The name is cut at a comma.") {
+	if told := b.told(1); !strings.Contains(told, "A review has found this:\n\n- work.txt:1: The name is cut at a comma.") {
 		t.Errorf("the agent is told %q", told)
 	}
 	if !exists(filepath.Join(repo, "quoted.txt")) || exists(filepath.Join(repo, "mine.txt")) {
@@ -166,6 +166,94 @@ func TestLandingReview_IsNotRepeated(t *testing.T) {
 	wantStop(t, b.land(task), store.ProblemInTheWay, "README.md")
 	git(t, repo, "checkout", "README.md")
 	wantDone(t, b.land(task))
+}
+
+// review has the work of a task that waits reviewed, as its person does.
+func (b *bench) review(task *store.Task, method hooks.Method) *store.Task {
+	b.t.Helper()
+	if err := b.store.CheckAgain(b.t.Context(), task.ID); err != nil {
+		b.t.Fatal(err)
+	}
+	b.ReviewBackground(task.ID, method)
+	b.settle()
+	return b.task(task)
+}
+
+// A person can have work reviewed before they accept it, by another method than the one of the
+// workspace. That counts at the landing.
+func TestReview_ByHand(t *testing.T) {
+	t.Parallel()
+	b := ships(t, here, among(rule{Match: "--output-last-message", Replies: []reply{codexSays(passes), codexSays(passes)}}, reviewers(says(fails), says(passes)),
+		rule{Replies: []reply{edits("quoted", "quoted.txt", "yes")}}), runner.NewRepo(t))
+	task := b.addWork("work.txt", "edit")
+
+	got := b.review(task, hooks.OneReviewer)
+	if told := b.told(1); !strings.Contains(told, "A review has found this:\n\n- work.txt:1: The name is cut at a comma.") {
+		t.Errorf("the agent is told %q", told)
+	}
+	if got.Status != store.TaskStatusWaiting || text(got.Result) != "quoted" {
+		t.Errorf("the task is %s with the answer %q", got.Status, text(got.Result))
+	}
+	if run, held := got.NotPassed(); held {
+		t.Errorf("work that has changed is held by %+v", run)
+	}
+
+	got = b.review(task, hooks.Consensus)
+	if run, _ := got.Reviewed(); outcomes(got) != "Review: passed" || run.Method != hooks.Consensus || len(run.Answers) != 3 {
+		t.Errorf("the runs are %+v", got.Hooks)
+	}
+	b.atLanding(one)
+	wantDone(t, b.land(task))
+}
+
+// Work waits when nobody knows whether it passes, and says so.
+func TestReview_ByHandWithoutAnAnswer(t *testing.T) {
+	t.Parallel()
+	hangs := reply{Hold: true}
+	b := ships(t, here, among(reviewers(reply{Stderr: "the account is gone", Exit: 1}, hangs)), runner.NewRepo(t))
+	task := b.addWork("work.txt", "edit")
+	got := b.review(task, hooks.OneReviewer)
+	if run, held := got.NotPassed(); got.Status != store.TaskStatusWaiting || !held || run.Outcome != hooks.Impossible {
+		t.Errorf("the task is %s, and %+v holds it", got.Status, run)
+	}
+
+	if err := b.store.CheckAgain(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.ReviewBackground(task.ID, hooks.OneReviewer)
+	runner.WaitUntil(t, "the reviewer looks", func() bool { return len(b.taskLaunches()) == 2 })
+	if err := b.store.StopTurn(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.StopAgents(task.ID)
+	b.settle()
+	if got := b.task(task); got.Status != store.TaskStatusWaiting || outcomes(got) != "Review: stopped" {
+		t.Errorf("stopped by its person the task is %s with %s", got.Status, outcomes(got))
+	}
+}
+
+// A review that ran when the server stopped begins again.
+func TestReview_AfterARestart(t *testing.T) {
+	t.Parallel()
+	dir := shipsFrom(t, here, runner.NewRepo(t))
+	b := serverIn(t, dir, among(reviewers(held(says(passes)))))
+	task := b.addWork("work.txt", "edit")
+	if err := b.store.CheckAgain(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.ReviewBackground(task.ID, hooks.OneReviewer)
+	runner.WaitUntil(t, "the reviewer looks", func() bool { return len(b.taskLaunches()) == 1 })
+	b.Shutdown()
+	b.store.Close()
+
+	next := serverIn(t, dir, among(reviewers(says(passes))))
+	next.RecoverOrphanedTasks(t.Context(), next.store)
+	go next.KeepHooks(t.Context())
+	runner.WaitUntil(t, "the task waits", func() bool { return next.task(task).Status == store.TaskStatusWaiting })
+	next.settle()
+	if got := next.task(task); outcomes(got) != "Review: passed" {
+		t.Errorf("the runs are %s", outcomes(got))
+	}
 }
 
 // Work that is put on commits of others is not reviewed again. The run says how many of them its
