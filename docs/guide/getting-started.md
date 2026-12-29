@@ -1,6 +1,6 @@
 # Getting Started
 
-This page leads from the installation to a first answer about your project and a first finished task. It takes about ten minutes.
+This page leads from the installation to a first answer about your project and a first finished task. It takes about ten minutes. Neutron is the program that was formerly Wallfacer.
 
 ## What you need
 

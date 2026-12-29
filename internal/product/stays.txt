@@ -35,6 +35,7 @@ wallfacer(-server)?-backup\.json	**	in the backups, so that every version can re
 ruleHolder = \"wallfacer|'unknown' \| 'wallfacer|`wallfacer` or `unknown`|wallfacer: 'Not enforced|\"land\":\"wallfacer|review: 'wallfacer	**	who holds a rule, for programs
 
 # About the old name
+formerly Wallfacer	README.md docs/guide/getting-started.md	for whoever looks for the old name
 (?s)\n## v\d.*	CHANGELOG.md	the sections of released versions are history
 (?i)wallfacer	specs/shared/neutron.md	the spec of the change
 repository stays `wallfacer`	specs/README.md	what the spec says

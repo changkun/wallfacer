@@ -10,7 +10,7 @@
 [![Stars](https://img.shields.io/github/stars/changkun/wallfacer?style=social)](https://github.com/changkun/wallfacer/stargazers)
 [![Last Commit](https://img.shields.io/github/last-commit/changkun/wallfacer)](https://github.com/changkun/wallfacer/commits/main)
 
-Neutron is an autonomous engineering platform. Agents write code faster than anyone can read it, so it brings the engineering around the code as well. Talk an idea through in a chat, write it down as a spec and split it into tasks. Agents carry them out side by side, other agents test and review the result, and what is accepted is merged and pushed. You decide how much of this happens by itself: each step has a switch.
+Neutron, formerly Wallfacer, is an autonomous engineering platform. Agents write code faster than anyone can read it, so it brings the engineering around the code as well. Talk an idea through in a chat, write it down as a spec and split it into tasks. Agents carry them out side by side, other agents test and review the result, and what is accepted is merged and pushed. You decide how much of this happens by itself: each step has a switch.
 
 It is open source and runs on your computer, with the accounts you already have: Claude, OpenAI, Cursor or another provider. You choose a model, and Neutron runs it. Most of Neutron was built with Neutron.
 
