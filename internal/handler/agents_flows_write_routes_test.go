@@ -139,6 +139,10 @@ func TestRegistryRoute_InvalidDefinitions(t *testing.T) {
 		})
 	}
 	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "implement"), http.StatusConflict, "flow_built_in")
+	// No screen can copy a built-in agent, so the refusal does not offer it.
+	for method, route := range map[string]http.HandlerFunc{http.MethodPut: h.UpdateAgent, http.MethodDelete: h.DeleteAgent} {
+		wantResponse(t, callRoute(t, route, method, "/", `{"slug":"impl","title":"Mine"}`, "slug", "impl"), http.StatusConflict, "Add an agent of your own instead.")
+	}
 }
 
 // TestRegistryRoute_AgentHarness stores an agent for every harness that can run
