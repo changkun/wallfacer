@@ -21,13 +21,13 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; /** What speaks against it
           Changed since this spec was updated:
           <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><component :is="isFile(file) ? RouterLink : 'span'" :to="isFile(file) ? fileLink(`${spec.workspace}/${file}`) : undefined" :class="{ link: isFile(file) }" :title="file">{{ shortened(file) }}</component></template>.
         </span>
-        <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
-        <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.keepAsIs(spec)">Mark as up to date</button>
+        <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark stale</button>
+        <button type="button" class="btn quiet" title="Mark as up to date" :disabled="actions.busy()" @click="actions.keepAsIs(spec)">Dismiss</button>
       </div>
       <div v-if="spec.spec.testing_pending" class="notice notice--warn" role="status">
         <AppIcon name="warning" :size="14" />
         <span class="notice__text">The work could not be checked against the spec: {{ spec.spec.testing_pending }}</span>
-        <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markComplete(spec)">Mark as complete</button>
+        <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markComplete(spec)">Complete</button>
       </div>
     </template>
   </div>

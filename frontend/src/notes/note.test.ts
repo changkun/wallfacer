@@ -229,10 +229,10 @@ describe('the brief', () => {
   it('is asked for, and is there soon after the agent is done', async () => {
     const { server, store, note } = await open({ event: EVENT }, { [START]: (): Note => { store({ brief: { state: 'writing' } }); return note(); } });
     await during(press('Brief'));
-    await during(press('Write brief'));
+    await during(press('Write'));
     expect(server.sent(START)).toHaveLength(1);
     expect(says()).toContain('Writing the brief…');
-    expect(() => control('Write brief')).toThrow();
+    expect(() => control('Write')).toThrow();
     store({ brief: { state: 'done', text: 'Two of **three** landed.', since: '2026-12-21T09:40:00Z', from: [{ id: '2026-12-14-planning', title: 'Planning', at: '2026-12-14T10:00:00Z' }] } });
     await pass(4000);
     expect(says()).toMatch(/Two of three landed\. Written .*, from Planning of /);
@@ -243,7 +243,7 @@ describe('the brief', () => {
   it('is tried again when there is none', async () => {
     const { server, store, note } = await open({ event: EVENT, brief: { state: 'failed', problem: 'no_answer' } }, { [START]: (): Note => { store({ brief: { state: 'writing' } }); return note(); } });
     await during(press('Brief'));
-    await during(press('Try again'));
+    await during(press('Retry'));
     expect(server.sent(START)).toHaveLength(1);
     expect(alerts()).toEqual([]);
   });
@@ -286,7 +286,7 @@ describe('the transcript', () => {
     expect(says()).toContain('No transcript yet.');
     await during(press('Add transcript'));
     await during(fill(field('Transcript'), 'Anna: Hello.'));
-    await during(press('Add transcript', document.querySelector('[role="dialog"]')!));
+    await during(press('Add', document.querySelector('[role="dialog"]')!));
     expect(server.sent(`POST ${HERE}/transcript`)).toEqual([{ text: 'Anna: Hello.' }]);
     expect(document.querySelectorAll('ol li')).toHaveLength(3);
   });
@@ -296,7 +296,7 @@ it('is deleted after a question, with what was typed in it', async () => {
   const { server, router } = await open({}, { [`DELETE ${HERE}`]: null });
   await write('More');
   await during(press('More actions'));
-  await during(press('Delete note'));
+  await during(press('Delete'));
   await during(press('Delete'));
   await pass(1000);
   expect(server.calls.map((c) => c.call).filter((c) => !c.startsWith('GET'))).toEqual([`DELETE ${HERE}`]);

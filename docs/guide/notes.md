@@ -22,12 +22,12 @@ An open note has a second tab, **Transcript**, with who said what and when. A tr
 
 ## Recording
 
-Press **Record** at the top of the page for a new note, or on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **Start recording**, and never by itself.
+Press **Record** at the top of the page for a new note, or on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **Start**, and never by itself.
 
 You can record:
 
 - **Microphone**: you, and everybody in the room.
-- **Microphone and call audio**: the others in a call too. Your browser then asks which tab or screen to share; switch on its sound there. The picture is not used. Chrome and Edge can do this. The sound of a whole Mac needs macOS 14.2 and a current version of either. Safari and Firefox record the microphone only.
+- **Microphone + call**: the others in a call too. Your browser then asks which tab or screen to share; switch on its sound there. The picture is not used. Chrome and Edge can do this. The sound of a whole Mac needs macOS 14.2 and a current version of either. Safari and Firefox record the microphone only.
 
 While it records, a line at the top of every page shows the time, the note and **Stop**. You can go to other pages and other workspaces. Closing the tab ends the recording, and the browser asks first. The line says when something is wrong, for example that the microphone is muted. When Wallfacer does not answer for a while, the sound stays in the tab and is sent later.
 
@@ -39,7 +39,7 @@ A note can be recorded more than once, up to 8 hours in all. The new part gets b
 
 A recording is transcribed by a program on this computer or by a service, which you choose in [Settings › Recording](configuration.md#recording). Until then a recording is kept. **Transcribe** on the note does it later.
 
-When it did not work, the note says why, and **Try again** repeats it. A part that is missing has its time in the transcript. The sound is kept until all of it is transcribed.
+When it did not work, the note says why, and **Retry** repeats it. A part that is missing has its time in the transcript. The sound is kept until all of it is transcribed.
 
 ### How long the sound is kept
 
@@ -49,7 +49,7 @@ The sound is deleted as soon as all of it is in the transcript. You can keep it 
 
 A note can belong to an event of the [schedule](schedule.md#what-happens-at-an-event). It then has the title, the time and the people of the event, and a tab **Brief**.
 
-A brief is a page to read before you meet: what was decided and promised the last times, what became of it, and what was merged since. **Write brief** has an agent write it, and the schedule can do that before each event. It is made from:
+A brief is a page to read before you meet: what was decided and promised the last times, what became of it, and what was merged since. **Write** has an agent write it, and the schedule can do that before each event. It is made from:
 
 - up to three notes of the same series, and up to three of the last 90 days with some of the same people
 - what became of the to-dos in them

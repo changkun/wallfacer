@@ -1,52 +1,6 @@
 # Labels of more than two words, see labels.test.ts. A line here needs a reason: a name of its own, or a choice that two words would leave open.
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
-chat/ChatList.vue: Answering New answer
-chat/ChatList.vue: Delete this chat?
-chat/ChatTitle.vue: Delete all messages
-chat/ChatTitle.vue: Delete all messages?
-chat/ProposedTask.vue: Add to board Start
-docs/LocalDocsPage.vue: Open the guide
-files/CodeComments.vue: Comments on removed lines
-files/PageMenu.vue: Delete this page?
-files/PageMenu.vue: Open in a new tab
-notes/NoteMenu.vue: Share with team
 notes/NoteRow.vue: Summarizing Not summarized
-notes/NoteSide.vue: a separate note
-notes/ProposalItem.vue: Create spec instead
-notes/ProposalItem.vue: Create task instead
-notes/RecordDialog.vue: Microphone and call audio Next, share the tab with the call and turn on its audio.
-notes/SoundPlayer.vue: Delete the recording?
-plan/CommentNotices.vue: Comments on removed lines
-plan/MoveSpecs.vue: Move to repository…
-plan/NextSteps.vue: Plan in the chat
-plan/OutdatedSpecs.vue: Mark as up to date
-plan/ReadingView.vue: Show resolved comments
-plan/SpecMarks.vue: Has a task
-plan/SpecNotices.vue: Mark as complete
-plan/SpecNotices.vue: Mark as stale
-plan/SpecNotices.vue: Mark as up to date
-plan/SpecPage.vue: Add spec header
-plan/SpecPage.vue: Mark as stale
-plan/SpecPage.vue: Reopen as draft
-plan/TaskPrompts.vue: Include waiting tasks
-plan/map/SpecDialog.vue: Open in Plan
-plan/map/specActions.ts: Cancel its task
-plan/map/specActions.ts: Complete it without a check
-plan/map/specActions.ts: Create a task from it
-plan/map/specActions.ts: Mark as complete
-plan/map/specActions.ts: Mark it as ready to dispatch
-plan/map/specActions.ts: Reopen as draft
-routines/RoutineDialog.vue: Use an example
-routines/RunTimes.vue: Time of day
-schedule/EntryDialog.vue: Does not repeat
-schedule/EventActions.vue: Delete all events
-schedule/EventActions.vue: Delete this event
-schedule/EventActions.vue: Edit all events
-schedule/EventActions.vue: Edit this event
-schedule/PlanSteps.vue: Create a note at the start
-schedule/PlanSteps.vue: Start a task at the start
-schedule/PlanSteps.vue: Summarize the note afterwards
-schedule/PlanSteps.vue: Write a brief before
 # A tooltip: what "Unattended turns" counts.
 settings/workspace/WorkspaceAgents.vue: Turns in a row before a task waits for you
 # "Plan" alone could be another page: it is the prompt, edited in a chat.
@@ -57,6 +11,7 @@ task/actions.ts: Changes are kept
 task/actions.ts: Merge despite the organization’s rule
 task/actions.ts: Commit and merge
 # "Sync" does not say in which direction.
+# Two states of a summary, of which a row shows one.
 task/actions.ts: Create pull request
 task/actions.ts: Rebase on the base branch
 # Names of GitHub.
@@ -70,6 +25,7 @@ task/notes.ts: Reply to continue
 # The name of a field for a screen reader: beside it is one for the agent.
 task/open/TaskRemarks.vue: Message to the team
 task/open/TaskRemarks.vue: Reply to the team
+# The name of it in GitHub, Slack and mail; "Read" alone could be the verb for the task.
 team/TeamNews.vue: Mark as read
 # Those below are tooltips of a word on a card.
 team/board.ts: This file is not on the team server
@@ -77,10 +33,5 @@ team/here.ts: Not on the team board yet. See the server log.
 team/here.ts: The team server did not accept this file
 team/here.ts: Your work stays here until you delete it
 team/here.ts: Automation is paused until you mark it as read
-# The name of it in GitHub, Slack and mail; "Read" alone could be the verb for the task.
-# Written anew with the settings of a workspace.
 # A drawing, not a label.
 ui/icons.ts: <path d="M6 5v14M18 5v14M6 12h12"/>
-whiteboard/OpenDrawing.vue: Delete this drawing?
-whiteboard/ShapesPanel.vue: Import Excalidraw library…
-whiteboard/ShapesPanel.vue: Save selection as shape

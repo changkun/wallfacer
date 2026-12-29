@@ -31,7 +31,7 @@ const onPage = computed(() => specs.none && !props.onMap && !specs.focusedTaskId
     <BarSearch v-if="onMap" label="Find a spec or task" :width="200" :text="words" @clear="words = ''"><SearchField v-model="words" label="Find a spec or task" /></BarSearch>
     <PlanDisplay v-if="!nothing" />
     <FootButton v-if="!onPage" label="New spec" @press="begin">
-      <button type="button" class="btn quiet" aria-label="New spec" @click="begin"><AppIcon name="add" :size="14" /> <span class="topbar__word">New spec</span></button>
+      <button type="button" class="btn quiet" aria-label="New spec" @click="begin"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
     </FootButton>
   </InBar>
 </template>
