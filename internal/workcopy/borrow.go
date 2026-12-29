@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // A theirs is where the repository of the person has what a copy uses.
@@ -68,7 +69,7 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	if err := os.RemoveAll(repo); err != nil { // without a HEAD, or it would not be made anew
 		return err
 	}
-	return os.Rename(next, repo)
+	return wholefile.Rename(next, repo)
 }
 
 // lend makes a repository at repo that has the objects and the settings of theirs. It is on the

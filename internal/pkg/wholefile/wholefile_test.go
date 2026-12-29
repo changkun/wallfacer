@@ -27,16 +27,7 @@ func TestWrite_WhileSomebodyReads(t *testing.T) {
 			if err := os.WriteFile(file, []byte(`"old"`), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			reading, err := os.Open(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			read := time.AfterFunc(50*time.Millisecond, func() { _ = reading.Close() })
-			t.Cleanup(func() {
-				if read.Stop() {
-					_ = reading.Close()
-				}
-			})
+			readFor(t, 50*time.Millisecond, file)
 			if err := write(file); err != nil {
 				t.Fatal(err)
 			}
@@ -45,6 +36,43 @@ func TestWrite_WhileSomebodyReads(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Windows moves no folder in which a file is open.
+func TestRename_WhileSomebodyReads(t *testing.T) {
+	dir := t.TempDir()
+	from, to := filepath.Join(dir, "from"), filepath.Join(dir, "to")
+	if err := os.Mkdir(from, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(from, "a"), []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	readFor(t, 50*time.Millisecond, filepath.Join(from, "a"))
+	if err := Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+	if text, err := os.ReadFile(filepath.Join(to, "a")); err != nil || string(text) != "a" {
+		t.Errorf("the file has %q, %v", text, err)
+	}
+	if err := Rename(from, to); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a folder that is not there: %v", err)
+	}
+}
+
+// readFor has a file open for some time.
+func readFor(t *testing.T, limit time.Duration, file string) {
+	t.Helper()
+	reading, err := os.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := time.AfterFunc(limit, func() { _ = reading.Close() })
+	t.Cleanup(func() {
+		if read.Stop() {
+			_ = reading.Close()
+		}
+	})
 }
 
 // Whoever reads a file gets what was in it before or what is in it now, and nothing else.

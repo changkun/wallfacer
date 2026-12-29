@@ -48,6 +48,13 @@ func Read(file string) ([]byte, error) {
 	})
 }
 
+// Rename moves a file, also over another one, or a folder. Windows moves neither while somebody
+// has it open, or a file in it: a git that ends, or a virus scanner that looks at what is new.
+// Who has another way when it cannot be moved uses [os.Rename], which does not wait.
+func Rename(from, to string) error {
+	return whenFree(to, func() error { return os.Rename(from, to) })
+}
+
 func whenFree(file string, write func() error) error {
 	_, err := WhenFree(nil, func() (struct{}, error) {
 		defer toWrite(file)()
