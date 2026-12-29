@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// The portrait of a person, or their first letter. It is decoration: the name
-// stands beside it. The picture lies on another server, which can be away or
+// The portrait of a person, or their first letter in the color of their name. It is
+// decoration: the name stands beside it. The picture lies on another server, which can be away or
 // have removed it.
 import { ref, watch } from 'vue';
+import { hueOf } from '../lib/hue';
 
 const props = withDefaults(defineProps<{
   name: string;
@@ -17,7 +18,7 @@ watch(() => props.picture, () => { missing.value = false; });
 </script>
 
 <template>
-  <span class="person" :style="{ width: `${size}px`, height: `${size}px` }" aria-hidden="true">
+  <span class="person" :style="{ width: `${size}px`, height: `${size}px`, background: hueOf(name) }" aria-hidden="true">
     <img v-if="picture && !missing" :src="picture" alt="" referrerpolicy="no-referrer" @error="missing = true">
     <template v-else>{{ initials || name.slice(0, 1).toUpperCase() }}</template>
   </span>
@@ -30,8 +31,7 @@ watch(() => props.picture, () => { missing.value = false; });
   flex: none;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--bg);
+  color: var(--hue-fg);
   font-size: var(--fs-9);
   font-weight: var(--fw-medium);
 }
