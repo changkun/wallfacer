@@ -12,10 +12,13 @@ import { useSpecStore, type Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import TaskDialog from '../../task/open/TaskDialog.vue';
 import { reason } from '../../ui/action';
-import AppIcon from '../../ui/AppIcon.vue';
+import AppMenu from '../../ui/AppMenu.vue';
+import { barIsTight } from '../../ui/bar';
 import { useDialogStore } from '../../ui/dialog';
+import InBar from '../../ui/InBar.vue';
 import LoadState from '../../ui/LoadState.vue';
-import PlanViews from '../PlanViews.vue';
+import SearchField from '../../ui/SearchField.vue';
+import ProjectInBar from '../../projects/ProjectInBar.vue';
 import { narrowed, nextSteps, stateOf, statesIn } from './graph';
 import GraphCanvas from './GraphCanvas.vue';
 import NodeDetails from './NodeDetails.vue';
@@ -59,6 +62,8 @@ const critical = computed(() => graph.value.critical.flatMap((id) => {
 
 const selected = ref<string | null>(null);
 const selectedNode = computed(() => graph.value.nodes.find((n) => n.id === selected.value) ?? null);
+// The chat is about the spec that has the focus.
+watch(selected, () => { if (selectedNode.value?.kind === 'spec') specs.focusSpec(selectedNode.value.ref, selectedNode.value.workspace); });
 
 const specOf = (node: GraphNode) => (node.kind === 'spec' ? specs.find(node.ref, node.workspace) : undefined);
 const openSpec = shallowRef<Spec | null>(null);
@@ -81,8 +86,7 @@ async function open(node: GraphNode) {
 }
 const openById = (id: string) => { const node = graph.value.nodes.find((n) => n.id === id); if (node) void open(node); };
 const plan = (path: string, folder?: string) => router.push(specLink(path, folder));
-// The chat talks about the spec that has the focus.
-function discuss(path: string, folder?: string) {
+function discuss({ path, workspace: folder }: Spec) {
   openSpec.value = null;
   specs.focusSpec(path, folder);
   chat.show();
@@ -92,15 +96,13 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 </script>
 
 <template>
+  <InBar place="tools">
+    <SearchField v-model="words" class="map__search topbar__yields" label="Find by name" />
+    <AppMenu v-if="barIsTight" :items="[{ id: 'archived', label: 'Show archived', checked: archived }]" label="More for the map" @select="archived = !archived" />
+    <label v-else class="map__option"><input v-model="archived" type="checkbox"> Show archived</label>
+  </InBar>
   <main class="map under-bar" aria-label="Map of the plan">
-    <header class="map__bar">
-      <PlanViews />
-      <div class="field-wrap map__search">
-        <AppIcon name="search" :size="14" />
-        <input v-model="words" type="search" class="field" placeholder="Find by name" aria-label="Find by name" autocomplete="off" @keydown.escape.prevent="words = ''">
-      </div>
-      <label class="map__option"><input v-model="archived" type="checkbox"> Show archived</label>
-    </header>
+    <ProjectInBar />
 
     <LoadState :of="answer" failed="The graph could not be loaded." :is-empty="() => !graph.nodes.length">
       <div class="map__parts">
@@ -119,7 +121,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
         <aside class="map__side" aria-label="Details">
           <NodeDetails
             v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
-            @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @discuss="discuss(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
+            @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
           />
           <StateFilter :states="states" :hidden="hidden" :archive="graph.nodes.some((n) => n.archived)" @toggle="toggle" />
           <NodeList v-if="critical.length" title="Critical path" about="The longest chain in which each has to wait for the one before" :items="critical" :selected="selected" @select="selected = $event" />
@@ -131,7 +133,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
       </template>
     </LoadState>
 
-    <SpecDialog v-if="openSpec" :spec="openSpec" @close="openSpec = null" @plan="plan(openSpec.path, openSpec.workspace)" @discuss="discuss(openSpec.path, openSpec.workspace)" />
+    <SpecDialog v-if="openSpec" :spec="openSpec" @close="openSpec = null" @plan="plan(openSpec.path, openSpec.workspace)" @discuss="discuss(openSpec)" />
     <TaskDialog v-if="openTask" :key="openTask.id" v-model:tab="tab" :task="openTask" @close="openTaskId = null" />
   </main>
 </template>
@@ -147,21 +149,12 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
   width: 100%;
   padding: calc(10px + var(--under-bar)) 10px 10px;
 }
-.map__bar {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-}
 .map__search {
-  margin-left: auto;
-}
-.map__search > .field {
   width: 200px;
 }
 .map__option {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   font-size: var(--fs-base);

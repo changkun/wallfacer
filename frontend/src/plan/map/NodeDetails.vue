@@ -23,7 +23,7 @@ const props = defineProps<{
   /** The spec of the node, once the specs are loaded. */
   spec?: Spec;
 }>();
-const emit = defineEmits<{ select: [id: string]; open: []; discuss: []; plan: []; changed: [] }>();
+const emit = defineEmits<{ select: [id: string]; open: []; plan: []; changed: [] }>();
 
 const tasks = useTaskStore();
 const now = useNow();
@@ -70,7 +70,6 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
           :title="SPEC_ACTIONS[a].title" :disabled="!spec || steps.busy()" @click="steps.run(spec!, a)"
         >{{ SPEC_ACTIONS[a].label }}</button>
         <button type="button" class="btn quiet" title="Read it here" @click="emit('open')">Open</button>
-        <button type="button" class="btn quiet" title="Talk about it in the chat" @click="emit('discuss')">Discuss</button>
       </template>
       <template v-else-if="task">
         <button v-if="main" type="button" class="btn sm" :title="TASK_ACTIONS[main].title" :disabled="taskActions.busy(task)" @click="act(main)">{{ TASK_ACTIONS[main].label }}</button>

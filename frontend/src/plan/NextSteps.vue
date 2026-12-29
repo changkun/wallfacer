@@ -9,6 +9,7 @@ import { CHAT, taskLink } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { mainActionFor, TASK_ACTIONS, useTaskActions } from '../task/actions';
+import { usePageHeading } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { nextSteps, stateOf } from './map/graph';
@@ -17,6 +18,7 @@ import { useGraph } from './map/useGraph';
 import { useSpecLink } from './useSpecLink';
 
 defineProps<{ withoutSpecs: boolean }>();
+usePageHeading(() => true);
 
 const FEW = 6;
 const chat = useChatWindowStore();

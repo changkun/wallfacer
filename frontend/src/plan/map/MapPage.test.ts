@@ -1,10 +1,12 @@
 import { beforeEach, expect, test } from 'vitest';
+import { h, type Component } from 'vue';
 import { theText } from '../../../tests/files';
-import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores, type Answers } from '../../../tests/page';
+import { alerts, control, FakeStream, field, fill, key, press, Refusal, serve, settle, show, stores, windowIs, type Answers } from '../../../tests/page';
 import { aSpec, aTree } from '../../../tests/specs';
 import { aTask, historyOf } from '../../../tests/task';
 import type { Graph, GraphNode, SpecHeader, SpecNode, SpecStatus, Task } from '../../api/types';
 import { useChatWindowStore } from '../../chat/chatWindow';
+import Topbar from '../../shell/Topbar.vue';
 import { useSpecStore } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import { useDialogStore } from '../../ui/dialog';
@@ -31,10 +33,10 @@ const GRAPH: Graph = {
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
-async function open<Call extends string>(answers?: Answers<Call>, tasks = [backlog, finished, routine]) {
+async function open<Call extends string>(answers?: Answers<Call>, tasks = [backlog, finished, routine], bar?: Component) {
   const server = serve({ 'GET /graph': GRAPH, 'GET /api/config': {}, 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /specs/transition': {} }, answers);
   useTaskStore().replace(tasks);
-  const page = await show(PlanPage, { pinia, at: '/plan?view=map' });
+  const page = await show({ render: () => [bar && h(bar), h(PlanPage)] }, { pinia, at: '/plan?view=map' });
   return { ...page, server };
 }
 const drawn = () => [...document.querySelectorAll('svg [role="button"]')].map((el) => el.getAttribute('aria-label')!);
@@ -68,9 +70,18 @@ test('a state is hidden and shown by its box', async () => {
   expect(document.body.textContent).toContain('hidden: drafted, done.');
 });
 
+test('on a phone the archived ones are shown from the menu of the map', async () => {
+  windowIs(390);
+  const asked: string[] = [];
+  await open({ 'GET /graph': (_: unknown, url: URL) => { asked.push(url.search); return GRAPH; } }, undefined, Topbar);
+  await press('More for the map', document.querySelector('header')!);
+  await press('Show archived', document.querySelector('[role="menu"]')!);
+  expect(asked.at(-1)).toContain('archived');
+});
+
 test('a search without a result says so', async () => {
   await open();
-  await fill(document.querySelector('input[type="search"]')!, 'zebra');
+  await fill(field('Find by name'), 'zebra');
   expect(drawn()).toEqual([]);
   expect(document.body.textContent).toContain('Nothing that is shown has “zebra” in its name.');
   await press('Clear');
@@ -202,10 +213,21 @@ test('the text of a spec opens in a dialog, without its header fields', async ()
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
-test('a spec is discussed in the chat, which then talks about it', async () => {
+test('the chat is about the spec that is selected', async () => {
   await open();
   await select('Login');
-  await press('Discuss', details());
+  expect(useSpecStore().focusedSpecPath).toBe('specs/Login.md');
+  await select('Add the page');
+  await select('Logout');
+  expect(useSpecStore().focusedSpecPath).toBe('specs/Logout.md');
+});
+
+test('a spec that is open over the page is discussed in the chat', async () => {
+  await open({ 'GET /explorer/file': theText('# Login') });
+  await select('Login');
+  await press('Open', details());
+  await press('Discuss');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(useSpecStore().focusedSpecPath).toBe('specs/Login.md');
   expect(useChatWindowStore().open).toBe(true);
 });

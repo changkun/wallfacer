@@ -8,6 +8,7 @@ import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import MapPage from './map/MapPage.vue';
 import { usePlanView } from './planView';
+import PlanViews from './PlanViews.vue';
 import SpecsView from './SpecsView.vue';
 
 const workspace = useOpenWorkspaceStore();
@@ -20,6 +21,7 @@ watch(() => workspace.foldersKey, (_now, before) => { if (before) void specs.fet
 </script>
 
 <template>
+  <PlanViews />
   <MapPage v-if="view === 'map'" />
   <SpecsView v-else />
 </template>

@@ -9,17 +9,18 @@ import { plural } from '../lib/format';
 import { folderNames } from '../lib/paths';
 import { NEXT } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
+import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import InBar from '../ui/InBar.vue';
 import SearchField from '../ui/SearchField.vue';
 import { useDispatch } from './dispatch';
 import MissingHeaders from './MissingHeaders.vue';
 import SpecTree from './SpecTree.vue';
 import { SPEC_STATUS } from './specStatus';
 import OutdatedSpecs from './OutdatedSpecs.vue';
-import PlanViews from './PlanViews.vue';
 import TaskPrompts from './TaskPrompts.vue';
 import { between, nothingFor, rowsOf, wayTo, type TreeFilter, type TreeRow } from './tree';
 import { useSpecLink } from './useSpecLink';
@@ -107,15 +108,15 @@ async function dispatchSelected() {
 
 <template>
   <aside class="list" aria-label="Specs">
+    <InBar place="tools">
+      <button type="button" class="btn quiet" aria-label="Write a spec" @click="chat.begin({ text: '/create ' })"><AppIcon name="add" :size="14" /> <span class="topbar__word">Write a spec</span></button>
+    </InBar>
     <div class="list__head">
-      <div class="list__line">
-        <PlanViews class="list__views" />
-        <button type="button" class="icon-btn sm" title="Write a spec" aria-label="Write a spec" @click="chat.begin({ text: '/create ' })"><AppIcon name="add" :size="15" /></button>
-        <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
-      </div>
+      <ProjectInBar />
       <div class="list__line">
         <SearchField v-model="text" label="Find a spec" />
         <AppSelect v-model="status" class="list__status" small :options="OPTIONS" aria-label="Which specs are shown" />
+        <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
       <RouterLink class="list__next" :to="NEXT">What comes next <AppIcon name="chevron-right" :size="13" /></RouterLink>
       <OutdatedSpecs v-model="outdated" />
@@ -164,10 +165,7 @@ async function dispatchSelected() {
 .list__line {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-.list__views {
-  margin-right: auto;
+  gap: 6px;
 }
 .list__status {
   flex: none;

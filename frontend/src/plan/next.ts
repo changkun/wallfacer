@@ -4,11 +4,12 @@ import type { TaskRecord } from '../api/types';
 import type { Spec } from '../stores/specs';
 import { listed } from './dispatch';
 
-export type Step = 'validate' | 'dispatch' | 'reopen' | 'open-task' | 'open-chat' | 'add-header';
+export type Step = 'validate' | 'dispatch' | 'reopen' | 'open-task' | 'add-header';
 
 export interface Next {
-  step: Step;
-  /** For a tooltip. */
+  /** Null for one that only the person can do. */
+  step: Step | null;
+  /** For a tooltip, and in words where there is no step. */
   why: string;
   /** What speaks against it. */
   doubt?: string;
@@ -25,7 +26,7 @@ export function nextFor(spec: Spec, task: TaskRecord | null | undefined, waitsFo
     case 'archived': case 'complete': return null;
     case 'stale': return { step: 'reopen', why: 'The code has moved on. Update the spec and validate it again' };
     case 'testing': return task ? { step: 'open-task', why: 'See whether the work is what the spec says' } : null;
-    case 'vague': return { step: 'open-chat', why: 'Say what should happen and how to tell that it is done' };
+    case 'vague': return { step: null, why: 'Say what should happen and how to tell that it is done.' };
     case 'drafted': return { step: 'validate', why: 'It says what should happen and how to tell that it is done' };
     default:
   }

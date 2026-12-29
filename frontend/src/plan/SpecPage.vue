@@ -7,7 +7,6 @@ import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { useChatWindowStore } from '../chat/chatWindow';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -26,7 +25,6 @@ const props = defineProps<{ path: string; folder: string }>();
 const router = useRouter();
 const specs = useSpecStore();
 const tasks = useTaskStore();
-const chat = useChatWindowStore();
 const actions = useSpecActions();
 
 const file = useSpecFile(props.folder, props.path);
@@ -53,10 +51,9 @@ const STEPS: Record<Step, { label: string; run: () => unknown }> = {
   dispatch: { label: 'Dispatch', run: () => actions.dispatch(spec.value!) },
   reopen: { label: 'Reopen as draft', run: () => actions.reopen(spec.value!) },
   'open-task': { label: 'Open task', run: () => router.push(taskLink(linked.value)) },
-  'open-chat': { label: 'Open the chat', run: () => chat.show() },
   'add-header': { label: 'Add spec header', run: () => actions.addHeader(spec.value!) },
 };
-const main = computed(() => (next.value ? STEPS[next.value.step] : null));
+const main = computed(() => (next.value?.step ? STEPS[next.value.step] : null));
 
 const is = (...of: string[]) => !!spec.value && !spec.value.spec.doc && of.includes(spec.value.spec.status);
 const canBreakDown = computed(() => is('drafted', 'validated'));
@@ -84,7 +81,7 @@ useShortcuts({
             <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Clear the link</button>
           </template>
         </SpecFacts>
-        <SpecNotices :spec="spec" :stale="stale" :doubt="next?.doubt" :actions="actions" />
+        <SpecNotices :spec="spec" :stale="stale" :note="next?.doubt ?? (next && !next.step ? next.why : undefined)" :actions="actions" />
       </template>
       <span v-else class="spec-page__path">{{ path }}</span>
       <p v-if="unreadable" class="spec-page__broken" role="alert">

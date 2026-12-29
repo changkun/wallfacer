@@ -257,6 +257,12 @@ describe('what comes next', () => {
     expect(control('Dispatch')).toBeTruthy();
   });
 
+  it('says what a vague one lacks, and leaves the chat to the button of the bar', async () => {
+    await open(one({ status: 'vague' }), at);
+    expect(document.querySelector('.notice')!.textContent).toBe('Say what should happen and how to tell that it is done.');
+    expect(() => control(/chat/i)).toThrow();
+  });
+
   it('says why a spec was not validated', async () => {
     await open(one({ status: 'drafted' }), at, { [TRANSITION]: new Refusal(409, 'The spec has no title.') });
     await press('Validate');

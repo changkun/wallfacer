@@ -8,12 +8,12 @@ import AppIcon from '../ui/AppIcon.vue';
 import { isFile, shortened } from './specPath';
 import type { SpecActions } from './useSpecActions';
 
-defineProps<{ spec: Spec; stale?: SpecStaleCandidate; /** What speaks against its next step. */ doubt?: string; actions: SpecActions }>();
+defineProps<{ spec: Spec; stale?: SpecStaleCandidate; /** What speaks against its next step, or has to be done first. */ note?: string; actions: SpecActions }>();
 </script>
 
 <template>
   <div class="notices">
-    <p v-if="doubt" class="notice" role="status"><span class="notice__text">{{ doubt }}</span></p>
+    <p v-if="note" class="notice" role="status"><span class="notice__text">{{ note }}</span></p>
     <template v-if="spec.spec.status !== 'archived'">
       <div v-if="stale" class="notice notice--warn" role="status">
         <AppIcon name="warning" :size="14" />

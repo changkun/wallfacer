@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // The prompt of a task that has not been started, to be read and worked on in
-// the chat. Looking at it changes nothing.
+// the chat, which is about it while it is open. Looking at it changes nothing.
 import { computed, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { useChatWindowStore } from '../chat/chatWindow';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useTaskStore } from '../stores/tasks';
@@ -15,7 +14,6 @@ import ReadingView from './ReadingView.vue';
 
 const props = defineProps<{ id: string }>();
 const tasks = useTaskStore();
-const chat = useChatWindowStore();
 
 const asked = useResource(async () => { await tasks.load(props.id); return true; }, { forgetOn: [() => props.id] });
 watch(() => tasks.find(props.id), (now) => { if (now === undefined) void asked.reload(); });
@@ -25,7 +23,6 @@ const task = computed(() => tasks.find(props.id));
 <template>
   <PageFrame :title="task ? taskName(task) : 'Task prompt'" width="full" class="prompt">
     <template v-if="task" #actions>
-      <button type="button" class="btn ghost" @click="chat.show()">Change it in the chat</button>
       <RouterLink class="btn" :to="taskLink(id)">Open task</RouterLink>
     </template>
     <LoadState :of="asked" failed="The prompt could not be opened.">
