@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/rules"
 )
 
@@ -40,12 +41,20 @@ func (s *Store) AddException(_ context.Context, id uuid.UUID, e rules.Exception)
 	})
 }
 
-// LacksReview reports whether the rules want agents to look at work before it lands and they
-// have not looked at this as it is now. When no person accepts it, they also have to have
-// found nothing. Work that git has undone, without an agent, is what was there before.
+// HasException reports whether a rule does not count for the task.
+func (t *Task) HasException(rule rules.Rule) bool {
+	return slices.ContainsFunc(t.Exceptions, func(e rules.Exception) bool { return e.Rule == rule })
+}
+
+// WantsReview reports whether the rules want other agents to look at the work before it lands.
+// Work that git has undone, without an agent, is what was there before.
+func (t *Task) WantsReview(under rules.Rules) bool {
+	return under.Review == rules.ByAgent && (t.TakesBack == nil || t.SessionID != nil)
+}
+
+// LacksReview reports whether the rules want agents to look at the work and they have not come to
+// an answer about it. When no person accepts it, they also have to have found nothing.
 func (t *Task) LacksReview(under rules.Rules, byPerson bool) bool {
-	if under.Review != rules.ByAgent || t.TakesBack != nil && t.SessionID == nil {
-		return false
-	}
-	return t.ReviewOutcome != ReviewClean && (!byPerson || t.ReviewOutcome != ReviewAttacks)
+	last, ran := t.Reviewed()
+	return t.WantsReview(under) && !(ran && (last.Outcome == hooks.Passed || byPerson && last.Outcome == hooks.Failed))
 }

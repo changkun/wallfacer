@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -16,6 +17,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/review"
 )
 
 // HookRun is one run of a hook for a task.
@@ -31,6 +34,13 @@ type HookRun struct {
 	// Trees are the files that the outcome is about, as the tree of git, by folder: those that
 	// it ran on, with what it has changed in them when that stays.
 	Trees map[string]string `json:"trees"`
+	// Method is how the work was reviewed, for a review.
+	Method hooks.Method `json:"method,omitempty"`
+	// Since counts the commits of others that reviewed work was put on afterwards, so that nobody
+	// has reviewed the two together.
+	Since int `json:"since,omitzero"`
+	// Problems is what stands against reviewed work, see [review.Verdict.Problems].
+	Problems int `json:"problems,omitzero"`
 	// Answers are those of the agents that work in the run, which a command has none of. The
 	// output of each is its answer.
 	Answers []HookAnswer `json:"answers,omitempty"`
@@ -64,6 +74,8 @@ type HookEnd struct {
 	Outputs []string
 	Answers []HookAnswer
 	Trees   map[string]string // nil when the files are as they were
+	// Verdict is what a review has found, and nil for any other hook.
+	Verdict *review.Verdict
 }
 
 // ErrHookRunNotFound is returned for a run that the task has not, or no more.
@@ -80,6 +92,9 @@ func hookKey(run string, output int) string {
 	}
 	return fmt.Sprintf("%s%s-%d.log", hookPrefix, run, output)
 }
+
+// verdictKey is where the verdict of a review is stored.
+func verdictKey(run string) string { return hookPrefix + run + ".json" }
 
 func (r HookRun) outputs() int { return max(1, len(r.Answers)) }
 
@@ -106,13 +121,40 @@ func (t *Task) HookOn(run HookRun) (HookRun, bool) {
 	return t.Hooks[at], true
 }
 
-// NotPassed returns the first hook that ran when the work was done and has not passed it.
+// NotPassed returns the first hook that has not passed the work as it is: one that ran when it
+// was done, or a review after which no agent has worked.
 func (t *Task) NotPassed() (HookRun, bool) {
-	at := slices.IndexFunc(t.Hooks, func(r HookRun) bool { return r.Moment == hooks.Done && r.Outcome != hooks.Passed })
+	at := slices.IndexFunc(t.Hooks, func(r HookRun) bool {
+		return r.Outcome != hooks.Passed && (r.Moment == hooks.Done || r.Kind == hooks.Review && r.lastTurn() == t.Turns)
+	})
 	if at < 0 {
 		return HookRun{}, false
 	}
 	return t.Hooks[at], true
+}
+
+// lastTurn returns the last turn of the task that an agent of the run worked in, 0 for a command.
+func (r HookRun) lastTurn() (last int) {
+	for _, a := range r.Answers {
+		last = max(last, a.Turn)
+	}
+	return last
+}
+
+// ReviewMoved stores that the work in a folder was put on commits of others, by which its files
+// became others. A review of those before counts for the same work there.
+func (s *Store) ReviewMoved(_ context.Context, id uuid.UUID, folder, from, to string, commits int) error {
+	return s.mutateTask(id, func(t *Task) error {
+		for i, r := range t.Hooks {
+			if r.Kind != hooks.Review || r.Trees[folder] != from {
+				continue
+			}
+			t.Hooks[i].Trees = maps.Clone(r.Trees) // a reader has the other one
+			t.Hooks[i].Trees[folder] = to
+			t.Hooks[i].Since += commits
+		}
+		return nil
+	})
 }
 
 // BeginHook stores that a hook runs, in the place of its last run in the same folder, and
@@ -164,12 +206,17 @@ func (s *Store) DropHooks(_ context.Context, id uuid.UUID, runs []string) error 
 }
 
 func (s *Store) dropHookOutputs(id uuid.UUID, gone ...HookRun) {
+	var keys []string
 	for _, r := range gone {
+		keys = append(keys, verdictKey(r.ID))
 		for n := range r.outputs() {
-			if err := s.backend.DeleteBlob(id, hookKey(r.ID, n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				// Nothing reads it any more, and it goes with the task.
-				logger.Store.Warn("the output of an earlier run is still there", "task", id, "error", err)
-			}
+			keys = append(keys, hookKey(r.ID, n))
+		}
+	}
+	for _, key := range keys {
+		if err := s.backend.DeleteBlob(id, key); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			// Nothing reads it any more, and it goes with the task.
+			logger.Store.Warn("the output of an earlier run is still there", "task", id, "error", err)
 		}
 	}
 }
@@ -179,6 +226,15 @@ func (s *Store) EndHook(_ context.Context, id uuid.UUID, run string, end HookEnd
 	for n, output := range end.Outputs {
 		if err := s.backend.SaveBlob(id, hookKey(run, n), []byte(output)); err != nil {
 			return fmt.Errorf("save the output of a hook: %w", err)
+		}
+	}
+	if end.Verdict != nil {
+		content, err := json.Marshal(end.Verdict)
+		if err == nil {
+			err = s.backend.SaveBlob(id, verdictKey(run), content)
+		}
+		if err != nil {
+			return fmt.Errorf("save what a review has found: %w", err)
 		}
 	}
 	return s.mutateTask(id, func(t *Task) error { return endRun(t.Hooks, run, end) })
@@ -220,6 +276,32 @@ func (s *Store) HookOutput(ctx context.Context, id uuid.UUID, run string, answer
 		return nil, ErrHookRunNotFound
 	}
 	return s.backend.ReadBlob(id, hookKey(run, answer))
+}
+
+// Verdict returns what a review has found once it has ended.
+func (s *Store) Verdict(ctx context.Context, id uuid.UUID, run string) (v review.Verdict, err error) {
+	t, err := s.GetTask(ctx, id)
+	if err != nil {
+		return v, err
+	}
+	if !slices.ContainsFunc(t.Hooks, func(r HookRun) bool { return r.ID == run && r.Kind == hooks.Review }) {
+		return v, ErrHookRunNotFound
+	}
+	content, err := s.backend.ReadBlob(id, verdictKey(run))
+	if err == nil {
+		err = json.Unmarshal(content, &v, jsonopt.Read)
+	}
+	return v, err
+}
+
+// Reviewed returns the last review of the work that has come to an end.
+func (t *Task) Reviewed() (last HookRun, ran bool) {
+	for _, r := range t.Hooks {
+		if r.Kind == hooks.Review && r.Outcome != "" && r.Started.After(last.Started) {
+			last, ran = r, true
+		}
+	}
+	return last, ran
 }
 
 // EndHooksFailed is EndTurn for work on which hooks have failed when it was done. The report

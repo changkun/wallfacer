@@ -62,7 +62,7 @@ function sources(name: string, assets: Assets, root: string): string {
 }
 
 /** The switches that are on when the page opens. */
-const ON: SwitchId[] = ['implement', 'test'];
+const ON: SwitchId[] = ['implement'];
 
 function autonomy(text: Text): string {
   const { autonomy: a } = text;

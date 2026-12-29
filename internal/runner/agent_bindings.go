@@ -36,7 +36,6 @@ var agentBindings = map[string]agentBinding{
 	agents.Oversight.Slug:      {Activity: activityOversight, Timeout: constants.OversightAgentTimeout, Parse: parseOversight},
 	agents.CommitMessage.Slug:  {Activity: activityCommitMessage, Timeout: constants.CommitMessageAgentTimeout, OnlyAnswers: true, Parse: parseCommitMessage},
 	agents.Implementation.Slug: {Activity: activityImplementation, Workspace: true, Parse: plainAnswer},
-	agents.Testing.Slug:        {Activity: activityTesting, Workspace: true, Parse: plainAnswer},
 }
 
 // bindingFor returns the binding of a built-in role. A role the user wrote is

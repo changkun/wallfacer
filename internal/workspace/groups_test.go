@@ -112,7 +112,7 @@ func TestSaveGroups_RoundTrip_WithLimits(t *testing.T) {
 	zero := 0
 	neg := -1
 	input := []Workspace{
-		{ID: "a", DataKey: "ka", Name: "Limited", Folders: []string{wsA}, MaxParallel: &mp, MaxTestParallel: &mtp, MaxTurnsAlone: &mtp},
+		{ID: "a", DataKey: "ka", Name: "Limited", Folders: []string{wsA}, MaxParallel: &mp, MaxChecks: &mtp, MaxTurnsAlone: &mtp},
 		{ID: "b", DataKey: "kb", Name: "Unlimited", Folders: []string{wsB}, MaxParallel: &zero, MaxTurnsAlone: &zero},
 		{ID: "c", DataKey: "kc", Name: "NegativeSanitized", Folders: []string{wsC}, MaxParallel: &neg, MaxTurnsAlone: &neg},
 	}
@@ -135,8 +135,8 @@ func TestSaveGroups_RoundTrip_WithLimits(t *testing.T) {
 	if limited.MaxParallel == nil || *limited.MaxParallel != 3 {
 		t.Errorf("Limited.MaxParallel: want 3, got %v", limited.MaxParallel)
 	}
-	if limited.MaxTestParallel == nil || *limited.MaxTestParallel != 2 {
-		t.Errorf("Limited.MaxTestParallel: want 2, got %v", limited.MaxTestParallel)
+	if limited.MaxChecks == nil || *limited.MaxChecks != 2 {
+		t.Errorf("Limited.MaxChecks: want 2, got %v", limited.MaxChecks)
 	}
 	for name, want := range map[string]int{"Limited": 2, "Unlimited": 0, "NegativeSanitized": 5} {
 		if got := byName[name].TurnsAlone(); got != want {

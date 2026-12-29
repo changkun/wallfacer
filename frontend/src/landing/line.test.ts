@@ -12,6 +12,9 @@ describe('a task that lands', () => {
     expect(standing(landing({}))).toEqual({ text: 'Queued', tone: 'run' });
     expect(standing(landing({ in: { '/srv/app': { place: 2 } } }))).toEqual({ text: '2nd for main', tone: 'neutral' });
     expect(standing(landing({ step: 'rebase', in: { '/srv/app': { place: 1 } } }))).toEqual({ text: 'Rebasing', tone: 'run' });
+    const checks = landing({ step: 'check', in: { '/srv/app': { place: 1 } } });
+    expect(standing(checks).text).toBe('Checking');
+    expect(standing({ ...checks, hooks: [{ id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '' }] })).toEqual({ text: 'Reviewing', tone: 'run' });
   });
 
   it('says of several repositories the one with the longest line', () => {

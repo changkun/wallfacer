@@ -14,8 +14,10 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/page"
+	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -38,7 +40,7 @@ type worker struct {
 // done to them.
 func (w *worker) changesFiles() bool {
 	b := bindingFor(w.role)
-	return b.Workspace && !b.ReadsOnly && w.role.Slug != agents.Testing.Slug
+	return b.Workspace && !b.ReadsOnly
 }
 
 // worker returns the agent of a step, which stays the same for the whole run.
@@ -52,7 +54,7 @@ func (x *taskRun) worker(step flow.Step) (*worker, error) {
 	if !ok {
 		return nil, fmt.Errorf("the agent %q does not exist any more", step.AgentSlug)
 	}
-	w := &worker{role: role, talk: x.talkOf(role), judges: step.BackTo != "" || role.Slug == agents.Testing.Slug, knows: map[string]string{}}
+	w := &worker{role: role, talk: x.talkOf(role), judges: step.BackTo != "", knows: map[string]string{}}
 	x.workers[step.AgentSlug] = w
 	return w, nil
 }
@@ -159,12 +161,8 @@ func (x *taskRun) begin(w *worker, from, prompt, fresh string) (turn int, _ runA
 	}
 	logger.Runner.Info("turn", "task", x.id, "turn", turn, "agent", w.role.Slug, "session", talk.ID)
 	x.stepBegins(store.StepRun{Agent: w.role.Slug, Name: w.role.Title, Turn: turn, From: from})
-	kind := "agent_turn_"
-	if x.testing {
-		kind = "test_"
-	}
 	// The summary of a task finds the time of a turn by the number in the label.
-	return turn, opts, x.tellOfBudget(w, prompt, talk.ID == "", turn), x.span("agent_turn", kind+strconv.Itoa(turn))
+	return turn, opts, x.tellOfBudget(w, prompt, talk.ID == "", turn), x.span("agent_turn", "agent_turn_"+strconv.Itoa(turn))
 }
 
 // keep stores what a turn has come to, and returns what the agent has said when it has not
@@ -215,15 +213,11 @@ func (x *taskRun) startOver(w *worker, why error) {
 	w.talk.ID = ""
 }
 
-// keepTalk stores where the agent goes on the next time. The tester never does: it judges the
-// work and must not remember what it wanted to see. The conversation of the agent that has
+// keepTalk stores where the agent goes on the next time. The conversation of the agent that has
 // changed the files last is also that of the task, in which a conflict is resolved.
 func (x *taskRun) keepTalk(w *worker, out *agentOutput) {
 	if out.SessionID != "" {
 		w.talk.ID, w.talk.On, w.talk.Told = out.SessionID, out.On, w.told
-	}
-	if w.role.Slug == agents.Testing.Slug {
-		return
 	}
 	x.check("the conversation of an agent", x.store.KeepConversation(x.ctx, x.id, w.role.Slug, w.talk))
 	if !w.changesFiles() && x.session != "" || w.talk.ID == "" {
@@ -247,25 +241,25 @@ func (x *taskRun) outcome(w *worker, out *agentOutput, err error) store.StepOutc
 		return store.StepFailed
 	case !w.judges || cut(out):
 		return store.StepDone
-	case x.passes(w, out.Answer):
+	case passes(out.Answer):
 		return store.StepPassed
 	}
 	return store.StepNotPassed
 }
 
+// passes reports whether an agent has said that the work holds. An answer without a verdict
+// counts as one against it, so that nothing goes on by mistake.
+func passes(answer string) bool {
+	answer, _ = splitAnswer(answer)
+	how, _ := review.Line(answer)
+	return how == hooks.Passed
+}
+
 // hear takes what an agent has said: evidence, answers to comments, letters, and the answer itself. A
-// failure that the agent has reported is an answer as well. A test leaves the answer of the
-// work that it judges.
+// failure that the agent has reported is an answer as well.
 func (x *taskRun) hear(ctx context.Context, w *worker, turn int, out *agentOutput, err error) {
 	_, reported := errors.AsType[*agentError](err)
 	said, ended := out != nil && (err == nil || reported), err == nil && !cut(out)
-	if x.testing {
-		if said {
-			x.sayOutput(out)
-		}
-		x.setTurns(x.turns)
-		return
-	}
 	if w.changesFiles() {
 		x.takeEvidence(ctx, w, out, ended)
 	}
@@ -278,7 +272,7 @@ func (x *taskRun) hear(ctx context.Context, w *worker, turn int, out *agentOutpu
 	} else {
 		x.mail.endTurn(ctx, turn, nil)
 	}
-	x.looksAgain(ctx, w)
+	x.looksAgain(ctx)
 	if !said {
 		x.setSession(x.session, x.turns)
 		if x.brokeOff(err) && w.goesOn() && !x.mail.owes() {
@@ -306,19 +300,16 @@ func (x *taskRun) sayOutput(out *agentOutput) {
 	})
 }
 
-// looksAgain drops what somebody has found out about the work when an agent has changed it
-// since. What an agent answers to another task is not what the task has come to, unless it
-// has changed files: then nobody has judged the work as it is now.
-func (x *taskRun) looksAgain(ctx context.Context, w *worker) {
-	if x.judged == nil || w.role.Slug == agents.Testing.Slug || readTrees(ctx, x.worktrees).same(*x.judged) {
-		return
+// looksAgain has the run be about the work when an agent has changed files in one that began
+// aside. What an agent answers to another task alone is not what the task has come to.
+func (x *taskRun) looksAgain(ctx context.Context) {
+	if x.before != nil && !readTrees(ctx, x.worktrees).same(*x.before) {
+		x.before, x.aside = nil, false
 	}
-	x.workChanged()
-	x.judged, x.aside = nil, false
 }
 
-// connect tells an agent where the other tasks are described and, unless it tests,
-// where it writes to them, and lets it write pages for the person.
+// connect tells an agent where the other tasks are described and where it
+// writes to them, and lets it write pages for the person.
 func (x *taskRun) connect(opts *runAgentOpts) {
 	defer x.span("board_context", "board_context_"+strconv.Itoa(x.turns))()
 	folder := x.r.folderOf(x.id)

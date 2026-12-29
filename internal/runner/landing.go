@@ -265,9 +265,6 @@ func (l *landing) land(task *store.Task) error {
 	if err != nil {
 		return err
 	}
-	if err := l.wantReview(task); err != nil {
-		return err
-	}
 	if err := l.wantChecked(task); err != nil {
 		return err
 	}
@@ -276,7 +273,10 @@ func (l *landing) land(task *store.Task) error {
 	}); err != nil {
 		return err
 	}
-	if err := l.followInstructions(); err != nil {
+	if err := l.askAgents(); err != nil {
+		return err
+	}
+	if task, err = l.read(); err != nil { // with what they have come to
 		return err
 	}
 	for {
@@ -571,13 +571,14 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	} else if err != nil {
 		return err
 	}
+	there := l.onto(ctx, task, p.folder, p.base)
 	if err := l.r.build(ctx, p, p.way); err != nil {
 		return err
 	}
+	there()
 	if err := l.finishMessages(ctx, task, p); err != nil {
 		return err
 	}
-	l.putOn(ctx, task.Tested[p.folder], p.folder, p.base)
 	if head, err := p.copy().Head(ctx); err != nil || head == p.tip { // the folder has it already
 		return err
 	}

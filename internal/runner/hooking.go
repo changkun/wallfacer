@@ -109,8 +109,8 @@ func (h *hooking) place(ctx context.Context, most func() int) (giveBack func(), 
 // a workspace.
 func (r *Runner) mostHooks(home home) int {
 	own := 0
-	if most := r.choicesOf(home).MaxTestParallel; most != nil {
+	if most := r.choicesOf(home).MaxChecks; most != nil {
 		own = *most
 	}
-	return max(1, cmp.Or(own, r.settings().MaxTestParallelTasks, constants.DefaultMaxTestConcurrentTasks))
+	return max(1, cmp.Or(own, r.settings().MaxChecks, constants.DefaultMaxChecks))
 }

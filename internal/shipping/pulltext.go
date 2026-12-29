@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -38,8 +39,8 @@ func PullText(task *store.Task, commands []string, closing, kept string) (title,
 	for _, command := range commands {
 		tested = append(tested, fmt.Sprintf("`%s` passes.", command))
 	}
-	if task.LastTestResult == "pass" {
-		tested = append(tested, "An agent has tested what the task asks for.")
+	if last, ran := task.Reviewed(); ran && last.Outcome == hooks.Passed {
+		tested = append(tested, "Agents have reviewed the change.")
 	}
 	parts := []string{strings.TrimSpace(text), strings.Join(tested, " "), closing, kept}
 	return title, strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "\n\n")

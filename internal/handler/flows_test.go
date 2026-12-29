@@ -71,10 +71,7 @@ func TestListFlows_BuiltIn(t *testing.T) {
 		}
 		steps[f.Slug] = f.Steps
 	}
-	want := map[string][]StepResponse{
-		"implement":           {{AgentSlug: "impl", AgentName: "Implementation"}},
-		"implement-and-check": {{AgentSlug: "impl", AgentName: "Implementation"}, {AgentSlug: "test", AgentName: "Testing", BackTo: "impl", AtMost: 3}},
-	}
+	want := map[string][]StepResponse{"implement": {{AgentSlug: "impl", AgentName: "Implementation"}}}
 	if !reflect.DeepEqual(steps, want) {
 		t.Errorf("steps %+v, want %+v", steps, want)
 	}

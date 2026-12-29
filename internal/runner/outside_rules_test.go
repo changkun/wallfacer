@@ -10,6 +10,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -139,36 +140,25 @@ func TestRules_OnlyTheMainBranch(t *testing.T) {
 	}
 }
 
-// TestRules_WhoLooksBefore stops work that nobody has looked at who has to.
+// TestRules_WhoLooksBefore stops work that nobody has looked at who has to. A person can accept
+// what agents have found something in.
 func TestRules_WhoLooksBefore(t *testing.T) {
 	t.Parallel()
 	team := joins(t)
-	repo, origin := ofAcme(t, "tally")
-	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
-	task := b.addWork("db/a.sql", "create table a;")
-	reviewed := func(open int) {
-		t.Helper()
-		if err := b.store.UpdateTaskReview(t.Context(), b.task(task), open, "", ""); err != nil {
-			t.Fatal(err)
-		}
-	}
-	automation := store.Acceptance{By: store.TriggerAutoSubmit}
-	const text = "Acme requires a review by an agent before the merge. Start a review, then select Merge again."
-
-	team.says(rules.Rules{Review: rules.ByAgent})
-	wantStop(t, b.land(task), store.ProblemReview, text)
-	reviewed(1)
-	wantStop(t, b.acceptAs(task, automation), store.ProblemReview, text)
-	reviewed(0)
-
 	team.says(rules.Rules{Review: rules.ByAgent, LookAt: []string{"db/"}, Recorded: true})
-	wantStop(t, b.acceptAs(task, automation), store.ProblemLook, "db/a.sql")
+	repo, origin := ofAcme(t, "tally")
+	disagrees := slices.Repeat([]reply{says("It is right as it is.")}, 3)
+	b := serverIn(t, shipsFrom(t, push, repo), among(reviewers(slices.Repeat([]reply{says(fails)}, 4)...), rule{Replies: disagrees}), team.serve)
+	task := b.addWork("db/a.sql", "create table a;")
+	person := func() store.Acceptance { return store.Acceptance{By: store.TriggerUser, LookedAt: b.toLookAt(task)} }
+
+	wantStop(t, b.acceptAs(task, person()), store.ProblemCheck, "The work does not pass the review. The agent tried 3 times.")
+	wantStop(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser}), store.ProblemLook, "db/a.sql")
 	if on := history(t, origin, "main"); len(on) != 1 {
 		t.Fatalf("work has landed that nobody has looked at: %v", on)
 	}
-	reviewed(1) // a person can accept what agents have found something in
-	wantDone(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: b.toLookAt(task)}))
-	if last := said(t, origin, "main"); !strings.HasSuffix(last[0], "\nAccepted-by: Test\nReviewed: by agents, 1 finding\nLooked-at: db/a.sql") {
+	wantDone(t, b.acceptAs(task, person()))
+	if last := said(t, origin, "main"); !strings.HasSuffix(last[0], "\nAccepted-by: Test\nReviewed: by an agent, not passed\nLooked-at: db/a.sql") {
 		t.Errorf("the commit says\n%s", last[0])
 	}
 }
@@ -223,12 +213,9 @@ func TestRules_WhoseModelsReadTheCode(t *testing.T) {
 		t.Errorf("the timeline does not say once who works:\n%s", notes)
 	}
 
-	launched := len(b.launches())
-	if _, err := b.Review(t.Context(), runner.ReviewTurn{On: harness.Claude, Session: "s", Dir: repo, Folders: []string{repo}, Prompt: "look"}); err == nil || !strings.Contains(err.Error(), "Claude may not be used") {
-		t.Errorf("a session of Claude goes on in a review: %v", err)
-	}
-	if n := len(b.launches()); n != launched {
-		t.Error("an agent was started that may not read the code")
+	b.follow(always(codexSays(passes)))
+	if task = b.review(task, hooks.OneReviewer); outcomes(task) != "Review: passed" || !strings.HasSuffix(b.ranOn(), ", codex") {
+		t.Errorf("the review ended as %s, and the agents ran on %q", outcomes(task), b.ranOn())
 	}
 	if on, err := b.Computer(repo).For(harness.Choice{Model: "sonnet"}, harness.Need{}); err != nil || on.Harness != harness.Codex {
 		t.Errorf("work in the repository runs on %+v: %v", on, err)

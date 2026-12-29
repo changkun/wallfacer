@@ -23,16 +23,13 @@ type Config struct {
 	BaseURL                string // ANTHROPIC_BASE_URL
 	ServerAPIKey           string // WALLFACER_SERVER_API_KEY
 	Model                  string // WALLFACER_MODEL, see harness.AccountOf
-	TestModel              string // WALLFACER_TEST_MODEL (empty: Model)
+	ReviewModel            string // WALLFACER_REVIEW_MODEL (empty: Model)
 	SmallModel             string // WALLFACER_SMALL_MODEL, for titles, summaries and commit messages (empty: see harness.Computer.Small)
 	DefaultModel           string // CLAUDE_DEFAULT_MODEL
 	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
-	MaxTestParallelTasks   int    // WALLFACER_MAX_TEST_PARALLEL (0 means use default)
+	MaxChecks              int    // WALLFACER_MAX_CHECKS (0 means use default)
 	MaxAgents              int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited, unset the default)
 	AgentNice              int    // WALLFACER_AGENT_NICE niceness for agent processes (0 means default, negative disables)
-	ReviewForkCount        int    // WALLFACER_REVIEW_FORKS (0 means use default)
-	ReviewMaxRounds        int    // WALLFACER_REVIEW_ROUNDS (0 means use default)
-	ReviewCostCap          int    // WALLFACER_REVIEW_COST_CAP in tokens (0 means use default)
 	AgentSessionWindowDays int    // WALLFACER_AGENT_SESSION_WINDOW_DAYS — default agent-session cost window (days); 0 = all time
 
 	// OpenAI Codex sandbox fields.
@@ -83,19 +80,16 @@ var knownKeys = []string{
 	"OPENAI_API_KEY",
 	"OPENAI_BASE_URL",
 	"WALLFACER_MODEL",
-	"WALLFACER_TEST_MODEL",
+	"WALLFACER_REVIEW_MODEL",
 	"WALLFACER_SMALL_MODEL",
 	"CLAUDE_DEFAULT_MODEL",
 	"CODEX_DEFAULT_MODEL",
 	"CURSOR_API_KEY",
 	"OPENCODE_SERVER_PASSWORD",
 	"WALLFACER_MAX_PARALLEL",
-	"WALLFACER_MAX_TEST_PARALLEL",
+	"WALLFACER_MAX_CHECKS",
 	"WALLFACER_MAX_AGENTS",
 	"WALLFACER_AGENT_NICE",
-	"WALLFACER_REVIEW_FORKS",
-	"WALLFACER_REVIEW_ROUNDS",
-	"WALLFACER_REVIEW_COST_CAP",
 	"WALLFACER_AGENT_SESSION_WINDOW_DAYS",
 	"WALLFACER_HOST_CLAUDE_BINARY",
 	"WALLFACER_HOST_CODEX_BINARY",
@@ -157,8 +151,8 @@ func Parse(path string) (Config, error) {
 			cfg.ServerAPIKey = v
 		case "WALLFACER_MODEL":
 			cfg.Model = v
-		case "WALLFACER_TEST_MODEL":
-			cfg.TestModel = v
+		case "WALLFACER_REVIEW_MODEL":
+			cfg.ReviewModel = v
 		case "WALLFACER_SMALL_MODEL":
 			cfg.SmallModel = v
 		case "CLAUDE_DEFAULT_MODEL":
@@ -167,9 +161,9 @@ func Parse(path string) (Config, error) {
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.MaxParallelTasks = n
 			}
-		case "WALLFACER_MAX_TEST_PARALLEL":
+		case "WALLFACER_MAX_CHECKS":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.MaxTestParallelTasks = n
+				cfg.MaxChecks = n
 			}
 		case "WALLFACER_MAX_AGENTS":
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
@@ -180,18 +174,6 @@ func Parse(path string) (Config, error) {
 			// throttling, positive sets the niceness.
 			if n, err := strconv.Atoi(v); err == nil {
 				cfg.AgentNice = n
-			}
-		case "WALLFACER_REVIEW_FORKS":
-			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.ReviewForkCount = n
-			}
-		case "WALLFACER_REVIEW_ROUNDS":
-			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.ReviewMaxRounds = n
-			}
-		case "WALLFACER_REVIEW_COST_CAP":
-			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.ReviewCostCap = n
 			}
 		case "WALLFACER_AGENT_SESSION_WINDOW_DAYS":
 			// 0 means "all time"; negative values are rejected silently (keeps
@@ -295,16 +277,13 @@ type Updates struct {
 	OpenAIBaseURL *string
 	CursorAPIKey  *string
 	Model         *string
-	TestModel     *string
+	ReviewModel   *string
 	SmallModel    *string
 
 	MaxParallel      *string
-	MaxTestParallel  *string
+	MaxChecks        *string
 	MaxAgents        *string
 	AgentNice        *string
-	ReviewForks      *string
-	ReviewRounds     *string
-	ReviewCostCap    *string
 	TerminalEnabled  *string
 	KeepAwake        *string
 	LookForUpdates   *string
@@ -331,15 +310,12 @@ func Update(path string, u Updates) error {
 		"OPENAI_BASE_URL":             u.OpenAIBaseURL,
 		"CURSOR_API_KEY":              u.CursorAPIKey,
 		"WALLFACER_MODEL":             u.Model,
-		"WALLFACER_TEST_MODEL":        u.TestModel,
+		"WALLFACER_REVIEW_MODEL":      u.ReviewModel,
 		"WALLFACER_SMALL_MODEL":       u.SmallModel,
 		"WALLFACER_MAX_PARALLEL":      u.MaxParallel,
-		"WALLFACER_MAX_TEST_PARALLEL": u.MaxTestParallel,
+		"WALLFACER_MAX_CHECKS":        u.MaxChecks,
 		"WALLFACER_MAX_AGENTS":        u.MaxAgents,
 		"WALLFACER_AGENT_NICE":        u.AgentNice,
-		"WALLFACER_REVIEW_FORKS":      u.ReviewForks,
-		"WALLFACER_REVIEW_ROUNDS":     u.ReviewRounds,
-		"WALLFACER_REVIEW_COST_CAP":   u.ReviewCostCap,
 		"WALLFACER_TERMINAL_ENABLED":  u.TerminalEnabled,
 		"WALLFACER_KEEP_AWAKE":        u.KeepAwake,
 		"WALLFACER_LOOK_FOR_UPDATES":  u.LookForUpdates,

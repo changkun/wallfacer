@@ -20,8 +20,25 @@ import (
 var failHookAgain = newFailure(http.StatusConflict, "hook_not_repeatable",
 	"This check cannot run again. Reload the task to see its latest checks.")
 
+// ReviewTask has other agents review the work of a waiting task now, by the method that the
+// person has chosen.
+func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	req, ok := decodeBody[struct {
+		Review hooks.Method `json:"review"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	if !req.Review.Known() {
+		unknown, _ := hooks.Failure(hooks.ErrMethod)
+		fail(w, r, unknown, nil)
+		return
+	}
+	answerChecking(w, r, b.work.Review(r.Context(), id, req.Review))
+}
+
 // RunHookAgain runs a hook of a task again: one that ran when the agent of a waiting task was
-// done, or one that ran after its work had landed.
+// done, its review, or one that ran after its work had landed.
 func (b *Board) RunHookAgain(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	task, err := b.store.GetTask(r.Context(), id)
 	if err != nil {
@@ -33,7 +50,10 @@ func (b *Board) RunHookAgain(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		runAgainAfterwards(w, r, task.Hooks[at], func(ctx context.Context) error { return b.runner.RunAgainAfterLanding(ctx, id, task.Hooks[at]) })
 		return
 	}
-	err = b.work.RunHook(r.Context(), id, run)
+	answerChecking(w, r, b.work.RunHook(r.Context(), id, run))
+}
+
+func answerChecking(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, work.ErrNotRepeatable) {
 		fail(w, r, failHookAgain, nil)
 		return

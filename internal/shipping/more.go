@@ -70,7 +70,7 @@ func OlderReleases(ctx context.Context, folder, tag string, work []Work) (MoreRe
 	}
 	mine := inFolder(work, folder)
 	for _, r := range list {
-		more.Releases = append(more.Releases, released(r, mine))
+		more.Releases = append(more.Releases, released(r, mine, nil))
 	}
 	return more, nil
 }

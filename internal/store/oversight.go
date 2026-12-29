@@ -70,15 +70,6 @@ func (s *Store) GetOversight(taskID uuid.UUID) (*TaskOversight, error) {
 	return &o, nil
 }
 
-// SaveTestOversight writes the test-agent oversight summary for a task via the backend.
-func (s *Store) SaveTestOversight(taskID uuid.UUID, oversight TaskOversight) error {
-	data, err := json.Marshal(oversight, jsonopt.Write)
-	if err != nil {
-		return err
-	}
-	return s.backend.SaveBlob(taskID, "oversight-test.json", data)
-}
-
 // LoadOversightText reads oversight.json for taskID and concatenates all
 // phase Title and Summary fields into a single searchable string.
 // Returns ("", nil) when the file does not exist.
@@ -97,8 +88,8 @@ func (s *Store) LoadOversightText(taskID uuid.UUID) (string, error) {
 	return oversightText(o), nil
 }
 
-// GetTestOversight reads the test-agent oversight summary for a task.
-// Returns a pending TaskOversight when no oversight-test.json exists yet.
+// GetTestOversight reads the summary of the tests of a task, which agents of their own made in
+// earlier versions. It is pending when there is none.
 func (s *Store) GetTestOversight(taskID uuid.UUID) (*TaskOversight, error) {
 	data, err := s.backend.ReadBlob(taskID, "oversight-test.json")
 	if errors.Is(err, os.ErrNotExist) {

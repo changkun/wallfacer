@@ -145,10 +145,11 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		x.note(fmt.Sprintf("%s was already up to date with %s.", name, target))
 		return nil
 	}
+	there := x.onto(ctx, task, repo, base)
 	if err := x.rebase(ctx, &part{folder: repo, worktree: worktree, target: target, base: base, pull: task.Pulls[repo]}); err != nil {
 		return err
 	}
-	x.putOn(ctx, task.Tested[repo], repo, base)
+	there()
 	x.note(fmt.Sprintf("Synced %s with %s (%s).", name, target, commits(behind)))
 	return nil
 }
@@ -179,9 +180,6 @@ func (x *syncRun) handOver(u *toAgent, left []string, waiting bool) {
 	for _, repo := range left {
 		x.skip(filepath.Base(repo), "the sync stopped at another repository. Sync again when the agent is done")
 	}
-	// The resolution is code that no test and no review has seen.
-	x.endTest()
-	x.check("the review", x.store.ClearReviewResult(x.ctx, x.id))
 	if waiting {
 		x.event(store.EventTypeSpanEnd, store.WaitingSpan)
 	}

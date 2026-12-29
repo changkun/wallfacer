@@ -15,7 +15,6 @@ import (
 // throughout the runner package.
 const (
 	activityImplementation = store.SandboxActivityImplementation
-	activityTesting        = store.SandboxActivityTesting
 	activityTitle          = store.SandboxActivityTitle
 	activityOversight      = store.SandboxActivityOversight
 	activityCommitMessage  = store.SandboxActivityCommitMessage

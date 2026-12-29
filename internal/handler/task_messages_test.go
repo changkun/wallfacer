@@ -92,26 +92,3 @@ func TestMessages_AStoppedTaskWaitsForItsPerson(t *testing.T) {
 		t.Errorf("the task is %s, category %q after Resume", task.Status, task.FailureCategory)
 	}
 }
-
-// A failed test is told to the agent up to three times. A reply of automation
-// does not count as one of a person, which begins the count again.
-func TestMessages_AutomationGivesUpOnATestThatKeepsFailing(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
-	rounds := 0
-	for ; rounds < 5; rounds++ {
-		a.failTests(t, id, "signs are not read", 1)
-		a.switchOn(t, "autoimplement")
-		if a.status(t, id) == store.TaskStatusWaiting {
-			break
-		}
-	}
-	if rounds != 2 {
-		t.Errorf("automation went on %d times, want it to stop at the third failure in a row", rounds)
-	}
-	wantReply(t, a.post(id, "/feedback", `{"message":"read them from the left"}`), http.StatusOK, "resumed")
-	if n := a.task(t, id).TestFailCount; n != 0 {
-		t.Errorf("%d failures are counted after a person wrote", n)
-	}
-}
