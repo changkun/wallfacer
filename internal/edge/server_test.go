@@ -296,11 +296,11 @@ func TestRoutes_DocsAsset(t *testing.T) {
 	}
 }
 
-// TestRoutes_ArtifactRoute verifies that self-contained artifacts under
+// TestRoutes_PageRoute verifies that self-contained pages under
 // <workspace>/artifacts/ are served through the real mux with the right content
-// type, listed by …/artifacts, and confined to the artifacts dir (a
+// type, listed by …/pages, and confined to the pages dir (a
 // whitelisted file outside it is unreachable via traversal).
-func TestRoutes_ArtifactRoute(t *testing.T) {
+func TestRoutes_PageRoute(t *testing.T) {
 	workdir := t.TempDir()
 	for _, d := range []string{"worktrees", "artifacts"} {
 		if err := os.MkdirAll(filepath.Join(workdir, d), 0o755); err != nil {
@@ -332,15 +332,15 @@ func TestRoutes_ArtifactRoute(t *testing.T) {
 		return rr
 	}
 
-	list := get(workspacetest.Address + "/artifacts")
-	ticket := regexp.MustCompile(`"/artifact/[A-Z0-9]+/deck.html"`).FindString(list.Body.String())
+	list := get(workspacetest.Address + "/pages")
+	ticket := regexp.MustCompile(`"/page/[A-Z0-9]+/deck.html"`).FindString(list.Body.String())
 	if list.Code != http.StatusOK || ticket == "" {
-		t.Fatalf("list artifacts: status %d body %q", list.Code, list.Body.String())
+		t.Fatalf("list pages: status %d body %q", list.Code, list.Body.String())
 	}
 	folder := strings.TrimSuffix(strings.Trim(ticket, `"`), "deck.html")
 	rr := get(folder + "deck.html")
 	if rr.Code != http.StatusOK {
-		t.Fatalf("serve artifact: status %d, want 200", rr.Code)
+		t.Fatalf("serve page: status %d, want 200", rr.Code)
 	}
 	if ct := rr.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
 		t.Fatalf("content type %q, want text/html; charset=utf-8", ct)
@@ -353,7 +353,7 @@ func TestRoutes_ArtifactRoute(t *testing.T) {
 	if rr := get(folder + "..%2Fescape.html"); rr.Code != http.StatusNotFound {
 		t.Fatalf("traversal: status %d, want 404", rr.Code)
 	}
-	if rr := get("/artifact/invented/deck.html"); rr.Code != http.StatusNotFound {
+	if rr := get("/page/invented/deck.html"); rr.Code != http.StatusNotFound {
 		t.Fatalf("invented ticket: status %d, want 404", rr.Code)
 	}
 }

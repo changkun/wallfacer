@@ -456,7 +456,7 @@ func (a *api) settle(t *testing.T) {
 // address returns the full path of a request. One that does not start with /api/
 // is about the workspace a.ws, and an empty one is the workspace itself.
 func (a *api) address(path string) string {
-	if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/artifact/") {
+	if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/page/") {
 		return path
 	}
 	org := "local"

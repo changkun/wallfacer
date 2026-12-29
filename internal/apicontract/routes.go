@@ -400,12 +400,12 @@ var Routes = []Route{
 		Tags:        []string{"team"},
 	},
 
-	// --- Artifacts ---
+	// --- Pages ---
 
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/artifacts", Name: "ListArtifacts",
-		Description: "List the self-contained web files under artifacts/ in the workspace.",
-		Tags:        []string{"artifacts"},
+		Method: http.MethodGet, Pattern: InWorkspace + "/pages", Name: "ListPages",
+		Description: "The web pages and pictures of the workspace that a browser can show, the one that changed last first.",
+		Tags:        []string{"files"},
 	},
 
 	// --- Documentation ---

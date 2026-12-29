@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import type { ArtifactInfo } from '../api/types';
+import type { PageFile } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { fileLink } from '../lib/links';
 import { routes } from '../router';
@@ -14,9 +14,9 @@ import { useFileTreeStore } from './fileTree';
 Object.assign((window as unknown as { happyDOM: { settings: object } }).happyDOM.settings, { disableIframePageLoading: true });
 
 let pinia: ReturnType<typeof stores>;
-let pages: ArtifactInfo[] | Refusal;
+let pages: PageFile[] | Refusal;
 const NAMES = ['app/src/cart.ts', 'app/src/cart.test.ts', 'app/README.md', 'lib/cart/index.ts', 'app/artifacts/deck.html'];
-const page = (path: string, modified = '2026-01-02T10:00:00Z'): ArtifactInfo => ({ name: path.split('/').at(-1)!, path, url: `/artifact/TICKET/${path}`, size: 2048, modified });
+const page = (path: string, modified = '2026-01-02T10:00:00Z'): PageFile => ({ name: path.split('/').at(-1)!, path, url: `/page/TICKET/${path}`, size: 2048, modified });
 /** What is on disk: a folder holds what its names say, a file its own path. */
 const inFolder = (folder: string) => {
   const here = [...NAMES, 'app/artifacts/map.svg', 'app/artifacts/style.css'].map((n) => `/w/${n}`).filter((p) => p.startsWith(`${folder}/`)).map((p) => p.slice(folder.length + 1).split('/'));
@@ -33,7 +33,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 function open<Call extends string>(address = '/files', more?: Answers<Call>) {
   const server = serve({
-    'GET /artifacts': () => (pages instanceof Refusal ? pages : { artifacts: pages }),
+    'GET /pages': () => (pages instanceof Refusal ? pages : { pages }),
     'GET /files': { files: NAMES },
     'GET /comments': { threads: [] },
     'GET /git/status': [],
@@ -147,8 +147,8 @@ describe('the pages of the workspace', () => {
     expect(listed()).toEqual(['deck.html', 'report/index.html']);
     await press(/^deck\.html/);
     expect(tab()).toBe('/w/app/artifacts/deck.html');
-    expect(frame()!.getAttribute('src')).toBe('/artifact/TICKET/deck.html');
-    expect(control('Open in a new tab').getAttribute('href')).toBe('/artifact/TICKET/deck.html');
+    expect(frame()!.getAttribute('src')).toBe('/page/TICKET/deck.html');
+    expect(control('Open in a new tab').getAttribute('href')).toBe('/page/TICKET/deck.html');
   });
 
   it('are a few at first', async () => {
@@ -182,7 +182,7 @@ describe('the pages of the workspace', () => {
     expect(editor().state.sliceDoc()).toContain('/w/app/artifacts/deck.html');
     editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
     await press('Page');
-    const asked = () => server.calls.filter((c) => c.call === 'GET /artifacts').length;
+    const asked = () => server.calls.filter((c) => c.call === 'GET /pages').length;
     const before = asked();
     await press('Save');
     expect(asked()).toBe(before + 1);

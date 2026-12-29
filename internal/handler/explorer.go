@@ -220,7 +220,7 @@ type binaryFile struct {
 // pictureType returns the content type of a file that a browser shows as a picture, and ""
 // for any other. The text of an SVG is one that a person can change.
 func pictureType(name string) string {
-	ctype, _ := artifactContentType(name)
+	ctype, _ := pageContentType(name)
 	if !strings.HasPrefix(ctype, "image/") || ctype == "image/svg+xml" {
 		return ""
 	}

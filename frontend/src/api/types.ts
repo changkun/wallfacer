@@ -1,7 +1,7 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts, here under the names the console uses.
 export type {
-  Account, AccountTestResponse, AgentDefinition as Agent, AgentEvent, AgentToolCall, AgentUsage, ArtifactInfo,
+  Account, AccountTestResponse, AgentDefinition as Agent, AgentEvent, AgentToolCall, AgentUsage,
   AttachedFile, BackupSettings, BoardAct, BoardPart, BoardPerson, BoardRules, BoardTask, BoardTaskDetail, Calendar,
   CalendarAccount, CalendarConnecting, CalendarEvent, CalendarSettings, ChatAcknowledgement, ChatCommand, ChatMessage,
   ChatSession, ChatStart, Computer, ConnectionState, Daily, Day, DefinitionProblem, DeviceBy, DeviceCode,
@@ -9,7 +9,7 @@ export type {
   EnvConfig, EventFixed, EventPlan, FailureCategory, FileEntry, FileSaved, FlowDefinition as Flow, FlowStep,
   FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode, Invitation,
   LinearConnection, Message, MessageTopic, Morning, Notice, OrganizationHere, OrganizationMember, OrganizationRules,
-  OrganizationsHere, OrganizationShipping, OrganizationSpending, OtherDevice, OtherDevices, PlannedEvent, Profile,
+  OrganizationsHere, OrganizationShipping, OrganizationSpending, OtherDevice, OtherDevices, PageFile, PlannedEvent, Profile,
   Project, Question, Remark, Role, RoutineRun, SandboxActivity, Schedule, Sender, ServerSettings as ServerConfig,
   SharedBoard, SharedBoardView, SharedRemark, SharedTask, SignInFailure, SignInIdentity, SignInService,
   SlackConnection, SpanResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal,

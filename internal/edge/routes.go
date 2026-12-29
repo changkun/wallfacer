@@ -36,7 +36,7 @@ func (e *Edge) Routes(reg *metrics.Registry, indexData IndexViewData, docsFS, vu
 	failure.MountUnknown(mux)
 	mountConsole(mux, vueDist, indexData)
 	e.mountContract(mux, e.endpoints(mux, handler.NewDocs(docsFS)))
-	mountArtifacts(mux, e.core)
+	mountPages(mux, e.core)
 	mountSandboxProxy(mux)
 	mountMetrics(mux, reg)
 	return mux
@@ -73,12 +73,12 @@ func (e *Edge) mountContract(mux *http.ServeMux, table map[string]endpoint) {
 	}
 }
 
-// mountArtifacts mounts the web pages that the page Files shows. They are not in
+// mountPages mounts the web pages that the page Files shows. They are not in
 // the contract, whose routes need the server key: the ticket in the address
 // opens them, which the console gets with the list. The path is singular, because
 // the console leads from /artifacts, where the page was before, to /files.
-func mountArtifacts(mux *http.ServeMux, h *handler.Handler) {
-	mux.HandleFunc("GET /artifact/{ticket}/{path...}", h.ServeArtifact)
+func mountPages(mux *http.ServeMux, h *handler.Handler) {
+	mux.HandleFunc("GET /page/{ticket}/{path...}", h.ServePage)
 }
 
 // mountSandboxProxy mounts the proxy through which a sandbox reaches the model

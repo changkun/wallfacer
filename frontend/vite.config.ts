@@ -39,7 +39,7 @@ export default defineConfig({
     fs: { allow: ['..'] },
     // The server to talk to. It gets the host of the dev server, because it
     // refuses a change that comes from a page with another one.
-    proxy: Object.fromEntries(['/api', '/artifact/', '/login', '/callback', '/logout']
+    proxy: Object.fromEntries(['/api', '/page/', '/login', '/callback', '/logout']
       .map((path) => [path, { target: wfProxy, changeOrigin: false, ws: path === '/api' }])),
   },
   // Each is started as a module.

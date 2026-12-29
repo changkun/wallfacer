@@ -184,11 +184,11 @@ func TestStart_KeyLeavesTheSandboxProxyToItsOwnCheck(t *testing.T) {
 	}
 }
 
-// TestStart_ArtifactsAreForThoseWhoSeeTheWorkspace holds that the
-// address of an artifact is given only to a person who may see its workspace.
+// TestStart_PagesAreForThoseWhoSeeTheWorkspace holds that the
+// address of a page is given only to a person who may see its workspace.
 // The file itself is opened by the address alone, on a second page of the
-// artifact too, for which the browser sends no session.
-func TestStart_ArtifactsAreForThoseWhoSeeTheWorkspace(t *testing.T) {
+// page too, for which the browser sends no session.
+func TestStart_PagesAreForThoseWhoSeeTheWorkspace(t *testing.T) {
 	_, jwks := lateretest.Keys(t)
 	isolateKeyGateEnv(t)
 	sc, configDir := runServerOn(t, 0, "AUTH_JWKS_URL="+jwks.URL+"\n")
@@ -208,23 +208,23 @@ func TestStart_ArtifactsAreForThoseWhoSeeTheWorkspace(t *testing.T) {
 	if id == nil {
 		t.Fatalf("create a workspace: %d %s", made.Code, made.Body.String())
 	}
-	artifacts := "/api/o/personal/w/" + id[1] + "/artifacts"
+	pages := "/api/o/personal/w/" + id[1] + "/pages"
 
-	if w := ask(http.MethodGet, artifacts, "", nil); w.Code != http.StatusUnauthorized {
+	if w := ask(http.MethodGet, pages, "", nil); w.Code != http.StatusUnauthorized {
 		t.Errorf("the list without an account = %d %s, want 401", w.Code, w.Body.String())
 	}
-	if w := ask(http.MethodGet, artifacts, "", bob); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "/artifact/") {
+	if w := ask(http.MethodGet, pages, "", bob); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "/page/") {
 		t.Errorf("the list for a person of another workspace = %d %s, want 404", w.Code, w.Body.String())
 	}
-	list := ask(http.MethodGet, artifacts, "", ada).Body.String()
-	address := regexp.MustCompile(`/artifact/[A-Z0-9]+/deck\.html`).FindString(list)
+	list := ask(http.MethodGet, pages, "", ada).Body.String()
+	address := regexp.MustCompile(`/page/[A-Z0-9]+/deck\.html`).FindString(list)
 	if address == "" {
 		t.Fatalf("the list for its owner = %s, want the address of the deck", list)
 	}
 	if w := ask(http.MethodGet, address, "", nil); w.Code != http.StatusOK || w.Body.String() != "<h1>Deck</h1>" {
 		t.Errorf("GET %s = %d %s, want the deck", address, w.Code, w.Body.String())
 	}
-	if w := ask(http.MethodGet, "/artifact/invented/deck.html", "", ada); w.Code != http.StatusNotFound {
+	if w := ask(http.MethodGet, "/page/invented/deck.html", "", ada); w.Code != http.StatusNotFound {
 		t.Errorf("an invented ticket = %d %s, want 404", w.Code, w.Body.String())
 	}
 }

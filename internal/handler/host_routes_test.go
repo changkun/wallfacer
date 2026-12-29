@@ -24,9 +24,9 @@ func TestHostRoute_SystemPromptFailures(t *testing.T) {
 	}
 }
 
-// TestHostRoute_ArtifactFolders lists no artifact below hidden and dependency
+// TestHostRoute_PageFolders lists no page below hidden and dependency
 // folders, and serves neither a folder nor a request without a path.
-func TestHostRoute_ArtifactFolders(t *testing.T) {
+func TestHostRoute_PageFolders(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	for _, path := range []string{"artifacts/a.html", "artifacts/.cache/b.html", "artifacts/node_modules/c.html", "artifacts/dir.html/d.html"} {
@@ -34,16 +34,16 @@ func TestHostRoute_ArtifactFolders(t *testing.T) {
 	}
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	list := decodeResponse[struct {
-		Artifacts []ArtifactInfo `json:"artifacts"`
-	}](t, callRoute(t, h.ListArtifacts, http.MethodGet, "/api/artifacts", ""))
+		Pages []PageFile `json:"pages"`
+	}](t, callRoute(t, h.ListPages, http.MethodGet, "/api/pages", ""))
 	got := map[string]bool{}
-	for _, a := range list.Artifacts {
+	for _, a := range list.Pages {
 		got[a.Path] = true
 	}
 	if len(got) != 2 || !got["a.html"] || !got["dir.html/d.html"] {
 		t.Errorf("listed %v, want a.html and dir.html/d.html", got)
 	}
 	for _, path := range []string{"", "dir.html"} {
-		wantResponse(t, serveArtifact(t, h, path), http.StatusNotFound, "")
+		wantResponse(t, servePage(t, h, path), http.StatusNotFound, "")
 	}
 }

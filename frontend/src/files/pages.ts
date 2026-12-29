@@ -3,7 +3,7 @@
 // which a page runs without any rights of the console.
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
-import type { ArtifactInfo } from '../api/types';
+import type { PageFile } from '../api/types';
 import { pathIn, within } from '../lib/paths';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -19,19 +19,19 @@ export const usePagesStore = defineStore('pages', () => {
   const home = computed(() => workspace.folders.slice(0, 1));
 
   // What pages are made of besides, such as their styles, is among the files.
-  const list = useResource<ArtifactInfo[]>(
+  const list = useResource<PageFile[]>(
     async (signal) => {
       if (!home.value.length) return [];
-      const { artifacts } = await call('GET /artifacts', { signal });
-      return artifacts.filter((a) => isPage(a.name) || PICTURE.test(a.name));
+      const { pages } = await call('GET /pages', { signal });
+      return pages.filter((a) => isPage(a.name) || PICTURE.test(a.name));
     },
     { forgetOn: [() => workspace.id, () => workspace.foldersKey] },
   );
   const pages = computed(() => (list.data.value ?? []).filter((a) => isPage(a.name)));
 
-  const pathOf = (page: ArtifactInfo) => pathIn(home.value[0], `${FOLDER}/${page.path}`);
+  const pathOf = (page: PageFile) => pathIn(home.value[0], `${FOLDER}/${page.path}`);
   /** What a browser can show of the file at a path, or undefined. */
-  function at(path: string): ArtifactInfo | undefined {
+  function at(path: string): PageFile | undefined {
     const label = within(path, home.value)?.label ?? '';
     return label.startsWith(`${FOLDER}/`) ? list.data.value?.find((a) => a.path === label.slice(FOLDER.length + 1)) : undefined;
   }

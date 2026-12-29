@@ -8,7 +8,6 @@ import type {
   AgentSessionStatus,
   AgentSessionStopped,
   AppProgram,
-  ArtifactList,
   AttachedFile,
   AutomationSwitches,
   BackupSettings,
@@ -92,6 +91,7 @@ import type {
   OrganizationsHere,
   OtherDevices,
   OversightResponse,
+  PageList,
   Paths,
   PickedFolder,
   Production,
@@ -679,9 +679,9 @@ export interface Routes {
   'DELETE /api/organizations/{organization}': {
     answer: OrganizationLeft;
   };
-  /** List the self-contained web files under artifacts/ in the workspace. */
-  'GET /artifacts': {
-    answer: ArtifactList;
+  /** The web pages and pictures of the workspace that a browser can show, the one that changed last first. */
+  'GET /pages': {
+    answer: PageList;
   };
   /** List the pages of the embedded docs in reading order. */
   'GET /api/docs': {

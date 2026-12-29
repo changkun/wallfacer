@@ -70,15 +70,15 @@ func (w *statusResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 
 // skipTracing filters requests that must not produce a server span. The
 // Prometheus scrape runs on a fixed interval and would otherwise dominate trace
-// volume while saying nothing about user-visible work. A span of an artifact
+// volume while saying nothing about user-visible work. A span of a page
 // would carry the ticket in its address to the collector.
 func skipTracing(r *http.Request) bool {
-	return r.URL.Path == "/metrics" || isArtifact(r)
+	return r.URL.Path == "/metrics" || isPage(r)
 }
 
-// isArtifact reports whether the address of r holds a ticket for artifacts.
-func isArtifact(r *http.Request) bool {
-	return strings.HasPrefix(r.URL.Path, "/artifact/")
+// isPage reports whether the address of r holds a ticket for pages.
+func isPage(r *http.Request) bool {
+	return strings.HasPrefix(r.URL.Path, "/page/")
 }
 
 // isSound reports whether r has a part of a recording, which there is every few seconds
@@ -88,7 +88,7 @@ func isSound(r *http.Request) bool {
 }
 
 // loggingMiddleware logs each HTTP request and records Prometheus metrics. An
-// artifact is only counted, for its address is a credential.
+// page is only counted, for its address is a credential.
 // It uses r.Pattern (set by ServeMux in Go 1.22+) as the route label so that
 // parameterised routes like "GET …/tasks/{id}" are collapsed to a single
 // time series. When r.Pattern is empty it falls back to r.URL.Path.
@@ -131,7 +131,7 @@ func loggingMiddleware(next http.Handler, reg *metrics.Registry) http.Handler {
 
 		if strings.HasPrefix(r.URL.Path, "/api/") && (!isSound(r) || sw.status >= http.StatusBadRequest) {
 			logger.Handler.Info(r.Method+" "+r.URL.Path, "status", sw.status, "dur", dur.Round(time.Millisecond))
-		} else if !isArtifact(r) {
+		} else if !isPage(r) {
 			logger.Handler.Debug(r.Method+" "+r.URL.Path, "status", sw.status, "dur", dur.Round(time.Millisecond))
 		}
 	})

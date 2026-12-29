@@ -83,7 +83,7 @@ flowchart LR
 | Origin | refuses a changing request from the page of another site |
 | Session token bridge | copies the sign-in of the browser to the token file of the computer |
 | Session, token | read who the caller is; the token wins over the cookie |
-| Key | asks for the server key or for an identity that stands in for it; the console, `/metrics`, the sign-in, the sandbox proxy and the files of artifacts pass without |
+| Key | asks for the server key or for an identity that stands in for it; the console, `/metrics`, the sign-in, the sandbox proxy and the files of pages pass without |
 
 Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpoints.go` applies them in this order, and the tables in the same file say which ones a route has:
 
@@ -97,7 +97,7 @@ Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpo
 `Edge.Routes` in `internal/edge/routes.go` also mounts what is no part of the API of the console:
 
 - `GET /` is the console. A file of the build is sent as it is, and an address without a file extension gets the page, so that a link into the console works.
-- `GET /artifact/{ticket}/{path...}` is a file of an [artifact](#artifacts). The ticket in the address opens it.
+- `GET /page/{ticket}/{path...}` is a file of a [page](#pages). The ticket in the address opens it.
 - `GET /metrics` is for Prometheus, see [Metrics](#metrics).
 - `/internal/sandbox-proxy/…` is the [proxy for sandboxes](service-identity.md). It checks its callers by a token of its own, so the server key is not asked for.
 
@@ -113,16 +113,16 @@ The policy lets a page show pictures of other websites, because files do. A mess
 
 Three things in the libraries do not fit the policy, and `frontend/vite.config.ts` changes them in the build: text that is run as a script to find the global object, the address of esm.sh for the fonts of Excalidraw, which the build carries in `/fonts/`, and the worker in which Excalidraw cuts the fonts of an exported drawing. `make ui-test` fails when the browser refuses something.
 
-### Artifacts
+### Pages
 
 The page **Files** shows the web pages of the folder `artifacts/` in a frame. They were written by agents, so they get no rights in the console:
 
-- Its address has a ticket in the path, `/artifact/<ticket>/report/index.html`, and no key. `GET …/artifacts` gives the addresses, and only to a caller who may see the workspace. The files themselves cannot ask for a session, because the browser sends none for this page: whoever has an address can read the folder until the ticket ends, also after a sign-out. A ticket reads one folder of artifacts and nothing else (`internal/handler/artifact_tickets.go`). It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
+- Its address has a ticket in the path, `/page/<ticket>/report/index.html`, and no key. `GET …/pages` gives the addresses, and only to a caller who may see the workspace. The files themselves cannot ask for a session, because the browser sends none for this page: whoever has an address can read the folder until the ticket ends, also after a sign-out. A ticket reads one folder of pages and nothing else (`internal/handler/page_tickets.go`). It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
 - Every answer carries the policy `sandbox` without `allow-same-origin`, and the frame of the console has the same sandbox. The page therefore has no origin, in the frame and in a tab of its own. It cannot read an answer of the API or the console around it, the check of the origin refuses what it sends, and the terminal refuses its connection.
 - Because the ticket is in the path, relative addresses in the page lead to its own files with the same ticket. A page without an origin asks for modules, fonts and data as a stranger, so the answers allow every origin to read them.
 - `Referrer-Policy: no-referrer` keeps the ticket from other websites. The address is neither logged nor traced.
 
-A cookie on the path `/artifact/` would not do. A browser takes what a page without an origin loads for a request of another site and sends no cookie with it. With an origin the page could read the key in the page of the console.
+A cookie on the path `/page/` would not do. A browser takes what a page without an origin loads for a request of another site and sends no cookie with it. With an origin the page could read the key in the page of the console.
 
 ## Following Changes
 

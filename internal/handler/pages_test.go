@@ -17,10 +17,10 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// writeArtifactFixture builds a workspace whose artifacts/ dir holds a deck, a
-// nested artifact, and a non-web file, plus a whitelisted file OUTSIDE the
-// artifacts dir to probe containment.
-func writeArtifactFixture(t *testing.T) string {
+// writePageFixture builds a workspace whose artifacts/ dir holds a deck, a
+// nested page, and a non-web file, plus a whitelisted file OUTSIDE the
+// pages dir to probe containment.
+func writePageFixture(t *testing.T) string {
 	t.Helper()
 	ws := t.TempDir()
 	art := filepath.Join(ws, "artifacts")
@@ -31,7 +31,7 @@ func writeArtifactFixture(t *testing.T) string {
 		filepath.Join(art, "deck.html"):     "<title>DECK</title><h1>slides</h1>",
 		filepath.Join(art, "sub", "r.html"): "<p>nested</p>",
 		filepath.Join(art, "notes.go"):      "package main // not a web file",
-		filepath.Join(ws, "escape.html"):    "<p>outside artifacts</p>",
+		filepath.Join(ws, "escape.html"):    "<p>outside pages</p>",
 	}
 	for p, body := range files {
 		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
@@ -41,21 +41,21 @@ func writeArtifactFixture(t *testing.T) string {
 	return ws
 }
 
-func serveArtifact(t *testing.T, h *Board, relPath string) *httptest.ResponseRecorder {
+func servePage(t *testing.T, h *Board, relPath string) *httptest.ResponseRecorder {
 	t.Helper()
-	ticket := h.artifactTickets.issue(h.artifactsRoot(), time.Now())
-	req := httptest.NewRequest(http.MethodGet, "/artifact/"+ticket+"/"+relPath, nil)
+	ticket := h.pageTickets.issue(h.pagesRoot(), time.Now())
+	req := httptest.NewRequest(http.MethodGet, "/page/"+ticket+"/"+relPath, nil)
 	req.SetPathValue("ticket", ticket)
 	req.SetPathValue("path", relPath)
 	rec := httptest.NewRecorder()
-	h.ServeArtifact(rec, req)
+	h.ServePage(rec, req)
 	return rec
 }
 
-func TestServeArtifact_ServesHTMLWithType(t *testing.T) {
+func TestServePage_ServesHTMLWithType(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writeArtifactFixture(t)})
-	rec := serveArtifact(t, h, "deck.html")
+	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
+	rec := servePage(t, h, "deck.html")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -79,75 +79,75 @@ func TestServeArtifact_ServesHTMLWithType(t *testing.T) {
 		t.Errorf("policy = %q, want a sandbox without the origin of the console", policy)
 	}
 	if !strings.Contains(rec.Body.String(), "DECK") {
-		t.Errorf("body missing artifact contents: %q", rec.Body.String())
+		t.Errorf("body missing page contents: %q", rec.Body.String())
 	}
 }
 
-func TestServeArtifact_NestedPath(t *testing.T) {
+func TestServePage_NestedPath(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writeArtifactFixture(t)})
-	rec := serveArtifact(t, h, "sub/r.html")
+	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
+	rec := servePage(t, h, "sub/r.html")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "nested") {
-		t.Fatalf("nested artifact not served: status=%d body=%q", rec.Code, rec.Body.String())
+		t.Fatalf("nested page not served: status=%d body=%q", rec.Code, rec.Body.String())
 	}
 }
 
-func TestServeArtifact_RejectsTraversalOutOfRoot(t *testing.T) {
+func TestServePage_RejectsTraversalOutOfRoot(t *testing.T) {
 	t.Parallel()
 	// escape.html has a whitelisted extension but lives outside artifacts/, so
 	// only os.OpenRoot containment (not the content-type policy) can stop it.
-	h := newStaticWorkspaceHandler(t, []string{writeArtifactFixture(t)})
-	rec := serveArtifact(t, h, "../escape.html")
+	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
+	rec := servePage(t, h, "../escape.html")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("traversal returned %d, want 404; body=%q", rec.Code, rec.Body.String())
 	}
 	if strings.Contains(rec.Body.String(), "outside artifacts") {
-		t.Fatal("traversal leaked a file outside the artifacts root")
+		t.Fatal("traversal leaked a file outside the pages root")
 	}
 }
 
-func TestServeArtifact_RejectsNonWebExtension(t *testing.T) {
+func TestServePage_RejectsNonWebExtension(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writeArtifactFixture(t)})
-	rec := serveArtifact(t, h, "notes.go")
+	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
+	rec := servePage(t, h, "notes.go")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("non-web file returned %d, want 404", rec.Code)
 	}
 }
 
-func TestServeArtifact_MissingFileIs404(t *testing.T) {
+func TestServePage_MissingFileIs404(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writeArtifactFixture(t)})
-	if rec := serveArtifact(t, h, "nope.html"); rec.Code != http.StatusNotFound {
+	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
+	if rec := servePage(t, h, "nope.html"); rec.Code != http.StatusNotFound {
 		t.Fatalf("missing file returned %d, want 404", rec.Code)
 	}
 }
 
-func TestServeArtifact_NoWorkspaceIs404(t *testing.T) {
+func TestServePage_NoWorkspaceIs404(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	if rec := serveArtifact(t, h, "deck.html"); rec.Code != http.StatusNotFound {
+	if rec := servePage(t, h, "deck.html"); rec.Code != http.StatusNotFound {
 		t.Fatalf("no-workspace returned %d, want 404", rec.Code)
 	}
 }
 
-func TestListArtifacts_ListsWebFilesOnly(t *testing.T) {
+func TestListPages_ListsWebFilesOnly(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writeArtifactFixture(t)})
-	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
+	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
+	req := httptest.NewRequest(http.MethodGet, "/api/pages", nil)
 	rec := httptest.NewRecorder()
-	h.ListArtifacts(rec, req)
+	h.ListPages(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	var resp struct {
-		Artifacts []ArtifactInfo `json:"artifacts"`
+		Pages []PageFile `json:"pages"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	paths := map[string]ArtifactInfo{}
-	for _, a := range resp.Artifacts {
+	paths := map[string]PageFile{}
+	for _, a := range resp.Pages {
 		paths[a.Path] = a
 	}
 	if _, ok := paths["deck.html"]; !ok {
@@ -159,17 +159,17 @@ func TestListArtifacts_ListsWebFilesOnly(t *testing.T) {
 	if _, ok := paths["notes.go"]; ok {
 		t.Error("non-web notes.go should not be listed")
 	}
-	ticket, path, _ := strings.Cut(strings.TrimPrefix(paths["deck.html"].URL, "/artifact/"), "/")
-	if got := h.artifactTickets.folder(ticket, time.Now()); path != "deck.html" || got != h.artifactsRoot() {
+	ticket, path, _ := strings.Cut(strings.TrimPrefix(paths["deck.html"].URL, "/page/"), "/")
+	if got := h.pageTickets.folder(ticket, time.Now()); path != "deck.html" || got != h.pagesRoot() {
 		t.Errorf("deck url = %q, whose ticket reads %q", paths["deck.html"].URL, got)
 	}
 }
 
-// TestListArtifacts_NewestFirst pins the listing order documented on
-// ListArtifacts: most recently modified first. The fixture deliberately gives
+// TestListPages_NewestFirst pins the listing order documented on
+// ListPages: most recently modified first. The fixture deliberately gives
 // the lexically last file the newest mtime, so a walk-order or ascending sort
 // would fail here.
-func TestListArtifacts_NewestFirst(t *testing.T) {
+func TestListPages_NewestFirst(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	art := filepath.Join(ws, "artifacts")
@@ -191,20 +191,20 @@ func TestListArtifacts_NewestFirst(t *testing.T) {
 	}
 
 	h := newStaticWorkspaceHandler(t, []string{ws})
-	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/pages", nil)
 	rec := httptest.NewRecorder()
-	h.ListArtifacts(rec, req)
+	h.ListPages(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	var resp struct {
-		Artifacts []ArtifactInfo `json:"artifacts"`
+		Pages []PageFile `json:"pages"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	got := make([]string, 0, len(resp.Artifacts))
-	for _, a := range resp.Artifacts {
+	got := make([]string, 0, len(resp.Pages))
+	for _, a := range resp.Pages {
 		got = append(got, a.Path)
 	}
 	want := []string{"c.html", "b.html", "a.html"}
@@ -213,34 +213,34 @@ func TestListArtifacts_NewestFirst(t *testing.T) {
 	}
 }
 
-func TestListArtifacts_EmptyWhenNoDir(t *testing.T) {
+func TestListPages_EmptyWhenNoDir(t *testing.T) {
 	t.Parallel()
 	h := newStaticWorkspaceHandler(t, []string{t.TempDir()}) // no artifacts/ subdir
-	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/pages", nil)
 	rec := httptest.NewRecorder()
-	h.ListArtifacts(rec, req)
+	h.ListPages(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), `"artifacts":[]`) {
-		t.Errorf("expected empty artifacts array, got %q", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), `"pages":[]`) {
+		t.Errorf("expected empty pages array, got %q", rec.Body.String())
 	}
 }
 
-// TestArtifactTickets holds what a ticket opens and for how long, and that the
+// TestPageTickets holds what a ticket opens and for how long, and that the
 // addresses in a list stay the same while a ticket is young.
-func TestArtifactTickets(t *testing.T) {
+func TestPageTickets(t *testing.T) {
 	t.Parallel()
-	var tickets artifactTickets
+	var tickets pageTickets
 	start := time.Now()
 	first := tickets.issue("/w/a/artifacts", start)
-	if again := tickets.issue("/w/a/artifacts", start.Add(artifactTicketLife/2-time.Second)); again != first {
+	if again := tickets.issue("/w/a/artifacts", start.Add(pageTicketLife/2-time.Second)); again != first {
 		t.Error("a young ticket was replaced")
 	}
 	if other := tickets.issue("/w/b/artifacts", start); other == first {
 		t.Error("two folders share a ticket")
 	}
-	next := tickets.issue("/w/a/artifacts", start.Add(artifactTicketLife/2))
+	next := tickets.issue("/w/a/artifacts", start.Add(pageTicketLife/2))
 	if next == first {
 		t.Error("an old ticket was given out again")
 	}
@@ -249,9 +249,9 @@ func TestArtifactTickets(t *testing.T) {
 		at           time.Duration
 		want         string
 	}{
-		{"the first one, just before its end", first, artifactTicketLife - time.Second, "/w/a/artifacts"},
-		{"the first one, at its end", first, artifactTicketLife, ""},
-		{"the next one, at the same time", next, artifactTicketLife, "/w/a/artifacts"},
+		{"the first one, just before its end", first, pageTicketLife - time.Second, "/w/a/artifacts"},
+		{"the first one, at its end", first, pageTicketLife, ""},
+		{"the next one, at the same time", next, pageTicketLife, "/w/a/artifacts"},
 		{"an invented one", "deck.html", 0, ""},
 		{"none", "", 0, ""},
 	} {
@@ -259,15 +259,15 @@ func TestArtifactTickets(t *testing.T) {
 			t.Errorf("%s reads %q, want %q", tt.name, got, tt.want)
 		}
 	}
-	tickets.issue("/w/c/artifacts", start.Add(2*artifactTicketLife))
+	tickets.issue("/w/c/artifacts", start.Add(2*pageTicketLife))
 	if len(tickets.open) != 1 {
 		t.Errorf("%d tickets are kept, want only the one that is valid", len(tickets.open))
 	}
 }
 
-// TestServeArtifact_WithoutATicket holds that nothing but a ticket opens a file.
-func TestServeArtifact_WithoutATicket(t *testing.T) {
+// TestServePage_WithoutATicket holds that nothing but a ticket opens a file.
+func TestServePage_WithoutATicket(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{writeArtifactFixture(t)})
-	wantResponse(t, callRoute(t, h.ServeArtifact, http.MethodGet, "/", "", "ticket", "invented", "path", "deck.html"), http.StatusNotFound, "not valid any more")
+	h := newStaticWorkspaceHandler(t, []string{writePageFixture(t)})
+	wantResponse(t, callRoute(t, h.ServePage, http.MethodGet, "/", "", "ticket", "invented", "path", "deck.html"), http.StatusNotFound, "not valid any more")
 }

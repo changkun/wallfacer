@@ -557,7 +557,7 @@ func (s *liveServer) createTask(t *testing.T, in string) string {
 }
 
 // TestCommand_RunOpensFilesInTheBrowser opens what the console shows in an
-// image or a download, which carry the key in the address; an artifact, whose
+// image or a download, which carry the key in the address; a page, whose
 // address carries a ticket; and the transcript of a task, which the console
 // reads with the key in a header.
 func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
@@ -585,14 +585,14 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 	}
 
 	var list struct {
-		Artifacts []handler.ArtifactInfo `json:"artifacts"`
+		Pages []handler.PageFile `json:"pages"`
 	}
-	s.getJSON(t, in+"/artifacts", &list)
-	if len(list.Artifacts) != 1 || strings.Contains(list.Artifacts[0].URL, s.key) {
-		t.Fatalf("artifacts = %+v, want the deck at an address without the key", list.Artifacts)
+	s.getJSON(t, in+"/pages", &list)
+	if len(list.Pages) != 1 || strings.Contains(list.Pages[0].URL, s.key) {
+		t.Fatalf("pages = %+v, want the deck at an address without the key", list.Pages)
 	}
-	if resp, body := browser.do(t, http.MethodGet, list.Artifacts[0].URL, ""); resp.StatusCode != http.StatusOK || body != "<h1>Deck</h1>" {
-		t.Errorf("GET %s = %d %q, want the deck", list.Artifacts[0].URL, resp.StatusCode, body)
+	if resp, body := browser.do(t, http.MethodGet, list.Pages[0].URL, ""); resp.StatusCode != http.StatusOK || body != "<h1>Deck</h1>" {
+		t.Errorf("GET %s = %d %q, want the deck", list.Pages[0].URL, resp.StatusCode, body)
 	}
 }
 

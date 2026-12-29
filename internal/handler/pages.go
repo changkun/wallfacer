@@ -16,11 +16,11 @@ import (
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
-// artifactContentTypes whitelists the web content types Wallfacer serves from a
-// workspace artifacts directory. Anything outside this set (source files,
+// pageContentTypes whitelists the web content types Wallfacer serves from a
+// workspace pages directory. Anything outside this set (source files,
 // archives, binaries) is treated as not-found, so the directory cannot be used
 // to read arbitrary repository files and no response is ever MIME-sniffed.
-var artifactContentTypes = map[string]string{
+var pageContentTypes = map[string]string{
 	".html":        "text/html; charset=utf-8",
 	".htm":         "text/html; charset=utf-8",
 	".css":         "text/css; charset=utf-8",
@@ -45,27 +45,27 @@ var artifactContentTypes = map[string]string{
 	".webmanifest": "application/manifest+json",
 }
 
-// artifactContentType returns the whitelisted content type for a file name and
+// pageContentType returns the whitelisted content type for a file name and
 // whether the extension is servable at all.
-func artifactContentType(name string) (string, bool) {
-	ct, ok := artifactContentTypes[strings.ToLower(filepath.Ext(name))]
+func pageContentType(name string) (string, bool) {
+	ct, ok := pageContentTypes[strings.ToLower(filepath.Ext(name))]
 	return ct, ok
 }
 
-// artifactPolicy goes with every artifact. The sandbox takes the origin of the
+// pagePolicy goes with every page. The sandbox takes the origin of the
 // console away from the page, in the frame as well as in a tab of its own, so
 // its scripts can neither read an answer of the API nor the key in the page of
 // the console, and the API refuses what they send. A window that the page opens
 // is not bound by the sandbox, or a link to another website would open a broken
-// one; an artifact in such a window brings this policy with it again.
-const artifactPolicy = "sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
+// one; a page in such a window brings this policy with it again.
+const pagePolicy = "sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
 
-// artifactsRoot resolves the artifacts directory for the workspace.
-// Artifacts are served from the first configured workspace folder only, which
+// pagesRoot resolves the pages directory for the workspace.
+// Pages are served from the first configured workspace folder only, which
 // is where chat and spec agents write (their CWD is workspaces[0]); this keeps
 // a path unambiguous even when a multi-folder workspace holds the same file
 // name twice. Returns "" for a workspace without a folder.
-func (b *Board) artifactsRoot() string {
+func (b *Board) pagesRoot() string {
 	ws := b.Folders()
 	if len(ws) == 0 {
 		return ""
@@ -73,29 +73,29 @@ func (b *Board) artifactsRoot() string {
 	return filepath.Join(ws[0], "artifacts")
 }
 
-// ArtifactInfo describes one static artifact for the gallery listing.
+// PageFile describes one static page for the gallery listing.
 //
-//ts:export ArtifactInfo
-type ArtifactInfo struct {
+//ts:export PageFile
+type PageFile struct {
 	Name     string    `json:"name"`     // base file name
-	Path     string    `json:"path"`     // slash path relative to the artifacts dir
-	URL      string    `json:"url"`      // address to open, good for some hours: /artifact/<ticket>/<path>
+	Path     string    `json:"path"`     // slash path relative to the pages dir
+	URL      string    `json:"url"`      // address to open, good for some hours: /page/<ticket>/<path>
 	Size     int64     `json:"size"`     // bytes
 	Modified time.Time `json:"modified"` // last modification time
 }
 
-//ts:export ArtifactList
-type artifactList struct {
-	Artifacts []ArtifactInfo `json:"artifacts"`
+//ts:export PageList
+type pageList struct {
+	Pages []PageFile `json:"pages"`
 }
 
-// ListArtifacts lists the servable web files under <workspace[0]>/artifacts/,
+// ListPages lists the servable web files under <workspace[0]>/artifacts/,
 // newest first. Non-web files and generated/dependency directories are omitted.
-func (b *Board) ListArtifacts(w http.ResponseWriter, _ *http.Request) {
-	out := make([]ArtifactInfo, 0, 16)
-	root := b.artifactsRoot()
+func (b *Board) ListPages(w http.ResponseWriter, _ *http.Request) {
+	out := make([]PageFile, 0, 16)
+	root := b.pagesRoot()
 	if root != "" {
-		ticket := b.artifactTickets.issue(root, time.Now())
+		ticket := b.pageTickets.issue(root, time.Now())
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				//nolint:nilerr // an unreadable entry is skipped and the rest is listed
@@ -107,7 +107,7 @@ func (b *Board) ListArtifacts(w http.ResponseWriter, _ *http.Request) {
 				}
 				return nil
 			}
-			if _, ok := artifactContentType(d.Name()); !ok {
+			if _, ok := pageContentType(d.Name()); !ok {
 				return nil
 			}
 			rel, rerr := filepath.Rel(root, p)
@@ -122,29 +122,29 @@ func (b *Board) ListArtifacts(w http.ResponseWriter, _ *http.Request) {
 				size = info.Size()
 				mod = info.ModTime()
 			}
-			out = append(out, ArtifactInfo{
+			out = append(out, PageFile{
 				Name:     d.Name(),
 				Path:     rel,
-				URL:      (&url.URL{Path: "/artifact/" + ticket + "/" + rel}).String(),
+				URL:      (&url.URL{Path: "/page/" + ticket + "/" + rel}).String(),
 				Size:     size,
 				Modified: mod,
 			})
 			return nil
 		})
 	}
-	slices.SortFunc(out, func(a, b ArtifactInfo) int { return b.Modified.Compare(a.Modified) })
-	reply.JSON(w, http.StatusOK, artifactList{Artifacts: out})
+	slices.SortFunc(out, func(a, b PageFile) int { return b.Modified.Compare(a.Modified) })
+	reply.JSON(w, http.StatusOK, pageList{Pages: out})
 }
 
-// ServeArtifact serves one static artifact file from the folder that the ticket
+// ServePage serves one static page file from the folder that the ticket
 // in the address was issued for. The request says nothing else about who asks:
 // what a sandboxed page loads comes without a key and without a cookie. Access
 // is confined to that directory via os.OpenRoot, so path traversal and
 // symlinks that escape the root are rejected by the runtime; only whitelisted
 // web content types are served, and responses are marked no-store so an
-// artifact re-rendered in place is never served stale.
-func (h *Handler) ServeArtifact(w http.ResponseWriter, r *http.Request) {
-	base := h.artifactTickets.folder(r.PathValue("ticket"), time.Now())
+// page re-rendered in place is never served stale.
+func (h *Handler) ServePage(w http.ResponseWriter, r *http.Request) {
+	base := h.pageTickets.folder(r.PathValue("ticket"), time.Now())
 	if base == "" {
 		http.Error(w, "This address is not valid any more. Open the page again from Files in the console.", http.StatusNotFound)
 		return
@@ -154,7 +154,7 @@ func (h *Handler) ServeArtifact(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	ctype, ok := artifactContentType(rel)
+	ctype, ok := pageContentType(rel)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -181,7 +181,7 @@ func (h *Handler) ServeArtifact(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", artifactPolicy)
+	w.Header().Set("Content-Security-Policy", pagePolicy)
 	// The address is the permission, so other websites do not get to see it.
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	// A page without an origin asks for its fonts, modules and data as a

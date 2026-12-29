@@ -196,8 +196,8 @@ func fromThisComputer(r *http.Request) bool {
 // a GET that no route of the table and nothing under /api/ or /internal/ takes.
 // What is left is the console, which must load before it can show anything, an
 // address it does not know included; /metrics, whose scraper cannot present a
-// key and which holds no user data; and the files of the artifacts, which the
-// ticket in their address opens (see ServeArtifact).
+// key and which holds no user data; and the files of the pages, which the
+// ticket in their address opens (see ServePage).
 func openMatcher() func(*http.Request) bool {
 	closed, open := http.NewServeMux(), http.NewServeMux()
 	for _, pattern := range []string{"GET /api/", "GET /internal/"} {

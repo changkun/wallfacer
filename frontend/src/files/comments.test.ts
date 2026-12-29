@@ -28,7 +28,7 @@ async function open(name = 'cart.go') {
       return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: `"${text.length}"` } });
     },
     'GET /git/status': [],
-    'GET /artifacts': { artifacts: [] },
+    'GET /pages': { pages: [] },
     ...commentsOnFiles(threads),
   });
   openWorkspace('one', ['/w/app']);

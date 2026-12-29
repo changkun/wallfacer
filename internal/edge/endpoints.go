@@ -318,8 +318,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"UpdateRoutineSchedule": {board: (*handler.Board).UpdateRoutineSchedule},
 		"TriggerRoutine":        {board: (*handler.Board).TriggerRoutine, needsFolder: true},
 
-		// Artifacts. Their files are not in the contract, see mountArtifacts.
-		"ListArtifacts": {board: (*handler.Board).ListArtifacts},
+		// Pages. Their files are not in the contract, see mountPages.
+		"ListPages": {board: (*handler.Board).ListPages},
 
 		// The docs, which are embedded.
 		"ListDocs":      {serve: docs.ListDocs},

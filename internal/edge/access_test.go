@@ -39,7 +39,7 @@ func TestRefuseForeignOrigin(t *testing.T) {
 		{name: "missing origin and referer", method: http.MethodPatch, want: http.StatusNoContent},
 		{name: "mismatched origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://evil.example"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 		{name: "app of a task, on another port", method: http.MethodPost, headers: map[string]string{"Origin": "http://localhost:43127"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
-		{name: "page without an origin, as an artifact is", method: http.MethodPost, headers: map[string]string{"Origin": "null"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
+		{name: "a page that an agent wrote, which has no origin", method: http.MethodPost, headers: map[string]string{"Origin": "null"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 		{name: "malformed referer", method: http.MethodPut, headers: map[string]string{"Referer": ":"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 	}
 
@@ -273,7 +273,7 @@ func TestRequireKey_PublicUIShell(t *testing.T) {
 		"/", "/assets/app-123.js", "/assets/app-123.css", "/fonts/ui.woff2", "/static/overview.png", "/favicon.ico",
 		"/install", "/dashboard", "/agent-graph", "/agents", "/workflows", "/flows", "/routines", "/analytics",
 		"/chat", "/plan", "/whiteboard", "/artifacts", "/mission", "/map", "/settings", "/docs", "/docs/guide/start",
-		"/nope", "/nope/deeper", "/apiary", "/metrics", "/artifact/ticket/deck.html",
+		"/nope", "/nope/deeper", "/apiary", "/metrics", "/page/ticket/deck.html",
 	}
 	for _, target := range public {
 		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost} {

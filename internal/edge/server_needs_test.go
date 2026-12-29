@@ -73,8 +73,8 @@ func TestRoutes_WithoutFolder(t *testing.T) {
 		}
 	}
 	for _, target := range []string{
-		workspacetest.Address + "/tasks", workspacetest.Address + "/routines", workspacetest.Address + "/usage", "/api/config", "/api/env", "/api/workspaces", workspacetest.Address + "/git/status", workspacetest.Address + "/artifacts",
-		"/artifact/none/none.html", "/api/docs-asset/guide/images/board.png", workspacetest.Address + "/terminal/ws",
+		workspacetest.Address + "/tasks", workspacetest.Address + "/routines", workspacetest.Address + "/usage", "/api/config", "/api/env", "/api/workspaces", workspacetest.Address + "/git/status", workspacetest.Address + "/pages",
+		"/page/none/none.html", "/api/docs-asset/guide/images/board.png", workspacetest.Address + "/terminal/ws",
 		"/api/docs", "/api/docs/guide/automation", "/api/docs-search?q=automation", "/metrics",
 	} {
 		got := errorCode(mux, http.MethodGet, target)

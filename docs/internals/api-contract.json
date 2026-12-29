@@ -594,11 +594,11 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/artifacts",
-      "name": "ListArtifacts",
-      "description": "List the self-contained web files under artifacts/ in the workspace.",
+      "pattern": "/api/o/{org}/w/{workspace}/pages",
+      "name": "ListPages",
+      "description": "The web pages and pictures of the workspace that a browser can show, the one that changed last first.",
       "tags": [
-        "artifacts"
+        "files"
       ]
     },
     {

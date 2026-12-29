@@ -255,24 +255,6 @@ export interface AppProgram {
   variables: string;
 }
 
-/** ArtifactInfo describes one static artifact for the gallery listing. */
-export interface ArtifactInfo {
-  /** base file name */
-  name: string;
-  /** slash path relative to the artifacts dir */
-  path: string;
-  /** address to open, good for some hours: /artifact/<ticket>/<path> */
-  url: string;
-  /** bytes */
-  size: number;
-  /** last modification time */
-  modified: string;
-}
-
-export interface ArtifactList {
-  artifacts: ArtifactInfo[];
-}
-
 /** An Asked is a thread that an agent is asked about. */
 export interface Asked {
   /** no other thread of the same conversation has it */
@@ -2293,6 +2275,24 @@ export type OversightStatus = 'failed' | 'generating' | 'pending' | 'ready';
 
 /** OwnersOnly says whether somebody who is no owner can release all the same. */
 export type OwnersOnly = 'never' | 'reason';
+
+/** PageFile describes one static page for the gallery listing. */
+export interface PageFile {
+  /** base file name */
+  name: string;
+  /** slash path relative to the pages dir */
+  path: string;
+  /** address to open, good for some hours: /page/<ticket>/<path> */
+  url: string;
+  /** bytes */
+  size: number;
+  /** last modification time */
+  modified: string;
+}
+
+export interface PageList {
+  pages: PageFile[];
+}
 
 /**
  * Paths name files in a repository in the way of a .gitignore file. A path with a

@@ -2,11 +2,11 @@
 // A web page or a picture of the workspace as a browser shows it. It stays as it is when its
 // file changes, because a reload would lose the place in it.
 import { computed, ref } from 'vue';
-import type { ArtifactInfo } from '../api/types';
+import type { PageFile } from '../api/types';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 
-const props = defineProps<{ of: ArtifactInfo }>();
+const props = defineProps<{ of: PageFile }>();
 const now = useNow();
 const shown = ref(props.of);
 const isNewer = computed(() => props.of.modified !== shown.value.modified);

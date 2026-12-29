@@ -53,8 +53,8 @@ type Handler struct {
 	signIns *programlogin.Desk
 	checks  accountChecks
 
-	// artifactTickets are the addresses under which artifacts can be read.
-	artifactTickets artifactTickets
+	// pageTickets are the addresses under which pages can be read.
+	pageTickets pageTickets
 
 	version string // of this server, for /api/config
 	host    Host

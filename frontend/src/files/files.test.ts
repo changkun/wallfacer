@@ -32,7 +32,7 @@ function start<Call extends string>(more?: Answers<Call>) {
       return new Response(file, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: version(file) } });
     },
     'GET /git/status': [{ path: '/w/app', is_git_repo: true }],
-    'GET /artifacts': { artifacts: [] },
+    'GET /pages': { pages: [] },
     'GET /comments': { threads: [] },
   }, more);
 }

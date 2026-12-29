@@ -5,7 +5,7 @@ depends_on:
   - specs/shared/comments-to-agents.md
 affects:
   - internal/comments/
-  - internal/handler/artifacts.go
+  - internal/handler/pages.go
   - frontend/src/comments/
   - frontend/src/files/
   - docs/
