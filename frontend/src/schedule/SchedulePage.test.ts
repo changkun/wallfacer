@@ -334,6 +334,23 @@ test('the week goes to the first day on which a new series takes place', async (
   expect(router.currentRoute.value.query.day).toBe(dateField(addDays(day, 6)));
 });
 
+test('a new entry is left without a question until something is written', async () => {
+  await open([]);
+  await press('New event');
+  await press('Task');
+  await fill(field('Time'), '07:30');
+  await press('Event');
+  await press('Close');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await press('New event');
+  await fill(field('Notes'), 'Bring the numbers.');
+  await press('Close');
+  expect(useDialogStore().active?.title).toBe('Discard changes?');
+  useDialogStore().dismiss();
+  await settle();
+  expect(textIn(field('Notes'))).toBe('Bring the numbers.');
+});
+
 test('the end of a new event goes along with its start, and one on the next day says so', async () => {
   const { server } = await open([]);
   await press('New event');

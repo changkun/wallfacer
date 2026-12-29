@@ -47,7 +47,9 @@ const workspace = useOpenWorkspaceStore();
 const start = () => (props.event ? entryFormOf(props.event, props.plan) : emptyEntry(Date.now(), props.at, usualCalendar(props.calendars ?? [])));
 const before = start();
 const form = ref<EntryForm>(start());
-const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before));
+/** Of a new entry only what was written can be lost. */
+const written = ({ title, prompt, place, text, steps }: EntryForm) => [title, prompt, place, text, steps.task].some((t) => t?.trim());
+const changed = computed(() => (props.event ? JSON.stringify(form.value) !== JSON.stringify(before) : written(form.value)));
 const problem = computed(() => problemOfEntry(form.value, Date.now()));
 const task = computed(() => form.value.kind === 'task');
 const over = computed(() => !task.value && isOver(form.value, Date.now()));
