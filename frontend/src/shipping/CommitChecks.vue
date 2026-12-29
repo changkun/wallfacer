@@ -44,13 +44,13 @@ const took = (check: Check) => (check.started_at ? elapsed(check.started_at, che
     <template #default="{ value }">
       <ul class="checks">
         <li v-for="check in value.checks" :key="`${check.id} ${check.name}`" class="check">
-          <StateGlyph class="check__dot" :size="14" :glyph="GLYPH_OF[CHECK[check.state].dot]" :label="CHECK[check.state].text" />
+          <StateGlyph class="check__dot" :glyph="GLYPH_OF[CHECK[check.state].dot]" :label="CHECK[check.state].text" />
           <a v-if="check.url" class="check__name" :href="check.url" target="_blank" rel="noopener">{{ check.name }}</a>
           <span v-else class="check__name">{{ check.name }}</span>
           <span class="check__text">{{ [took(check), check.required && 'required', check.text].filter(Boolean).join(' · ') }}</span>
           <template v-if="check.id && check.state === 'failed'">
             <button type="button" class="btn quiet" :aria-expanded="log === check.id" @click="log = log === check.id ? 0 : check.id">Log <AppIcon class="check__arrow" name="chevron-down" :size="12" /></button>
-            <button type="button" class="btn quiet" :disabled="rerun.busy(String(check.id))" @click="rerun.run(check)">Rerun</button>
+            <button type="button" class="btn quiet at-end" :disabled="rerun.busy(String(check.id))" @click="rerun.run(check)">Rerun</button>
           </template>
           <div v-if="log === check.id && check.id" class="check__log"><CheckLog :folder="folder" :job="check.id" /></div>
         </li>
@@ -70,8 +70,8 @@ const took = (check: Check) => (check.started_at ? elapsed(check.started_at, che
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 8px;
-  min-height: max(28px, var(--touch));
+  gap: 0 10px;
+  min-height: var(--h-control);
   font-size: var(--fs-base);
 }
 .check__name {
@@ -88,12 +88,15 @@ a.check__name:hover {
   text-underline-offset: 3px;
 }
 .check__text {
-  flex: 1 1 120px;
+  flex: 1 1 90px;
   overflow: hidden;
   color: var(--ink-3);
   font-size: var(--fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.check > .btn + .btn {
+  margin-left: -8px;
 }
 .check__arrow {
   transition: transform var(--dur-hover);

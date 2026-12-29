@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router';
 import MarkdownFile from '../files/MarkdownFile.vue';
 import { isMarkdown } from '../files/markdownPage';
 import { ago, plural } from '../lib/format';
-import { fileLink, SHIPPING } from '../lib/links';
+import { fileLink, SHIPPING, taskLink } from '../lib/links';
 import { pathIn } from '../lib/paths';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
@@ -47,18 +47,24 @@ const about = computed(() => {
     `${is.author}, ${ago(is.at, now.value)}`, is.release || 'not released', is.commits > 1 && plural(is.commits, 'commit'), files.value.length > 1 && plural(files.value.length, 'file'),
   ].filter(Boolean).join(' · ');
 });
+/** The one task that it is the work of, where the page has its name already: a button leads there, and no line repeats it. */
+const own = computed(() => {
+  const { tasks = [], entries = [], title } = change.data.value ?? {};
+  return tasks.length === 1 && entries.length < 2 && tasks[0].title === title ? tasks[0].id : '';
+});
 </script>
 
 <template>
   <PageFrame width="full" :title="change.data.value?.title ?? `Commit ${commit.slice(0, 8)}`" :description="about">
     <template #actions>
+      <RouterLink v-if="own" class="btn quiet lead" :to="taskLink(own)">Task</RouterLink>
       <a v-if="repository?.url" class="btn quiet" :href="`${repository.url}/commit/${commit}`" target="_blank" rel="noopener">{{ commit.slice(0, 8) }} on GitHub</a>
     </template>
     <LoadState :of="change" failed="The change could not be loaded.">
       <template #default="{ value }">
         <div class="change">
           <div class="change__files">
-            <CommitTasks v-if="value.entries.length || value.tasks.length" :entries="value.entries" :tasks="value.tasks" />
+            <CommitTasks v-if="!own && (value.entries.length || value.tasks.length)" :entries="value.entries" :tasks="value.tasks" />
             <DiffFileView
               v-for="file in files" :key="fileKey(file)" :file="file" :several="files.length > 1" :folded="files.length > 1"
               :whole="file.change === 'deleted' ? undefined : fileLink(pathIn(folder, file.path))"
@@ -74,7 +80,7 @@ const about = computed(() => {
           <aside v-if="value.entries.length || repository?.known_at" class="change__side">
             <section v-if="value.entries.length" aria-label="Record"><RecordEntries :entries="value.entries" /></section>
             <section v-if="repository?.known_at" aria-label="Checks">
-              <h2 class="eyebrow">Checks</h2>
+              <h2>Checks</h2>
               <CommitChecks :folder="folder" :commit="commit" />
             </section>
           </aside>
@@ -88,7 +94,7 @@ const about = computed(() => {
 .change {
   display: flex;
   align-items: flex-start;
-  gap: 24px;
+  gap: 40px;
 }
 .change__side {
   position: sticky;
@@ -100,11 +106,13 @@ const about = computed(() => {
   font-size: var(--fs-base);
 }
 .change__side h2 {
-  margin: 0 0 6px;
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  line-height: var(--h-control);
 }
 .change__side section {
   display: grid;
-  gap: 8px;
   min-width: 0;
 }
 .change__files {

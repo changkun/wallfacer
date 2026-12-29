@@ -50,6 +50,12 @@ test('the page of a commit has its task, its files, who accepted it and its chec
   expect(control('33333333 on GitHub').getAttribute('href')).toBe(`https://github.example/octo/tally/commit/${commit(3)}`);
 });
 
+test('the task whose name the page has is a button', async () => {
+  await open(aChange({ title: 'Retries' }));
+  expect(control('Task').getAttribute('href')).toBe(`/board?task=${TASK}`);
+  expect(() => control('Retries')).toThrow();
+});
+
 test('several files are a list with the size of each, and a press opens one', async () => {
   await open(aChange({ patch: PATCH + PATCH.replaceAll('a.go', 'b.go').replace('-\tonce()\n', '') }));
   expect(document.body.textContent).toContain('2 commits · 2 files');
