@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // killedDirVar holds the folder of a server that runs in another process, which
@@ -68,7 +69,7 @@ func TestLanding_AKillAfterEachStep(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			repo, dir := runner.NewRepo(t), t.TempDir()
-			origin := publish(t, repo)
+			origin := testrepo.Publish(t, repo)
 			waits := waitFor(dir)
 			ship := push
 			if tc.check {

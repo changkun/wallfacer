@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -113,7 +114,7 @@ func TestLook_InAFolderWithoutGit(t *testing.T) {
 func TestLook_StaysInAPullRequest(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
+	h := &host{t: t, origins: map[string]string{repo: testrepo.Publish(t, repo)}}
 	b := looksAt(t, pull, repo, h.serve)
 	task := b.addWork("work.txt", "work")
 	wt := task.WorktreePaths[repo]

@@ -41,7 +41,7 @@ func wantBoth(t *testing.T, origin, repo string, subjects ...string) {
 func TestPublish_Pushes(t *testing.T) {
 	t.Parallel()
 	repo, alone := runner.NewRepo(t), runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo, alone)
 	task := b.addWork("work.txt", "edit")
 	commit(t, task.WorktreePaths[alone], "alone.txt", "edit")
@@ -71,7 +71,7 @@ func TestPublish_Pushes(t *testing.T) {
 func TestPublish_ThePersonsFolder(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo)
 	task := b.addWork("README.md", "task side\n")
 	writeFile(t, filepath.Join(repo, "README.md"), "my side \r\n\x00")
@@ -96,7 +96,7 @@ func TestPublish_TheRemoteMoves(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
-			origin := publish(t, repo)
+			origin := testrepo.Publish(t, repo)
 			other := filepath.ToSlash(clone(t, origin))
 			// The check runs in between.
 			check := testrepo.Command(t, repo, `cd '`+other+`' && [ $(git rev-list --count HEAD) -gt `+times+` ] || { git commit -q --allow-empty -m theirs && git push -q; }`)
@@ -120,7 +120,7 @@ func TestPublish_TheRemoteMoves(t *testing.T) {
 func TestPublish_TwoServers(t *testing.T) {
 	t.Parallel()
 	first := runner.NewRepo(t)
-	origin := publish(t, first)
+	origin := testrepo.Publish(t, first)
 	second := clone(t, origin)
 	servers := []*bench{ships(t, push, nil, first), ships(t, push, nil, second)}
 	const each = 2 // no server can be faster than the other more often than it may try
@@ -171,7 +171,7 @@ func TestPublish_BothSidesHaveCommits(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo, free := runner.NewRepo(t), runner.NewRepo(t)
-			origin := publish(t, repo)
+			origin := testrepo.Publish(t, repo)
 			b := ships(t, push, nil, repo, free)
 			other := clone(t, origin)
 			commit(t, other, "theirs.txt", "theirs")
@@ -211,7 +211,7 @@ func TestPublish_BothSidesHaveCommits(t *testing.T) {
 func TestPublish_TheirCommitsDoNotFit(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo)
 	other := clone(t, origin)
 	commit(t, other, "README.md", "theirs\n")
@@ -233,7 +233,7 @@ func TestPublish_TheirCommitsDoNotFit(t *testing.T) {
 func TestPublish_TheRemoteDoesNotAnswer(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo)
 	task := b.addWork("work.txt", "edit")
 	move(t, origin, origin+".away")
@@ -261,7 +261,7 @@ func TestPublish_ARuleOfTheRemote(t *testing.T) {
 	if open > closed { // the parts land in this order
 		open, closed = closed, open
 	}
-	repos[open], repos[closed] = publish(t, open), publish(t, closed)
+	repos[open], repos[closed] = testrepo.Publish(t, open), testrepo.Publish(t, closed)
 	allow := inHook(t, repos[closed], "pre-receive", "echo 'main is protected' >&2; exit 1")
 	b := ships(t, push, nil, open, closed)
 	task := b.addWork("work.txt", "edit")
@@ -291,7 +291,7 @@ func TestPublish_ARuleOfTheRemote(t *testing.T) {
 func TestPublish_OnThisComputerOnly(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	other := clone(t, origin)
 	commit(t, other, "theirs.txt", "theirs")
 	git(t, other, "push", "-q")
@@ -309,7 +309,7 @@ func TestPublish_OnThisComputerOnly(t *testing.T) {
 func TestSync_BringsTheRemote(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo)
 	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	other := clone(t, origin)

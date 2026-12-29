@@ -10,26 +10,14 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
-
-// publish gives the repository a remote that has its main branch, and returns the
-// bare repository that this is.
-func publish(t *testing.T, repo string) (origin string) {
-	t.Helper()
-	origin = t.TempDir()
-	git(t, origin, "init", "-q", "--bare", "-b", "main")
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "push", "-q", "-u", "origin", "main")
-	return origin
-}
 
 // clone returns the working copy that somebody else has of the remote.
 func clone(t *testing.T, origin string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "clone")
-	git(t, origin, "clone", "-q", origin, dir)
-	git(t, dir, "config", "user.name", "Other")
-	git(t, dir, "config", "user.email", "other@example.com")
+	git(t, origin, "clone", "-q", "-c", "user.name=Other", "-c", "user.email=other@example.com", origin, dir)
 	return dir
 }
 
@@ -95,7 +83,7 @@ func TestEdge_ANewStartHasTheBranchOfToday(t *testing.T) {
 func TestEdge_BehindTheRemote(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := newBench(t, []string{repo}, nil)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "of the task")
