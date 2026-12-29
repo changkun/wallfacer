@@ -230,7 +230,8 @@ func (c Copy) write(ctx context.Context) error {
 
 // checkOut writes the last commit, and over it what was not committed and is saved in another.
 func (c Copy) checkOut(ctx context.Context, saved string) error {
-	if err := run(ctx, c.Dir, "checkout", "-q", "-f"); err != nil || saved == "" {
+	// With 0, git writes as many files at a time as there are processors.
+	if err := run(ctx, c.Dir, "-c", "checkout.workers=0", "checkout", "-q", "-f"); err != nil || saved == "" {
 		return err
 	}
 	if err := run(ctx, c.Dir, "read-tree", "-m", "-u", "HEAD", saved); err != nil {
