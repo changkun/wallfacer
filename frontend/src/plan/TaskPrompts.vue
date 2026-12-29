@@ -114,8 +114,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
   color: var(--ink);
 }
 .prompts__count {
-  margin-left: auto;
-  font-size: var(--fs-10);
+  font-size: var(--fs-sm);
   font-weight: 400;
   color: var(--ink-3);
 }

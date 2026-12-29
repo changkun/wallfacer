@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import type { BoardPerson } from '../api/types';
 import type { Glyph } from '../lib/labels';
+import { getStored, setStored } from '../lib/storage';
 import type { LogoName } from './logos';
 
 /** What stands over a group. */
@@ -11,6 +12,8 @@ export interface Head {
   name: string;
   /** What stands before the name, one of them. */
   glyph?: Glyph;
+  /** How much of the ring of the glyph "part" is closed. */
+  share?: number;
   tile?: string;
   person?: BoardPerson;
   logo?: LogoName;
@@ -43,13 +46,24 @@ export function groupsOf<T>(things: Column<T>, headOf: (thing: T) => Head, alway
   return [...fixed, ...found.sort((a, b) => Number(!a.id) - Number(!b.id) || a.name.localeCompare(b.name))];
 }
 
-/** The groups that a person has turned from how they are at first: folded, where they are open. */
-export function useTurned() {
-  const turned = ref<ReadonlySet<string>>(new Set());
+function turnedBefore(key: string): Set<string> {
+  try { return new Set(JSON.parse(getStored(key) ?? '[]') as string[]); } catch { return new Set(); }
+}
+
+/**
+ * The groups that a person has turned from how they are at first: folded, or opened where they
+ * begin folded. With a key they are kept in the browser.
+ */
+export function useTurned(key = '') {
+  const turned = ref<ReadonlySet<string>>(key ? turnedBefore(key) : new Set());
+  function set(next: ReadonlySet<string>) {
+    turned.value = next;
+    if (key) setStored(key, JSON.stringify([...next]));
+  }
   function turn(id: string) {
     const next = new Set(turned.value);
     if (!next.delete(id)) next.add(id);
-    turned.value = next;
+    set(next);
   }
-  return { turned, turn };
+  return { turned, turn, clear: () => { set(new Set()); } };
 }

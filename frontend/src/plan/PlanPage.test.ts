@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GraphNode, SpecNode } from '../api/types';
+import type { GraphNode, Project, SpecNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { useProjectsStore } from '../projects/projects';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { notText, theText } from '../../tests/files';
-import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, together, wordsOf, type Answers, type Said } from '../../tests/page';
+import { alerts, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, together, wordsOf, type Answers, type Said } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aPage, aPull, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
@@ -12,6 +13,7 @@ import { routes } from '../router';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import PlanPage from './PlanPage.vue';
+import type { PlanView } from './view';
 
 const mermaid = vi.hoisted(() => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
 vi.mock('../ui/diagram/diagrams', () => mermaid);
@@ -431,7 +433,7 @@ describe('the list', () => {
     await open(several);
     expect(names()).toEqual(['Alpha', 'Beta', 'Gamma']);
     await press('Display');
-    await choose('Status', 'Complete');
+    await choose('Filter', 'Complete');
     expect(names()).toEqual(['Beta']);
     await press('Archived');
     expect(names()).toEqual(['Beta', 'Delta']);
@@ -520,6 +522,113 @@ describe('the list', () => {
     FakeStream.of('/specs/stream').send('snapshot', aTree({ [WS]: [aSpec('specs/z.md', { title: 'Zeta' })] }));
     await settle();
     expect(names()).toEqual(['Zeta']);
+  });
+});
+
+describe('how the list shows the specs', () => {
+  const task = aTask({ id: 't1', title: 'Build it', status: 'in_progress' });
+  const PLAN = [
+    aSpec('specs/app/big.md', { title: 'Big', status: 'validated', updated: '2026-12-01' }, { is_leaf: false, children: ['specs/app/big/two.md', 'specs/app/big/one.md'] }),
+    aSpec('specs/app/big/two.md', { title: 'Two', status: 'complete', updated: '2026-12-09' }, { depth: 1 }),
+    aSpec('specs/app/big/one.md', { title: 'One', status: 'validated', updated: '2026-12-20', dispatched_task_id: 't1' }, { depth: 1 }),
+    aSpec('specs/web/page.md', { title: 'Page', status: 'drafted', updated: '2026-12-15' }, { project: 'web' }),
+    aSpec('specs/web/read.md', { title: 'Read me', status: '' as never, updated: '', doc: true }, { project: 'web' }),
+  ];
+  const start = async (view: Partial<PlanView> = {}, folders: Record<string, SpecNode[]> = { [WS]: PLAN }, at = '/plan', roadmaps: string[] = []) => {
+    localStorage.setItem('wallfacer-spec-expanded', JSON.stringify(['__track__app', '__track__web', 'specs/app/big.md']));
+    if (Object.keys(view).length) localStorage.setItem('wallfacer-display:plan', JSON.stringify(view));
+    const tree = aTree(folders, roadmaps);
+    tree.groups[0].progress = { 'specs/app/big.md': { Complete: 1, Total: 2 } };
+    await open(folders, at, { 'GET /specs/tree': tree, 'GET /tasks/t1': task });
+    useTaskStore().tasks = [task];
+    await settle();
+  };
+  /** The heads of the groups with their numbers, and the specs, each as the list has them. */
+  const lines = () => [...document.querySelectorAll('[role="treeitem"]')].map((r) => (r.querySelector('.group-name') ? wordsOf(r) : `- ${r.querySelector('.tree__name')!.textContent}`));
+  const lineOf = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.querySelector('.tree__name, .group-name')?.textContent === name)!;
+  const marks = (name: string) => [...lineOf(name).querySelectorAll('.marks time, .marks [title], .marks [aria-label]')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
+
+  it('stands in the folders at first, each spec below the one that it is a part of', async () => {
+    await start();
+    expect(lines()).toEqual(['app3', '- Big', '- Two', '- One', 'web2', '- Page', '- Read me']);
+  });
+
+  it('puts them into groups by their status, each by itself, and keeps what is folded', async () => {
+    await start();
+    await press('Display');
+    await choose('Groups', 'Status');
+    expect(lines()).toEqual(['Drafted1', '- Page', 'Validated2', '- Big', '- One', 'Complete1', '- Two', 'Documents1', '- Read me']);
+    // The head of the group says the status.
+    expect(marks('One')).toEqual([]);
+    lineOf('Validated').click();
+    await settle();
+    expect(lines()).toEqual(['Drafted1', '- Page', 'Validated2', 'Complete1', '- Two', 'Documents1', '- Read me']);
+    await show(Page, { pinia, at: '/plan' });
+    expect(lines().slice(-7)).toEqual(['Drafted1', '- Page', 'Validated2', 'Complete1', '- Two', 'Documents1', '- Read me']);
+  });
+
+  it('puts them into groups by their project, where the page shows several', async () => {
+    await start({ group: 'project' });
+    expect(lines()[0]).toBe('app3');
+    await press('Display');
+    document.querySelector<HTMLElement>('[role="combobox"][aria-label="Groups"]')!.click();
+    await settle();
+    expect(wordsOf(document.querySelector('[role="listbox"]')!)).toBe('Folder Status None');
+    useProjectsStore().tell([{ id: '', name: 'General' }, { id: 'web', name: 'Website' }] as Project[]);
+    await settle();
+    expect(lines()).toEqual(['General3', '- Big', '- Two', '- One', 'Website2', '- Page', '- Read me']);
+  });
+
+  it('has them in one list in the order that the person chooses', async () => {
+    await start({ group: 'none' });
+    expect(lines()).toEqual(['- Big', '- Two', '- One', '- Page', '- Read me']);
+    await press('Display');
+    await choose('Order', 'Updated');
+    expect(lines()).toEqual(['- One', '- Page', '- Two', '- Big', '- Read me']);
+    await choose('Order', 'Name');
+    expect(lines()).toEqual(['- Big', '- One', '- Page', '- Read me', '- Two']);
+    await choose('Groups', 'Folder');
+    expect(lines()).toEqual(['app3', '- Big', '- One', '- Two', 'web2', '- Page', '- Read me']);
+  });
+
+  it('shows of each what the person chooses, at the end of its line', async () => {
+    await start();
+    expect([marks('Big'), marks('One')]).toEqual([['1/2', 'Validated'], ['Validated']]);
+    await press('Display');
+    const chips = document.querySelector('[role="group"][aria-label="Show"]')!;
+    await press('Updated', chips);
+    await press('Task', chips);
+    await press('Status', chips);
+    expect([marks('Big'), marks('One'), marks('Read me')]).toEqual([['1/2', 'Dec 1'], ['Dec 20', 'Task: Build it, in progress'], ['']]);
+  });
+
+  it('opens the group of the spec that is open', async () => {
+    localStorage.clear();
+    await start({ group: 'status' });
+    lineOf('Validated').click();
+    await settle();
+    useSpecStore().focusSpec('specs/app/big/one.md');
+    await settle();
+    expect(lineOf('One').getAttribute('aria-current')).toBe('page');
+  });
+
+  it('can fold a folder while it shows only some, until it shows others', async () => {
+    await start({ status: 'validated' });
+    expect(lines()).toEqual(['app2', '- Big', '- One']);
+    lineOf('app').click();
+    await settle();
+    expect(lines()).toEqual(['app2']);
+    await fill(field('Find a spec'), 'one');
+    expect(lines()).toEqual(['app1', '- Big', '- One']);
+  });
+
+  it('has the specs of all folders of the workspace in one list, and the roadmap of each', async () => {
+    await start({ group: 'status' }, { [WS]: [aSpec('specs/a.md', { title: 'Alpha' })], [LIB]: [aSpec('specs/a.md', { title: 'Omega' })] }, '/plan', [WS, LIB]);
+    expect(lines()).toEqual(['Drafted2', '- Alpha', '- Omega']);
+    expect([...document.querySelectorAll('.list__roadmap')].map(wordsOf)).toEqual(['Roadmap shop', 'Roadmap lib']);
+    lineOf('Omega').click();
+    await settle();
+    expect(text()).toContain(`The text of ${LIB}/specs/a.md`);
   });
 });
 

@@ -1,8 +1,9 @@
-// The list of the specs of a folder: which rows it has for a filter, and what
-// is open in it.
+// The rows of the list of specs, for a filter, an order and what is folded: those of a folder,
+// where a spec stands below another as its file does, and those in groups of another kind.
 import type { Spec, SpecFolder } from '../stores/specs';
+import { groupsOf, type Group, type Head } from '../ui/groups';
 import { nameOf, SPEC_STATUS } from './specStatus';
-import type { StatusFilter } from './view';
+import type { OrderBy, StatusFilter } from './view';
 
 export interface TreeFilter {
   status: StatusFilter;
@@ -25,11 +26,20 @@ export interface TreeRow {
   /** The row it is below, or ''. */
   parent: string;
   spec?: Spec;
-  /** Of a track: how many specs of it the filter lets through. */
-  count?: number;
+  /** In place of a spec: what stands over a group, with the specs of it that the filter lets through. */
+  group?: Group<Spec>;
 }
 
-const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.trim() !== '' || !!filter.only;
+/** What the rows are made with. What is turned is folded where it is open at first, and open where it is folded. */
+export interface Making {
+  filter: TreeFilter;
+  order: OrderBy;
+  turned: ReadonlySet<string>;
+  keyOf: (spec: Pick<Spec, 'workspace' | 'path'>) => string;
+}
+
+/** While a filter narrows the list, everything in it is open at first. */
+export const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.trim() !== '' || !!filter.only;
 
 function lets(filter: TreeFilter, spec: Spec): boolean {
   if (!filter.shows(spec.project) || (filter.only && !filter.only(spec))) return false;
@@ -47,54 +57,80 @@ function lets(filter: TreeFilter, spec: Spec): boolean {
 
 export const isArchived = (spec: Spec): boolean => spec.spec.status === 'archived';
 
-const keyOfTrack = (prefix: string, track: string) => `${prefix}__track__${track || 'other'}`;
+const VALUE: Record<Exclude<OrderBy, 'plan'>, (a: Spec, b: Spec) => number> = {
+  changed: (a, b) => b.spec.updated.localeCompare(a.spec.updated),
+  name: (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }),
+};
+const ordered = (specs: Spec[], by: OrderBy) => (by === 'plan' ? specs : [...specs].sort(VALUE[by]));
 
-/**
- * The rows to show, from the top down. While a filter narrows the list, every
- * branch with a match is open, and the others are left out.
- */
-export function rowsOf(folder: SpecFolder, filter: TreeFilter, opened: ReadonlySet<string>, prefix = ''): TreeRow[] {
+const keyOfTrack = (prefix: string, track: string) => `${prefix}__track__${track || 'other'}`;
+const prefixOf = ({ workspace }: SpecFolder, keyOf: Making['keyOf']) => keyOf({ workspace, path: '' });
+
+/** The rows of a folder, from the top down. A branch without a match of the filter is left out. */
+export function rowsOf(folder: SpecFolder, { filter, order, turned, keyOf }: Making): TreeRow[] {
   const byPath = new Map(folder.nodes.map((n) => [n.path, n]));
   const childrenOf = (spec: Spec) => spec.children.flatMap((path) => byPath.get(path) ?? []);
-  const matches = new Map<Spec, number>();
-  const count = (spec: Spec): number => {
-    const n = childrenOf(spec).reduce((sum, child) => sum + count(child), lets(filter, spec) ? 1 : 0);
-    matches.set(spec, n);
-    return n;
+  const matches = new Map<Spec, Spec[]>();
+  const find = (spec: Spec): Spec[] => {
+    const found = [...(lets(filter, spec) ? [spec] : []), ...childrenOf(spec).flatMap(find)];
+    matches.set(spec, found);
+    return found;
   };
   const tracks = new Map<string, Spec[]>();
   for (const node of folder.nodes) {
-    if (node.depth !== 0 || !count(node)) continue;
+    if (node.depth !== 0 || !find(node).length) continue;
     const { track } = node.spec;
     tracks.set(track, [...(tracks.get(track) ?? []), node]);
   }
 
   const rows: TreeRow[] = [];
-  const isOpen = (key: string) => narrows(filter) || opened.has(key);
+  const isOpen = (key: string) => turned.has(key) !== narrows(filter);
   const add = (spec: Spec, level: number, parent: string) => {
-    const key = prefix + spec.path;
-    const below = childrenOf(spec).filter((child) => matches.get(child));
+    const key = keyOf(spec);
+    const below = childrenOf(spec).filter((child) => matches.get(child)!.length);
     const open = below.length ? isOpen(key) : null;
     rows.push({ key, level, label: nameOf(spec), open, parent, spec });
-    if (open) for (const child of below) add(child, level + 1, key);
+    if (open) for (const child of ordered(below, order)) add(child, level + 1, key);
   };
   for (const [track, roots] of tracks) {
-    const key = keyOfTrack(prefix, track);
+    const key = keyOfTrack(prefixOf(folder, keyOf), track);
     const open = isOpen(key);
-    rows.push({ key, level: 1, label: track || 'Other', open, parent: '', count: roots.reduce((sum, r) => sum + matches.get(r)!, 0) });
-    if (open) for (const root of roots) add(root, 2, key);
+    const found = roots.flatMap((root) => matches.get(root)!);
+    rows.push({ key, level: 1, label: track || 'Other', open, parent: '', group: { id: track, name: track || 'Other', all: found, shown: found } });
+    if (open) for (const root of ordered(roots, order)) add(root, 2, key);
   }
   return rows;
 }
 
-/** The rows that have to be open for a spec to be seen. */
-export function wayTo(folder: SpecFolder, spec: Spec, prefix = ''): string[] {
+/** Where every spec stands by itself: what is over each, and the heads that come first, in their order. */
+export interface Grouping {
+  by: string;
+  headOf: (spec: Spec) => Head;
+  first: Head[];
+}
+
+export const keyOfGroup = ({ by }: Grouping, { id }: Head) => `__group__${by}:${id}`;
+
+/** The rows of specs in groups, or of all of them where there is no grouping. Whatever a spec is below, the ones above it can be elsewhere. */
+export function rowsInGroups(specs: Spec[], { filter, order, turned, keyOf }: Making, grouping?: Grouping): TreeRow[] {
+  const found = ordered(specs.filter((spec) => lets(filter, spec)), order);
+  const row = (spec: Spec, level: number, parent: string): TreeRow => ({ key: keyOf(spec), level, label: nameOf(spec), open: null, parent, spec });
+  if (!grouping) return found.map((spec) => row(spec, 1, ''));
+  return groupsOf({ all: found, shown: found }, grouping.headOf, grouping.first).filter((group) => group.all.length).flatMap((group) => {
+    const key = keyOfGroup(grouping, group);
+    const open = !turned.has(key);
+    return [{ key, level: 1, label: group.name, open, parent: '', group }, ...(open ? group.all.map((spec) => row(spec, 2, key)) : [])];
+  });
+}
+
+/** The rows that have to be open for a spec of a folder to be seen. */
+export function wayTo(folder: SpecFolder, spec: Spec, keyOf: Making['keyOf']): string[] {
   const way: string[] = [];
   let at = spec;
   for (;;) {
     const parent = folder.nodes.find((n) => n.children.includes(at.path));
-    if (!parent) return [keyOfTrack(prefix, at.spec.track), ...way];
-    way.unshift(prefix + parent.path);
+    if (!parent) return [keyOfTrack(prefixOf(folder, keyOf), at.spec.track), ...way];
+    way.unshift(keyOf(parent));
     at = parent;
   }
 }
