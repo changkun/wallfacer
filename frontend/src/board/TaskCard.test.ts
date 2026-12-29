@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aWorkspace, control, key, openWorkspace, press, serve, settle, show, stores } from '../../tests/page';
+import { aWorkspace, control, key, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
 import { aTask, onGitHub } from '../../tests/task';
-import type { Task } from '../api/types';
+import type { Project, Task } from '../api/types';
 import type { HookRun } from '../api/types.gen';
 import { usePreviews } from '../preview/previews';
+import { useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -24,6 +25,12 @@ describe('a card', () => {
   it('opens the task by a link, whose name is the task’s', async () => {
     const { host } = await card({ id: 'a1' });
     expect(control('Say hello', host).getAttribute('href')).toBe('/board?task=a1');
+  });
+
+  it('has its age in the tooltip', async () => {
+    const { host } = await card({ created_at: '2026-12-01T10:00:00Z' });
+    expect(control('Say hello', host).title).toMatch(/^Say hello\nCreated .*Dec 1/);
+    expect(host.textContent).not.toMatch(/ago/);
   });
 
   it('has the text of the task only when that is asked for, or when the filter has found something in it', async () => {
@@ -97,8 +104,9 @@ describe('a card', () => {
     expect(lines((await card({ status: 'waiting', ...checked }, inColumn)).host)).toEqual(['*Review found 1 problem', 'Test passed']);
   });
 
-  it('says how far the base branch has gone on, and catches up with it', async () => {
+  it('says on a large card how far the base branch has gone on, and catches up with it', async () => {
     const server = serve({ 'POST /tasks/t1/sync': {} });
+    large();
     await card({ status: 'waiting', worktree_paths: { '/r': '/w' } }, { behind: 3 });
     expect(text(document, '.task-notes > li').at(-1)).toMatch(/^3 commits behind/);
     await press('Sync');
@@ -107,8 +115,9 @@ describe('a card', () => {
 
   it('has nothing to press in the notes of a line, where they can be cut off, and offers it in the menu', async () => {
     serve({});
-    const { host } = await card({ status: 'waiting', worktree_paths: { '/r': '/w' } }, { behind: 3, row: true });
-    expect(text(host, '.task-notes > li').at(-1)).toBe('3 commits behind');
+    usePreviews().all = [{ of: 't1', started_at: '2026-12-25T10:00:00Z', programs: [{ name: 'web', phase: 'running', framed: true }] }];
+    const { host } = await card({ status: 'waiting', worktree_paths: { '/r': '/w' } }, { row: true });
+    expect(text(host, '.task-notes > li')).toEqual(['Preview: running']);
     expect(host.querySelectorAll('.task-notes :is(a, button)')).toHaveLength(0);
     await press(/^More for/);
     expect(control('Sync')).toBeTruthy();
@@ -139,36 +148,32 @@ describe('a card', () => {
     expect(server.calls.filter((c) => c.call.startsWith('PATCH'))).toEqual([]);
   });
 
-  it('has what is used up of a budget, without a question', async () => {
+  it('has what is used of a budget as a bar while its agent works', async () => {
     const budgeted = { budget: { minutes: 45, cost_usd: 5 }, usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 5.4 } };
-    const parts = (host: ParentNode) => [...host.querySelectorAll('[title="Over budget"]')].map((p) => p.textContent);
+    const bar = (host: ParentNode) => [...host.querySelectorAll('[role="progressbar"]')].map((p) => [p.getAttribute('aria-valuenow'), p.getAttribute('title')]);
     const { host: works } = await card({ status: 'in_progress', worked_ms: 31.9 * 60_000, ...budgeted });
-    expect(parts(works)).toEqual(['$5.40 of $5.00']);
-    expect(works.querySelector('.task-notes')).toBeNull();
+    expect(bar(works)).toEqual([['100', 'Budget: 31 of 45 min, $5.40 of $5.00']]);
+    const { host: half } = await card({ status: 'in_progress', worked_ms: 18 * 60_000, budget: { minutes: 45 } });
+    expect(bar(half)).toEqual([['40', 'Budget: 18 of 45 min']]);
+    expect(bar((await card({ status: 'in_progress', worked_ms: 18 * 60_000 })).host)).toEqual([]);
     const { host: over } = await card({ status: 'done', worked_ms: 31.9 * 60_000, ...budgeted });
-    expect(parts(over)).toEqual([]);
+    expect(bar(over)).toEqual([]);
     expect(over.textContent).not.toContain('$5.40');
     large();
     await settle();
     expect(over.textContent).toContain('$5.40');
   });
 
-  it('shows the size of its change and its model', async () => {
-    const { host } = await card({ status: 'waiting', sandbox: undefined }, { size: { added: 84, removed: 2, files: 3 } });
-    const named = () => [...host.querySelectorAll('[role="img"]')].map((el) => el.getAttribute('aria-label'));
-    expect(named()).toEqual(['GPT-5', 'Waiting', '84 lines added, 2 removed in 3 files']);
-  });
-
   it('says what its agent does now, and for how long', async () => {
     const step = (name: string, outcome?: 'done') => ({ name, agent: name, started_at: '', outcome });
     const { host } = await card({ status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString(), steps: [step('Plan', 'done'), step('Write the code')] as unknown as Task['steps'] });
-    expect(text(host, '.task-card__live')[0]).toMatch(/^Write the code · 2m [56]s$/);
+    expect(text(host, '.task-card__live')[0]).toBe('Write the code · 2m');
   });
 
   it('names the check that runs', async () => {
     const run = (name: string, outcome?: HookRun['outcome']) => ({ id: name, name, outcome }) as HookRun;
     const { host } = await card({ status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString(), hooks: [run('make lint', 'passed'), run('make test')] });
-    expect(text(host, '.task-card__live')[0]).toMatch(/^make test · 2m [56]s$/);
+    expect(text(host, '.task-card__live')[0]).toBe('make test · 2m');
   });
 
   it('filters the board by a tag that is pressed', async () => {
@@ -184,6 +189,114 @@ describe('a card', () => {
     expect(server.calls).toHaveLength(1);
     expect(text(document, '.task-notes > li')).toEqual(['Unblocked']);
   });
+});
+
+describe('a card says what matters in its state', () => {
+  /** Everything on it below its title, but the menu. */
+  const below = (host: ParentNode) => {
+    const el = host.querySelector('article')!.cloneNode(true) as HTMLElement;
+    for (const out of el.querySelectorAll('h3, .task-card__corner')) out.remove();
+    return textsIn(el);
+  };
+  const inColumn = { inColumn: true };
+  const hoursAgo = (n: number) => new Date(Date.now() - n * 3600_000 - 5000).toISOString();
+
+  it('backlog: what it is blocked by, or when it starts', async () => {
+    useTaskStore().replace([aTask({ id: 'a', title: 'Parser', status: 'in_progress' })]);
+    expect(below((await card({ depends_on: ['a'] }, inColumn)).host)).toBe('Blocked by Parser');
+    expect(below((await card({ scheduled_at: new Date(Date.now() + 2.5 * 3600_000).toISOString() }, inColumn)).host)).toBe('Starts in 2h 30m');
+    expect(below((await card({}, inColumn)).host)).toBe('');
+  });
+
+  it('in progress: one line, whatever is known of it', async () => {
+    const { host } = await card({ status: 'in_progress', started_at: hoursAgo(1), is_test_run: true }, inColumn);
+    expect(below(host)).toBe('Testing · 1h');
+  });
+
+  it('waiting: the question of its agent, and since when, without a button that ends it', async () => {
+    const { host } = await card({ status: 'waiting', session_id: 's', updated_at: hoursAgo(3), result: 'There are two ways. Shall I keep the old file?\n\n- Yes\n- No' }, inColumn);
+    expect(below(host)).toBe('Shall I keep the old file? 3h');
+    await press('More for “Say hello”', host);
+    expect(control('Merge')).toBeTruthy();
+  });
+
+  it('waiting: the last sentence of its agent, how much is proven, and the merge', async () => {
+    const { host } = await card({ status: 'waiting', updated_at: hoursAgo(30), result: 'I have changed `week.ts`. **The total is right now.**', evidence: { shown: 3 } }, inColumn);
+    expect(below(host)).toBe('The total is right now. 3 of 3 1d Merge');
+  });
+
+  it('waiting: what is not proven, which comes before the merge', async () => {
+    const { host } = await card({ status: 'waiting', updated_at: hoursAgo(1), result: 'The total is right now.', evidence: { shown: 2, not_checked: 1 } }, inColumn);
+    expect(below(host)).toBe('The total is right now. 2 of 3 1h');
+  });
+
+  it('waiting: what has failed in place of how the agent ended, and no merge', async () => {
+    const failed = { id: 'h', name: 'make test', moment: 'done', outcome: 'failed', started: hoursAgo(1), ended: hoursAgo(1) } as HookRun;
+    const { host } = await card({ status: 'waiting', updated_at: hoursAgo(1), result: 'The total is right now.', hooks: [failed] }, inColumn);
+    expect(below(host)).toBe('make test failed 1h');
+    const stopped = { accepted_at: '', stop: { problem: 'in_the_way' as const, text: 'week.ts has changes.' } };
+    expect(below((await card({ status: 'waiting', updated_at: hoursAgo(1), landing: stopped }, inColumn)).host)).toBe('Uncommitted changes 1h');
+  });
+
+  it('waiting for GitHub: that alone, as the person is not waited for', async () => {
+    const { host } = await card({ ...onGitHub(7), updated_at: hoursAgo(3), result: 'The total is right now.' }, inColumn);
+    expect(below(host)).toBe('Waiting for #7');
+  });
+
+  it('failed: what went wrong, in the words that are known of it', async () => {
+    const { host } = await card({ status: 'failed', failure_category: 'agent_error', updated_at: hoursAgo(2), result: 'API Error: 529 overloaded' }, inColumn);
+    expect(below(host)).toBe('Failed Agent error API Error: 529 overloaded 2h Retry');
+    // The answer of an agent that ran out of time is not what went wrong.
+    expect(below((await card({ status: 'failed', failure_category: 'timeout', session_id: 's', updated_at: hoursAgo(2), result: 'I begin with the parser.' }, inColumn)).host)).toMatch(/^[^.]+ 2h Resume$/);
+  });
+
+  it('done: the size of its change, and where that is', async () => {
+    const size = { added: 84, removed: 2, files: 3 };
+    const done = { status: 'done', commit_hashes: { '/r': 'c1' }, targets: { '/r': 'trunk' }, last_test_result: 'pass' } as const;
+    expect(below((await card(done, { ...inColumn, size })).host)).toBe('trunk +84 −2');
+    expect(below((await card({ status: 'done', unchanged: true }, inColumn)).host)).toBe('No changes');
+    expect(below((await card({ ...onGitHub(7), status: 'done' }, { ...inColumn, size })).host)).toBe('Not merged +84 −2');
+    useTaskStore().replace([aTask({ id: 'back', takes_back: 't1', status: 'done' })]);
+    expect(below((await card(done, { ...inColumn, size })).host)).toBe('Reverted +84 −2');
+  });
+});
+
+describe('a fact is on a card only where it tells the cards apart', () => {
+  const model = (host: ParentNode) => [...host.querySelectorAll('.task-card__corner [role="img"]')].map((el) => el.getAttribute('aria-label'));
+
+  it('the model, when the tasks have more than one', async () => {
+    useTaskStore().replace([aTask(), aTask({ id: 't2' })]);
+    const { host } = await card({});
+    expect(model(host)).toEqual([]);
+    useTaskStore().put(aTask({ id: 't2', model_override: 'opus' }));
+    await settle();
+    expect(model(host)).toEqual(['GPT-5']);
+    useBoardStore().change({ group: 'model' });
+    await settle();
+    expect(model(host), 'the head of the column has it').toEqual([]);
+  });
+
+  it('the project, when there are several on the board', async () => {
+    useProjectsStore().tell([{ id: '', name: 'General' }, { id: 'web', name: 'Website' }] as Project[]);
+    useTaskStore().replace([aTask({ project: 'web' }), aTask({ id: 't2', project: 'web' })]);
+    const { host } = await card({ project: 'web' });
+    expect(host.textContent).not.toContain('Website');
+    useTaskStore().put(aTask({ id: 't2' }));
+    await settle();
+    expect(host.textContent).toContain('Website');
+  });
+
+  it('a tag, unless all have it', async () => {
+    useTaskStore().replace([aTask({ tags: ['ui', 'web'] }), aTask({ id: 't2', tags: ['web'] })]);
+    const { host } = await card({ tags: ['ui', 'web'] });
+    expect(text(host, '.task-card__tag')).toEqual(['ui']);
+  });
+});
+
+it('has only its step to press on a phone, at the left, as the open task has everything', async () => {
+  windowIs(390);
+  const { host } = await card({ status: 'waiting' });
+  expect([...host.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Merge']);
 });
 
 describe('the buttons of a card', () => {

@@ -3,6 +3,7 @@
 // and what can be done with the routine is in its menu.
 import { computed } from 'vue';
 import type { Task } from '../api/types';
+import { dateTime } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { steady } from '../lib/steady';
 import { useNow } from '../lib/useNow';
@@ -21,6 +22,7 @@ import MarkTile from '../ui/MarkTile.vue';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
 import CardFrame from './CardFrame.vue';
+import { SINCE } from './columns';
 
 const props = defineProps<{ task: Task; row?: boolean; inColumn?: boolean }>();
 
@@ -36,8 +38,8 @@ const notes = steady<Note[]>(() => [{
   text: nextRun(props.task, now.value, rules.against('autoimplement')), tone: 'neutral',
   title: `${timesText(props.task)}. ${lastRun(props.task, now.value)}`,
 }]);
-const model = steady(() => (board.shows('model') ? modelMark(config.server, props.task) : undefined));
-const project = computed(() => (board.shows('project') ? projects.nameBeside(props.task.project) : ''));
+const model = steady(() => (board.tells('model') ? modelMark(config.server, props.task) : undefined));
+const project = computed(() => (board.tells('project') ? projects.nameBeside(props.task.project) : ''));
 const menu = computed(() => actions.menu(props.task, actions.offered(props.task)));
 
 function onKeydown(e: KeyboardEvent) {
@@ -51,12 +53,13 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <CardFrame
-    :to="taskLink(task.id)" :name="name" :status="task.status" icon="routines" :row="row" :in-column="inColumn" :notes="notes" :data-task="task.id" @keydown="onKeydown"
+    :to="taskLink(task.id)" :name="name" :status="task.status" icon="routines" :row="row" :in-column="inColumn" :notes="notes"
+    :dated="`${SINCE.backlog} ${dateTime(task.created_at)}`" :data-task="task.id" @keydown="onKeydown"
   >
     <MarkedText :text="name" :words="board.asked.words" />
     <template #corner>
       <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
-      <AppMenu :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" />
+      <AppMenu v-if="!board.onPhone" :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" />
     </template>
     <template v-if="project" #facts><span class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span></template>
   </CardFrame>

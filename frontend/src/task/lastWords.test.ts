@@ -1,0 +1,22 @@
+import { expect, it } from 'vitest';
+import { lastWords } from './lastWords';
+
+const said = (...blocks: string[]) => { const last = lastWords(blocks.join('\n\n')); return last && `${last.asks ? '? ' : ''}${last.text}`; };
+
+it('is the question of an answer, wherever its choices stand', () => {
+  expect(said('`tally logout` removes the token. A second time it does nothing.', 'The server still accepts it. Shall I also tell it that the token is no longer used?')).toBe('? Shall I also tell it that the token is no longer used?');
+  expect(said('I can go on in two ways.', 'Which one do you want?', '- Keep the file\n- Use SQLite')).toBe('? Which one do you want?');
+  expect(said('Shall I replace the waiting? Without it the tests take 40 ms.')).toBe('? Shall I replace the waiting?');
+  expect(said('用一个文件还是数据库？')).toBe('? 用一个文件还是数据库？');
+});
+
+it('is the last sentence of one that asks nothing now', () => {
+  expect(said('What does `slow_down` mean? It adds five seconds.', 'Added `docs/backup.md` with four steps. I followed them **once** with a file of my own.')).toBe('I followed them once with a file of my own.');
+  expect(said('## Done', '- Read tabs\n- The tests pass')).toBe('The tests pass');
+  expect(said('The line goes away after `tally stop`.', '**PASS**')).toBe('The line goes away after tally stop.');
+  expect(said('It is there.', '```sh\nwhat? is this?\n```')).toBe('It is there.');
+});
+
+it('is nothing where nothing was said', () => {
+  expect([said(), said('**PASS**'), lastWords(undefined)]).toEqual([null, null, null]);
+});

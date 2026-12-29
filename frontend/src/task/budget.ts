@@ -7,13 +7,15 @@ import { inputTokens } from './notes';
 export interface UsedPart {
   of: 'time' | 'cost' | 'tokens';
   text: string;
+  /** Up to 1, which is all of it. */
+  share: number;
   over: boolean;
 }
 
 /** What is used of each part that the budget has. */
 export function usedOf({ budget = {}, worked_ms = 0, usage }: Pick<Task, 'budget' | 'worked_ms' | 'usage'>): UsedPart[] {
   const part = (of: UsedPart['of'], used: number, most: number | undefined, text: (n: number) => string, unit = ''): UsedPart[] =>
-    (most ? [{ of, text: `${text(used)} of ${text(most)}${unit}`, over: used >= most }] : []);
+    (most ? [{ of, text: `${text(used)} of ${text(most)}${unit}`, share: Math.min(1, used / most), over: used >= most }] : []);
   return [
     ...part('time', Math.floor(worked_ms / 60_000), budget.minutes, String, ' min'),
     ...part('cost', usage.cost_usd, budget.cost_usd, cost),
