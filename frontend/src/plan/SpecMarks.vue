@@ -1,33 +1,31 @@
 <script setup lang="ts">
-// What stands at the end of the row of a spec, and what a person has chosen to see there. A mark
-// that only some specs have keeps its place in the others, so that the rows can be read downwards.
+// What stands at the end of the row or the card of a spec, see marks.ts. A mark that only some specs
+// have keeps its place in the others, so that the rows can be read downwards.
 import { computed } from 'vue';
 import { dayNamedBy } from '../lib/days';
 import { date, plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { useSpecStore, type Spec } from '../stores/specs';
-import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
+import { useTaskOf } from './marks';
 import { statusOf } from './specStatus';
 import { isArchived } from './tree';
 import type { Property } from './view';
 
 const props = defineProps<{ spec: Spec; shown: readonly Property[] }>();
 const specs = useSpecStore();
-const tasks = useTaskStore();
+const taskOf = useTaskOf();
 
 const shows = (what: Property) => props.shown.includes(what);
 const status = computed(() => statusOf(props.spec));
 const progress = computed(() => (props.spec.is_leaf ? undefined : specs.progressOf(props.spec)));
 const task = computed(() => {
-  const id = props.spec.spec.dispatched_task_id;
-  if (!id) return undefined;
-  const known = tasks.find(id);
-  if (!known) return { title: 'Has a task', tone: 'neutral' };
-  const { label, tone } = TASK_STATUS[known.status];
-  return { title: `Task: ${taskName(known)}, ${label.toLowerCase()}`, tone };
+  const found = taskOf(props.spec);
+  if (!found) return undefined;
+  const { label, tone } = TASK_STATUS[found.status];
+  return { title: `Task: ${taskName(found)}, ${label.toLowerCase()}`, tone };
 });
 </script>
 

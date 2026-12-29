@@ -50,12 +50,12 @@ function nameDrafts() {
   }
 }
 
-/** The plan kept its layout and which specs it lists apart. The archived ones were one of the states. */
+/** The plan kept its layout and which specs it lists apart. */
 function joinChoicesOfPlan() {
   const [layout, status] = [getStored(PLAN_LAYOUT), getStored(PLAN_FILTER)];
   const chosen = {
     ...(layout === 'map' && { layout }),
-    ...(status === 'archived' ? { archived: true } : status && status !== 'all' && { status: status === 'incomplete' ? 'open' : status }),
+    ...(status && status !== 'all' && { status: status === 'incomplete' ? 'open' : status }),
   };
   if (Object.keys(chosen).length) setStored(PLAN, JSON.stringify(chosen));
   removeStored(PLAN_LAYOUT);

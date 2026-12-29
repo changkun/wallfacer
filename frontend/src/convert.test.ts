@@ -39,7 +39,7 @@ describe('what an earlier version has kept in the browser', () => {
 
   it.each([
     [{ 'wallfacer-spec-filter': 'incomplete' }, { status: 'open' }],
-    [{ 'wallfacer-spec-filter': 'archived', 'wallfacer-plan-view': 'map' }, { layout: 'map', archived: true }],
+    [{ 'wallfacer-spec-filter': 'archived', 'wallfacer-plan-view': 'map' }, { layout: 'map', status: 'archived' }],
     [{ 'wallfacer-spec-filter': 'all', 'wallfacer-plan-view': 'list' }, null],
   ])('has the choices of the plan in one place: %j', (before, after) => {
     Object.entries(before).forEach(([key, value]) => setStored(key, value));

@@ -1,20 +1,22 @@
 <script setup lang="ts">
 // The place for the columns of a board. Where there is no room for all, they stand side by
 // side and snap, and a phone shows one at a time below the names of all. A card that changes
-// its place or its column glides there; it is known by its attribute data-task.
+// its place or its column glides there. --least is the width of a column that is not folded.
 import { computed, ref, watch } from 'vue';
 import { bringIntoView, useGlide, vMarker } from '../ui/motion';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   columns: { id: string; name: string; folded: boolean; shown: unknown[] }[];
   /** Changes with each change of the order of the cards. */
   order: string;
-}>();
+  /** What the cards are known by to glide, as in data-task. */
+  cards?: string;
+}>(), { cards: 'task' });
 
 const grid = ref<HTMLElement | null>(null);
-defineExpose(useGlide(grid, 'task', () => props.order));
+defineExpose(useGlide(grid, props.cards, () => props.order));
 
-const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(236px, 1fr)')).join(' '));
+const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(var(--least, 236px), 1fr)')).join(' '));
 const inView = ref(0);
 function onScroll() {
   const el = grid.value;

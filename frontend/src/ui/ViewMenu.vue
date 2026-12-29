@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="V extends View">
 // The button View of a page, see lib/display: its arrangements as drawings of what is on it, and
 // a row for each other choice. The page names both; what it does not name is not offered.
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import type { Arrangement, Row, View } from '../lib/display';
 import AppIcon from './AppIcon.vue';
 import AppPanel from './AppPanel.vue';
@@ -15,9 +15,14 @@ const props = defineProps<{
   arrangements: readonly Arrangement<V['layout']>[];
   rows: readonly Row[];
 }>();
-const emit = defineEmits<{ change: [Partial<V>] }>();
+const emit = defineEmits<{
+  change: [Partial<V>];
+  /** The menu was opened or closed, for what is loaded only for its drawings. */
+  open: [boolean];
+}>();
 
 const { open, button, anchor } = useBarPanel(() => ({ id: 'view', label: 'View', icon: 'view' }));
+watch(open, (now) => emit('open', now));
 
 const set = (key: string, value: unknown) => emit('change', { [key]: value } as Partial<V>);
 const valueOf = (key: string) => props.view[key as keyof V] as string;

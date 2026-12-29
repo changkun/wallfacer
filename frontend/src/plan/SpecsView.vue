@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The list of specs, and beside it the spec, the roadmap or the prompt that the address names,
 // or what can be done next while it names none. On a narrow screen it is the list or the page.
-import { computed, onMounted, toRef } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { watchThemeReinit } from '../ui/diagram/diagrams';
 import { SPECS } from '../lib/links';
@@ -24,9 +24,12 @@ import PromptPage from './PromptPage.vue';
 import RoadmapPage from './RoadmapPage.vue';
 import SpecList from './SpecList.vue';
 import SpecPage from './SpecPage.vue';
+import { useSpecsLoad } from './specsLoad';
 import { usePlanAddress } from './usePlanAddress';
 
 defineProps<{ /** There is no list to show. */ nothing: boolean }>();
+/** What is looked for in the list. */
+const words = defineModel<string>('words', { required: true });
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -46,12 +49,7 @@ onMounted(() => {
   if (!auth.loaded) void auth.fetchMe();
 });
 
-const list = {
-  data: computed({ get: () => (specs.loaded ? specs.folders : undefined), set: () => {} }),
-  error: toRef(specs, 'error'),
-  loading: toRef(specs, 'loading'),
-  reload: specs.fetchTree,
-};
+const list = useSpecsLoad();
 const empty = computed(() => specs.none && !specs.focusedTaskId);
 
 const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view === 'next'));
@@ -64,7 +62,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
 <template>
   <div class="plan under-bar" :class="{ 'has-page': open }">
     <template v-if="!nothing">
-      <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
+      <SpecList v-show="!folded" v-model:words="words" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
       <PaneEdge v-show="!folded" class="plan__edge" :edge="pane.edge" />
       <PaneRail class="plan__rail" :pane="pane" />
     </template>
