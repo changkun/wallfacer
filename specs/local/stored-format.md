@@ -71,6 +71,9 @@ Constraints:
 
 It takes the place of `schema_version` in each task.
 
+The one of the tasks also has `copies`, the folder of the working copies that they name. When that
+has moved, the paths are changed whatever the number is. See [The folder](../shared/neutron.md#the-folder).
+
 The settings and `server.json` have no number, because `--env-file` can name another file at
 each start. They are converted when they have something of an earlier form, which is seen by
 reading them.

@@ -107,8 +107,8 @@ name, so nothing is refused and nothing is ever copied.
 |---|---|
 | only `~/.neutron`, or neither | `~/.neutron` |
 | only the folder `~/.wallfacer` | it, and `run` renames it |
-| both, and `~/.neutron` is ours: it has `.env` or `worktrees`, which every start makes | `~/.neutron`. The log and `neutron doctor` name the other and `neutron run -home ~/.wallfacer`, which opens it. Two histories cannot be joined without a guess |
-| `~/.neutron` with other things only | It belongs to another program: `~/.wallfacer` if it is there; else the start ends and names `-home` |
+| both, and `~/.neutron` is ours: it has `.env` or `worktrees`, which every start makes, `server.lock` of a restore or `server.json` of `neutron auth` | `~/.neutron`. The log and `neutron doctor` name the other and `neutron run -home ~/.wallfacer`, which opens it. Two histories cannot be joined without a guess |
+| `~/.neutron` with other things only (an empty one is no obstacle) | It belongs to another program: `~/.wallfacer` if it is there; else the start ends and names `-home` |
 
 **An older version that is started afterwards** cannot make its folder, because a file is in its place, and
 ends. A link would be worse: v0.8.0 looks at no number, and would write its old form over the tasks. Nothing at
@@ -124,8 +124,9 @@ in `~/.neutron`; otherwise the board would be empty.
   file `.git`. `format.json` of the tasks gets the field `copies`, the folder that these paths begin with. When
   it is not the present one and is gone, the conversion changes the beginning of the paths and the links. This
   also serves tasks in another `DATA_DIR`, a `-home` that somebody has moved, and a restored backup.
-- *Worktrees of v0.8.0* are known to the person's repository by their old path. `Copy.entry` goes by the file
-  `.git` in the worktree, which names the entry, and no more by the path. Otherwise a staged change or an
+- *Worktrees of v0.8.0* are known to the person's repository by their old path. The conversion writes the new one
+  there, because git forgets a worktree that is not where it was. Where the repository is away at that moment,
+  `Copy.entry` goes by the file `.git` in the worktree, which names the entry. Otherwise a staged change or an
   unfinished rebase is lost when the worktree becomes a copy.
 - *The entry in the keyring and the cookie of the session* have names made from the path (`secretRing`,
   `sessionCookieName`). For `~/.neutron` both are still made from `~/.wallfacer`, by one function. Otherwise
@@ -137,6 +138,9 @@ is open begins a new conversation the next time, once. It is told the task and w
 session is gone (`startOver`), and the timeline says so. Chats are not affected, since they run in the person's
 folder. To leave the copies of open tasks at the old place would avoid it, but then `~/.wallfacer` stays as long
 as one such task does, and everything that looks through the copies has to look in two folders.
+
+What a tool has stored with the path of a copy in it, such as a Python environment, does not work any more and has
+to be set up again. The guide says so.
 
 ## Variables
 
@@ -220,7 +224,7 @@ nothing.
 
 After the open branches are joined. Each step takes lines out of `stays.txt`, runs the script and adds what needs
 a hand, so each can be joined alone and leaves everything working. The guide changes with each. No release
-between 1 and 4, because it would have two names.
+between 1 and 4, because it would have two names. Steps 1 to 4 are built.
 
 | Step | What |
 |---|---|

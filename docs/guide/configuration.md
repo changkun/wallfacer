@@ -583,7 +583,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ## Files and locations
 
-With `-home` or `NEUTRON_HOME`, that folder takes the place of `~/.neutron`.
+With `-home` or `NEUTRON_HOME`, that folder takes the place of `~/.neutron`. You need one of them when `~/.neutron` belongs to another program.
 
 | Path | Contents |
 |---|---|
@@ -634,6 +634,17 @@ To go back to the earlier version:
 Tasks and chats that went on after the update are then as they were before it.
 
 From version 0.8.0 or before, the [working copies](workspaces.md#the-working-copy-of-a-task) of tasks that have begun are converted as well, and the earlier version cannot go on with them. Accept or cancel these tasks before you go back.
+
+#### From Wallfacer
+
+Up to version 0.8.0, Neutron was called Wallfacer.
+
+- **The folder:** the first start renames `~/.wallfacer` to `~/.neutron` and leaves a file `~/.wallfacer` that says so. Scripts that read something in the folder need the new path. A folder that you chose with `-home` or `NEUTRON_HOME` keeps its name. When the folder cannot be renamed, for example on Windows while a program has one of its files open, Neutron goes on with the old one and tries again at the next start.
+- **Tasks that have begun:** the working copies move with the folder. Each agent starts a new conversation once and is told what happened so far. A tool that has stored the path of the copy, such as a Python environment, has to be set up again.
+- **Variables:** those that begin with `WALLFACER_` still work. When the one with `NEUTRON_` is set as well, that one counts.
+- **The command:** the install script leaves `wallfacer` as a second name of `neutron`.
+
+To go back to version 0.8.0 or before, also delete the file `~/.wallfacer` and rename `~/.neutron` to `~/.wallfacer` before you start it.
 
 ## Keyboard shortcuts
 

@@ -132,6 +132,7 @@ An account is ready when a harness of it has its program and can use the account
 
 Settings are in `~/.neutron/.env`, one `KEY=value` on each line. The console writes the same file. All variables are listed in the guide [Configuration](../guide/configuration.md). `internal/envconfig` reads and writes it:
 
+- A name that begins with `WALLFACER_` is read as the one with `NEUTRON_`, unless that is there too (`product.Variable`). A start changes the names in the file, and `product.RenameVariables` those in the environment.
 - `Parse` returns a typed `Config`. It ignores what it does not know. A number that cannot be read counts as not set.
 - `Update` changes the given keys and leaves all other lines, comments included. For each key, no value (`nil`) keeps the line, an empty value removes it, and anything else replaces it. `PUT /api/env` uses this so that a form can leave out a secret without deleting it.
 - The file is replaced in one step, so no reader sees half of it.

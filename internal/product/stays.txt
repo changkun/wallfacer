@@ -41,6 +41,9 @@ WALLFACER_(PLANNING_WINDOW_DAYS|AUTO_PUSH\w*|DEFAULT_SANDBOX|SANDBOX_\w+|ARCHIVE
 (?i)wallfacer	install.sh install_test.go internal/newer/command_test.go	the command and the variables that people have from v0.8.0
 "wallfacer-(server-daily-)?	internal/backup/keeper_test.go internal/server/daily_test.go	backups that are there already
 up to v0\.8\.0, `wallfacer`	docs/internals/automation.md	who still has the program under its old name
+(?s)\n#### From Wallfacer\n.*?\n##	docs/guide/configuration.md	what an update from v0.8.0 changes for a person
+`~/\.wallfacer`	docs/internals/data-and-storage.md	what the folder was called
+`WALLFACER_`	docs/internals/workspaces-and-config.md	the variables that are still read
 formerly Wallfacer	README.md docs/guide/getting-started.md	for whoever looks for the old name
 copy it out of `~/\.wallfacer/worktrees` first	CHANGELOG.md	what somebody does before the first start
 (?s)\n## v\d.*	CHANGELOG.md	the sections of released versions are history

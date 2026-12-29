@@ -10,6 +10,8 @@ Two kinds of data live elsewhere. The coordination server, which a team can shar
 
 `placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `NEUTRON_HOME`, else `~/.neutron`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Neutron. On these pages `~/.neutron` stands for that folder.
 
+Up to version 0.8 it was `~/.wallfacer`. `internal/product/folder.go` knows both names, and says which one is in use: the present one when something of ours is in it, else the old one when it is there. `neutron run` renames the old one before it reads anything (`settleFolder` in `internal/cli/folder.go`), and only when nobody else uses it. All other commands take the one that is there. A path that leads into the old folder is read as the one in the new folder (`product.Moved`). What is named after the folder and kept elsewhere, an entry in the keyring or the cookie of a session, is still named after the old one (`product.Lasting`). The reasons are in `specs/shared/neutron.md`.
+
 Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.neutron/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.neutron`.
 
 ```
@@ -299,6 +301,8 @@ Only `internal/migrate` knows the forms of earlier versions. It converts everyth
 `edge.Convert` runs it, before the server reads anything and before `neutron backup` does. `neutron auth` converts only which organizations the computer has joined. `neutron doctor` changes nothing and says when a conversion is due.
 
 **What says that it is done.** `format.json` in `~/.neutron` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form. The drawings are, when there is a file `whiteboard.json`.
+
+**When the folder has moved.** Tasks name their working copies by the whole path. `format.json` in the folder of the tasks says in `copies` with which folder these paths begin. When that is not the present one and is gone, `moveCopies` changes the paths of all tasks, and `workcopy.MovedFrom` what git knows about the copies. It does not depend on the number, and also serves a `-home` that somebody has moved and a backup of another computer. While the other folder is still there, the tasks stay with it.
 
 **What always holds:**
 
