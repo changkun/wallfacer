@@ -97,18 +97,40 @@ it('does not say "not connected" when the connection could not be read', async (
   expect(text()).not.toMatch(/not connected/i);
 });
 
+it('names one way to connect while there is no app', async () => {
+  const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, {
+    'PUT /api/github/app': { ...NOBODY, app: { url: '', client_id: 'Iv1.b', name: 'my-wallfacer' } },
+  });
+  // Nothing says what cannot be done yet.
+  expect([...document.querySelectorAll('section.card')].map((c) => c.getAttribute('aria-label'))).toEqual(['GitHub app']);
+  expect(text()).not.toMatch(/not connected|first/i);
+  expect([...document.querySelectorAll('a')].map((a) => a.textContent!.trim())).toEqual(['Create a GitHub app with device flow']);
+  await fill(field('Client ID'), 'Iv1.b');
+  await press('Save');
+  expect(server.sent('PUT /api/github/app')).toHaveLength(1);
+  expect(text()).toContain('Not connected');
+  await press('Connect');
+  expect(text()).toContain('ABCD-1234');
+});
+
+it('shows an account that was connected through an app that is gone', async () => {
+  await open({ ...OCTO, available: false, ended: true, app: { url: '', client_id: '', name: 'wallfacer' } });
+  expect(text()).toContain('@octocat');
+  expect(text()).toContain('Expired');
+  expect(text()).not.toContain('Reconnect');
+});
+
 it('takes an app of a team, and keeps what was typed when it is refused', async () => {
   const mine = { ...NOBODY, app: { url: 'https://git.example.com', client_id: 'Iv1.b', name: '' } };
   const put: { is: GitHubConnection | Refusal } = { is: new Refusal(400, 'The address is wrong.') };
   const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, { 'PUT /api/github/app': () => put.is });
-  expect(text()).toContain('Enter a client ID below first');
-  expect([...document.querySelectorAll('label.row')].map(textsIn)).toEqual(['Client ID', 'App name in its URL', 'GitHub Enterprise Server']);
+  expect([...document.querySelectorAll('label.row')].map(textsIn)).toEqual(['Client ID Create a GitHub app with device flow', 'App name in its URL', 'GitHub Enterprise Server']);
   expect(field('GitHub Enterprise Server').getAttribute('placeholder'), 'the one that is used when none is entered').toBe('https://github.com');
   expect(document.querySelector('footer')).toBeNull();
   await fill(field('Client ID'), 'Iv1.b');
   await fill(field('App name in its URL'), '');
   await fill(field('GitHub Enterprise Server'), 'https://git.example.com');
-  expect(control(/Create app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*issues=read&pull_requests=write/);
+  expect(control(/Create a GitHub app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*issues=read&pull_requests=write/);
   await press('Save');
   expect(alerts()).toEqual(['The app was not saved. The address is wrong.']);
   expect((field('Client ID') as HTMLInputElement).value).toBe('Iv1.b');

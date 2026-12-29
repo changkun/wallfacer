@@ -14,6 +14,7 @@ import LogoMark from '../ui/LogoMark.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import { useWhileSeen } from '../ui/whileSeen';
+import AboveCommits from './AboveCommits.vue';
 import ActivityTab from './ActivityTab.vue';
 import { releases } from './answer';
 import { found, type Patch } from './choices';
@@ -68,12 +69,13 @@ const sources = computed(() => production.data.value?.sources.length ?? 0);
 const choosingSources = ref(false);
 type Tab = 'unreleased' | 'releases' | 'activity' | 'errors' | 'setup';
 const show = (tab: Tab) => router.replace({ query: { ...route.query, tab } });
-const isWaiting = (r: Repository) => {
+const isComing = (r: Repository) => {
   const { own, others } = onItsWay(page.data.value!, r.folder);
-  return r.waiting.length > 0 || own.length > 0 || others.length > 0 || !!r.problem;
+  return own.length > 0 || others.length > 0;
 };
+const isWaiting = (r: Repository) => r.waiting.length > 0 || isComing(r) || !!r.problem;
 const tabsOf = (r: Repository) => [
-  ...(isWaiting(r) ? [{ id: 'unreleased', label: releases(r) ? 'Unreleased' : 'Commits' } as const] : []),
+  ...(releases(r) && isWaiting(r) ? [{ id: 'unreleased', label: 'Unreleased' } as const] : []),
   ...(r.releases.length || r.deployed.length ? [{ id: 'releases', label: 'Releases' } as const] : []),
   { id: 'activity', label: 'Activity' } as const,
   ...(sources.value || production.error.value ? [{ id: 'errors', label: 'Errors' } as const] : []),
@@ -102,7 +104,6 @@ const nothing = (all: Page) => !all.repositories.length;
     </template>
     <template v-if="repository && offers.known && !first" #actions>
       <a v-if="repository.url" class="icon-btn" :href="repository.url" target="_blank" rel="noopener" :aria-label="`${repository.name} on GitHub`" title="Open on GitHub"><LogoMark name="github" plain :size="18" /></a>
-      <button v-if="offers.undecided && route.query.tab !== 'setup'" type="button" class="btn ghost" @click="show('setup')">Set up…</button>
       <ReleaseButton :repository="repository" :second="needs" @release="releasing = repository" />
     </template>
     <LoadState :of="page" failed="The repositories could not be loaded." :is-empty="nothing">
@@ -111,7 +112,10 @@ const nothing = (all: Page) => !all.repositories.length;
           <PageTabs v-slot="{ tab }" label="Shipping" :tabs="tabsOf(repository)">
             <UnreleasedTab v-if="tab === 'unreleased'" :page="value" :repository="repository" @changed="page.reload()" />
             <ReleasesTab v-else-if="tab === 'releases'" :repository="repository" />
-            <ActivityTab v-else-if="tab === 'activity'" :repository="repository" />
+            <template v-else-if="tab === 'activity'">
+              <AboveCommits v-if="!releases(repository)" :page="value" :repository="repository" @changed="page.reload()" />
+              <ActivityTab :repository="repository" :heading="!releases(repository) && isComing(repository) ? 'Commits' : ''" />
+            </template>
             <LoadState v-else-if="tab === 'errors'" :of="production" failed="The errors could not be loaded.">
               <template #default="{ value: state }"><ErrorsTab :state="state" @sources="choosingSources = true" @changed="production.reload()" /></template>
             </LoadState>

@@ -6,7 +6,7 @@ import { ApiError } from '../api/client';
 import type { Agent, Flow } from '../api/types';
 import { workflowLink } from '../lib/links';
 import ModelField from '../models/ModelField.vue';
-import { chosenModel } from '../models/models';
+import { chosenModel, readsAnyway } from '../models/models';
 import { useUnsaved } from '../settings/unsaved';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
@@ -48,6 +48,7 @@ const model = computed({
   get: () => chosenModel(config.server, form.value),
   set: (to) => Object.assign(form.value, { model: to, harness: '' }),
 });
+const readers = computed(() => (form.value.files === 'none' ? readsAnyway(config.server, model.value) : []));
 
 const saving = useAction(async () => {
   const to = slug || shortNameFor(form.value.title, props.taken, 'agent');
@@ -103,6 +104,7 @@ const trying = ref(false);
         <section>
           <h2>File access</h2>
           <AppSegments v-model="form.files" :options="FILES" label="File access" />
+          <p v-if="readers.length" class="agent__reads">{{ new Intl.ListFormat('en').format(readers) }} can still read files</p>
         </section>
         <section>
           <h2>Model</h2>
@@ -135,6 +137,11 @@ const trying = ref(false);
 .agent p {
   margin: 0;
   font-size: var(--fs-base);
+}
+.agent .agent__reads {
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 .agent__choices {
   display: flex;

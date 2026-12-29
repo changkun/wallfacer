@@ -27,7 +27,11 @@ const rules = useRulesStore();
 const here = useOpenWorkspaceStore();
 
 const workspace = computed(() => workspaces.workspaces.find((w) => w.id === ui.editWorkspaceId) ?? null);
-const close = () => { ui.editWorkspaceId = null; };
+function close() {
+  ui.editWorkspaceId = null;
+  ui.editWorkspaceSwitch = '';
+}
+const wanted = () => (ui.editWorkspaceSwitch ? document.querySelector<HTMLElement>(`[role="switch"][aria-label="${ui.editWorkspaceSwitch}"]`) : null);
 
 // What the person types stays as it is until it is saved or the dialog closes.
 const name = ref('');
@@ -69,7 +73,7 @@ async function remove() {
 </script>
 
 <template>
-  <AppDialog :open="workspace !== null" size="wide" title="Workspace settings" :description="workspace ? workspaces.nameOf(workspace.id) : ''" @close="close">
+  <AppDialog :open="workspace !== null" size="wide" title="Workspace settings" :description="workspace ? workspaces.nameOf(workspace.id) : ''" :initial-focus="wanted" @close="close">
     <template v-if="workspace">
       <p v-if="saving.error.value" class="workspace-error" role="alert">{{ saving.error.value }}</p>
       <div class="card">
