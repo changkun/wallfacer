@@ -70,6 +70,7 @@ func BuildTree(specsDir string) (*Tree, error) {
 	if info, err := os.Stat(archiveDir); err == nil && info.IsDir() {
 		tree.Errs = append(tree.Errs, scanArchiveDir(tree, archiveDir, specsDir)...)
 	}
+	tree.nameDependencies()
 
 	return tree, nil
 }

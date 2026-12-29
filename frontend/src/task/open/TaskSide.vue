@@ -8,13 +8,14 @@ import type { TaskRecord } from '../../api/types';
 import { orderTags } from '../../board/tagBadge';
 import { modelName, modelOfTask } from '../../models/models';
 import { cost, count, dateTime, duration, tokens } from '../../lib/format';
-import { agentLink, specLink, workflowLink } from '../../lib/links';
+import { agentLink, eventLink, specLink, workflowLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
 import ChatName from '../../chat/ChatName.vue';
 import NoteName from '../../notes/NoteName.vue';
 import ProjectOf from '../../projects/ProjectOf.vue';
 import { useProjectsStore } from '../../projects/projects';
+import { eventTitle } from '../../schedule/entries';
 import { useConfigStore } from '../../stores/config';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
@@ -140,6 +141,7 @@ const reporter = computed(() => {
           </dd></template>
           <template v-if="task.note_id"><dt>Created from</dt><dd><NoteName :id="task.note_id" /></dd></template>
           <template v-else-if="task.from_chat"><dt>Created from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>
+          <template v-else-if="task.from_event"><dt>Created from</dt><dd><RouterLink class="link" :to="eventLink(task.from_event)">{{ eventTitle(task.from_event) }}</RouterLink></dd></template>
           <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path, specFolder)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
           <template v-if="tags.length"><dt>Tags</dt><dd>{{ tags.map((t) => t.label).join(', ') }}</dd></template>
           <template v-if="reporter"><dt>Created by</dt><dd>{{ reporter }}</dd></template>

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -131,9 +132,7 @@ func parseDirective(line string) *directive {
 			continue
 		}
 		key := strings.ToLower(strings.TrimSpace(tok[:eq]))
-		val := strings.TrimSpace(tok[eq+1:])
-		val = strings.TrimPrefix(val, `"`)
-		val = strings.TrimSuffix(val, `"`)
+		val := unquoted(strings.TrimSpace(tok[eq+1:]))
 		switch key {
 		case "title":
 			d.Title = val
@@ -146,16 +145,33 @@ func parseDirective(line string) *directive {
 	return d
 }
 
-// tokenize splits a directive argument string on whitespace while
-// respecting double-quoted runs so `title="two words"` survives as a
-// single token. Escape sequences are not supported — quoted values
-// cannot contain a literal double quote.
+// quoted is a value as a directive has it: in quotes, and with a backslash before each quote
+// and backslash of its own.
+func quoted(value string) string { return `"` + escapes.Replace(value) + `"` }
+
+func unquoted(value string) string {
+	return unescapes.Replace(strings.TrimSuffix(strings.TrimPrefix(value, `"`), `"`))
+}
+
+var (
+	escapes   = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+	unescapes = strings.NewReplacer(`\\`, `\`, `\"`, `"`)
+)
+
+// tokenize splits the values of a directive at the spaces that are not in quotes, so that
+// title="two words" is one of them.
 func tokenize(s string) []string {
 	var out []string
 	var cur strings.Builder
-	inQuote := false
+	inQuote, escaped := false, false
 	for _, r := range s {
 		switch {
+		case escaped:
+			escaped = false
+			cur.WriteRune(r)
+		case r == '\\' && inQuote:
+			escaped = true
+			cur.WriteRune(r)
 		case r == '"':
 			inQuote = !inQuote
 			cur.WriteRune(r)
@@ -179,7 +195,7 @@ func tokenize(s string) []string {
 var ErrSpecNotListed = errors.New("specs/README.md could not be updated")
 
 // scaffoldDirective creates the spec that d asks for in the workspace and lists
-// it in specs/README.md.
+// it in specs/README.md, when there is one.
 func scaffoldDirective(workspace string, d directive, now time.Time) error {
 	if _, err := spec.Scaffold(spec.ScaffoldOptions{
 		Folder: workspace,
@@ -192,11 +208,11 @@ func scaffoldDirective(workspace string, d directive, now time.Time) error {
 	}); err != nil {
 		return err
 	}
-	if err := spec.EnsureReadme(workspace, spec.Meta{
+	if err := spec.AddToRoadmap(workspace, spec.Meta{
 		Path:    d.Path,
 		Title:   cmp.Or(d.Title, spec.TitleFromFilename(d.Path)),
 		Status:  cmp.Or(d.Status, spec.StatusVague),
-		Summary: firstSentence(d.Body),
+		Summary: headline.Sentence(d.Body),
 	}); err != nil {
 		return errors.Join(ErrSpecNotListed, err)
 	}
@@ -217,46 +233,6 @@ func DirectiveProblem(path string, err error) string {
 		return "Couldn't create " + path + ", because this file exists already."
 	}
 	return "Couldn't create " + path + ": " + err.Error()
-}
-
-// firstSentence returns the leading sentence of a markdown body so it
-// can be used as the README's "Delivers" column. Sentence boundaries
-// are approximated by the first `.`, `!`, `?`, or end-of-line outside
-// of a code fence. Returns an empty string when the body has no
-// meaningful prose.
-func firstSentence(body string) string {
-	if body == "" {
-		return ""
-	}
-	inFence := false
-	var sentence strings.Builder
-	for line := range strings.SplitSeq(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "```") {
-			inFence = !inFence
-			continue
-		}
-		if inFence || trimmed == "" || strings.HasPrefix(trimmed, "#") ||
-			strings.HasPrefix(trimmed, "<!--") ||
-			strings.HasPrefix(trimmed, "|") {
-			// Skip structural lines — we only want prose.
-			if sentence.Len() > 0 {
-				break
-			}
-			continue
-		}
-		for _, r := range trimmed {
-			if r == '.' || r == '!' || r == '?' {
-				sentence.WriteRune(r)
-				return strings.TrimSpace(sentence.String())
-			}
-			sentence.WriteRune(r)
-		}
-		if sentence.Len() > 0 {
-			break
-		}
-	}
-	return strings.TrimSpace(sentence.String())
 }
 
 // resolveUniqueSpecPath returns a path that no spec of the folders has, live or archived.
@@ -280,39 +256,48 @@ var (
 	ErrSpecWithoutPath  = errors.New("the command names no path")
 )
 
+// A NewSpec is a spec that was made in a chat.
+//
+//ts:export NewSpec
+type NewSpec struct {
+	Path   string `json:"path"`
+	Folder string `json:"folder"`
+}
+
 // CreateNamedSpec creates the spec that a message asks for in its first line,
 // /spec-new, as the command /create does, in the folder that [spec.HomeOf] names. It
 // returns the message without that line, so that the agent does not repeat it, and the
-// path of the spec. A message that asks for none comes back as it is.
+// spec. A message that asks for none comes back as it is.
 //
-// A path that is taken gets a number. An error next to a path is
+// A path that is taken gets a number. An error next to a spec is
 // ErrSpecNotListed: the spec was created.
-func CreateNamedSpec(message string, folders []string, now time.Time) (rest, path string, err error) {
+func CreateNamedSpec(message string, folders []string, now time.Time) (rest string, made NewSpec, err error) {
 	head, rest, _ := strings.Cut(strings.TrimLeft(message, " \t\r\n"), "\n")
 	if !strings.HasPrefix(head, "/spec-new") {
-		return message, "", nil
+		return message, NewSpec{}, nil
 	}
 	d := parseDirective(head)
 	if d == nil {
-		return message, "", ErrSpecWithoutPath
+		return message, NewSpec{}, ErrSpecWithoutPath
 	}
 	// A title without a letter or digit makes a path without a name.
 	if base := filepath.Base(d.Path); strings.TrimSuffix(base, filepath.Ext(base)) == "" {
-		return message, "", ErrSpecWithoutTitle
+		return message, NewSpec{}, ErrSpecWithoutTitle
 	}
 	d.Path = resolveUniqueSpecPath(folders, d.Path)
-	err = scaffoldDirective(spec.HomeOf(folders, spec.Track(d.Path)).Folder, *d, now)
+	made = NewSpec{Path: d.Path, Folder: spec.HomeOf(folders, spec.Track(d.Path)).Folder}
+	err = scaffoldDirective(made.Folder, *d, now)
 	if err != nil && !errors.Is(err, ErrSpecNotListed) {
-		return message, "", err
+		return message, NewSpec{}, err
 	}
-	return strings.TrimLeft(rest, "\n"), d.Path, err
+	return strings.TrimLeft(rest, "\n"), made, err
 }
 
 // CreateRequestedSpecs creates the specs that an agent asked for in what it said,
 // in the folder of the spec that the chat is about, or else in the one that has the track.
-// It returns a message for the chat about each that was not created, or not listed. One
-// that fails does not stop the others.
-func CreateRequestedSpecs(folders []string, said []string, focused string, now time.Time) []Message {
+// It returns those that it has created, and a message for the chat about each that was not
+// created, or not listed. One that fails does not stop the others.
+func CreateRequestedSpecs(folders []string, said []string, focused string, now time.Time) (made []NewSpec, problems []Message) {
 	if about, found := spec.Find(folders, focused); found {
 		folders = []string{about.Folder}
 	}
@@ -322,11 +307,15 @@ func CreateRequestedSpecs(folders []string, said []string, focused string, now t
 			scanner.scanLine(line)
 		}
 	}
-	var problems []Message
 	for _, d := range scanner.found() {
-		if err := scaffoldDirective(spec.HomeOf(folders, spec.Track(d.Path)).Folder, d, now); err != nil {
+		folder := spec.HomeOf(folders, spec.Track(d.Path)).Folder
+		err := scaffoldDirective(folder, d, now)
+		if err != nil {
 			problems = append(problems, Note(DirectiveProblem(d.Path, err), focused, ""))
 		}
+		if err == nil || errors.Is(err, ErrSpecNotListed) {
+			made = append(made, NewSpec{Path: d.Path, Folder: folder})
+		}
 	}
-	return problems
+	return made, problems
 }

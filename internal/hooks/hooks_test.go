@@ -18,7 +18,7 @@ import (
 )
 
 // run runs a hook in a repository of its own, with script as its command.
-func run(t *testing.T, ctx context.Context, hook hooks.Hook, script string) (hooks.Outcome, string, error) {
+func run(ctx context.Context, t *testing.T, hook hooks.Hook, script string) (hooks.Outcome, string, error) {
 	t.Helper()
 	repo := testrepo.New(t, "app/src/a.txt", "a\n")
 	hook.Run = testrepo.Command(t, repo, script)
@@ -32,7 +32,7 @@ func run(t *testing.T, ctx context.Context, hook hooks.Hook, script string) (hoo
 func TestExec_WhatACommandIsGiven(t *testing.T) {
 	t.Setenv("WALLFACER_SERVER_API_KEY", "ours")
 	t.Setenv("OF_THE_PERSON", "theirs")
-	how, said, err := run(t, t.Context(), hooks.Hook{}, `echo "$WALLFACER_MOMENT|$WALLFACER_TASK|$WALLFACER_FOLDER|$WALLFACER_BASE|$WALLFACER_COMMIT"; `+
+	how, said, err := run(t.Context(), t, hooks.Hook{}, `echo "$WALLFACER_MOMENT|$WALLFACER_TASK|$WALLFACER_FOLDER|$WALLFACER_BASE|$WALLFACER_COMMIT"; `+
 		`echo "[$WALLFACER_SERVER_API_KEY] $OF_THE_PERSON $NO_COLOR $GIT_TERMINAL_PROMPT"; printf '\033[31mred\033[0m\n'`)
 	if want := "landing|t-1|/of/the/person|b1|c1\n[] theirs 1 0\nred"; how != hooks.Passed || err != nil || said != want {
 		t.Errorf("%s, %v:\n%s\nwant\n%s", how, err, said, want)
@@ -71,7 +71,7 @@ func TestExec_HowARunEnds(t *testing.T) {
 		"is ended by hand": {stopped, "echo fine", hooks.Stopped, "taken out"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			how, said, err := run(t, c.ctx, hooks.Hook{}, c.script)
+			how, said, err := run(c.ctx, t, hooks.Hook{}, c.script)
 			if how != c.want {
 				t.Errorf("%s, want %s (%v, %s)", how, c.want, err, said)
 			}
@@ -102,7 +102,7 @@ func TestOutput_KeepsTheBeginningAndTheEnd(t *testing.T) {
 	if len(got) > hooks.OutputLimit+100 || !strings.HasPrefix(got, "first\n") || !strings.HasSuffix(got, "\nlast") {
 		t.Errorf("kept %d bytes from %q to %q", len(got), got[:20], got[len(got)-20:])
 	}
-	for _, line := range strings.Split(got, "\n") {
+	for line := range strings.SplitSeq(got, "\n") {
 		if line != "" && line != "日本語" && line != "first" && line != "last" && !strings.HasSuffix(line, " bytes left out]") {
 			t.Errorf("a line is cut: %q", line)
 		}

@@ -44,6 +44,37 @@ func TestMerge(t *testing.T) {
 	}
 }
 
+// TestOnlyMerged compares the files of work before and after what others have done came in.
+func TestOnlyMerged(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		theirs string   // the file that they change
+		then   []string // what is done in the working copy
+		change bool     // the files are changed as well
+		only   bool
+	}{
+		"a rebase":             {"theirs.txt", []string{"rebase", "-q", "main"}, false, true},
+		"a merge":              {"theirs.txt", []string{"merge", "-q", "--no-edit", "main"}, false, true},
+		"a change besides":     {"theirs.txt", []string{"rebase", "-q", "main"}, true, false},
+		"a conflict, resolved": {"mine.txt", []string{"rebase", "-q", "-X", "theirs", "main"}, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo, work := withWork(t)
+			head := commit(t, work, "mine.txt", "mine")
+			theirs := commit(t, repo, tt.theirs, "theirs")
+			git(t, work, tt.then...)
+			if tt.change {
+				commit(t, work, "mine.txt", "mine again")
+			}
+			only, err := gitbranch.OnlyMerged(t.Context(), work, head, git(t, work, "rev-parse", head+"^{tree}"), theirs, git(t, work, "rev-parse", "HEAD^{tree}"))
+			if err != nil || only != tt.only {
+				t.Errorf("only merged: %v (%v), want %v", only, err, tt.only)
+			}
+		})
+	}
+}
+
 func TestMerge_Conflict(t *testing.T) {
 	t.Parallel()
 	repo, work := withWork(t)

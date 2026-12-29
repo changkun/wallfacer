@@ -234,8 +234,8 @@ Before you update:
 - **A task with several agents shows the drawing on its page**, and its timeline names the agent of
   each turn.
 
-- **The page Agents shows workflows and agents as cards**, with templates to begin from, and an
-  agent can have an icon.
+- **The page Agents has a card with its drawing for each workflow**, a list of your agents, and
+  templates to begin from. An agent can have an icon.
 
 - **What the drawing shows is what runs.** In a fixed order, every agent gets the task and the
   answers of all agents before it, unless you limit that. Until now it got only the task, or one
@@ -815,6 +815,14 @@ Before you update:
   the up or down arrow move it by one place. Neither is there while the backlog is sorted by
   impact.
 
+- **A task that you start while there is no room starts next.** The start was refused until now.
+  The card says **Starts next**, and the task starts as soon as another one is done, also when the
+  automation is off. **Remove from queue** in its menu takes the start back.
+
+- **What keeps work from being merged can be committed at the task.** When your folder has
+  changes in the same files, **Commit these changes** commits exactly these files, and the merge
+  goes on. Until now you had to do it in a terminal.
+
 - **The board says when a part of the automation has stopped.** The dot on **Automation** is
   amber, and the switch inside says that it was stopped by an error and tries again soon. Point
   at that sentence to read the error.
@@ -850,6 +858,13 @@ Before you update:
 - **Show more** in the agenda goes on with the next day that has something. The button
   **Show two more weeks** did nothing that could be seen when those weeks were empty. At the
   end the agenda says until when nothing else is planned.
+
+- **A new event keeps its length when you move its start.** An end before the start became one on
+  the next day, and nothing showed it. After you save, the page goes to the day of the new event
+  and opens it there.
+
+- **A routine shows its last runs** in its window, and each opens its task. A new task that repeats
+  is called a routine.
 
 - API: `GET …/routines/runs?from=…&to=…` has the runs of the routines.
 
@@ -1196,6 +1211,21 @@ Before you update:
 
 - Notices appear at the top of the window. At the bottom right they covered the field of the
   chat window.
+
+- The first line of a commit message is its subject, also when the agent leaves out the empty
+  line after it. The whole message was the subject then.
+
+- The list of commits of a task has each change once. After its work was synced with the branch, it
+  had two commits for one change.
+
+- **An answer to a comment on a file leads to its task until the work is merged.** The answer
+  named the new lines, and the file beside it still had the old ones.
+
+- A transcription service without a URL is called that. The settings showed "Transcription is
+  off." under the service that was on.
+
+- `wallfacer run` prints the address of the console, and no longer a line for each request.
+  `-log-level debug` shows them.
 
 ### Installation
 

@@ -10,7 +10,7 @@ Click an event to open it beside its place. The page has three tabs:
 - **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there.
 - **Routines** lists the tasks that start again and again. See [Routines](routines.md).
 
-Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. A routine is on each day on which it will run, at its time. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
+Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. The agenda shows the next run of a routine, and the week all of them. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
 
 ## What waits for you
 
@@ -51,7 +51,7 @@ Choose what Wallfacer does at an event when you add it, under **Automations**, o
 | **Write a brief before** | An agent writes a page about where things stand, 20 minutes before the event, or at 9:00 for a whole day. |
 | **Create a note at the start** | Makes a [note](notes.md) with the title and the people of the event, and tells you where it is. |
 | **Summarize the note afterwards** | An agent [summarizes the note](notes.md#summarizing-a-note) five minutes after the end, or when its [recording](notes.md#recording) is transcribed. Nothing happens when the note is empty. |
-| **Start a task at the start** | Makes a task from the text you give and starts it as soon as there is room for it. |
+| **Start a task at the start** | Makes a task from the text you give and starts it as soon as there is room for it. The event then shows the task, and the task names the event under **Created from**. |
 
 Nothing of this happens unless you choose it. You are told when a brief, a note or a summary is ready. It takes place in the workspace that was open when you chose it, whether or not that one is open at the time.
 

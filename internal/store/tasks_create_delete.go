@@ -55,6 +55,7 @@ type TaskCreateOptions struct {
 	Project            string // the one that the task belongs to
 	NoteID             string // the note that proposed the task
 	FromChat           *ChatOrigin
+	FromEvent          *EventOrigin
 	About              *About // what outside of this computer the task is for
 	ModelOverride      string
 	CustomPassPatterns []string
@@ -219,6 +220,9 @@ func newTask(opts TaskCreateOptions) *Task {
 	task.Project, task.NoteID = opts.Project, opts.NoteID
 	if opts.FromChat != nil {
 		task.FromChat = new(*opts.FromChat)
+	}
+	if opts.FromEvent != nil {
+		task.FromEvent = new(*opts.FromEvent)
 	}
 	if opts.About != nil {
 		task.About = new(*opts.About)

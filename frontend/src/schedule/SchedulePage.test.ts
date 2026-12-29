@@ -69,7 +69,7 @@ test('beside the agenda is what waits for the person in any workspace, and it op
   const { server, router } = await open([], {
     'POST /api/workspaces/two/open': aWorkspace('two', ['/srv/app']),
     'GET /api/day': {
-      ...NOTHING, waiting: [anItem(), anItem({ workspace: 'two', title: 'Fix the header', text: 'Waiting for you', path: '/board?task=t2' })],
+      ...NOTHING, waiting: [anItem(), anItem({ workspace: 'two', title: 'Fix the header', text: '', path: '/board?task=t2' })],
       landed: [1, 2, 3, 4].map((n) => anItem({ title: `Change ${n}`, text: '', path: `/board?task=l${n}` })),
     } satisfies Day,
   });
@@ -207,6 +207,34 @@ test('what happens at an event is switched on one by one, and its task is saved 
   await press('Start a task at the start');
   expect(plan).not.toHaveProperty('task');
   expect(() => field('Prompt')).toThrow();
+});
+
+const taskShown = () => details().querySelector<HTMLElement>('[aria-label="Task"]');
+test('an event shows the task that was started at it, in place of what to start', async () => {
+  const plan = { calendar: 'own', uid: 'e1', workspace: 'one', task: 'Update the numbers.' };
+  const from = (event: PlannedEvent) => aTask({ id: 't1', title: 'Update the numbers', status: 'in_progress', from_event: { ...event, title: 'Review' } });
+  const begun = anEvent({ plan, start: withOffset(Date.now() - 600_000), end: withOffset(Date.now() + 3_600_000) });
+  const { router } = await open([begun, anEvent({ uid: 'e2', title: 'Other', plan: { ...plan, uid: 'e2' } })], {}, { tasks: [from(begun)] });
+  await press(/Other/);
+  expect(wordsOf(details())).toContain('Start a task at the start');
+  expect(taskShown()).toBeNull();
+  await press(/Review/);
+  expect(wordsOf(details())).toContain('Create a note at the start');
+  expect(wordsOf(details())).not.toContain('Start a task at the start');
+  expect(wordsOf(taskShown()!)).toBe('TaskIn progressUpdate the numbers');
+  await press(/Update the numbers/, details());
+  expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
+});
+
+test('one of a series shows its task, and what to start at the others', async () => {
+  const start = withOffset(Date.now() - 600_000);
+  const event = anEvent({ start, end: withOffset(Date.now() + 3_600_000), occurrence: start, plan: { calendar: 'own', uid: 'e1', workspace: 'one', task: 'Again.' } });
+  await open([event], {}, { tasks: [aTask({ id: 't1', title: 'Numbers of today', from_event: { ...event, title: 'Review' } })] });
+  await press(/Review/);
+  expect(wordsOf(details())).toContain('Numbers of today');
+  expect(wordsOf(details())).toContain('Start a task at the start');
+  await press('This event');
+  expect(wordsOf(details())).not.toContain('Start a task at the start');
 });
 
 test('the text of a task is kept when it cannot be saved', async () => {
@@ -612,17 +640,25 @@ test('the agenda goes on with the next day that has something, and says when not
 });
 
 const audit = (over: Partial<Task> = {}) => aTask({ id: 'r1', kind: 'routine', title: 'Audit', routine_enabled: true, routine_daily: { at: '09:00', days: [], zone: 'UTC' }, ...over });
-test('a routine is on every day on which it runs, and follows what is changed about it', async () => {
-  const run = (day: number) => ({ routine: 'r1', at: withOffset(at(day, 9)) });
-  let runs = [run(1), run(2)];
-  const { server } = await open([], { 'GET /routines/runs': () => ({ runs }) }, { tasks: [audit()] });
-  expect(days().filter((day) => day.includes('Audit'))).toHaveLength(2);
+const run = (day: number, routine = 'r1') => ({ routine, at: withOffset(at(day, 9)) });
+test('the agenda has the next run of each routine, and follows what is changed about it', async () => {
+  let runs = [run(1), run(2), run(2, 'r2'), run(3, 'r2')];
+  const { server } = await open([], { 'GET /routines/runs': () => ({ runs }) }, { tasks: [audit(), audit({ id: 'r2', title: 'Report' })] });
+  expect(days().slice(1)).toEqual([expect.stringMatching(/^Tomorrow.*Audit$/), expect.stringMatching(/Report$/)]);
+  expect(days()[2]).not.toContain('Audit');
   const { from, to } = server.calls.find((c) => c.call === 'GET /routines/runs')!.query;
   expect([Date.parse(from), Date.parse(to)]).toEqual([today, addDays(today, 61)]);
   runs = [run(3)];
   useTaskStore().replace([audit({ routine_daily: { at: '09:00', days: [3], zone: 'UTC' } })]);
   await settle();
-  expect(days().filter((day) => day.includes('Audit'))).toHaveLength(1);
+  expect(days().filter((day) => day.includes('Audit'))).toEqual([expect.stringContaining(date(at(3, 0)))]);
+});
+
+test('the week has every run of a routine', async () => {
+  const next = addDays(startOfWeek(today), 7);
+  const runs = [0, 1, 2].map((day) => ({ routine: 'r1', at: withOffset(addDays(next, day)) }));
+  await open([], { 'GET /routines/runs': { runs } }, { at: `/schedule?tab=week&day=${dateField(next)}`, tasks: [audit()] });
+  expect(document.body.textContent!.split('Audit')).toHaveLength(runs.length + 1);
 });
 
 test('the events are there when the runs of the routines cannot be loaded', async () => {

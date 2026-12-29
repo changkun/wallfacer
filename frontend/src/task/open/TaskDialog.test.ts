@@ -114,6 +114,13 @@ describe('the open task', () => {
     expect(fact('Created from')).toBe('Deleted chat');
   });
 
+  it('names the event at which it was started, and opens it', async () => {
+    const { router } = await open({ from_event: { calendar: 'own', uid: 'e1', start: '2026-03-04T10:00:00Z', title: 'Planning' } });
+    expect(fact('Created from')).toBe('Planning');
+    await press('Planning');
+    expect(router.currentRoute.value).toMatchObject({ path: '/schedule', query: { tab: 'week', event: 'e1', at: '2026-03-04T10:00:00Z' } });
+  });
+
   it('links to the issue that it resolves, and to the error that it repairs', async () => {
     const url = 'https://github.com/acme/app/issues/12';
     openWorkspace('one', ['/srv/app'], { github: ['https://github.com/acme/app'] });

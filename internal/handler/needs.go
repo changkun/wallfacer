@@ -228,6 +228,8 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{why: "You stopped the agent", do: "Send it a message to continue"}
 	case ready && b.lacksReview(t, true):
 		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
+	case ready && t.Evidence.Nothing:
+		return stop{why: "The changes were not checked", do: "Have the agent check them, or merge the work"}
 	case ready && t.Evidence.NotChecked > 0:
 		return stop{why: "Some requirements were not checked", do: "Have the agent check them, or merge the work"}
 	case ready && !b.needsNoLook(ctx, t):
@@ -243,8 +245,11 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	case t.LastTestResult == "fail":
 		return stop{why: "The test did not pass", do: "Have the agent fix it, or merge the work"}
 	}
-	return stop{why: "Waiting for you", do: "Read the agent's answer"}
+	return answered
 }
+
+// answered is the usual stop: the agent is done with its turn, and nothing is wrong.
+var answered = stop{why: "Waiting for you", do: "Read the agent's answer"}
 
 // isJudged reports whether the work of a waiting task is being tested or reviewed by
 // itself, or will be as soon as there is room.

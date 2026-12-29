@@ -53,6 +53,7 @@ func TestAutomation_LeavesWorkThatWasCutOff(t *testing.T) {
 					s.SetTaskFailureCategory(t.Context(), task.ID, category)); err != nil {
 					t.Fatal(err)
 				}
+				showChecked(t, h, task.ID)
 
 				acts(t.Context(), h, task)
 				h.background.Wait()
