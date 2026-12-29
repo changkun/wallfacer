@@ -8,7 +8,7 @@ import ModelsTab from './ModelsTab.vue';
 
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
-  model: '', test_model: '', small_model: '',
+  model: '', review_model: '', small_model: '',
 };
 
 const SIGNED_IN: AccountSignIn = { state: 'none', by: 'sign_in', signed_in: true, command: 'claude auth login' };
@@ -63,19 +63,19 @@ it('has a card for every account and says what is not installed', async () => {
 });
 
 it('has a model for each kind of work, which is saved at once', async () => {
-  const { saved } = await open({}, { test_model: 'gpt-5' });
+  const { saved } = await open({}, { review_model: 'gpt-5' });
   expect(control(/^Default model/).title).toContain('First connected account');
-  expect(control(/^Model for tests/).title).toContain('GPT-5');
+  expect(control(/^Model for reviews/).title).toContain('GPT-5');
   await press(/^Default model/);
   await press('Older versions');
   await press('Opus 4.6');
-  await press(/^Model for tests/);
-  await press('Same as the task');
+  await press(/^Model for reviews/);
+  await press('Default model');
   await press(/^Model for titles/);
   await press('Older versions');
   await fill(fieldNamed('Search or enter a model'), 'claude/a-model-of-mine');
   await key(fieldNamed('Search or enter a model'), 'Enter');
-  expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { test_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
+  expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { review_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
   expect(control(/^Default model/).title).toContain('Opus 4.6');
   expect(control(/^Model for titles/).title).toContain('a-model-of-mine');
 });

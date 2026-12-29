@@ -52,7 +52,7 @@ func TestEdge_WhatATaskRunsOn(t *testing.T) {
 		"nothing is chosen":                   {want: "claude, claude"},
 		"a model of the settings":             {settings: []string{"WALLFACER_MODEL=gpt-5"}, want: "codex gpt-5, codex gpt-5"},
 		"a model of the task":                 {settings: []string{"WALLFACER_MODEL=gpt-5"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, claude sonnet"},
-		"a model for tests":                   {settings: []string{"WALLFACER_TEST_MODEL=openai"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, codex"},
+		"a model for tests":                   {settings: []string{"WALLFACER_REVIEW_MODEL=openai"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, codex"},
 		"a program of the task":               {task: store.TaskCreateOptions{Sandbox: harness.Codex}, want: "codex, codex"},
 		"one with another agent for its test": {task: store.TaskCreateOptions{Sandbox: harness.Codex, SandboxByActivity: map[store.SandboxActivity]harness.ID{store.SandboxActivityTesting: harness.Claude}}, want: "codex, claude"},
 		"an account of the settings":          {settings: []string{"WALLFACER_MODEL=openai", "CODEX_DEFAULT_MODEL=gpt-5-mini"}, want: "codex gpt-5-mini, codex gpt-5-mini"},

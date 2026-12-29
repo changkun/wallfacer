@@ -108,7 +108,7 @@ A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-
 
 1. The agent definition.
 2. The task's harness for this activity (`sandbox_by_activity`), for tests, titles, summaries and commit messages. Only the API sets it.
-3. For the work on a task, the task's own model, and then the settings. For a test it is the other way around: `WALLFACER_TEST_MODEL` first, because a person sets it to have another model look at the work. For titles, summaries and commit messages it is `WALLFACER_SMALL_MODEL`, and then the small model of the account that has the default model (`Provider.Small`). An account has none when `models.go` names none, when its address is not one of the provider, or when the name of the default model says nothing about its account: nobody then knows what is there, and the default model does it.
+3. For the work on a task, the task's own model, and then the settings. For a test it is the other way around: `WALLFACER_REVIEW_MODEL` first, because a person sets it to have another model look at the work. For titles, summaries and commit messages it is `WALLFACER_SMALL_MODEL`, and then the small model of the account that has the default model (`Provider.Small`). An account has none when `models.go` names none, when its address is not one of the provider, or when the name of the default model says nothing about its account: nobody then knows what is there, and the default model does it.
 4. The default, `WALLFACER_MODEL`.
 5. The first account that is ready, in the order of `providers`.
 

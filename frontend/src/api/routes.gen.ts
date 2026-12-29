@@ -814,7 +814,7 @@ export interface Routes {
       openai_base_url?: string | null;
       cursor_api_key?: string | null;
       model?: string | null;
-      test_model?: string | null;
+      review_model?: string | null;
       small_model?: string | null;
       max_parallel_tasks?: number | null;
       max_test_parallel_tasks?: number | null;

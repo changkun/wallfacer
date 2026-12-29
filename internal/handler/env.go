@@ -120,7 +120,7 @@ type envConfigResponse struct {
 	OpenAIBaseURL        string            `json:"openai_base_url"`
 	CursorAPIKey         string            `json:"cursor_api_key"` // masked
 	Model                string            `json:"model"`          // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
-	TestModel            string            `json:"test_model"`     // for tests; empty: what the task runs on
+	ReviewModel          string            `json:"review_model"`   // for reviews; empty: the default model
 	SmallModel           string            `json:"small_model"`    // for titles, summaries and commit messages; empty: see ServerSettings
 	MaxParallelTasks     int               `json:"max_parallel_tasks"`
 	MaxTestParallelTasks int               `json:"max_test_parallel_tasks"`
@@ -181,7 +181,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIBaseURL:        cfg.OpenAIBaseURL,
 		CursorAPIKey:         envconfig.MaskToken(cfg.CursorAPIKey),
 		Model:                cfg.Model,
-		TestModel:            cfg.TestModel,
+		ReviewModel:          cfg.ReviewModel,
 		SmallModel:           cfg.SmallModel,
 		MaxParallelTasks:     maxParallel,
 		MaxTestParallelTasks: maxTestParallel,
@@ -220,7 +220,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIBaseURL        *string            `json:"openai_base_url"`
 		CursorAPIKey         *string            `json:"cursor_api_key"`
 		Model                *string            `json:"model"`
-		TestModel            *string            `json:"test_model"`
+		ReviewModel          *string            `json:"review_model"`
 		SmallModel           *string            `json:"small_model"`
 		MaxParallelTasks     *float64           `json:"max_parallel_tasks"`
 		MaxTestParallelTasks *float64           `json:"max_test_parallel_tasks"`
@@ -251,7 +251,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIBaseURL:    req.OpenAIBaseURL,
 		CursorAPIKey:     unlessEmpty(req.CursorAPIKey),
 		Model:            trimmed(req.Model),
-		TestModel:        trimmed(req.TestModel),
+		ReviewModel:      trimmed(req.ReviewModel),
 		SmallModel:       trimmed(req.SmallModel),
 		TerminalEnabled:  envBool(req.TerminalEnabled),
 		KeepAwake:        envBool(req.KeepAwake),

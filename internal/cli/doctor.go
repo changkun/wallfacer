@@ -113,7 +113,7 @@ func checkAccounts(envFile string) (faults int) {
 	}
 	fmt.Println()
 	fmt.Printf("Model for work:          %s\n", cmp.Or(computer.Default, "that of the first account that is ready"))
-	fmt.Printf("Model for tests:         %s\n", cmp.Or(settings.TestModel, "that of the task"))
+	fmt.Printf("Model for reviews:       %s\n", cmp.Or(settings.ReviewModel, "default"))
 	fmt.Printf("Model for small things:  %s\n", cmp.Or(settings.SmallModel, computer.Small(), "that for work"))
 	return faults
 }

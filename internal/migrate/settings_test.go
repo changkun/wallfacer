@@ -24,19 +24,20 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 	const signedIn = "ANTHROPIC_API_KEY=sk-1\n"
 	for name, c := range map[string]struct {
 		was                      string
-		model, testModel, smallM string
+		model, reviews, smallM string
 	}{
 		"nothing chosen":               {"WALLFACER_AUTO_PUSH=false\nWALLFACER_AUTO_PUSH_THRESHOLD=3\n", "", "", ""},
 		"a program for all":            {"WALLFACER_DEFAULT_SANDBOX=codex\n", "openai", "", ""},
 		"one for the work":             {"WALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_IMPLEMENTATION=Claude\n", "claude", "", ""},
 		"one for tests":                {"WALLFACER_SANDBOX_TESTING=cursor\n", "", "cursor", ""},
+		"a model for tests":            {"WALLFACER_TEST_MODEL=gpt-5\nWALLFACER_SANDBOX_TESTING=cursor\n", "", "gpt-5", ""},
 		"one for titles":               {"WALLFACER_SANDBOX_TITLE=codex\nWALLFACER_SANDBOX_OVERSIGHT=claude\n", "", "", "openai"},
 		"one for titles and its model": {"WALLFACER_SANDBOX_COMMIT_MESSAGE=codex\nCODEX_TITLE_MODEL=mine\n", "", "", "openai/mine"},
 		"a model for titles":           {signedIn + "CLAUDE_TITLE_MODEL=claude-haiku-4-5\nCODEX_TITLE_MODEL=gpt-5-mini\n", "", "", "claude-haiku-4-5"},
 		"one of another account":       {signedIn + "CODEX_TITLE_MODEL=gpt-5-mini\n", "", "", ""},
 		"a program that is gone":       {"WALLFACER_DEFAULT_SANDBOX=gemini\n", "", "", ""},
 		"a choice of today": {
-			"WALLFACER_MODEL=opus\nWALLFACER_TEST_MODEL=sonnet\nWALLFACER_SMALL_MODEL=haiku\nWALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_TESTING=codex\nWALLFACER_SANDBOX_TITLE=codex\n",
+			"WALLFACER_MODEL=opus\nWALLFACER_REVIEW_MODEL=sonnet\nWALLFACER_SMALL_MODEL=haiku\nWALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_TESTING=codex\nWALLFACER_SANDBOX_TITLE=codex\n",
 			"opus", "sonnet", "haiku",
 		},
 	} {
@@ -44,14 +45,14 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 			h := homeWith(t, map[string]string{".env": "# mine\n" + c.was}).migrated()
 			is, err := envconfig.Parse(h.EnvFile)
 			h.must(err)
-			if is.Model != c.model || is.TestModel != c.testModel || is.SmallModel != c.smallM {
-				t.Errorf("models = %q, %q, %q, want %q, %q, %q", is.Model, is.TestModel, is.SmallModel, c.model, c.testModel, c.smallM)
+			if is.Model != c.model || is.ReviewModel != c.reviews || is.SmallModel != c.smallM {
+				t.Errorf("models = %q, %q, %q, want %q, %q, %q", is.Model, is.ReviewModel, is.SmallModel, c.model, c.reviews, c.smallM)
 			}
 			file := h.read(".env")
 			if !strings.HasPrefix(file, "# mine\n") || strings.Contains(c.was, signedIn) != strings.Contains(file, signedIn) {
 				t.Errorf("the rest of the file has changed:\n%s", file)
 			}
-			for _, old := range []string{"SANDBOX", "TITLE_MODEL", "AUTO_PUSH"} {
+			for _, old := range []string{"SANDBOX", "TITLE_MODEL", "AUTO_PUSH", "TEST_MODEL"} {
 				if strings.Contains(file, old) {
 					t.Errorf("%s is still in the file:\n%s", old, file)
 				}

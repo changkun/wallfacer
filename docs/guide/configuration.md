@@ -21,7 +21,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 Which models your agents use, and the accounts that have them.
 
 - **Default model**: used for tasks, chats and agents without a model of their own. If not set, Wallfacer uses the default model of the first connected account on the page.
-- **Model for tests**: tests the changes of a task. If not set, it is the model of the task.
+- **Model for reviews**: reviews the changes of a task. If not set, it is the default model.
 - **Model for titles and summaries**: also writes commit messages. If not set, it is the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model.
 
 An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
@@ -511,7 +511,7 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 | Variable | Description |
 |---|---|
 | `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models) sets this and the next two |
-| `WALLFACER_TEST_MODEL` | Model for tests; empty: that of the task |
+| `WALLFACER_REVIEW_MODEL` | Model for reviews; empty: the default model |
 | `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the default model when it has none |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
 | `ANTHROPIC_API_KEY` | Anthropic API key |

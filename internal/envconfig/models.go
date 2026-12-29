@@ -57,7 +57,7 @@ func IsSmall(activity store.SandboxActivity) bool {
 func (c Config) ChoiceFor(activity store.SandboxActivity) harness.Choice {
 	switch {
 	case activity == store.SandboxActivityTesting:
-		return harness.Choice{Model: c.TestModel}
+		return harness.Choice{Model: c.ReviewModel}
 	case IsSmall(activity):
 		return harness.Choice{Model: c.SmallModel}
 	}

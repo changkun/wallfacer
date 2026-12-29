@@ -1258,8 +1258,8 @@ export interface EnvConfig {
   cursor_api_key: string;
   /** for work, as [harness.AccountOf] reads it; empty: the first account that is ready */
   model: string;
-  /** for tests; empty: what the task runs on */
-  test_model: string;
+  /** for reviews; empty: the default model */
+  review_model: string;
   /** for titles, summaries and commit messages; empty: see ServerSettings */
   small_model: string;
   max_parallel_tasks: number;
@@ -1610,11 +1610,30 @@ export interface HealthResponse {
   uptime_seconds: number;
 }
 
-/** Hook is what happens at a moment: a command runs, or an agent follows an instruction. */
+/**
+ * Hook is what happens at a moment: a command runs, an agent follows an instruction, or other
+ * agents review the work.
+ */
 export interface Hook {
   run?: string;
   /** Ask is an instruction for an agent. Then there is no command. */
   ask?: string;
+  /** Review is how the work is reviewed. It is for [Landing] alone, once in a list. */
+  review?: ReviewMethod;
+  /**
+   * Reviewers has the model of each reviewer. Without a model one runs on what the settings
+   * have for reviews, or on another provider when there are several. Without any reviewers
+   * there are as many as is usual for the method.
+   */
+  reviewers?: string[];
+  /** All has a consensus pass only when all reviewers pass the work, and not most of them. */
+  all?: boolean;
+  /**
+   * Rounds is how often a debate goes from a reviewer to the agent and back at most, and
+   * Tokens how many it may use, about. 0 is what is usual.
+   */
+  rounds?: number;
+  tokens?: number;
   /**
    * Changes lets the agent change files. It is for an instruction, and not possible at
    * [Landing]: nobody has seen what is about to be published then.
@@ -1653,7 +1672,7 @@ export interface HookAnswer {
 }
 
 /** Kind is what a hook is, and so who does it. */
-export type HookKind = 'command' | 'instruction';
+export type HookKind = 'command' | 'instruction' | 'review';
 
 /** Moment is a point in the life of a task at which hooks run. */
 export type HookMoment = 'done' | 'landing' | 'made';
@@ -1677,6 +1696,8 @@ export interface HookRun {
    * it ran on, with what it has changed in them when that stays.
    */
   trees: Record<string, string>;
+  /** Method is how the work was reviewed, for a review. */
+  method?: ReviewMethod;
   /**
    * Answers are those of the agents that work in the run, which a command has none of. The
    * output of each is its answer.
@@ -2964,6 +2985,20 @@ export interface ReviewComment {
   url: string;
 }
 
+/** Fault is something that a reviewer has against the work, in one sentence. */
+export interface ReviewFault {
+  /** from the folder in which the agents of the task start */
+  file?: string;
+  line?: number;
+  says: string;
+  /** Answer is what the agent that did the work has said to it. */
+  answer?: string;
+  state?: ReviewFaultState;
+}
+
+/** State is what came of a fault that was talked about. */
+export type ReviewFaultState = 'agreed' | 'disputed' | 'withdrawn';
+
 /** A Finding is a fault that a change brings. */
 export interface ReviewFinding {
   /** in the repository */
@@ -2983,6 +3018,9 @@ export interface ReviewFork {
   index: number;
   rounds: ReviewRound[];
 }
+
+/** Method is how other agents review work. */
+export type ReviewMethod = 'consensus' | 'debate' | 'one';
 
 /** ReviewOutcome is what a review of a task's work came to. */
 export type ReviewOutcome = 'attacks' | 'clean' | 'unfinished';
@@ -3051,6 +3089,28 @@ export interface ReviewTranscript {
 
 /** A Verdict is what a review decides. */
 export type ReviewVerdict = 'approve' | 'changes' | 'comment';
+
+/** Vote is what one reviewer has found. */
+export interface ReviewVote {
+  model?: string;
+  /**
+   * Outcome is that the work passes or fails, or that it is not possible to say, because the
+   * reviewer gave no answer.
+   */
+  outcome: HookOutcome;
+  /** Says is why, for a vote that has nothing else to show for it. */
+  says?: string;
+  requirements?: ReviewedRequirement[];
+  faults?: ReviewFault[];
+}
+
+/** Requirement is whether one is met. */
+export interface ReviewedRequirement {
+  says: string;
+  met: boolean;
+  /** it is not met */
+  why?: string;
+}
 
 /** A Role is what a member may do. */
 export type Role = 'member' | 'owner';
@@ -4985,6 +5045,13 @@ export interface WatcherHealth {
   failures?: number;
   retry_at?: string;
   last_reason?: string;
+}
+
+/** Verdict is what a review has come to. */
+export interface WorkVerdict {
+  outcome: HookOutcome;
+  /** one for each reviewer */
+  votes: ReviewVote[];
 }
 
 /**

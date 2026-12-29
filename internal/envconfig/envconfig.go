@@ -24,7 +24,7 @@ type Config struct {
 	BaseURL                string // ANTHROPIC_BASE_URL
 	ServerAPIKey           string // WALLFACER_SERVER_API_KEY
 	Model                  string // WALLFACER_MODEL, see harness.AccountOf
-	TestModel              string // WALLFACER_TEST_MODEL (empty: Model)
+	ReviewModel            string // WALLFACER_REVIEW_MODEL (empty: Model)
 	SmallModel             string // WALLFACER_SMALL_MODEL, for titles, summaries and commit messages (empty: see harness.Computer.Small)
 	DefaultModel           string // CLAUDE_DEFAULT_MODEL
 	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
@@ -86,7 +86,7 @@ var knownKeys = []string{
 	"OPENAI_API_KEY",
 	"OPENAI_BASE_URL",
 	"WALLFACER_MODEL",
-	"WALLFACER_TEST_MODEL",
+	"WALLFACER_REVIEW_MODEL",
 	"WALLFACER_SMALL_MODEL",
 	"CLAUDE_DEFAULT_MODEL",
 	"CODEX_DEFAULT_MODEL",
@@ -163,8 +163,8 @@ func Parse(path string) (Config, error) {
 			cfg.ServerAPIKey = v
 		case "WALLFACER_MODEL":
 			cfg.Model = v
-		case "WALLFACER_TEST_MODEL":
-			cfg.TestModel = v
+		case "WALLFACER_REVIEW_MODEL":
+			cfg.ReviewModel = v
 		case "WALLFACER_SMALL_MODEL":
 			cfg.SmallModel = v
 		case "CLAUDE_DEFAULT_MODEL":
@@ -309,7 +309,7 @@ type Updates struct {
 	OpenAIBaseURL *string
 	CursorAPIKey  *string
 	Model         *string
-	TestModel     *string
+	ReviewModel   *string
 	SmallModel    *string
 
 	MaxParallel       *string
@@ -346,7 +346,7 @@ func Update(path string, u Updates) error {
 		"OPENAI_BASE_URL":              u.OpenAIBaseURL,
 		"CURSOR_API_KEY":               u.CursorAPIKey,
 		"WALLFACER_MODEL":              u.Model,
-		"WALLFACER_TEST_MODEL":         u.TestModel,
+		"WALLFACER_REVIEW_MODEL":       u.ReviewModel,
 		"WALLFACER_SMALL_MODEL":        u.SmallModel,
 		"WALLFACER_MAX_PARALLEL":       u.MaxParallel,
 		"WALLFACER_MAX_TEST_PARALLEL":  u.MaxTestParallel,
