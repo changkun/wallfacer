@@ -299,7 +299,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		workspaces:   b.Folders(),
 		places:       b.readySpecPlaces(ctx),
 		pages:        b.pages(),
-		drawings:     b.drawings(),
+		drawings:     b.drawings().CopyFor(message.Thread),
 		usageKey:     b.key,
 		lands: func(ctx context.Context, folder string) shipchoice.Land {
 			return b.landsFromHere(ctx, folder, b.record().ShippingFor(folder).Land)

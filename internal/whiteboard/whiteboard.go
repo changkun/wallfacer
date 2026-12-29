@@ -55,12 +55,16 @@ type Drawing struct {
 	Name string `json:"name"`
 	// Changed is when something was last drawn, or when it was made.
 	Changed time.Time `json:"changed,omitzero"`
+	// Beside is the ID of the drawing whose other version this one is: an agent or another
+	// window had changed that one, too.
+	Beside string `json:"beside,omitempty"`
 }
 
 // about is what is kept beside the scene.
 type about struct {
 	Name    string    `json:"name"`
 	Created time.Time `json:"created,omitzero"`
+	Beside  string    `json:"beside,omitempty"`
 }
 
 // A Folder has the drawings of one workspace. Two of the same folder may be used at once.
@@ -69,37 +73,8 @@ type Folder struct{ dir string }
 // Of returns the drawings of the workspace whose data are in the folder data.
 func Of(data string) Folder { return Folder{filepath.Join(data, "whiteboards")} }
 
-// Dir is where the drawings are, as a whole path: an agent works in another folder than this
-// program. The folder need not exist.
-func (f Folder) Dir() string {
-	dir, err := filepath.Abs(f.dir)
-	if err != nil {
-		logger.Store.Warn("the folder of the drawings has no whole path", "folder", f.dir, "error", err)
-		return f.dir
-	}
-	return dir
-}
-
-// Make makes the folder. A program with a sandbox lets its agent write only into one that is
-// there.
-func (f Folder) Make() error {
-	if err := os.MkdirAll(f.dir, 0o755); err != nil {
-		return fmt.Errorf("make the folder of the drawings: %w", err)
-	}
-	return nil
-}
-
-// Tell says to an agent how it changes what the person draws. The person gets a picture of a
-// drawing and never the file, so the console asks for a change by the name.
-func (f Folder) Tell() string {
-	return fmt.Sprintf("The person draws on a whiteboard. Its drawings are in %s, each in a folder with %s, a file of Excalidraw in JSON, and %s, which has its name; while the folder is empty, the only one belongs into the folder `%s`. "+
-		"Change this file only when the person asks you to change or to make a drawing. Keep every element that need not change as it is, and count up the `version` of each one that you change. "+
-		"A text in a shape is an element of its own: its `containerId` names the shape, whose `boundElements` names it, and so do the ends of an arrow with `startBinding` and `endBinding`. "+
-		"Make sure that the file is valid JSON at the end. The person sees the change when you have answered, so do not describe the file.",
-		f.Dir(), sceneFile, aboutFile, First)
-}
-
-// changing makes looking for a free name and taking it one step.
+// changing makes looking for a free name and taking it one step, and so it does with looking at
+// a scene and replacing it.
 var changing sync.Mutex
 
 // List returns the drawings, the one that was changed last first. There is always one.
@@ -129,8 +104,8 @@ func (f Folder) describe(id string) Drawing {
 	if err != nil {
 		logger.Store.Warn("a drawing has no name that can be read", "drawing", id, "error", err)
 	}
-	d.Name, d.Changed = cmp.Or(is.Name, d.Name), is.Created
-	if info, err := os.Stat(filepath.Join(f.dir, id, sceneFile)); err == nil {
+	d.Name, d.Changed, d.Beside = cmp.Or(is.Name, d.Name), is.Created, is.Beside
+	if info, err := os.Stat(f.scene(id)); err == nil {
 		d.Changed = info.ModTime()
 	}
 	return d
@@ -172,24 +147,87 @@ func (f Folder) Create(name string) (Drawing, error) {
 	if err != nil {
 		return Drawing{}, err
 	}
+	if name == "" {
+		name = numbered(all)
+	}
+	return f.add(all, about{Name: name}, nil)
+}
+
+// numbered is a name for a drawing that nobody has given one.
+func numbered(all []Drawing) string {
+	for i := len(all) + 1; ; i++ {
+		name := fmt.Sprintf("Drawing %d", i)
+		if !slices.ContainsFunc(all, func(d Drawing) bool { return d.Name == name }) {
+			return name
+		}
+	}
+}
+
+// SaveBeside saves the other version of a drawing as one of its own, called "Sign-in 2" beside
+// "Sign-in", so that a person loses nothing when somebody else has changed the drawing, too. When
+// one beside it already has what this version goes on from, it is replaced: a person who draws
+// while an agent answers has saved a part of it before the answer comes, and see Copy.Take.
+func (f Folder) SaveBeside(id string, scene []byte, goesOnFrom func(scene []byte) bool) (Drawing, error) {
+	changing.Lock()
+	defer changing.Unlock()
+	all, err := f.List()
+	if err != nil {
+		return Drawing{}, err
+	}
+	for _, d := range all {
+		if d.Beside != id {
+			continue
+		}
+		before, err := f.drawn(d.ID)
+		if err != nil {
+			return Drawing{}, fmt.Errorf("read the drawing %s: %w", d.ID, err)
+		}
+		if goesOnFrom(before) {
+			return d, wholefile.Write(f.scene(d.ID), scene, 0o644)
+		}
+	}
+	return f.saveBeside(id, scene)
+}
+
+func (f Folder) saveBeside(id string, scene []byte) (Drawing, error) {
+	all, err := f.List()
+	if err != nil {
+		return Drawing{}, err
+	}
+	i := slices.IndexFunc(all, func(d Drawing) bool { return d.ID == id })
+	if i < 0 {
+		return Drawing{}, ErrNotFound
+	}
+	name := []rune(all[i].Name)
+	name = name[:min(len(name), longestName-5)] // there is room for the number
+	for n := 2; ; n++ {
+		beside := fmt.Sprintf("%s %d", string(name), n)
+		if !slices.ContainsFunc(all, func(d Drawing) bool { return d.Name == beside }) {
+			return f.add(all, about{Name: beside, Beside: id}, scene)
+		}
+	}
+}
+
+// add makes a drawing beside all others, with a scene unless that is nil.
+func (f Folder) add(all []Drawing, is about, scene []byte) (Drawing, error) {
 	// The one that is there without a file is there no more once another one has one.
-	if all[0].Changed.IsZero() {
+	if len(all) > 0 && all[0].Changed.IsZero() {
 		if err := f.keep(all[0].ID, all[0].Name); err != nil {
 			return Drawing{}, err
 		}
 	}
-	for i := len(all) + 1; name == ""; i++ {
-		numbered := fmt.Sprintf("Drawing %d", i)
-		if !slices.ContainsFunc(all, func(d Drawing) bool { return d.Name == numbered }) {
-			name = numbered
-		}
-	}
 	id := uuid.NewString()[:8]
-	if err := f.keep(id, name); err != nil {
-		return Drawing{}, err
+	err := f.write(id, is)
+	if err == nil && scene != nil {
+		err = wholefile.Write(f.scene(id), scene, 0o644)
+	}
+	if err != nil {
+		return Drawing{}, errors.Join(err, os.RemoveAll(filepath.Join(f.dir, id)))
 	}
 	return f.describe(id), nil
 }
+
+func (f Folder) scene(id string) string { return filepath.Join(f.dir, id, sceneFile) }
 
 // Rename gives a drawing another name.
 func (f Folder) Rename(id, name string) (Drawing, error) {
@@ -220,10 +258,17 @@ func clean(name string) (string, error) {
 // keep writes the name of a drawing, and makes its folder when there is none.
 func (f Folder) keep(id, name string) error {
 	is, err := f.about(id)
-	if err != nil || is.Created.IsZero() {
-		is.Created = time.Now().Truncate(time.Second)
+	if err != nil {
+		is = about{} // what cannot be read is written anew
 	}
 	is.Name = name
+	return f.write(id, is)
+}
+
+func (f Folder) write(id string, is about) error {
+	if is.Created.IsZero() {
+		is.Created = time.Now().Truncate(time.Second)
+	}
 	dir := filepath.Join(f.dir, id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("make a place for the drawing %s: %w", id, err)
@@ -253,5 +298,19 @@ func (f Folder) File(id string) (string, error) {
 	if _, err := f.find(id); err != nil {
 		return "", err
 	}
-	return filepath.Join(f.dir, id, sceneFile), nil
+	return f.scene(id), nil
+}
+
+// Save has write replace the scene of a drawing, while nothing else changes a drawing.
+func (f Folder) Save(id string, write func(file string) error) error {
+	changing.Lock()
+	defer changing.Unlock()
+	file, err := f.File(id)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return fmt.Errorf("make a place for the drawing %s: %w", id, err)
+	}
+	return write(file)
 }
