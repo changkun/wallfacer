@@ -452,6 +452,7 @@ func (h *Handler) instructionsOf(ctx context.Context, t *agentTurn) agentsession
 		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.workspaces), agentsession.Instruction{About: "pages", Text: t.pages.Tell()})
 	}
 	return append(about,
+		agentsession.AboutFolders(t.workspaces),
 		agentsession.Instruction{About: "project", Text: t.project},
 		agentsession.Instruction{About: "notes", Text: t.notes},
 		agentsession.Instruction{About: "tasks", Text: t.tasks},

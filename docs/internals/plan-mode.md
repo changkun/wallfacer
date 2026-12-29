@@ -155,7 +155,7 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
 1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`, or it is [carried out without an agent](#commands-without-an-agent).
-3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
+3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person, the folders of a workspace that has several, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
 4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with all instructions and the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
@@ -203,11 +203,11 @@ A vague spec whose text a round has written becomes `drafted` (`spec.DraftWritte
 
 With `/create <what it is about>`, the server creates the file before the agent is asked. Title and file name come from the first sentence (`internal/pkg/headline`), in the letters of any language. A path that is taken gets a number, and the agent gets the whole message, at the end of its request. The chat is about the new spec from then on.
 
-The message that made a spec, or the reply, names it in `new_specs`. The console shows it as a link below and opens it (`chat/newSpecs.ts`) while the chat is in sight.
+The message that made a spec, or the reply, names it in `new_specs`. The console shows it as a link below, with its folder when the workspace has several, and opens it (`chat/newSpecs.ts`) while the chat is in sight.
 
 `spec.HomeOf` decides in which folder of the workspace and in which track a new spec is: where most open specs are, or else where most specs are. The instructions for a workspace without specs name the same track for the first one. A path that the agent chose keeps its track, and is in the folder of the spec that the chat is about, or else in the one that has the track.
 
-The agent works in the first folder. It is given the whole path of a spec in another one, and for an archived spec the place of its file.
+The agent works in the first folder. When the workspace has several, every chat is told all of them (`AboutFolders`), and a sandbox lets the agent of a chat about specs write into the others. It is given the whole path of a spec in another one, and for an archived spec the place of its file.
 
 ### Rounds and Undo
 

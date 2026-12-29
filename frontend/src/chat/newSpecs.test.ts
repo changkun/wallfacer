@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { SpecNode } from '../api/types';
 import { aChat, message, serveChats } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
-import { field, fill, key, press, settle, show, stores } from '../../tests/page';
+import { field, fill, key, openWorkspace, settle, show, stores } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
@@ -52,6 +52,7 @@ describe('a spec that a message makes', () => {
   });
 
   it('is opened when the agent makes it with its answer', async () => {
+    openWorkspace('one', ['/w/app', '/w/lib']);
     const { server, there } = await plan();
     await send('Write it down');
     expect(opened()).toBe(OLD);
@@ -59,6 +60,7 @@ describe('a spec that a message makes', () => {
     await server.finish('Here it is.', { new_specs: [made] });
     expect(opened()).toBe(NEW);
     expect(links()).toEqual(['Login']);
+    expect(document.querySelector('[role="log"]')!.textContent).toContain('New spec: Login in app');
   });
 
   it('stays closed when it was made before the page was loaded, or in a chat out of sight', async () => {

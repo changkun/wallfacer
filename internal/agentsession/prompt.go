@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"log/slog"
 	"path/filepath"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -63,6 +64,17 @@ func AboutSpecs(templates *prompts.Manager, workspaces []string) Instructions {
 		{About: "chat", Text: chatInstructions},
 		{About: "specs", Text: selectSpecSystemPrompt(templates, workspaces)},
 	}
+}
+
+// AboutFolders names the folders of a workspace that has several, because the program of an
+// agent only knows the one that it was started in.
+func AboutFolders(folders []string) Instruction {
+	about := Instruction{About: "folders"}
+	if len(folders) > 1 {
+		about.Text = "The workspace has these folders, and what the person asks can be about any of them:\n\n- " + strings.Join(folders, "\n- ") +
+			"\n\nYou work in the first one. Look for the others at their whole path."
+	}
+	return about
 }
 
 // ArchivedSpecGuard returns what stands before a message about an archived spec: the agent writes

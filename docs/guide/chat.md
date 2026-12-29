@@ -1,6 +1,6 @@
 # Chat
 
-In a chat you talk with an agent that reads the code of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
+In a chat you talk with an agent that reads the code in all folders of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
 
 - the **Chat** page, with the list of all chats of the workspace;
 - the **chat window** over every other page: the chat button in the bar or the key `c` opens and closes it;

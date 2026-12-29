@@ -124,6 +124,16 @@ describe('the address and what is open', () => {
     expect(document.querySelector('.facts')!.textContent).toContain('bo/shop');
   });
 
+  it('the page names the folder also when the others of the workspace have no specs', async () => {
+    const at = '/plan?spec=specs/a.md';
+    const specs = { [WS]: [aSpec('specs/a.md')], [LIB]: [] };
+    await open(specs, at, { 'GET /specs/tree': aTree({ [WS]: specs[WS] }) });
+    expect(document.querySelector('.facts__line')!.textContent).toContain('shop');
+    document.body.innerHTML = '';
+    await open({ [WS]: specs[WS] }, at);
+    expect(document.querySelector('.facts__line')!.textContent).not.toContain('shop');
+  });
+
   it('a link in the text to another spec opens it here', async () => {
     files[`${WS}/specs/local/a.md`] = `${HEADER}See [the other](../b.md) and [the web](https://example.com/).\n`;
     const { router } = await open({ [WS]: [aSpec('specs/local/a.md'), aSpec('specs/b.md', { title: 'Beta' })] }, '/plan?spec=specs/local/a.md');

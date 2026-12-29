@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -180,10 +181,8 @@ func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.
 		// The chat is about the prompt of the task, so the agent has no file to edit
 		// and no page to write.
 		asked.Permission = harness.PermissionReadOnly
-	} else if err := t.pages.Make(); err != nil {
-		slog.Warn("agent turn: the agent may be unable to write a page", "thread", t.threadID, "err", err)
 	} else {
-		asked.Writable = []string{t.pages.Dir()}
+		asked.Writable = t.writable()
 	}
 	reply, err := t.Run(ctx, t.on.Harness, asked)
 	switch {
@@ -204,6 +203,19 @@ func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.
 		t.saveSession(reply.SessionID, t.toldBy(reply, session.Told))
 	}
 	return reply
+}
+
+// writable are the folders that the agent writes into beside the one that it works in.
+func (t agentTurn) writable() []string {
+	var folders []string
+	if len(t.workspaces) > 0 {
+		folders = slices.Clone(t.workspaces[1:])
+	}
+	if err := t.pages.Make(); err != nil {
+		slog.Warn("agent turn: the agent may be unable to write a page", "thread", t.threadID, "err", err)
+		return folders
+	}
+	return append(folders, t.pages.Dir())
 }
 
 // toldBy returns what the session has been told after a reply. One that failed may not have the

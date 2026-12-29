@@ -6,10 +6,10 @@ import type { SpecStaleCandidate, TaskRecord } from '../api/types';
 import { date } from '../lib/format';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
-import { folderNames } from '../lib/paths';
 import ProjectOf from '../projects/ProjectOf.vue';
 import { specsOf, useProjectsStore } from '../projects/projects';
 import { useShippingStore } from '../shipping/state';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
@@ -29,8 +29,8 @@ const specs = useSpecStore();
 const link = useSpecLink();
 const projects = useProjectsStore();
 
-/** The folder it is in, where there are several. */
-const folder = computed(() => (specs.folders.length > 1 ? folderNames(specs.folders.map((f) => f.workspace)).get(props.spec.workspace) : ''));
+/** The folder it is in, where the workspace has several. */
+const folder = computed(() => useOpenWorkspaceStore().folderName(props.spec.workspace));
 const header = computed(() => props.spec.spec);
 const status = computed(() => statusOf(props.spec));
 const kind = computed(() => (props.spec.is_leaf ? 'Implementation' : 'Design'));
