@@ -54,7 +54,7 @@ installed in them.
 | Assumption | If it does not hold |
 |---|---|
 | The repository of the person stays at its path while a task works on it | The copy cannot be read. A worktree could not either |
-| The copy and the repository are on this computer | Nothing here works over a network; [handing over](../shared/shared-board.md) goes through the remote |
+| The copy and the repository are on this computer | Nothing here works over a network; [handing over](../cloud/local-edge-and-server/shared-board.md) goes through the remote |
 
 Constraints:
 
