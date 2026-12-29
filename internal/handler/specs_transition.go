@@ -55,9 +55,11 @@ type specTransitionResponse struct {
 	Status spec.Status `json:"status"` // the one the spec has now
 }
 
-// specActions are the actions on a single spec. Each changes and commits the
+// specAction is a step in the life of a single spec. It changes and commits the
 // spec and returns the status it has afterwards.
-var specActions = map[string]func(b *Board, ctx context.Context, f spec.File) (spec.Status, error){
+type specAction func(b *Board, ctx context.Context, f spec.File) (spec.Status, error)
+
+var specActions = map[string]specAction{
 	"validate": setSpecStatus(spec.StatusValidated),
 	"stale":    setSpecStatus(spec.StatusStale),
 	"unstale":  setSpecStatus(spec.StatusDrafted, spec.StatusStale),
@@ -88,7 +90,7 @@ var specActions = map[string]func(b *Board, ctx context.Context, f spec.File) (s
 	},
 }
 
-func setSpecStatus(to spec.Status, from ...spec.Status) func(*Board, context.Context, spec.File) (spec.Status, error) {
+func setSpecStatus(to spec.Status, from ...spec.Status) specAction {
 	return func(_ *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return to, f.SetStatus(ctx, to, from...)
 	}
@@ -108,26 +110,40 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 	defer b.sharesSpecs(r.Context(), folders)()
 	switch act := specActions[req.Action]; {
 	case req.Action == "dispatch":
-		b.dispatchSpecs(w, r, folders, req)
+		answer, refused := b.dispatchSpecs(r.Context(), folders, req.Paths, req.Run)
+		if refused != nil {
+			refused.answer(w, r)
+			return
+		}
+		reply.JSON(w, http.StatusCreated, answer)
 	case req.Action == "undispatch":
 		b.undispatchSpecs(w, r, folders, req)
 	case act == nil:
 		failWith(w, r, failSpecAction, nil, map[string]any{"action": req.Action})
-	case req.Path == "":
-		fail(w, r, failSpecPathMissing, nil)
 	default:
-		f, found := spec.Find(folders, req.Path)
-		if !found {
-			fail(w, r, failSpecNotFound, nil)
-			return
-		}
-		status, err := act(b, r.Context(), f)
-		if err != nil {
-			specRefusal(err).answer(w, r)
+		status, refused := b.actOnSpec(r.Context(), folders, req.Path, act)
+		if refused != nil {
+			refused.answer(w, r)
 			return
 		}
 		reply.JSON(w, http.StatusOK, specTransitionResponse{Path: req.Path, Status: status})
 	}
+}
+
+// actOnSpec takes a step with the spec at path, in the first of the folders that has it.
+func (b *Board) actOnSpec(ctx context.Context, folders []string, path string, act specAction) (spec.Status, *refusal) {
+	if path == "" {
+		return "", &refusal{failure: failSpecPathMissing}
+	}
+	f, found := spec.Find(folders, path)
+	if !found {
+		return "", &refusal{failure: failSpecNotFound}
+	}
+	status, err := act(b, ctx, f)
+	if err != nil {
+		return "", specRefusal(err)
+	}
+	return status, nil
 }
 
 // requireSpecFolders returns the folders of the workspace to look for specs in:

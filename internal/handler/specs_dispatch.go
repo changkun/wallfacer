@@ -84,41 +84,37 @@ func newSpecError(path string, why *refusal) specError {
 // dispatchSpecs makes a task of each spec, with the text of the spec as its
 // prompt, and links the spec to it. Specs that cannot be dispatched are left out
 // and listed, unless one of the paths is a parent: then it is all or nothing. So
-// is one whose task stays in the backlog although it was to start.
-func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []string, req *specTransitionRequest) {
-	if len(req.Paths) == 0 {
-		fail(w, r, failSpecPathMissing, nil)
-		return
+// is one whose task stays in the backlog although it was to start with run.
+func (b *Board) dispatchSpecs(ctx context.Context, folders, paths []string, run bool) (dispatchResponse, *refusal) {
+	if len(paths) == 0 {
+		return dispatchResponse{}, &refusal{failure: failSpecPathMissing}
 	}
-	plan := spec.PlanDispatch(folders, req.Paths)
+	plan := spec.PlanDispatch(folders, paths)
 	refused := make([]specError, 0, len(plan.Refused))
 	for _, ref := range plan.Refused {
 		refused = append(refused, newSpecError(ref.Path, specRefusal(ref.Err)))
 	}
 	if len(plan.Specs) == 0 || (plan.Whole && len(refused) > 0) {
-		failWith(w, r, failSpecsNotDispatched, nil, map[string]any{"errors": refused})
-		return
+		return dispatchResponse{Errors: refused}, &refusal{failure: failSpecsNotDispatched, details: map[string]any{"errors": refused}}
 	}
 	undo, err := plan.Link()
 	if err != nil {
-		fail(w, r, failSpecNotSaved, err)
-		return
+		return dispatchResponse{}, &refusal{failure: failSpecNotSaved, cause: err}
 	}
 	then := work.Wait
-	if req.Run {
+	if run {
 		then = work.Start
 	}
-	tasks, err := b.create(r.Context(), store.TriggerUser, then, b.dispatchedTasks(r, plan)...)
+	tasks, err := b.create(ctx, store.TriggerUser, then, b.dispatchedTasks(ctx, plan)...)
 	if len(tasks) == 0 {
-		fail(w, r, failTaskNotSaved, errors.Join(err, undo()))
-		return
+		return dispatchResponse{}, &refusal{failure: failTaskNotSaved, cause: errors.Join(err, undo())}
 	}
-	plan.Commit(r.Context())
+	plan.Commit(ctx)
 
 	dispatched := make([]specTask, len(tasks))
 	for i, task := range tasks {
 		dispatched[i] = specTask{SpecPath: task.SpecSourcePath, TaskID: task.ID.String()}
-		if req.Run && task.Status == store.TaskStatusBacklog {
+		if run && task.Status == store.TaskStatusBacklog {
 			why := &refusal{failure: failParallelLimit}
 			if err != nil {
 				why = &refusal{failure: failSpecTaskNotStarted, cause: err}
@@ -126,11 +122,11 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 			refused = append(refused, newSpecError(task.SpecSourcePath, why))
 		}
 	}
-	reply.JSON(w, http.StatusCreated, dispatchResponse{Dispatched: dispatched, Errors: refused})
+	return dispatchResponse{Dispatched: dispatched, Errors: refused}, nil
 }
 
 // dispatchedTasks describes the tasks that a plan makes.
-func (b *Board) dispatchedTasks(r *http.Request, plan spec.DispatchPlan) []store.TaskCreateOptions {
+func (b *Board) dispatchedTasks(ctx context.Context, plan spec.DispatchPlan) []store.TaskCreateOptions {
 	options := make([]store.TaskCreateOptions, len(plan.Specs))
 	for i, p := range plan.Specs {
 		tags := []string{"spec-dispatched"}
@@ -146,7 +142,7 @@ func (b *Board) dispatchedTasks(r *http.Request, plan spec.DispatchPlan) []store
 			Project:          b.projectAfter(b.projectOfSpec(p.File.Folder, p.File.Path)),
 			DependsOn:        p.WaitsFor,
 		}
-		setOwner(r.Context(), &options[i])
+		setOwner(ctx, &options[i])
 	}
 	return options
 }
