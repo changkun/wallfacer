@@ -182,9 +182,6 @@ const ExplorerMaxPictureSize int64 = 20 << 20
 // budget. Outputs exceeding this limit are truncated server-side.
 const DefaultMaxTurnOutputBytes = 8 * 1024 * 1024 // 8 MB
 
-// MaxDiffBytes is how much of a change is in the prompt of a review, in bytes.
-const MaxDiffBytes = 16000
-
 // DefaultTurnsAlone is how many turns in a row a task takes on messages alone
 // before it waits for its person. A workspace can have a number of its own.
 const DefaultTurnsAlone = 5

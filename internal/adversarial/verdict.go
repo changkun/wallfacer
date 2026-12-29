@@ -25,9 +25,9 @@ import (
 	"latere.ai/x/wallfacer/internal/review"
 )
 
-// stopped has why the engine ends a debate before the reviewers are done. For any other reason
-// they had nothing more to say, or the rounds were over.
-var stopped = map[string]reason{"cost-cap": noTokens, "malformed-output": noForm}
+// unreadable is that the engine has ended a debate before the reviewers were done, because it
+// could not read one of them twice.
+const unreadable = "malformed-output"
 
 // attack is a fault as the engine writes it down.
 type attack struct {
@@ -49,7 +49,6 @@ func (d *debate) verdict(sum *toposadv.Summary) (review.Verdict, error) {
 	}
 	answers := answersTo(d.answers)
 	v := review.Verdict{Outcome: hooks.Passed}
-	why, early := stopped[sum.Termination]
 	for seat, model := range d.models {
 		vote := review.Vote{Model: model, Outcome: hooks.Passed}
 		for _, a := range attacks {
@@ -62,8 +61,8 @@ func (d *debate) verdict(sum *toposadv.Summary) (review.Verdict, error) {
 				vote.Outcome = hooks.Failed
 			}
 		}
-		if early && seat+1 >= len(sum.Forks) && vote.Outcome == hooks.Passed {
-			vote.Outcome, vote.Says = hooks.Impossible, why.Error()
+		if sum.Termination == unreadable && seat+1 >= len(sum.Forks) && vote.Outcome == hooks.Passed {
+			vote.Outcome, vote.Says = hooks.Impossible, noForm.Error()
 		}
 		v.Votes = append(v.Votes, vote)
 	}

@@ -61,7 +61,6 @@ type Hook struct {
 	Reviewers []string // the model of each; empty: chosen by itself
 	All       bool     // a consensus needs all of them
 	Rounds    int      // of a debate; 0: 1
-	Tokens    int      // of a debate; 0: 50000
 	Name      string   // empty: the command, or the first words of the instruction
 	Within    string   // folder in the repository in which the command runs
 	Windows   string   // the command there, if it is another one
@@ -230,7 +229,7 @@ another one when a person presses *Review* on a task:
 |---|---|---|---|
 | **One reviewer** (the usual one) | An agent that did not write the change looks at it once | it says PASS | model |
 | **Consensus** | Several look at the same time. None knows of the others, and each has another provider as far as accounts are connected | more than half say PASS, or all, if that is set | number (3), majority or all, models |
-| **Debate** | Critics look for faults and the implementing agent answers, in rounds, until nothing is left open. Not on Windows | no fault is left open | critics, most rounds, token limit |
+| **Debate** | Critics look for faults and the implementing agent answers, in rounds, until nothing is left open. Not on Windows | no fault is left open | critics, most rounds |
 
 A method is one function from the work to a verdict: PASS or FAIL, each requirement with whether it is met, the faults
 with file and line, and the vote of every reviewer. What starts a review, what follows from its verdict, how it is

@@ -46,11 +46,11 @@ Tasks that go on because [another task has written to them](board.md#messages-be
 
 A waiting task is [merged](board.md#merging) when its agent has finished in the usual way and its working copy is free of conflicts. When the branch has moved on, the work is synced with it on its way there. What has to pass before that is set in the workspace: [hooks](workspaces.md#hooks), such as your tests, and a [review](workspaces.md#review) by other agents. Work that could not be merged and waits for you is never merged by itself.
 
-A task with a [requirement](board.md#checks) that is **Not checked**, or was checked **Before the last change**, waits for you as well. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Merge the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
+A task with a [requirement](board.md#checks) that is **Not checked**, or is **Outdated**, waits for you as well. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Merge the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
 
 The same is asked again before the merge if the agent had to change the work after that, for example to solve a conflict.
 
-A task with a [hook](workspaces.md#when-the-agent-is-done) or a review that has not passed waits for you too.
+A task with a [hook](workspaces.md#done) or a review that has not passed waits for you too.
 
 #### Files that a person always looks at
 
@@ -86,7 +86,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | The agent stopped unexpectedly | `container_crash` | twice |
 | Sync with the base branch failed | `sync_error` | twice |
 | The working copy could not be set up | `worktree_setup` | once |
-| A hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
+| A hook failed | `hook` | no; correct the [hook](workspaces.md#checkout) first |
 | The changes could not be committed | `commit_error` | no |
 | The agent did not respond | `silent` | no; the task waits for you |
 | Stopped | `stopped` | no; you stopped the agent, and the task waits for you |

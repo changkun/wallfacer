@@ -131,8 +131,8 @@ func TestTidy(t *testing.T) {
 	// A review keeps what its method knows, and not a list of reviewers that is the usual one.
 	for _, c := range []struct{ typed, want hooks.Hook }{
 		{hooks.Hook{Review: hooks.OneReviewer, Reviewers: []string{" "}, All: true, Name: "a", Model: "opus", Rounds: 4}, hooks.Hook{Review: hooks.OneReviewer}},
-		{hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"", " opus "}, All: true, Tokens: 9}, hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"", "opus"}, All: true}},
-		{hooks.Hook{Review: hooks.Debate, Reviewers: []string{"", ""}, All: true, Rounds: 4, Tokens: 9}, hooks.Hook{Review: hooks.Debate, Reviewers: []string{"", ""}, Rounds: 4, Tokens: 9}},
+		{hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"", " opus "}, All: true, Rounds: 9}, hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"", "opus"}, All: true}},
+		{hooks.Hook{Review: hooks.Debate, Reviewers: []string{"", ""}, All: true, Rounds: 4}, hooks.Hook{Review: hooks.Debate, Reviewers: []string{"", ""}, Rounds: 4}},
 	} {
 		got, err := hooks.Hooks{hooks.Landing: {{Run: "a", Reviewers: []string{"opus"}, All: true, Rounds: 1}, c.typed}}.Tidy()
 		if want := (hooks.Hooks{hooks.Landing: {{Run: "a"}, c.want}}); err != nil || !reflect.DeepEqual(got, want) {
@@ -167,7 +167,7 @@ func TestTidy(t *testing.T) {
 		{hooks.Hooks{hooks.Landing: {{Review: hooks.OneReviewer}, {Review: hooks.Debate}}}, hooks.ErrReview, "review_misplaced"},
 		{hooks.Hooks{hooks.Landing: {{Review: hooks.OneReviewer, Reviewers: []string{"", ""}}}}, hooks.ErrSeats, "reviewers_invalid"},
 		{hooks.Hooks{hooks.Landing: {{Review: hooks.Consensus, Reviewers: make([]string, 8)}}}, hooks.ErrSeats, "reviewers_invalid"},
-		{hooks.Hooks{hooks.Landing: {{Review: hooks.Debate, Rounds: 21}}}, hooks.ErrRounds, "review_limit_invalid"},
+		{hooks.Hooks{hooks.Landing: {{Review: hooks.Debate, Rounds: 21}}}, hooks.ErrRounds, "review_rounds_invalid"},
 		{hooks.Hooks{hooks.Landing: {{Review: hooks.Debate, Minutes: 241}}}, hooks.ErrMinutes, "hook_minutes_invalid"},
 	} {
 		_, err := c.hooks.Tidy()

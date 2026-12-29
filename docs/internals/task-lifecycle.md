@@ -139,7 +139,7 @@ These hold for every message:
 - **It can have files**, which are in the [folder of the task](data-and-storage.md#files-of-a-person). They are removed with a message that is taken back, and stay with one that was given.
 - **Wallfacer has one message about each topic**: the conflict (`conflict`), the check (`check`) and files that another task changes too (`files`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
 
-A message can be about something else than the work (`Aside`), such as a question of another task. A task that has used up its cost or tokens keeps its messages until the limit is raised.
+A message can be about something else than the work (`Aside`), such as a question of another task.
 
 `POST …/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person. With `{"wait": true}` it waits for them in any case: the category `stopped` is stored before the agent is ended, so that no other agent of the workflow begins, no message wakes the task, and the automation leaves the work alone. What waited is read when the person writes or resumes.
 

@@ -11,7 +11,6 @@ package review
 import (
 	"context"
 
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 )
 
@@ -24,8 +23,6 @@ type Work struct {
 	Evidence     string   // the file with what this agent shows
 	Dir          string   // the folder in which the agents of the task start
 	Changes      string   // how the change is seen there
-	// Patch returns the change itself, for a method whose reviewers do not look for it.
-	Patch func(context.Context) (string, error)
 }
 
 // Agents are those that a method asks.
@@ -44,7 +41,6 @@ type Agents interface {
 type Answer struct {
 	Text  string
 	Model string // that it ran on
-	Usage harness.Usage
 }
 
 // A Judge has agents review work as the hook sets it. The error is that nothing is known about the

@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/adversarial"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/review"
 )
@@ -30,30 +29,34 @@ type sides struct {
 	reviewers [][]string
 	author    []string
 	knows     bool  // the author remembers its work
-	tokens    int   // that each answer costs
 	gone      error // that a reviewer cannot be asked
 
 	asked []string // of the author
 	told  []string // the reviewers
+	hurry bool     // one of them had less time than the review
 }
 
 func (s *sides) Seats() int { return len(s.reviewers) }
 
-func (s *sides) Review(_ context.Context, seat int, prompt string) (review.Answer, error) {
+func (s *sides) Review(ctx context.Context, seat int, prompt string) (review.Answer, error) {
+	_, limited := ctx.Deadline()
+	s.hurry = s.hurry || limited
 	s.told = append(s.told, prompt)
 	if len(s.reviewers[seat]) == 0 {
 		return review.Answer{}, s.gone
 	}
 	text := s.reviewers[seat][0]
 	s.reviewers[seat] = s.reviewers[seat][1:]
-	return review.Answer{Text: text, Model: fmt.Sprintf("model %d", seat+1), Usage: harness.Usage{InputTokens: s.tokens}}, nil
+	return review.Answer{Text: text, Model: fmt.Sprintf("model %d", seat+1)}, nil
 }
 
-func (s *sides) Defend(_ context.Context, prompt func(bool) string) (review.Answer, error) {
+func (s *sides) Defend(ctx context.Context, prompt func(bool) string) (review.Answer, error) {
+	_, limited := ctx.Deadline()
+	s.hurry = s.hurry || limited
 	s.asked = append(s.asked, prompt(s.knows))
 	text := s.author[0]
 	s.author = s.author[1:]
-	return review.Answer{Text: text, Usage: harness.Usage{InputTokens: s.tokens, CacheReadTokens: 1 << 20}}, nil
+	return review.Answer{Text: text}, nil
 }
 
 func debate(t *testing.T, s *sides, set hooks.Hook) (review.Verdict, error) {
@@ -63,7 +66,7 @@ func debate(t *testing.T, s *sides, set hooks.Hook) (review.Verdict, error) {
 	}
 	return adversarial.Debate(t.Context(), set, review.Work{
 		Task: "make add return the sum", Criteria: "add(1, 2) is 3", Requirements: []string{"Zero is added too"}, Dir: t.TempDir(),
-		Patch: func(context.Context) (string, error) { return "+return a", nil },
+		Changes: "- `git diff main -- <file>` shows a file.",
 	}, s)
 }
 
@@ -89,6 +92,10 @@ func TestDebate_WhatAFaultComesTo(t *testing.T) {
 		"the reviewer takes it back": {
 			reviewer: []string{first, withdraws}, author: []string{"rebut c1-1: main.go:7 adds it"}, want: hooks.Passed,
 			fault: review.Fault{Says: "The sum ignores its second operand.", Answer: "main.go:7 adds it.", State: review.Withdrawn},
+		},
+		"how it is seen is long": { // the engine keeps the texts in a file of their own
+			reviewer: []string{strings.Replace(first, "go test", strings.Repeat("go build ./...\n", 5000)+"go test", 1), nothing}, author: []string{"agree c1-1: yes"}, want: hooks.Failed,
+			fault: review.Fault{Says: "The sum ignores its second operand.", Answer: "Yes.", State: review.Agreed},
 		},
 		"the agent leaves it out": {
 			reviewer: []string{first, insists}, author: []string{"I do not know."}, want: hooks.Failed,
@@ -135,8 +142,11 @@ func TestDebate_WhoKnowsWhat(t *testing.T) {
 			if len(s.asked) != 2 || len(s.told) != 3 {
 				t.Fatalf("the author answered %d times to %d turns of the reviewer, want 2 to 3", len(s.asked), len(s.told))
 			}
+			if s.hurry {
+				t.Error("an answer has a time limit of its own")
+			}
 			for i, prompt := range s.asked {
-				if told := strings.Contains(prompt, "make add return the sum") && strings.Contains(prompt, "+return a"); told == knows {
+				if told := strings.Contains(prompt, "make add return the sum") && strings.Contains(prompt, "git diff main"); told == knows {
 					t.Errorf("answer %d has the task and the change in its prompt: %v", i+1, told)
 				}
 				if !strings.Contains(prompt, "the sum ignores its second operand") || !strings.Contains(prompt, `"rebut c1-2:"`) {
@@ -148,7 +158,7 @@ func TestDebate_WhoKnowsWhat(t *testing.T) {
 					t.Errorf("%q is not in the second prompt of the author alone", said)
 				}
 			}
-			for _, needed := range []string{"add(1, 2) is 3", "Zero is added too", "+return a"} {
+			for _, needed := range []string{"add(1, 2) is 3", "Zero is added too", "git diff main", "Run a test or a command"} {
 				if !strings.Contains(s.told[0], needed) {
 					t.Errorf("the reviewer is not told %q", needed)
 				}
@@ -176,12 +186,13 @@ func TestDebate_EachReviewerHasAVote(t *testing.T) {
 // Work about which nobody knows enough does not pass, and the person learns why.
 func TestDebate_NoResult(t *testing.T) {
 	t.Parallel()
-	v, err := debate(t, &sides{reviewers: [][]string{{fmt.Sprintf(attacks, 1), withdraws}, {nothing}}, author: []string{"rebut c1-1: no"}, tokens: 400}, hooks.Hook{Review: hooks.Debate, Tokens: 1000})
+	unproven, _, _ := strings.Cut(fmt.Sprintf(attacks, 2), "reproduction:")
+	v, err := debate(t, &sides{reviewers: [][]string{{nothing}, {unproven, unproven}, {nothing}}, author: []string{"rebut c2-1: no"}}, hooks.Hook{Review: hooks.Debate})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Outcome != hooks.Impossible || v.Votes[1].Outcome != hooks.Impossible || v.Votes[1].Says != "The token limit was reached before the reviewers were done." {
-		t.Errorf("at the limit: %+v", v)
+	if v.Outcome != hooks.Impossible || v.Votes[0].Outcome != hooks.Passed || v.Votes[1].Says != "A reviewer did not answer in the expected form." || v.Votes[2].Outcome != hooks.Impossible {
+		t.Errorf("without a proof: %+v", v)
 	}
 
 	gone := errors.New("the account is gone")

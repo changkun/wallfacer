@@ -227,13 +227,13 @@ An agent that has changed files shows how it checked each requirement: those tha
 | **Test** | A command that runs a test, and what it printed. For a fault, ✕ → ✓ means that there is also what it printed before the change |
 | **Output** | Another command, and what it printed |
 | **Not checked** | Nothing. The reason is below the line if the agent has given one |
-| **Before the last change** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
+| **Outdated** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
 These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
-A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
+A hook has its command or its name, and **Passed**, **Failed**, **Error** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Rerun** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
 
 A [review](workspaces.md#review) says how it ended, with several reviewers for example "Passed, 2 of 3". Its line opens to the problems, also those of a reviewer whose vote was lost: the file and the line, one sentence, who found it, and what the agent answered. In the changes, a problem stands at its line.
 

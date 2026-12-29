@@ -209,6 +209,58 @@ func TestReview_ByHand(t *testing.T) {
 	wantDone(t, b.land(task))
 }
 
+// The automation has no last word: work that a review has not passed is reviewed again before it
+// lands without a person, also when the agent has had a turn since.
+func TestLandingReview_NotByTheAutomation(t *testing.T) {
+	t.Parallel()
+	b := ships(t, here, among(reviewers(append(slices.Repeat([]reply{says(fails)}, 4), says(passes))...),
+		rule{Replies: slices.Repeat([]reply{says("It is right as it is.")}, 4)}), runner.NewRepo(t))
+	b.atLanding(one)
+	task := b.addWork("work.txt", "edit")
+	wantStop(t, b.land(task), store.ProblemCheck, "The work does not pass the review. The agent tried 3 times.")
+	b.tell(task, "Are you sure?")
+	got := b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit})
+	wantDone(t, got)
+	if outcomes(got) != "Review: passed" {
+		t.Errorf("the work has landed with %q", outcomes(got))
+	}
+}
+
+// What changes in work that is in a pull request already is looked at there, and by a review only
+// when a person accepts it anew.
+func TestLandingReview_InAPullRequest(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, _ := onHost(t, pull, among(reviewers(says(passes), says(passes)), rule{Replies: []reply{edits("changed", "new.txt", "new")}}), repo)
+	b.atLanding(one)
+	task := b.land(b.addWork("work.txt", "work"))
+	wantOnHost(t, task, repo, 1)
+	first, _ := task.Reviewed()
+
+	got := b.tell(task, "a reviewer wants more")
+	wantOnHost(t, got, repo, 1)
+	if last, _ := got.Reviewed(); last.ID != first.ID || got.Pulls[repo].Head == task.Pulls[repo].Head {
+		t.Errorf("after a turn the last review is %+v, and the pull request is at %s", last, got.Pulls[repo].Head)
+	}
+	if last, _ := b.land(task).Reviewed(); last.ID == first.ID || last.Outcome != hooks.Passed {
+		t.Errorf("accepted anew, the last review is %+v", last)
+	}
+}
+
+// A review by hand goes by what is set for its method.
+func TestReview_ByHandAsItIsSet(t *testing.T) {
+	t.Parallel()
+	b := ships(t, here, among(reviewers(slices.Repeat([]reply{says(passes)}, 3)...)), runner.NewRepo(t))
+	b.atLanding(hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"opus", "sonnet"}})
+	task := b.addWork("work.txt", "edit")
+	if n := len(votes(t, b.review(task, hooks.Consensus))); n != 2 {
+		t.Errorf("%d agents have reviewed the work, want the two that are set", n)
+	}
+	if n := len(votes(t, b.review(task, hooks.OneReviewer))); n != 1 {
+		t.Errorf("%d agents have reviewed the work by one reviewer", n)
+	}
+}
+
 // Work waits when nobody knows whether it passes, and says so.
 func TestReview_ByHandWithoutAnAnswer(t *testing.T) {
 	t.Parallel()
@@ -355,7 +407,7 @@ func TestLandingReview_InTheWordsOfThePerson(t *testing.T) {
 
 // A debate is a review like any other: it is asked for before the merge, its faults go to the agent
 // of the task, and what the agent does about them is talked about again. The agent answers in a copy
-// of its session, in which it changes nothing.
+// of its session, in which it changes nothing. However much a reviewer uses, the debate goes on.
 func TestLandingReview_ADebate(t *testing.T) {
 	t.Parallel()
 	if !adversarial.Supported {
@@ -363,9 +415,10 @@ func TestLandingReview_ADebate(t *testing.T) {
 	}
 	const nothing = "# Critic 1 - round 1 attacks\n\naspect: functional-logic\n"
 	fault := says(nothing + "\n## c1-1 [work.txt:1]\n\nclaim: the name is cut at a comma\n\nexpected violation: a, b becomes a\n\nreproduction:\n```\nread it\n```\n")
+	fault.Stdout = strings.Replace(fault.Stdout, `"input_tokens":7`, `"input_tokens":9000000`, 1)
 	repo := runner.NewRepo(t)
 	b := ships(t, here, among(
-		rule{Match: "# Diff\n\n```diff", Replies: []reply{fault, says(nothing), says(nothing)}},
+		rule{Match: "The change is not repeated in this message.", Replies: []reply{fault, says(nothing), says(nothing)}},
 		rule{Match: "A reviewer has read the work", Replies: []reply{says("agree c1-1: the name needs quotes")}},
 		rule{Match: "A review has found this", Replies: []reply{edits("quoted", "quoted.txt", "yes")}},
 		rule{Replies: []reply{edits("done", "work.txt", "a, b")}},
@@ -386,6 +439,9 @@ func TestLandingReview_ADebate(t *testing.T) {
 	var defended, heard bool
 	for _, l := range b.taskLaunches() {
 		prompt := strings.Join(l.Args, " ") + l.Input
+		if strings.Contains(prompt, "The change is not repeated in this message.") && (!strings.Contains(prompt, "diff --stat ") || strings.Contains(prompt, "+a, b")) {
+			t.Errorf("a reviewer is told\n%s\nwant how it sees the change, and not the change", prompt)
+		}
 		if strings.Contains(prompt, "A reviewer has read the work that you have done in this session.") {
 			defended = slices.Contains(l.Args, "--fork-session") && slices.Contains(l.Args, "--disallowedTools") && strings.Contains(prompt, "the name is cut at a comma")
 		}

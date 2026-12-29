@@ -1526,11 +1526,10 @@ export interface Hook {
   /** All has a consensus pass only when all reviewers pass the work, and not most of them. */
   all?: boolean;
   /**
-   * Rounds is how often a debate goes from a reviewer to the agent and back at most, and
-   * Tokens how many it may use, about. 0 is what is usual.
+   * Rounds is how often a debate goes from a reviewer to the agent and back at most. 0 is
+   * what is usual.
    */
   rounds?: number;
-  tokens?: number;
   /**
    * Changes lets the agent change files. It is for an instruction, and not possible at
    * [Landing]: nobody has seen what is about to be published then.

@@ -127,7 +127,7 @@ func hookReview(w *record, was earlierWorkspace, how string, set debate) {
 }
 
 // debate has what somebody has set for reviews that is not what is usual.
-type debate struct{ critics, rounds, tokens int }
+type debate struct{ critics, rounds int }
 
 func (m *migration) debateSettings() (debate, error) {
 	raw, err := wholefile.Read(m.EnvFile)
@@ -142,7 +142,7 @@ func (m *migration) debateSettings() (debate, error) {
 		}
 		return n
 	}
-	return debate{number(oldCritics, 1), number(oldRounds, 3), number(oldTokens, 50000)}, nil
+	return debate{number(oldCritics, 1), number(oldRounds, 3)}, nil
 }
 
 // apply sets what a debate has. What counted as a round was one side, and it is both now.
@@ -153,9 +153,6 @@ func (d debate) apply(hook map[string]any) {
 	}
 	if rounds := d.rounds / 2; rounds > 1 {
 		hook["rounds"] = min(rounds, mostRounds)
-	}
-	if d.tokens > 0 {
-		hook["tokens"] = d.tokens
 	}
 }
 
