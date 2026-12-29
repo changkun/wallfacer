@@ -87,7 +87,7 @@
 }
 
 .prose-content code {
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.9em;
@@ -95,7 +95,7 @@
   border-radius: var(--r-xs);
 }
 .prose-content pre {
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   border: 1px solid var(--rule);
   border-radius: var(--r-sm);
   padding: 12px 14px;
@@ -117,7 +117,7 @@
   margin: 0 0 14px;
   padding: 8px 14px;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   color: var(--ink-2);
   font-family: var(--font-sans);
   font-style: normal;
@@ -149,7 +149,7 @@
   text-align: left;
 }
 .prose-content th {
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font-weight: var(--fw-strong);
   color: var(--ink);
 }

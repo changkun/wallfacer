@@ -20,7 +20,7 @@ pre {
   padding: 8px 12px;
   overflow: auto;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font: 12px / 1.55 var(--font-mono);
   letter-spacing: 0;
   color: var(--ink-2);

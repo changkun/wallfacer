@@ -25,6 +25,7 @@ task/notes.ts: Reply to continue
 # The name of a field for a screen reader: beside it is one for the agent.
 task/open/TaskRemarks.vue: Message to the team
 task/open/TaskRemarks.vue: Reply to the team
+# The name of it in GitHub, Slack and mail; "Read" alone could be the verb for the task.
 team/TeamNews.vue: Mark as read
 # Those below are tooltips of a word on a card.
 team/board.ts: This file is not on the team server
@@ -32,7 +33,5 @@ team/here.ts: Not on the team board yet. See the server log.
 team/here.ts: The team server did not accept this file
 team/here.ts: Your work stays here until you delete it
 team/here.ts: Automation is paused until you mark it as read
-# The name of it in GitHub, Slack and mail; "Read" alone could be the verb for the task.
-# Written anew with the settings of a workspace.
 # A drawing, not a label.
 ui/icons.ts: <path d="M6 5v14M18 5v14M6 12h12"/>

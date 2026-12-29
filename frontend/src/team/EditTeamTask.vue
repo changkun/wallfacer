@@ -61,7 +61,7 @@ const mayLeave = () => !changed.value || dialog.discard('Your changes to this ta
   margin-bottom: 14px;
   padding: 10px 14px;
   border-radius: var(--r-lg);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
 }
 .edit-team-task__text {
   max-height: 200px;

@@ -97,7 +97,7 @@ test('a routine has its last runs, and each leads to its task', async () => {
   for (let i = 4; i < 9; i++) tasks.put(aRun(`t${i}`, { created_at: inMinutes(-100 - i) }));
   await settle();
   expect(runs()).toHaveLength(5);
-  await press('Show all 7 runs');
+  await press('All 7 runs');
   expect(runs()).toHaveLength(7);
 });
 

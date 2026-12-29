@@ -26,7 +26,7 @@ Before you update:
   place of limits" first: automation and routines go on without it.
 - If you had chosen the program or the model for your agents, look at **Settings › Models**
   after the start; see "Models".
-- If you pressed **Sign in with Claude** or **Sign in with OpenAI** in the settings of an earlier
+- If you pressed **Sign in** for Claude or OpenAI in the settings of an earlier
   version, sign in once more under **Settings › Models**. A sign-in from the terminal, an API key
   and a token of `claude setup-token` go on working; see "Signing in to Claude and OpenAI".
 - **The first start converts the working copies of all tasks**, and v0.8.0 cannot go on with them
@@ -55,8 +55,8 @@ Before you update:
 
 ### Signing in to Claude and OpenAI
 
-- **A sign-in lasts, and the settings show it.** **Sign in with Claude** and **Sign in with
-  OpenAI** now start Claude Code and Codex, which keep the sign-in and renew it. Until now
+- **A sign-in lasts, and the settings show it.** **Sign in** for Claude and
+  OpenAI now start Claude Code and Codex, which keep the sign-in and renew it. Until now
   Wallfacer signed in itself, with a token that ended within hours. If you have signed in this
   way before, sign in once more. The old token of Claude counts before a sign-in from the
   terminal until you do, or until you press **Remove**. That of OpenAI is gone after the first
@@ -67,7 +67,7 @@ Before you update:
   the program tells them, the token or key that you entered, or a key from your terminal. A new
   sign-in and a new key are tested by themselves, and what is wrong is said there.
 
-- The fields for a key are folded away under **Use an API key instead**. **Remove** takes a saved
+- The fields for a key are folded away under **API key**. **Remove** takes a saved
   token or key away. A saved API key counts before your sign-in, so remove it to use the sign-in.
 
 - **A key that was exported in the terminal no longer counts before your sign-in.** Until now runs
@@ -159,7 +159,7 @@ Before you update:
   are still shown.
 
 - **A workspace has several drawings.** The name above the drawing leads to the others and to
-  **New drawing**, and beside it you see when it was saved. A drawing can be downloaded as a
+  **New**, and beside it you see when it was saved. A drawing can be downloaded as a
   file, and a file of Excalidraw opened. Your drawing from before is the first one.
 
 - **Shapes** has symbols for the whiteboard that are ready: servers, databases, people,
@@ -179,6 +179,10 @@ Before you update:
   your repository and that you can change before you take it.
 
 ### Easier to see and to press
+
+- **Buttons, menus and headings are one or two words**, and rows are lower. What a word leaves
+  open is in its tooltip.
+
 
 - **Commits to pull or to push are a colored button** with their number, under the name of the
   workspace, also in the narrow sidebar. It is only there while there is something to do. Before,
@@ -228,7 +232,7 @@ Before you update:
 - **One agent can work on a task alone.** The field **Workflow** of tasks, routines and entries of
   the schedule offers the workflows and, below them, each agent.
 
-- **A workspace has a workflow for its new tasks.** Choose **Use as default** in the menu of a
+- **A workspace has a workflow for its new tasks.** Choose **Default** in the menu of a
   workflow. A task in the backlog can be given another one with **Edit**.
 
 - **A task with several agents shows the drawing on its page**, and its timeline names the agent of
@@ -535,7 +539,7 @@ Before you update:
 ### Reviews of other people's pull requests
 
 - **A pull request that no task made opens in Wallfacer.** On the Shipping page, open
-  **Unreleased** (or **Commits**) and choose it under **By others**. You see its description and
+  **Unreleased** (or **Commits**) and choose it under **Others**. You see its description and
   its changes, comment on lines, and post one review in your name: a comment, an approval, or a
   request for changes.
 
@@ -615,16 +619,16 @@ Before you update:
 
 ### The record
 
-- Commits can say who approved the work, and what had tested and reviewed it. Press **Record
-  approval in commits** on the Shipping page, under **Activity**. This needs no server.
+- Commits can say who approved the work, and what had tested and reviewed it. Switch on
+  **Approval** in **Settings › Shipping**. This needs no server.
 
 - **Activity**, on the Shipping page, lists each change on the branch, who approved it, what had
   checked it, and the release that has it. It can be narrowed to what no person approved, was not
   tested, has an exception, or is not recorded.
 
-- **A person always looks at changes in** takes files and folders, such as `migrations/`.
-  The automation does not merge work that changes one of them, and you see these changes
-  before you merge it.
+- **A person looks at the changes in files that you name**, such as `migrations/`, under
+  **Review** in **Settings › Shipping**. The automation does not merge work that changes one of
+  them, and you see these changes before you merge it.
 
 - API: `…/shipping/record` has the record, `…/tasks/to-look-at` the tasks that wait for a look,
   and `…/rules/holders` who else holds the rules. `POST …/tasks/{id}/done` takes `looked_at` and
@@ -641,7 +645,7 @@ Before you update:
   has the details.
 
 - A task has somebody who wrote it and somebody who does it. Leave it to whoever takes it,
-  ask a member, who can decline, or keep it. **Hand over…** gives a task to somebody else
+  ask a member, who can decline, or keep it. **Assign…** gives a task to somebody else
   with the commits, the pull request and what the team has said about it.
 
 - The text of the open tasks on a shared board, their files, what the team says about them,
@@ -660,7 +664,7 @@ Before you update:
 - **The projects of a shared board are the same for all.** A project in which somebody has open
   work cannot be closed by anybody.
 
-- **A note can be shared**: choose **Share with team** in its menu. Everybody on the board can
+- **A note can be shared**: choose **Share** in its menu. Everybody on the board can
   then read it and write in it, and their agents are told of it. Its recording and transcript
   stay with you. A note that you do not share is on your computer alone.
 
@@ -832,7 +836,7 @@ Before you update:
 ### Specs
 
 - **Specs no longer need a folder in your repository.** In a repository without `specs/`, they are
-  in the app: planning leaves no files and no commits there. **Move to repository…** in the
+  in the app: planning leaves no files and no commits there. **Move…** in the
   settings of the workspace commits them to the folder that you choose. A repository that has
   `specs/` stays as it is, and one that keeps such texts elsewhere, in `docs/specs` for example,
   can use that folder.
@@ -882,7 +886,7 @@ Before you update:
 ### The board
 
 - **A new task is a text and one line.** The line shows how the task will run, such as its workflow,
-  its model and its schedule, and a press on a value changes it. **Add and start** starts it at
+  its model and its schedule, and a press on a value changes it. **Start** starts it at
   once. The form had eight fields, one below the other.
 
 - **Stop ends the turn of an agent and keeps its changes.** The task waits for you, and you can
@@ -897,17 +901,17 @@ Before you update:
 - **The board is a list or has columns**, as you like. **Display** in the bar groups the tasks by
   status, project, person, tag or model, orders them, and chooses what a card shows.
 
-- **The backlog has an order without dragging.** **Move to top** in the menu of a task puts
+- **The backlog has an order without dragging.** **To top** in the menu of a task puts
   it before all others, also those that the filter hides. With the focus on a card, **Alt** and
   the up or down arrow move it by one place. Neither is there while the backlog is sorted by
   impact.
 
 - **A task that you start while there is no room starts next.** The start was refused until now.
   The card says **Starts next**, and the task starts as soon as another one is done, also when the
-  automation is off. **Remove from queue** in its menu takes the start back.
+  automation is off. **Leave queue** in its menu takes the start back.
 
 - **What keeps work from being merged can be committed at the task.** When your folder has
-  changes in the same files, **Commit these changes** commits exactly these files, and the merge
+  changes in the same files, **Commit** commits exactly these files, and the merge
   goes on. Until now you had to do it in a terminal.
 
 - **The board says when a part of the automation has stopped.** The dot on **Automation** is
@@ -985,7 +989,7 @@ Before you update:
 - `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while
   Wallfacer runs. `wallfacer restore` puts it back and moves aside what was there.
 
-- **Settings** has the page **Backup**: choose a folder, press **Back up now**, or have a
+- **Settings** has the page **Backup**: choose a folder, press **Back up**, or have a
   backup made each day. The last seven daily ones stay, and you are told when one fails.
 
 - Keys, repositories and the changes of tasks that are not merged are not in a backup.
@@ -1098,7 +1102,7 @@ Before you update:
   other pages.
 
 - **What you write in is at the bottom, above the keyboard**: the field of a chat, of a note, of a
-  comment and of a task, and beside it the main button of what is open.
+  comment, of a new agent and of a task, and beside it the main button of what is open.
 
 - What you open fills the screen, and the arrow at its top left leads back. Nothing has to be moved
   sideways, and everything that you press is large enough for a finger.
@@ -1130,7 +1134,7 @@ Before you update:
   to what is new and, on macOS and Linux, the command that installs it. The menu at the bottom
   of the navigation has a dot. For this, Wallfacer asks GitHub when it starts and then once a
   day which version is the newest. It sends nothing about you, your computer or your version.
-  Switch it off under **Check for updates daily** on the same page, or with
+  Switch it off under **Updates** on the same page, or with
   `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
 
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of

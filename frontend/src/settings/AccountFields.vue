@@ -23,7 +23,7 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
     <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />API key
   </button>
   <template v-if="open">
-    <div v-for="f in of.fields" :key="f.id" class="row row-stacks">
+    <div v-for="f in of.fields" :key="f.id" class="row row-field">
       <label class="row-main" :for="`account-${f.id}`">
         <span class="row-title">{{ f.label }}</span>
         <span v-if="problem(f)" class="row-help fields__wrong" role="alert">{{ problem(f) }}</span>
@@ -35,7 +35,7 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
           @input="drafts = { ...drafts, [f.id]: ($event.target as HTMLInputElement).value }"
         >
         <button
-          v-if="f.kind === 'secret' && env[f.id]" type="button" class="btn quiet danger at-end" :aria-label="`Remove ${f.name}`" :disabled="removing.busy()"
+          v-if="f.kind === 'secret' && env[f.id]" type="button" class="btn quiet danger" :aria-label="`Remove ${f.name}`" :disabled="removing.busy()"
           @click="removing.run(f)"
         >Remove</button>
       </span>
@@ -79,7 +79,7 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
 }
 @container (max-width: 560px) {
   .fields__value {
-    width: 100%;
+    width: 62%;
   }
 }
 </style>
