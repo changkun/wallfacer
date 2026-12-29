@@ -96,7 +96,6 @@
 }
 .prose-content pre {
   background: var(--tint-neutral);
-  border: 1px solid var(--rule);
   border-radius: var(--r-sm);
   padding: 12px 14px;
   font-size: var(--fs-sm);
@@ -135,23 +134,49 @@
   overscroll-behavior-x: contain;
   border-collapse: collapse;
   margin: 0 0 14px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   overflow-wrap: normal;
 }
 .prose-content th,
 .prose-content td code {
   white-space: nowrap;
 }
-.prose-content th,
-.prose-content td {
-  border: 1px solid var(--rule);
-  padding: 6px 12px;
+.prose-content :is(th, td) {
+  padding: 7px 24px 7px 0;
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.5;
   text-align: left;
+  vertical-align: top;
+}
+.prose-content :is(th, td):last-child {
+  padding-right: 0;
+}
+.prose-content tr:last-child > td {
+  border-bottom: none;
 }
 .prose-content th {
-  background: var(--tint-neutral);
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-medium);
   color: var(--ink);
+}
+/* On a phone the names of files and functions in it give way before the table does. */
+@media (max-width: 860px) {
+  .prose-content :is(th, td) {
+    padding-right: 16px;
+  }
+  .prose-content :is(th, td code) {
+    white-space: normal;
+  }
+  .prose-content td code {
+    overflow-wrap: anywhere;
+  }
+}
+/* What goes on beyond an edge fades out there, so that nobody takes it for the end. */
+@supports (animation-timeline: scroll()) {
+  .prose-content table {
+    mask-image: linear-gradient(to right, transparent, black var(--before), black calc(100% - var(--after)), transparent);
+    animation: beyond-the-edge linear;
+    animation-timeline: scroll(self inline);
+  }
 }
 
 .prose-content a {

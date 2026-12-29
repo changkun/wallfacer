@@ -19,6 +19,25 @@ details[open] > :not(summary) {
   animation: rise var(--dur-in) var(--ease-fluid);
 }
 
+/* ---- something is scrolled to the side ----
+   How far it fades at each edge: only where it goes on, and not at all where it fits. */
+@property --before {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --after {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes beyond-the-edge {
+  from { --after: 32px; }
+  15% { --before: 32px; }
+  85% { --after: 32px; }
+  to { --before: 32px; }
+}
+
 /* ---- something leaves ----
    ui/motion.ts puts it back for its last movement, and it must not begin the one
    with which it came again. */

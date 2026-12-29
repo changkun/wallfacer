@@ -21,14 +21,7 @@
 .mermaid-rendered,
 .mermaid-drawing {
   position: relative;
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  padding: 24px 12px;
-  transition: border-color var(--dur-hover), box-shadow var(--dur-hover);
-}
-.mermaid-rendered:hover {
-  border-color: var(--rule-2);
+  padding: 8px 0;
 }
 
 /* As the lines of what is loading. Most diagrams are about this high. */
