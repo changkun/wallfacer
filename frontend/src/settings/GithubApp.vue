@@ -36,9 +36,11 @@ function discard() {
 
 <template>
   <SettingsCard title="GitHub app">
-    <template #state><a class="btn quiet" :href="form" target="_blank" rel="noopener">Create app <AppIcon name="external" /></a></template>
     <label v-for="f in FIELDS" :key="f.id" class="row row-stacks">
-      <span class="row-main"><span class="row-title">{{ f.label }}</span></span>
+      <span class="row-main">
+        <span class="row-title">{{ f.label }}</span>
+        <span v-if="f.id === 'client_id'" class="row-help"><a class="link" :href="form" target="_blank" rel="noopener">Create a GitHub app with device flow <AppIcon name="external" :size="11" /></a></span>
+      </span>
       <input v-model="typed[f.id]" class="row-end field" type="text" :aria-label="f.label" :placeholder="f.placeholder" autocomplete="off" spellcheck="false">
     </label>
     <template v-if="changed" #foot>

@@ -26,7 +26,7 @@ The marks are the same everywhere in Wallfacer. On the board a card has none whe
 | **Waiting** | Tasks that wait for you: the agent has finished, has a question or did not respond, or the task has failed. |
 | **Done** | Finished and cancelled tasks. Under them stand the archived ones. |
 
-The header of **In progress** names how many tasks may run at the same time. The number is set for all workspaces under Settings › Execution and can differ for each workspace; see [Workspaces](workspaces.md).
+The header of **In progress** names how many tasks may run at the same time; select it to change the number for this workspace. The number for all others is under Settings › Execution; see [Workspaces](workspaces.md).
 
 A column with nothing in it is a narrow strip. A press opens it, and a card can be dropped on it.
 
@@ -91,7 +91,7 @@ Whether an agent can look at a picture depends on its model.
 
 Drag it into **In progress**, press **Start** (▷) on its card, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
-A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. A start by the automation also needs room: no more tasks run than the limit allows.
+A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. No more tasks run than the limit allows. A task that you start beyond it is queued: its card says **Starts next**, and it starts when another task ends, before the ones that the automation would start. This also holds after a restart of Wallfacer.
 
 ## What you can do with a task
 
@@ -100,6 +100,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | Task | Actions |
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to top**, **Delete** |
+| in the backlog, starts next | **Remove from queue** in place of **Start** |
 | in progress | **Cancel**, **Delete** |
 | waiting | **Accept**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Remove from queue** |
@@ -109,7 +110,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | archived | **Unarchive**, **Delete** |
 
 - **Accept** accepts the work, so that it goes onto its branch; see [Merging](#merging).
-- **Remove from queue** takes the work out of the queue again. The task waits for you as before.
+- **Remove from queue** takes the work out of the queue again. The task waits for you as before. For a task in the backlog that starts next, it takes back the start.
 - **Resume** goes on in the same session of the agent.
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
@@ -135,7 +136,7 @@ Work that was accepted is not lost and does not fail. If it cannot be merged, th
 | The card says | What you can do |
 |---|---|
 | **Needs a commit message** | No agent could write one. **Accept** asks you for it. |
-| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
+| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit these changes** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
 | **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |

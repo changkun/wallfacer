@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 296,
+  "route_count": 299,
   "routes": [
     {
       "method": "GET",
@@ -1911,7 +1911,7 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/done",
       "name": "CompleteTask",
-      "description": "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request.",
+      "description": "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged.",
       "tags": [
         "tasks"
       ]
@@ -2115,6 +2115,33 @@
       "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerWriteFile",
       "description": "Write file contents to a workspace.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerCreate",
+      "description": "Make an empty file or folder in a folder of the workspace. Answers 409 when the name is taken.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerRename",
+      "description": "Give a file or folder another name in the same folder. Answers 409 when the name is taken.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerDelete",
+      "description": "Delete the file or folder at ?path= for good. A folder that is not empty needs ?contents=true.",
       "tags": [
         "explorer"
       ]

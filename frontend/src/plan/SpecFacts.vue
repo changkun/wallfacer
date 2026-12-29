@@ -2,7 +2,7 @@
 // What the header of a spec says about it, with the task that does the work.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import type { SpecStaleCandidate, TaskRecord } from '../api/types';
+import type { TaskRecord } from '../api/types';
 import { date } from '../lib/format';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
@@ -22,7 +22,6 @@ const props = defineProps<{
   spec: Spec;
   /** Null when it was deleted, undefined while that is not known. */
   task: TaskRecord | null | undefined;
-  stale?: SpecStaleCandidate;
 }>();
 
 const specs = useSpecStore();
@@ -39,7 +38,6 @@ const dependencies = computed(() => header.value.depends_on.map((path) => ({
 })));
 // A date without a time is the same day everywhere.
 const day = (value: string) => date(`${value.slice(0, 10)}T12:00:00`);
-const changed = computed(() => new Set(props.stale?.files ?? []));
 
 const linked = computed(() => header.value.dispatched_task_id ?? '');
 const shipping = useShippingStore();
@@ -52,7 +50,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
       <template v-if="!header.doc"><span>{{ kind }}</span><span v-if="header.effort">{{ labelOf(EFFORT, header.effort) }} effort</span></template>
       <span v-if="folder" :title="spec.workspace">{{ folder }}</span>
-      <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy the path" /></span>
+      <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy path" /></span>
     </p>
     <dl v-if="!header.doc">
       <template v-if="projects.several">
@@ -83,7 +81,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       </template>
       <template v-if="header.affects.length">
         <dt>Affects</dt>
-        <dd><span v-for="path in header.affects" :key="path" class="facts__chip" :title="path"><span>{{ shortened(path) }}</span><span v-if="changed.has(path)" class="facts__changed">Changed since</span></span></dd>
+        <dd><span v-for="path in header.affects" :key="path" class="facts__chip" :title="path"><span>{{ shortened(path) }}</span></span></dd>
       </template>
       <template v-if="header.author || header.created">
         <dt>Written</dt>
@@ -144,10 +142,6 @@ dd {
 .facts__note {
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.facts__changed {
-  font-size: var(--fs-sm);
-  color: var(--warn-ink);
 }
 @media (max-width: 720px) {
   dl {

@@ -3,7 +3,7 @@
 // as its color. Its name is spoken and is its tooltip. Where the word stands beside it, an
 // empty name makes it decoration.
 import { computed } from 'vue';
-import { GLYPH, type Glyph } from '../lib/labels';
+import { GLYPH, GLYPH_COLOR, type Glyph } from '../lib/labels';
 
 const props = withDefaults(defineProps<{
   glyph: Glyph;
@@ -21,7 +21,7 @@ const closed = computed(() => `${AROUND * Math.min(1, Math.max(0, props.share))}
 
 <template>
   <svg
-    class="glyph" :class="`glyph--${glyph}`" :width="size" :height="size" viewBox="0 0 16 16" fill="none"
+    class="glyph" :style="{ color: GLYPH_COLOR[glyph] }" :width="size" :height="size" viewBox="0 0 16 16" fill="none"
     :role="name ? 'img' : undefined" :aria-label="name || undefined" :aria-hidden="!name || undefined"
   >
     <title v-if="name">{{ name }}</title>
@@ -52,25 +52,8 @@ const closed = computed(() => `${AROUND * Math.min(1, Math.max(0, props.share))}
 <style scoped>
 .glyph {
   flex: none;
-  color: var(--ink-4);
   stroke: currentColor;
   stroke-width: 1.5;
-}
-.glyph--ready {
-  color: var(--ink-3);
-}
-.glyph--part,
-.glyph--run {
-  color: var(--run);
-}
-.glyph--wait {
-  color: var(--warn);
-}
-.glyph--done {
-  color: var(--ok);
-}
-.glyph--failed {
-  color: var(--err);
 }
 /* Twelve dots at equal distances: the ring is 39.27 long. */
 .glyph__dots {

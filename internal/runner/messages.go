@@ -28,7 +28,7 @@ func promptsFor(task *store.Task, folder attachment.Folder, beside string, messa
 	asked := slices.ContainsFunc(messages, func(m store.Message) bool { return len(m.Comments) > 0 })
 	if task.Turns == 0 && task.Result == nil {
 		if asked || len(task.Comments) > 0 {
-			beside = paragraphs(beside, comments.HowToAnswer)
+			beside = paragraphs(beside, comments.HowToAnswerInTask)
 		}
 		first := paragraphs(work, beside, news)
 		return first, first
@@ -37,7 +37,7 @@ func promptsFor(task *store.Task, folder attachment.Folder, beside string, messa
 		news = goOnPrompt
 	}
 	if asked {
-		news = paragraphs(news, comments.HowToAnswer)
+		news = paragraphs(news, comments.HowToAnswerInTask)
 	}
 	last := ""
 	if task.Result != nil && strings.TrimSpace(*task.Result) != "" {

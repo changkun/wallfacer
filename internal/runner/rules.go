@@ -8,11 +8,10 @@ import (
 	"context"
 	"fmt"
 
-	"latere.ai/x/pkg/gitutil"
-
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -53,8 +52,8 @@ func (l *landing) wantReview(task *store.Task) error {
 	if l.onHost || !task.LacksReview(l.r.rulesOf(task), !task.Landing.ByAutomation) {
 		return nil
 	}
-	return forPerson(store.ProblemReview, nil, "%s requires a review by an agent before the merge. Start a review, then accept the work again.",
-		l.r.rules.From(task.Folders(l.home.folders)...).Organization)
+	return forPerson(store.ProblemReview, nil, "%s requires a review by an agent before the merge. Start a review, then %s.",
+		l.r.rules.From(task.Folders(l.home.folders)...).Organization, l.mergeAgain())
 }
 
 // tellInstead says that an account does the work of a task in the place of the one that was
@@ -84,15 +83,15 @@ func LandsBy(ctx context.Context, book *rules.Book, choices workspace.Workspace,
 // has nobody to publish to.
 func workspaceWay(ctx context.Context, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
 	chosen := choices.ShippingFor(folder).Land
-	if chosen == shipchoice.LandHere || !gitutil.HasOriginRemote(folder) {
+	if chosen == shipchoice.LandHere || !gitorigin.IsSet(ctx, folder) {
 		return shipchoice.LandHere
 	}
-	target, err := Target(task, folder)
+	target, err := Target(ctx, task, folder)
 	if err != nil {
 		logger.Runner.Warn("work lands as it was chosen: its branch is not known", "task", task.ID, "folder", folder, "error", err)
 		return chosen
 	}
-	return book.Way(folder, gitbranch.Upstream(ctx, folder, target), chosen, task.Exceptions)
+	return book.Way(folder, chosen, task.Exceptions, func() bool { return gitbranch.IsMain(ctx, folder, target) })
 }
 
 // wayOf is LandsBy with what is chosen for the workspace of the task.

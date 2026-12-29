@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Into which calendar an event goes. There is nothing to choose, and nothing is
-// shown, while only the own one can be written to.
+// Into which calendar an event goes, of those that can be written to.
 import { computed } from 'vue';
 import type { Calendar } from '../api/types';
 import { addDays, startOfDay } from '../lib/days';
@@ -30,27 +29,14 @@ function choose(id: string) {
 </script>
 
 <template>
-  <div v-if="choices.length > 1" class="calendar-field">
-    <span class="calendar-field__label">Calendar</span>
+  <div>
     <AppSelect :model-value="calendar" :options="choices" aria-label="Calendar" small @update:model-value="choose" />
-    <p v-if="later" class="calendar-field__note">Appears here {{ READ_AHEAD }} days before.</p>
+    <span v-if="later" class="calendar-field__note">Appears here {{ READ_AHEAD }} days before</span>
   </div>
 </template>
 
 <style scoped>
-.calendar-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.calendar-field__label {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
-}
 .calendar-field__note {
-  margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }

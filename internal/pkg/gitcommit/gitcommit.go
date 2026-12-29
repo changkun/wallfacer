@@ -23,10 +23,10 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 var (
@@ -43,14 +43,13 @@ var (
 )
 
 // locks keep two commits of this process out of one repository's index at the
-// same time. The key is the root, so that directories of one repository share it.
+// same time. The key is where git keeps the repository, so that directories of one share it.
 var locks keylock.Locks[string]
 
 // repo is a directory inside a repository.
 type repo struct {
 	dir    string
-	root   string
-	prefix string // path from root to dir, empty or ending in a slash
+	prefix string // path from the top of the repository to dir, empty or ending in a slash
 	gitDir string // where git keeps what belongs to this working tree
 }
 
@@ -59,12 +58,25 @@ func open(ctx context.Context, dir string) (repo, bool) {
 	if dir == "" || gitfolder.InNone(dir) { // for an empty name, git would take the directory of this process
 		return repo{}, false
 	}
+	if at, ok := gitfolder.Top(dir); ok {
+		return repo{dir: dir, gitDir: at.Own}, true
+	}
+	// The first answer is only for the error where a repository has no files.
 	out, err := cmdexec.Git(dir, "rev-parse", "--show-toplevel", "--show-prefix", "--absolute-git-dir").WithContext(ctx).OutputBytes()
 	if err != nil {
 		return repo{}, false
 	}
 	lines := strings.Split(string(out), "\n")
-	return repo{dir: dir, root: lines[0], prefix: lines[1], gitDir: lines[2]}, true
+	return repo{dir: dir, prefix: lines[1], gitDir: filepath.FromSlash(lines[2])}, true
+}
+
+// lock keeps other commits of this process out of the repository, whichever way its folder is written.
+func (r repo) lock() (unlock func()) {
+	key, err := filepath.EvalSymlinks(r.gitDir)
+	if err != nil {
+		key = r.gitDir
+	}
+	return locks.Lock(key)
 }
 
 // git runs a git command and puts what it printed into the error.
@@ -174,27 +186,41 @@ func digest(dir, path string) [sha256.Size]byte {
 	return sha256.Sum256(data)
 }
 
+// Uncommitted returns the ones of the given files that [Files] would commit: those that have
+// changed, without the ones that git ignores.
+func Uncommitted(ctx context.Context, dir string, paths []string) ([]string, error) {
+	r, ok := open(ctx, dir)
+	if !ok || len(paths) == 0 {
+		return nil, nil
+	}
+	changes, err := r.changes(ctx, paths)
+	return pathsOf(changes), err
+}
+
 // Files commits the given files as they are on disk, including deleted ones,
 // and returns the ones that had changed. Without a change, and outside a
-// repository, it commits nothing. flags are added to git commit.
+// repository, it commits nothing. The commit is from the person who works in dir.
+// flags are added to git commit.
 func Files(ctx context.Context, dir, message string, paths []string, flags ...string) ([]string, error) {
-	return FilesAndEdit(ctx, dir, message, paths, Edit{}, flags...)
+	return FilesAndEdit(ctx, dir, workcopy.PersonOf(ctx, dir), message, paths, Edit{}, flags...)
 }
 
 // FilesAndEdit commits the given files as they are on disk, as [Files] does, and
 // makes the edit to the others as they are in the last commit. What is staged
 // stays staged, with the edit in it. A file that is not in the last commit is
-// not in the new one either, unless it is one of the given files.
-func FilesAndEdit(ctx context.Context, dir, message string, paths []string, edit Edit, flags ...string) ([]string, error) {
+// not in the new one either, unless it is one of the given files. The commit is from
+// by, whom a caller that commits the work of an agent has asked for before that
+// began.
+func FilesAndEdit(ctx context.Context, dir string, by workcopy.Person, message string, paths []string, edit Edit, flags ...string) ([]string, error) {
 	r, ok := open(ctx, dir)
 	if !ok || len(paths)+len(edit.Paths) == 0 {
 		return nil, nil
 	}
-	defer locks.Lock(r.root)()
-	return r.commit(ctx, message, paths, edit, flags)
+	defer r.lock()()
+	return r.commit(ctx, by, message, paths, edit, flags)
 }
 
-func (r repo) commit(ctx context.Context, message string, paths []string, edit Edit, flags []string) ([]string, error) {
+func (r repo) commit(ctx context.Context, by workcopy.Person, message string, paths []string, edit Edit, flags []string) ([]string, error) {
 	var files []string
 	if len(paths) > 0 { // without a path, git names all that have changed
 		changes, err := r.changes(ctx, paths)
@@ -220,21 +246,18 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 	}
 	defer func() { _ = os.RemoveAll(tmp) }() // a leftover in the temporary folder harms nobody
 
-	// Both have the change: the index that is committed on top of the last commit, and the next
-	// one of the user on top of what is staged. The edit comes first, because a file that is taken
-	// from the disk has it already, and an edit can depend on what a text was before.
-	committed, err := r.copyOfIndex(filepath.Join(tmp, "committed"))
-	if err == nil {
-		err = committed.toHead(ctx)
-	}
+	// Both have the change. The edit comes first, because a file that is taken from the disk has it
+	// already, and an edit can depend on what a text was before.
+	committed, next, err := r.indexes(ctx, tmp)
 	if err != nil {
 		return nil, err
 	}
-	next, err := r.copyOfIndex(filepath.Join(tmp, "next"))
-	if err != nil {
-		return nil, err
+	apart := committed.file != next.file
+	all := []index{committed}
+	if apart {
+		all = append(all, next)
 	}
-	for _, x := range []index{committed, next} {
+	for _, x := range all {
 		if err := errors.Join(x.make(ctx, edit), x.take(ctx, files)); err != nil {
 			return nil, err
 		}
@@ -247,15 +270,17 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 		return nil, nil
 	}
 	if len(changed) == 0 { // the edit is to files that the user has staged and not committed yet
-		return nil, r.replaceIndex(ctx, next)
+		next.refresh(ctx)
+		return nil, r.replaceIndex(next)
 	}
-	// The identity of the host is set on the command line because an agent can
-	// write another one into the repository's configuration.
-	committed.settings = gitutil.GlobalIdentityOverrides(ctx)
+	committed.settings = by.Options()
 	if _, err := committed.git(ctx, "", append([]string{"commit", "--quiet", "-m", message}, flags...)...); err != nil {
 		return nil, err
 	}
-	if err := r.replaceIndex(ctx, next); err != nil {
+	if apart { // git has done it for the one that it has committed
+		next.refresh(ctx)
+	}
+	if err := r.replaceIndex(next); err != nil {
 		return changed, fmt.Errorf("the commit is made, but the index does not have it: %w", err)
 	}
 	return changed, nil
@@ -285,7 +310,7 @@ func Revert(ctx context.Context, dir, sha, message string) ([]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s is not inside a repository", dir)
 	}
-	defer locks.Lock(r.root)()
+	defer r.lock()()
 
 	out, err := cmdexec.Git(dir, "diff-tree", "-r", "-z", "--root", "--no-commit-id", "--name-only",
 		"--no-renames", "--relative", sha).WithContext(ctx).OutputBytes()
@@ -322,7 +347,7 @@ func (r repo) revert(ctx context.Context, sha, message string, paths []string) (
 	if err := r.git(ctx, "revert", "--no-commit", sha); err != nil {
 		return nil, errors.Join(ErrConflict, err, r.restore(ctx, paths))
 	}
-	reverted, err := r.commit(ctx, message, paths, Edit{}, nil)
+	reverted, err := r.commit(ctx, workcopy.PersonOf(ctx, r.dir), message, paths, Edit{}, nil)
 	if err != nil {
 		return nil, errors.Join(err, r.restore(ctx, paths))
 	}

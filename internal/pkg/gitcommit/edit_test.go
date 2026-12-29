@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // shout writes the word "say" in capitals in every file below specs, and moves a file.
@@ -92,7 +93,7 @@ func TestEditLeavesOutTheWorkOfTheUser(t *testing.T) {
 			}
 
 			shout.onDisk(t, dir)
-			changed, err := FilesAndEdit(t.Context(), dir, "shout", nil, shout)
+			changed, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "shout", nil, shout)
 			slices.Sort(changed)
 			if want := []string{"specs/a.md", "specs/clean.md", "specs/gone.md", "specs/old.md", "specs/there/new.md"}; err != nil || !slices.Equal(changed, want) {
 				t.Errorf("changed = %q, err = %v, want %q", changed, err, want)
@@ -135,7 +136,7 @@ func TestEditOfNewFiles(t *testing.T) {
 	head := git(t, dir, "rev-parse", "HEAD")
 
 	shout.onDisk(t, dir)
-	if changed, err := FilesAndEdit(t.Context(), dir, "shout", nil, shout); err != nil || changed != nil {
+	if changed, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "shout", nil, shout); err != nil || changed != nil {
 		t.Errorf("changed = %q, err = %v, want nothing", changed, err)
 	}
 	if got := git(t, dir, "rev-parse", "HEAD"); got != head {
@@ -149,7 +150,7 @@ func TestEditOfNewFiles(t *testing.T) {
 	empty := t.TempDir()
 	testrepo.Init(t, empty)
 	write(t, empty, "specs/a.md", "SAY\n")
-	if _, err := FilesAndEdit(t.Context(), empty, "shout", nil, shout); err != nil {
+	if _, err := FilesAndEdit(t.Context(), empty, workcopy.PersonOf(t.Context(), empty), "shout", nil, shout); err != nil {
 		t.Errorf("in a repository without a commit: %v", err)
 	}
 	if got := git(t, empty, "status", "--porcelain"); got != "?? specs/" {
@@ -167,7 +168,7 @@ func TestFilesAndEdit(t *testing.T) {
 	}
 	write(t, dir, "specs/a.md", "written by the caller\n")
 	write(t, dir, "specs/b.md", "SAY\nedited\n")
-	changed, err := FilesAndEdit(t.Context(), dir, "both", []string{"specs/a.md"}, shout)
+	changed, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "both", []string{"specs/a.md"}, shout)
 	if err != nil || !slices.Equal(changed, []string{"specs/a.md", "specs/b.md"}) {
 		t.Errorf("changed = %q, err = %v", changed, err)
 	}
@@ -175,6 +176,58 @@ func TestFilesAndEdit(t *testing.T) {
 		t.Errorf("specs/b.md is committed as %q", got)
 	}
 	if got := git(t, dir, "status", "--porcelain"); got != " M edited.txt\n M specs/b.md\nM  staged.txt\n?? new.txt" {
+		t.Errorf("status:\n%s", got)
+	}
+}
+
+// TestNothingIsStaged has a user who has changed files and staged none of them, which is the usual
+// case: the index of the user then is that of the last commit.
+func TestNothingIsStaged(t *testing.T) {
+	t.Parallel()
+	dir := newRepo(t)
+	write(t, dir, "specs/b.md", "say\n")
+	if _, err := Files(t.Context(), dir, "b", []string{"specs/b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "commit", "-qm", "what was staged")
+	write(t, dir, "later.txt", "of the user\n")
+	git(t, dir, "add", "--intent-to-add", "later.txt")
+	write(t, dir, "specs/a.md", "written by the caller\n")
+	write(t, dir, "specs/b.md", "SAY\n")
+	changed, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "both", []string{"specs/a.md"}, shout)
+	if err != nil || !slices.Equal(changed, []string{"specs/a.md", "specs/b.md"}) {
+		t.Errorf("changed = %q, err = %v", changed, err)
+	}
+	// Unlike git status, this does not read a file whose time the index does not know.
+	if got := git(t, dir, "diff-files", "--name-only"); got != "edited.txt\nlater.txt" {
+		t.Errorf("the index is not that of the files:\n%s", got)
+	}
+	if got := git(t, dir, "show", "--name-only", "--format=", "HEAD"); got != "specs/a.md\nspecs/b.md" {
+		t.Errorf("the commit holds %q", got)
+	}
+	if got := git(t, dir, "status", "--porcelain"); got != " M edited.txt\n A later.txt\n?? new.txt" {
+		t.Errorf("status:\n%s", got)
+	}
+}
+
+// TestAHookThatChangesAFile has one that formats what is committed, as many do. What it has added
+// to the commit is not there as a change of the user afterwards.
+func TestAHookThatChangesAFile(t *testing.T) {
+	t.Parallel()
+	dir := newRepo(t)
+	git(t, dir, "commit", "-qm", "what was staged")
+	write(t, dir, ".git/hooks/pre-commit", "#!/bin/sh\necho formatted >> specs/a.md\ngit add specs/a.md\n")
+	if err := os.Chmod(filepath.Join(dir, ".git/hooks/pre-commit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "specs/a.md", "two\n")
+	if _, err := Files(t.Context(), dir, "x", []string{"specs/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, dir, "show", "HEAD:specs/a.md"); got != "two\nformatted" {
+		t.Errorf("it is committed as %q", got)
+	}
+	if got := git(t, dir, "status", "--porcelain"); got != " M edited.txt\n?? new.txt" {
 		t.Errorf("status:\n%s", got)
 	}
 }
@@ -197,7 +250,7 @@ func TestEditOfATakenFile(t *testing.T) {
 		}
 		return map[string]string{"door.md": "shut\n", "list.md": "the door is shut\n"}
 	}}
-	if _, err := FilesAndEdit(t.Context(), dir, "shut", []string{"door.md"}, shut); err != nil {
+	if _, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "shut", []string{"door.md"}, shut); err != nil {
 		t.Fatal(err)
 	}
 	for file, want := range map[string]string{"door.md": "shut\nwritten by the caller", "list.md": "the door is shut"} {
@@ -217,7 +270,7 @@ func TestEditRefusedByAHook(t *testing.T) {
 	}
 	rejectCommits(t, dir)
 	write(t, dir, "specs/a.md", "SAY\n")
-	if _, err := FilesAndEdit(t.Context(), dir, "shout", nil, shout); err == nil || errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "no commits today") {
+	if _, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "shout", nil, shout); err == nil || errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "no commits today") {
 		t.Errorf("err = %v, want the words of the hook", err)
 	}
 	if got := git(t, dir, "status", "--porcelain"); got != " M edited.txt\n M specs/a.md\nM  staged.txt\n?? new.txt" {
@@ -235,7 +288,7 @@ func TestEditKeepsLineBreaks(t *testing.T) {
 	}
 	git(t, dir, "config", "core.autocrlf", "true")
 	write(t, dir, "specs/a.md", "SAY\r\n")
-	if _, err := FilesAndEdit(t.Context(), dir, "shout", nil, shout); err != nil {
+	if _, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "shout", nil, shout); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, dir, "show", "HEAD:specs/a.md"); got != "SAY\r" {

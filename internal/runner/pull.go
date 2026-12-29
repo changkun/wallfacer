@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -122,9 +123,9 @@ func (l *landing) hear(ctx context.Context, p *part, pull github.Pull, way shipc
 	}
 	switch pull.State {
 	case github.PullMerged:
-		return forPerson(store.ProblemMerged, nil, "The pull request #%d of %s was merged without the latest changes. Accept the work again to merge them.", ref.Number, p.name())
+		return forPerson(store.ProblemMerged, nil, "The pull request #%d of %s was merged without the latest changes. To merge them, %s.", ref.Number, p.name(), l.mergeAgain())
 	case github.PullClosed:
-		return forPerson(store.ProblemClosed, nil, "The pull request #%d of %s was closed without merging. Accept the work again to merge it anyway.", ref.Number, p.name())
+		return forPerson(store.ProblemClosed, nil, "The pull request #%d of %s was closed without merging. To merge the work anyway, %s.", ref.Number, p.name(), l.mergeAgain())
 	}
 	return nil
 }
@@ -142,7 +143,7 @@ func nothingElse(parts []*part) error {
 			more = !changes.Empty()
 		}
 		if more {
-			return forPerson(store.ProblemMerged, nil, "A pull request of this work was merged without the changes in %s. Accept the work to merge them.", p.name())
+			return forPerson(store.ProblemMerged, nil, "A pull request of this work was merged without the changes in %s. Select Merge to merge them.", p.name())
 		}
 	}
 	return nil
@@ -174,7 +175,7 @@ func fetchMerged(ctx context.Context, folder string, pull github.Pull) error {
 // fetchMissing brings the branches of the remote, or the refs, unless the commit is
 // here already.
 func fetchMissing(ctx context.Context, folder, commit string, refs ...string) error {
-	if here, err := gitbranch.Tip(ctx, folder, commit); err != nil || here != "" {
+	if here, err := gitref.Tip(ctx, folder, commit); err != nil || here != "" {
 		return err
 	}
 	return gitremote.Fetch(ctx, folder, refs...)
@@ -203,9 +204,9 @@ func (l *landing) hostRefuses(ctx context.Context, p *part, err error) error {
 	case ctx.Err() != nil:
 		return err
 	case errors.Is(err, github.ErrNotConnected), errors.Is(err, github.ErrNoApp), errors.Is(err, github.ErrUnauthorized), errors.Is(err, github.ErrNotRead):
-		return forPerson(store.ProblemHost, err, "GitHub is not connected, so no pull request could be opened for %s. Connect it in Settings › GitHub, then accept the work again.", p.name())
+		return forPerson(store.ProblemHost, err, "GitHub is not connected, so no pull request could be opened for %s. Connect it in Settings › GitHub, then %s.", p.name(), l.mergeAgain())
 	case errors.Is(err, github.ErrForbidden), errors.Is(err, github.ErrNotFound):
-		return forPerson(store.ProblemHost, err, "Wallfacer has no access to the pull requests of %s. Add the repository in Settings › GitHub, then accept the work again.", p.name())
+		return forPerson(store.ProblemHost, err, "Wallfacer has no access to the pull requests of %s. Add the repository in Settings › GitHub, then %s.", p.name(), l.mergeAgain())
 	case errors.Is(err, github.ErrRefused):
 		return forPerson(store.ProblemRefused, err, "GitHub rejected the pull request for %s.", p.name())
 	default:
@@ -284,14 +285,13 @@ func (l *landing) propose(ctx context.Context, p *part) error {
 			return err
 		}
 		repo, _ := l.r.repoOnHost(p.folder)
-		onto := gitbranch.Upstream(ctx, p.folder, p.target)
 		var kept string
 		if e := l.keeps(ctx, task, p); e != nil {
 			kept = e.String()
 		}
-		title, text := shipping.PullText(task, l.commands(p), shipping.Closing(task, repo, p.folder, onto), kept)
+		title, text := shipping.PullText(task, l.commands(p), shipping.Closing(ctx, task, repo, p.folder, p.onto), kept)
 		pull, err := l.r.host.Propose(ctx, repo, github.Proposal{
-			Branch: p.branchThere(), Onto: onto, Title: title, Text: text,
+			Branch: p.branchThere(), Onto: p.onto, Title: title, Text: text,
 		})
 		if err != nil {
 			return l.hostRefuses(ctx, p, err)

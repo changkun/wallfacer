@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The tasks that a workflow or an agent has worked on, the newest first. One of a workflow is
-// put on its drawing; one of an agent opens.
+// The tasks that came of a workflow, an agent or a routine, the newest first. One of a workflow
+// is put on its drawing; any other opens.
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
@@ -9,32 +9,31 @@ import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { useTaskStore } from '../stores/tasks';
-import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { hasRun, workflowOfTask } from './usage';
+import { taskName } from './dependencies';
 
-const props = defineProps<{
-  workflow: string;
+const props = withDefaults(defineProps<{
+  runs: Task[];
+  title?: string;
+  /** So many are there at first. */
+  first?: number;
   /** The one that is on the drawing. Without it, a press opens the task. */
   shown?: string;
-}>();
+}>(), { title: 'Runs', first: 8, shown: undefined });
 const emit = defineEmits<{ show: [task: string] }>();
 
-const FIRST = 8;
 const tasks = useTaskStore();
 const now = useNow();
-const all = computed(() => tasks.tasks
-  .filter((t) => hasRun(t) && workflowOfTask(t) === props.workflow)
-  .sort((a, b) => instant(b.created_at) - instant(a.created_at)));
+const all = computed(() => [...props.runs].sort((a, b) => instant(b.created_at) - instant(a.created_at)));
 const every = ref(false);
-const listed = computed(() => (every.value ? all.value : all.value.slice(0, FIRST)));
+const listed = computed(() => (every.value ? all.value : all.value.slice(0, props.first)));
 const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && cost(t.usage.cost_usd)].filter(Boolean).join(' · ');
 </script>
 
 <template>
-  <section class="runs" aria-label="Runs">
-    <h2>Runs</h2>
+  <section class="runs" :aria-label="title">
+    <h2>{{ title }}</h2>
     <p v-if="!all.length" class="runs__none">{{ tasks.loaded ? 'No runs yet.' : '' }}</p>
     <ul v-else class="card">
       <li v-for="t in listed" :key="t.id" :class="{ on: t.id === shown }">

@@ -39,9 +39,6 @@ onReturn(() => { if (failed.value) void check(); });
 
 const found = computed(() => specs.stale.length);
 watch(found, (n) => { if (!n) only.value = false; });
-const them = computed(() => (found.value === 1
-  ? { their: 'Its', question: 'Mark this spec as up to date?' }
-  : { their: 'Their', question: `Mark ${found.value} specs as up to date?` }));
 
 const keepAll = useAction(async () => {
   await call('POST /specs/dismiss-stale-candidates');
@@ -49,8 +46,8 @@ const keepAll = useAction(async () => {
 }, { failed: 'The specs were not updated.' });
 async function ask() {
   const ok = await dialog.confirm({
-    title: them.value.question,
-    message: 'They stay complete, and today becomes their last change.',
+    title: `Mark ${plural(found.value, 'spec')} as up to date?`,
+    message: 'Today becomes the last change.',
     confirmLabel: 'Mark as up to date',
   });
   if (ok) await keepAll.run();
@@ -60,9 +57,9 @@ async function ask() {
 <template>
   <p v-if="failed && !connection.offline" class="outdated__failed" role="alert">{{ failed }}</p>
   <div v-else-if="found" class="outdated">
-    <button type="button" class="outdated__row" :aria-pressed="only" @click="only = !only">
+    <button type="button" class="outdated__row" title="The code has changed since" :aria-pressed="only" @click="only = !only">
       <span class="outdated__dot" aria-hidden="true" />
-      <span class="outdated__text"><strong>{{ plural(found, 'outdated spec') }}</strong> <small>{{ them.their }} code has changed</small></span>
+      <span class="outdated__text">{{ plural(found, 'outdated spec') }}</span>
       <AppIcon :name="only ? 'close' : 'chevron-right'" :size="13" />
     </button>
     <button v-if="only" type="button" class="btn quiet" :disabled="keepAll.busy()" @click="ask">Mark as up to date</button>
@@ -81,7 +78,8 @@ async function ask() {
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 7px 10px;
+  min-height: 34px;
+  padding: 0 10px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
   background: var(--bg-card);
@@ -103,17 +101,9 @@ async function ask() {
 }
 .outdated__text {
   flex: 1;
-  display: grid;
-  min-width: 0;
-  line-height: 1.35;
-}
-.outdated__text strong {
   color: var(--ink);
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-}
-.outdated__text small {
-  font-size: var(--fs-sm);
 }
 .outdated__failed {
   margin: 0;

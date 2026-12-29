@@ -6,6 +6,7 @@ package edge
 import (
 	"bufio"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"strconv"
@@ -81,14 +82,9 @@ func isPage(r *http.Request) bool {
 	return strings.HasPrefix(r.URL.Path, "/page/")
 }
 
-// isSound reports whether r has a part of a recording, which there is every few seconds
-// as long as somebody records.
-func isSound(r *http.Request) bool {
-	return r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/sound/")
-}
-
-// loggingMiddleware logs each HTTP request and records Prometheus metrics. An
-// page is only counted, for its address is a credential.
+// loggingMiddleware logs each HTTP request and records Prometheus metrics. A console that is
+// open asks all the time, so only a request to the API that has failed is in the log unless
+// somebody wants more. A page is only counted, for its address is a credential.
 // It uses r.Pattern (set by ServeMux in Go 1.22+) as the route label so that
 // parameterised routes like "GET …/tasks/{id}" are collapsed to a single
 // time series. When r.Pattern is empty it falls back to r.URL.Path.
@@ -129,11 +125,14 @@ func loggingMiddleware(next http.Handler, reg *metrics.Registry) http.Handler {
 			"route":  route,
 		}, dur.Seconds())
 
-		if strings.HasPrefix(r.URL.Path, "/api/") && (!isSound(r) || sw.status >= http.StatusBadRequest) {
-			logger.Handler.Info(r.Method+" "+r.URL.Path, "status", sw.status, "dur", dur.Round(time.Millisecond))
-		} else if !isPage(r) {
-			logger.Handler.Debug(r.Method+" "+r.URL.Path, "status", sw.status, "dur", dur.Round(time.Millisecond))
+		if isPage(r) {
+			return
 		}
+		level := slog.LevelDebug
+		if strings.HasPrefix(r.URL.Path, "/api/") && sw.status >= http.StatusBadRequest {
+			level = slog.LevelInfo
+		}
+		logger.Handler.Log(r.Context(), level, r.Method+" "+r.URL.Path, "status", sw.status, "dur", dur.Round(time.Millisecond))
 	})
 }
 

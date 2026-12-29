@@ -123,7 +123,9 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
-      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
+      // Who starts a task has decided about its date and what it is blocked by.
+      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral', title: 'Starts when another task ends' });
+      else notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
       if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });

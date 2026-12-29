@@ -17,7 +17,7 @@ const (
 	// Wait leaves the task in the backlog.
 	Wait Then = iota
 	// Start has an agent begin with it, see [Work.Start]. Without room for one more it stays in
-	// the backlog.
+	// the backlog, and is queued there when a person makes it.
 	Start
 	// Run has an agent begin with it at once, however many there are. The task never was in
 	// the backlog.

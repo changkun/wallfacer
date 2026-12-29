@@ -2,10 +2,10 @@
 // themes, and checks what only a browser can tell: that nothing breaks while a
 // screen is drawn, that its controls can be reached and its text be read.
 //
-//   node checks.mjs --base http://localhost:8099 [--only board,plan] [--shots <dir>]
+//   node checks.mjs --base http://localhost:8099 [--only board,plan] [--views 'desktop;phone'] [--shots <dir>]
 //
 // --shots writes a picture of each screen that has a fault. The exit code is 1
-// when something is wrong.
+// when something is wrong. A run that is stopped tells what it has found until then.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { inspect } from './inspect.mjs';
@@ -22,12 +22,15 @@ const VIEWS = [
   { name: 'phone', width: 390, height: 780 },
 ];
 const PHONE = VIEWS.at(-1);
+const wanted = arg('views', '').split(';').filter(Boolean);
 const fits = (scene, view) => !(scene.wide && view === PHONE) && !(scene.narrow && view !== PHONE);
 
 if (shots) mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch(BROWSER);
 const faults = new Map();
-const jobs = chosen().flatMap((name) => VIEWS.filter((v) => fits(SCENES[name], v)).map((view) => ({ name, view })));
+const jobs = chosen().flatMap((name) => VIEWS.filter((v) => (!wanted.length || wanted.includes(v.name)) && fits(SCENES[name], v)).map((view) => ({ name, view })));
+let seen = 0;
+process.once('SIGTERM', () => { tell(`stopped after ${seen} of ${jobs.length} screens`); process.exit(1); });
 await inParallel(jobs, AT_ONCE, async ({ name, view }) => {
   let wrong;
   let open;
@@ -39,6 +42,7 @@ await inParallel(jobs, AT_ONCE, async ({ name, view }) => {
     wrong = [`the screen did not come up: ${e.message.split('\n').slice(0, 4).join(' ')}`];
   }
   await open?.close();
+  seen++;
   // The same fault in several views is told once.
   for (const w of wrong) {
     const key = `${name}: ${w}`;
@@ -46,7 +50,10 @@ await inParallel(jobs, AT_ONCE, async ({ name, view }) => {
   }
 });
 await browser.close();
-
-for (const [fault, views] of [...faults].sort()) console.log(`✗ ${fault} [${views.length === VIEWS.length ? 'every view' : views.join('; ')}]`);
-console.log(faults.size ? `${faults.size} faults on ${jobs.length} screens` : `${jobs.length} screens, no fault`);
+tell(faults.size ? `${faults.size} faults on ${jobs.length} screens` : `${jobs.length} screens, no fault`);
 process.exit(faults.size ? 1 : 0);
+
+function tell(end) {
+  for (const [fault, views] of [...faults].sort()) console.log(`✗ ${fault} [${views.length === VIEWS.length ? 'every view' : views.join('; ')}]`);
+  console.log(end);
+}

@@ -47,11 +47,11 @@ const isRequest = (what: Act): what is Request => REQUESTS.some((r) => r.id === 
 const actions = computed<MenuItem<Act>[]>(() => [
   ...(barIsTight.value ? [{ id: 'shapes', label: 'Shapes', checked: props.shapes } as const] : []),
   ...REQUESTS.map(({ id, label, icon }, i) => ({
-    id, label, icon, separated: !i, disabled: props.empty, hint: i ? undefined : props.empty ? 'Draw something first' : props.selected ? 'About the selection' : 'About the whole drawing',
+    id, label, icon, separated: !i, disabled: props.empty, hint: i ? undefined : props.empty ? 'Draw something first' : props.selected ? 'Selection only' : undefined,
   })),
   { id: 'rename', label: 'Rename', icon: 'edit', separated: true },
   { id: 'save', label: 'Download', icon: 'download', disabled: props.empty, hint: 'Excalidraw file' },
-  { id: 'file', label: 'Open file…', icon: 'file', hint: 'As a new drawing' },
+  { id: 'file', label: 'Open file…', icon: 'file' },
   { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
 ]);
 function act(what: Act) {

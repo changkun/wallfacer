@@ -320,6 +320,8 @@ export interface BackupSettings {
   /** Fault is why the latest try has failed. It is absent after one that went well. */
   fault?: BackupFault;
   failed_at?: string;
+  /** Restore is the command that puts the last one back, or one that the person names. */
+  restore: string;
 }
 
 /** batchCreateResponse has the created tasks in the order they were sent. */
@@ -984,6 +986,12 @@ export interface CommentThread {
    * changes of a task.
    */
   receiver?: CommentReceiver;
+  /**
+   * Task is the one that was given the comment last, or empty. What its agent did about a
+   * comment on a file of the workspace is in that file once the task is merged. It is not set
+   * for the changes of a task.
+   */
+  task?: string;
   /** Shared is set when a team has the comment. The others are only on this computer. */
   shared?: boolean;
 }
@@ -1535,7 +1543,7 @@ export interface GoogleAppSettings {
 export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  /** longest dependency chain (node IDs) */
+  /** longest dependency chain of open work (node IDs) */
   critical_path: string[];
   /** node IDs whose prerequisites are unmet */
   blocked: string[];
@@ -1738,6 +1746,12 @@ export interface Landing {
    * workspace has chosen.
    */
   in_pull?: string[];
+  /**
+   * Commit are the changes of the person that kept the work from its target, and that the
+   * person has asked to have committed. It is empty as soon as that is done, so that what
+   * they change afterwards is not.
+   */
+  commit?: UncommittedFiles[];
   /** Returned is how often the agent was told that the work does not land. */
   returned?: number;
   /**
@@ -1791,6 +1805,8 @@ export interface LandingStop {
   text: string;
   /** what git or a command said */
   detail?: string;
+  /** Uncommitted is all that keeps the work from its target, when committing it is enough. */
+  uncommitted?: UncommittedFiles[];
 }
 
 /**
@@ -2356,6 +2372,8 @@ export interface OtherDevices {
    * the one that is used.
    */
   ways: DeviceWay[];
+  /** Command starts the server so that others reach it. It is absent when they can now. */
+  command?: string;
 }
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */
@@ -3957,7 +3975,7 @@ export interface SpeechModel {
 }
 
 /** A Problem is why nothing was written down. */
-export type SpeechProblem = 'failed' | 'limited' | 'no_model' | 'no_program' | 'nobody' | 'not_there' | 'refused' | 'silent' | 'too_long' | 'unfit' | 'unreachable';
+export type SpeechProblem = 'failed' | 'limited' | 'no_address' | 'no_model' | 'no_program' | 'nobody' | 'not_there' | 'refused' | 'silent' | 'too_long' | 'unfit' | 'unreachable';
 
 /** speechProgram is whisper-cli on this computer. */
 export interface SpeechProgram {
@@ -4311,6 +4329,12 @@ export interface Task {
    */
   scheduled_at?: string;
   /**
+   * QueuedAt is when a person has started the task while as many ran as may at once. It
+   * starts as soon as there is room, before the ones that nobody has started, whether or not
+   * the workspace starts tasks. It is nil once the task has started or left the backlog.
+   */
+  queued_at?: string;
+  /**
    * FailureCategory is why the task failed last. It is set before the task
    * becomes TaskStatusFailed, because a retry is decided by it at that moment.
    * Empty when the task has not failed.
@@ -4430,9 +4454,8 @@ export interface TaskAbout {
 export type TaskAboutKind = 'error' | 'issue';
 
 /**
- * TaskCommit preserves a commit as first observed, before an agent amend,
- * task rebase, or snapshot cleanup can make its object unreachable.
- * Patches live in task blobs, never in the board's Task payload.
+ * TaskCommit is a commit of a task with its patch, which stays when the working copy and with
+ * it the commit itself is gone. Patches live in task blobs, never in the board's Task payload.
  */
 export interface TaskCommit {
   repository: string;
@@ -4441,6 +4464,8 @@ export interface TaskCommit {
   author: string;
   authored_at: string;
   attempt: number;
+  /** Landing is how often work of the task had landed before. */
+  landing?: number;
   turn: number;
   patch: string;
   patch_truncated?: boolean;
@@ -4848,6 +4873,16 @@ export interface TurnUsageRecord {
   stop_reason?: string;
   sandbox?: HarnessID;
   sub_agent?: SandboxActivity;
+}
+
+/**
+ * UncommittedFiles are files in a folder of the person that they have changed since the last
+ * commit.
+ */
+export interface UncommittedFiles {
+  folder: string;
+  /** relative to the folder */
+  files: string[];
 }
 
 /** unreadIssues are those of one tracker that are missing in a list for the same reason. */

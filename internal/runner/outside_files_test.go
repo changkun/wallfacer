@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -166,7 +167,7 @@ func TestFiles_Stay(t *testing.T) {
 		},
 		"a merge half way": {
 			prepare: func(_ *store.Task, wt string) {
-				writeFile(t, filepath.Join(git(t, wt, "rev-parse", "--absolute-git-dir"), "MERGE_HEAD"), git(t, wt, "rev-parse", "HEAD")+"\n")
+				writeFile(t, filepath.Join(git(t, wt, "rev-parse", "--absolute-git-dir"), "MERGE_HEAD"), testrepo.Tip(t, wt, "HEAD")+"\n")
 			},
 			why: func(err error) bool { _, ok := errors.AsType[*runner.Unfinished](err); return ok },
 		},

@@ -182,8 +182,7 @@ func TestTaskRequest_TestRunStartsWithoutAFreeSlot(t *testing.T) {
 	start := func() *httptest.ResponseRecorder {
 		return a.patch(id, `{"status":"in_progress"}`)
 	}
-	wantReply(t, start(), http.StatusConflict, `"code":"parallel_limit"`)
-	wantReply(t, start(), http.StatusConflict, `"details":{"limit":1}`)
+	wantReply(t, start(), http.StatusOK, `"status":"backlog"`)
 	must(t, a.s.UpdateTaskTestRun(t.Context(), id, true, ""))
 	wantReply(t, start(), http.StatusOK, `"status":"in_progress"`)
 	if run, _ := a.r.run(id); run.session != "sess-1" {

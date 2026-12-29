@@ -47,7 +47,7 @@ func (a *aTeam) says(r rules.Rules) {
 func ofAcme(t *testing.T, name string) (repo, origin string) {
 	t.Helper()
 	repo = runner.NewRepo(t)
-	origin = publish(t, repo)
+	origin = testrepo.Publish(t, repo)
 	testrepo.Behind(t, repo, "git@github.com:acme/"+name+".git", origin, testrepo.Write)
 	return repo, origin
 }
@@ -59,7 +59,7 @@ func TestRules_HowWorkLands(t *testing.T) {
 	team := joins(t)
 	repo, origin := ofAcme(t, "tally")
 	own := runner.NewRepo(t)
-	ownOrigin := publish(t, own)
+	ownOrigin := testrepo.Publish(t, own)
 	h := &host{t: t, origins: map[string]string{repo: origin, own: ownOrigin}}
 	b := serverIn(t, shipsFrom(t, push, repo, own), nil, h.serve, team.serve)
 
@@ -153,7 +153,7 @@ func TestRules_WhoLooksBefore(t *testing.T) {
 		}
 	}
 	automation := store.Acceptance{By: store.TriggerAutoSubmit}
-	const text = "Acme requires a review by an agent before the merge. Start a review, then accept the work again."
+	const text = "Acme requires a review by an agent before the merge. Start a review, then select Merge again."
 
 	team.says(rules.Rules{Review: rules.ByAgent})
 	wantStop(t, b.land(task), store.ProblemReview, text)

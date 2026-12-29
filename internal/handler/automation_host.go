@@ -47,7 +47,7 @@ func (b *Board) lookAtHost(ctx context.Context) {
 			continue
 		}
 		if remote := b.remoteOf(folder); remote != nil {
-			b.lookAtRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(folder)}, folder, repairs, revises)
+			b.lookAtRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(ctx, folder)}, folder, repairs, revises)
 		}
 	}
 }

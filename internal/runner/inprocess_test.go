@@ -29,6 +29,7 @@ import (
 	"latere.ai/x/wallfacer/internal/inprocess/modeltest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // writeEnvFile writes lines to a temp .env file and returns its path.
@@ -307,7 +308,7 @@ func TestRun_NothingToRunOn(t *testing.T) {
 				Dynamic: true,
 				Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
 			})
-			initialHash := gitRun(t, repo, "rev-parse", "HEAD")
+			initialHash := testrepo.Tip(t, repo, "HEAD")
 
 			ctx := context.Background()
 			task, err := s.CreateTaskWithOptions(ctx, tc.opts)
@@ -359,7 +360,7 @@ func TestRun_NothingToRunOn(t *testing.T) {
 			if !strings.Contains(errEvents[0]["detail"], tc.detail) {
 				t.Errorf("error event detail = %q, want %q", errEvents[0]["detail"], tc.detail)
 			}
-			if finalHash := gitRun(t, repo, "rev-parse", "HEAD"); finalHash != initialHash {
+			if finalHash := testrepo.Tip(t, repo, "HEAD"); finalHash != initialHash {
 				t.Errorf("default branch moved from %s to %s; a refused run must not commit", initialHash, finalHash)
 			}
 			if _, statErr := os.Stat(filepath.Join(repo, "refused-marker.txt")); statErr == nil {

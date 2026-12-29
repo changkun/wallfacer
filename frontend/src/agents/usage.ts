@@ -13,7 +13,8 @@ export interface Usage {
 
 /** What a workflow has worked on: a task whose agents have begun. */
 export const hasRun = (t: Task) => t.kind !== 'routine' && !!t.steps?.length;
-export const workflowOfTask = (t: Task) => t.flow_id || USUAL;
+const workflowOfTask = (t: Task) => t.flow_id || USUAL;
+export const runsOf = (tasks: readonly Task[], workflow: string) => tasks.filter((t) => hasRun(t) && workflowOfTask(t) === workflow);
 
 export function usageOf(tasks: readonly Task[]): Usage {
   const usage: Usage = { workflows: new Map(), agents: new Map() };

@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -220,6 +221,10 @@ type part struct {
 	target   string // the branch that the work belongs on; empty for a plain folder
 	recorded string // the last commit that an earlier landing has recorded here
 
+	// As it is when a try to bring the work begins.
+	way  shipchoice.Land // how the work gets to others
+	onto string          // the name of the target on the remote
+
 	base, tip string // what is published: the commit that the work is on, and its last one
 	empty     bool   // there is nothing to bring
 	changes   *foldercopy.Changes
@@ -263,6 +268,9 @@ func (l *landing) land(task *store.Task) error {
 		if err := l.r.line.waitTurn(l); err != nil {
 			return err
 		}
+		if err := l.commitForPerson(); err != nil {
+			return err
+		}
 		err := l.bringAll(task, parts)
 		if still, ok := errors.AsType[*standstill](err); ok {
 			logger.Runner.Warn("the line of a repository stands still", "task", l.id, "folder", still.Folder, "why", err)
@@ -285,10 +293,10 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 			folder: folder, worktree: task.WorktreePaths[folder], branch: task.BranchName, pull: task.Pulls[folder], wanted: task.WantsPull(folder),
 			landed: task.Landing.In[folder].Done, recorded: cmp.Or(task.CommitHashes[folder], task.BaseCommitHashes[folder]),
 		}
-		p.plain = foldercopy.Is(p.worktree) || !isRepository(folder)
+		p.plain = isPlain(p.copy())
 		if !p.plain && !p.landed {
 			var err error
-			if p.target, err = Target(task, folder); err != nil {
+			if p.target, err = Target(l.ctx, task, folder); err != nil {
 				return nil, forPerson(store.ProblemLost, err, "The branch of %s could not be found.", p.name())
 			}
 			at, err := readTips(l.ctx, folder, p.target)
@@ -339,7 +347,7 @@ func (l *landing) bringAll(task *store.Task, parts []*part) error {
 			return err
 		}
 		if try == constants.MaxLandingTries {
-			return forPerson(store.ProblemOther, nil, "The branch changed %d times during the merge. Accept the work again.", try)
+			return forPerson(store.ProblemOther, nil, "The branch changed %d times during the merge. To try again, %s.", try, l.mergeAgain())
 		}
 	}
 }
@@ -384,6 +392,9 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	if err := l.canPublish(parts); err != nil {
 		return err
 	}
+	if err := l.r.captureTaskCommits(l.ctx, l.id, task.Turns); err != nil { // as the targets get them
+		return err
+	}
 	for _, p := range parts {
 		if err := l.step(store.StepPublish, constants.LandingStepTimeout, func(ctx context.Context) error {
 			return l.publish(ctx, p)
@@ -404,8 +415,6 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	return nil
 }
 
-func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor(l.home, p.folder) }
-
 // hooks returns what runs before the work of a part is published.
 func (l *landing) hooks(p *part) []hooks.Hook {
 	return l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)
@@ -421,24 +430,17 @@ func (l *landing) commands(p *part) []string {
 	return lines
 }
 
-// way returns how the work of a part gets to others.
-func (l *landing) way(p *part) shipchoice.Land {
-	if p.plain {
-		return shipchoice.LandHere
-	}
-	return l.r.wayOf(l.ctx, l.home, l.task, p.folder)
-}
-
 // findBase finds the commit that the work of a part is put on, and whether an
 // earlier try has published it.
 func (l *landing) findBase(ctx context.Context, p *part) error {
+	p.way = shipchoice.LandHere
 	if p.plain {
 		return nil
 	}
 	p.base, p.published, p.empty, p.merged = "", false, false, false
-	way := l.way(p)
-	if way != shipchoice.LandHere || p.pull.IsOpen() {
-		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || way != shipchoice.LandHere) {
+	p.way, p.onto = l.r.wayOf(ctx, l.home, l.task, p.folder), gitbranch.Upstream(ctx, p.folder, p.target)
+	if p.way != shipchoice.LandHere || p.pull.IsOpen() {
+		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || p.way != shipchoice.LandHere) {
 			if ctx.Err() != nil {
 				return err
 			}
@@ -452,14 +454,14 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 	if _, err := l.isMerged(ctx, p); err != nil || p.merged {
 		return err
 	}
-	if err := l.askHost(ctx, p, way); err != nil || p.published {
+	if err := l.askHost(ctx, p, p.way); err != nil || p.published {
 		return err
 	}
-	at, err := readTips(ctx, p.folder, p.target)
+	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
 	if err != nil {
 		return err
 	}
-	if p.base, err = baseOf(ctx, p.folder, p.target, at, way); err != nil {
+	if p.base, err = baseOf(ctx, p.folder, p.target, at, p.way); err != nil {
 		return err
 	}
 	if p.base == "" {
@@ -526,13 +528,16 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	} else if err != nil {
 		return err
 	}
-	if err := l.r.build(ctx, p, l.way(p)); err != nil {
+	if err := l.r.build(ctx, p, p.way); err != nil {
 		return err
 	}
 	if err := l.finishMessages(ctx, task, p); err != nil {
 		return err
 	}
 	l.putOn(ctx, task.Tested[p.folder], p.folder, p.base)
+	if head, err := p.copy().Head(ctx); err != nil || head == p.tip { // the folder has it already
+		return err
+	}
 	var err error
 	p.tip, err = p.copy().Deliver(ctx)
 	return err
@@ -545,7 +550,7 @@ func (r *Runner) build(ctx context.Context, p *part, way shipchoice.Land) error 
 		return err
 	}
 	if way.ByPull() {
-		published, err := gitbranch.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
+		published, err := gitref.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
 		if err != nil {
 			return err
 		}
@@ -569,7 +574,7 @@ func (r *Runner) rebase(ctx context.Context, p *part) error {
 	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
 		return r.conflictMessage(ctx, p, incoming{branch: p.target, commit: p.base, from: from}, conflict.Files)
 	}
-	if err != nil {
+	if err != nil || start == p.base {
 		return err
 	}
 	return p.copy().Rebased(ctx, p.base)
@@ -620,7 +625,7 @@ func few(files []string) string {
 // and they see the result before it is written over their files.
 func (l *landing) compareCopy(ctx context.Context, p *part) error {
 	var err error
-	if p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD"); err != nil {
+	if p.tip, err = gitref.Tip(ctx, p.worktree, "HEAD"); err != nil {
 		return err
 	}
 	if p.changes, err = foldercopy.Compare(p.worktree, p.folder); err != nil {
@@ -645,7 +650,7 @@ func (l *landing) compareCopy(ctx context.Context, p *part) error {
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
 		Text: fmt.Sprintf("Somebody has changed files in %s that you have changed as well. Bring both changes together in your files. "+
 			"Do not change anything below `.git`. Their version of each file, relative to %s:\n\n%s", p.folder, p.worktree, list.String()),
-		note:   fmt.Sprintf("Files in %s were also changed by someone else: %s. The agent merges both. Check the result, then accept it again.", p.name(), few(p.changes.Clash)),
+		note:   fmt.Sprintf("Files in %s were also changed by someone else: %s. The agent merges both. Check the result, then %s.", p.name(), few(p.changes.Clash), l.mergeAgain()),
 		looked: true,
 	}
 }
@@ -673,7 +678,7 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 	case hooks.Stopped:
 		return end.err
 	case hooks.Impossible:
-		return forPerson(store.ProblemCheck, end.err, "The check `%s` did not finish in %s.", line, p.name())
+		return forPerson(store.ProblemCheck, end.err, "The check `%s` could not run in %s.", line, p.name())
 	}
 	onto := p.name()
 	if !p.plain {
@@ -704,13 +709,20 @@ func lastPart(text string, limit int) string {
 // published, so that a task does not land by halves for a reason that was there
 // from the beginning. It then stores what is about to be published.
 func (l *landing) canPublish(parts []*part) error {
+	var blocked []error
 	for _, p := range parts {
-		if p.plain || p.empty || p.merged || l.way(p) != shipchoice.LandHere {
+		if p.plain || p.empty || p.merged || p.way != shipchoice.LandHere {
 			continue
 		}
-		if err := l.inTheWay(p, gitbranch.CanForward(l.ctx, p.folder, p.target, p.tip)); err != nil {
+		err := l.inTheWay(p, gitbranch.CanForward(l.ctx, p.folder, p.target, p.tip))
+		if _, isBlocked := errors.AsType[*toPerson](err); isBlocked {
+			blocked = append(blocked, err)
+		} else if err != nil {
 			return err
 		}
+	}
+	if len(blocked) > 0 {
+		return allBlocked(blocked)
 	}
 	for _, p := range parts {
 		if p.empty || p.published {
@@ -736,15 +748,14 @@ func (l *landing) publish(ctx context.Context, p *part) error {
 	if p.empty || p.published {
 		return nil
 	}
-	return publishers[l.way(p)](l, ctx, p)
+	return publishers[p.way](l, ctx, p)
 }
 
 func (l *landing) push(ctx context.Context, p *part) error {
-	onto := gitbranch.Upstream(ctx, p.folder, p.target)
-	if err := l.send(ctx, p, onto); err != nil {
+	if err := l.send(ctx, p, p.onto); err != nil {
 		return err
 	}
-	l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", onto, p.name(), short(p.tip)))
+	l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", p.onto, p.name(), short(p.tip)))
 	return nil
 }
 
@@ -760,7 +771,7 @@ func (l *landing) send(ctx context.Context, p *part, onto string) error {
 	case isRefusal:
 		text := fmt.Sprintf("The remote of %s rejected the push to %s.", p.name(), onto)
 		if _, known := l.r.repoOnHost(p.folder); known && onto == p.target {
-			text += " If it requires pull requests, choose them in the workspace settings and accept the work again."
+			text += fmt.Sprintf(" If it requires pull requests, choose them in the workspace settings, then %s.", l.mergeAgain())
 		}
 		return forPerson(store.ProblemRefused, errors.New(refused.Output), "%s", text)
 	case ctx.Err() != nil:
@@ -795,7 +806,7 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 			l.note(fmt.Sprintf("The pull request #%d of %s was merged as commit %s.", p.pull.Number, p.name(), short(p.tip)))
 		}
 		return errors.Join(l.followMerge(ctx, p), l.landedIn(p.folder, got))
-	case l.way(p) == shipchoice.LandHere:
+	case p.way == shipchoice.LandHere:
 		if err := l.inTheWay(p, gitbranch.Forward(ctx, p.folder, p.target, p.tip)); err != nil {
 			return err
 		}
@@ -819,7 +830,7 @@ func (l *landing) leavePull(p *part) {
 // followMerge is follow for a pull request, which somebody can have merged into
 // another branch.
 func (l *landing) followMerge(ctx context.Context, p *part) error {
-	at, err := readTips(ctx, p.folder, p.target)
+	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
 	if err != nil || at.remote == "" {
 		return err
 	}
@@ -833,7 +844,7 @@ func (l *landing) followMerge(ctx context.Context, p *part) error {
 // follow moves the branch of this computer to what was published. The work is
 // safe by now, so what keeps the branch where it is does not hold up the task.
 func (l *landing) follow(ctx context.Context, p *part) {
-	if here, err := gitbranch.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
+	if here, err := gitref.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
 		return // the person has no such branch
 	}
 	err := gitbranch.Forward(ctx, p.folder, p.target, p.tip)
@@ -846,34 +857,6 @@ func (l *landing) follow(ctx context.Context, p *part) {
 		l.note(fmt.Sprintf("%s in %s has new commits and was not updated.", p.target, p.name()))
 	default:
 		l.note(fmt.Sprintf("%s in %s was not updated: %v", p.target, p.name(), err))
-	}
-}
-
-// inTheWay puts into words what keeps a branch of this computer from moving.
-func (l *landing) inTheWay(p *part, err error) error {
-	if errors.Is(err, gitbranch.ErrMoved) {
-		return errMoved
-	}
-	blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
-	if !ok {
-		return err
-	}
-	var detail error
-	if len(blocked.Files) == 0 && blocked.Said != "" {
-		detail = errors.New(blocked.Said)
-	}
-	return forPerson(store.ProblemInTheWay, detail, "%s in %s cannot be updated because of %s. Resolve that, then accept the work again.",
-		p.target, p.name(), whatIsInTheWay(blocked))
-}
-
-func whatIsInTheWay(b *gitbranch.InTheWay) string {
-	switch {
-	case b.Busy:
-		return "an unfinished rebase, merge or bisect"
-	case len(b.Files) > 0:
-		return "your uncommitted changes in " + few(b.Files)
-	default:
-		return "the state of the folder"
 	}
 }
 

@@ -24,7 +24,7 @@ func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, e
 	if base, err := ForkPoint(ctx, task, folder); err == nil {
 		return base, nil
 	}
-	return Target(task, folder)
+	return Target(ctx, task, folder)
 }
 
 // lookPaths name the files whose changes a person looks at before the work of the home
@@ -87,7 +87,7 @@ func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) erro
 	case len(task.Landing.LookedAt) == 0:
 		return forPerson(store.ProblemLook, nil, "%s must be reviewed by a person before the merge.", few(namesOf(missing)))
 	default:
-		return forPerson(store.ProblemLook, nil, "%s has changed since your review. Review it again, then accept the work.", few(namesOf(missing)))
+		return forPerson(store.ProblemLook, nil, "%s has changed since your review. Review it, then %s.", few(namesOf(missing)), l.mergeAgain())
 	}
 }
 

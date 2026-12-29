@@ -10,26 +10,14 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
-
-// publish gives the repository a remote that has its main branch, and returns the
-// bare repository that this is.
-func publish(t *testing.T, repo string) (origin string) {
-	t.Helper()
-	origin = t.TempDir()
-	git(t, origin, "init", "-q", "--bare", "-b", "main")
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "push", "-q", "-u", "origin", "main")
-	return origin
-}
 
 // clone returns the working copy that somebody else has of the remote.
 func clone(t *testing.T, origin string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "clone")
-	git(t, origin, "clone", "-q", origin, dir)
-	git(t, dir, "config", "user.name", "Other")
-	git(t, dir, "config", "user.email", "other@example.com")
+	git(t, origin, "clone", "-q", "-c", "user.name=Other", "-c", "user.email=other@example.com", origin, dir)
 	return dir
 }
 
@@ -45,7 +33,7 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 
 	git(t, repo, "switch", "-q", "--orphan", "other")
 	commit(t, repo, "other.txt", "of another history")
-	if got, err := runner.Target(task, repo); got != "main" || err != nil {
+	if got, err := runner.Target(t.Context(), task, repo); got != "main" || err != nil {
 		t.Errorf("the target is %q (%v), want main", got, err)
 	}
 	if n, err := runner.Behind(t.Context(), task, repo, shipchoice.LandHere); n != 0 || err != nil {
@@ -60,6 +48,19 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 	git(t, repo, "switch", "-q", "other")
 	if n, err := runner.Behind(t.Context(), task, repo, shipchoice.LandHere); n != 1 || err != nil {
 		t.Errorf("behind by %d (%v), want 1", n, err)
+	}
+}
+
+// TestEdge_TheTargetIsGoneAndNothingIsCommitted checks that a task without a commit of its own has
+// none whatever became of the branch that it began from.
+func TestEdge_TheTargetIsGoneAndNothingIsCommitted(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	git(t, repo, "branch", "-m", "main", "trunk")
+	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 0 || err != nil {
+		t.Errorf("the task has %d commits (%v), want none", len(commits), err)
 	}
 }
 
@@ -82,7 +83,7 @@ func TestEdge_ANewStartHasTheBranchOfToday(t *testing.T) {
 func TestEdge_BehindTheRemote(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := newBench(t, []string{repo}, nil)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "of the task")

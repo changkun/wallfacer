@@ -1,17 +1,24 @@
 <script setup lang="ts">
 // An entry in the agenda: when, what, and that something happens then.
 import { computed } from 'vue';
-import { time } from '../lib/format';
+import { addDays } from '../lib/days';
+import { time, times } from '../lib/format';
 import { timesText } from '../routines/schedule';
 import AppIcon from '../ui/AppIcon.vue';
 import { coversDay, callIsOn, type Entry } from './entries';
 
 const props = defineProps<{ entry: Entry; day: number; now: number; chosen?: boolean }>();
-const emit = defineEmits<{ open: [] }>();
+const emit = defineEmits<{ open: [HTMLElement] }>();
 
 const whole = computed(() => coversDay(props.entry, props.day));
-const from = computed(() => (whole.value ? 'All day' : props.entry.start < props.day ? `until ${time(props.entry.end)}` : time(props.entry.start)));
-const until = computed(() => (whole.value || props.entry.end === props.entry.start || props.entry.start < props.day ? '' : time(props.entry.end)));
+/** Of an event over midnight each day has its own part: "from 22:00", "until 01:00". */
+const when = computed(() => {
+  const { start, end } = props.entry;
+  if (whole.value) return 'All day';
+  if (start < props.day) return `until ${time(end)}`;
+  if (end > addDays(props.day, 1)) return `from ${time(start)}`;
+  return times(start, end);
+});
 const facts = computed(() => {
   const { event, task } = props.entry;
   if (!task) return event?.place && !/^https?:/.test(event.place) ? event.place : '';
@@ -33,8 +40,8 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
 
 <template>
   <li class="agenda-row" :class="{ over, chosen }">
-    <button type="button" class="agenda-row__open" :aria-current="chosen || undefined" @click="emit('open')">
-      <span class="agenda-row__time"><span>{{ from }}</span><span v-if="until" class="agenda-row__until">{{ until }}</span></span>
+    <button type="button" class="agenda-row__open" :aria-current="chosen || undefined" @click="emit('open', $event.currentTarget as HTMLElement)">
+      <span class="agenda-row__time">{{ when }}</span>
       <span v-if="entry.task?.kind === 'routine'" class="agenda-row__mark" role="img" aria-label="Routine" title="Routine"><AppIcon name="routines" :size="13" /></span>
       <AppIcon v-else-if="entry.task" class="agenda-row__mark" name="play" :size="13" />
       <span v-else class="agenda-row__dot" :style="{ '--of': entry.color }" />
@@ -66,7 +73,7 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
 .agenda-row__open {
   flex: 1;
   display: grid;
-  grid-template-columns: 72px 13px 1fr auto;
+  grid-template-columns: var(--agenda-time) 13px 1fr auto;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -80,15 +87,10 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   cursor: pointer;
 }
 .agenda-row__time {
-  display: flex;
-  flex-direction: column;
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-  line-height: 1.35;
+  white-space: nowrap;
   color: var(--ink-2);
-}
-.agenda-row__until {
-  color: var(--ink-3);
 }
 .agenda-row__mark {
   display: flex;
@@ -103,7 +105,8 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
 }
 .agenda-row__what {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: 10px;
   min-width: 0;
 }
 .agenda-row__title,
@@ -113,9 +116,13 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   white-space: nowrap;
 }
 .agenda-row__title {
+  flex: 0 1 auto;
   font-size: var(--fs-base);
 }
+/* The title goes before the place, which is cut first. */
 .agenda-row__facts {
+  flex: 0 9999 auto;
+  min-width: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }

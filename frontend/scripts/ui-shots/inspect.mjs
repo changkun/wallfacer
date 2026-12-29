@@ -138,6 +138,8 @@ export function inspect({ foreign }) {
       const full = [el, ...parents(el)].some((p) => p.title || p.getAttribute('aria-label')) || el.querySelector('[title]');
       if (!full) say('text is cut off and nothing shows the rest', el, `(${el.scrollWidth - el.clientWidth}px missing)`);
     }
+    // What hides its overflow also hides the part of a "g" that is below a line that is as high as the letters.
+    if (/hidden|clip/.test(s.overflowY) && parseFloat(s.lineHeight) < parseFloat(s.fontSize) * 1.2) say('letters are cut off below the line', el, `(line of ${s.lineHeight} for letters of ${s.fontSize})`);
   }
 
   // 4. A pull beyond the end moves only the pane under the pointer.

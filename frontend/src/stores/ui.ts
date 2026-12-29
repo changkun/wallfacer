@@ -23,6 +23,8 @@ export const useUiStore = defineStore('ui', () => {
   }
   // The workspace whose settings are open.
   const editWorkspaceId = ref<string | null>(null);
+  // The switch in them that the person asked for, by its name.
+  const editWorkspaceSwitch = ref('');
   // The folder of a new workspace, while it is asked to whom that belongs.
   const folderToGive = ref('');
   const showSystemPrompts = ref(false);
@@ -38,7 +40,7 @@ export const useUiStore = defineStore('ui', () => {
   const editTaskId = ref<string | null>(null);
   // The task whose work the person accepts, the changes to look at before, and what they have
   // said about it so far.
-  const lookFirst = shallowRef<{ task: string; files: LookFile[]; body: { message?: string; pull_request?: boolean; anyway?: RuleExcuse[] } } | null>(null);
+  const lookFirst = shallowRef<{ task: string; files: LookFile[]; body: { message?: string; pull_request?: boolean; commit_changes?: boolean; anyway?: RuleExcuse[] } } | null>(null);
   // The task that the person leaves to somebody else.
   const handOverTaskId = ref<string | null>(null);
   // The board of the team for which a folder is asked.
@@ -57,7 +59,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     showPalette, paletteSeed, openPaletteWith,
-    showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive, editWorkspaceId, showSystemPrompts,
+    showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive, editWorkspaceId, editWorkspaceSwitch, showSystemPrompts,
     switchingWorkspace, railOpen,
     newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showTrash,
     dispatchedIds, markDispatched, consumeDispatched,

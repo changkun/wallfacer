@@ -4,7 +4,7 @@
 import { computed, onMounted, toRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { watchThemeReinit } from '../ui/diagram/diagrams';
-import { PLAN } from '../lib/links';
+import { SPECS } from '../lib/links';
 import { useFileComments } from '../comments/fileComments';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
@@ -23,6 +23,8 @@ import RoadmapPage from './RoadmapPage.vue';
 import SpecList from './SpecList.vue';
 import SpecPage from './SpecPage.vue';
 import { usePlanAddress } from './usePlanAddress';
+
+defineProps<{ /** There is no list to show. */ nothing: boolean }>();
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -48,20 +50,20 @@ const list = {
   loading: toRef(specs, 'loading'),
   reload: specs.fetchTree,
 };
-// Only the server can say that there are no specs; a failed load is no reason
-// to start from nothing.
-const empty = computed(() => specs.loaded && !specs.folders.some((f) => f.nodes.length || f.roadmap) && !specs.focusedTaskId);
+const empty = computed(() => specs.none && !specs.focusedTaskId);
 
-const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view));
-useOneThing(() => (open.value && !empty.value ? { label: 'All specs', to: PLAN } : undefined));
+const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view === 'next'));
+useOneThing(() => (open.value && !empty.value ? { label: 'All specs', to: SPECS } : undefined));
 const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] || '');
 </script>
 
 <template>
   <div class="plan under-bar" :class="{ 'has-page': open }">
-    <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
-    <PaneEdge v-show="!folded" class="plan__edge" :edge="pane.edge" />
-    <PaneRail class="plan__rail" :pane="pane" />
+    <template v-if="!nothing">
+      <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
+      <PaneEdge v-show="!folded" class="plan__edge" :edge="pane.edge" />
+      <PaneRail class="plan__rail" :pane="pane" />
+    </template>
 
     <div class="plan__page" data-plan-pane>
       <div v-if="!specs.loaded || specs.error" class="plan__state"><LoadState :of="list" failed="The specs could not be loaded."><template #default /></LoadState></div>

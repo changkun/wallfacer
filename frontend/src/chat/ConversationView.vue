@@ -60,6 +60,7 @@ const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.tur
 const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.value.answer && !chats.waiting(props.chat).length
   && !talk.value.history.error.value && (talk.value.history.data.value !== undefined));
 
+const newSpec = computed(() => isNewSpec(chats.kept(props.chat).text));
 const writing = computed(() => !!chats.kept(props.chat).text || chats.kept(props.chat).files.length > 0);
 
 const { needs, atWork } = useWorkNow();
@@ -111,7 +112,8 @@ defineExpose({ focus: () => composer.value?.focus() });
 
 <template>
   <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }">
-    <h2 v-if="empty && start" class="talk__line talk__title">{{ start }}</h2>
+    <!-- A new spec has its own question, in the field. This one leaves its room. -->
+    <h2 v-if="empty && start" class="talk__line talk__title" :style="{ visibility: newSpec ? 'hidden' : undefined }">{{ start }}</h2>
     <div v-show="!empty" class="talk__log" tabindex="0" role="log" aria-label="Messages">
       <div ref="content" class="talk__line talk__content">
         <LoadState :of="talk.history" failed="The messages could not be loaded.">

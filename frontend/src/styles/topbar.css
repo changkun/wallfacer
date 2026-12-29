@@ -52,9 +52,10 @@
   flex: none;
   justify-content: flex-end;
 }
-/* What can be narrower than it wants, such as a search, which has all the room of a tight bar. */
+/* What can be narrower than it wants, such as a search, which has all the room of a tight bar.
+   The bar lays it out itself: tools that shrink as one push their buttons over what is before. */
 .topbar__tools:has(> .topbar__yields) {
-  flex-shrink: 1;
+  display: contents;
 }
 .topbar .topbar__tools > .topbar__yields {
   flex: 0 1 auto;
@@ -132,7 +133,6 @@
 .topbar--tight:has(> .topbar__tools > .topbar__yields) > .topbar__beside {
   flex-grow: 0;
 }
-.topbar--tight > .topbar__tools:has(> .topbar__yields),
 .topbar--tight > .topbar__tools > .topbar__yields {
   flex-grow: 1;
 }

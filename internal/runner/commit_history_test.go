@@ -43,6 +43,8 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The target has moved, so that the commits are written anew when they reach it.
+	gitRun(t, repo, "commit", "--allow-empty", "-m", "of somebody else")
 	landWork(t, s, r, task.ID, store.TaskStatusDone)
 	if _, err := os.Stat(wt); !os.IsNotExist(err) {
 		t.Fatal("commit did not clean up worktree")
@@ -60,6 +62,9 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 	}
 	if history[0].Turn != 1 || history[1].Turn != 2 {
 		t.Fatal("feedback turn attribution lost")
+	}
+	if on := gitRun(t, repo, "log", "--reverse", "--format=%H", "-2", "main"); on != history[0].Hash+"\n"+history[1].Hash {
+		t.Fatalf("the history has %s and %s, main has %s", history[0].Hash, history[1].Hash, on)
 	}
 	reopened, err := storetest.NewFileStore(t, s.DataDir())
 	if err != nil {
@@ -111,8 +116,8 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 	writeCommit(a, "amended", true)
 	writeCommit(b, "other repository", false)
 	live, err := TaskCommits(ctx, s, task.ID)
-	if err != nil || len(live) != 3 {
-		t.Fatalf("live discovery omitted amended or other-repo commit: %v", err)
+	if err != nil || len(live) != 2 || live[0].Subject != "amended" || live[1].Subject != "other repository" {
+		t.Fatalf("commits %+v, %v, want those of both repositories as they are now", live, err)
 	}
 	saved, _ := s.GetTaskCommits(task.ID)
 	if len(saved) != 1 {
@@ -135,11 +140,11 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.GetTaskCommits(task.ID)
-	if err != nil || len(got) != 4 {
+	if err != nil || len(got) != 3 {
 		t.Fatalf("history after retry: %v", err)
 	}
-	if got[0].Turn != 1 || got[0].Attempt != 1 || !strings.Contains(got[0].Patch, "+original") {
-		t.Fatal("amend erased original observation")
+	if got[0].Turn != 2 || got[0].Attempt != 1 || !strings.Contains(got[0].Patch, "+amended") {
+		t.Fatal("the commit of the first attempt is lost")
 	}
 	last := got[len(got)-1]
 	if last.Attempt != 2 || last.Turn != 1 || !strings.Contains(last.Patch, "+retry change") {
@@ -242,7 +247,7 @@ func TestTaskCommitsWhileTheWorktreeGoes(t *testing.T) {
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: t.TempDir()}, "task"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AppendTaskCommits(task.ID, []store.TaskCommit{{Repository: repo, Hash: "a1", Subject: "saved before"}}); err != nil {
+	if err := s.SaveTaskCommits(task.ID, []store.TaskCommit{{Repository: repo, Hash: "a1", Subject: "saved before"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := TaskCommits(ctx, s, task.ID); err == nil {

@@ -15,6 +15,8 @@ export function newTasks(ids: string[]): { label: string; to: RouteLocationPathR
   return ids.length === 1 ? { label: 'Open task', to: taskLink(ids[0]) } : { label: 'Open board', to: { path: BOARD } };
 }
 
+export const ROUTINES: RouteLocationPathRaw = { path: '/schedule', query: { tab: 'routines' } };
+
 export const CHAT = '/chat';
 
 /** The chat that is chosen, which a narrow screen shows in place of the list. */
@@ -24,6 +26,9 @@ export const OPEN_CHAT: RouteLocationPathRaw = { path: CHAT, query: { view: 'cha
 export const CONNECT = '/connect';
 
 export const PLAN = '/plan';
+
+/** The plan as a list, with nothing open. */
+export const SPECS: RouteLocationPathRaw = { path: PLAN, query: { view: 'list' } };
 
 /** What comes next in the plan, which a narrow screen shows in place of the list. */
 export const NEXT: RouteLocationPathRaw = { path: PLAN, query: { view: 'next' } };

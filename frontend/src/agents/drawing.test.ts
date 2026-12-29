@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { draw, HEIGHT, PERSON, TASK, type Drawing } from './drawing';
+import { draw, FIRST, HEIGHT, PERSON, TASK, type Drawing } from './drawing';
 import type { Coordination, Step } from './workflow';
 
 /** "a b,c>a" for a first, and then b beside c, which sends work back to a. */
@@ -17,7 +17,8 @@ test.each<[string, Coordination, number]>([
   ['a b c d e f g h', 'lead', 300], ['a b c d e f g h', 'mesh', 900],
 ])('%s as %s is drawn whole at %i', (text, how, width) => {
   const { boxes, gaps, backs, height } = draw(stages(text), how, width);
-  expect(boxes).toHaveLength(stages(text).flat().length + 2);
+  // Without an agent, the first one has its place already.
+  expect(boxes).toHaveLength((stages(text).flat().length || 1) + 2);
   for (const b of boxes) {
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(width);
@@ -46,6 +47,12 @@ test('a fixed order goes to the right where there is room and down where there i
   expect(pairs(wide, 'next')).toEqual([`${TASK}>a`, 'a>b', 'a>c', `b>${PERSON}`, `c>${PERSON}`]);
   expect(wide.gaps.map((g) => g.at)).toEqual([0, 1, 2]);
   expect(narrow.gaps.map((g) => g.at)).toEqual([0, 1, 2]);
+});
+
+test('the place of the first agent is where that agent will be', () => {
+  const [empty, one] = [draw([], 'sequence', 900), draw(stages('a'), 'sequence', 900)];
+  expect({ ...at(empty, FIRST), id: 'a' }).toEqual(at(one, 'a'));
+  expect([empty.height, empty.gaps]).toEqual([one.height, []]);
 });
 
 test('an agent that judges has a way back, below the drawing or at its side', () => {

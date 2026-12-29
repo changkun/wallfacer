@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
 // mirrored are the refs of the person's repository that a copy has as well.
@@ -183,7 +185,7 @@ func Start(ctx context.Context, dir string) (string, error) {
 	if !there(filepath.Join(repo, "HEAD")) {
 		return "", nil
 	}
-	return tip(ctx, repo, startRef)
+	return gitref.Tip(ctx, repo, startRef)
 }
 
 // Rebased records that the work was put on another commit of the person's repository.
@@ -201,7 +203,7 @@ func (c Copy) keep(ctx context.Context, theirs, ours refs) error {
 	head := ours.at[ours.head]
 	if head == "" {
 		var err error
-		if head, err = tip(ctx, c.repository(), "HEAD"); err != nil {
+		if head, err = gitref.Tip(ctx, c.repository(), "HEAD"); err != nil {
 			return err
 		}
 	}

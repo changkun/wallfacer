@@ -61,11 +61,11 @@ async function dispatchSelected() {
 
 <template>
   <aside class="list" aria-label="Specs">
-    <div class="list__head">
-      <ProjectInBar />
+    <ProjectInBar />
+    <div v-if="!specs.none" class="list__head">
       <div class="list__line">
         <SearchField v-model="text" label="Find a spec" />
-        <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
+        <button type="button" class="icon-btn sm list__fold" title="Hide list" aria-label="Hide list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
       <RouterLink class="list__next" :to="NEXT">Next steps <AppIcon name="chevron-right" :size="13" /></RouterLink>
       <OutdatedSpecs v-model="outdated" />
@@ -87,7 +87,7 @@ async function dispatchSelected() {
           @open="(s) => router.push(link(s.path, s.workspace))" @toggle="turn" @select="(row, range) => select(section.rows, row, range)"
         />
       </section>
-      <p v-if="!specs.tree.length" class="list__none">No specs yet.</p>
+      <p v-if="specs.loaded && !specs.none && !specs.tree.length" class="list__none">No specs yet.</p>
       <p v-else-if="nothing" class="list__none">{{ nothingFor(filter) }}</p>
     </div>
 

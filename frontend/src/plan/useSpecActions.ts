@@ -71,7 +71,7 @@ export function useSpecActions() {
       const under = below(specs.tree, spec);
       const ok = !under.length || await dialog.confirm({
         title: `Archive this spec and ${plural(under.length, 'sub-spec')}?`,
-        message: `This also archives ${listed(under.map(nameOf))}.`,
+        message: listed(under.map(nameOf)),
         confirmLabel: 'Archive',
       });
       if (ok) await archive.run(spec);
@@ -80,7 +80,7 @@ export function useSpecActions() {
     async undispatch(spec: Spec, unfinished: boolean) {
       const ok = await dialog.confirm({
         title: `Undispatch “${nameOf(spec)}”?`,
-        message: unfinished ? 'This cancels its task and stops the agent. The spec stays validated.' : 'This removes the link to its task. The spec stays validated.',
+        message: unfinished ? 'This cancels its task and stops the agent.' : 'This removes the link to its task.',
         confirmLabel: unfinished ? 'Cancel task' : 'Undispatch',
         cancelLabel: 'Keep task',
         danger: unfinished,

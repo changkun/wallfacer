@@ -10,6 +10,7 @@ import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
+import TaskRuns from '../task/TaskRuns.vue';
 import { useAction } from '../ui/action';
 import BarMenu from '../ui/BarMenu.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -21,9 +22,9 @@ import { statesOf } from './run';
 import { shortNameFor } from './shortName';
 import StepSettings from './StepSettings.vue';
 import TryDialog from './TryDialog.vue';
+import { runsOf } from './usage';
 import { added, bodyOf, problemOf, type Coordination, type Workflow } from './workflow';
 import WorkflowDrawing from './WorkflowDrawing.vue';
-import WorkflowRuns from './WorkflowRuns.vue';
 
 const props = defineProps<{
   /** As it is saved, or how a new one begins, which has no short name. */
@@ -49,6 +50,8 @@ const { slug } = props.start;
 const text = (w: Workflow) => JSON.stringify(w);
 const draft = ref<Workflow>(JSON.parse(text(props.start)) as Workflow);
 const before = ref(text(draft.value));
+/** It can be saved as it is. */
+const isNew = ref(!slug);
 const changed = computed(() => text(draft.value) !== before.value);
 // An agent that is renamed or deleted meanwhile is so here too.
 watch(() => props.agents, (agents) => {
@@ -69,7 +72,7 @@ function add(agent: string, at: number) {
 }
 
 const WAYS: { value: Coordination; label: string }[] = [
-  { value: 'sequence', label: 'In sequence' }, { value: 'lead', label: 'The first one hands out the work' }, { value: 'mesh', label: 'They hand it to each other' },
+  { value: 'sequence', label: 'In sequence' }, { value: 'lead', label: 'First agent delegates' }, { value: 'mesh', label: 'Agents hand off freely' },
 ];
 
 const problem = computed(() => problemOf(draft.value));
@@ -78,6 +81,7 @@ const saving = useAction(async () => {
   const body = bodyOf(draft.value, to);
   await (slug ? call('PUT /api/flows/{slug}', { slug, body }) : call('POST /api/flows', { body }));
   before.value = text(draft.value);
+  isNew.value = false;
   emit('saved', to);
 }, { failed: 'The workflow was not saved.', inline: true });
 useUnsaved(() => changed.value, 'Your changes to this workflow will be lost.');
@@ -129,22 +133,21 @@ function started(task: string) {
     <template #actions>
       <button v-if="builtin" type="button" class="btn ghost" title="Built-in workflows cannot be edited" @click="emit('copy')">Duplicate</button>
       <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
-      <button v-if="!builtin" type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
+      <button v-if="!builtin" type="button" class="btn" :disabled="!!problem || !(changed || isNew) || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
       <BarMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
     </template>
 
     <p v-if="saving.error.value" class="workflow__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="!builtin" class="workflow__how">
       <div class="workflow__of"><span>Order</span> <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" /></div>
-      <label v-if="draft.how === 'mesh'" class="workflow__of"><span>Hand-offs in a row</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
+      <label v-if="draft.how === 'mesh'" class="workflow__of"><span>Max hand-offs</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
     </div>
     <WorkflowDrawing
       class="workflow__drawing" :stages="draft.stages" :how="draft.how" :offered="offered" :selected="step?.agent ?? ''" :agents="bySlug" :states="states"
       @select="chosen = $event" @add="add"
     />
     <StepSettings v-if="step" v-model="draft.stages" :step="step" :agent="bySlug.get(step.agent)" :how="draft.how" :builtin="builtin" />
-    <p v-else class="workflow__empty">Press + to add an agent.</p>
-    <WorkflowRuns v-if="slug" :workflow="slug" :shown="shown" @show="show" />
+    <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, slug)" :shown="shown" @show="show" />
     <TryDialog v-if="trying" :workflow="slug" :name="start.name" @close="trying = false" @started="started" />
   </PageFrame>
 </template>
@@ -174,11 +177,5 @@ function started(task: string) {
 }
 .workflow__drawing {
   margin: 12px 0 24px;
-}
-.workflow__empty {
-  margin: 0;
-  font-size: var(--fs-base);
-  color: var(--ink-3);
-  text-align: center;
 }
 </style>

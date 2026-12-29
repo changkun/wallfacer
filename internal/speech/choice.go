@@ -234,7 +234,7 @@ func (c *Choice) Listener() (Listener, Hint, error) {
 			return nil, hint, err
 		}
 		if service.Address == "" {
-			return nil, hint, problem(Nobody, "the service has no address")
+			return nil, hint, problem(NoAddress, "the service has no address")
 		}
 		return service, hint, nil
 	}
