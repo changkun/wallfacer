@@ -128,8 +128,8 @@ func (f Folder) AddSound(id, recording string, side Side, at int64, samples []by
 }
 
 // EndRecording ends the recording with what is there, whichever it is when recording is
-// empty. The sound then waits to be written down. When nothing was recorded, the note is
-// as it was before.
+// empty. The sound then waits to be written down, and the note to be written up from it.
+// When nothing was recorded, the note is as it was before.
 func (f Folder) EndRecording(id, recording string) (Note, error) {
 	return f.change(id, func(n *Note) error {
 		t, err := f.readTape(*n)
@@ -151,6 +151,7 @@ func (f Folder) EndRecording(id, recording string) (Note, error) {
 			return f.removeSound(id)
 		case slices.ContainsFunc(t.Takes, func(t take) bool { return !t.Heard }):
 			n.Sound.become(Waiting, "")
+			n.WriteUp.followsSound()
 		default:
 			n.Sound.State, n.Sound.Since = SoundKept, time.Now()
 		}
@@ -252,4 +253,18 @@ func (f Folder) Unfinished() (recording, waiting []string, _ error) {
 		}
 	}
 	return recording, waiting, err
+}
+
+// Unheard returns the notes whose sound was kept because nothing was set up that writes it
+// down, and that are to be written up from it.
+func (f Folder) Unheard() (ids []string, _ error) {
+	changing.Lock()
+	defer changing.Unlock()
+	all, err := f.all()
+	for _, n := range all {
+		if n.Sound.State == SoundKept && n.Sound.Problem == speech.Nobody && n.WriteUp.State == Planned {
+			ids = append(ids, n.ID)
+		}
+	}
+	return ids, err
 }

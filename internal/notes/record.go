@@ -102,6 +102,14 @@ func (w *WriteUp) wantsMore() {
 	}
 }
 
+// followsSound has the write-up begin once the sound that waits is in the transcript, also
+// where the note was written up before: what is recorded is written up without being asked.
+func (w *WriteUp) followsSound() {
+	if w.State != Writing {
+		w.become(Planned, "")
+	}
+}
+
 // A WriteUpState says whether a note was written up.
 //
 //ts:export NoteWriteUpState

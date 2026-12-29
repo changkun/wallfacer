@@ -189,12 +189,15 @@ func TestAtEvent_WriteUpWaitsForTheSound(t *testing.T) {
 	}
 	wantTexts(t, told(), "Planning: The note is written up, with 1 thing to decide /notes/"+n.ID)
 
-	// What is recorded later is up to the person.
+	// What is recorded later is written up as well, and the event ends without a second write-up.
 	a.record(t, n.ID, speechtest.Tone(400, time.Second))
 	a.settle(t)
-	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.NotWritten {
+	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.Written {
 		t.Errorf("after a further recording, the write-up is %+v", n.WriteUp)
 	}
+	told()
+	a.happens(t, calendar.Step{Action: calendar.WriteUp, Event: e})
+	wantTexts(t, told())
 }
 
 // When the sound is not written down, the person hears of that, and the write-up follows

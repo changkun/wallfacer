@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
 )
@@ -76,25 +77,33 @@ func (b *Board) writeUpEvent(ctx context.Context, e calendar.Event) error {
 // writeUpHeard writes a note up that has waited for its sound, when nothing more comes
 // from that: it is in the transcript, or the note says why not. n is the note as it was
 // then. A write-up that is planned later is the matter of [Board.writeUpEvent].
+//
+// A note without an event waits on until its sound is in the transcript, and so does every
+// one while nothing is set up that writes sound down: whoever ended the recording reads in
+// the note what is missing.
 func (b *Board) writeUpHeard(ctx context.Context, n notes.Note) error {
-	if n.WriteUp.State != notes.Planned || n.Event == nil {
+	waits := n.Sound.Problem == speech.Nobody || n.Sound.State == notes.SoundFailed && n.Event == nil
+	if n.WriteUp.State != notes.Planned || waits {
 		return nil
 	}
 	return b.writeUpPlanned(ctx, n)
 }
 
-// writeUpPlanned writes the note of an event up, unless nobody has written anything or it
-// was done by hand. When all there could be is in sound that was not written down, the
-// person has to know, and the plan stays for when it is.
+// writeUpPlanned writes a note up, unless nobody has written anything or it was done by
+// hand, and tells of that when the note is of an event. When all there could be is in sound
+// that was not written down, the person has to know, and the plan stays for when it is.
 func (b *Board) writeUpPlanned(ctx context.Context, n notes.Note) error {
-	_, err := b.writeUp(ctx, n.ID, func(ctx context.Context, n notes.Note) {
-		b.tellOfNote(ctx, *n.Event, n.ID, "", writtenUp(n))
-	})
+	tell := func(ctx context.Context, n notes.Note, text string) {
+		if n.Event != nil {
+			b.tellOfNote(ctx, *n.Event, n.ID, "", text)
+		}
+	}
+	_, err := b.writeUp(ctx, n.ID, func(ctx context.Context, n notes.Note) { tell(ctx, n, writtenUp(n)) })
 	switch {
 	case errors.Is(err, notes.ErrEmpty) && n.Sound.State == notes.NoSound:
 		return b.Notes().Unplan(n.ID)
 	case errors.Is(err, notes.ErrEmpty):
-		b.tellOfNote(ctx, *n.Event, n.ID, "", "The recording is not written down")
+		tell(ctx, n, "The recording is not written down")
 		return nil
 	case errors.Is(err, notes.ErrWriting), errors.Is(err, notes.ErrWritten):
 		return nil
