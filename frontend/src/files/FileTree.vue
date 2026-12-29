@@ -155,7 +155,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
       <div v-else-if="row.note" class="file-note" :style="{ '--level': row.level }" :role="row.note === 'failed' ? 'alert' : undefined">
         <template v-if="row.note === 'failed'">
           The folder could not be opened. {{ row.problem }}
-          <button type="button" class="link" @click="tree.load(row.root, row.path)">Try again</button>
+          <button type="button" class="link" @click="tree.load(row.root, row.path)">Retry</button>
         </template>
         <LoadingLines v-else-if="row.note === 'loading'" class="file-note__loading" :lines="1" />
         <template v-else>Empty</template>

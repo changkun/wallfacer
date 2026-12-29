@@ -72,7 +72,7 @@ describe('the list beside the chat', () => {
     windowIs(390);
     serveChats([]);
     await show(ChatPage, { pinia, at: '/chat' });
-    expect(wordsOf(list()!.querySelector('.empty-page')!)).toBe('No chats yetNew chat');
+    expect(wordsOf(list()!.querySelector('.empty-page')!)).toBe('No chats yetNew');
     await press('New chat', list()!);
     expect(list()).toBeNull();
   });

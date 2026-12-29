@@ -56,9 +56,9 @@ const note = computed(() => next.value?.doubt ?? (next.value && !next.value.step
 const STEPS: Record<Step, { label: string; run: () => unknown }> = {
   validate: { label: 'Validate', run: () => actions.validate(spec.value!) },
   dispatch: { label: 'Dispatch', run: () => actions.dispatch(spec.value!) },
-  reopen: { label: 'Reopen as draft', run: () => actions.reopen(spec.value!) },
+  reopen: { label: 'Reopen', run: () => actions.reopen(spec.value!) },
   'open-task': { label: 'Open task', run: () => router.push(taskLink(linked.value)) },
-  'add-header': { label: 'Add spec header', run: () => actions.addHeader(spec.value!) },
+  'add-header': { label: 'Add header', run: () => actions.addHeader(spec.value!) },
 };
 const main = computed(() => (next.value?.step ? STEPS[next.value.step] : null));
 
@@ -75,7 +75,7 @@ useShortcuts({
   <PageFrame :title="title" width="full" class="spec-page">
     <template v-if="spec" #actions>
       <button v-if="is('archived')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.unarchive(spec)">Unarchive</button>
-      <button v-if="is('complete') && !stale" type="button" class="btn ghost" title="Build it again" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
+      <button v-if="is('complete') && !stale" type="button" class="btn ghost" title="Build it again" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark stale</button>
       <button v-if="canArchive" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.archive(spec)">Archive</button>
       <button v-if="canBreakDown" type="button" class="btn ghost" title="Split it into smaller specs (B)" @click="actions.breakDown(spec)">Break down</button>
       <button v-if="linked && task && is('validated')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.undispatch(spec, unfinished)">Undispatch</button>
@@ -86,7 +86,7 @@ useShortcuts({
       <template v-if="spec">
         <SpecFacts :spec="spec" :task="linked ? task : null">
           <template #task>
-            <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Remove link</button>
+            <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Unlink</button>
           </template>
         </SpecFacts>
         <SpecNotices :spec="spec" :stale="stale" :note="note" :actions="actions" />

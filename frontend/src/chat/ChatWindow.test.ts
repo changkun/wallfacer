@@ -31,11 +31,11 @@ describe('the chat window', () => {
     await chats.send('b', { text: 'x', model: '', spec: '' });
     await server.finish();
     await press('Rail');
-    expect(control(/^Docs/).textContent).toContain('New answer');
+    expect(control(/^Docs/).textContent).toContain('Unread');
     await press(/^Docs/);
     expect(chats.open).toBe('b');
     await press('Docs');
-    await press('New chat');
+    await press('New');
     expect(document.body.textContent).toContain('What should we work on?');
   });
 

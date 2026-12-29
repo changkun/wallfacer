@@ -21,17 +21,17 @@ const spending = useOfPeriod((given) => call('GET /stats', given), () => props.d
 
 const tilesOf = (s: StatsResponse) => [
   { name: 'Cost', value: cost(s.total_cost_usd) },
-  { name: 'Input tokens', value: tokens(s.total_input_tokens), exact: count(s.total_input_tokens) },
-  { name: 'Output tokens', value: tokens(s.total_output_tokens), exact: count(s.total_output_tokens) },
-  { name: 'Cache read', value: tokens(s.total_cache_read_tokens), exact: count(s.total_cache_read_tokens) },
-  { name: 'Cache written', value: tokens(s.total_cache_creation_tokens), exact: count(s.total_cache_creation_tokens) },
+  { name: 'Input', value: tokens(s.total_input_tokens), exact: `${count(s.total_input_tokens)} tokens` },
+  { name: 'Output', value: tokens(s.total_output_tokens), exact: `${count(s.total_output_tokens)} tokens` },
+  { name: 'Cache read', value: tokens(s.total_cache_read_tokens), exact: `${count(s.total_cache_read_tokens)} tokens` },
+  { name: 'Cache written', value: tokens(s.total_cache_creation_tokens), exact: `${count(s.total_cache_creation_tokens)} tokens` },
   { name: 'Tasks', value: count(s.task_count) },
 ];
 const breakdowns = computed(() => {
   const s = spending.data.value?.figures;
   return s ? [
     { title: 'By activity', of: 'Activity', rows: byWork(s) },
-    { title: 'By task status', of: 'Status', rows: byStatus(s) },
+    { title: 'By status', of: 'Status', rows: byStatus(s) },
     { title: 'By folder', of: 'Folder', rows: byFolder(s) },
   ] : [];
 });
@@ -50,21 +50,21 @@ const nothing = (s: StatsResponse) => usedNothing(totalOf(s)) && !chats(s).lengt
       <div class="figures-page" :class="{ stale: spending.loading.value }" :aria-busy="spending.loading.value">
         <FigureTiles :tiles="tilesOf(value)" />
         <DayChart
-          :title="of ? 'Cost per day' : 'Cost per day, last 30 days'" unit="Cost" :format="cost"
+          :title="of ? 'Daily cost' : 'Daily cost, last 30 days'" unit="Cost" :format="cost"
           :days="value.daily_usage.map((d) => ({ date: d.date, value: d.cost_usd }))" none="Nothing was spent on these days."
         />
         <FigureTable
           v-for="b in breakdowns" :key="b.title" :title="b.title" :of="b.of" :columns="USAGE_COLUMNS" :rows="b.rows"
           :total="usageCells(totalOf(value))"
         />
-        <FigureTable v-if="costly(value).length" title="Most expensive tasks" of="Task" :columns="['Status', 'Cost']" :rows="costly(value)">
+        <FigureTable v-if="costly(value).length" title="Top tasks" of="Task" :columns="['Status', 'Cost']" :rows="costly(value)">
           <template #cell="{ row, column }">
             <span v-if="column === 0" class="state" :class="`state-${toneOf(row.cells[0])}`">{{ row.cells[0] }}</span>
             <template v-else>{{ row.cells[column] }}</template>
           </template>
         </FigureTable>
         <FigureTable
-          v-if="failures(value).length" title="Why tasks failed" note="Includes tasks that succeeded on a retry" of="Reason"
+          v-if="failures(value).length" title="Failures" note="Includes retried tasks" of="Reason"
           :columns="['Tasks', 'Cost']" :rows="failures(value)"
         />
         <FigureTable

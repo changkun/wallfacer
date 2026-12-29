@@ -29,7 +29,7 @@ The names keep their size when you zoom out. Where there is no room for all of t
 | Select | Click | Tap | Arrow keys, then Enter |
 | Open | Double-click | **Open** in the details | **Open** in the details |
 
-Drag a node to put it somewhere else. **Reset layout** puts all of them back.
+Drag a node to put it somewhere else. **Reset** puts all of them back.
 
 ## Choosing what is shown
 
@@ -43,10 +43,10 @@ Select a spec or a task to see its state, what it waits for, what needs it, and 
 
 For a spec:
 
-- **Validate**, **Dispatch**, **Undispatch**, **Mark as complete**, **Reopen as draft** and **Unarchive** are offered when its state allows them. They are the same as on the page of the spec.
+- **Validate**, **Dispatch**, **Undispatch**, **Complete**, **Reopen** and **Unarchive** are offered when its state allows them. They are the same as on the page of the spec.
 - Dispatching asks first and then makes a task in the backlog of the board, which waits there to be started. When the spec builds on others that are not done and have no task, the question names them, because the task will not wait for them.
 - Undispatching asks too, and says whether a task is cancelled by it.
-- **Open** shows its text, **Open in Plan** goes to its page, and the chat button in the bar opens the chat about it.
+- **Open** shows its text, **Open** there goes to its page, and the chat button in the bar opens the chat about it.
 
 For a task, the same actions are offered as on its card on the [board](board.md), and its pull request is linked when there is one, in each repository that the task has changed. A [routine](routines.md) can be run and switched off and on.
 

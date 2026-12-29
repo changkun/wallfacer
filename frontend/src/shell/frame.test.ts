@@ -186,6 +186,14 @@ describe('the address', () => {
     expect(router.currentRoute.value.fullPath).toBe('/plan?ws=two#top');
   });
 
+  it('keeps the workspace whose settings a link opens, until the person goes to another one', async () => {
+    const { router } = await start('/settings?tab=hooks&of=two', opens);
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=hooks&of=two&ws=one');
+    openWorkspace('three');
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=hooks&ws=three');
+  });
+
   it('opens the workspace of a link', async () => {
     const { got, router, opened } = await start('/board?task=a&ws=two', opens);
     expect(opened).toEqual(['POST /api/workspaces/two/open']);

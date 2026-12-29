@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Where a workspace has its specs: one row, and one for each of several repositories that is
 // different.
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import type { Workspace } from '../api/types';
 import type { SpecsChoice } from '../api/types.gen';
 import { folderNames } from '../lib/paths';
@@ -36,19 +36,18 @@ const others = computed(() => props.workspace.folders.filter((f) => !rows.value.
 
 function itemsOf(row: Row): MenuItem[] {
   const app = { id: 'app', label: APP, checked: !row.folder };
-  if (row.kept) return [app, { id: 'ask', label: 'Move to repository…', separated: true }];
+  if (row.kept) return [app, { id: 'ask', label: 'Move…', separated: true }];
   return [
     app,
     ...[...new Set(['specs', row.folder])].filter(Boolean).map((folder) => ({ id: `in ${folder}`, label: folder, checked: row.folder === folder })),
-    { id: 'ask', label: 'Other folder…', checked: false },
-    ...(row.own && !alone.value ? [{ id: 'follow', label: 'Use the workspace setting', separated: true }] : []),
+    { id: 'ask', label: 'Other…', checked: false },
+    ...(row.own && !alone.value ? [{ id: 'follow', label: 'Reset', separated: true }] : []),
     ...(row.repository ? [] : others.value.map((f, i) => ({ id: `own ${f}`, label: `Override for ${names.value.get(f)}`, separated: !i }))),
   ];
 }
 
 /** The row whose folder is asked for. */
 const asking = ref<string | null>(null);
-watch(() => props.workspace.id, () => { asking.value = null; });
 
 function choose(row: Row, what: string) {
   if (what === 'ask') asking.value = row.repository;

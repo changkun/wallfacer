@@ -13,7 +13,7 @@ for (const id of Object.keys(SHORTCUTS) as ShortcutId[]) {
 </script>
 
 <template>
-  <AppDialog :open="ui.showShortcuts" size="wide" title="Keyboard shortcuts" @close="ui.showShortcuts = false">
+  <AppDialog :open="ui.showShortcuts" size="wide" title="Shortcuts" @close="ui.showShortcuts = false">
     <div class="shortcuts">
       <section v-for="[where, ids] in groups" :key="where">
         <h3>{{ where }}</h3>

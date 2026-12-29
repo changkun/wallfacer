@@ -2,10 +2,9 @@
 // What concerns a whole state of tasks: how many may be at work, and putting away what is done.
 import { computed } from 'vue';
 import { plural } from '../lib/format';
+import { workspaceSettings } from '../lib/links';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
-import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useBoardStore } from './board';
 import type { Group } from './grouping';
@@ -13,8 +12,6 @@ import type { Group } from './grouping';
 const props = defineProps<{ of: Group }>();
 const board = useBoardStore();
 const workspace = useOpenWorkspaceStore();
-const workspaces = useWorkspacesStore();
-const ui = useUiStore();
 
 const limit = computed(() => (props.of.id === 'progress' ? workspace.state?.parallel_limit ?? 0 : 0));
 // What others have finished is theirs to put away.
@@ -30,6 +27,6 @@ const archiving = useAction(
 </script>
 
 <template>
-  <button v-if="limit" type="button" class="btn quiet" title="Change how many tasks can run at the same time" @click="ui.editWorkspaceId = workspaces.activeId">max {{ limit }}</button>
-  <button v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()" title="Move these tasks to the archive" @click="archiving.run()">{{ board.filtered ? 'Archive shown' : 'Archive all' }}</button>
+  <RouterLink v-if="limit" class="btn quiet" title="Change limit" :to="workspaceSettings()">max {{ limit }}</RouterLink>
+  <button v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()" @click="archiving.run()">{{ board.filtered ? 'Archive shown' : 'Archive all' }}</button>
 </template>

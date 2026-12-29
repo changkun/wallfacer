@@ -42,7 +42,7 @@ async function connected() {
 </script>
 
 <template>
-  <AppDialog open title="Error sources" @close="emit('close')">
+  <AppDialog open title="Sources" @close="emit('close')">
     <ul v-if="sources.length" class="sources" aria-label="Connected sources">
       <li v-for="s in sources" :key="s.source.id" class="row">
         <span class="row-main">
@@ -54,7 +54,7 @@ async function connected() {
       </li>
     </ul>
     <SourceForm v-if="adding" @connected="connected" />
-    <button v-else type="button" class="btn quiet sources__more" @click="adding = true">Add source</button>
+    <button v-else type="button" class="btn quiet sources__more" aria-label="Add source" @click="adding = true">Add</button>
   </AppDialog>
 </template>
 

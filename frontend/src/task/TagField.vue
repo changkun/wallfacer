@@ -79,7 +79,7 @@ function onKeydown(e: KeyboardEvent) {
   outline: none;
 }
 .tag-field__input::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .chip {
   display: inline-flex;

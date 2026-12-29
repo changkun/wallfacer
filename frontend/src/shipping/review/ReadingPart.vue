@@ -31,7 +31,7 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
 <template>
   <section class="reading" aria-label="Agent review">
     <template v-if="!reading">
-      <button type="button" class="btn sm" :disabled="starting.busy()" @click="starting.run()">Review with agents</button>
+      <button type="button" class="btn sm" :disabled="starting.busy()" @click="starting.run()">Agent review</button>
       <p class="reading__quiet">Only you see the result.</p>
     </template>
     <p v-else-if="reading.state === 'looking' || reading.state === 'checking'" class="reading__quiet" role="status">
@@ -46,7 +46,7 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
         <p v-if="reading.problem">Not checked a second time. {{ ANSWER_PROBLEM[reading.problem] }}</p>
         <p v-if="outdated">New commits since this review.</p>
       </template>
-      <button v-if="reading.state === 'failed' || reading.problem || outdated" type="button" class="btn quiet" :disabled="starting.busy()" @click="starting.run()">Review again</button>
+      <button v-if="reading.state === 'failed' || reading.problem || outdated" type="button" class="btn quiet" :disabled="starting.busy()" aria-label="Rerun agent review" @click="starting.run()">Rerun</button>
     </template>
     <p v-if="starting.error.value" class="reading__error" role="alert">{{ starting.error.value }}</p>
   </section>

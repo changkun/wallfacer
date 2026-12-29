@@ -210,7 +210,7 @@ describe('the pages of the workspace', () => {
     expect(frame()!.getAttribute('src')).toBe('/page/TICKET/Release plan.html');
     const followed: (string | null)[][] = [];
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { followed.push([this.getAttribute('href'), this.target, this.download]); });
-    await inMenu('Open in a new tab');
+    await inMenu('Open');
     await inMenu('Download');
     expect(followed).toEqual([['/page/TICKET/Release plan.html', '_blank', ''], ['/page/TICKET/Release plan.html', '', 'Release plan.html']]);
     expect(alerts()).toEqual([]);
@@ -254,9 +254,9 @@ describe('the pages of the workspace', () => {
     pages = Array.from({ length: 7 }, (_, i) => page(`${i}.html`));
     await open();
     expect(listed()).toHaveLength(5);
-    await press('Show 2 more');
+    await press('More');
     expect(listed()).toHaveLength(7);
-    await press('Show fewer');
+    await press('Less');
     expect(listed()).toHaveLength(5);
   });
 
@@ -295,18 +295,18 @@ describe('the pages of the workspace', () => {
     const deleted = () => server.calls.filter((c) => c.call === 'DELETE /pages').map((c) => c.query);
     await press('Source');
     editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
-    await inMenu('Delete page');
+    await inMenu('Delete');
     expect(wordsOf(question()!)).toContain('“Release plan” will be permanently deleted.');
     await press('Cancel', question()!);
     expect([deleted(), listed()]).toEqual([[], ['Release plan', 'deck', 'report']]);
-    await inMenu('Delete page');
-    await press('Delete page', question()!);
+    await inMenu('Delete');
+    await press('Delete', question()!);
     expect(deleted()).toEqual([{ path: 'Release plan.html' }]);
     expect([question(), tab(), listed()]).toEqual([null, undefined, ['deck']]);
     await press(/^deck/);
     await press(/^More for/);
     expect(menu()!.textContent).toContain('Download');
-    expect(menu()!.textContent).not.toContain('Delete page');
+    expect(menu()!.textContent).not.toContain('Delete');
   });
 
   it('take comments at their source when they are files of a repository', async () => {
@@ -322,8 +322,8 @@ describe('the pages of the workspace', () => {
   it('stay when they could not be deleted', async () => {
     await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': new Refusal(500, 'The disk is full.', 'page_not_deleted') });
     await show(ConfirmDialog, { pinia });
-    await inMenu('Delete page');
-    await press('Delete page', question()!);
+    await inMenu('Delete');
+    await press('Delete', question()!);
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The page was not deleted. The disk is full.']);
     expect([tab(), listed()[0]]).toEqual(['/kept/one/pages/Release plan.html', 'Release plan']);
   });
@@ -406,7 +406,7 @@ describe('the pages of the workspace', () => {
   it('are a way to make one when there is none, and show the first one that comes', async () => {
     pages = [];
     await open();
-    expect(wordsOf(list())).toBe('Pages New page');
+    expect(wordsOf(list())).toBe('Pages New');
     pages = [page('first.html')];
     await later();
     expect(listed()).toEqual(['first']);

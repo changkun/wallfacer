@@ -43,7 +43,7 @@ const usual = computed(() => (name.value === 'Default' ? modelName(config.server
 const shown = computed(() => (usual.value ? `${usual.value}, the default` : name.value));
 
 const BACK = 'back…';
-const TITLES = { older: 'Older versions', others: 'Other providers' };
+const TITLES = { older: 'Older', others: 'Other providers' };
 const rows = computed<ModelRow[]>(() => {
   if (page.value !== 'newest') {
     const found = foundModels(config.server, page.value, words.value, props.rules);

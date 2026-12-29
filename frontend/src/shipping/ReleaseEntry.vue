@@ -54,7 +54,7 @@ const more = useAction(async (after: number) => {
       <LoadState :of="commits" failed="The commits could not be loaded." :lines="Math.min(release.commits, 4)">
         <template #default="{ value }">
           <ul v-if="value" class="release__commits"><ChangeRows :changes="value.changes" :folder="folder" :hue-of="hueOf" /></ul>
-          <button v-if="value?.next" type="button" class="btn quiet at-edge" :disabled="more.busy()" @click="more.run(value.next)">Show more</button>
+          <button v-if="value?.next" type="button" class="btn quiet at-edge" :disabled="more.busy()" @click="more.run(value.next)">More</button>
         </template>
       </LoadState>
     </div>

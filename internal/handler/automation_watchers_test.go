@@ -30,117 +30,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker verifies that a
-// store write failure inside tryAutoTest's Phase2 loop (e.g. UpdateTaskTestRun
-// or UpdateTaskStatus) uses recordFailure on the "auto-test" breaker rather
-// than the switches, so global autoimplement remains enabled and no other
-// watcher breakers are affected.
-func TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(true)
-	h.SetAutotest(true)
-
-	ctx := context.Background()
-
-	// Create a real git repo so Phase1's CommitsBehind check returns 0 (not behind).
-	repo := setupRepo(t)
-
-	// Create and advance the task to waiting status.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "auto-test candidate"})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("UpdateTaskStatus waiting: %v", err)
-	}
-	// Set worktree paths so Phase1 finds the task as an eligible candidate.
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-
-	// Make the task directory read-only so Phase2 store writes fail.
-	taskDir := filepath.Join(h.store.DataDir(), task.ID.String())
-	makeReadOnlyDir(t, taskDir)
-
-	h.tryAutoTest(ctx)
-
-	// Global automation must NOT be paused — a transient store error must only
-	// open the per-watcher breaker, not the global autoimplement toggle.
-	if !h.AutoimplementEnabled() {
-		t.Error("AutoimplementEnabled() = false after store error in tryAutoTest; expected true")
-	}
-	if !h.breakers["auto-test"].isOpen() {
-		t.Error("expected auto-test breaker to be open after store write failure in Phase2")
-	}
-	if h.breakers["auto-promote"].isOpen() {
-		t.Error("auto-promote breaker must remain closed after auto-test store error")
-	}
-	if h.breakers["auto-submit"].isOpen() {
-		t.Error("auto-submit breaker must remain closed after auto-test store error")
-	}
-}
-
-// TestAutoTester_SettleDelayDefersTrigger verifies that the auto-tester pauses
-// for constants.WatcherSettleDelay after receiving a wake signal before acting. This
-// ensures the SSE event for the intermediate "waiting" state reaches the
-// browser and is rendered before the watcher transitions the task back.
-func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
-	// Lower the settle delay for the test so it runs quickly.
-	orig := constants.WatcherSettleDelay
-	constants.WatcherSettleDelay = 300 * time.Millisecond
-	t.Cleanup(func() { constants.WatcherSettleDelay = orig })
-
-	h := newTestHandler(t)
-	h.SetAutotest(true)
-	ctx := t.Context()
-
-	// Create a waiting task with a worktree so it would be eligible for
-	// auto-test once the watcher runs.
-	repo := setupRepo(t)
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	// Start the watcher. The goroutine subscribes to the store wake channel
-	// asynchronously, so we must ensure it is subscribed before we trigger.
-	h.StartAutoTester(ctx)
-
-	// Send wake signals repeatedly so at least one arrives after the
-	// goroutine has subscribed. On fast machines the first signal lands;
-	// on slow CI the retry ensures delivery without a fragile sleep.
-	var wakes sync.WaitGroup
-	wakes.Go(func() {
-		for i := range 20 {
-			time.Sleep(25 * time.Millisecond)
-			_ = h.store.UpdateTaskTitle(ctx, task.ID, fmt.Sprintf("trigger wake %d", i))
-		}
-	})
-	t.Cleanup(wakes.Wait) // the writes end before the store directory is removed
-
-	// During the settle delay (300ms) the task should remain in waiting
-	// even after the first wake signal.
-	time.Sleep(50 * time.Millisecond)
-	got, _ := h.store.GetTask(ctx, task.ID)
-	if got.Status != store.TaskStatusWaiting {
-		t.Fatalf("task should still be waiting during settle delay, got %s", got.Status)
-	}
-
-	// Poll until the watcher transitions the task out of waiting.
-	// In the test environment no agent is installed, so the
-	// task may end up in "failed" — the important thing is it left "waiting".
-	waittest.For(t, testwait.Limit, func() bool {
-		got, _ := h.store.GetTask(ctx, task.ID)
-		return got.Status != store.TaskStatusWaiting
-	})
-}
-
 // TestAutoSubmitter_SettleDelayDefersTrigger verifies that the auto-submitter
 // waits constants.WatcherSettleDelay after a wake signal before committing, giving the UI
 // time to render the "waiting" state.
@@ -153,8 +42,8 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	h.SetAutosubmit(true)
 	ctx := t.Context()
 
-	// Create a waiting task that qualifies for auto-submit: has worktrees,
-	// passing test result, up to date, no conflicts.
+	// Create a waiting task that qualifies for auto-submit: has worktrees, is up to date, and
+	// has no conflicts.
 	repo := setupRepo(t)
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
@@ -162,7 +51,7 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
+	setTaskSessionID(t, h, task.ID, "sess")
 	showChecked(t, h, task.ID)
 
 	h.StartAutoSubmitter(ctx)
@@ -220,33 +109,6 @@ func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
 
 	// The cache should have been invalidated; the next call must return 9.
 	got := h.maxConcurrentTasks()
-	if got != newLimit {
-		t.Fatalf("after UpdateEnvConfig: want %d, got %d", newLimit, got)
-	}
-}
-
-// TestUpdateEnvConfig_InvalidatesTestParallelLimitCache mirrors the above for
-// the test-parallel limit.
-func TestUpdateEnvConfig_InvalidatesTestParallelLimitCache(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	initial := h.maxTestConcurrentTasks()
-	if initial != constants.DefaultMaxTestConcurrentTasks {
-		t.Fatalf("initial: want %d, got %d", constants.DefaultMaxTestConcurrentTasks, initial)
-	}
-
-	newLimit := 6
-	body, _ := json.Marshal(map[string]any{"max_test_parallel_tasks": newLimit}, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPut, "/api/env", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("UpdateEnvConfig: want 204, got %d: %s", w.Code, w.Body.String())
-	}
-
-	got := h.maxTestConcurrentTasks()
 	if got != newLimit {
 		t.Fatalf("after UpdateEnvConfig: want %d, got %d", newLimit, got)
 	}

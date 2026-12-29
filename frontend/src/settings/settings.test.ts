@@ -8,16 +8,16 @@ import { usePrefsStore } from '../stores/prefs';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { useUiStore } from '../stores/ui';
-import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { pagesOf } from '../../tests/settings';
 import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
-  model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
-  review_forks: 1, review_rounds: 3, review_cost_cap: 50000,
+  model: '', review_model: '', small_model: '', max_parallel_tasks: 7, max_checks: 2, max_agents: 0, agent_nice: 10,
   keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };
-const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, workspaces: [], models: [] };
+const CONFIG = { autoimplement: false, autosubmit: false, workspaces: [], models: [] };
 
 /** A server that keeps the settings it is sent. */
 async function open<Call extends string>(at = '/settings', answers?: Answers<Call>) {
@@ -34,11 +34,12 @@ async function open<Call extends string>(at = '/settings', answers?: Answers<Cal
   return { ...page, server, saved: () => server.sent('PUT /api/env') };
 }
 
-/** The field beside a label. */
-export function field(label: string) {
-  const row = [...document.querySelectorAll('label')].find((l) => l.textContent!.trim().startsWith(label));
-  if (!row) throw new Error(`no field ${label}`);
-  return row.control as HTMLInputElement;
+/** The field whose name begins so. */
+export function field(name: string) {
+  const named = (of: HTMLInputElement) => of.getAttribute('aria-label') ?? of.labels?.[0]?.textContent?.trim() ?? '';
+  const found = [...document.querySelectorAll('input')].find((of) => named(of).startsWith(name));
+  if (!found) throw new Error(`no field ${name}`);
+  return found;
 }
 
 it('shows an error and no values when the settings cannot be loaded', async () => {
@@ -49,7 +50,7 @@ it('shows an error and no values when the settings cannot be loaded', async () =
   // The switches do not come from that file.
   expect(control('Start')).toBeTruthy();
   down = false;
-  await press('Try again');
+  await press('Retry');
   expect(field('Parallel tasks').value).toBe('7');
 });
 
@@ -66,9 +67,7 @@ it('saves a number by itself when the person leaves the field', async () => {
 it('has the name of a setting and its value in a row', async () => {
   await open('/settings', { 'GET /api/env': () => ENV });
   const row = (name: string) => textsIn(field(name).closest('.row')!);
-  expect(['Parallel tasks', 'Parallel tests', 'Critics', 'Maximum rounds', 'Token limit'].map(row)).toEqual([
-    'Parallel tasks per workspace', 'Parallel tests per workspace', 'Critics', 'Maximum rounds', 'Token limit',
-  ]);
+  expect(['Parallel tasks', 'Parallel checks'].map(row)).toEqual(['Tasks', 'Checks']);
 });
 
 it('keeps the computer awake or not, and says why it cannot', async () => {
@@ -90,7 +89,7 @@ it('leaves the switch off where the computer cannot be kept awake', async () => 
 });
 
 it.each([
-  ['Critics', '-1', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Parallel checks', '-1', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '0', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '', 'Not saved. Enter a whole number of 1 or more.'],
@@ -101,7 +100,7 @@ it.each([
   expect(field(label).value).toBe(typed);
   expect(saved()).toEqual([]);
   // The stored number takes the message away.
-  await fill(field(label), label.startsWith('Parallel') ? '7' : '1');
+  await fill(field(label), label === 'Parallel tasks' ? '7' : '2');
   expect(alerts()).toEqual([]);
 });
 
@@ -122,7 +121,7 @@ it('says how many titles and summaries are being written, and asks for as many a
     'POST /tasks/generate-oversight': { queued: 5, total_without_oversight: 12, task_ids: [] },
   });
   await press('Generate missing titles');
-  await press('Generate missing summaries: number of tasks');
+  await press('Summaries: number of tasks');
   await press('5 tasks');
   await press('Generate missing summaries');
   expect(server.sent('POST /tasks/generate-titles')).toEqual([{ limit: 10 }]);
@@ -135,18 +134,18 @@ it('says how many titles and summaries are being written, and asks for as many a
 it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
   const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
   await open();
-  expect(cards()).toEqual(['Automation', 'Agents', 'Review', 'Older tasks']);
+  expect(cards()).toEqual(['Automation', 'Parallel', 'Agents', 'Older tasks']);
   useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
   await nextTick();
-  expect(cards()).toEqual(['Automation Workspace app', 'Agents', 'Review', 'Older tasks Workspace app']);
+  expect(cards()).toEqual(['Automation Workspace app', 'Parallel', 'Agents', 'Older tasks Workspace app']);
   openWorkspace('');
   await nextTick();
-  expect(cards()).toEqual(['Agents', 'Review']);
+  expect(cards()).toEqual(['Parallel', 'Agents']);
 });
 
 it('opens the system prompts', async () => {
   await open();
-  await press('Edit system prompts');
+  await press('Edit prompts');
   expect(useUiStore().showSystemPrompts).toBe(true);
 });
 
@@ -154,14 +153,14 @@ it('has its pages in groups at the side, each with an address of its own', async
   const { router } = await open('/settings?tab=nothing');
   const list = document.querySelector<HTMLElement>('nav[aria-label="Settings"]')!;
   const current = () => list.querySelector('[aria-current="page"]')!.textContent;
-  expect([...list.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['General', 'Connections', 'This computer']);
+  expect([...list.querySelectorAll('h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'Connections', 'This computer']);
   expect([current(), document.querySelector('h1')!.textContent], 'a name that no page has opens the first').toEqual(['Execution', 'Execution']);
   await press('Backup', list);
   expect(router.currentRoute.value.fullPath).toBe('/settings?tab=backup');
   expect([current(), document.querySelector('h1')!.textContent]).toEqual(['Backup', 'Backup']);
 });
 
-it('says of which workspace the numbers of Analytics are, and asks for them again at each look', async () => {
+it('has the numbers of the open workspace under its name, and asks for them again at each look', async () => {
   let spent = 2;
   const { server } = await open('/settings?tab=models', { 'GET /stats': () => ({
     total_cost_usd: spent, total_input_tokens: 1, total_output_tokens: 1, total_cache_read_tokens: 0, total_cache_creation_tokens: 0, task_count: 1,
@@ -170,7 +169,8 @@ it('says of which workspace the numbers of Analytics are, and asks for them agai
   const head = () => document.querySelector('header')!.textContent;
   expect(head()).toBe('Models');
   await press('Analytics');
-  expect(head()).toBe('AnalyticsWorkspace app');
+  expect(head()).toBe('Analytics');
+  expect(pagesOf('app')).toContain('Analytics');
   expect(document.body.textContent).toContain('$2.00');
   await press('Models');
   spent = 3;
@@ -181,10 +181,10 @@ it('says of which workspace the numbers of Analytics are, and asks for them agai
 
 it('opens the page an earlier link names, and keeps what is typed while another is looked at', async () => {
   await open('/settings?tab=sandbox');
-  await fill(field('Token from claude'), 'token-1');
+  await fill(field('Token'), 'token-1');
   await press('Execution');
   await press('Models');
-  expect(field('Token from claude').value).toBe('token-1');
+  expect(field('Token').value).toBe('token-1');
 });
 
 it('changes the theme and the colors at once, in the one place that keeps them', async () => {
@@ -210,7 +210,7 @@ it('sets the key that sends a chat message', async () => {
   expect(control('Ctrl+Enter').getAttribute('aria-pressed')).toBe('true');
   expect(useChatPrefs().sendWith).toBe('cmd-enter');
   const rows = [...document.querySelectorAll('.row')].map(textsIn);
-  expect(rows.at(-1)).toBe('Send chat messages with Enter Ctrl+Enter');
+  expect(rows.at(-1)).toBe('Send Enter Ctrl+Enter');
 });
 
 it('says what runs and where, and that no agent is started while starting them fails', async () => {
@@ -254,11 +254,11 @@ it('leaves out nothing silently when the state of the server cannot be read', as
 
 it('saves with the Enter key', async () => {
   const { saved } = await open();
-  const input = field('Parallel tests');
+  const input = field('Parallel checks');
   input.value = '4';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await key(input, 'Enter');
-  expect(saved()).toEqual([{ max_test_parallel_tasks: 4 }]);
+  expect(saved()).toEqual([{ max_checks: 4 }]);
 });
 
 it('counts the tasks of the open workspaces as of now', async () => {
@@ -294,13 +294,13 @@ describe('notifications', () => {
   it('asks the browser when the person first wants to be told of something', async () => {
     const asks = browser('granted');
     const { saved } = await open('/settings?tab=notifications');
-    expect(place('This browser')).toBe('This browser Not allowed yet Allow…');
+    expect(place('Browser')).toBe('Browser Not allowed Allow…');
     await press('Tasks waiting for you');
     expect(saved()).toEqual([{ notify_waiting: true }]);
     expect(control('Tasks waiting for you').getAttribute('aria-checked')).toBe('true');
     expect(control('Failing checks on GitHub').getAttribute('aria-checked')).toBe('false');
     expect(asks).toHaveBeenCalledOnce();
-    expect(place('This browser')).toBe('This browser Allowed');
+    expect(place('Browser')).toBe('Browser Allowed');
     await press('Tasks waiting for you');
     expect(saved().at(-1)).toEqual({ notify_waiting: false });
   });
@@ -327,7 +327,7 @@ describe('notifications', () => {
     const asks = browser('denied');
     const { saved } = await open('/settings?tab=notifications');
     await press('Allow…');
-    expect(place('This browser')).toBe('This browser Click the icon beside the address to allow notifications Blocked');
+    expect(place('Browser')).toBe('Browser Click the icon beside the address to allow notifications Blocked');
     await press('Failing checks on GitHub');
     expect(saved()).toEqual([{ notify_failing: true }]);
     expect(asks).toHaveBeenCalledOnce();
@@ -338,14 +338,14 @@ describe('notifications', () => {
     browser('denied');
     await open('/settings?tab=notifications');
     await press('Allow…');
-    expect(place('This browser')).toContain('Safari › Settings › Websites › Notifications');
+    expect(place('Browser')).toContain('Safari › Settings › Websites › Notifications');
   });
 
   it('has this computer only where it shows notifications by itself', async () => {
     await open('/settings?tab=notifications');
-    expect(document.body.textContent).toContain('Notify me about');
-    expect(() => place('This computer')).toThrow();
+    expect(document.body.textContent).toContain('Notify');
+    expect(() => place('Computer')).toThrow();
     await open('/settings?tab=notifications', { 'GET /api/env': { ...ENV, shows_notices: true } });
-    expect(place('This computer')).toBe('This computer On');
+    expect(place('Computer')).toBe('Computer On');
   });
 });

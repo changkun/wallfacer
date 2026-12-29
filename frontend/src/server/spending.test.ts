@@ -23,8 +23,8 @@ async function spending(org: 'acme' | 'chess', rules: Partial<TeamRules>, answer
     'GET /api/o/{org}/spending': answer,
   });
 }
-const card = (name: string) => document.querySelector(`[aria-label="${name}"]`);
-const rows = () => [...card('Member spending')!.querySelectorAll('.row')].map(wordsOf);
+const card = () => document.querySelector('section[aria-label="Spending"]');
+const rows = () => [...card()!.querySelectorAll('.row')].map(wordsOf);
 
 it('is told to an owner by name, with the sum, for each month', async () => {
   await spending('acme', {}, { month: '2026-12', members });
@@ -40,7 +40,7 @@ it('is told to an owner by name, with the sum, for each month', async () => {
 
 it('says when nothing was spent', async () => {
   await spending('acme', {}, { month: '2027-01', members: [] });
-  expect(card('Member spending')!.textContent).toMatch(/January 2027.*No spending in this month\./);
+  expect(card()!.textContent).toMatch(/January 2027.*No spending in this month\./);
 });
 
 it('says when it could not be loaded', async () => {
@@ -50,16 +50,16 @@ it('says when it could not be loaded', async () => {
 
 it('is told to a member of themselves, and that the owners see it', async () => {
   await spending('chess', {}, { month: '2026-12', members: members.slice(1, 2) });
-  expect(card('Your spending')!.textContent).toContain('$205.00');
+  expect(card()!.textContent).toContain('$205.00');
   expect(words()).toContain('Owners of Chess club can see these numbers.');
 });
 
 it('is not there once an owner has it that nobody is told', async () => {
   const server = await spending('acme', {}, { month: '2026-12', members });
-  await press('Show member spending to owners');
+  await press('Spending');
   expect(words()).toContain('past data is deleted');
-  expect(card('Member spending')).not.toBeNull();
-  await press('Save rules');
+  expect(card()).not.toBeNull();
+  await press('Save');
   expect((server.sent('PUT /api/o/acme/rules') as RulesChange[])[0].rules.spending_hidden).toBe(true);
-  expect(card('Member spending')).toBeNull();
+  expect(card()).toBeNull();
 });

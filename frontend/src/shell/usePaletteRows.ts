@@ -6,7 +6,7 @@ import { useAction } from '../ui/action';
 import type { IconName } from '../ui/icons';
 import { keysOf, type ShortcutId } from '../ui/shortcuts';
 import { instant } from '../lib/format';
-import { BOARD } from '../lib/links';
+import { BOARD, workspaceSettings } from '../lib/links';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW } from '../chat/talks';
 import { ALL, useProjectsStore } from '../projects/projects';
@@ -89,9 +89,9 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close chat window' : 'Open chat window', 'chat', () => chatWindow.toggle(), 'chat')]),
     ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
       .map((w) => command(`workspace-${w.id}`, `Open workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
-    ...(workspaces.activeId ? [command('workspace-settings', 'Workspace settings', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; })] : []),
+    ...(workspaces.activeId ? [command('workspace-settings', 'Workspace settings', 'settings', () => router.push(workspaceSettings()))] : []),
     command('system-prompts', 'System prompts', 'edit', () => { ui.showSystemPrompts = true; }),
-    command('shortcuts', 'Keyboard shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'),
+    { ...command('shortcuts', 'Shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'), also: ['Keyboard shortcuts'] },
   ]);
 
   // --- Groups -----------------------------------------------------------------------
@@ -105,7 +105,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     const waiting = things.filter((t) => t.state === 'wait' || t.state === 'failed');
     const first = (all: typeof things, limit: number) => all.slice(0, limit).map((t) => t.row());
     return [
-      group('Waiting for you', first(waiting, WAITING), waiting.length),
+      group('Waiting', first(waiting, WAITING), waiting.length),
       group('Active', things.filter((t) => t.state === 'run').map((t) => t.row())),
       group('Recent', first(things.filter((t) => !waiting.includes(t) && t.state !== 'run'), RECENT)),
       group('Actions', beginnings.value),

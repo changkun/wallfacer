@@ -156,8 +156,10 @@ func (e *Held) Error() string {
 
 // At returns what runs at a moment for the work in a folder of a workspace whose repository
 // has the file f, or nil: the list of the person for the folder, or that of the file, or that
-// of the workspace. They are never mixed, and an empty one means that nothing runs. The error
-// is a [*Held] while it is up to an answer of the person.
+// of the workspace. They are never mixed, and an empty one means that nothing runs. Only the
+// review of the workspace stays beside a file that has none, because whoever can write to the
+// repository could switch it off otherwise. The error is a [*Held] while it is up to an answer
+// of the person.
 func (b *Book) At(w workspace.Workspace, folder string, f *File, moment hooks.Moment) ([]hooks.Hook, error) {
 	if own, chosen := w.HooksOf[folder][moment]; chosen {
 		return own, nil
@@ -171,6 +173,11 @@ func (b *Book) At(w workspace.Workspace, folder string, f *File, moment hooks.Mo
 		return w.Hooks[moment], nil
 	case b.To(f) != Allowed:
 		return nil, &Held{f}
+	}
+	if _, has := hooks.ReviewIn(list); !has {
+		if review, wanted := hooks.ReviewIn(w.Hooks[moment]); wanted {
+			list = append(slices.Clone(list), review)
+		}
 	}
 	return list, nil
 }

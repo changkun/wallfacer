@@ -26,7 +26,7 @@ it('lists what each task takes, and frees it', async () => {
   expect(text()).toContain('Working copies5 GB');
   expect(text()).toContain('Exportshop · last used 3d ago');
   expect(text()).toContain('Importshop · last used 3d ago · files deleted');
-  expect(text()).toContain('In other workspaces3 GB');
+  expect(text()).toContain('Other workspaces3 GB');
   expect(document.querySelectorAll('.btn')).toHaveLength(1);
   expect(control('Free space: Export').title).toBe('Deletes the files, keeps the changes');
   await press('Free space: Export');
@@ -60,7 +60,7 @@ it('opens a task, also one of another workspace', async () => {
 it('shows the largest at first', async () => {
   await open({ copies: Array.from({ length: 25 }, (_, i) => copy(`Task ${i + 1}`)), others: 0 });
   expect(text()).not.toContain('Task 21');
-  await press('Show all 25');
+  await press('All 25');
   expect(text()).toContain('Task 25');
 });
 

@@ -34,7 +34,7 @@ function offer([name, hint, text]: (typeof TASK)[number]): Suggestion {
 }
 const source = (texts: () => typeof TASK): Source => ({
   ...firstWord,
-  name: 'Use a template',
+  name: 'Templates',
   load: async () => texts().map(offer),
   failed: '',
 });

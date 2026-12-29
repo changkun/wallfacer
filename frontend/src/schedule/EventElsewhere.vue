@@ -14,7 +14,7 @@ const place = computed(() => (/^https:\/\/(www|calendar)\.google\.com\//.test(pr
 <template>
   <div v-if="event.fixed || event.link || calendar?.only_read" class="event-elsewhere">
     <p v-if="event.fixed">{{ EVENT_FIXED[event.fixed] }}</p>
-    <p v-else-if="calendar?.only_read">Read-only calendar. <RouterLink class="link" to="/settings?tab=calendars">Allow changes…</RouterLink></p>
+    <p v-else-if="calendar?.only_read">Read-only calendar. <RouterLink class="link" to="/settings?tab=calendars">Settings</RouterLink></p>
     <a v-if="event.link" class="btn ghost" :href="event.link" target="_blank" rel="noopener noreferrer">{{ place }} <AppIcon name="external" :size="14" /></a>
   </div>
 </template>

@@ -96,7 +96,7 @@ export function inspect({ foreign }) {
     const lines = [...range.getClientRects()].filter((r) => r.height > 0 && r.height < 30);
     const oneLine = lines.length && Math.max(...lines.map((r) => r.top)) < Math.min(...lines.map((r) => r.bottom));
     const least = row.querySelector('.btn:not(.quiet), .field, .app-select:not(.app-select--inline)') ? 40 + 14 : 40 + 6;
-    if (oneLine && !row.matches('.row-stacks') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
+    if (oneLine && !row.matches('.row-stacks') && !row.querySelector('textarea') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
   }
 
   //    What is said about a control has room: it does not hang out of its row, over the next one.
@@ -229,13 +229,14 @@ export function inspect({ foreign }) {
   //    text is as high as its line, and so are the lines of a diff and what is drawn to a scale.
   const inText = (el) => el.matches('a') && (!!el.closest('.prose-content') || (style(el).display.startsWith('inline') && [...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())));
   const inRow = (el) => {
-    const row = el.closest('li, .release__line, .pick, [data-task]');
     const over = getComputedStyle(el, '::after');
-    return !!row && row.getBoundingClientRect().height >= 39.5 && (style(row).cursor === 'pointer' || (over.position === 'absolute' && over.top === '0px' && over.bottom === '0px'));
+    const covers = over.position === 'absolute' && over.top === '0px' && over.bottom === '0px';
+    const row = el.closest(`li, .release__line, .pick, [data-task]${covers ? ', .row' : ''}`);
+    return !!row && row.getBoundingClientRect().height >= 39.5 && (covers || style(row).cursor === 'pointer');
   };
   const LIES_OVER = '.frost, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
-    for (const el of all.filter((e) => e.matches(CONTROL) && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
+    for (const el of all.filter((e) => e.matches(CONTROL) && style(e).pointerEvents !== 'none' && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);
       if (real.height >= 39.5 || !box || box.bottom - box.top < real.height - 1) continue;
       const x = (box.left + box.right) / 2, y = (real.top + real.bottom) / 2;
@@ -258,7 +259,7 @@ export function inspect({ foreign }) {
   if (innerWidth <= 860) {
     const fields = all.filter((e) => e.matches('textarea, [role="textbox"], input:is([type="text"], :not([type]))') && !e.matches('[role="combobox"]') && !e.closest('.search-field, .field-wrap, .topbar'));
     const isNew = (el) => (el.matches('textarea') ? !el.value : !!el.querySelector('.cm-placeholder'));
-    if (fields.length === 1 && !fields[0].matches('input') && isNew(fields[0]) && fields[0].getBoundingClientRect().top < innerHeight / 2) say('a field to write in is out of reach of the thumb', fields[0]);
+    if (fields.length === 1 && !fields[0].matches('input') && isNew(fields[0]) && !fields[0].closest('.row') && fields[0].getBoundingClientRect().top < innerHeight / 2) say('a field to write in is out of reach of the thumb', fields[0]);
   }
 
   //    What a list ends with comes out from under the bar at the foot.

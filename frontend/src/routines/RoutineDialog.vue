@@ -84,14 +84,14 @@ function useExample() {
         <template #error><p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p></template>
         <template #send><SendButton label="Add routine" :busy="busy" :disabled="!!problem" :title="problem" @click="save" /></template>
       </TaskForm>
-      <button v-if="atFoot && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
+      <button v-if="atFoot && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Example</button>
     </div>
-    <TaskRuns v-if="routine" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Last runs" />
+    <TaskRuns v-if="routine" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Runs" />
     <template v-if="!atFoot" #foot>
       <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>
-      <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
+      <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Example</button>
       <button type="button" class="btn" :disabled="!!problem || busy || (!!routine && !changed)" :title="problem || hint('submit')" @click="save">
-        {{ busy ? 'Saving…' : routine ? 'Save' : 'Add routine' }}
+        {{ busy ? 'Saving…' : routine ? 'Save' : 'Add' }}
       </button>
     </template>
   </AppDialog>

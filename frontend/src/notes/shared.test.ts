@@ -46,18 +46,18 @@ it('is shared when its author says so, and not without a team', async () => {
   const { server } = await open({ transcript: true });
   expect(side()).toBeNull();
   expect(saved()).toBe('Saved');
-  expect(await choices()).toEqual(['Share with team Without its recording and transcript', 'Delete note']);
-  await press(/^Share with team/);
+  expect(await choices()).toEqual(['Share Without its recording and transcript', 'Delete']);
+  await press(/^Share/);
   expect(server.sent(`POST ${HERE}/share`)).toHaveLength(1);
   expect(side()).toBe('SharedYou shared this with App');
   expect(saved()).toBe('Saved');
   expect(toasts()).toEqual(['Note shared with the team.']);
-  expect(await choices()).toEqual(['Stop sharing', 'Delete note']);
+  expect(await choices()).toEqual(['Stop sharing', 'Delete']);
 });
 
 it('has no word about sharing in a workspace of one person', async () => {
   await open({}, {}, 'none');
-  expect(await choices()).toEqual(['Delete note']);
+  expect(await choices()).toEqual(['Delete']);
 });
 
 it('saves what was typed before it is shared', async () => {
@@ -65,7 +65,7 @@ it('saves what was typed before it is shared', async () => {
   const { server } = await open({}, { [`PUT ${HERE}`]: (body: { title: string; text: string }) => { typed.push(body.title); return aNote({ ...body, version: 'v2' }); } });
   await fill(field('Title'), 'Planning again');
   await choices();
-  await press(/^Share with team/);
+  await press(/^Share/);
   expect(typed).toEqual(['Planning again']);
   const calls = server.calls.map((c) => c.call);
   expect(calls.indexOf(`PUT ${HERE}`)).toBeLessThan(calls.indexOf(`POST ${HERE}/share`));
@@ -74,7 +74,7 @@ it('saves what was typed before it is shared', async () => {
 it('says why it is not shared', async () => {
   await open({}, { [`POST ${HERE}/share`]: new Refusal(503, 'The team server is not responding.', 'team_server_unavailable') });
   await choices();
-  await press(/^Share with team/);
+  await press(/^Share/);
   expect(toasts()).toEqual([expect.stringContaining('The team server is not responding.')]);
   expect(side()).toBeNull();
 });
@@ -91,7 +91,7 @@ it('can be taken back by its author, who keeps it', async () => {
 it('says before it is deleted that the team loses it, too', async () => {
   const { server, router } = await open({ shared: mine, sent: true });
   await choices();
-  await press('Delete note');
+  await press('Delete');
   expect(says()).toContain('permanently deleted, also for the team');
   await press('Delete');
   expect(server.sent(`DELETE ${HERE}`)).toHaveLength(1);
@@ -151,7 +151,7 @@ it('is read again when somebody has written in it, and says whether the others h
 it('says where the text is that was written at the same time', async () => {
   const { router } = await open({ shared: { ...bos, kept: 'my-version' }, sent: true }, { 'GET /notes/my-version': aNote({ id: 'my-version', title: 'Planning (my version)' }) });
   expect(side()).toContain('Someone else edited it at the same time.');
-  await press('a separate note');
+  await press('separate note');
   expect(router.currentRoute.value.path).toBe('/notes/my-version');
 });
 

@@ -7,7 +7,7 @@ defineProps<{ /** How many tasks those would be. */ into: number }>();
 </script>
 
 <template>
-  <label class="split-choice"><input v-model="split" type="checkbox"> Create {{ plural(into, 'task') }}, one per paragraph</label>
+  <label class="split-choice" title="One per paragraph"><input v-model="split" type="checkbox"> Split into {{ plural(into, 'task') }}</label>
 </template>
 
 <style scoped>

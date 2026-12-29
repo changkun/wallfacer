@@ -18,9 +18,9 @@ const dialog = useDialogStore();
 const team = useTeamStore();
 
 const items = computed(() => [
-  ...(team.board && !props.note.shared ? [{ id: 'share', label: 'Share with team', icon: 'team', hint: props.note.transcript || props.note.sound?.state ? 'Without its recording and transcript' : undefined } as const] : []),
+  ...(team.board && !props.note.shared ? [{ id: 'share', label: 'Share', icon: 'team', hint: props.note.transcript || props.note.sound?.state ? 'Without its recording and transcript' : undefined } as const] : []),
   ...(canTakeBack(props.note, team) ? [{ id: 'takeBack', label: 'Stop sharing', icon: 'team' } as const] : []),
-  ...(isCopy(props.note) ? [] : [{ id: 'delete', label: 'Delete note', icon: 'trash', danger: true } as const]),
+  ...(isCopy(props.note) ? [] : [{ id: 'delete', label: 'Delete', icon: 'trash', danger: true } as const]),
 ] satisfies MenuItem[]);
 
 async function leave() {

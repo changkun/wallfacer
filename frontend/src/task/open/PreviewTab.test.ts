@@ -54,7 +54,7 @@ it('takes what the repository says with one press, and starts it', async () => {
   expect(server.calls.filter((c) => !c.call.startsWith('GET')).map((c) => [c.call, c.body])).toEqual([
     ['PUT /api/workspaces/one', { programs: [web], hooks: { made: [install().hook] } }], ['POST /previews/t1', { prepare: false }],
   ]);
-  expect(says()).toContain('With changes');
+  expect(says()).toContain('After');
 });
 
 it('takes the hooks of several repositories, except for those that are removed', async () => {
@@ -79,7 +79,7 @@ it('takes one line where the repository says nothing', async () => {
   const server = await open([], suggests([]));
   expect(says()).toContain('No start command found.');
   await press('Add command');
-  await fill(field('Start command'), ' ./serve {port} ');
+  await fill(field('Command'), ' ./serve {port} ');
   await press('Start');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ programs: [{ name: 'app', folder: '/srv/app', within: '', start: './serve {port}', variables: '' }] }]);
   expect(server.sent('POST /previews/t1')).toHaveLength(1);
@@ -91,7 +91,7 @@ it('starts nothing when the programs were not saved, and shows which one is wron
     'PUT /api/workspaces/one': new Refusal(422, 'Each program needs a command that starts it.', 'program_without_command', { program: 1 }),
   });
   await press('Edit…');
-  expect((field('Start command') as HTMLInputElement).value).toBe('npm run dev');
+  expect((field('Command') as HTMLInputElement).value).toBe('npm run dev');
   await press('Add program');
   expect([...document.querySelectorAll('fieldset')].map((f) => (field('Name', f) as HTMLInputElement).value)).toEqual(['web', 'app']);
   await press('Start');
@@ -151,7 +151,7 @@ it('offers a page that cannot be shown inside another one in a tab', async () =>
   runs('t1', at({ framed: false }));
   await settle();
   expect(frame()).toBeNull();
-  expect(control('Open in new tab').getAttribute('href')).toBe('http://localhost:4100/');
+  expect(control('Open').getAttribute('href')).toBe('http://localhost:4100/');
 });
 
 it('goes from the page of one program to that of another', async () => {
@@ -174,7 +174,7 @@ it('says why a program ended, and puts the end of its output into the message', 
   stream().print(`${'x'.repeat(5000)}\nimport \`\`\`x\`\`\`\nError: no such module\n`);
   stream().end();
   await vi.waitFor(() => expect(output()).toContain('no such module'));
-  await press('Add to message');
+  await press('Quote');
   expect(wrote).toHaveBeenCalledTimes(1);
   expect(useReplyStore().of('t1').text).toBe('Please look at this.\n\nI ran the app with your changes. It exited with this output:\n\n````\nimport ```x```\nError: no such module\n````');
   expect(server.sent('POST /tasks/t1/feedback')).toEqual([]);
@@ -202,7 +202,7 @@ it('runs the hooks again, and stops', async () => {
   runs('t1', at());
   await settle();
   await press('App actions');
-  await press('Run hooks and restart');
+  await press(/^Rerun hooks/);
   expect(server.sent('POST /previews/t1')).toEqual([{ prepare: true }]);
   await press('Stop');
   expect(server.sent('DELETE /previews/t1')).toHaveLength(1);
@@ -214,15 +214,15 @@ it('has no hooks to run again where none is set', async () => {
   await settle();
   expect(says()).toContain('Hook failed with code 1');
   await press('App actions');
-  expect(says()).toContain('Edit start command…');
-  expect(() => control('Run hooks and restart')).toThrow();
+  expect(says()).toContain('Edit command…');
+  expect(() => control(/^Rerun hooks/)).toThrow();
 });
 
 it('compares with the folder of the person', async () => {
   const server = await open([web]);
   runs('t1', at());
   await settle();
-  await press('Without changes');
+  await press('Before');
   expect(says()).toContain('Runs in your own folder');
   expect(commands()).toEqual(['npm run dev in app/frontend']);
   await press('Start');
@@ -233,8 +233,8 @@ it('compares with the folder of the person', async () => {
   await press('Output');
   stream().print('listens');
   await vi.waitFor(() => expect(output()).toBe('listens'));
-  expect(() => control('Add to message')).toThrow(); // it is not about the task
-  await press('With changes');
+  expect(() => control('Quote')).toThrow(); // it is not about the task
+  await press('After');
   expect(frame()!.getAttribute('src')).toBe('http://localhost:4100/');
 });
 

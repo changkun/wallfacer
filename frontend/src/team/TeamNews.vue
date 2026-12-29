@@ -23,7 +23,7 @@ const seeing = useAction(() => call('POST /tasks/{id}/seen', { id: props.task.id
   <div v-if="task.shared?.left" class="team-news" role="status">
     <AppIcon name="team" :size="14" />
     <p><strong>{{ who ? `${who} took over this task.` : 'This task is no longer assigned to you.' }}</strong> Your work stays here until you delete it.</p>
-    <RouterLink v-if="team.find(task.shared.id)" class="btn quiet" :to="teamTaskLink(task.shared.id)">Open on team board</RouterLink>
+    <RouterLink v-if="team.find(task.shared.id)" class="btn quiet" :to="teamTaskLink(task.shared.id)" aria-label="Open on the team board">Open</RouterLink>
   </div>
   <div v-else-if="task.shared?.changed_by" class="team-news" role="status">
     <AppIcon name="team" :size="14" />

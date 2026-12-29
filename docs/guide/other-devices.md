@@ -4,7 +4,7 @@ Open your board on a phone or on another computer: look at what the agents do, a
 
 ## Connect one
 
-1. On the computer on which Wallfacer runs, open **Settings › Devices**. Under **Connect over**, choose how the device finds this computer; see [below](#connection).
+1. On the computer on which Wallfacer runs, open **Settings › Devices**. Under **Address**, choose how the device finds this computer; see [below](#connection).
 2. Press **Show code** and point the camera of the phone at it. The phone opens the board.
 
 On a device without a camera, open the address that is shown beside the code, and enter the code there.
@@ -29,10 +29,10 @@ The board shows one column at a time. Press the name of another one above it, or
 
 | Choice | From where | Encrypted |
 |---|---|---|
-| **Local network** | The same Wi-Fi or office network | No |
-| **Local network, by name** | The same, on a Mac. The name stays when the number of the computer changes; some Android phones do not find it | No |
+| **IP address** | The same Wi-Fi or office network | No |
+| **Hostname** | The same, on a Mac. The name stays when the number of the computer changes; some Android phones do not find it | No |
 | **Tailscale** | Everywhere, when Tailscale runs on both. Offered when it runs on this computer | Yes |
-| **Custom address** | What you have set up, such as a tunnel | If it begins with `https` |
+| **Custom** | What you have set up, such as a tunnel | If it begins with `https` |
 
 Without encryption, others in the same network can read along. That is fine at home, and not in a café.
 
@@ -54,7 +54,7 @@ A tunnel or a proxy has to pass on the name under which it was asked, in `Host`,
 
 ## Links in Slack
 
-Once a device is connected, each notification that [Slack](configuration.md#slack-while-you-are-away) gets has a link that opens its page on the device. The address in it is the one that you have chosen under **Connect over**. If Slack opens the page in a window of its own that asks for a code, have Slack open links in your browser; that is one of its settings.
+Once a device is connected, each notification that [Slack](configuration.md#slack-while-you-are-away) gets has a link that opens its page on the device. The address in it is the one that you have chosen under **Address**. If Slack opens the page in a window of its own that asks for a code, have Slack open links in your browser; that is one of its settings.
 
 ## Shut one out
 

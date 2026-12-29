@@ -181,7 +181,7 @@ describe('what else can be done', () => {
   it('opens as a menu by a key, and Escape goes back to the field', async () => {
     await openSearch();
     await key(field(), 'Enter', { altKey: true });
-    expect(menu()).toEqual(['Merge', 'Test', 'Sync', 'Changes', 'Activity']);
+    expect(menu()).toEqual(['Merge', 'Review', 'Sync', 'Changes', 'Activity']);
     expect(focused().textContent).toContain('Merge');
     await key(focused(), 'Escape');
     expect(menu()).toEqual([]);
@@ -233,7 +233,7 @@ describe('what else can be done', () => {
     expect(footer().at(-1)).toMatch(/^Actions/);
     await key(field(), 'ArrowUp');
     expect(selected()).toBe('Open folder…');
-    expect(footer().at(-1)).toMatch(/^Change type/);
+    expect(footer().at(-1)).toMatch(/^Type/);
     expect(() => control('More for “Open folder…”')).toThrow();
     await key(field(), 'Enter', { altKey: true });
     expect(menu()).toEqual([]);
@@ -261,6 +261,6 @@ describe('the keys', () => {
     const system = vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
     await openSearch();
     system.mockRestore();
-    expect(footer()).toEqual(['Close Esc', 'Change type ←→', actions]);
+    expect(footer()).toEqual(['Close Esc', 'Type ←→', actions]);
   });
 });

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 295,
+  "route_count": 294,
   "routes": [
     {
       "method": "GET",
@@ -133,7 +133,7 @@
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/automation",
       "name": "UpdateAutomation",
-      "description": "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair, errors, issues with issue_label, release).",
+      "description": "Set the automation switches of a workspace that the body has (issues with issue_label, errors, autoimplement, repair, autosubmit, release).",
       "tags": [
         "workspaces"
       ]
@@ -1954,9 +1954,9 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/test",
-      "name": "TestTask",
-      "description": "Trigger the test agent for a task.",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks",
+      "name": "ReviewTask",
+      "description": "Has other agents review the work of a waiting task by the method in the body.",
       "tags": [
         "tasks"
       ]
@@ -1965,25 +1965,16 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/again",
       "name": "RunHookAgain",
-      "description": "Runs a hook of a task again: of a waiting one, if it ran when the agent was done, or else if it ran after the work had landed.",
-      "tags": [
-        "tasks"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/review",
-      "name": "ReviewTask",
-      "description": "Trigger adversarial review verification for a task.",
+      "description": "Runs a hook of a task again: of a waiting one, if it ran when the agent was done or is its review, or else if it ran after the work had landed.",
       "tags": [
         "tasks"
       ]
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/review/transcript",
-      "name": "ReviewTranscript",
-      "description": "Read the review verification trajectory (per-fork, per-round transcripts).",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/verdict",
+      "name": "GetVerdict",
+      "description": "What a review of a task has found: the vote of each reviewer, and the faults.",
       "tags": [
         "tasks"
       ]
@@ -2067,7 +2058,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/oversight",
       "name": "GetOversight",
-      "description": "Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary.",
+      "description": "Oversight summary for a task. ?phase=test selects the one of the tests that agents of their own ran in earlier versions.",
       "tags": [
         "tasks"
       ]

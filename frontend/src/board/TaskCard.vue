@@ -56,7 +56,7 @@ const { board, actions, name, naming, notes, late, reporter, app, live, model, e
         v-for="t in tags" :key="t.rawTag" type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"
         :title="`Filter by ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"
       >{{ t.label }}</button>
-      <span v-if="spec" class="task-card__named" title="Created from this spec"><AppIcon name="plan" :size="12" /> {{ spec }}</span>
+      <span v-if="spec" class="task-card__named" title="Spec"><AppIcon name="plan" :size="12" /> {{ spec }}</span>
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="spent">{{ spent }}</span>
       <span v-for="p in exceeded" :key="p.of" class="task-card__over" title="Over budget">{{ p.text }}</span>
@@ -65,7 +65,7 @@ const { board, actions, name, naming, notes, late, reporter, app, live, model, e
     <template v-if="main" #steps>
       <button
         type="button" class="btn reach task-card__step" :class="main.id === 'start' ? 'quiet task-card__step--icon' : ['ghost', { 'task-card__step--long': isLong(main.label) }]"
-        :title="main.title" :aria-label="main.label" :disabled="actions.busy(task)" @click="actions.run(task, main.id)"
+        :title="main.id === 'start' ? main.label : main.title" :aria-label="main.label" :disabled="actions.busy(task)" @click="actions.run(task, main.id)"
       ><AppIcon v-if="main.id === 'start'" :name="main.icon" :size="14" /><template v-else>{{ main.label }}</template></button>
     </template>
   </CardFrame>

@@ -23,7 +23,7 @@ const task = computed(() => tasks.find(props.id));
 <template>
   <PageFrame :title="task ? taskName(task) : 'Task prompt'" width="full" class="prompt">
     <template v-if="task" #actions>
-      <RouterLink class="btn" :to="taskLink(id)">Open task</RouterLink>
+      <RouterLink class="btn" :to="taskLink(id)" aria-label="Open task">Open</RouterLink>
     </template>
     <LoadState :of="asked" failed="The prompt could not be opened.">
       <template v-if="task">

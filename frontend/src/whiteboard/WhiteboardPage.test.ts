@@ -99,7 +99,7 @@ describe('the drawings', () => {
     expect(board.ids()).toEqual(['box', 'word']);
 
     await press('Sign-in');
-    expect(items()).toEqual(['New drawing', 'Sign-in', 'Billing']);
+    expect(items()).toEqual(['New', 'Sign-in', 'Billing']);
     await press('Billing');
     await quiet();
     expect(opened()).toBe('a');
@@ -115,7 +115,7 @@ describe('the drawings', () => {
   it('can be added to, renamed and deleted', async () => {
     await start();
     await press('Sign-in');
-    await press('New drawing');
+    await press('New');
     await quiet();
     expect(opened()).toBe('new-2');
 
@@ -158,7 +158,7 @@ describe('the drawings', () => {
   it('say when the one of a link is gone, and still lead to the others', async () => {
     ({ router } = await show(WhiteboardPage, { pinia, at: '/whiteboard?drawing=gone' }));
     await quiet();
-    expect(alerts()).toEqual(['The drawing could not be loaded. This drawing is not there any more.Try again']);
+    expect(alerts()).toEqual(['The drawing could not be loaded. This drawing is not there any more.Retry']);
     await press('Drawings');
     await press('Billing');
     await quiet();
@@ -244,7 +244,7 @@ describe('the shapes', () => {
   it('are kept from the drawing, in this browser, and removed again', async () => {
     const board = await openPanel();
     await press('Custom shapes');
-    await press(/^Save selection as shape/);
+    await press(/^Save selection/);
     expect(heads()).not.toContain('Custom'); // nothing is selected
     await key(document.body, 'Escape');
 
@@ -252,7 +252,7 @@ describe('the shapes', () => {
     board.select('logo');
     await nextTick();
     await press('Custom shapes');
-    await press(/^Save selection as shape/);
+    await press(/^Save selection/);
     await quiet();
     expect(heads()[0]).toBe('Custom');
     expect(names()[0]).toBe('Our logo');
@@ -388,7 +388,7 @@ describe('an agent', () => {
     board.select('box');
     await nextTick();
     await more();
-    await press('Propose tasks from selection');
+    await press('Tasks from selection');
     await quiet();
     expect(textIn(field('Message'))).toBe('Propose tasks to build the selected shapes of the drawing “Sign-in”. ');
     expect(wordsOf(attached()!)).toBe('Sign-in1 shape of it');
@@ -409,7 +409,7 @@ describe('an agent', () => {
     board.select('box');
     await nextTick();
     await more();
-    await press('Create spec from selection');
+    await press('Spec from selection');
     for (const id of ['box', 'word']) board.erase(id);
     await send();
     expect(alerts()).toEqual(['The message was not sent. The selected shapes were deleted.']);

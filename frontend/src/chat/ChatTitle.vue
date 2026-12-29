@@ -30,10 +30,10 @@ const projects = useProjectsStore();
 const name = computed(() => chats.nameOf(props.chat));
 
 const others = computed<MenuItem[]>(() => [
-  { id: NEW, label: 'New chat', icon: 'add' },
+  { id: NEW, label: 'New', icon: 'add' },
   ...newestFirst(chats.shown).map((c, i) => ({
     id: c.id, label: chats.nameOf(c.id), checked: c.id === props.chat, separated: i === 0,
-    hint: chats.isAnswering(c.id) ? 'Answering' : chats.known(c.id)?.unread ? 'New answer' : undefined,
+    hint: chats.isAnswering(c.id) ? 'Answering' : chats.known(c.id)?.unread ? 'Unread' : undefined,
   })),
 ]);
 
@@ -64,7 +64,7 @@ const answering = computed(() => chats.isAnswering(props.chat));
 const actions = computed<MenuItem<'rename' | 'archive' | 'clear'>[]>(() => [
   { id: 'rename', label: 'Rename', icon: 'edit' },
   { id: 'archive', label: 'Archive', icon: 'archive', disabled: answering.value, hint: answering.value ? 'Stop the answer first' : undefined },
-  { id: 'clear', label: 'Delete all messages', icon: 'trash', danger: true, separated: true, disabled: answering.value || !entries.value.length,
+  { id: 'clear', label: 'Clear', icon: 'trash', danger: true, separated: true, disabled: answering.value || !entries.value.length,
     hint: answering.value ? 'Stop the answer first' : undefined },
 ]);
 async function act(what: 'rename' | 'archive' | 'clear') {
@@ -72,8 +72,8 @@ async function act(what: 'rename' | 'archive' | 'clear') {
   if (what === 'rename') { renaming.value = true; return; }
   if (what === 'archive') { void archiving.run(id); return; }
   const sure = await dialog.confirm({
-    title: 'Delete all messages?', message: `All messages in “${name.value}” will be permanently deleted, and the agent loses their context.`,
-    confirmLabel: 'Delete', danger: true,
+    title: 'Clear chat?', message: `All messages in “${name.value}” will be permanently deleted, and the agent loses their context.`,
+    confirmLabel: 'Clear', danger: true,
   });
   if (sure) void clearing.run(id);
 }

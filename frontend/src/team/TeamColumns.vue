@@ -58,11 +58,11 @@ function reorder({ moved }: { moved?: { element: BoardTask; newIndex: number } }
 </script>
 
 <template>
-  <EmptyPage v-if="!board.view.tasks.length" line="No tasks yet"><button type="button" class="btn" @click="emit('write')">New task</button></EmptyPage>
+  <EmptyPage v-if="!board.view.tasks.length" line="No tasks yet"><button type="button" class="btn" aria-label="New task" @click="emit('write')">New</button></EmptyPage>
   <BoardFrame v-else ref="frame" :columns="columns" :order="order">
     <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="whose !== EVERYBODY" :folded="c.folded" :can-fold="canFold" @fold="turn(c.id)">
       <template v-if="c.id === 'backlog'" #top>
-        <button type="button" class="btn quiet block" @click="emit('write')"><AppIcon name="add" :size="14" /> New task</button>
+        <button type="button" class="btn quiet block" aria-label="New task" @click="emit('write')"><AppIcon name="add" :size="14" /> New</button>
       </template>
       <template v-if="c.id === 'backlog'" #strip>
         <button type="button" class="icon-btn" aria-label="New task" title="New task" @click="emit('write')"><AppIcon name="add" /></button>

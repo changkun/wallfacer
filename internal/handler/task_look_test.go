@@ -94,7 +94,6 @@ func TestLook_AutomationLeavesTheWorkToThePerson(t *testing.T) {
 		a.looks(looked, migration)
 		plain := a.seedWith(t, store.TaskStatusInProgress, "sess-1", repo, repo)
 		for _, id := range []uuid.UUID{looked, plain} {
-			must(t, a.s.UpdateTaskTestRun(context.Background(), id, false, "pass"))
 			must(t, a.s.ForceUpdateTaskStatus(context.Background(), id, store.TaskStatusWaiting))
 		}
 		wantReply(t, a.do(http.MethodPut, "/automation", `{"autosubmit":true}`), http.StatusOK, "")

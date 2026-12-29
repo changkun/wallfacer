@@ -33,7 +33,7 @@ const proposing = useAction(async (shipping: SuggestedShipping | null) => {
 </script>
 
 <template>
-  <SettingsCard title="Merge and release">
+  <SettingsCard title="Setup">
     <LoadState :of="answer" :lines="1" failed="The setup could not be loaded.">
       <template v-if="owner">
         <div class="row">
@@ -54,9 +54,9 @@ const proposing = useAction(async (shipping: SuggestedShipping | null) => {
       <p v-else class="row row-help about">No suggestion yet.</p>
     </LoadState>
     <template v-if="owner && answer.data.value" #foot>
-      <span class="standing">{{ !proposed ? 'Not suggested' : isNew ? 'Unsaved changes' : 'Suggested to members' }}</span>
+      <span class="standing">{{ !proposed ? 'Not suggested' : isNew ? 'Unsaved changes' : 'Suggested' }}</span>
       <button v-if="proposed" type="button" class="btn quiet" :disabled="proposing.busy()" @click="proposing.run(null)">Remove</button>
-      <button v-if="isNew" type="button" class="btn quiet lead" :disabled="proposing.busy()" @click="proposing.run(written)">Suggest to members</button>
+      <button v-if="isNew" type="button" class="btn quiet lead" :disabled="proposing.busy()" @click="proposing.run(written)">Suggest</button>
     </template>
   </SettingsCard>
 </template>

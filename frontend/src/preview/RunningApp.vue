@@ -52,8 +52,8 @@ const hasHooks = computed(() => {
 });
 const more = computed((): MenuItem<'again' | 'prepare' | 'change'>[] => [
   { id: 'again', label: 'Restart', icon: 'refresh' },
-  ...hasHooks.value ? [{ id: 'prepare', label: 'Run hooks and restart', icon: 'refresh' } as const] : [],
-  { id: 'change', label: 'Edit start command…', icon: 'edit', separated: true },
+  ...hasHooks.value ? [{ id: 'prepare', label: 'Rerun hooks', hint: 'Then restarts', icon: 'refresh' } as const] : [],
+  { id: 'change', label: 'Edit command…', icon: 'edit', separated: true },
 ]);
 function choose(id: 'again' | 'prepare' | 'change') {
   if (id === 'change') emit('change');

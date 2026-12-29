@@ -8,6 +8,7 @@ import AppIcon from './AppIcon.vue';
 import AppSelect from './AppSelect.vue';
 import { nameInBar } from './bar';
 import InBar from './InBar.vue';
+import MarkTile from './MarkTile.vue';
 import { useSize } from '../lib/useSize';
 
 const props = defineProps<{
@@ -17,6 +18,8 @@ const props = defineProps<{
   choice: string;
   groups: readonly {
     name: string;
+    /** The name that a person gave what the group is about, for its mark. */
+    mark?: string;
     entries: readonly { id: K; label: string; to: RouteLocationRaw; /** A word after the name, in grey. */ note?: string }[];
     /** Makes one more: what the control beside the name of the group is called, and where it leads. */
     add?: { id: K; label: string; to: RouteLocationRaw };
@@ -25,7 +28,8 @@ const props = defineProps<{
 }>();
 defineOptions({ inheritAttrs: false });
 defineSlots<{
-  default: () => unknown;
+  /** narrow: the names are not beside it. */
+  default: (at: { narrow: boolean }) => unknown;
   /** Stands in place of the names while they are not known. */
   instead?: () => unknown;
 }>();
@@ -49,14 +53,14 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
 
 <template>
   <InBar v-if="narrow && choices.length" place="beside">
-    <AppSelect class="page-list__choice" small :aria-label="choice" :text="nameInBar || undefined" placeholder="Choose a page" :model-value="open" :options="choices" @update:model-value="go" />
+    <AppSelect class="page-list__choice" small :aria-label="choice" :text="nameInBar || undefined" :model-value="open" :options="choices" @update:model-value="go" />
   </InBar>
   <div ref="root" class="page-list under-bar">
     <nav v-if="!narrow" class="page-list__names" :aria-label="label">
       <slot name="instead">
-        <section v-for="g in groups" :key="g.name" :aria-label="g.name">
+        <section v-for="(g, i) in groups" :key="i" :aria-label="g.name">
           <h2 class="eyebrow page-list__group">
-            <span>{{ g.name }}</span><RouterLink
+            <MarkTile v-if="g.mark" :name="g.mark" :size="16" /><span>{{ g.name }}</span><RouterLink
               v-if="g.add" class="icon-btn sm" :class="{ on: g.add.id === open }" :to="g.add.to" :aria-label="g.add.label" :title="g.add.label"
             ><AppIcon name="add" :size="13" /></RouterLink>
           </h2>
@@ -70,7 +74,7 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
 
     <div ref="reader" class="page-list__open" tabindex="-1" v-bind="$attrs">
       <div v-if="narrow && $slots.instead" class="page-list__instead"><slot name="instead" /></div>
-      <slot />
+      <slot :narrow="narrow" />
     </div>
   </div>
 </template>
@@ -99,7 +103,12 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
 .page-list__group {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+}
+.page-list__group > span:last-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 /* No higher than the words beside it. */
 .page-list__group > a {

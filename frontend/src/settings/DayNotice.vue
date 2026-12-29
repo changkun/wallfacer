@@ -18,7 +18,7 @@ const change = (part: Partial<Morning>) => emit('change', { ...last.value, ...pa
 <template>
   <div class="row">
     <MarkTile name="Daily summary" icon="calendar" :size="28" />
-    <span class="row-main"><span class="row-title">Daily summary</span></span>
+    <span class="row-main"><span class="row-title" title="Daily summary">Daily</span></span>
     <AppSwitch class="row-end" :on="!!day.at" label="Daily summary" hide-label :busy="busy" @change="emit('change', $event ? last : { at: '' })" />
   </div>
   <div v-if="day.at" class="row day-notice">

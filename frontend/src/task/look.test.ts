@@ -109,6 +109,6 @@ test('the card says that there is something to look at', async () => {
   useTaskStore().replace([task]);
   await settle();
   const note = (look?: LookFile[]) => notesOf(task, { now: 0, dependencies: [], look }).map((n) => `${n.tone}: ${n.text} (${n.title})`);
-  expect(note(facts('a').look)).toEqual(['warn: 2 files to review (Need your review before the merge: db/1.sql, db/2.sql)']);
+  expect(note(facts('a').look)).toEqual(['warn: 2 files to review (db/1.sql, db/2.sql)']);
   expect(note(facts('b').look)).toEqual([]);
 });

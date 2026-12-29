@@ -8,7 +8,7 @@ affects:
   - frontend/src/ui/PageList.vue
 effort: medium
 created: 2026-09-05
-updated: 2026-12-28
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -17,8 +17,8 @@ dispatched_task_id: null
 
 ## Overview
 
-What holds for the whole installation, with a page for each subject, and what the open
-workspace spent. A page is a
+What holds for the whole installation and what holds for one workspace, with a page for each
+subject. A page is a
 column of cards whose rows pair a name and a sentence with one control.
 
 ## Page
@@ -29,19 +29,40 @@ its own name.
 
 | Group | Pages |
 |---|---|
-| General | Execution, Models, Appearance, Notifications, [Analytics](secondary-screens.md#analytics) |
+| Preferences | Execution, Models, Appearance, Notifications |
+| the name of the workspace | General, Hooks, Shipping, Team, Linear teams, [Analytics](secondary-screens.md#analytics) |
 | Connections | GitHub, Linear, Calendars, Organizations |
-| This computer | Recording, Backup, About |
+| This computer | Devices, Recording, Storage, Backup, About |
 
 Where the page is narrower than 620px, the same names are in a choice above it, so nothing
-scrolls sideways however many pages there are. Eleven tabs in a row had no room left for a
-twelfth.
+scrolls sideways however many pages there are.
 
 The address names the open page (`?tab=`). `harness` and `sandbox`, earlier names of Models,
 still open it. An unknown name opens the first. Each name in the list is a link, so the way
 back in the browser leads to the page before. A page that was opened stays alive while another
 is looked at, so text that was typed is still there. Analytics is the exception: nothing is
 typed there, and its numbers are counted again at each look.
+
+### The pages of a workspace
+
+`workspace/pages.ts` says whose the pages are and which there are. A page that would hold
+nothing for this person is not in the list: Hooks and Shipping need a folder, Team an
+organization or a board of a team, Linear teams a connection to Linear, and Analytics the
+workspace that is on screen, since the costs of no other are known. The address of a page that
+the workspace does not have opens General.
+
+`?of=` names the workspace, and without it the pages are about the one on screen. They act on
+the workspace that they are given, so one can be set up while another is open; the links of the
+list carry the name along until one leads elsewhere. A workspace that is not there is said to
+be missing, and no other takes its place. `workspaceSettings()` in `lib/links.ts` makes these
+addresses.
+
+The name of the workspace stands over its group and nowhere else on the page. Where the list is
+folded away, it stands under the name of the page. Each change is saved at once, for which
+`workspace/saving.ts` is the one way, and a page has no button that ends it. **Delete
+workspace…** is the last thing on General.
+
+### Cards
 
 `SettingsCard.vue` is the card: a title with an optional icon and state, the
 rows, and an optional foot. Rows are the shared `.row`: name, sentence, and the
@@ -114,9 +135,9 @@ of agents is suspended.
 ## Tests
 
 The tests in `src/settings/` drive the page as a person does and look at what
-the server was sent: `settings.test.ts`, `models.test.ts`, `github.test.ts`,
+the server was sent: `settings.test.ts`, `workspace/workspace.test.ts`, `models.test.ts`, `github.test.ts`,
 `systemPrompts.test.ts`. `src/ui/PageList.test.ts` covers the list. The scenes
-`settings` and `settings-…` in `frontend/scripts/ui-shots/scenes.mjs` open every
+`settings`, `settings-…` and `workspace-…` in `frontend/scripts/ui-shots/scenes.mjs` open every
 page in a browser.
 
 ## Decisions

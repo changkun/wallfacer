@@ -65,7 +65,7 @@ Put them on the board as tasks. Write a paragraph for each into one new task, an
 
 ### Changes that check themselves
 
-Say in the text, or in its [requirements](board.md#writing-a-task), how to see that the result is right. With **Test** on, an agent checks exactly that. With **Merge** on as well, only what passed is merged, and the rest waits for you with the report.
+Say in the text, or in its [requirements](board.md#writing-a-task), how to see that the result is right. The agent checks exactly that and shows what it saw. Choose a [review](workspaces.md#review) before merging, and other agents look at the same. With **Merge** on as well, only what passed is merged, and the rest waits for you.
 
 ### Everything by itself
 

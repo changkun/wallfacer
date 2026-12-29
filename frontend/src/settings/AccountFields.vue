@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The keys and the address that an account can be used with in the place of a sign-in. They are
 // folded for as long as none is saved.
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import type { EnvConfig } from '../api/types';
 import type { Action } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -9,17 +9,10 @@ import type { AccountField, AccountSettings, Drafts } from './accountFields';
 
 const props = defineProps<{
   of: AccountSettings; env: EnvConfig; problem: (field: AccountField) => string; removing: Action<[AccountField]>;
-  /** The program of the account is not there, which no key replaces. */
-  missing: boolean;
 }>();
 const drafts = defineModel<Drafts>({ required: true });
 
-const saved = computed(() => props.of.fields.some((f) => props.env[f.id]));
-const title = computed(() => {
-  if (!saved.value && !props.missing) return 'Use an API key instead';
-  return props.of.fields.some((f) => f.kind === 'address') ? 'API key and base URL' : 'API key';
-});
-const open = ref(saved.value);
+const open = ref(props.of.fields.some((f) => props.env[f.id]));
 
 const valueOf = (f: AccountField) => drafts.value[f.id] ?? (f.kind === 'secret' ? '' : props.env[f.id] ?? '');
 const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `Saved: ${props.env[f.id]}` : f.placeholder ?? 'Not set');
@@ -27,10 +20,10 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
 
 <template>
   <button type="button" class="row clickable fields__fold" :aria-expanded="open" @click="open = !open">
-    <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />{{ title }}
+    <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />API key
   </button>
   <template v-if="open">
-    <div v-for="f in of.fields" :key="f.id" class="row row-stacks">
+    <div v-for="f in of.fields" :key="f.id" class="row row-field">
       <label class="row-main" :for="`account-${f.id}`">
         <span class="row-title">{{ f.label }}</span>
         <span v-if="problem(f)" class="row-help fields__wrong" role="alert">{{ problem(f) }}</span>
@@ -42,7 +35,7 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
           @input="drafts = { ...drafts, [f.id]: ($event.target as HTMLInputElement).value }"
         >
         <button
-          v-if="f.kind === 'secret' && env[f.id]" type="button" class="btn quiet danger at-end" :aria-label="`Remove the ${f.name}`" :disabled="removing.busy()"
+          v-if="f.kind === 'secret' && env[f.id]" type="button" class="btn quiet danger" :aria-label="`Remove ${f.name}`" :disabled="removing.busy()"
           @click="removing.run(f)"
         >Remove</button>
       </span>
@@ -86,7 +79,7 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
 }
 @container (max-width: 560px) {
   .fields__value {
-    width: 100%;
+    width: 62%;
   }
 }
 </style>

@@ -6,7 +6,7 @@ import AppSelect from '../ui/AppSelect.vue';
 defineProps<{ title: string; help?: string; /** Whether somebody can do it anyway. Absent when that is not to be asked. */ exceptions?: 'ask' | 'firm' }>();
 const emit = defineEmits<{ firm: [boolean] }>();
 
-const EXCEPTIONS = [{ value: 'ask', label: 'Can be bypassed with a reason' }, { value: 'firm', label: 'No exceptions' }];
+const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions allowed' }, { value: 'firm', label: 'No exceptions' }];
 </script>
 
 <template>
@@ -15,7 +15,7 @@ const EXCEPTIONS = [{ value: 'ask', label: 'Can be bypassed with a reason' }, { 
       <span class="row-title">{{ title }}</span>
       <span v-if="help" class="row-help">{{ help }}</span>
       <span v-if="exceptions" class="exceptions">
-        <AppSelect small :model-value="exceptions" :options="EXCEPTIONS" :aria-label="`${title}: exceptions`" @update:model-value="emit('firm', $event === 'firm')" />
+        <AppSelect small :model-value="exceptions" :options="EXCEPTIONS" :aria-label="`${title}: exceptions`" :title="exceptions === 'ask' ? 'A reason is required' : undefined" @update:model-value="emit('firm', $event === 'firm')" />
       </span>
     </span>
     <span class="row-end"><slot /></span>

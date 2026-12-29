@@ -56,7 +56,7 @@ const reason = computed(() => t(REASONS[props.error || 'failed']));
   margin: 12px 0;
   padding: 14px;
   text-align: center;
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
 }

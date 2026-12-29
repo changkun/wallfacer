@@ -4,7 +4,7 @@ Wallfacer keeps your tasks, notes and chats on your computer and nowhere else. A
 
 ## Make one
 
-Open **Settings → Backup** and choose a folder. Then press **Back up now**. Wallfacer does not have to be stopped, and tasks can go on.
+Open **Settings → Backup** and choose a folder. Then press **Back up**. Wallfacer does not have to be stopped, and tasks can go on.
 
 Or run this in a terminal:
 
@@ -16,7 +16,7 @@ It writes the file into the folder in which you are and says where it is. `wallf
 
 ## One each day
 
-Switch **Daily backup** on. Wallfacer then makes a backup once a day while it runs. On a computer that was off, it does so soon after the next start. The last seven daily ones stay, and older ones are deleted. Those that you make yourself are never deleted.
+Switch **Daily** on. Wallfacer then makes a backup once a day while it runs. On a computer that was off, it does so soon after the next start. The last seven daily ones stay, and older ones are deleted. Those that you make yourself are never deleted.
 
 When a daily backup fails, for example because its disk is not connected, you get a notification, and **Settings › Backup** says why. Wallfacer tries again every hour.
 

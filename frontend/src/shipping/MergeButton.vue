@@ -15,7 +15,7 @@ const WAYS = computed<Record<MergeWay, { does: string; done: string }>>(() => ({
   when_ready: { does: `GitHub merges #${props.pull.number} when its checks and reviews are complete`, done: `GitHub merges #${props.pull.number} when it is ready` },
   queue: { does: `Add #${props.pull.number} to the merge queue`, done: `#${props.pull.number} is in the merge queue` },
 }));
-const LABEL: Record<MergeWay, string> = { now: 'Merge', when_ready: 'Merge when ready', queue: 'Add to queue' };
+const LABEL: Record<MergeWay, string> = { now: 'Merge', when_ready: 'Auto-merge', queue: 'Queue' };
 
 const merging = useAction((body: BodyOf<'POST /shipping/merge'>) => call('POST /shipping/merge', { body }), {
   failed: `#${props.pull.number} was not merged.`, done: (_, body) => WAYS.value[body.way].done,

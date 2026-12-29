@@ -45,7 +45,7 @@ const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
   review: (way, { state }) => ({
     name: 'Review', text: reviewText(way), below: way.pull?.reviews ? 'reviews' : undefined, dot: state === 'failed' ? 'warn' : DOT[state],
   }),
-  queue: ({ pull }) => ({ name: 'Merge queue', text: !pull?.queue ? '' : pull.queue.fails ? 'Failed' : `${nth(pull.queue.position)}${queueLeft(pull.queue.seconds)}` }),
+  queue: ({ pull }) => ({ name: 'Queue', text: !pull?.queue ? '' : pull.queue.fails ? 'Failed' : `${nth(pull.queue.position)}${queueLeft(pull.queue.seconds)}` }),
   branch: (way, { state }) => ({
     name: `On ${way.branch}`,
     text: state === 'done' ? way.commit.slice(0, 8) : way.place ? factOf(way, way.branch).text : state === 'waits' ? 'Only on this computer' : needsUpdate(way) ? 'After an update' : '',

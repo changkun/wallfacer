@@ -86,7 +86,7 @@ function discard() {
 }
 const removing = useAction(async (f: AccountField) => {
   const sure = await dialog.confirm({
-    title: `Remove the ${f.name} of ${name.value}?`, message: 'It is deleted from this computer. Agents then use your other credentials, if there are any.', confirmLabel: 'Remove', danger: true,
+    title: `Remove ${f.name}?`, message: 'It is deleted from this computer. Agents then use your other credentials, if there are any.', confirmLabel: 'Remove', danger: true,
   });
   if (!sure) throw new Dropped();
   await props.save({ remove: [f.id] });
@@ -101,17 +101,17 @@ const removing = useAction(async (f: AccountField) => {
 
     <div v-if="install" class="row">
       <span class="row-main">
-        <span v-if="install.command || !install.page" class="row-title">{{ install.command ? `To install ${install.name}, run` : account!.missing }}</span>
+        <span v-if="install.command || !install.page" class="row-title">{{ install.command ? `Install ${install.name}` : account!.missing }}</span>
         <CommandLine v-if="install.command" :command="install.command" />
         <a v-if="install.page" class="row-title link account-page" :href="install.page" target="_blank" rel="noopener">Install {{ install.name }} <AppIcon name="external" :size="12" /></a>
         <span v-if="looking.error.value" class="row-help account-wrong" role="alert">{{ looking.error.value }}</span>
       </span>
-      <span class="row-end"><button type="button" class="btn quiet at-end" :aria-label="`Check again for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check again</button></span>
+      <span class="row-end"><button type="button" class="btn quiet" :aria-label="`Check for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check</button></span>
     </div>
     <AccountAccess
       v-else :of="of" :name="name" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
     />
-    <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" :missing="!!install" />
+    <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" />
 
     <template v-if="changed" #foot>
       <button type="button" class="btn quiet at-edge" :aria-label="`Test ${name}`" :disabled="trying.busy() || saving.busy() || wrong" @click="trying.run()">Test</button>

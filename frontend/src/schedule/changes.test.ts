@@ -35,6 +35,7 @@ async function open<Call extends string>(events: PlannedEvent[] = [], answers?: 
 }
 const queries = (server: ReturnType<typeof serve>, call: string) => server.calls.filter((c) => c.call === call).map((c) => c.query);
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+const menu = () => document.querySelector<HTMLElement>('[role="menu"]')!;
 const chosen = () => wordsOf(control('Calendar', dialog()));
 
 async function add(title: string) {
@@ -55,7 +56,7 @@ test('an event goes into the calendar that was chosen, and the choice is remembe
   await press('Calendar', dialog());
   expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Wallfacer Only on this computer', 'Private ana@example.com']);
   await press(/^Private/);
-  await press('Add event');
+  await press('Add');
   expect(server.sent('POST /api/schedule/events')).toEqual([expect.objectContaining({ title: 'Dentist', calendar: PRIVATE.id, id: expect.stringMatching(/^[0-9a-f]{32}$/) })]);
   // What should happen is for the event as the calendar has it.
   expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: PRIVATE.id, uid: 'new@google.com', workspace: 'one', all_day: false, remind: 10 }]);
@@ -100,15 +101,15 @@ test('a second try asks for the same event, and one that is there is not made ag
   await add('Dentist');
   await press('Calendar', dialog());
   await press(/^Private/);
-  await press('Add event');
+  await press('Add');
   expect(alerts()).toContain('Not saved. The calendar did not say whether it made the change.');
   answer = undefined;
-  await press('Add event');
+  await press('Add');
   const [first, second] = server.sent('POST /api/schedule/events') as EditableEvent[];
   expect(second.id).toBe(first.id);
   expect(alerts()).toContain('Not saved. The disk is full.');
   planned = null;
-  await press('Add event');
+  await press('Add');
   expect(server.sent('POST /api/schedule/events')).toHaveLength(2);
   expect(server.sent('PUT /api/schedule/events/is-there')).toEqual([expect.objectContaining({ version: '"1"', calendar: PRIVATE.id })]);
 });
@@ -120,9 +121,9 @@ test('one of a series is changed alone, stays open where it went, and its remind
   });
   await press(/Yoga/);
   await press('Edit event');
-  await press('Edit this event');
+  await press('Event', menu());
   expect(queries(server, ONE)).toEqual([{ calendar: PRIVATE.id }]);
-  expect(dialog().querySelector('h2')!.textContent).toBe('Edit this event');
+  expect(dialog().querySelector('h2')!.textContent).toBe('Edit event');
   expect(() => control('Repeat', dialog())).toThrow();
   expect(() => control('Calendar', dialog())).toThrow();
   await fill(field('From'), '20:00');
@@ -139,7 +140,7 @@ test('a whole series is changed, and what was changed elsewhere is not lost', as
   const { server } = await open([YOGA], { 'PUT /api/schedule/events/yoga': new Refusal(409, 'This event was changed elsewhere in the meantime.') });
   await press(/Yoga/);
   await press('Edit event');
-  await press('Edit all events');
+  await press('Series', menu());
   expect(queries(server, ONE)).toEqual([{ calendar: PRIVATE.id, series: 'true' }]);
   expect(control('Repeat', dialog())).toBeTruthy();
   await fill(field('Title'), 'Pilates');
@@ -153,7 +154,7 @@ test('a series that the form cannot show keeps its days', async () => {
   const { server } = await open([YOGA], { [ONE]: { ...series, repeat: undefined, other_repeat: true } });
   await press(/Yoga/);
   await press('Edit event');
-  await press('Edit all events');
+  await press('Series', menu());
   expect(dialog().textContent).toContain('Change the date in the calendar it is from');
   expect((field('Day', dialog()) as HTMLInputElement).disabled).toBe(true);
   await fill(field('Title'), 'Pilates');
@@ -165,20 +166,20 @@ test('an event of a calendar is deleted as it was when the person was asked', as
   const { server } = await open([YOGA], { [ONE]: (_: unknown, url: URL) => (url.searchParams.get('series') ? { ...series, title: 'Pilates' } : alone) });
   await press(/Yoga/);
   await press('More actions');
-  await press('Delete all events');
+  await press('Delete series');
   expect(useDialogStore().active).toMatchObject({ title: 'Delete “Pilates”?', message: expect.stringContaining('It is also deleted from the calendar.') });
   useDialogStore().dismiss();
   await settle();
   expect(queries(server, 'DELETE /api/schedule/events/yoga')).toEqual([]);
   await press('More actions');
-  await press('Delete all events');
+  await press('Delete series');
   useDialogStore().accept();
   await settle();
   expect(queries(server, 'DELETE /api/schedule/events/yoga')).toEqual([{ calendar: PRIVATE.id, version: '"5"' }]);
 
   await press(/Yoga/);
   await press('More actions');
-  await press('Delete this event');
+  await press('Delete event');
   expect(queries(server, 'DELETE /api/schedule/events/yoga_1')).toEqual([{ calendar: PRIVATE.id, version: '"7"' }]);
 });
 
@@ -197,6 +198,6 @@ test.each([
 test('an event of a calendar that is only read leads to where changes are allowed', async () => {
   await open([{ ...YOGA, id: undefined, link: 'https://example.com/x' }], {}, [OWN, { ...PRIVATE, writable: false, only_read: true }]);
   await press(/Yoga/);
-  expect(control('Allow changes…').getAttribute('href')).toBe('/settings?tab=calendars');
+  expect(control('Settings').getAttribute('href')).toBe('/settings?tab=calendars');
   expect(control(/Open link/).getAttribute('href')).toBe('https://example.com/x');
 });

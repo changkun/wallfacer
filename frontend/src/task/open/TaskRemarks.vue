@@ -49,8 +49,8 @@ function pass(s: Said) {
       <template #default="{ of }">
         <button
           v-if="ofOthers.has(of.id) && takesMessages(task)" type="button" class="btn quiet task-remarks__pass"
-          title="Add it to your next message to the agent" @click="pass(of)"
-        >Quote to agent</button>
+          title="Add to message" @click="pass(of)"
+        >Quote</button>
       </template>
     </RemarkThread>
   </OpenSection>

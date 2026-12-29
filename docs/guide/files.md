@@ -24,7 +24,7 @@ The editor takes text files up to 2 MiB. A picture is shown, up to 20 MiB, and i
 
 ## New files and folders
 
-**New file** in the bar makes a file in the folder of the file or folder that you chose last in the list. Type its name and press `Enter`; `Esc` makes nothing.
+**New** in the bar makes a file in the folder of the file or folder that you chose last in the list. Type its name and press `Enter`; `Esc` makes nothing.
 
 The menu at the end of a row, or a right click on it, has **New file** and **New folder** for a folder, and **Rename** and **Delete** for both. `F2` renames the row that has the focus, and `Delete` deletes it. A file that is open stays open under its new name, with what you wrote in it.
 
@@ -42,7 +42,7 @@ Pages are kept by Wallfacer for the workspace. They are not in your repositories
 
 ### Where they come from
 
-- **New page** opens the chat with the beginning of a request. Say what the page should show and send it. An agent makes it.
+- **New**, below **Pages**, opens the chat with the beginning of a request. Say what the page should show and send it. An agent makes it.
 - An agent in a [chat](chat.md) or a [task](board.md) makes one when you ask for something to look at, for example: "Make slides about our release plan."
 
 New pages appear within a few seconds. In the answer of the agent, and in the steps of its work, press the name of a page to open it. Type `@` and a part of its name to have an agent work on it again.
@@ -55,9 +55,9 @@ A page is shown as a browser shows it. **Source** shows its text, which you can 
 
 | Button | What it does |
 |---|---|
-| **Open in a new tab** | Shows the page alone, for slides in full screen or a page with keys of its own |
+| **Open** | Shows the page alone in a new tab, for slides in full screen or a page with keys of its own |
 | **Download** | Saves its file on your computer, to send it to somebody or to put it into a repository |
-| **Delete page** | Deletes it for good, with the files in its folder when it has one |
+| **Delete** | Deletes it for good, with the files in its folder when it has one |
 
 The address of the new tab is good for at least six hours, and until the server is started again. Whoever has the address and can reach the server can read the pages of the workspace for that time, but do nothing else with it. To send somebody a link that lasts, use the address of the page Files.
 

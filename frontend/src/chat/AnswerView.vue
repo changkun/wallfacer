@@ -93,14 +93,14 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
         {{ problem.text }}
         <code v-if="problem.detail">{{ problem.detail }}</code>
       </div>
-      <RouterLink v-if="problem.settings" class="btn quiet" :to="{ path: '/settings', query: { tab: 'models' } }">Model settings</RouterLink>
-      <button v-if="canRetry" type="button" class="btn quiet" @click="emit('retry')">Try again</button>
+      <RouterLink v-if="problem.settings" class="btn quiet" :to="{ path: '/settings', query: { tab: 'models' } }">Settings</RouterLink>
+      <button v-if="canRetry" type="button" class="btn quiet" @click="emit('retry')">Retry</button>
     </div>
 
     <footer v-if="otherModel || undone || canUndo" class="answer__foot">
       <span v-if="otherModel" :title="turn.model">{{ otherModel }}</span>
       <span v-if="undone">Changes undone</span>
-      <button v-else-if="canUndo" type="button" class="btn quiet" :disabled="busy" @click="emit('undo')">Undo changes</button>
+      <button v-else-if="canUndo" type="button" class="btn quiet" :disabled="busy" @click="emit('undo')">Undo</button>
     </footer>
   </article>
 </template>

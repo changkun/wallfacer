@@ -21,7 +21,7 @@ const parts = computed<Line[][]>(() => {
       ...(onBoard && groups.length > 2 ? [{ key: 'rows', label: 'Rows', options: rows }] satisfies Line[] : []),
       { key: 'order', label: 'Order', options: ORDERS },
     ],
-    [{ key: 'finished', label: 'Finished tasks', options: FINISHED }, ...(onBoard ? [] : [{ key: 'empty', label: 'Empty groups' }] satisfies Line[])],
+    [{ key: 'finished', label: 'Finished', options: FINISHED }, ...(onBoard ? [] : [{ key: 'empty', label: 'Empty groups' }] satisfies Line[])],
   ];
 });
 // The same twice would divide nothing.

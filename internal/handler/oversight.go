@@ -12,21 +12,12 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// oversightResponse wraps TaskOversight with a precomputed phase_count field
-// so the card accordion can show the count without counting phases client-side.
-type oversightResponse struct {
-	store.TaskOversight
-	PhaseCount int `json:"phase_count"`
-}
-
 var failTaskOversight = newFailure(http.StatusInternalServerError, "task_oversight_unreadable",
 	"The summary of the task could not be loaded. See the server log.")
 
-// GetOversight returns the oversight summary for a task. The `?phase=` query
-// parameter selects between the implementation-phase summary (default `impl`,
-// generated asynchronously when the task transitions to waiting or done) and
-// the test-phase summary (`test`, generated when a test run transitions back
-// to waiting). Both phases share the same JSON envelope.
+// GetOversight returns the summary of what the agents of a task did, which is written when the
+// task waits or is done. With `?phase=test` it is the one of the tests that agents of their own
+// made in earlier versions.
 func (b *Board) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := b.store
 	if _, err := s.GetTask(r.Context(), id); err != nil {
@@ -45,10 +36,7 @@ func (b *Board) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	reply.JSON(w, http.StatusOK, oversightResponse{
-		TaskOversight: *oversight,
-		PhaseCount:    len(oversight.Phases),
-	})
+	reply.JSON(w, http.StatusOK, *oversight)
 }
 
 // summariesStarted says for which tasks a summary is being written.

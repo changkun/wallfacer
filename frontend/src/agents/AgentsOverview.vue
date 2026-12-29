@@ -33,7 +33,7 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
     <section class="picks" aria-label="Workflows">
       <header class="picks__head">
         <h2>Workflows</h2>
-        <RouterLink class="btn ghost" :to="newLink('workflow')"><AppIcon name="add" :size="14" /> New workflow</RouterLink>
+        <RouterLink class="btn ghost" :to="newLink('workflow')" aria-label="New workflow"><AppIcon name="add" :size="14" /> New</RouterLink>
       </header>
       <ul class="picks__cards">
         <WorkflowCard
@@ -42,15 +42,15 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
         />
       </ul>
     </section>
-    <section class="picks" aria-label="Your agents">
+    <section class="picks" aria-label="Agents">
       <header class="picks__head">
-        <h2>Your agents</h2>
-        <RouterLink v-if="own.length" class="btn ghost" :to="newLink('agent')"><AppIcon name="add" :size="14" /> New agent</RouterLink>
+        <h2>Agents</h2>
+        <RouterLink v-if="own.length" class="btn ghost" :to="newLink('agent')" aria-label="New agent"><AppIcon name="add" :size="14" /> New</RouterLink>
       </header>
       <ul v-if="own.length" class="card rows overview__agents">
         <AgentRow v-for="a in own" :key="a.slug" :agent="a" :runs="usage.agents.get(a.slug) ?? []" />
       </ul>
-      <EmptyPage v-else line="No agents yet"><RouterLink class="btn" :to="newLink('agent')">New agent</RouterLink></EmptyPage>
+      <EmptyPage v-else line="No agents yet"><RouterLink class="btn" :to="newLink('agent')" aria-label="New agent">New</RouterLink></EmptyPage>
     </section>
     <TemplateList :taken="taken" />
   </main>

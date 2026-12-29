@@ -12,7 +12,6 @@ import (
 	"latere.ai/x/pkg/pubsub"
 	"latere.ai/x/pkg/trackedwg"
 
-	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
@@ -48,9 +47,6 @@ type Handler struct {
 	// of them says about specs is not as it was.
 	teams    Teams
 	teamSaid *pubsub.Hub[struct{}]
-	// verifier drives adversarial post-run verification (review). It is set
-	// once in NewHandler and never mutated; ReviewEnabled() is the runtime gate.
-	verifier wadversarial.Verifier
 
 	signIns *programlogin.Desk
 	checks  accountChecks
@@ -77,9 +73,8 @@ type Handler struct {
 	// releases are those that are being made.
 	releases releases
 
-	diffCache          *diffCache
-	sizeCache          *sizeCache
-	commitsBehindCache *commitsBehindCache
+	diffCache *diffCache
+	sizeCache *sizeCache
 
 	// crier shows a message to the person, also when they do not look. Nil until
 	// SetCrier.
@@ -93,11 +88,9 @@ type Handler struct {
 	// were changed.
 	wishes *lazy[wishes]
 
-	// cachedMaxParallel and cachedMaxTestParallel cache the configured parallel
-	// task limits so that maxConcurrentTasks/maxTestConcurrentTasks do not
-	// re-parse the env file on every call. Invalidate on env config update.
-	cachedMaxParallel     *lazy[int]
-	cachedMaxTestParallel *lazy[int]
+	// cachedMaxParallel has the limit of parallel tasks from the env file, so that
+	// maxConcurrentTasks does not read it on every call. Invalidate on env config update.
+	cachedMaxParallel *lazy[int]
 
 	commandRegistry *agentsession.CommandRegistry
 
@@ -112,24 +105,23 @@ func (h *Handler) EnvFile() string { return h.envFile }
 // none of them.
 func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir string, reg *metrics.Registry) *Handler {
 	h := &Handler{
-		commandRegistry:    agentsession.NewCommandRegistry(),
-		workspace:          workspaces,
-		boards:             newBoards(),
-		runner:             r,
-		teams:              noTeams{},
-		teamSaid:           pubsub.NewHub[struct{}](),
-		host:               noHost{},
-		configDir:          configDir,
-		retentionDays:      constants.DefaultTombstoneRetentionDays,
-		envFile:            r.EnvFile(),
-		diffCache:          newDiffCache(),
-		sizeCache:          &sizeCache{},
-		commitsBehindCache: newCommitsBehindCache(constants.CommitsBehindCacheTTL),
-		shipped:            shipping.NewStates(nil),
-		hearing:            make(chan struct{}, 1),
-		signIns:            programlogin.NewDesk(),
-		startTime:          time.Now(),
-		reg:                reg,
+		commandRegistry: agentsession.NewCommandRegistry(),
+		workspace:       workspaces,
+		boards:          newBoards(),
+		runner:          r,
+		teams:           noTeams{},
+		teamSaid:        pubsub.NewHub[struct{}](),
+		host:            noHost{},
+		configDir:       configDir,
+		retentionDays:   constants.DefaultTombstoneRetentionDays,
+		envFile:         r.EnvFile(),
+		diffCache:       newDiffCache(),
+		sizeCache:       &sizeCache{},
+		shipped:         shipping.NewStates(nil),
+		hearing:         make(chan struct{}, 1),
+		signIns:         programlogin.NewDesk(),
+		startTime:       time.Now(),
+		reg:             reg,
 	}
 	h.work = work.NewServer(r, h.openTasks)
 	h.wishes = newLazy(func() wishes { return readWishes(h.envFile) })
@@ -140,15 +132,6 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		}
 		return cfg.MaxParallelTasks
 	})
-	h.cachedMaxTestParallel = newLazy(func() int {
-		cfg, err := envconfig.Parse(h.envFile)
-		if err != nil || cfg.MaxTestParallelTasks <= 0 {
-			return constants.DefaultMaxTestConcurrentTasks
-		}
-		return cfg.MaxTestParallelTasks
-	})
-	// Initialize the review verifier once; ReviewEnabled() is the runtime gate.
-	h.verifier = wadversarial.NewReviewVerifier(r)
 	workspaces.OnDelete(h.closeBoard)
 	return h
 }

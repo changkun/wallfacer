@@ -129,7 +129,7 @@ function keepFocus(e: MouseEvent) {
         </div>
         <footer class="palette-foot" aria-hidden="true">
           <span>Close <kbd v-for="k in keysOf('close')" :key="k" class="key">{{ k }}</kbd></span>
-          <span>Change type <kbd v-for="k in keysOf('searchType')" :key="k" class="key">{{ k }}</kbd></span>
+          <span>Type <kbd v-for="k in keysOf('searchType')" :key="k" class="key">{{ k }}</kbd></span>
           <span v-if="row?.more?.length">Actions <kbd v-for="k in keysOf('searchActions')" :key="k" class="key">{{ k }}</kbd></span>
         </footer>
       </div>

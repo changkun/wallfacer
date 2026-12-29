@@ -50,12 +50,12 @@ async function select(name: string, option: string | RegExp) {
 
 it('is off at first, and says what a service gets where one is chosen', async () => {
   const { server } = await open();
-  expect([...document.querySelectorAll('.settings-tab .row')].map(textsIn)).toEqual(['Transcription Off', 'Language Detect automatically', 'Keep recordings Until transcribed']);
+  expect([...document.querySelectorAll('.settings-tab .row')].map(textsIn)).toEqual(['Transcription Off', 'Language Automatic', 'Keep Until transcribed']);
   await press('Transcription');
-  expect(says()).toMatch(/Transcription service.*Sends each recording with the note title and the names of the participants/);
-  await press(/^Transcription service/);
+  expect(says()).toMatch(/Service.*Sends each recording with the note title and the names of the participants/);
+  await press(/^Service/);
   expect(server.sent('PATCH /api/speech')).toEqual([{ by: 'service' }]);
-  expect(by()).toBe('Transcription service');
+  expect(by()).toBe('Service');
   expect(useConfigStore().server!.speech).toBe(true);
 });
 
@@ -74,7 +74,7 @@ it('offers the models that are on this computer', async () => {
   expect(document.querySelector('[aria-label="Model file"]')).toBeNull();
   await select('Model', /^small, 465 MB/);
   expect(server.sent('PATCH /api/speech')).toEqual([{ model: MODEL.path }]);
-  await select('Model', 'Other file…');
+  await select('Model', 'Other…');
   expect(textIn(field('Model file'))).toBe('');
   await fill(field('Model file'), ' /models/ggml-large.bin ');
   expect(server.sent('PATCH /api/speech').at(-1)).toEqual({ model: '/models/ggml-large.bin' });

@@ -102,7 +102,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <p v-else>This file was changed on disk. Your changes are not saved.</p>
       <template v-if="tab.disk.gone">
         <button type="button" class="btn quiet" @click="tabs.close(path)">Close</button>
-        <button type="button" class="btn sm" :disabled="tab.saving" @click="tabs.overwrite(path)">Restore file</button>
+        <button type="button" class="btn sm" :disabled="tab.saving" @click="tabs.overwrite(path)">Restore</button>
       </template>
       <template v-else>
         <button type="button" class="btn quiet" @click="comparing = true">Compare</button>
@@ -136,7 +136,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
     <div v-else-if="tab.state === 'failed'" class="file-editor__none" role="alert">
       <AppIcon name="alert" :size="24" />
       <p>The file could not be opened. {{ tab.problem }}</p>
-      <button type="button" class="btn quiet" @click="tabs.retry(path)">Try again</button>
+      <button type="button" class="btn quiet" @click="tabs.retry(path)">Retry</button>
     </div>
     <LoadingLines v-else class="file-editor__loading" :lines="8" />
 
@@ -145,7 +145,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
     <AppDialog :open="comparing" size="wide" :title="name" description="Green: on disk. Red: your version." @close="comparing = false">
       <DiffFileView v-if="changes" :file="changes" />
       <template #foot>
-        <button type="button" class="btn ghost" @click="comparing = false">Keep editing</button>
+        <button type="button" class="btn ghost" @click="comparing = false">Cancel</button>
         <button type="button" class="btn ghost" @click="tabs.reload(path)">Reload</button>
         <button type="button" class="btn ghost danger" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
       </template>

@@ -71,7 +71,7 @@ function onKeydown(e: KeyboardEvent) {
     <p v-if="sending.error.value" class="reply__error" role="alert">{{ sending.error.value }}</p>
     <p v-else-if="!isRead" class="reply__quiet">{{ problem }}</p>
     <p v-if="threads.failed(about)" class="reply__error" role="alert">
-      The comments could not be loaded. {{ threads.failed(about) }} <button type="button" class="btn quiet" @click="threads.load(about)">Try again</button>
+      The comments could not be loaded. {{ threads.failed(about) }} <button type="button" class="btn quiet" @click="threads.load(about)">Retry</button>
     </p>
     <ul v-if="open && comments.length" class="reply__comments" aria-label="Attached comments">
       <li v-for="c in comments" :key="c.id">

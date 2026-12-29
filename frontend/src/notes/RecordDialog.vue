@@ -27,15 +27,16 @@ const record = ref<HTMLElement | null>(null);
       <label><input v-model="call" type="radio" name="record" :value="false"> <span>Microphone</span></label>
       <label>
         <input v-model="call" type="radio" name="record" :value="true">
-        <span>Microphone and call audio <small v-if="call">Next, share the tab with the call and turn on its audio.</small></span>
+        <span>Microphone + call</span>
       </label>
+      <small v-if="call">Next, share the tab with the call and turn on its audio.</small>
     </fieldset>
     <p v-if="!config.server?.speech" class="ask__then">
       Transcription is not set up. <RouterLink class="link" :to="SETTINGS_RECORDING">Set up</RouterLink>
     </p>
     <p v-if="error" class="ask__error" role="alert">{{ error }}</p>
     <template #foot>
-      <button ref="record" type="button" class="btn" :disabled="busy" @click="emit('record', call)">{{ busy ? 'Waiting for the browser…' : 'Start recording' }}</button>
+      <button ref="record" type="button" class="btn" :disabled="busy" @click="emit('record', call)">{{ busy ? 'Starting…' : 'Start' }}</button>
     </template>
   </AppDialog>
 </template>
@@ -50,7 +51,7 @@ p {
 }
 .ask__what {
   display: grid;
-  gap: 8px;
+  gap: max(0px, 8px - var(--touch));
   margin: 14px 0 0;
   padding: 0;
   border: 0;
@@ -63,10 +64,10 @@ p {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding-block: calc((var(--touch) - 20px) / 2);
+  padding-block: calc((var(--touch) - 16px) / 2); /* the circle is above the middle of the line */
 }
 .ask__what small {
-  display: block;
+  padding-left: 21px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
   line-height: 1.45;

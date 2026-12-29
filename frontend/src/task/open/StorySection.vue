@@ -3,7 +3,7 @@
 // and below it what the agent did.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { cost, duration, plural } from '../../lib/format';
+import { cost, duration } from '../../lib/format';
 import { fileLink } from '../../lib/links';
 import type { Now } from '../../steps/events';
 import { linesOf, onlySteps, type Line } from '../../steps/lines';
@@ -71,7 +71,7 @@ const shown = computed(() => {
     </summary>
     <div v-if="open" class="part__body">
       <MarkdownText v-if="section.text" class="part__text" :text="section.text" />
-      <button v-if="earlier" type="button" class="btn quiet part__earlier" @click="above(() => { portions++; })">Show {{ plural(Math.min(earlier, PORTION), 'earlier step') }}</button>
+      <button v-if="earlier" type="button" class="btn quiet part__earlier" @click="above(() => { portions++; })">{{ Math.min(earlier, PORTION) }} earlier</button>
       <template v-for="d in shown" :key="d.key">
         <StepList v-if="'lines' in d" :lines="d.lines" :folders="folders" @open="router.push(fileLink($event.path))" />
         <StoryLine v-else :of="of" :entry="d.entry" time="" />

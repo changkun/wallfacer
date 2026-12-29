@@ -4,10 +4,12 @@
 // folder window where there is one. The field keeps the focus while the arrows move through the rows,
 // as in the search of the console.
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkTile from '../ui/MarkTile.vue';
 import { useAction } from '../ui/action';
 import { isComposing } from '../ui/composing';
+import { workspaceSettings } from '../lib/links';
 import { isPath } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
 import type { TeamBoardHere, Workspace } from '../api/types';
@@ -28,6 +30,7 @@ const tasks = useTaskStore();
 const organizations = useOrganizationsStore();
 const projects = useProjectsStore();
 const ui = useUiStore();
+const router = useRouter();
 const workspaces = useWorkspacesStore();
 
 const openFolder = useOpenFolder();
@@ -95,14 +98,12 @@ function run(what: string | undefined) {
 
 const activation = useAction((to: string) => workspaces.activate(to), { failed: 'The workspace was not opened.' });
 function pick(w: Workspace) {
-  if (w.folders.length === 0) return edit(w.id);
   emit('close');
+  if (!w.folders.length) return router.push(settingsOf(w.id));
   if (!workspaces.isActive(w.id)) void activation.run(w.id);
 }
-function edit(of: string) {
-  emit('close');
-  ui.editWorkspaceId = of;
-}
+/** Those of the one on screen follow the tab to the next one, so they name none. */
+const settingsOf = (id: string) => workspaceSettings('workspace', workspaces.isActive(id) ? undefined : id);
 
 async function move(step: 1 | -1) {
   const all = rows.value;
@@ -163,10 +164,10 @@ function activity(of: string): string {
             <span v-if="w.team_board" class="workspace-shared" role="img" aria-label="Team board" title="Team board"><AppIcon name="team" :size="13" /></span>
             <AppIcon v-if="workspaces.isActive(w.id)" class="workspace-check" name="check" :size="14" />
           </div>
-          <button
-            type="button" class="icon-btn sm" title="Workspace settings"
-            :aria-label="`Settings of ${workspaces.nameOf(w.id)}`" @click="edit(w.id)"
-          ><AppIcon name="settings" :size="14" /></button>
+          <RouterLink
+            class="icon-btn sm" title="Workspace settings" :to="settingsOf(w.id)"
+            :aria-label="`Settings of ${workspaces.nameOf(w.id)}`" @click="emit('close')"
+          ><AppIcon name="settings" :size="14" /></RouterLink>
         </div>
       </div>
       <div v-if="boards.length" role="group" aria-label="Team boards">

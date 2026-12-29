@@ -127,7 +127,7 @@ Specs in the app are on this computer only.
 ## Screen
 
 Workspace settings have one row, **Specs**, with the value "In the app" or the folder, and a menu: In the app,
-`specs`, Other folder…. While the app has specs, the menu has "Move to repository…" in place of the folders. It
+`specs`, Other…. While the app has specs, the menu has "Move…" in place of the folders. It
 opens a field for the folder in the row, with `specs` in it, and a button that moves.
 
 With several repositories the row is that of the workspace. A repository that is different has its own row below it,

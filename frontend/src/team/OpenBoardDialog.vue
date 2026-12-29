@@ -48,7 +48,7 @@ async function use(path: string) {
         </li>
       </ul>
       <p v-if="opening.error.value" class="open-board__error" role="alert">{{ opening.error.value }}</p>
-      <FolderChooser :label="folders.length ? 'Choose next folder…' : 'Choose folder…'" verb="Use" failed="The folder was not added." :use="use" />
+      <FolderChooser label="Browse…" verb="Use" failed="The folder was not added." :use="use" />
     </div>
   </AppDialog>
 </template>

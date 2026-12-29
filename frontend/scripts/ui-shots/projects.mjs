@@ -18,19 +18,29 @@ const placed = (it) => ({ ...it, ...(OF[it.id] && { project: OF[it.id] }) });
 const node = (n) => ({ ...n, ...(/sync|reports/.test(n.path) && { project: /sync/.test(n.path) ? SYNC : WEB }) });
 const placedSpecs = (tree) => ({ ...tree, nodes: tree.nodes.map(node), groups: tree.groups.map((g) => ({ ...g, nodes: g.nodes.map(node) })) });
 
-/** Changes the events of the streams in changes on their way. The number of its stream is in front of each. */
+/**
+ * Changes the events of the streams in changes on their way. The number of its stream is in front
+ * of each message, and the list of many tasks comes in several.
+ */
 export const withEvents = (changes) => (page) => page.routeWebSocket('**/api/live*', (socket) => {
   const server = socket.connectToServer();
   const streams = new Map();
+  const begun = new Map(); // the event that has not ended yet, by the number of its stream
   socket.onMessage((message) => {
     const { open, path } = JSON.parse(message);
     streams.set(open, Object.keys(changes).find((end) => path?.endsWith(end)));
     server.send(message);
   });
   server.onMessage((message) => {
-    const change = typeof message !== 'string' && changes[streams.get(message.readUInt32BE(0))];
+    const number = typeof message === 'string' ? undefined : message.readUInt32BE(0);
+    const change = number !== undefined && changes[streams.get(number)];
     if (!change) { socket.send(message); return; }
-    const text = message.toString('utf8', 4).replace(/event: (\S+)\ndata: (.*)\n\n/g, (whole, name, data) => {
+    const all = Buffer.concat([begun.get(number) ?? Buffer.alloc(0), message.subarray(4)]);
+    const last = all.lastIndexOf('\n\n');
+    const ended = last < 0 ? 0 : last + 2;
+    begun.set(number, all.subarray(ended));
+    if (!ended) return;
+    const text = all.toString('utf8', 0, ended).replace(/event: (\S+)\ndata: (.*)\n\n/g, (whole, name, data) => {
       return change[name] ? `event: ${name}\ndata: ${JSON.stringify(change[name](JSON.parse(data)))}\n\n` : whole;
     });
     socket.send(Buffer.concat([message.subarray(0, 4), Buffer.from(text)]));

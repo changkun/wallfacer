@@ -81,11 +81,11 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
           <input v-model="draft.windows" class="field mono" type="text" placeholder="Same command" autocomplete="off" spellcheck="false">
         </label>
         <label v-if="moment === CHECKOUT">
-          <span>Rerun if changed</span>
+          <span title="The hook runs again when one of them has changed">Watched files</span>
           <input v-model="files" class="field mono" type="text" placeholder="package-lock.json, …" autocomplete="off" spellcheck="false">
         </label>
         <label v-if="isAfter(moment)">
-          <span>Environment file</span>
+          <span title="A file with environment variables">Environment</span>
           <input v-model="draft.variables" class="field mono" type="text" placeholder="~/deploy.env" autocomplete="off" spellcheck="false">
         </label>
       </template>

@@ -10,7 +10,7 @@ affects:
   - internal/harness/
   - frontend/src/board/
   - frontend/src/task/
-  - frontend/src/shell/WorkspaceDialog.vue
+  - frontend/src/settings/workspace/WorkspaceLimits.vue
   - internal/workspace/
   - docs/
 effort: large
@@ -256,7 +256,7 @@ each is worth a decision of its own.
 1. **An agent cannot create a task.** Writing to `to: new` would be a small step from
    here, and leads to spawning, which is a [spec of its own](workflows-by-agents.md). There an
    agent can add parts to its task, and still no task.
-2. **The limit is a setting of the workspace**, "Turns without you", with 5 as the
+2. **The limit is a setting of the workspace**, "Unattended turns", with 5 as the
    default and 0 for no limit.
 3. **A question may wake a task that a person is about to accept.** The answer may matter
    for the task that asked. The result of the test stays unless the turn changed files.

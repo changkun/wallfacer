@@ -21,7 +21,7 @@ defineProps<{ command: string }>();
   min-width: 0;
   padding: 3px 7px;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }

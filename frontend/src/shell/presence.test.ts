@@ -3,7 +3,7 @@ import { settingsWith } from '../../tests/models';
 import { OPEN_CHAT } from '../lib/links';
 import { derivePresence } from './presence';
 
-const at = (over = {}) => ({ id: 't1', title: 'Greet', prompt: 'Say hello', status: 'in_progress', is_test_run: false, ...over }) as never;
+const at = (over = {}) => ({ id: 't1', title: 'Greet', prompt: 'Say hello', status: 'in_progress', ...over }) as never;
 const nobody = { tasks: [], me: null, settings: settingsWith() };
 
 describe('derivePresence', () => {
@@ -11,12 +11,12 @@ describe('derivePresence', () => {
     const r = derivePresence({
       ...nobody,
       tasks: [
-        at(), at({ id: 't2', title: '', prompt: 'Wave\nto all', is_test_run: true, sandbox: 'codex' }),
-        at({ id: 't3', status: 'committing' }), at({ id: 't4', status: 'waiting' }),
+        at(), at({ id: 't2', title: '', prompt: 'Wave\nto all', sandbox: 'codex' }),
+        at({ id: 't3', status: 'committing' }), at({ id: 't5', status: 'in_progress', hooks: [{ kind: 'review' }] }), at({ id: 't4', status: 'waiting' }),
       ],
     });
     expect(r.map((p) => [p.name, p.doing, p.model])).toEqual([
-      ['Greet', 'Implementing', 'claude'], ['Wave', 'Testing', 'openai'], ['Greet', 'Merging', undefined],
+      ['Greet', 'Implementing', 'claude'], ['Wave', 'Implementing', 'openai'], ['Greet', 'Merging', undefined], ['Greet', 'Reviewing', undefined],
     ]);
     expect(r[1].to).toEqual({ path: '/board', query: { task: 't2' } });
   });

@@ -34,7 +34,7 @@ import { useTranscript, type View } from './transcript';
 const props = defineProps<{ task: TaskRecord; events: Resource<TaskEvent[]>; usage: TurnUsageRecord[]; spans: Resource<SpanResult[]>; timeline: Timeline }>();
 const router = useRouter();
 
-const VIEWS = [{ value: 'steps', label: 'Steps' }, { value: 'timeline', label: 'Timeline' }, { value: 'raw', label: 'Raw output' }] as const;
+const VIEWS = [{ value: 'steps', label: 'Steps' }, { value: 'timeline', label: 'Timeline' }, { value: 'raw', label: 'Raw' }] as const;
 const view = ref<View>('steps');
 const output = useTranscript(() => props.task, view);
 const work = useSummary(() => props.task, 'work');
@@ -97,9 +97,9 @@ async function above(more: () => void) {
 <template>
   <div ref="host" class="activity">
     <header class="activity__head">
-      <input v-if="view === 'steps' && steps.length > 5" v-model="words" type="search" class="field activity__filter" placeholder="Filter steps" aria-label="Filter steps">
+      <input v-if="view === 'steps' && steps.length > 5" v-model="words" type="search" class="field activity__filter" placeholder="Filter" aria-label="Filter steps">
       <span class="activity__tools">
-        <button v-if="view === 'steps' && sections > 1 && !asked" type="button" class="btn quiet" @click="all = !all">{{ all ? 'Collapse all' : 'Expand all' }}</button>
+        <button v-if="view === 'steps' && sections > 1 && !asked" type="button" class="btn quiet" @click="all = !all">{{ all ? 'Collapse' : 'Expand' }}</button>
         <AppSegments v-model="view" label="View" :options="VIEWS" />
         <a class="icon-btn" :href="withAuthToken(inWorkspace(`/tasks/${task.id}/logs`))" :download="`task-${task.id.slice(0, 8)}.log`" title="Download log" aria-label="Download log"><AppIcon name="download" :size="14" /></a>
       </span>
@@ -107,7 +107,7 @@ async function above(more: () => void) {
 
     <div v-if="output.error.value && view !== 'timeline'" class="activity__error" role="alert">
       <AppIcon name="alert" /> <span>The output could not be loaded. {{ output.error.value }}</span>
-      <button type="button" class="btn quiet" @click="output.reload()">Try again</button>
+      <button type="button" class="btn quiet" @click="output.reload()">Retry</button>
     </div>
     <p v-if="output.cut.value && view !== 'timeline'" class="activity__quiet">Some steps are missing because the output was too long.</p>
 
@@ -190,7 +190,7 @@ async function above(more: () => void) {
   margin: 0;
   padding: 8px 12px;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font: 11.5px / 1.55 var(--font-mono);
   letter-spacing: 0;
   color: var(--ink-2);

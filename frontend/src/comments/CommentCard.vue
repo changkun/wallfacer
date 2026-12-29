@@ -93,7 +93,7 @@ async function settle() {
       <div v-else-if="thread.state !== 'open' || thread.shared" class="comment__actions">
         <button v-if="!closed" type="button" class="btn quiet" @click="write('answer')">Reply</button>
         <button type="button" class="btn quiet" :disabled="settling.busy()" @click="settle">{{ resolved ? 'Reopen' : 'Resolve' }}</button>
-        <button v-if="forPeople" type="button" class="btn quiet" :disabled="sending.busy()" @click="sending.run()">Send to agent</button>
+        <button v-if="forPeople" type="button" class="btn quiet" aria-label="Send to agent" title="Send to agent" :disabled="sending.busy()" @click="sending.run()">Send</button>
       </div>
     </template>
   </article>

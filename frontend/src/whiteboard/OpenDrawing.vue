@@ -78,7 +78,7 @@ const deleting = useAction(async () => {
 }, { failed: 'The drawing was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete this drawing?', message: `“${props.drawing.name}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
+    title: 'Delete drawing?', message: `“${props.drawing.name}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
   });
   if (sure) void deleting.run();
 }
@@ -94,7 +94,7 @@ async function remove() {
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />
       <p>The drawing was not saved. {{ problem }} Your changes are kept in this browser.</p>
-      <button type="button" class="btn quiet" :disabled="state === 'saving'" @click="save()">Try again</button>
+      <button type="button" class="btn quiet" :disabled="state === 'saving'" @click="save()">Retry</button>
     </div>
     <div class="whiteboard__place">
       <div class="whiteboard__sheet">
@@ -103,7 +103,7 @@ async function remove() {
         <p v-else-if="phase === 'failed' && connection.offline" class="whiteboard__state">The drawing could not be loaded.</p>
         <div v-else-if="phase === 'failed'" class="whiteboard__state" role="alert">
           <p>The drawing could not be loaded. {{ problem }}</p>
-          <button type="button" class="btn quiet" @click="open()">Try again</button>
+          <button type="button" class="btn quiet" @click="open()">Retry</button>
         </div>
       </div>
       <ShapesPanel v-if="shapes && canvas" :canvas="canvas" @close="showShapes(false)" />

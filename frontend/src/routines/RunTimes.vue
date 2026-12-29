@@ -12,7 +12,7 @@ const daily = defineModel<Daily | null>('daily', { required: true });
 /** Minutes. */
 const every = defineModel<number | null>('every', { required: true });
 
-const WAYS = [{ value: 'daily', label: 'Time of day' }, { value: 'every', label: 'Interval' }] as const;
+const WAYS = [{ value: 'daily', label: 'Daily' }, { value: 'every', label: 'Interval' }] as const;
 const last = ref<Daily>(daily.value ?? { at: '09:00', days: [], zone: zoneHere() });
 const way = computed({
   get: () => (daily.value ? 'daily' : 'every'),

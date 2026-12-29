@@ -26,7 +26,7 @@ const workspaces = useWorkspacesStore();
 const plan = computed(() => props.event.plan);
 // A plan for one alone was made on purpose, so that is what is changed first.
 const reach = ref<'all' | 'one'>(plan.value?.occurrence ? 'one' : 'all');
-const REACH = [{ value: 'all', label: 'All events' }, { value: 'one', label: 'This event' }] as const;
+const REACH = [{ value: 'all', label: 'Series' }, { value: 'one', label: 'Event' }] as const;
 
 const remind = computed(() => plan.value?.remind ?? NO_REMINDER);
 const choices = computed(() => {
@@ -55,8 +55,8 @@ function setSteps(change: Steps) {
 </script>
 
 <template>
-  <section class="plan-field" aria-label="Automations">
-    <h3 class="plan-field__title">Automations</h3>
+  <section class="plan-field" aria-label="Automation">
+    <h3 class="plan-field__title">Automation</h3>
     <AppSegments v-if="event.occurrence" v-model="reach" label="Apply to" :options="REACH" compact />
     <div class="plan-field__row">
       <span>Reminder</span>

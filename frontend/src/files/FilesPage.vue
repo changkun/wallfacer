@@ -93,7 +93,7 @@ useSubject(() => {
     <EditorTabStrip />
   </InBar>
   <InBar v-if="workspace.folders.length && !(narrow && opened)" place="tools">
-    <button type="button" class="btn quiet" aria-label="New file" @click="makeFile"><AppIcon name="add" :size="14" /> <span class="topbar__word">New file</span></button>
+    <button type="button" class="btn quiet" aria-label="New file" @click="makeFile"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
   </InBar>
   <div class="files under-bar" :class="{ 'files--listing': listing }">
     <FilesList v-show="!pane.folded.value" class="files__list" :style="{ '--list-width': `${pane.width.value}px` }" @chosen="listing = false" @fold="pane.fold(true)" />

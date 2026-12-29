@@ -62,7 +62,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="thread">
-    <button v-if="hidden" type="button" class="btn quiet thread__earlier" @click="all = true">Show {{ hidden }} earlier</button>
+    <button v-if="hidden" type="button" class="btn quiet thread__earlier" @click="all = true">{{ hidden }} earlier</button>
     <ol v-if="said.length" class="thread__list">
       <li v-for="s in shown" :key="s.id" :class="{ thread__event: s.event }">
         <template v-if="s.event">{{ s.name }} {{ s.text }} <time :title="dateTime(s.sent, now)">{{ ago(s.sent, now) }}</time></template>

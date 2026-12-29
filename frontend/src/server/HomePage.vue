@@ -15,6 +15,6 @@ watch(() => profile.me?.open, (slug) => { if (slug) void router.replace(`/o/${sl
 <template>
   <NarrowPage v-if="!profile.me?.open" title="No organization yet">
     <p>Create one, or ask a teammate for an invitation link.</p>
-    <button type="button" class="btn" @click="newOrganization">New organization…</button>
+    <button type="button" class="btn" aria-label="New organization" @click="newOrganization">New</button>
   </NarrowPage>
 </template>

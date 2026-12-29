@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -153,33 +154,29 @@ func TestEdge_AStoppedTaskWaits(t *testing.T) {
 	}
 }
 
-// TestEdge_AMessageDuringATestIsReadAfterIt checks that a test is not told what
-// is said to the task, and that the task's own agent reads it right after,
-// together with why the test failed.
-func TestEdge_AMessageDuringATestIsReadAfterIt(t *testing.T) {
+// TestReview_AMessageMeanwhileIsReadAfterIt checks that a reviewer is not told what is said to
+// the task, and that the task's own agent reads it right after, together with what was found.
+func TestReview_AMessageMeanwhileIsReadAfterIt(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(held(says("**FAIL** the button is dead")), says("fixed")))
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(held(says(fails)), says("fixed")))
 	task, _ := b.addWorktreeTask(store.TaskStatusInProgress)
 	if err := b.store.UpdateTaskResult(t.Context(), task.ID, "made a button", "s1", "end_turn", 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""); err != nil {
-		t.Fatal(err)
-	}
-	b.TestBackground(task.ID, "verify it")
-	runner.WaitUntil(t, "the test runs", func() bool { return len(b.launches()) == 1 })
+	b.ReviewBackground(task.ID, hooks.OneReviewer)
+	runner.WaitUntil(t, "the review runs", func() bool { return len(b.launches()) == 1 })
 	b.say(task, "make it green")
 	b.release()
 	b.settle()
 
 	got := b.task(task)
-	if got.Status != store.TaskStatusWaiting || text(got.Result) != "fixed" || got.LastTestResult != "" || got.IsTestRun {
-		t.Errorf("status %s, result %q, verdict %q", got.Status, text(got.Result), got.LastTestResult)
+	if got.Status != store.TaskStatusWaiting || text(got.Result) != "fixed" {
+		t.Errorf("status %s, result %q", got.Status, text(got.Result))
 	}
 	if first := b.told(0); strings.Contains(first, "make it green") {
-		t.Errorf("the test was told %q", first)
+		t.Errorf("the reviewer was told %q", first)
 	}
-	for _, want := range []string{"--resume s1", "make it green", "the button is dead"} {
+	for _, want := range []string{"--resume s1", "make it green", "The name is cut at a comma."} {
 		if second := b.told(1); !strings.Contains(second, want) {
 			t.Errorf("the agent was told %q, want %q in it", second, want)
 		}

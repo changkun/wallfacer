@@ -116,7 +116,7 @@ export function newestModels(settings: Settings, chosen: string, rules: BoardRul
     return [...listed, chosen === a.account ? ownDefault(settings, a) : { key: chosen, label: modelName(settings, chosen), group: a.models.length ? a.label : undefined }];
   });
   if (chosen && !owner) rows.unshift({ key: chosen, label: modelName(settings, chosen) });
-  if (usable.some((a) => a.models.some((m) => m.older))) rows.push({ key: 'older…', label: 'Older versions', opens: 'older' });
+  if (usable.some((a) => a.models.some((m) => m.older))) rows.push({ key: 'older…', label: 'Older', opens: 'older' });
   const lacking = all.filter((a) => !usable.includes(a)).map((a): ModelRow => {
     const rule = barred(rules, a.account);
     return { key: a.account, label: a.label, logo: ACCOUNT_LOGO[a.account], note: rule ? 'Not allowed' : 'Not set up', why: rule || a.missing, disabled: true };

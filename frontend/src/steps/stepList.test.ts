@@ -84,7 +84,7 @@ describe('a step that is opened', () => {
   it('shows the command, which can be copied, and what it printed', async () => {
     const detail = await opened('Bash', { command: 'cd /work\ngo test ./...', description: 'Test', timeout: 60000 }, { output: 'ok  	app	0.2s' });
     expect(detail.querySelector('pre')!.textContent).toBe('cd /work\ngo test ./...');
-    expect(detail.querySelector('[aria-label="Copy the command"]')).not.toBeNull();
+    expect(detail.querySelector('[aria-label="Copy command"]')).not.toBeNull();
     expect(textsIn(detail)).toContain('Timeout 60000');
     expect([...detail.querySelectorAll('pre')].at(-1)!.textContent).toBe('ok  	app	0.2s');
     // What the line of the step says is not said again, and nothing is shown as data.
@@ -132,7 +132,7 @@ describe('many steps in a row', () => {
       text('I look first.'), step('Bash', { from: 1000, to: 2000 }), step('Bash', { error: 'exit 1' }), { kind: 'thinking', label: 'Thinking', tokens: 249 }, step('Read', { from: 60_000, to: 65_000 }),
       text('It is in one file.'), step('Edit'),
     ]);
-    expect(folded(host)).toEqual(['I look first.', '4 steps Bash ×2, Read 1 failed 249 thinking tokens 1m 4s', 'It is in one file.', 'Edit Edit it']);
+    expect(folded(host)).toEqual(['I look first.', '4 steps Bash ×2, Read 1 failed 249 tokens 1m 4s', 'It is in one file.', 'Edit Edit it']);
   });
 
   it('are drawn when somebody opens them', async () => {

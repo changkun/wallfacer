@@ -26,9 +26,9 @@ const trying = ref(false);
       <button type="button" class="btn ghost" @click="trying = true">Try</button>
     </template>
     <dl class="facts">
-      <dt>File access</dt><dd>{{ files }}</dd>
+      <dt>Files</dt><dd>{{ files }}</dd>
       <template v-if="usedBy.length">
-        <dt>Used in</dt>
+        <dt>Workflows</dt>
         <dd><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></dd>
       </template>
       <dt>Instructions</dt>
@@ -65,7 +65,7 @@ const trying = ref(false);
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font: var(--fs-base) / 1.55 var(--font-sans);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -33,24 +33,24 @@ const offersMac = (now: CalendarSettings) => now.mac && !now.accounts.some((a) =
 <template>
   <LoadState :of="settings" failed="The calendars could not be loaded.">
     <template #default="{ value: now }">
-      <SettingsCard v-if="now.accounts.length" title="Your calendars">
+      <SettingsCard v-if="now.accounts.length" title="Connected">
         <template #state>
-          <button type="button" class="btn quiet" :disabled="reading.busy()" @click="reading.run()">{{ reading.busy() ? 'Syncing…' : 'Sync now' }}</button>
+          <button type="button" class="btn quiet" :disabled="reading.busy()" @click="reading.run()">{{ reading.busy() ? 'Syncing…' : 'Sync' }}</button>
         </template>
         <CalendarAccount v-for="account in now.accounts" :key="account.id" :account="account" :connecting="asked(now, account.id)" :reload="settings.reload" />
       </SettingsCard>
 
-      <SettingsCard title="Add calendar">
+      <SettingsCard title="Add">
         <CalendarPermission
           v-if="offersMac(now)" kind="mac" title="Apple Calendar" available label="Connect Apple Calendar" :ask="() => call('POST /api/calendars/mac')" v-bind="CONNECT"
           :connecting="connecting(now, 'mac')" :reload="settings.reload"
         />
         <CalendarAddress :reload="settings.reload" />
         <CalendarPermission
-          kind="google" title="Google account" :available="!!now.google.client_id" label="Connect Google account" :ask="() => call('POST /api/calendars/google')" v-bind="CONNECT"
+          kind="google" title="Google" :available="!!now.google.client_id" label="Connect Google" :ask="() => call('POST /api/calendars/google')" v-bind="CONNECT"
           :connecting="connecting(now, 'google')" :reload="settings.reload"
         >
-          <template v-if="!now.google.client_id" #default>Set up a Google app below first</template>
+          <template v-if="!now.google.client_id" #default>Needs a Google app</template>
         </CalendarPermission>
       </SettingsCard>
 

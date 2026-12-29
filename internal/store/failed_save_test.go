@@ -84,15 +84,6 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "BeginStep", update: func(s *store.Store, id uuid.UUID) error {
 			return s.BeginStep(ctx, id, store.StepRun{Agent: text})
 		}},
-		{name: "UpdateTaskReview", status: store.TaskStatusWaiting, update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskReview(ctx, &store.Task{ID: id}, number, text, text)
-		}},
-		{name: "UpdateTaskReviewUnfinished", status: store.TaskStatusWaiting, update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskReviewUnfinished(ctx, &store.Task{ID: id}, text, text)
-		}},
-		{name: "ClearReviewResult", update: func(s *store.Store, id uuid.UUID) error {
-			return s.ClearReviewResult(ctx, id)
-		}},
 		{name: "AccumulateSubAgentUsage", update: func(s *store.Store, id uuid.UUID) error {
 			return s.AccumulateSubAgentUsage(ctx, id, store.SandboxActivityTest, store.TaskUsage{CostUSD: cost})
 		}},
@@ -108,7 +99,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		}},
 		{name: "EditTask", update: func(s *store.Store, id uuid.UUID) error {
 			return s.EditTask(ctx, id, store.TaskEdit{
-				Prompt: &text, Criteria: &text, Model: &text, FreshStart: &yes, CustomPassPatterns: []string{text},
+				Prompt: &text, Criteria: &text, Model: &text, FreshStart: &yes,
 				Schedule: &store.Schedule{At: &soon}, Budget: &store.Budget{CostUSD: cost, Tokens: number},
 			})
 		}},
@@ -142,13 +133,6 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		}},
 		{name: "UpdateTaskBaseCommitHashes", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskBaseCommitHashes(ctx, id, map[string]string{"/repo": text})
-		}},
-		{name: "UpdateTaskTestRun", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskTestRun(ctx, id, true, "fail")
-		}},
-		{name: "EndTest", status: store.TaskStatusInProgress, update: func(s *store.Store, id uuid.UUID) error {
-			_, err := s.EndTest(ctx, id, "fail", text)
-			return err
 		}},
 		{name: "SetTaskFailureCategory", update: func(s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategoryTimeout)

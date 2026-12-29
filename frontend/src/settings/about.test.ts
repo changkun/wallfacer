@@ -28,7 +28,7 @@ beforeEach(() => { pinia = stores(); });
 afterEach(() => { vi.unstubAllGlobals(); });
 const open = () => show(AboutTab, { pinia });
 const says = () => textsIn(document.body);
-const looks = () => control('Check for updates daily') as HTMLButtonElement;
+const looks = () => control('Updates') as HTMLButtonElement;
 
 describe('the version', () => {
   it('has a newer one, with what is new and the command that brings it', async () => {
@@ -54,7 +54,7 @@ describe('the version', () => {
   it('says nothing more when it is the newest', async () => {
     aServer(undefined);
     await open();
-    expect(says()).toContain('Version 0.8.0 Check for updates daily');
+    expect(says()).toContain('Version 0.8.0 Updates');
   });
 
   it('is the one of the server after the update, on a page that stayed open', async () => {
@@ -65,7 +65,7 @@ describe('the version', () => {
     Object.assign(server.running, { version: '0.9.0', newer: undefined });
     await useConfigStore().load(); // shell/useLiveTasks.ts does so when the server is back
     await settle();
-    expect(says()).toContain('Version 0.9.0 Check for updates daily');
+    expect(says()).toContain('Version 0.9.0 Updates');
   });
 
   it('comes with what is known of a newer one, so that nothing moves later', async () => {
@@ -85,7 +85,7 @@ describe('looking for new versions', () => {
     const server = aServer(NEWER);
     await open();
     expect(looks().getAttribute('aria-checked')).toBe('true');
-    await press('Check for updates daily');
+    await press('Updates');
     expect(server.sent('PUT /api/env')).toEqual([{ look_for_updates: false }]);
     expect(looks().getAttribute('aria-checked')).toBe('false');
     expect(says()).not.toContain('is available');
@@ -94,7 +94,7 @@ describe('looking for new versions', () => {
   it('stays as it was when the change is not saved, and says why', async () => {
     aServer(NEWER, { 'PUT /api/env': new Refusal(500, 'The disk is full.') });
     await open();
-    await press('Check for updates daily');
+    await press('Updates');
     expect(looks().getAttribute('aria-checked')).toBe('true');
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The setting was not saved. The disk is full.']);
   });

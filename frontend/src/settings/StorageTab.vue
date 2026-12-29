@@ -51,9 +51,9 @@ const opening = useAction(async (copy: StoredCopy) => {
           <span class="storage-size">{{ bytes(copy.bytes) }}</span>
         </span>
       </div>
-      <button v-if="copies.length > shown.length" type="button" class="row clickable" @click="all = true"><span class="row-title">Show all {{ copies.length }}</span></button>
+      <button v-if="copies.length > shown.length" type="button" class="row clickable" @click="all = true"><span class="row-title">All {{ copies.length }}</span></button>
       <div v-if="value.others" class="row">
-        <span class="row-main"><span class="row-title">In other workspaces</span></span>
+        <span class="row-main"><span class="row-title">Other workspaces</span></span>
         <span class="row-end"><span class="storage-size">{{ bytes(value.others) }}</span></span>
       </div>
       <p v-if="!total" class="row row-help">No working copies.</p>

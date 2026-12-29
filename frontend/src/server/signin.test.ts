@@ -43,7 +43,7 @@ it('says when the account could not be loaded, and tries again', async () => {
   const { at } = await open('/', { 'GET /api/me/profile': () => { if (there) return ADA; throw new TypeError('fetch failed'); } });
   expect(alerts()[0]).toContain('Your account could not be loaded.');
   there = true;
-  await press('Try again');
+  await press('Retry');
   expect(at()).toBe('/o/acme');
 });
 

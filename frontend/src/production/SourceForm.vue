@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Connects a source of errors. The server asks it once, and keeps it when it answers.
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, useId } from 'vue';
 import { ApiError } from '../api/client';
 import type { ProductionKind } from '../api/types.gen';
 import { PRODUCTION_KIND } from '../lib/labels';
@@ -11,6 +11,7 @@ import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 
 const emit = defineEmits<{ connected: [] }>();
+const id = useId();
 const workspace = useOpenWorkspaceStore();
 
 const KINDS = (['address', 'sentry', 'command'] as const).map((value) => ({ value, label: PRODUCTION_KIND[value] }));
@@ -46,32 +47,28 @@ async function connect() {
   <form class="source-form" aria-label="Connect a source" @submit.prevent="connect">
     <AppSegments v-model="kind" label="Source type" :options="KINDS" @update:model-value="connecting.clearError()" />
     <label v-if="kind === 'address'">
-      <span>App URL</span>
+      <span>URL</span>
       <input v-model="form.address" class="field" type="text" inputmode="url" placeholder="https://…" autocomplete="off" spellcheck="false">
-      <small>Reported as down when it fails to respond twice in a row, or returns an error.</small>
     </label>
     <template v-else-if="kind === 'sentry'">
-      <label>
-        <span>Organization</span>
-        <input v-model="form.organization" class="field" type="text" placeholder="acme" autocomplete="off" spellcheck="false">
-        <small>The organization slug. For a self-hosted Sentry, its full URL.</small>
-      </label>
-      <label>
-        <span>Auth token</span>
-        <input v-model="form.key" class="field" type="password" autocomplete="off">
-        <small>Create one in Sentry under Personal Tokens, with read access to issues and events.</small>
-      </label>
+      <div class="source-form__field">
+        <label><span>Organization</span><input v-model="form.organization" class="field" type="text" placeholder="acme" :aria-describedby="`${id}-organization`" autocomplete="off" spellcheck="false"></label>
+        <small :id="`${id}-organization`">The slug, or the full URL of a self-hosted Sentry</small>
+      </div>
+      <div class="source-form__field">
+        <label><span>Token</span><input v-model="form.key" class="field" type="password" :aria-describedby="`${id}-token`" autocomplete="off"></label>
+        <small :id="`${id}-token`">A personal token with read access to issues and events</small>
+      </div>
       <div class="source-form__two">
         <label><span>Project</span><input v-model="form.project" class="field" type="text" placeholder="All" autocomplete="off" spellcheck="false"></label>
         <label><span>Environment</span><input v-model="form.environment" class="field" type="text" placeholder="All" autocomplete="off" spellcheck="false"></label>
       </div>
     </template>
     <template v-else>
-      <label>
-        <span>Command</span>
-        <input v-model="form.command" class="field mono" type="text" placeholder="./scripts/errors.sh" autocomplete="off" spellcheck="false">
-        <small>Prints one line of JSON per error, with an <code>id</code> and a <code>title</code>. <RouterLink to="/docs/guide/shipping">See the guide</RouterLink></small>
-      </label>
+      <div class="source-form__field">
+        <label><span>Command</span><input v-model="form.command" class="field mono" type="text" placeholder="./scripts/errors.sh" :aria-describedby="`${id}-command`" autocomplete="off" spellcheck="false"></label>
+        <small :id="`${id}-command`">Prints one line of JSON per error, with an <code>id</code> and a <code>title</code>. <RouterLink to="/docs/guide/shipping">Guide</RouterLink></small>
+      </div>
       <label v-if="folders.length > 1"><span>Folder</span><AppSelect v-model="form.folder" aria-label="Folder" block :options="folders" /></label>
     </template>
     <div v-if="connecting.error.value" class="source-form__error" role="alert">
@@ -90,7 +87,8 @@ async function connect() {
   gap: 12px;
   font-size: var(--fs-base);
 }
-.source-form label {
+.source-form label,
+.source-form__field {
   display: flex;
   flex-direction: column;
   gap: 4px;

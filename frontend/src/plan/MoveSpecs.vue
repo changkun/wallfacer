@@ -19,7 +19,7 @@ async function ask() {
   <div class="move-specs">
     <span><slot /></span>
     <SpecsFolder v-if="asking && workspace" :workspace="workspace" :repository="repository" @close="asking = false" />
-    <button v-else type="button" class="btn quiet" @click="ask">Move to repository…</button>
+    <button v-else type="button" class="btn quiet" title="Move to repository" @click="ask">Move…</button>
   </div>
 </template>
 

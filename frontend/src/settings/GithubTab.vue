@@ -51,7 +51,7 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
           <span class="row-end">
             <button type="button" class="btn quiet" :disabled="canceling.busy()" @click="canceling.run()">Cancel</button>
             <CopyButton :text="now.code.code" label="Copy code" />
-            <a class="btn sm" :href="now.code.url" target="_blank" rel="noopener">Open GitHub <AppIcon name="external" /></a>
+            <a class="btn sm" :href="now.code.url" target="_blank" rel="noopener" aria-label="Open GitHub">Open <AppIcon name="external" /></a>
           </span>
         </div>
 
@@ -60,17 +60,17 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
           <span class="row-end">
             <span class="state state-ok">Connected</span>
             <button type="button" class="btn quiet" :disabled="disconnecting.busy()" @click="disconnecting.run()">Disconnect</button>
-            <a class="btn quiet" :href="now.repositories_url" target="_blank" rel="noopener">Choose repositories <AppIcon name="external" /></a>
+            <a class="btn quiet" :href="now.repositories_url" target="_blank" rel="noopener">Repositories <AppIcon name="external" /></a>
           </span>
         </div>
 
         <div v-else class="row">
           <span class="row-main">
-            <span class="row-title">{{ now.ended ? `@${now.login}` : 'GitHub account' }}</span>
+            <span class="row-title">{{ now.ended ? `@${now.login}` : 'Account' }}</span>
             <span v-if="connecting.error.value" class="row-help github-wrong" role="alert">{{ connecting.error.value }}</span>
             <span v-else-if="after === 'no_answer'" class="row-help" role="status">The code expired or was rejected.</span>
             <span v-else-if="after === 'disconnected'" class="row-help" role="status">
-              Disconnected. You can also <a class="link" :href="now.forget_url" target="_blank" rel="noopener">remove the app on GitHub</a>.
+              Disconnected. <a class="link" :href="now.forget_url" target="_blank" rel="noopener">Remove app <AppIcon name="external" :size="11" /></a>
             </span>
           </span>
           <span class="row-end">

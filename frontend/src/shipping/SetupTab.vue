@@ -34,7 +34,7 @@ const problem = computed(() => onGitHub.value.find((r) => r.problem && r.problem
     </div>
     <div class="row">
       <AppIcon name="bug" :size="20" />
-      <div class="row-main"><span class="row-title">Error sources</span></div>
+      <div class="row-main"><span class="row-title">Errors</span></div>
       <div class="row-end"><button type="button" class="btn quiet" @click="$emit('sources')">{{ sources ? 'Sources…' : 'Set up…' }}</button></div>
     </div>
   </SettingsCard>

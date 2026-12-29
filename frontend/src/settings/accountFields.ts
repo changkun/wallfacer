@@ -20,36 +20,36 @@ export interface AccountSettings {
   /** What is used without the fields, for one that cannot be signed in to from here, and how to begin with it. */
   program?: { title: string; begin: string };
   fields: AccountField[];
-  signIn?: { label: string; program: string; address: 'base_url' | 'openai_base_url' };
+  signIn?: { program: string; address: 'base_url' | 'openai_base_url' };
 }
 
 export const ACCOUNTS: AccountSettings[] = [
   {
     id: 'claude',
-    signIn: { label: 'Sign in with Claude', program: 'Claude Code', address: 'base_url' },
+    signIn: { program: 'Claude Code', address: 'base_url' },
     fields: [
-      { id: 'api_key', label: 'API key', name: 'API key', kind: 'secret' },
-      { id: 'oauth_token', label: 'Token from claude setup-token', name: 'token', kind: 'secret' },
-      { id: 'base_url', label: 'API base URL', name: 'base URL', kind: 'address', placeholder: 'https://api.anthropic.com' },
+      { id: 'api_key', label: 'Key', name: 'API key', kind: 'secret' },
+      { id: 'oauth_token', label: 'Token', name: 'token', kind: 'secret', placeholder: 'From claude setup-token' },
+      { id: 'base_url', label: 'URL', name: 'base URL', kind: 'address', placeholder: 'https://api.anthropic.com' },
     ],
   },
   {
     id: 'openai',
-    signIn: { label: 'Sign in with OpenAI', program: 'Codex', address: 'openai_base_url' },
+    signIn: { program: 'Codex', address: 'openai_base_url' },
     fields: [
-      { id: 'openai_api_key', label: 'API key', name: 'API key', kind: 'secret' },
-      { id: 'openai_base_url', label: 'API base URL', name: 'base URL', kind: 'address', placeholder: 'https://api.openai.com/v1' },
+      { id: 'openai_api_key', label: 'Key', name: 'API key', kind: 'secret' },
+      { id: 'openai_base_url', label: 'URL', name: 'base URL', kind: 'address', placeholder: 'https://api.openai.com/v1' },
     ],
   },
   {
     id: 'cursor',
-    program: { title: 'Uses your Cursor CLI sign-in', begin: 'To sign in, run cursor-agent login in a terminal' },
-    fields: [{ id: 'cursor_api_key', label: 'API key', name: 'API key', kind: 'secret' }],
+    program: { title: 'Cursor CLI', begin: 'To sign in, run cursor-agent login in a terminal' },
+    fields: [{ id: 'cursor_api_key', label: 'Key', name: 'API key', kind: 'secret' }],
   },
   {
     id: 'others',
     program: {
-      title: 'Uses your OpenCode or Pi providers',
+      title: 'OpenCode, Pi',
       begin: 'Sign in once in a terminal: opencode auth login, or /login in pi.',
     },
     fields: [],

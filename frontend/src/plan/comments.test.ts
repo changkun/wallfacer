@@ -214,7 +214,7 @@ describe('the comments of a team', () => {
     await open();
     server.answers({ 'PUT /api/organizations': () => (now = joined([], { comments: 'connected' })) });
     expect(text()).toContain('Comments are private. Share those on specs with your organization?');
-    await press('Share comments');
+    await press('Share');
     expect(server.sent('PUT /api/organizations')).toEqual([{ on: true }]);
     expect(text()).not.toContain('Comments are private');
   });
@@ -275,7 +275,7 @@ it('says why the comments cannot be loaded, and asks again', async () => {
   await changed();
   expect(text()).toContain('The comments could not be loaded. The comments cannot be read.');
   server.answers({ 'GET /comments': { threads: [] } });
-  await press('Try again');
+  await press('Retry');
   expect(text()).not.toContain('could not be loaded');
 });
 

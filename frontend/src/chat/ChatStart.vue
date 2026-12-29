@@ -39,7 +39,7 @@ function press({ command }: ChatStart) {
   <div class="start">
     <p v-if="!ready" class="start__model">
       No model connected.
-      <RouterLink class="btn sm" :to="{ path: '/settings', query: { tab: 'models' } }">Connect model</RouterLink>
+      <RouterLink class="btn sm" :to="{ path: '/settings', query: { tab: 'models' } }">Connect</RouterLink>
     </p>
     <LoadState v-else-if="!writing" :of="starts" :lines="3" failed="The suggestions could not be loaded." #="{ value }">
       <button v-for="start in value" :key="start.command.name" type="button" class="btn quiet block" @click="press(start)">

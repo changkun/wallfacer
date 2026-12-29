@@ -38,8 +38,8 @@ const removing = useAction(async (m: OrganizationMember) => {
 type Command = 'owner' | 'member' | 'remove';
 function commands(m: OrganizationMember): MenuItem<Command>[] {
   const role: MenuItem<Command> = m.role === 'owner'
-    ? { id: 'member', label: 'Make a member', hint: 'No longer manages members' }
-    : { id: 'owner', label: 'Make an owner', hint: 'Can manage members and invitations' };
+    ? { id: 'member', label: 'Make member' }
+    : { id: 'owner', label: 'Make owner' };
   return [...(props.owner ? [role] : []), { id: 'remove', label: isMe(m) ? 'Leave…' : 'Remove…', danger: true }];
 }
 

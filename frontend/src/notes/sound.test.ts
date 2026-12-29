@@ -79,7 +79,7 @@ describe('what is not written down', () => {
     await open(sound, { [`POST ${HERE}/sound/transcribe`]: new Refusal(409, 'The recording is already transcribed.') });
     expect(alerts()).toEqual([expect.stringContaining(why)]);
     expect(offers('Settings')).toBe(inSettings);
-    await press('Try again');
+    await press('Retry');
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The recording was not transcribed. The recording is already transcribed.']);
   });
 });

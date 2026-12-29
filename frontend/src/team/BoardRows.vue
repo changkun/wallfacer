@@ -35,7 +35,7 @@ function rename() {
 async function handOn(to: string) {
   if (to === view.value.board.owner) return;
   const sure = await dialog.confirm({
-    title: `Transfer the board to ${titleOf(view.value, to)}?`, message: 'They can then rename and delete it, and you no longer can.', confirmLabel: 'Transfer board',
+    title: `Transfer board to ${titleOf(view.value, to)}?`, message: 'They can then rename and delete it, and you no longer can.', confirmLabel: 'Transfer',
   });
   if (sure) await changing.run({ owner: to });
 }
@@ -45,7 +45,7 @@ async function takeDown() {
   const sure = await dialog.confirm({
     title: `Delete ${view.value.board.name}?`,
     message: 'The board, its unassigned tasks and all messages are deleted for everyone. Assigned tasks stay on the computer of their assignee.',
-    confirmLabel: 'Delete board', danger: true,
+    confirmLabel: 'Delete', danger: true,
   });
   if (sure) await taking.run();
 }
@@ -53,15 +53,15 @@ async function takeDown() {
 
 <template>
   <label class="row">
-    <span class="row-main"><span class="row-title">Board name</span></span>
+    <span class="row-main"><span class="row-title">Name</span></span>
     <span class="row-end board-rows__field">
-      <input v-if="decides" v-model="name" class="field" type="text" autocomplete="off" :disabled="changing.busy('name')" @change="rename" @keydown.enter.prevent="rename">
+      <input v-if="decides" v-model="name" class="field" type="text" aria-label="Board name" autocomplete="off" :disabled="changing.busy('name')" @change="rename" @keydown.enter.prevent="rename">
       <template v-else>{{ view.board.name }}</template>
     </span>
   </label>
   <div class="row">
     <span class="row-main">
-      <span class="row-title">Board owner</span>
+      <span class="row-title">Owner</span>
       <span v-if="isFree" class="row-help">{{ owner }} left the organization. Any member can take over.</span>
     </span>
     <span class="row-end">
@@ -75,15 +75,17 @@ async function takeDown() {
   </div>
   <div class="row">
     <span class="row-main">
-      <span class="row-title">Members who can read {{ repositories }}</span>
+      <span class="row-title" :title="`Can read ${repositories}`">Members</span>
       <ul class="board-rows__people">
         <li v-for="p in see" :key="p.id"><PersonMark :name="p.name" :picture="p.picture" :size="18" /> {{ titleOf(view, p.id) }}</li>
       </ul>
     </span>
   </div>
-  <div v-if="decides" class="row">
-    <span class="row-main"><span class="row-title">Delete board</span></span>
-    <span class="row-end"><button type="button" class="btn ghost danger" :disabled="taking.busy()" @click="takeDown">Delete…</button></span>
+  <div v-if="decides || $slots.default" class="row">
+    <span class="row-end">
+      <slot />
+      <button v-if="decides" type="button" class="btn ghost danger" :disabled="taking.busy()" @click="takeDown">Delete…</button>
+    </span>
   </div>
 </template>
 

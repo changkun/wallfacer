@@ -50,7 +50,7 @@ function save() {
   <AppMenu
     v-if="workspace.folders.length > 1 && others.length" label="Override for a repository" align="start" button-class="btn quiet at-edge own-way__add" :items="others"
     @select="set($event, written.shipping)"
-  ><AppIcon name="add" :size="14" /> Override for a repository</AppMenu>
+  ><AppIcon name="add" :size="14" /> Override</AppMenu>
   <div v-if="draft" class="own-way__draft">
     <button type="button" class="btn" @click="save">Save</button>
     <button type="button" class="btn quiet" @click="draft = null">Cancel</button>

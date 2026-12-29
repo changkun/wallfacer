@@ -93,13 +93,14 @@ withDefaults(defineProps<{
   color: var(--ink);
 }
 .select-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  border-color: transparent;
+  background: var(--bg-active);
+  color: var(--ink-3);
+  cursor: default;
 }
-.select-button.inline:disabled {
+.select-button:is(.small, .inline):disabled {
   background: none;
   color: var(--ink-3);
-  opacity: 1;
 }
 @media (max-width: 720px) {
   .select-button.inline {

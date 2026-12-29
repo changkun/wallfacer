@@ -13,7 +13,7 @@ const stateOf = (c: Computer) => (c.current ? 'Up to date' : c.version ? 'Outdat
 </script>
 
 <template>
-  <SettingsCard :title="all ? 'Computers' : 'Your computers'">
+  <SettingsCard title="Computers">
     <div v-for="c in computers" :key="c.id" class="row">
       <div class="row-main">
         <span class="row-title">{{ c.name }}<span v-if="all" class="row-help"> · {{ c.person }}</span></span>

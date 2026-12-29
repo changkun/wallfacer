@@ -98,7 +98,7 @@ What the agent of a task is sent, each once:
 - reviews of its pull request by people who may write to the repository
 - what the branch fails with, if work of a task can be the reason. Once for each failure
 
-**It ends.** A task goes on by itself as often as it may without its person: "Turns without you before a pause"
+**It ends.** A task goes on by itself as often as it may without its person: "Unattended turns"
 of the workspace, 5 at first. After that the message waits in the task, the task needs its person, and they are
 notified. The count begins again when they write. It is the same count that ends a conversation between tasks,
 so there is one number to know.

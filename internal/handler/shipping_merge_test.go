@@ -170,7 +170,7 @@ func TestMergesItself_NotWhatHasStoppedMeanwhile(t *testing.T) {
 	}
 }
 
-// Somebody who presses "Merge when ready" expects that it is merged, also where the
+// Somebody who presses "Auto-merge" expects that it is merged, also where the
 // workspace leaves the merge to a person.
 func TestMergesItself_WhatSomebodyAskedFor(t *testing.T) {
 	t.Parallel()

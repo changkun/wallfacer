@@ -12,7 +12,6 @@ interface Lost {
 <script setup lang="ts" generic="T extends Lost">
 // The comments whose lines are not there any more, each with what the lines said.
 import { computed, nextTick, ref, watch } from 'vue';
-import { plural } from '../lib/format';
 
 const props = defineProps<{ of: T[]; /** The one to show. */ target?: string }>();
 defineSlots<{ default(props: { of: T }): unknown }>();
@@ -36,7 +35,7 @@ watch(() => props.target, async (id) => {
       <slot :of="l" />
     </li>
   </ul>
-  <button v-if="resolved && !all" type="button" class="btn quiet lost__more" @click="all = true">Show {{ plural(resolved, 'resolved comment') }} on removed lines</button>
+  <button v-if="resolved && !all" type="button" class="btn quiet lost__more" @click="all = true">{{ resolved }} resolved</button>
 </template>
 
 <style scoped>
@@ -59,7 +58,7 @@ watch(() => props.target, async (id) => {
   padding: 6px 12px;
   overflow: auto;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font: 11.5px / 1.6 var(--font-mono);
 }
 .lost__more {

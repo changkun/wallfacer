@@ -39,7 +39,7 @@ function show(t: Thread) {
     <PanelRow v-for="t in placed" :key="t.id" :name="words(t)" :facts="facts(t)" :more="t.path" @click="show(t)" />
     <PanelRow v-if="lostOpen" :name="plural(lostOpen, 'comment')" facts="On lines that are not there any more" @click="showingLost = true" />
   </PanelSection>
-  <AppDialog :open="showingLost && lost.length > 0" title="Comments on removed lines" size="wide" @close="showingLost = false">
+  <AppDialog :open="showingLost && lost.length > 0" title="Removed lines" size="wide" @close="showingLost = false">
     <LostComments v-slot="{ of }" :of="lost"><CommentCard about="" :thread="of.thread" /></LostComments>
   </AppDialog>
 </template>

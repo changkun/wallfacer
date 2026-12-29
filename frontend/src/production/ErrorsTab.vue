@@ -37,7 +37,7 @@ const asked = computed(() => {
     <StateGlyph glyph="wait" label="" />
     <span>{{ nameOf(s.source) }}: {{ s.problem ? PRODUCTION_PROBLEM[s.problem] : 'Not checked yet.' }} {{ s.problem && s.known_at ? `Showing data from ${ago(s.known_at, now)}.` : '' }}</span>
   </p>
-  <ShippingSection v-if="errors.length" title="Known errors">
+  <ShippingSection v-if="errors.length" title="Known">
     <ErrorRow v-for="note in errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('changed')" />
   </ShippingSection>
   <template v-if="state.older.length">

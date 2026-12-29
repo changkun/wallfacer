@@ -63,14 +63,15 @@ The values are in the stylesheet.
 |---|---|
 | `--ground-top`, `--bg-deep`, `--ground-foot` | the window, with the rail on it, from top to bottom |
 | `--bg` | the page |
-| `--bg-sunk` | side lists, wells, code |
-| `--bg-elevated` | the head of a table |
+| `--bg-sunk` | side lists, which lie beside the page |
+| `--tint-neutral` | wells: code, a quote, the head of a table, the output of a command |
 | `--bg-card` | cards, fields, menus, dialogs |
-| `--bg-hover`, `--bg-active` | the row under the pointer, and the one that is open |
+| `--bg-hover`, `--bg-active` | the row under the pointer, and the one that is open; the second is also the track of a choice side by side and the fill of a button that cannot be pressed |
+| `--bg-chosen` | the chosen one of a few side by side, over its track |
 | `--ink` | text |
 | `--ink-2` | text of second rank |
-| `--ink-3` | labels and notes |
-| `--ink-4` | marks and placeholders, never text to be read |
+| `--ink-3` | labels, notes, placeholders, and the words of what cannot be pressed |
+| `--ink-4` | marks and lines, never text to be read |
 | `--rule`, `--rule-2` | hairlines; the edge of a control |
 | `--accent` | links, the focus, what is new |
 | `--ok` | done, passed |
@@ -97,6 +98,15 @@ tag in a short bar before it. `hueOf(name)` (`lib/hue.ts`) picks one of
 and stored nowhere. The six are blue, pine, olive, brown, pink and plum. None is
 amber or red, because those ask for attention. The mark of a tag is a bar because
 a round dot on a card is a state.
+
+A **well** lies on a card, on the page and in a message, so it has no color of its own but a
+tint of the ink: lighter than what is below it in the dark, darker in light. One dark grey for
+all of them made black patches on a card and could not be seen on the page.
+
+The **chosen one of a few** is lighter than its track in both themes, by at least 5 of L*.
+
+**What cannot be pressed** has one look, whatever its rank: the fill `--bg-active`, words in
+`--ink-3` and no frame. A button of words only keeps to words.
 
 Two limits hold for every palette, in light and dark. Every ink meant for text has
 a contrast of at least 4.5 to 1 on all five surfaces, also under the fill of an
@@ -216,16 +226,22 @@ own.
 | `.btn` | the ink button, which starts the work of a screen: one for each screen or dialog |
 | `.btn.ghost` | with a hairline: the other ways to go on, at the foot of a dialog or the head of a page |
 | `.btn.quiet` | words without a frame, for every control inside the content; `.lead` lies on a fill and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts the words on the left edge of the text around them |
-| `.danger`, `.dashed`, `.sm`, `.lg`, `.block`, `.pending` | what a button destroys, its size, its state |
+| `.danger`, `.dashed`, `.sm`, `.lg`, `.block` | what a button destroys, its size, its state |
 | `.icon-btn` | a button with an icon only, without a border; `.solid` is the ink one |
 | `.prompt-box`, `.prompt-box__bar` | the box in which a person writes Markdown, drawn by `ui/markdown/MarkdownField.vue`: the tools, the text, and below it in the same frame what concerns it |
 | `.state` with `-ok`, `-warn`, `-run`, `-err`, `-pub`, and `.pulse` | a state in a word or two behind a dot, which has the color |
-| `.card`, `.card-head`, `.card-foot` | a surface with a head and a foot |
+| `.card`, `.card-head`, `.card-foot` | a surface with a head and a foot, which are as high as a row |
 | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a card |
 | `.field`, `.field-wrap` | a field to type in |
 | `.seg`, `.seg-btn` | a choice of few, side by side, drawn by `ui/AppSegments.vue` |
 | `.tabs`, `.tab` | tabs, drawn by `ui/PageTabs.vue` |
 | `.eyebrow`, `.link`, `.muted`, `.count` | text with a role |
+
+A row is 40px high for a pointer and at most 46px for a finger, with its line and a control of
+40px in it. Nothing is added for the control. In a card of the settings (`ui/SettingsCard.vue`)
+the words of a button that ends a row end at the same edge as every other control, `.row-field`
+is a word with a field beside it at any width, and `.row-stacks` puts what is beside its text
+below it where the card is narrow.
 
 What needs behavior is a component in `ui/` and not a class: dialogs, menus,
 lists to choose from, switches.

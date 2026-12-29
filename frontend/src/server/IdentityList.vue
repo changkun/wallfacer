@@ -45,7 +45,7 @@ async function remove(i: SignInIdentity) {
 </script>
 
 <template>
-  <SettingsCard title="Sign-in methods">
+  <SettingsCard title="Sign-in">
     <template #state>
       <AppMenu :items="services" label="Add sign-in method" button-class="btn quiet" :disabled="!services.length || adding.busy()" @select="adding.run($event)">
         <AppIcon name="add" :size="12" />Add

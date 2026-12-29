@@ -33,7 +33,7 @@ const options = computed(() => {
   />
   <p v-if="all.error.value" class="workflow-field__error" role="alert">
     The workflows could not be loaded. {{ all.error.value }}
-    <button type="button" class="btn quiet" :disabled="all.loading.value" @click="all.reload()">Try again</button>
+    <button type="button" class="btn quiet" :disabled="all.loading.value" @click="all.reload()">Retry</button>
   </p>
 </template>
 

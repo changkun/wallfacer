@@ -47,7 +47,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
           <span class="row-main">
             <span class="about-newer">
               {{ newer.version }} is available
-              <a class="link" :href="newer.page" target="_blank" rel="noopener noreferrer">What's new <AppIcon name="external" :size="12" /></a>
+              <a class="link reach" :href="newer.page" target="_blank" rel="noopener noreferrer">What's new <AppIcon name="external" :size="12" /></a>
             </span>
             <template v-if="newer.command">
               <span class="row-help">Stop Wallfacer, run this command, then start it again.</span>
@@ -57,36 +57,36 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Check for updates daily</span>
+            <span class="row-title" title="Checks once a day">Updates</span>
             <span v-if="!version" class="row-help">Not available in development builds</span>
           </span>
-          <AppSwitch class="row-end" :on="value.look_for_updates" label="Check for updates daily" hide-label :disabled="!version" :busy="switching.busy()" @change="switching.run($event)" />
+          <AppSwitch class="row-end" :on="value.look_for_updates" label="Updates" hide-label :disabled="!version" :busy="switching.busy()" @change="switching.run($event)" />
         </div>
       </template>
     </LoadState>
     <div class="row"><span class="row-title">Address</span><span class="row-end">{{ address }}</span></div>
     <div class="row">
       <span class="row-title">Source</span>
-      <a class="row-end link" href="https://github.com/changkun/wallfacer" target="_blank" rel="noopener noreferrer">github.com/changkun/wallfacer <AppIcon name="external" /></a>
+      <a class="row-end link reach" href="https://github.com/changkun/wallfacer" target="_blank" rel="noopener noreferrer">github.com/changkun/wallfacer <AppIcon name="external" /></a>
     </div>
     <div class="row"><span class="row-title">License</span><span class="row-end">MIT</span></div>
     <div class="row">
       <span class="row-title">Copyright</span>
-      <span class="row-end about-owner">© 2026 <a href="https://changkun.de" target="_blank" rel="noopener noreferrer" class="link">Changkun Ou</a></span>
+      <span class="row-end about-owner">© 2026 <a href="https://changkun.de" target="_blank" rel="noopener noreferrer" class="link reach">Changkun Ou</a></span>
     </div>
   </SettingsCard>
   <SettingsCard title="Status">
     <LoadState :of="runtime" :lines="3" failed="The status could not be loaded.">
       <template #default="{ value }">
-        <div class="row"><span class="row-title">Running agents</span><span class="row-end">{{ count(value.active_containers) }}</span></div>
+        <div class="row"><span class="row-title">Agents</span><span class="row-end">{{ count(value.active_containers) }}</span></div>
         <div v-if="value.container_circuit.state !== 'closed'" class="row">
           <span class="row-main">
-            <span class="row-title">New agents are paused</span>
+            <span class="row-title">Paused</span>
             <span class="row-help">Starting an agent failed {{ plural(value.container_circuit.failures, 'time') }} in a row. Wallfacer retries automatically.</span>
           </span>
         </div>
-        <div v-if="tasks" class="row"><span class="row-title">Tasks in open workspaces</span><span class="row-end about-tasks">{{ tasks }}</span></div>
-        <div class="row"><span class="row-title">Memory usage</span><span class="row-end">{{ bytes(value.go_heap_alloc_bytes) }}</span></div>
+        <div v-if="tasks" class="row"><span class="row-title" title="In open workspaces">Tasks</span><span class="row-end about-tasks">{{ tasks }}</span></div>
+        <div class="row"><span class="row-title">Memory</span><span class="row-end">{{ bytes(value.go_heap_alloc_bytes) }}</span></div>
       </template>
     </LoadState>
   </SettingsCard>

@@ -22,8 +22,8 @@ describe('the history of a task', () => {
       to('in_progress', 'waiting', 'system'), to('waiting', 'in_progress', 'auto_test'), turn('test_3'), event('output', { result: 'All good. PASS' }),
       to('in_progress', 'waiting', 'system'), to('waiting', 'committing', 'auto_submit'), to('committing', 'done', 'system'),
     ])).toEqual([
-      'Created', 'Started by automation', 'Waiting for you', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
-      'Resumed with a message', 'Waiting for you', 'Test started by automation', 'Waiting for you', 'Merge started by automation', 'Done',
+      'Created', 'Started by automation', 'Waiting', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
+      'Resumed with a message', 'Waiting', 'Test started by automation', 'Waiting', 'Merge started by automation', 'Done',
     ]);
   });
 
@@ -32,7 +32,7 @@ describe('the history of a task', () => {
       to('waiting', 'committing'), to('committing', 'in_progress', 'feedback'), to('in_progress', 'committing', 'system'), to('committing', 'waiting', 'system'),
       to('waiting', 'committing'), to('committing', 'waiting'),
     ])).toEqual([
-      'Merge started', 'Not merged yet, the agent continues', 'Merge started', 'Not merged, waiting for you', 'Merge started', 'Removed from the queue',
+      'Merge started', 'Not merged yet, the agent continues', 'Merge started', 'Not merged', 'Merge started', 'Removed from the queue',
     ]);
   });
 

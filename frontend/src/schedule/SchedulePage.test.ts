@@ -74,11 +74,11 @@ test('beside the agenda is what waits for the person in any workspace, and it op
     } satisfies Day,
   });
   // The reason of the second is no more than what the group is called.
-  expect(wordsOf(group('Waiting for you')!)).toMatch(/^Waiting for you 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Website$/);
+  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Website$/);
   expect(group('Proposals')).toBeNull();
-  expect(wordsOf(group('Merged since yesterday')!)).not.toContain('Change 4');
-  await press('Show all 4');
-  expect(wordsOf(group('Merged since yesterday')!)).toContain('Change 4');
+  expect(wordsOf(group('Merged')!)).not.toContain('Change 4');
+  await press('All');
+  expect(wordsOf(group('Merged')!)).toContain('Change 4');
   await press(/Fix the header/);
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t2');
   expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
@@ -134,7 +134,7 @@ test('a calendar that fails is named with the way to its settings, and the other
   const said = [...document.querySelectorAll('[role="status"]')].map(wordsOf);
   expect(said[0]).toMatch(/^Work: This calendar is no longer available at this URL\./);
   expect(said[1]).toMatch(/^Connected calendars: Something went wrong\./);
-  expect(control('Calendar settings').getAttribute('href')).toBe('/settings?tab=calendars');
+  expect(control('Settings').getAttribute('href')).toBe('/settings?tab=calendars');
   expect(document.body.textContent).toContain('Review');
 });
 
@@ -169,12 +169,12 @@ test('an event of a series is opened, and the reminder is for each of them or fo
   await press(/Review/);
   expect(router.currentRoute.value.query).toMatchObject({ event: 'e1', at: occurrence });
   expect(wordsOf(details())).toMatch(/Room 4 Work .*Ada ?Declined ?me@example\.org \(you\).*Bring the numbers\./);
-  expect(control('Join call').getAttribute('href')).toBe('https://meet.example/x');
+  expect(control('Join').getAttribute('href')).toBe('https://meet.example/x');
   expect(() => control('Edit event')).toThrow();
 
   await press('Reminder');
   await press('30 minutes before');
-  await press('This event');
+  await press('Event');
   await press('Reminder');
   await press('5 minutes before');
   const plan = { calendar: 'work', uid: 'e1', workspace: 'one' };
@@ -188,15 +188,15 @@ test('what happens at an event is switched on one by one, and its task is saved 
     'PUT /api/schedule/plan': (sent: EventPlan) => { plan = sent; return null; },
   });
   await press(/Review/);
-  await press('Write a brief before');
-  await press('Create a note at the start');
-  await press('Summarize the note afterwards');
-  await press('Create a note at the start');
-  expect(control('Create a note at the start').getAttribute('aria-checked')).toBe('false');
+  await press('Brief');
+  await press('Note');
+  await press('Summary');
+  await press('Note');
+  expect(control('Note').getAttribute('aria-checked')).toBe('false');
   expect(plan).toEqual({ calendar: 'own', uid: 'e1', workspace: 'one', prepare: true, write_up: true });
 
   const before = server.sent('PUT /api/schedule/plan').length;
-  await press('Start a task at the start');
+  await press('Task');
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
   expect(server.sent('PUT /api/schedule/plan')).toHaveLength(before);
@@ -204,7 +204,7 @@ test('what happens at an event is switched on one by one, and its task is saved 
   expect(plan).toMatchObject({ prepare: true, task: 'Collect the open questions.' });
   expect(() => control('Save')).toThrow();
 
-  await press('Start a task at the start');
+  await press('Task');
   expect(plan).not.toHaveProperty('task');
   expect(() => field('Prompt')).toThrow();
 });
@@ -216,11 +216,11 @@ test('an event shows the task that was started at it, in place of what to start'
   const begun = anEvent({ plan, start: withOffset(Date.now() - 600_000), end: withOffset(Date.now() + 3_600_000) });
   const { router } = await open([begun, anEvent({ uid: 'e2', title: 'Other', plan: { ...plan, uid: 'e2' } })], {}, { tasks: [from(begun)] });
   await press(/Other/);
-  expect(wordsOf(details())).toContain('Start a task at the start');
+  expect(control('Task', details())).toBeTruthy();
   expect(taskShown()).toBeNull();
   await press(/Review/);
-  expect(wordsOf(details())).toContain('Create a note at the start');
-  expect(wordsOf(details())).not.toContain('Start a task at the start');
+  expect(control('Note', details())).toBeTruthy();
+  expect(() => control('Task', details())).toThrow();
   expect(wordsOf(taskShown()!)).toBe('TaskIn progressUpdate the numbers');
   await press(/Update the numbers/, details());
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
@@ -232,15 +232,15 @@ test('one of a series shows its task, and what to start at the others', async ()
   await open([event], {}, { tasks: [aTask({ id: 't1', title: 'Numbers of today', from_event: { ...event, title: 'Review' } })] });
   await press(/Review/);
   expect(wordsOf(details())).toContain('Numbers of today');
-  expect(wordsOf(details())).toContain('Start a task at the start');
-  await press('This event');
-  expect(wordsOf(details())).not.toContain('Start a task at the start');
+  expect(control('Task', details())).toBeTruthy();
+  await press('Event');
+  expect(() => control('Task', details())).toThrow();
 });
 
 test('the text of a task is kept when it cannot be saved', async () => {
   await open([anEvent()], { 'PUT /api/schedule/plan': new Refusal(500, 'The disk is full.') });
   await press(/Review/);
-  await press('Start a task at the start');
+  await press('Task');
   await fill(field('Prompt'), 'Collect the open questions.');
   await press('Save');
   expect(textIn(field('Prompt'))).toBe('Collect the open questions.');
@@ -253,10 +253,10 @@ test('nothing is offered to happen at an event that is over, except when it take
   await router.push(`/schedule?event=e1&at=${encodeURIComponent(over.start)}`);
   await settle();
   expect(details().getAttribute('aria-label')).toBe('Once');
-  expect(() => control('Write a brief before')).toThrow();
+  expect(() => control('Brief')).toThrow();
   await router.push(`/schedule?event=e2&at=${encodeURIComponent(over.start)}`);
   await settle();
-  expect(control('Write a brief before')).toBeTruthy();
+  expect(control('Brief')).toBeTruthy();
 });
 
 test('the note of an event is opened', async () => {
@@ -288,10 +288,10 @@ test('one of a series can be deleted, and all of them after a question', async (
   const { server } = await open([anEvent({ occurrence })]);
   await press(/Review/);
   await press('More actions');
-  await press('Delete this event');
+  await press('Delete event');
   await press(/Review/);
   await press('More actions');
-  await press('Delete all events');
+  await press('Delete series');
   expect(useDialogStore().active?.title).toBe('Delete “Review”?');
   useDialogStore().accept();
   await settle();
@@ -301,12 +301,12 @@ test('one of a series can be deleted, and all of them after a question', async (
 test('a new event is made with its reminder', async () => {
   const { server } = await open([]);
   await press('New event');
-  expect((control('Add event') as HTMLButtonElement).disabled).toBe(true);
+  expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Title'), 'Dentist');
   await fill(field('Day'), '2030-03-04');
   await fill(field('From'), '14:00');
   await fill(field('To'), '14:45');
-  await press('Add event');
+  await press('Add');
   expect(server.sent('POST /api/schedule/events')).toEqual([
     { title: 'Dentist', place: '', text: '', start: withOffset(Date.parse('2030-03-04T14:00')), end: withOffset(Date.parse('2030-03-04T14:45')) },
   ]);
@@ -328,7 +328,7 @@ async function added(day: number, address: string) {
   await fill(field('Title'), 'Dentist');
   await fill(field('Day'), dateField(at(day, 12)));
   await fill(field('From'), '14:00');
-  await press('Add event');
+  await press('Add');
   return page.router.currentRoute.value.query;
 }
 
@@ -356,10 +356,10 @@ test('the week goes to the first day on which a new series takes place', async (
   await fill(field('Title'), 'Yoga');
   await fill(field('Day'), dateField(day));
   await press('Repeat');
-  await press('Repeats');
+  await press('Daily');
   // What is left is the weekday before that of the first day.
   for (let i = 0; i < 6; i++) await press(weekday(new Date(addDays(day, i)).getDay(), 'long'));
-  await press('Add event');
+  await press('Add');
   expect(router.currentRoute.value.query.day).toBe(dateField(addDays(day, 6)));
 });
 
@@ -397,7 +397,7 @@ test('the end of a new event goes along with its start, and one on the next day 
   expect(wordsOf(dialog)).toContain(nextDay);
   await fill(field('From'), '09:00');
   await fill(field('To'), '10:00');
-  await press('Add event');
+  await press('Add');
   expect(server.sent('POST /api/schedule/events')).toEqual([
     expect.objectContaining({ start: withOffset(Date.parse('2030-03-04T09:00')), end: withOffset(Date.parse('2030-03-04T10:00')) }),
   ]);
@@ -413,7 +413,7 @@ test('the last day of a new event goes along with its first day', async () => {
   await fill(field('Last day'), '2030-03-06');
   await fill(field('Day'), '2030-04-10');
   expect(textIn(field('Last day'))).toBe('2030-04-12');
-  await press('Add event');
+  await press('Add');
   expect(server.sent('POST /api/schedule/events')).toEqual([expect.objectContaining({ all_day: true, end: withOffset(Date.parse('2030-04-13T00:00')) })]);
 });
 
@@ -421,14 +421,14 @@ test('what happens at a new event is chosen with it', async () => {
   const { server } = await open([]);
   await press('New event');
   await fill(field('Title'), 'Planning');
-  await press('Automations: None');
-  await press('Write a brief before');
-  await press('Summarize the note afterwards');
-  await press('Start a task at the start');
-  expect((control('Add event') as HTMLButtonElement).disabled).toBe(true);
+  await press('Automation: None');
+  await press('Brief');
+  await press('Summary');
+  await press('Task', document.querySelector('[role="group"][aria-label="Automation"]')!);
+  expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
-  expect(control('Automations: 3 on')).toBeTruthy();
-  await press('Add event');
+  expect(control('Automation: 3 on')).toBeTruthy();
+  await press('Add');
   expect(server.sent('PUT /api/schedule/plan')).toEqual([
     { calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10, prepare: true, write_up: true, task: 'Collect the open questions.' },
   ]);
@@ -438,11 +438,11 @@ test('nothing is planned for a new event that is over', async () => {
   const { server } = await open([]);
   await press('New event');
   await fill(field('Title'), 'Dentist');
-  await press('Automations: None');
-  await press('Write a brief before');
+  await press('Automation: None');
+  await press('Brief');
   await fill(field('Day'), '2020-03-04');
-  expect(() => control('Write a brief before')).toThrow();
-  await press('Add event');
+  expect(() => control('Brief')).toThrow();
+  await press('Add');
   expect(server.sent('POST /api/schedule/events')).toHaveLength(1);
   expect(server.sent('PUT /api/schedule/plan')).toEqual([]);
 });
@@ -453,8 +453,8 @@ test('what happens at an event is changed together with it', async () => {
   await press(/Review/);
   await press('Edit event');
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-  await press('Start a task at the start', dialog);
-  await press('Write a brief before', dialog);
+  await press('Task', dialog);
+  await press('Brief', dialog);
   await press('Save', dialog);
   expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: 'own', uid: 'e1', workspace: 'one', all_day: false, remind: 5, notes: true, prepare: true }]);
 });
@@ -464,10 +464,10 @@ test('an event whose reminder was not saved is not made twice', async () => {
   const { server } = await open([], { 'PUT /api/schedule/plan': () => (works ? null : new Refusal(500, 'The disk is full.')), 'PUT /api/schedule/events/new': saved('new') });
   await press('New event');
   await fill(field('Title'), 'Dentist');
-  await press('Add event');
+  await press('Add');
   expect(alerts()).toContain('Not saved. The disk is full.');
   works = true;
-  await press('Add event');
+  await press('Add');
   expect(server.sent('POST /api/schedule/events')).toHaveLength(1);
   expect(server.sent('PUT /api/schedule/events/new')).toHaveLength(1);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -486,12 +486,12 @@ test('work that is put on the schedule is a task, and again and again a routine'
     if (again) {
       expect(dialogTitle()).toBe('New task');
       await press('Repeat');
-      await press('Repeats');
+      await press('Daily');
       expect(dialogTitle()).toBe('New routine');
       // It has no first day, since it runs from now on.
       expect(() => field('First day')).toThrow();
     }
-    await press(again ? 'Add routine' : 'Add task');
+    await press('Add');
   }
   const common = { title: 'Check the links', prompt: 'Look for links that are dead.' };
   expect(server.sent('POST /tasks')).toEqual([{ ...common, scheduled_at: withOffset(Date.parse('2030-03-04T07:30')) }]);
@@ -633,9 +633,9 @@ test('the agenda goes on with the next day that has something, and says when not
   await open([anEvent(), anEvent({ uid: 'e2', title: 'Far away', start: withOffset(at(40, 9)), end: withOffset(at(40, 10)) })]);
   expect(document.body.textContent).not.toContain('Far away');
   expect(document.body.textContent).not.toContain('No more events until');
-  await press('Show more');
+  await press('More');
   expect(document.body.textContent).toContain('Far away');
-  expect(() => control('Show more')).toThrow();
+  expect(() => control('More')).toThrow();
   expect(document.body.textContent).toContain(`No more events until ${date(at(60, 0))}.`);
 });
 

@@ -49,12 +49,12 @@ it('is gone through with the keys from what is chosen, and Enter chooses', async
 it('has older versions behind a row, where one is found by its name, and a way back', async () => {
   const model = await open();
   await press(/^Model:/);
-  await press('Older versions');
+  await press('Older');
   const find = field('Search or enter a model');
   expect(document.activeElement).toBe(find);
-  await press('Older versions');
+  await press('Older');
   expect(control('Opus')).toBeTruthy();
-  await press('Older versions');
+  await press('Older');
   await fill(field('Search or enter a model'), '4.6');
   await press('Opus 4.6');
   expect(model.value).toBe('claude-opus-4-6');

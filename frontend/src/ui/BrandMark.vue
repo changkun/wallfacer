@@ -13,7 +13,7 @@ const rolls = ref(false);
   <!-- eslint-disable vue/no-v-html -- the markup is the drawing beside this file -->
   <component
     :is="inLink ? 'span' : 'button'" v-bind="inLink ? {} : { type: 'button', 'aria-label': 'Play logo animation' }"
-    class="mark" :class="{ 'mark--rolls': rolls }" :style="{ width: `${size}px` }"
+    class="mark" :class="{ reach: !inLink, 'mark--rolls': rolls }" :style="{ width: `${size}px` }"
     @click="rolls = true" @animationend="rolls = false" v-html="drawing"
   />
   <!-- eslint-enable vue/no-v-html -->

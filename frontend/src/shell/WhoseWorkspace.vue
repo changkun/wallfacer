@@ -20,7 +20,7 @@ async function give(organization: string) {
 </script>
 
 <template>
-  <AppDialog :open="path !== ''" title="Choose an owner" :description="shortPath(path)" @close="close">
+  <AppDialog :open="path !== ''" title="Owner" :description="shortPath(path)" @close="close">
     <p v-if="opening.error.value" class="whose__error" role="alert">{{ opening.error.value }}</p>
     <div class="card"><div class="rows">
       <button v-for="o in [...organizations.list, ONLY_YOU]" :key="o.id" type="button" class="row clickable whose__row" :disabled="opening.busy()" @click="give(o.id)">

@@ -207,7 +207,6 @@ func always(replies ...reply) []rule { return []rule{{Match: "", Replies: replie
 // Phrases by which a rule tells the prompts of the roles apart.
 const (
 	oversightPrompt = "Summarize what a coding agent did"
-	testPrompt      = "Judge whether the work on a task"
 	commitPrompt    = "Write a git commit message"
 	conflictPrompt  = "needs to be rebased onto"
 	titlePrompt     = "word title that captures"
@@ -401,14 +400,6 @@ func (b *bench) task(task *store.Task) *store.Task {
 func (b *bench) run(task *store.Task) *store.Task {
 	b.t.Helper()
 	b.RunBackground(task.ID)
-	b.settle()
-	return b.task(task)
-}
-
-// test is run for a test of the task.
-func (b *bench) test(task *store.Task, prompt string) *store.Task {
-	b.t.Helper()
-	b.TestBackground(task.ID, prompt)
 	b.settle()
 	return b.task(task)
 }

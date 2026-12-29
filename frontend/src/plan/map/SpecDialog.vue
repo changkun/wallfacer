@@ -32,7 +32,7 @@ watch(body, async () => {
     </LoadState>
     <template #foot>
       <button type="button" class="btn ghost" @click="emit('discuss')">Discuss</button>
-      <button type="button" class="btn" @click="emit('plan')">Open in Plan</button>
+      <button type="button" class="btn" @click="emit('plan')">Open</button>
     </template>
   </AppDialog>
 </template>

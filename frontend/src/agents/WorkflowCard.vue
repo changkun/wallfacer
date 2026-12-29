@@ -39,7 +39,7 @@ const name = computed(() => props.flow.name || props.flow.slug);
   padding: 0 24px;
   border-bottom: 1px solid var(--rule);
   border-radius: var(--r-lg) var(--r-lg) 0 0;
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
 }
 .pick__usual {
   display: inline-flex;

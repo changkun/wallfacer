@@ -28,10 +28,10 @@ const problem = computed(() => props.repository.problem);
     <span>{{ PROBLEM[problem] }}</span>
     <RouterLink v-if="problem === 'not_connected' || problem === 'connection_ended'" class="btn quiet" to="/settings?tab=github">Connect…</RouterLink>
   </p>
-  <ShippingSection v-if="works.own.length" title="On the way">
+  <ShippingSection v-if="works.own.length" title="Pending">
     <ComingRow v-for="{ work } in works.own" :key="`${work.task?.id} ${work.pull?.number}`" :work="work" :repository="repository" :several="false" @changed="$emit('changed')" />
   </ShippingSection>
-  <ShippingSection v-if="works.others.length" title="By others" :about="aboutOthers">
+  <ShippingSection v-if="works.others.length" title="Others" :about="aboutOthers">
     <ComingRow v-for="{ work } in works.others" :key="work.pull?.number" :work="work" :repository="repository" :several="false" @changed="$emit('changed')" />
   </ShippingSection>
 </template>

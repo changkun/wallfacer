@@ -144,7 +144,7 @@ describe('the chat', () => {
     await open({ proposals: [aProposal()] });
     await unfold();
     await press('More for “Add a search”');
-    await press('Create spec instead');
+    await press('Create spec');
     expect(draft()).toContain('Write a spec with the title “Add a search”.');
   });
 });

@@ -87,7 +87,7 @@ const notSummarized = computed(() => {
     <span class="note__saved" role="status" :title="saved === 'Saved locally' ? 'Not sent to the team yet' : undefined">{{ saved }}</span>
     <span v-if="notSummarized" class="note__failed" role="alert">{{ notSummarized }}</span>
   </p>
-  <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Try again</button></p>
+  <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Retry</button></p>
   <p v-if="note.broken" class="note__error" role="alert">The file note.json cannot be read. Time, people and proposals are missing; the text is complete.</p>
   <NoteConflict v-if="other" :mine="{ title, text }" :other="other" @mine="typed.keepMine()" @other="typed.keepOther()" />
   <NoteSound :note="note" @change="emit('change', $event)" />
@@ -133,7 +133,7 @@ const notSummarized = computed(() => {
   outline: none;
 }
 .note__title::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .note__when,
 .note__error {

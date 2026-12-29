@@ -46,7 +46,7 @@ mark.search-highlight {
   border-color: var(--ink-4);
 }
 .task-search-input::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .task-search-clear {
   display: flex;

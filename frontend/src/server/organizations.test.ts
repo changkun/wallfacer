@@ -38,7 +38,7 @@ it('makes a new organization for somebody who is in none', async () => {
     'GET /api/o/choir/members': [], 'GET /api/o/choir/invitations': [],
   });
   expect(words()).toContain('No organization yet');
-  await press('New organization…');
+  await press('New organization');
   await fill(document.querySelector('[role="alertdialog"] input')!, 'Choir');
   await press('Create');
   expect(sent('POST /api/o')).toEqual([{ name: 'Choir' }]);
@@ -68,7 +68,7 @@ it('lets an owner give a member another role', async () => {
   });
   expect(words()).toContain('BoMember');
   await press('Actions for Bo');
-  await press(/^Make an owner/);
+  await press('Make owner');
   expect(sent('PATCH /api/o/acme/members/bo')).toEqual([{ role: 'owner' }]);
   expect(words()).toContain('BoOwner');
 });
@@ -148,9 +148,9 @@ it('shows the link of an invitation when it is made, and until it is withdrawn',
     'DELETE /api/o/acme/invitations/i1': () => { open_ = []; return null; },
   });
   expect(words()).toContain('No open invitations.');
-  await press('Create link');
+  await press('New invitation');
   expect(textIn(field('Invitation link'))).toBe(LINK);
-  expect(words()).toContain('Created by Ada');
+  expect(words()).toContain('From Ada');
   await press('Revoke');
   expect(() => field('Invitation link')).toThrow();
   expect(words()).toContain('No open invitations.');

@@ -37,7 +37,7 @@ const making = useAction(async () => emit('change', await makeTask(props.note.id
 const dismissing = useAction(async () => emit('change', await dismiss(props.note.id, props.proposal.id, true)), { failed: 'The proposal was not dismissed.' });
 const busy = computed(() => making.busy() || dismissing.busy());
 const isSpec = computed(() => props.proposal.kind === 'spec');
-const instead = computed(() => [isSpec.value ? { id: 'task' as const, label: 'Create task instead' } : { id: 'spec' as const, label: 'Create spec instead' }]);
+const instead = computed(() => [isSpec.value ? { id: 'task' as const, label: 'Create task' } : { id: 'spec' as const, label: 'Create spec' }]);
 const act = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(props.proposal) : void making.run());
 </script>
 

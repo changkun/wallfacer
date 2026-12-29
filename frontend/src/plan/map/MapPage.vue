@@ -108,7 +108,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
             </p>
             <p v-if="hiddenNodes.length" class="map__note">
               {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden
-              <button type="button" class="reach map__all" @click="showAllStates">Show all</button>
+              <button type="button" class="reach map__all" @click="showAllStates">Show</button>
             </p>
           </GraphCanvas>
         </div>

@@ -7,7 +7,7 @@ import { useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import BeginButtons from '../task/BeginButtons.vue';
-import { beginningsOf, create, emptyForm, problemOf } from '../task/taskForm';
+import { create, emptyForm, problemOf, startsNow } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -36,13 +36,13 @@ watch(details.data, (value) => {
 
 const problem = computed(() => problemOf(form.value) || fields.value?.problem);
 const tasks = useTaskStore();
-const names = computed(() => beginningsOf(form.value, tasks.find));
+const starts = computed(() => startsNow(form.value, tasks.find));
 const adding = useAction((start: boolean) => create(form.value, start), { failed: 'The task was not added.', inline: true });
 async function add(start: boolean) {
   if (!problem.value && await adding.run(start)) emit('added');
 }
 const mayLeave = () => !before.value || JSON.stringify(form.value) === before.value || dialog.confirm({
-  title: 'Discard this task?', message: 'Your changes are lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
+  title: 'Discard task?', message: 'Your changes are lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 </script>
 
@@ -53,7 +53,7 @@ const mayLeave = () => !before.value || JSON.stringify(form.value) === before.va
     </LoadState>
     <template #foot>
       <p class="repair__error" role="alert">{{ adding.error.value }}</p>
-      <BeginButtons :names="names" :problem="problem ?? ''" :busy="adding.busy()" @add="add" />
+      <BeginButtons :starts="starts" :problem="problem ?? ''" :busy="adding.busy()" @add="add" />
     </template>
   </AppDialog>
 </template>

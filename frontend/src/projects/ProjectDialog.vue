@@ -61,8 +61,8 @@ async function shut(closed: boolean) {
     <form v-else id="project" class="project" @submit.prevent="save">
       <label class="project__part"><span>Name</span><input ref="field" v-model="name" type="text" class="field" maxlength="80" autocomplete="off"></label>
       <div class="project__part">
-        <span>Goal, shared with agents</span>
-        <MarkdownField v-model="goal" :rows="3" small label="Goal, shared with agents" placeholder="Export the week as CSV and PDF" />
+        <span title="Shared with agents">Goal</span>
+        <MarkdownField v-model="goal" :rows="3" small label="Goal" placeholder="Export the week as CSV and PDF" />
       </div>
       <div v-if="leads" class="project__part">
         <span>Lead</span>
@@ -73,7 +73,7 @@ async function shut(closed: boolean) {
       <button v-if="project?.closed" type="button" class="btn ghost" :disabled="busy" @click="shut(false)">Reopen</button>
       <button v-else-if="project && project.id !== FIRST" type="button" class="btn ghost" :disabled="busy" @click="shut(true)">Close project</button>
       <p class="project__error" role="alert">{{ saving.error.value || shutting.error.value }}</p>
-      <button type="submit" form="project" class="btn" :disabled="!name.trim() || busy">{{ busy ? 'Saving…' : project ? 'Save' : 'Create project' }}</button>
+      <button type="submit" form="project" class="btn" :disabled="!name.trim() || busy">{{ busy ? 'Saving…' : project ? 'Save' : 'Create' }}</button>
     </template>
   </AppDialog>
 </template>

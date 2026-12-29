@@ -46,7 +46,7 @@ const restoring = useAction(async (chat: ChatSession) => {
 const deleting = useAction((chat: ChatSession) => chats.remove(chat.id), { failed: 'The chat was not deleted.', key });
 async function remove(chat: ChatSession) {
   const sure = await dialog.confirm({
-    title: 'Delete this chat?', message: `“${chats.nameOf(chat.id)}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
+    title: 'Delete chat?', message: `“${chats.nameOf(chat.id)}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
   });
   if (sure) void deleting.run(chat);
 }
@@ -57,7 +57,7 @@ async function remove(chat: ChatSession) {
     <div ref="list" v-scrollfade class="chats__scroll">
       <slot />
       <header v-if="!alone" class="chats__head frost">
-        <button type="button" class="btn quiet block chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
+        <button type="button" class="btn quiet block chats__new" aria-label="New chat" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New</button>
         <button type="button" class="icon-btn" aria-label="Hide chats" title="Hide chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
       </header>
       <LoadState :of="chats.list" failed="The chats could not be loaded." :is-empty="() => !groups.length">
@@ -73,7 +73,7 @@ async function remove(chat: ChatSession) {
                 <button type="button" class="chats__name" :aria-current="(!alone && chat.id === chats.open) || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="choose(chat.id)">
                   <span>{{ chats.nameOf(chat.id) }}</span>
                   <AppIcon v-if="chats.isAnswering(chat.id)" name="spinner" :size="13" /><span v-if="chats.isAnswering(chat.id)" class="chats__hidden">Answering</span>
-                  <span v-else-if="chats.known(chat.id)?.unread" class="chats__unread"><span class="chats__hidden">New answer</span></span>
+                  <span v-else-if="chats.known(chat.id)?.unread" class="chats__unread"><span class="chats__hidden">Unread</span></span>
                 </button>
                 <span class="chats__tools">
                   <button type="button" class="icon-btn sm" :aria-label="`Rename “${chats.nameOf(chat.id)}”`" title="Rename" @click="renaming = chat.id"><AppIcon name="edit" :size="13" /></button>
@@ -87,7 +87,7 @@ async function remove(chat: ChatSession) {
           </ul>
         </section>
         <template #empty>
-          <EmptyPage v-if="alone" line="No chats yet"><button type="button" class="btn" @click="choose(NEW)">New chat</button></EmptyPage>
+          <EmptyPage v-if="alone" line="No chats yet"><button type="button" class="btn" aria-label="New chat" @click="choose(NEW)">New</button></EmptyPage>
           <p v-else class="chats__none">No chats yet</p>
         </template>
       </LoadState>

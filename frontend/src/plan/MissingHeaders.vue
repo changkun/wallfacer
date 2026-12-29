@@ -38,7 +38,7 @@ async function ask() {
   const ok = await dialog.confirm({
     title: `Add a spec header to ${plural(files.value.length, 'file')}?`,
     message: 'Each becomes a draft spec. The text is not changed.',
-    confirmLabel: 'Add headers',
+    confirmLabel: 'Add',
   });
   if (ok) await add.run();
 }
@@ -47,7 +47,7 @@ async function ask() {
 <template>
   <div v-if="files.length && !hidden" class="missing">
     <p>{{ files.length === 1 ? '1 file has no spec header' : `${files.length} files have no spec header` }}</p>
-    <button type="button" class="btn quiet" :disabled="add.busy()" @click="ask">{{ add.busy() ? 'Adding…' : 'Add headers' }}</button>
+    <button type="button" class="btn quiet" :disabled="add.busy()" @click="ask">{{ add.busy() ? 'Adding…' : 'Add' }}</button>
     <button type="button" class="icon-btn sm" title="Don’t show again" aria-label="Don’t show again" @click="hide"><AppIcon name="close" :size="13" /></button>
   </div>
 </template>

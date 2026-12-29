@@ -8,12 +8,12 @@ import { useTaskStore } from '../../stores/tasks';
 
 export type SpecAction = 'validate' | 'dispatch' | 'undispatch' | 'force-complete' | 'unstale' | 'unarchive';
 
-export const SPEC_ACTIONS: Record<SpecAction, { label: string; /** What the label does not say. */ title?: string }> = {
-  dispatch: { label: 'Dispatch', title: 'Create a task from it' },
-  validate: { label: 'Validate', title: 'Mark it as ready to dispatch' },
-  undispatch: { label: 'Undispatch', title: 'Cancel its task' },
-  'force-complete': { label: 'Mark as complete', title: 'Complete it without a check' },
-  unstale: { label: 'Reopen as draft' },
+export const SPEC_ACTIONS: Record<SpecAction, { label: string; /** What the label does not say. */ about?: string }> = {
+  dispatch: { label: 'Dispatch', about: 'Create a task from it' },
+  validate: { label: 'Validate', about: 'Mark it as ready to dispatch' },
+  undispatch: { label: 'Undispatch', about: 'Cancel its task' },
+  'force-complete': { label: 'Complete', about: 'Without a check' },
+  unstale: { label: 'Reopen', about: 'As a draft' },
   unarchive: { label: 'Unarchive' },
 };
 

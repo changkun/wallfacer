@@ -3,12 +3,12 @@
 // the summary of what they did and, once it is done, its commits. Everything
 // comes from the one story, so that no two screens disagree about it.
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { later } from './clock.mjs';
 import { git } from './workspace.mjs';
 
-const MODEL = { claude: 'claude-opus-5-6', codex: 'gpt-5-codex' };
+export const MODEL = { claude: 'claude-opus-5-6', codex: 'gpt-5-codex' };
 
 const json = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2));
 const lines = (file, all) => writeFileSync(file, all.map((l) => `${JSON.stringify(l)}\n`).join(''));
@@ -166,6 +166,15 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     if (!story.routine) move('backlog', 'in_progress', 'user');
     span('worktree_setup', 'worktree_setup', 0.4);
   }
+  /** The files of a turn: what its agent has printed, and the steps in it. */
+  const record = (turn, n, from) => {
+    const place = copy?.path ?? join(copies, story.id, workspace.split('/').at(-1));
+    const file = join(dir, 'outputs', `turn-${String(n).padStart(4, '0')}`);
+    lines(`${file}.json`, harness === 'codex' ? codexOutput(turn, task.session_id) : claudeOutput(turn, task.session_id, place));
+    const steps = eventsOf(turn, task.session_id, place, from);
+    lines(`${file}.events.jsonl`, steps);
+    return steps;
+  };
   const oversight = { phases: [] };
   const tested = { phases: [] };
   turns.forEach((turn, i) => {
@@ -179,7 +188,6 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
       move('waiting', 'in_progress', 'user');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
       event('system', { result: 'Test verification started', test_prompt: 'Run the program and try the change.' });
-      task.test_run_start_turn = i;
     }
     const reached = now;
     if (turn.beside) wait(-60 * turns[i - 1].minutes);
@@ -191,16 +199,11 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     spend(n, test ? 'test' : 'implementation', turn.cost);
     if (now < reached) now = reached;
     event('output', { result: turn.answer, session_id: task.session_id, stop_reason: 'end_turn' });
-    const place = copy?.path ?? join(copies, story.id, workspace.split('/').at(-1));
-    const file = join(dir, 'outputs', `turn-${String(n).padStart(4, '0')}`);
-    lines(`${file}.json`, harness === 'codex' ? codexOutput(turn, task.session_id) : claudeOutput(turn, task.session_id, place));
-    const steps = eventsOf(turn, task.session_id, place, from);
-    lines(`${file}.events.jsonl`, steps);
+    const steps = record(turn, n, from);
     if (turn.phases) (test ? tested : oversight).phases.push(...phasesOf(turn, n, steps));
     // The answer of a test stands beside the result, unless a workflow has made it.
     if (!test || story.workflow) task.result = turn.answer;
     task.stop_reason = 'end_turn';
-    if (test) task.last_test_result = 'pass';
     if (story.workflow && n < turns.length) return;
     if (status === 'failed' && n === turns.length) return;
     span('container_run', test ? 'oversight-test' : 'oversight', 6, () => spend(n, test ? 'oversight-test' : 'oversight', 0.01));
@@ -215,7 +218,26 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     event('error', { error: story.failure.text });
     move('in_progress', 'failed', 'system');
   }
-  if (story.review) writeReview(story, { copy, event, wait, spend, task, turns, now: () => now });
+  if (story.hooks) task.hooks = writeHooks(story.hooks, dir, workspace, turns.length, now);
+  if (story.review) {
+    move('waiting', 'in_progress', 'user');
+    event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
+    const { minutes, votes } = story.review;
+    const started = now;
+    votes.forEach((vote, i) => {
+      now = started;
+      const n = ++task.turns;
+      record({ answer: answerOf(vote), steps: [['run', 'git diff main', 'Read the changes']] }, n, now);
+      span('agent_turn', `agent_turn_${n}`, (minutes - i) * 60, () => span('container_run', 'review', (minutes - i) * 60));
+      spend(n, 'review', vote.cost);
+      (task.steps ??= []).push({ agent: 'hook-review', name: 'Review', turn: n, started, ended: now, outcome: 'done' });
+    });
+    now = later(started, minutes * 60);
+    (task.hooks ??= []).push(writeReview(story.review, dir, turns.length, started, now));
+    move('in_progress', 'waiting', 'system');
+    event('span_start', { phase: 'feedback_waiting', label: 'feedback_waiting' });
+    wait(120);
+  }
 
   if (status === 'done') {
     const name = workspace.split('/').at(-1);
@@ -240,7 +262,6 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     span('commit', 'cleanup', 0.2, () => span('worktree_cleanup', 'worktree_cleanup', 0.1));
     move('committing', 'done', 'user');
   }
-  if (story.hooks) task.hooks = writeHooks(story.hooks, dir, workspace, turns.length, now);
   if (turns.length) {
     task.branch_name = copy?.branch ?? `task/${story.id.slice(0, 8)}`;
     task.worktree_paths = { [workspace]: copy?.path ?? join(copies, story.id, workspace.split('/').at(-1)) };
@@ -258,7 +279,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     const worked = turns.reduce((sum, t) => sum + t.minutes * 60, 0) + 20;
     json(join(dir, 'summary.json'), {
       task_id: story.id, title: story.title, status, completed_at: now, created_at: story.at, duration_seconds: (now - story.at) / 1000, execution_duration_seconds: worked,
-      total_turns: turns.length, total_cost_usd: task.usage.cost_usd, by_activity: breakdown, ...(task.last_test_result && { test_result: task.last_test_result }), phase_count: oversight.phases.length,
+      total_turns: turns.length, total_cost_usd: task.usage.cost_usd, by_activity: breakdown, phase_count: oversight.phases.length,
     });
   }
   if (story.deleted) json(join(dir, 'tombstone.json'), story.deleted);
@@ -282,30 +303,19 @@ function writeHooks(hooks, dir, workspace, turn, now) {
   });
 }
 
-/** The record of a review, below the working copy of the task. */
-function writeReview({ id, review }, { copy, event, wait, spend, task, turns, now }) {
-  event('system', { result: 'Review started with 1 reviewer' });
-  const begun = now();
-  const name = `${begun.toISOString().replace(/[-:]|\.\d+/g, '')}-${id.slice(0, 6)}`;
-  const session = join(copy.path, '..', '.review', 'sessions', name);
-  const forks = 'forks/critic-1/rounds';
-  mkdirSync(join(session, forks), { recursive: true });
-  const transcript = review.rounds.map((text, i) => {
-    const role = i % 2 ? 'proposer' : 'critic';
-    const path = `${forks}/r${i + 1}-${role}.md`;
-    writeFileSync(join(session, path), text);
-    wait(95);
-    return { ts: now(), fork: 1, round: i + 1, role, path, ms: 91_000 };
-  });
-  lines(join(session, 'transcript.jsonl'), transcript);
-  json(join(session, 'start.json'), { schema: 'adversarial.start.v0', session_id: name, started_at: begun });
-  json(join(session, 'end.json'), {
-    schema: 'adversarial.end.v0', session_id: name, ended_at: now(), termination: { reason: review.end, fork_index: null, round: null },
-    stats: { total_attacks: review.attacks, by_status: review.byStatus, rounds_executed_per_fork: [review.rounds.length], tokens_used: review.tokens, cost_cap: 50_000, wall_seconds: review.rounds.length * 95 },
-    headline: null, exit_code: 0, summary_path: 'summary.md',
-  });
-  utimesSync(session, now(), now());
-  spend(turns.length, 'review', review.cost);
-  Object.assign(task, review.task, { review_session_dir: session });
-  event('system', { result: review.says });
+/** What a reviewer has answered, for its turn. */
+const answerOf = ({ requirements = [], faults = [], says }) => [
+  ...requirements.filter((r) => !r.met).map((r) => `- ${r.says} ${r.why}`), ...faults.map((f) => `- \`${f.file}:${f.line}\` ${f.says}`), says,
+].filter(Boolean).join('\n') || 'I found nothing against the change.';
+
+/** The review of the work, whose reviewers have the turns after the others, with the file of what they have found. */
+function writeReview({ method, outcome, problems, votes }, dir, turns, started, ended) {
+  const id = randomUUID();
+  mkdirSync(join(dir, 'hooks'), { recursive: true });
+  votes.forEach((vote, i) => writeFileSync(join(dir, 'hooks', i ? `${id}-${i}.log` : `${id}.log`), answerOf(vote)));
+  json(join(dir, 'hooks', `${id}.json`), { outcome, votes: votes.map(({ cost: _, ...vote }) => vote) });
+  return {
+    id, name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, method, problems,
+    answers: votes.map((vote, i) => ({ turn: turns + i + 1, model: vote.model, outcome: vote.outcome })), started, ended, outcome,
+  };
 }

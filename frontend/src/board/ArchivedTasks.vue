@@ -4,7 +4,7 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { TaskPage } from '../api/types';
 import { onReturn } from '../lib/connection';
-import { count, plural } from '../lib/format';
+import { count } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { ALL, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
@@ -81,7 +81,7 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
   <section class="archived" aria-label="Archived tasks">
     <button type="button" class="btn quiet archived__toggle" :aria-expanded="open" @click="open = !open">
       <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" />
-      Archived tasks<template v-if="open && page"> · {{ count(page.total) }}</template>
+      Archived<template v-if="open && page"> · {{ count(page.total) }}</template>
     </button>
     <template v-if="open">
       <LoadState :of="archive" failed="Archived tasks could not be loaded." :is-empty="(p) => !p.tasks.length">
@@ -89,7 +89,7 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
         <template #empty><p class="archived__say">{{ board.filtered ? 'No matching archived tasks.' : 'No archived tasks.' }}</p></template>
       </LoadState>
       <button v-if="page?.next" type="button" class="btn quiet" :disabled="loading" @click="load(true)">
-        Show more ({{ plural(page.total - shown.length, 'task') }} left)
+        More
       </button>
     </template>
   </section>

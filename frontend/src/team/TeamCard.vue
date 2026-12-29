@@ -63,7 +63,7 @@ const notes = computed<Note[]>(() => {
     ...(['committing', 'failed', 'cancelled'].includes(task.status) ? [{ text: label, tone }] : []),
     ...(task.needs_person ? [{ text: `Waiting for ${nameOf(view.value, task.owner)}`, tone: 'warn' as const }] : []),
     ...(waits.length ? [{ text: `Blocked by ${plural(waits.length, 'task')}`, tone: 'warn' as const, title: waits.map((t) => t.title).join(', ') }] : []),
-    ...(task.has_work ? [{ text: 'Work started', tone: 'neutral' as const, title: 'Includes earlier commits' }] : []),
+    ...(task.has_work ? [{ text: 'Work started', tone: 'neutral' as const }] : []),
     ...place.value,
     ...written.value,
   ], task.status);

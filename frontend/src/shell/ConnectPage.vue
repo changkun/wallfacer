@@ -27,7 +27,7 @@ if (code.value) {
 <template>
   <main class="connect-page">
     <BrandMark :size="44" />
-    <h1>Connect this device</h1>
+    <h1>Connect device</h1>
     <p id="connect-how">On your computer, open Settings › Devices and press Show code.</p>
     <form class="connect-page__form" @submit.prevent="connecting.run()">
       <input

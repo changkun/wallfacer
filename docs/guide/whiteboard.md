@@ -6,7 +6,7 @@ The Whiteboard is a large sheet to draw on: boxes and arrows for a design, the s
 
 ## Several drawings
 
-A workspace can have any number of drawings. The name of the drawing in the bar opens the list of them, with **New drawing** at its top. The page opens with the one that was changed last.
+A workspace can have any number of drawings. The name of the drawing in the bar opens the list of them, with **New** at its top. The page opens with the one that was changed last.
 
 **…** at the right of the bar has what can be done with the open drawing:
 
@@ -15,7 +15,7 @@ A workspace can have any number of drawings. The name of the drawing in the bar 
 | **Create spec**, **Propose tasks** | [Asks an agent](#give-it-to-an-agent) |
 | **Rename** | Gives it another name |
 | **Download** | A file that ends in `.excalidraw`. Excalidraw opens it, on its website too |
-| **Open file…** | Makes a new drawing of such a file |
+| **Browse…** | Makes a new drawing of such a file |
 | **Delete** | Asks first. A deleted drawing cannot be brought back |
 
 The menu in the drawing itself, at its top left, saves a picture as PNG or SVG.
@@ -26,8 +26,8 @@ The menu in the drawing itself, at its top left, saves a picture as PNG or SVG.
 
 You can add shapes of your own. They stand above the others.
 
-- Select something in the drawing, press **…** in the panel, and choose **Save selection as shape**.
-- To add a collection from the [libraries of Excalidraw](https://libraries.excalidraw.com), download its file there and choose **Import Excalidraw library…**.
+- Select something in the drawing, press **…** in the panel, and choose **Save selection**.
+- To add a collection from the [libraries of Excalidraw](https://libraries.excalidraw.com), download its file there and choose **Import…**.
 
 Your own shapes are kept in the browser. They are the same in every workspace, and another browser has its own.
 
@@ -41,7 +41,7 @@ Requests in **…** begin the message for you:
 |---|---|
 | **Create spec** | For what is in the drawing |
 | **Propose tasks** | To build what is in the drawing. You start them from the answer |
-| **Create spec from selection**, **Propose tasks from selection** | The same for the selected shapes alone. They are there when something is selected |
+| **Spec from selection**, **Tasks from selection** | The same for the selected shapes alone. They are there when something is selected |
 
 Nothing is sent before you press Enter, so you can add what the drawing does not say. The agent gets the drawing as it is when you send the message.
 
@@ -51,7 +51,7 @@ The agent gets two files: a picture, and a text with the words in the drawing an
 
 The drawing is saved by itself, a second after you stop, and every ten seconds while you go on. Beside its name you see when that was. `Cmd+S` or `Ctrl+S` saves at once.
 
-When a save fails, the bar says **Not saved**, and a line above the drawing says why. It is tried again by itself, and **Try again** does so at once. What you drew is kept in this browser until the server has it, also when you leave the page or close the window. The next time you open the drawing in this browser, it is added.
+When a save fails, the bar says **Not saved**, and a line above the drawing says why. It is tried again by itself, and **Retry** does so at once. What you drew is kept in this browser until the server has it, also when you leave the page or close the window. The next time you open the drawing in this browser, it is added.
 
 The browser asks before you close the window only when it has no room to keep the drawing. A drawing with its pictures can have up to 32 MiB.
 

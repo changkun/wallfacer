@@ -17,7 +17,7 @@ const { leave, busy } = useLeavingBoard();
       <template v-else>
         <p v-if="team.state === 'gone'"><strong>{{ team.name ? `The board ${team.name}` : 'The team board' }} is no longer available.</strong> It was deleted, or you lost access to one of its repositories. Your own tasks are still here.</p>
         <p v-else><strong>This computer is not connected to the server of this board.</strong> Your own tasks are still here.</p>
-        <button type="button" class="btn quiet lead" :disabled="busy()" @click="leave(false)">Leave board</button>
+        <button type="button" class="btn quiet lead" :disabled="busy()" aria-label="Leave board" @click="leave(false)">Leave</button>
       </template>
     </div>
   </div>

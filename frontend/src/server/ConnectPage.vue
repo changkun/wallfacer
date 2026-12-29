@@ -39,16 +39,16 @@ function look() {
   <NarrowPage v-if="connected" :title="`${computer.data.value?.name} is connected`">
     <p>You can close this page.</p>
   </NarrowPage>
-  <NarrowPage v-else-if="!code" title="Connect a computer">
+  <NarrowPage v-else-if="!code" title="Connect computer">
     <form class="connect-form" @submit.prevent="look">
       <label class="connect-form">
-        <span>Code shown on the computer</span>
+        <span>Code</span>
         <input v-model="typed" class="field" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BCDF-GHJK">
       </label>
       <button type="submit" class="btn lg" :disabled="!typed.trim()">Next</button>
     </form>
   </NarrowPage>
-  <NarrowPage v-else title="Connect a computer">
+  <NarrowPage v-else title="Connect computer">
     <LoadState v-slot="{ value }" :of="computer" :lines="2" failed="The computer was not found.">
       <template v-if="value">
         <dl class="connect-facts">

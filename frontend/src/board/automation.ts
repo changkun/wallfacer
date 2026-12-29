@@ -8,8 +8,6 @@ export const AUTOMATION = [
   { id: 'issues', label: 'Issues', does: 'Create tasks from issues', watcher: 'issues' },
   { id: 'errors', label: 'Errors', does: 'Create tasks from errors', watcher: 'errors' },
   { id: 'autoimplement', label: 'Start', does: 'Start tasks from the backlog', watcher: 'auto-promote' },
-  { id: 'autotest', label: 'Test', does: 'Test what an agent has done', watcher: 'auto-test' },
-  { id: 'review', label: 'Review', does: 'Review what an agent has done', watcher: 'auto-review' },
   { id: 'autosubmit', label: 'Merge', does: 'Merge finished tasks', watcher: 'auto-submit' },
   { id: 'repair', label: 'Fix', does: 'Fix failed checks', watcher: 'host' },
   { id: 'release', label: 'Release', does: 'Release what has passed its checks', watcher: 'release' },

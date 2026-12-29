@@ -31,17 +31,17 @@ export function openWorkspace(id = 'one', folders = ['/srv/app'], over: Partial<
 /** The specs of each folder in its "specs", which is where they are when there are some. */
 const specsOf = (folders: string[]) => Object.fromEntries(folders.map((f) => [f, { folder: 'specs', dir: `${f}/specs`, kept: 0 }]));
 
-/** What the server says about a workspace. */
 /** The switches of the automation, of which these are on. */
 export const switched = (...on: (keyof AutomationSwitches)[]): AutomationSwitches => {
-  const all = { issues: false, issue_label: '', errors: false, autoimplement: false, autotest: false, review: false, autosubmit: false, repair: false, release: 'off' as const };
+  const all = { issues: false, issue_label: '', errors: false, autoimplement: false, repair: false, autosubmit: false, release: 'off' as const };
   return { ...all, ...Object.fromEntries(on.map((name) => [name, true])) };
 };
 
+/** What the server says about a workspace. */
 export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
   workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, programs: [], turns_alone: 5, workflow: 'implement', shipping: { land: 'here', release: 'none', command: '' }, shipping_of: {}, hooks: {}, hooks_of: {}, specs: { folder: '' }, specs_of: {}, specs_at: specsOf(folders), recorded: false, look_at: [], linear_teams: [], notes_hidden: false, organization: '', shown: false, team_board: '' },
   automation: switched(),
-  automation_rows: ['autoimplement', 'autotest', 'review', 'autosubmit'], github: [], local: [], linear: false, parallel_limit: 5, watcher_health: [], unread_tasks: [], pages: `/kept/${id}/pages`, ...over,
+  automation_rows: ['autoimplement', 'autosubmit'], github: [], local: [], linear: false, parallel_limit: 5, watcher_health: [], unread_tasks: [], pages: `/kept/${id}/pages`, ...over,
 });
 
 /** Whether serve() has an answer. */

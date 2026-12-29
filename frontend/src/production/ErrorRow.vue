@@ -37,7 +37,7 @@ const puttingAside = useAction(async () => {
     :dot="fact.dot" :state="fact.text" :name="note.fault.title" :mark="note.fault.count ? `${count(note.fault.count)}×` : undefined"
     :fact="fact.text" :hint="dateTime(note.fault.last, now)" more="Details"
   >
-    <button v-if="waits || old" type="button" class="btn quiet" :class="{ lead: !old }" @click="repairing = true">Fix it</button>
+    <button v-if="waits || old" type="button" class="btn quiet" :class="{ lead: !old }" @click="repairing = true">Fix</button>
     <template #below>
       <div class="error-row">
         <p>{{ often }}</p>
@@ -49,7 +49,7 @@ const puttingAside = useAction(async () => {
         </p>
         <p v-if="note.repair">Fix: <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
         <div class="error-row__actions">
-          <a v-if="note.fault.url" class="btn quiet" :href="note.fault.url" target="_blank" rel="noopener">Open error</a>
+          <a v-if="note.fault.url" class="btn quiet" :href="note.fault.url" target="_blank" rel="noopener" aria-label="Open error">Open</a>
           <TakeBackButton v-if="culprit" :id="culprit.id" @done="$emit('changed')" />
           <button v-if="waits" type="button" class="btn quiet" title="Ignore until it happens in a newer release" :disabled="puttingAside.busy()" @click="puttingAside.run()">Ignore</button>
         </div>

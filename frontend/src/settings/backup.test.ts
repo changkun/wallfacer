@@ -30,12 +30,12 @@ async function later() {
 
 it('needs a folder before anything else', async () => {
   const { server } = await open();
-  expect([isOff('Back up now'), isOff('Daily backup')]).toEqual([true, true]);
+  expect([isOff('Back up'), isOff('Daily backup')]).toEqual([true, true]);
   await fill(field('Or enter a path'), '/Volumes/Safe');
   await press('Use');
   expect(server.sent('PATCH /api/backup')).toEqual([{ folder: '/Volumes/Safe' }]);
   expect(says()).toContain('/Volumes/Safe');
-  expect([isOff('Back up now'), isOff('Daily backup')]).toEqual([false, false]);
+  expect([isOff('Back up'), isOff('Daily backup')]).toEqual([false, false]);
   expect(says()).not.toContain('Or enter a path');
 
   await press('Change…');
@@ -59,19 +59,19 @@ it('says beside the field why a folder is not taken, and keeps the one before', 
 it('makes a backup and shows it when it is there', async () => {
   const { now } = await open({ folder: '/Volumes/Safe' });
   expect(says()).toContain('wallfacer restore <file>');
-  await press('Back up now');
+  await press('Back up');
   expect(isOff('Backing up…')).toBe(true);
   const restore = `wallfacer restore -home '/srv/it is a try' ${MADE.file}`;
   Object.assign(now, { making: false, last: MADE, restore });
   await later();
-  expect(says()).toMatch(/Last backup.*12\.4 MB/);
+  expect(says()).toMatch(/Latest.*12\.4 MB/);
   expect(says(), 'the server knows where its things are').toContain(restore);
-  expect(isOff('Back up now')).toBe(false);
+  expect(isOff('Back up')).toBe(false);
 });
 
 it('says why the last try failed, and when the last good one was', async () => {
   await open({ folder: '/Volumes/Safe', daily: true, fault: 'gone', failed_at: '2026-12-26T09:03:00Z', last: MADE });
-  expect(says()).toMatch(/Last backup failedThe folder is missing\. Connect its disk.*Last backup/);
+  expect(says()).toMatch(/FailedThe folder is missing\. Connect its disk.*Latest/);
 });
 
 it('switches the daily backup, and shows it off when that failed', async () => {

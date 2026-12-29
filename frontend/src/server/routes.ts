@@ -15,6 +15,6 @@ export const routes: RouteRecordRaw[] = [
   { path: '/account', component: () => import('./AccountPage.vue'), meta: { title: 'Account' } },
   { path: '/o/:org', component: () => import('./OrganizationPage.vue'), meta: { title: 'Organization' } },
   { path: '/invite/:secret', component: () => import('./InvitationPage.vue'), meta: { title: 'Invitation' } },
-  { path: '/connect', component: () => import('./ConnectPage.vue'), meta: { title: 'Connect a computer' } },
-  { path: '/:pathMatch(.*)*', component: () => import('./MissingPage.vue'), meta: { title: 'Page not found' } },
+  { path: '/connect', component: () => import('./ConnectPage.vue'), meta: { title: 'Connect computer' } },
+  { path: '/:pathMatch(.*)*', component: () => import('./MissingPage.vue'), meta: { title: 'Not found' } },
 ];

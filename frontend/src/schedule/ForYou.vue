@@ -23,9 +23,9 @@ const day = useResource((signal) => call('GET /api/day', { signal }));
 useWhileSeen(day.reload, EVERY_MS);
 
 const groups = computed(() => ([
-  { name: 'Waiting for you', icon: 'alert', items: day.data.value?.waiting ?? [] },
+  { name: 'Waiting', icon: 'alert', items: day.data.value?.waiting ?? [] },
   { name: 'Proposals', icon: 'notes', items: day.data.value?.to_decide ?? [] },
-  { name: 'Merged since yesterday', icon: 'check', items: day.data.value?.landed ?? [] },
+  { name: 'Merged', icon: 'check', items: day.data.value?.landed ?? [] },
 ] as const).filter(({ items }) => items.length));
 /** The groups that are there as a whole. */
 const whole = ref<string[]>([]);
@@ -55,7 +55,7 @@ const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' })
             </button>
           </li>
         </ul>
-        <button v-if="shown(name, items).length < items.length" type="button" class="btn quiet" @click="whole.push(name)">Show all {{ items.length }}</button>
+        <button v-if="shown(name, items).length < items.length" type="button" class="btn quiet" @click="whole.push(name)">All</button>
       </section>
       <p v-if="unread.length" class="for-you__unread" role="status">
         <AppIcon name="alert" :size="13" /> <span>Items from {{ unread.join(', ') }} could not be loaded.</span>

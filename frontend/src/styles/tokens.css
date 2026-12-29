@@ -90,16 +90,18 @@
      apart (the design-system test holds them to it). */
   --bg-deep: #e6e6e6; /* the window, with the rail on it */
   --bg: #f8f8f8; /* the page */
-  --bg-sunk: #f1f1f1; /* side lists, wells, code */
-  --bg-elevated: #f5f5f5; /* the head of a table */
+  --bg-sunk: #f1f1f1; /* side lists, which lie beside the page */
+  --bg-elevated: #f5f5f5; /* the second surface in the menus of the whiteboard */
   --bg-card: #ffffff; /* cards, fields, menus, dialogs */
   --bg-hover: rgba(20, 20, 24, 0.045);
   --bg-active: rgba(20, 20, 24, 0.075);
+  --bg-chosen: #ffffff; /* the chosen one of a few side by side: lighter than its track, which is --bg-active */
 
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
      surface of every palette, also on the fill of an open row (the design-system
      test holds them to it).
-     --ink-4 is for marks and placeholders, never for words to be read. */
+     --ink-4 is for marks and lines, never for words: a placeholder and the name of a
+     control that cannot be pressed are read too, and have --ink-3. */
   --ink: #17171a;
   --ink-2: #4b4b52;
   --ink-3: #5c5c64;
@@ -119,6 +121,7 @@
   --focus-ring: transparent; /* the frame of the focus, until it is moved with keys */
 
   --thumb: #ffffff; /* what slides in a switch, in both themes */
+  --diagram-box: #efefef; /* what --tint-neutral is on a card, as the plain color that Mermaid needs */
 
   /* What the system reports, as the color of a glyph, a dot or a bar: done, waits
      for the person, at work, failed. They are clear colors and too light for
@@ -168,8 +171,8 @@
   }
 }
 
-/* Derived, never set by a palette: the head of a column, a wash of each color to lie on, and
-   the color as text. A color that reads well as an area is too light for small letters, so its
+/* Derived, never set by a palette: the ground of what lies in the text or on a card, such as
+   code, which has to be seen on both; a wash of each color to lie on; and the color as text. A color that reads well as an area is too light for small letters, so its
    text form is drawn towards the ink. A part of the page with a theme of its own, such as the
    rail on a dark ground, derives them again from its own ink. */
 :root,
@@ -205,6 +208,7 @@
   --bg-card: #292929;
   --bg-hover: rgba(255, 255, 255, 0.05);
   --bg-active: rgba(255, 255, 255, 0.08);
+  --bg-chosen: rgba(255, 255, 255, 0.12);
 
   --ink: #ededed;
   --ink-2: #bababa;
@@ -213,6 +217,8 @@
 
   --rule: rgba(255, 255, 255, 0.075);
   --rule-2: rgba(255, 255, 255, 0.13);
+
+  --diagram-box: #373737;
 
   --accent: #ededed;
   --accent-2: #bababa;

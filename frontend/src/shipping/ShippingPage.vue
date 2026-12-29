@@ -3,11 +3,10 @@
 // much is not released, with the button that releases it, and in the tabs the rest.
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { workspaceSettings } from '../lib/links';
 import ErrorsTab from '../production/ErrorsTab.vue';
 import { useProductionStore } from '../production/production';
 import SourcesDialog from '../production/SourcesDialog.vue';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
 import EmptyPage from '../ui/EmptyPage.vue';
 import LoadState from '../ui/LoadState.vue';
 import LogoMark from '../ui/LogoMark.vue';
@@ -46,8 +45,6 @@ useWhileSeen(() => both.forEach((part) => { void part.reload(); }), EVERY_MS);
 
 const route = useRoute();
 const router = useRouter();
-const open = useOpenWorkspaceStore();
-const ui = useUiStore();
 
 const repositories = computed(() => page.data.value?.repositories ?? []);
 const several = computed(() => repositories.value.length > 1);
@@ -125,7 +122,7 @@ const nothing = (all: Page) => !all.repositories.length;
       </template>
       <template #empty>
         <EmptyPage line="No folder of this workspace is a git repository">
-          <button type="button" class="btn" @click="ui.editWorkspaceId = open.id">Folders…</button>
+          <RouterLink class="btn" :to="workspaceSettings()">Folders…</RouterLink>
         </EmptyPage>
       </template>
     </LoadState>

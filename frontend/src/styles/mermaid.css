@@ -42,7 +42,7 @@
    <pre> instead of mermaid's "Syntax error" bomb. A muted card frames it as a
    deliberate fallback rather than broken output. */
 .mermaid-error .mermaid-src {
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   border: 1px dashed var(--rule-2);
   border-radius: var(--r-sm);
   padding: 12px;

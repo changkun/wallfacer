@@ -237,19 +237,7 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
 });
 
 /** Has the server say that the workspace has no task. */
-const withoutTasks = (page) => page.routeWebSocket('**/api/live*', (socket) => {
-  const server = socket.connectToServer();
-  let stream;
-  socket.onMessage((message) => {
-    const { open, path } = JSON.parse(message);
-    if (path?.endsWith('/tasks/stream')) stream = open;
-    server.send(message);
-  });
-  server.onMessage((message) => {
-    const isList = typeof message !== 'string' && message.readUInt32BE(0) === stream && message.includes('event: snapshot');
-    socket.send(isList ? Buffer.concat([message.subarray(0, 4), Buffer.from('event: snapshot\ndata: []\n\n')]) : message);
-  });
-});
+const withoutTasks = withEvents({ '/tasks/stream': { snapshot: () => [] } });
 
 /** Has the server say that the workspace has neither a task nor a spec. */
 const withoutWork = async (page) => {
@@ -306,6 +294,12 @@ const bringsHooks = (file) => async (page) => {
   })(page);
   const holds = (task) => (task.id === TASK.csv ? { ...task, held_hooks: { moment: 'landing', folder } } : task);
   await withEvents({ '/tasks/stream': { snapshot: (tasks) => tasks.map(holds), 'task-updated': holds } })(page);
+  // A page that comes to the front asks for its tasks once more.
+  await page.route('**/api/o/*/w/*/tasks', async (route) => {
+    if (route.request().method() !== 'GET') { await route.fallback(); return; }
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: (await answer.json()).map(holds) });
+  });
   await page.route('**/hooks', (route) => route.fulfill({ json: { files: [{ folder, ...FILE, ...file }] } }));
 };
 const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
@@ -329,16 +323,17 @@ const hooked = (own) => workspacesAre((workspace) => {
   const [folder] = workspace.folders;
   return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
 });
+/** What the workspace runs before work is merged, with this review. */
+const reviewedBy = (...review) => workspacesAre((workspace) => ({ ...workspace, hooks: { landing: [{ run: 'make lint', name: 'Lint' }, ...review] } }));
 /** The only repository is deployed after each merge, and published with each release. */
 const DEPLOY = { run: './scripts/deploy.sh production', name: 'Deploy', variables: '~/.config/tally/deploy.env' };
 const deploys = workspacesAre((workspace) => ({
   ...workspace, shipping: { land: 'push', release: 'tag', command: '' },
   hooks: { made: [INSTALL], done: [{ run: 'make test' }], landing: [{ run: 'make check' }], landed: [DEPLOY, { ask: 'Update the docs.' }], released: [{ run: 'npm publish' }] },
 }));
-const settingsOf = steps(pressIfShown('More'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
-  ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
+  ...state, automation: { ...state.automation, autosubmit: true },
   watcher_health: [{ name: 'auto-submit', healthy: false, failures: 3, last_reason: 'write tasks.json: no space left on device' }],
 }));
 // Everything that can start a task by itself is connected, and issues with a label do.
@@ -418,12 +413,23 @@ const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'a
 // too often without a person.
 // The work of a task is done, and the second of its checks runs.
 const aRun = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'done', of: name, folder: '', trees: {}, started: now(), ended: outcome && now(), outcome });
+const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
+// The review of a task runs, or has passed it although one of its reviewers has something against it.
+const aReview = (more) => ({ ...aRun('Review'), kind: 'review', moment: 'landing', of: 'review', method: 'consensus', ...more });
+const underReview = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('make test', 'passed'), aReview({ answers: [{ turn: 3 }, { turn: 4 }, { turn: 5 }] })] }) });
+const VOTES = [
+  { model: 'claude-opus-5-6', outcome: 'passed' }, { model: 'gpt-5-codex', outcome: 'passed' },
+  { model: 'claude-sonnet-4-5', outcome: 'failed', faults: [{ file: 'internal/cli/export.go', line: 14, says: 'An error of the disk is not shown, so half a file looks like all of it.' }] },
+];
+const hasPassed = async (page) => {
+  await changed({ [TASK.csv]: () => ({ hooks: [aRun('make test', 'passed'), aReview({ id: 'passed', outcome: 'passed', ended: now(), since: 2, problems: 1, answers: VOTES.map(({ model, outcome }, i) => ({ turn: i + 3, model, outcome })) })] }) })(page);
+  await page.route('**/hooks/passed/verdict', (route) => route.fulfill({ json: { outcome: 'passed', votes: VOTES } }));
+};
 /** The work is merged, and has not come where it should. */
 const afterMerging = changed({
   [TASK.signIn]: () => ({ hooks: [{ ...aRun('Deploy', 'failed'), moment: 'landed' }] }),
   [TASK.links]: () => ({ held_hooks: { moment: 'landed', folder: '/tally' } }),
 });
-const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', is_test_run: false, updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
 const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
@@ -440,7 +446,7 @@ const letters = async (page) => {
     await route.fulfill({ response: answer, json: { ...page, events: [...page.events, ...said.map(([event_type, data], i) => ({ id: 9000 + i, task_id: TASK.csv, event_type, data, created_at: now() }))] } });
   });
 };
-const hasAsked = (page) => page.getByText('Waiting for an answer from').first().waitFor({ state: 'attached' });
+const hasAsked = (page) => page.getByText(/^Waiting for “/).first().waitFor({ state: 'attached' });
 
 // Somebody of the organization has asked about a task, and somebody else has seen it.
 const remark = (n, min, text, name) => ({ id: `r${n}`, text, sent: new Date(Date.now() - min * 60_000).toISOString(), ...(name && { person: name, name, unread: min < 60 }) });
@@ -600,7 +606,7 @@ export const SCENES = {
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
   'new-task': { at: '/board', open: keys('n') },
   'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
-  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('At a set time')) },
+  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Once')) },
   'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
   'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
@@ -611,7 +617,7 @@ export const SCENES = {
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: tool('Trash') },
-  archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
+  archive: { at: '/board', open: steps(press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
   'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: tool(/^Automation/) },
@@ -628,14 +634,14 @@ export const SCENES = {
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
   'task-preview-offer': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: (page) => page.getByRole('region', { name: 'Suggestion' }).waitFor() },
   'task-preview-form': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: steps(press('Edit…'), press('Add program')) },
-  'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
+  'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Quote') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-test': { at: task(TASK.signIn, 'overview'), open: opened(/^Test/) },
   'task-requirements': { at: task(TASK.csv, 'overview'), open: opened(/^Names with commas/) },
   'task-requirements-picture': { at: task(TASK.running, 'overview'), open: opened(/^The page says which project/) },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
-  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Blocked by uncommitted changes').first().waitFor() },
+  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Uncommitted changes').first().waitFor() },
   'board-others': { at: '/board', before: asked, open: (page) => page.getByText('New message from Chen').first().waitFor({ state: 'attached' }) },
   'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByText('Which weeks does it export?').waitFor() },
   'task-asks': { at: task(TASK.csv), before: letters, open: (page) => page.getByText('No answer yet').first().waitFor({ state: 'attached' }) },
@@ -647,10 +653,13 @@ export const SCENES = {
   'task-check': { at: task(TASK.csv, 'overview'), open: steps(opened(/^make test/), opened(/^Every command/)) },
   'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByText('make test').first().waitFor() },
   'board-check-runs': { at: '/board', before: checking },
-  'task-review': { at: task(TASK.csv, 'overview'), open: steps(opened(/^Review/), opened(/^csv\.go:22/)) },
+  'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^Review/) },
+  'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => page.getByText('Reviewing').first().waitFor() },
+  'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(opened(/^2 passed/), opened(/^Review/)) },
+  'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
+  'task-review-ways': { at: task(TASK.csv), open: press('Review method') },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
-  'task-review-unfinished': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
   'task-starts-next': { at: task(TASK.signInPage), before: startsNext, open: (page) => page.getByText('Starts next').first().waitFor() },
@@ -658,7 +667,7 @@ export const SCENES = {
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
-  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow hooks…').waitFor()), refused: 409 },
+  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow…').waitFor()), refused: 409 },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
   'shipping-no-releases': { at: '/shipping', before: neverReleased },
@@ -676,7 +685,7 @@ export const SCENES = {
   'review-comment': { at: REVIEW, before: toReview, open: press('Comment on line 22') },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
   'production-older': { at: '/shipping?tab=errors', before: errorsInProduction, open: press('2 older') },
-  'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix it') },
+  'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix') },
   'production-down': { at: '/shipping', before: addressDown },
   'production-silent': { at: '/shipping?tab=errors', before: allIsWell },
   'production-sources': { at: '/shipping?tab=errors', before: allIsWell, open: press('Sources…') },
@@ -709,7 +718,8 @@ export const SCENES = {
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
   'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
   'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
-  'chat-model': { at: '/chat?view=chat', open: press(/^Model:/) },
+  // A phone shows the model once somebody writes.
+  'chat-model': { at: '/chat?view=chat', open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
   'chat-list': { at: '/chat', narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
@@ -728,7 +738,7 @@ export const SCENES = {
   'note-record': { at: '/notes', open: steps(openNote(/^Plan the week/), press('Record')) },
   'note-recording': {
     at: '/notes', before: takesSound,
-    open: steps(openNote(/^Plan the week/), press('Record'), press('Start recording'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
+    open: steps(openNote(/^Plan the week/), press('Record'), press('Start'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
   },
   'note-listening': { at: '/notes', before: withSound({ ...LONG, state: 'listening', done: 0.4 }), open: openNote(/^Plan the week/) },
   'note-not-heard': { at: '/notes', before: withSound({ ...LONG, state: 'failed', problem: 'refused' }), open: openNote(/^Plan the week/) },
@@ -749,14 +759,14 @@ export const SCENES = {
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, showSource) },
-  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete page')) },
+  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
   'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
   'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
   'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
-  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Agents hand off freely') },
+  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Handoffs') },
   'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
   'workflow-gone': { at: '/agents/workflow/gone' },
   'agent-built-in': { at: '/agents/agent/commit-msg' },
@@ -777,12 +787,12 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automations: None'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automation: None'), (page) => page.getByRole('switch', { name: 'Task' }).click()) },
   'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
-  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Edit this event')) },
+  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
-  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Repeats')) },
+  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Daily')) },
   routines: { at: '/schedule?tab=routines' },
   'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },
   'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
@@ -807,7 +817,7 @@ export const SCENES = {
     at: '/settings?tab=models',
     before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent did not respond within 3 min. Check its sign-in and the network, then try again.' } }),
   },
-  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('Use an API key instead') },
+  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('API key') },
   'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }) },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Daily summary' }).click() },
@@ -844,7 +854,7 @@ export const SCENES = {
   'projects-board': { at: '/board', before: inProjects() },
   'project-board': { at: '/board', before: inProjects(WEB) },
   'project-empty': { at: '/board', before: inProjects(EMPTY) },
-  'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit project…')) },
+  'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit…')) },
   'project-new-task': { at: '/board', before: inProjects(WEB), open: keys('n') },
   'project-of-task': { at: task(TASK.csv), before: inProjects() },
   'project-chats': { at: '/chat', before: inProjects() },
@@ -871,28 +881,37 @@ export const SCENES = {
     at: '/board', before: inTwo, wide: true, refused: 409,
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally'), keys('Enter')),
   },
-  'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
-  'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
-  'workspace-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press('In the app')) },
-  'workspace-specs-move': { at: '/board', before: specsInApp, open: steps(settingsOf, press('In the app'), item('Move to repository…')) },
-  'workspace-specs-taken': { at: '/board', before: specsTaken, open: steps(settingsOf, press('In the app'), item('Move to repository…'), press('Move 3 specs')), refused: 409 },
-  'workspace-folder-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press(/^Remove .*-cli$/)) },
-  'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
-  'workspace-hooks-checkout': { at: '/board', before: hooked(false), open: steps(settingsOf, press(/^npm ci/)) },
-  'workspace-hooks-agent': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Simplify it.')) },
-  'workspace-hooks-own': { at: '/board', before: steps(hooked(true), suggests), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
-  'workspace-hooks-file': { at: '/board', before: bringsHooks(), open: settingsOf },
-  'workspace-hooks-read': { at: '/board', before: bringsHooks(), open: steps(settingsOf, press(/^neutron\.yaml/)) },
-  'workspace-hooks-fault': { at: '/board', before: bringsHooks({ hooks: {}, fault: 'Line 12 of neutron.yaml has the unknown key “comand”.' }), open: steps(settingsOf, press(/^neutron\.yaml/)) },
-  'workspace-hooks-after': { at: '/board', before: deploys, open: steps(settingsOf, press('Deploy')) },
-  'workspace-hooks-after-task': { at: '/board', before: deploys, open: steps(settingsOf, press('Update the docs.'), press('More options')) },
+  'board-review-runs': { at: '/board', before: underReview, open: steps(inColumn('In progress'), (page) => page.getByText('Reviewing').first().waitFor()) },
+  'workspace-settings': { at: '/settings?tab=workspace' },
+  'workspace-list': { at: '/settings?tab=workspace', open: choose('Page of the settings'), narrow: true },
+  'workspace-folder': { at: '/settings?tab=workspace', open: press('Add folder') },
+  'workspace-delete': { at: '/settings?tab=workspace', open: press('Delete workspace…') },
+  'workspace-specs': { at: '/settings?tab=workspace', before: specsApart, open: press('In the app') },
+  'workspace-specs-move': { at: '/settings?tab=workspace', before: specsInApp, open: steps(press('In the app'), item('Move…')) },
+  'workspace-specs-taken': { at: '/settings?tab=workspace', before: specsTaken, open: steps(press('In the app'), item('Move…'), press('Move 3 specs')), refused: 409 },
+  'workspace-folder-specs': { at: '/settings?tab=workspace', before: specsApart, open: press(/^Remove .*-cli$/) },
+  'workspace-hooks': { at: '/settings?tab=hooks', before: hooked(false), open: press('Lint') },
+  'workspace-hooks-checkout': { at: '/settings?tab=hooks', before: hooked(false), open: press(/^npm ci/) },
+  'workspace-hooks-agent': { at: '/settings?tab=hooks', before: hooked(false), open: press('Simplify it.') },
+  'workspace-hooks-own': { at: '/settings?tab=hooks', before: steps(hooked(true), suggests), open: steps(chooseIn('Repository', /Own hooks/), press('Add hook')) },
+  'workspace-hooks-none': { at: '/settings?tab=hooks', before: workspacesAre((w) => ({ ...w, programs: [] })) },
+  'workspace-hooks-file': { at: '/settings?tab=hooks', before: bringsHooks() },
+  'workspace-hooks-read': { at: '/settings?tab=hooks', before: bringsHooks(), open: press(/^neutron\.yaml/) },
+  'workspace-hooks-fault': { at: '/settings?tab=hooks', before: bringsHooks({ hooks: {}, fault: 'Line 12 of neutron.yaml has the unknown key “comand”.' }), open: press(/^neutron\.yaml/) },
+  'workspace-hooks-after': { at: '/settings?tab=hooks', before: deploys, open: press('Deploy') },
+  'workspace-hooks-after-task': { at: '/settings?tab=hooks', before: deploys, open: steps(press('Update the docs.'), press('More options')) },
+  'workspace-review': { at: '/settings?tab=hooks', before: reviewedBy(), open: choose('Review') },
+  'workspace-review-one': { at: '/settings?tab=hooks', before: reviewedBy({ review: 'one', reviewers: ['opus'] }), open: press('Options') },
+  'workspace-review-consensus': { at: '/settings?tab=hooks', before: reviewedBy({ review: 'consensus', reviewers: ['opus', '', ''] }), open: press('Options') },
+  'workspace-review-debate': { at: '/settings?tab=hooks', before: reviewedBy({ review: 'debate' }), open: press('Options') },
+  'workspace-review-file': { at: '/settings?tab=hooks', before: bringsHooks({ hooks: { landing: [{ run: 'make check' }, { review: 'consensus', reviewers: ['opus', ''], all: true }] } }), open: press(/^neutron\.yaml/) },
+  'workspace-start-command': { at: '/settings?tab=hooks', open: press('Edit start command') },
+  'workspace-shipping': { at: '/settings?tab=shipping' },
+  'workspace-team': { at: '/settings?tab=team', before: steps(inTwo, opens((state) => ({ ...state, workspace: { ...state.workspace, organization: 'https://wallfacer.example.com/1' } }))) },
+  'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
   'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('Deploy failed').first().waitFor()) },
   'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText('Deploy', { exact: true }).first().waitFor() },
   'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(inColumn('Waiting'), (page) => page.getByText('Hooks to allow').first().waitFor()) },
-  'workspace-teams': {
-    at: '/board', before: onGitHub, wide: true,
-    open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),
-  },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),

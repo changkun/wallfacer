@@ -24,7 +24,7 @@ const connection = useConnection();
 <template>
   <div v-if="of.error.value && !connection.offline" class="load-error" role="alert">
     <span class="load-error__text">{{ failed }} {{ of.error.value }}</span>
-    <button type="button" class="btn quiet" :disabled="of.loading.value" @click="of.reload()">Try again</button>
+    <button type="button" class="btn quiet" :disabled="of.loading.value" @click="of.reload()">Retry</button>
   </div>
   <template v-if="of.data.value !== undefined">
     <slot v-if="isEmpty?.(of.data.value as T)" name="empty" />

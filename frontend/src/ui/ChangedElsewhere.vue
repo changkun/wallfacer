@@ -14,7 +14,7 @@ defineEmits<{ mine: []; other: [] }>();
     <div class="conflict__text" tabindex="0"><slot /></div>
     <div class="conflict__choice">
       <button type="button" class="btn ghost" @click="$emit('mine')">Keep mine</button>
-      <button type="button" class="btn ghost" @click="$emit('other')">Use the other</button>
+      <button type="button" class="btn ghost" @click="$emit('other')">Use other</button>
     </div>
   </section>
 </template>
@@ -23,7 +23,7 @@ defineEmits<{ mine: []; other: [] }>();
 .conflict {
   padding: 12px 14px;
   border-radius: var(--r-lg);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font-size: var(--fs-base);
 }
 p {

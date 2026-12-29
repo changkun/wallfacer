@@ -9,6 +9,8 @@ import { count } from '../lib/format';
 
 const props = defineProps<{
   label: string;
+  /** The longer name, for whoever does not see the heading over the label. */
+  name?: string;
   /** Absent while the person has set none. */
   value?: number;
   min: number;
@@ -51,14 +53,14 @@ async function commit() {
 <template>
   <label class="row">
     <span class="row-main">
-      <span class="row-title">{{ label }}</span>
+      <span class="row-title" :title="name">{{ label }}</span>
       <span v-if="saving.error.value" class="row-help number-setting__wrong" role="alert">{{ saving.error.value }}</span>
     </span>
     <span class="row-end">
       <span class="number-setting__state" role="status">{{ saving.busy() ? 'Saving…' : saved ? 'Saved' : '' }}</span>
       <span v-if="zero && typed.trim() === '0'" class="number-setting__state">{{ zero }}</span>
       <input
-        v-model="typed" class="field number-setting__field" type="text" inputmode="numeric" autocomplete="off" :placeholder="fallback"
+        v-model="typed" class="field number-setting__field" type="text" inputmode="numeric" autocomplete="off" :placeholder="fallback" :aria-label="name"
         :aria-invalid="!!saving.error.value" @input="saved = false" @change="commit" @keydown.enter.prevent="commit"
       >
     </span>

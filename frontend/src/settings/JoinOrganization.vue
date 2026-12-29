@@ -10,7 +10,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import CodeToEnter from '../ui/CodeToEnter.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 
-const props = defineProps<{ another: boolean; joining?: JoiningNow; /** What the server is told that this one is called. */ computer: string }>();
+const props = defineProps<{ joining?: JoiningNow; /** What the server is told that this one is called. */ computer: string }>();
 
 const organizations = useOrganizationsStore();
 // What did not work is there to try once more.
@@ -27,7 +27,7 @@ const stopping = useAction(async () => {
 </script>
 
 <template>
-  <SettingsCard :title="another ? 'Join another organization' : 'Join organization'">
+  <SettingsCard title="Join">
     <div v-if="joining && !joining.failure" class="row row-stacks">
       <span class="row-main">
         <CodeToEnter :code="joining.code" />
@@ -36,12 +36,12 @@ const stopping = useAction(async () => {
       </span>
       <span class="row-end">
         <button type="button" class="btn quiet" :disabled="stopping.busy()" @click="stopping.run()">Cancel</button>
-        <a class="btn sm" :href="joining.page" target="_blank" rel="noopener">Open page <AppIcon name="external" /></a>
+        <a class="btn sm" :href="joining.page" target="_blank" rel="noopener">Open <AppIcon name="external" /></a>
       </span>
     </div>
     <form v-else class="row row-stacks" aria-label="Join organization" @submit.prevent="asking.run()">
       <span class="row-main">
-        <span class="row-title">Server URL</span>
+        <span class="row-title">Server</span>
         <span v-if="asking.error.value || joining?.failure" class="row-help join__problem" role="alert">{{ asking.error.value || joining?.failure }}</span>
       </span>
       <input v-model="address" class="row-end field" type="url" aria-label="Server URL" placeholder="https://wallfacer.example.com" autocomplete="off" spellcheck="false">
