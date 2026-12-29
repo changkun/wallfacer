@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A list of nodes beside the graph, which is the other way to reach them.
 import type { GraphNode } from '../../api/types';
+import StateGlyph from '../../ui/StateGlyph.vue';
 import { stateOf } from './graph';
 
-defineProps<{ title: string; /** What they are, for a tooltip. */ about?: string; items: { node: GraphNode; note: string }[]; selected: string | null }>();
+defineProps<{ title: string; /** What they are, for a tooltip. */ about?: string; items: { node: GraphNode; /** At the end of the row. */ note?: string }[]; selected: string | null }>();
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
 
@@ -15,9 +16,9 @@ const emit = defineEmits<{ select: [id: string] }>();
     <ul class="nodes">
       <li v-for="{ node, note } in items" :key="node.id">
         <button type="button" class="nodes__row" :aria-pressed="node.id === selected" @click="emit('select', node.id)">
-          <span class="nodes__dot" :class="{ 'nodes__dot--task': node.kind === 'task' }" :style="{ background: stateOf(node.status).color }" />
+          <StateGlyph :glyph="stateOf(node.status).glyph" :share="stateOf(node.status).share" :label="stateOf(node.status).label" :size="14" />
           <span class="nodes__name" :title="node.label">{{ node.label }}</span>
-          <span class="nodes__quiet">{{ note }}</span>
+          <span v-if="note" class="nodes__quiet">{{ note }}</span>
         </button>
       </li>
     </ul>
@@ -68,15 +69,6 @@ const emit = defineEmits<{ select: [id: string] }>();
 }
 .nodes__row[aria-pressed='true'] > .nodes__quiet {
   color: var(--ink-2);
-}
-.nodes__dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: calc(var(--r-xs) / 3);
-}
-.nodes__dot--task {
-  border-radius: 50%;
 }
 .nodes__name {
   flex: 1;

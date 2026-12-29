@@ -450,9 +450,9 @@ func TestLine_WhatAPersonDecides(t *testing.T) {
 			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
 			tc.prepare(t, repo, wt)
-			head := git(t, repo, "rev-parse", "HEAD")
+			head := testrepo.Tip(t, repo, "HEAD")
 			wantStop(t, b.land(task), tc.problem, tc.says)
-			if readFile(filepath.Join(wt, "work.txt")) != "edit" || git(t, repo, "rev-parse", "HEAD") != head {
+			if readFile(filepath.Join(wt, "work.txt")) != "edit" || testrepo.Tip(t, repo, "HEAD") != head {
 				t.Errorf("work.txt = %q, or the branch has moved", readFile(filepath.Join(wt, "work.txt")))
 			}
 		})
@@ -490,7 +490,7 @@ func TestLine_LostWork(t *testing.T) {
 		commit(t, wt, "work.txt", "edit")
 		if landed {
 			git(t, repo, "pull", "-q", "--ff-only", wt, "HEAD")
-			if err := b.store.UpdateTaskCommitHashes(t.Context(), task.ID, map[string]string{repo: git(t, repo, "rev-parse", "HEAD")}); err != nil {
+			if err := b.store.UpdateTaskCommitHashes(t.Context(), task.ID, map[string]string{repo: testrepo.Tip(t, repo, "HEAD")}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -527,6 +527,23 @@ func TestLine_TheCheck(t *testing.T) {
 	}
 }
 
+// TestLine_TheWayIsThatOfTheBeginning has a repository that gets a remote while its work lands. The
+// work gets to where it was going: nobody has compared it with what is on that remote.
+func TestLine_TheWayIsThatOfTheBeginning(t *testing.T) {
+	t.Parallel()
+	repo, origin := runner.NewRepo(t), t.TempDir()
+	git(t, origin, "init", "-q", "--bare", "-b", "main")
+	check := testrepo.Command(t, repo, "git -C '"+filepath.ToSlash(repo)+"' remote add origin '"+filepath.ToSlash(origin)+"'")
+	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandPush}, nil, repo).checked(check)
+	wantDone(t, b.land(b.addWork("work.txt", "edit")))
+	if git(t, repo, "remote") != "origin" || git(t, origin, "for-each-ref") != "" {
+		t.Error("the work was pushed to a remote that came later")
+	}
+	if got := strings.Join(history(t, repo, "main"), ","); got != "start,change work.txt" {
+		t.Errorf("main has %s", got)
+	}
+}
+
 // TestLine_ACheckThatNeverPasses has an agent that does not find out why. The
 // person sees what the command said, and not what the agent was told to do.
 func TestLine_ACheckThatNeverPasses(t *testing.T) {
@@ -549,7 +566,7 @@ func TestLine_ATestIsOlderThanWhatCameIn(t *testing.T) {
 	b := newBench(t, []string{repo}, always(says("**PASS**")))
 	task, worktree := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, worktree, "mine.txt", "mine\n")
-	was := git(t, repo, "rev-parse", "main")
+	was := testrepo.Tip(t, repo, "main")
 	since := func() store.Tested { return b.task(task).Tested[repo] }
 
 	if err := errors.Join(b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""), b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress)); err != nil {

@@ -79,7 +79,7 @@ wish is written, and `N` opens the form.
 
 ## Plan
 
-**List** and **Map** switch between two views of the same thing. The map is what
+**List** and **Map**, in the menu Display, are two views of the same thing. The map is what
 was Mission Control, with all that it could do: the search, the filter by state,
 the archived ones, the longest chain of what waits for each other, the next
 steps. The view is in the address (`view=map`) and is kept for the browser.
@@ -88,7 +88,7 @@ Without a chosen spec, the list has the next steps beside it, each with the
 button that does it. They come from the same function as those of the map.
 
 Finished specs whose code has changed since are one row above the list, which
-says how many there are and why. It is pressed as a whole and shows only those.
+says how many there are. It is pressed as a whole and shows only those.
 **They are still right** for all of them stands there and nowhere else, because
 it is a statement about something that one should have seen.
 

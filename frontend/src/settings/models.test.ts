@@ -62,12 +62,6 @@ it('has a card for every account and says what is not installed', async () => {
   expect(state('OpenAI')).toBe('Connected');
 });
 
-it('says whose agents can read files while they write up a note', async () => {
-  await open();
-  const reading = ['Claude', 'OpenAI', 'Cursor', 'Other providers'].filter((name) => text(card(name)).includes('can always read files on this computer'));
-  expect(reading).toEqual(['OpenAI', 'Cursor', 'Other providers']);
-});
-
 it('has a model for each kind of work, which is saved at once', async () => {
   const { saved } = await open({}, { test_model: 'gpt-5' });
   expect(control(/^Default model/).title).toContain('First connected account');

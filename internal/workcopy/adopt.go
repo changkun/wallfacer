@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
 // Adopt makes a copy of a worktree of the person's repository, whose branch has work that
@@ -33,7 +34,7 @@ func (c Copy) adopt(ctx context.Context, branch, start string) error {
 		return err
 	}
 	if c.State() == Lost {
-		commit, err := tip(ctx, c.Folder, "refs/heads/"+branch)
+		commit, err := gitref.Tip(ctx, c.Folder, "refs/heads/"+branch)
 		if err != nil {
 			return err
 		}
@@ -108,7 +109,7 @@ func takeOver(ctx context.Context, from theirs, repo, entry, start, commit strin
 		if err := copyEntry(entry, repo); err != nil {
 			return err
 		}
-		head, err := tip(ctx, repo, "HEAD")
+		head, err := gitref.Tip(ctx, repo, "HEAD")
 		if err != nil {
 			return err
 		}
@@ -164,7 +165,7 @@ func copyEntry(entry, repo string) error {
 // that is on it and nobody has checked it out.
 func (c Copy) dropBranch(ctx context.Context, branch string) error {
 	ref := "refs/heads/" + branch
-	at, err := tip(ctx, c.Folder, ref)
+	at, err := gitref.Tip(ctx, c.Folder, ref)
 	if err != nil || at == "" {
 		return err
 	}

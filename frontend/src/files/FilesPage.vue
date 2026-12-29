@@ -67,6 +67,12 @@ function follow() {
 watch([() => tabs.activeId, () => workspace.id], follow);
 watch(() => tabs.find(tabs.activeId), (tab) => { if (tab && workspace.folders.includes(tab.workspace)) tree.reveal(tab.workspace, tab.path); }, { immediate: true });
 
+/** The name is asked for in the list, which may be hidden. */
+function makeFile() {
+  pane.fold(false);
+  tree.begin('file');
+}
+
 useSubject(() => {
   const tab = opened.value ? tabs.find(tabs.activeId) : undefined;
   if (!tab) return null;
@@ -79,6 +85,9 @@ useSubject(() => {
   <InBar v-if="opened" place="beside">
     <button v-if="narrow" type="button" class="icon-btn" title="All files" aria-label="All files" @click="listing = true"><AppIcon name="back" /></button>
     <EditorTabStrip />
+  </InBar>
+  <InBar v-if="workspace.folders.length && !(narrow && opened)" place="tools">
+    <button type="button" class="btn quiet" aria-label="New file" @click="makeFile"><AppIcon name="add" :size="14" /> <span class="topbar__word">New file</span></button>
   </InBar>
   <div class="files under-bar" :class="{ 'files--listing': listing }">
     <FilesList v-show="!pane.folded.value" class="files__list" :style="{ '--list-width': `${pane.width.value}px` }" @chosen="listing = false" @fold="pane.fold(true)" />

@@ -66,10 +66,11 @@ test('the suggestion can be put aside, and does not come back', async () => {
   expect(heading()).toBe('6 commits since v0.7.0');
 });
 
-test('where nothing was found and nothing is chosen, a button leads to the setup', async () => {
+test('where nothing was found and nothing is chosen, only the tab leads to the setup', async () => {
   await open(aPage(), { 'GET /shipping/proposals': { proposals: [], undecided: true } });
   expect(suggested()).toEqual([]);
-  await press('Set up…');
+  expect(() => control('Set up…')).toThrow();
+  await press('Setup');
   expect(control(/^Merge On this computer/)).toBeTruthy();
 });
 

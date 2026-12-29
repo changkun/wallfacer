@@ -102,7 +102,7 @@ func (b *Board) lands(ctx context.Context, t *store.Task, folder string) shipcho
 // landsFromHere returns how the branch that a folder has checked out gets to others when a
 // person has chosen a way.
 func (b *Board) landsFromHere(ctx context.Context, folder string, chosen shipchoice.Land) shipchoice.Land {
-	return b.rules.Way(folder, gitbranch.Upstream(ctx, folder, shipping.BranchOf(folder)), chosen, nil)
+	return b.rules.Way(folder, chosen, nil, func() bool { return gitbranch.IsMain(ctx, folder, shipping.BranchOf(ctx, folder)) })
 }
 
 // lacksReview reports whether agents have to look at the work of a task before it lands.

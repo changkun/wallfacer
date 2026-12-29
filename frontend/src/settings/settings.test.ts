@@ -5,9 +5,10 @@ import type { EnvConfig } from '../api/types.gen';
 import { useChatPrefs } from '../chat/prefs';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
+import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { useUiStore } from '../stores/ui';
-import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
 import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
@@ -134,6 +135,18 @@ it('says how many titles and summaries are being written, and asks for as many a
   ]);
 });
 
+it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
+  const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
+  await open();
+  expect(cards()).toEqual(['Automation', 'Agents', 'Review', 'Older tasks']);
+  useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
+  await nextTick();
+  expect(cards()).toEqual(['Automation Workspace app', 'Agents', 'Review', 'Older tasks Workspace app']);
+  openWorkspace('');
+  await nextTick();
+  expect(cards()).toEqual(['Agents', 'Review']);
+});
+
 it('opens the system prompts', async () => {
   await open();
   await press('Edit system prompts');
@@ -230,10 +243,10 @@ it('plays the logo each time it is pressed', async () => {
   const logo = control('Play logo animation');
   for (let time = 0; time < 2; time++) {
     await press('Play logo animation');
-    expect(logo.className).toContain('mark--runs');
+    expect(logo.className).toContain('mark--rolls');
     logo.querySelector('circle')!.dispatchEvent(new Event('animationend', { bubbles: true }));
     await nextTick();
-    expect(logo.className).not.toContain('mark--runs');
+    expect(logo.className).not.toContain('mark--rolls');
   }
 });
 

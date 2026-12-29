@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # regen.sh: takes the pictures of the console again that the guide, the README
-# and the card of the website show, and makes the icons of the app from the drawing
-# of the mark. Run it when a screen or the mark changed.
+# and the card of the website show, and makes the icons from the drawing of the
+# mark. Run it when a screen or the mark changed.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
@@ -23,9 +23,7 @@ cp "$shots/board.png" assets/overview-board.png
 cp "$shots/plan.png" assets/overview-spec.png
 
 cd "${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
-icons="$repo/frontend/public/static"
-node icon.mjs "$repo/frontend/src/ui/brand.svg" dark "$icons/wallfacer-icon.png"
-node icon.mjs "$repo/frontend/src/ui/brand.svg" light "$icons/wallfacer-icon-light.png"
+node icon.mjs "$repo/frontend"
 
 # The card that a shared link to the website shows has the icon and the board on it.
 npx playwright screenshot --viewport-size=1200,630 --wait-for-timeout=500 "file://$repo/site/card.html" "$repo/site/public/card.png" >/dev/null

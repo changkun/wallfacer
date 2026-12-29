@@ -77,12 +77,12 @@ func TestBook_TheWayOfTheMainBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 	tally := at(t, "git@github.com:acme/tally.git")
-	for branch, want := range map[string]shipchoice.Land{"main": shipchoice.LandPull, "mine": shipchoice.LandPush} {
-		if got := b.Way(tally, branch, shipchoice.LandPush, nil); got != want {
-			t.Errorf("work for %s lands by %q, want %q", branch, got, want)
+	for main, want := range map[bool]shipchoice.Land{true: shipchoice.LandPull, false: shipchoice.LandPush} {
+		if got := b.Way(tally, shipchoice.LandPush, nil, func() bool { return main }); got != want {
+			t.Errorf("work lands by %q, want %q, with the main branch as its target: %t", got, want, main)
 		}
 	}
-	if got := b.Way(tally, "main", shipchoice.LandPush, []rules.Exception{{Rule: rules.RuleLand}}); got != shipchoice.LandPush {
+	if got := b.Way(tally, shipchoice.LandPush, []rules.Exception{{Rule: rules.RuleLand}}, func() bool { return true }); got != shipchoice.LandPush {
 		t.Errorf("work with an exception lands by %q", got)
 	}
 }

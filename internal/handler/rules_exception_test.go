@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // saying is the body of a request with an excuse from a rule.
@@ -70,7 +71,7 @@ func TestExceptions_ARelease(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
 	team := f.follows(t, f.repo)
-	head := git(t, f.repo, "rev-parse", "HEAD")
+	head := testrepo.Tip(t, f.repo, "HEAD")
 	release := func(reason string) (code int, body string) {
 		rec := f.do(http.MethodPost, "/shipping/release", toJSON(t, shipping.ReleaseRequest{Folder: f.repo, Commit: head, Version: "v1.0.0", Notes: "All of it.\n", Reason: reason}))
 		return rec.Code, rec.Body.String()

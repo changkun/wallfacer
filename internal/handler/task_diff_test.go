@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -124,7 +125,7 @@ func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
 func putAway(t *testing.T, repo string) string {
 	t.Helper()
 	c := workcopy.Copy{Folder: repo, Dir: filepath.Join(t.TempDir(), "app")}
-	must(t, c.Make(t.Context(), "task/away", git(t, repo, "rev-parse", "HEAD")))
+	must(t, c.Make(t.Context(), "task/away", testrepo.Tip(t, repo, "HEAD")))
 	commitFile(t, c.Dir, "committed.txt", "committed\n")
 	must(t, os.WriteFile(filepath.Join(c.Dir, "new.txt"), []byte("new\n"), 0o644))
 	must(t, c.PutAway(t.Context(), t.TempDir()))
@@ -198,10 +199,10 @@ func TestTaskDiff_WhileTheTaskIsMerged(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	wt := addWorktree(t, repo, "task/a")
-	base := git(t, repo, "rev-parse", "HEAD")
+	base := testrepo.Tip(t, repo, "HEAD")
 	commitFile(t, wt, "committed.txt", "committed line\n")
 	git(t, repo, "merge", "--ff-only", "task/a")
-	hash := git(t, repo, "rev-parse", "HEAD")
+	hash := testrepo.Tip(t, repo, "HEAD")
 	a := newAPI(t, repo)
 	id := a.seedWith(t, store.TaskStatusCommitting, "sess-1", repo, wt)
 	must(t, a.s.UpdateTaskBaseCommitHashes(t.Context(), id, map[string]string{repo: base}))
@@ -221,7 +222,7 @@ func TestTaskDiff_WorkAfterAnEarlierMerge(t *testing.T) {
 	wt := addWorktree(t, repo, "task/a")
 	a := newAPI(t, repo)
 	id := a.seedWith(t, store.TaskStatusCommitting, "sess-1", repo, wt)
-	must(t, a.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{repo: git(t, repo, "rev-parse", "HEAD")}))
+	must(t, a.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{repo: testrepo.Tip(t, repo, "HEAD")}))
 	commitFile(t, wt, "second.txt", "second line\n")
 	wantReply(t, a.get(id, "/diff"), http.StatusOK, "+second line")
 }
