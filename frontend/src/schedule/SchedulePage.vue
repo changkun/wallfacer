@@ -182,7 +182,7 @@ function saved(at: number, event?: EditableEvent) {
             <template v-else>
               <AgendaView :entries="entries" :from="today" :to="agendaEnd" :now="now" :chosen="chosenKey" @open="open" />
               <p v-if="!entries.length && !connected" class="schedule__connect">
-                See your meetings here. <RouterLink class="btn sm" :to="CALENDARS" aria-label="Connect calendar">Connect</RouterLink>
+                See your meetings here. <RouterLink class="btn quiet lead" :to="CALENDARS" aria-label="Connect calendar">Connect</RouterLink>
               </p>
               <button v-if="Number.isFinite(next)" type="button" class="btn quiet" @click="showMore">More</button>
               <p v-else class="schedule__end">No more events until {{ lastDay }}.</p>

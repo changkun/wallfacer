@@ -149,8 +149,8 @@ sentence that is typed exactly as it stands.
 
 | | Values |
 |---|---|
-| Radius | `--r-xs` 4px inside a control and for the marks of a state, `--r-sm` 6px for controls and rows, `--r-lg` 10px for cards and menus, `--r-xl` 12px for dialogs and the page |
-| Height | `--h-control` 28px for buttons, fields, lists to choose from and tabs, 40px at 860px and below; `--h-control-sm` 24px for small buttons and lists, 32px at 860px and below, where tabs and `.seg` have it too; rows of the rail 28px, and 40px in the drawer; `--touch`, the least height of what is pressed, 40px at 860px and below |
+| Radius | `--r-xs` 4px inside a control and for the marks of a state, `--r-sm` 6px for controls and rows, `--r-md` 8px for a button on a phone, `--r-lg` 10px for cards and menus, `--r-xl` 12px for dialogs and the page |
+| Height | `--h-control` 28px for fields, lists to choose from and tabs, 40px at 860px and below; `--h-button` 28px for buttons, 36px there; `--h-control-sm` 24px for small buttons and lists, 30px there, where tabs and `.seg` have it too; rows of the rail 28px, and 40px in the drawer; `--touch`, the least height of what is pressed, 40px at 860px and below |
 | Shadow | `--sh-pop` for what floats over the page. A card has a hairline and, in light, a shadow that is barely seen (`--sh-card`) |
 
 Everything that can be pressed or typed in has the same radius and the same height,
@@ -159,8 +159,10 @@ of the surface less the padding between them, so that the two curves run
 parallel. Only switches, avatars and bars that measure something are round.
 
 What is open or chosen lies on a fill: the page in the rail, a tab, the entry of
-a list, a button whose panel is shown. The row under the pointer has the lighter
-fill. The accent is for links, the focus and the marks on text.
+a list, a button whose menu is shown over the page. What opens a part of the page below it is
+no place where the person is: only its arrow turns. The row under the pointer has the lighter
+fill, and where there is only a finger nothing has it: `scripts/hover.ts` puts every rule for
+`:hover` in a query for pointers, because a finger leaves it on what it pressed last. The accent is for links, the focus and the marks on text.
 
 ## Frost
 
@@ -225,7 +227,7 @@ own.
 |---|---|
 | `.btn` | the ink button, which starts the work of a screen: one for each screen or dialog |
 | `.btn.ghost` | with a hairline: the other ways to go on, at the foot of a dialog or the head of a page |
-| `.btn.quiet` | words without a frame, for every control inside the content; `.lead` lies on a fill and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts the words on the left edge of the text around them |
+| `.btn.quiet` | words without a frame, for every control inside the content; `.lead` has the hairline and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts the words on the left edge of the text around them |
 | `.danger`, `.dashed`, `.sm`, `.lg`, `.block` | what a button destroys, its size, its state |
 | `.icon-btn` | a button with an icon only, without a border; `.solid` is the ink one |
 | `.prompt-box`, `.prompt-box__bar` | the box in which a person writes Markdown, drawn by `ui/markdown/MarkdownField.vue`: the tools, the text, and below it in the same frame what concerns it |
@@ -238,11 +240,17 @@ own.
 | `.eyebrow`, `.link`, `.muted`, `.count` | text with a role |
 
 **What is seen is lower than what a finger presses.** On a phone a small button (`.sm`, `.quiet`), a
-button in the top bar, a tab and a segment are drawn 32px high and are pressed 40px high: their
-`::after` reaches over the upper and the lower edge, as `.reach` does. Beside another control it ends
+button in the top bar, a tab and a segment are drawn 30px high, every other button 36px, and all are
+pressed 40px high: their `::after` reaches over the upper and the lower edge, as `.reach` does. Beside another control it ends
 in the middle of the room between the two (`--between`, which is the gap of the line). A box that cuts
-off what stands out of it, such as a line of tabs that scrolls, is itself `--touch` high. The main
-button of a page or a dialog is drawn as high as it is pressed.
+off what stands out of it, such as a line of tabs that scrolls, is itself `--touch` high. Only the one
+step at the foot of a phone is drawn as high as it is pressed.
+
+**A button is wider than it is high.** There is more room beside its words than above them, in every
+size and on every device; a button that is only made higher for a finger becomes a block. A row of
+buttons with short words has one width for them (`min-width` of `.sm` and `.lead`). `inspect.mjs`
+measures this on every screen, and that the words are in the middle of the button and a small
+picture on the middle of the words beside it.
 
 A row is 40px high for a pointer and at most 46px for a finger, with its line and a control of
 40px in it. Nothing is added for the control. In a card of the settings (`ui/SettingsCard.vue`)
@@ -268,10 +276,10 @@ the first paint.
 
 - Radii and shadows belong to the system and not to a palette. A palette is a
   matter of taste, and the shape of a button is not.
-- A small button has no frame. Twenty of them stood on a screen, on every card, in
-  every row and over every block, and a page of frames reads as a form to fill in.
-  Words with a fill under the pointer say as much, and the one ink button is found
-  at once.
+- There are two looks for a button, ink and a hairline, and words without either. A grey fill
+  was a third: beside a white button and a black one it read as a button that cannot be
+  pressed, and on a phone as a block. Words are for what stands in every row and on every
+  card, because a page of frames reads as a form to fill in.
 - Buttons are not capsules. Beside a field with small corners a capsule looks
   like a part of another product, and rows of them are restless.
 - Rank is a matter of grey and not of weight. A board shows some twenty names at

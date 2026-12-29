@@ -65,6 +65,6 @@ time {
   flex: none;
 }
 .btn {
-  margin: 4px 0 0 -9px;
+  margin: 4px 0 0 calc(-1 * var(--beside));
 }
 </style>

@@ -45,7 +45,7 @@ const says = () => wordsOf(document.body);
 const by = () => control('Transcription').textContent!.trim();
 async function select(name: string, option: string | RegExp) {
   await press(name);
-  await press(option);
+  await press(option, document.querySelector('[role="listbox"]')!);
 }
 
 it('is off at first, and says what a service gets where one is chosen', async () => {

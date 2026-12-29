@@ -89,6 +89,10 @@ screen needs and it lacks is added there, not beside the screen.
 - **Nothing that is there moves when something loads.** What will come has its
   room before, by the one skeleton of `LoadState`; a control that is not possible
   now is disabled or absent, and does not appear under the pointer.
+- **A button is wider than it is high, and has one of two looks**: ink for the step of the screen,
+  a hairline for the others, and words where one stands in every row. What opens a part of the
+  page only turns its arrow. No component gives a button a height, a padding or a ground
+  ([Classes](specs/shared/console-redesign/tokens-and-primitives.md#classes)).
 - **A row is pressed anywhere.** What it opens is one press on the whole of it;
   a button inside is for something else.
 - **A badge is an exception**: something new, failed, or waiting for the person. A
