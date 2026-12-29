@@ -147,7 +147,6 @@ function started(task: string) {
       @select="chosen = $event" @add="add"
     />
     <StepSettings v-if="step" v-model="draft.stages" :step="step" :agent="bySlug.get(step.agent)" :how="draft.how" :builtin="builtin" />
-    <p v-else class="workflow__empty">Press + to add an agent.</p>
     <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, slug)" :shown="shown" @show="show" />
     <TryDialog v-if="trying" :workflow="slug" :name="start.name" @close="trying = false" @started="started" />
   </PageFrame>
@@ -178,11 +177,5 @@ function started(task: string) {
 }
 .workflow__drawing {
   margin: 12px 0 24px;
-}
-.workflow__empty {
-  margin: 0;
-  font-size: var(--fs-base);
-  color: var(--ink-3);
-  text-align: center;
 }
 </style>

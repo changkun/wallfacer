@@ -5,6 +5,8 @@ import type { Coordination, Step } from './workflow';
 
 export const TASK = ':task';
 export const PERSON = ':person';
+/** The place of the first agent, while there is none. */
+export const FIRST = ':first';
 
 export interface Box { id: string; x: number; y: number; width: number }
 /** "next" comes after, "hands" gets work from, "any" goes both ways. */
@@ -138,8 +140,8 @@ function inOrder(stages: Step[][], room: number): Drawing {
   const judges = agents.filter((s) => s.backTo && agents.some((other) => other.agent === s.backTo));
   // At the edge that the ways back are at, so that none runs behind another agent.
   const ends = new Set(judges.flatMap((s) => [s.agent, s.backTo]));
-  const all = [[TASK], ...stages.map((stage) => stage.map((s) => s.agent).sort((a, b) => Number(ends.has(a)) - Number(ends.has(b)))), [PERSON]];
-  const flat = !stages.length || acrossWidth(stages.length, room) >= NARROWEST;
+  const all = [[TASK], ...!stages.length ? [[FIRST]] : stages.map((stage) => stage.map((s) => s.agent).sort((a, b) => Number(ends.has(a)) - Number(ends.has(b)))), [PERSON]];
+  const flat = acrossWidth(all.length - 2, room) >= NARROWEST;
   // The ways back at the side leave less width to the rest.
   const left = flat ? room : room - judges.length * SIDE_LANE;
   const boxes = flat ? across(all, room) : down(all, left);
@@ -147,7 +149,7 @@ function inOrder(stages: Step[][], room: number): Drawing {
   const lines = all.slice(1).flatMap((stage, i) => all[i].flatMap((from) => stage.map((to): Line => ({
     from, to, kind: 'next', path: (flat ? sideways : pathOf)(at.get(from)!, at.get(to)!),
   }))));
-  const gaps = all.slice(1).map((stage, i): Gap => {
+  const gaps = !stages.length ? [] : all.slice(1).map((stage, i): Gap => {
     const [before, after] = [all[i].map((id) => at.get(id)!), at.get(stage[0])!];
     return flat ? { at: i, x: after.x - ARROW / 2, y: heightOf(boxes) / 2 } : { at: i, x: left / 2, y: (heightOf(before) + after.y) / 2 };
   });

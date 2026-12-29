@@ -11,9 +11,9 @@ The card of an agent has an eye when it only reads files, and a pencil when it c
 ## Your first own workflow
 
 1. Press **New workflow**, and give it a name.
-2. Press **+** in the drawing between **Task** and **You**, and choose **Implementation**. It does the work.
+2. Press **Add agent** in the drawing, and choose **Implementation**. It does the work.
 3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Send back until it passes**.
-4. Press **Save**, then **Try**. Say what the agents should work on and press **Start**.
+4. Press **Save**, then **Try**. Say what the agents should work on and press **Create and start**.
 
 The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you accept it.
 

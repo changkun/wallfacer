@@ -253,7 +253,7 @@ test('an agent can judge the work and send it back', async () => {
   await press('Send back until it passes');
   expect(control('Send back to').textContent).toContain('Implementation');
   await fill(field('Rounds'), '2');
-  expect(drawing().textContent).toContain('max 2 times');
+  expect(drawing().textContent).toContain('max 2 rounds');
   expect(control(/^Careful critic/, drawing()).textContent).toContain('Checks the work');
   await press('Save');
   expect((server.sent('PUT /api/flows/review-twice')[0] as { steps: unknown[] }).steps[2]).toMatchObject({ agent_slug: 'critic', back_to: 'impl', at_most: 2 });
@@ -313,6 +313,7 @@ test('a new workflow is put together on the drawing and saved under a short name
   expect(names(body)).toEqual(['critic', 'scout']);
   expect(router.currentRoute.value.path).toBe('/agents/workflow/scout-first');
 });
+  expect(wordsOf(drawing())).toContain('Add agent');
 
 test('the order changes with the agent that is chosen', async () => {
   const { server } = await open('/agents/workflow/review-twice');
