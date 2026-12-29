@@ -227,6 +227,25 @@ func TestReminderReachesAnOpenPage(t *testing.T) {
 	}
 }
 
+// TestSettings_SayWhetherTheComputerShowsNotices holds that the settings promise it only
+// where it is so.
+func TestSettings_SayWhetherTheComputerShowsNotices(t *testing.T) {
+	shows := func(context.Context, notice.Notice) error { return nil }
+	for want, system := range map[bool]func(context.Context, notice.Notice) error{true: shows, false: nil} {
+		e := edgeOver(t, t.TempDir())
+		e.agenda.crier = notice.NewCrier(system)
+		srv := httptest.NewServer(routes(e))
+		defer srv.Close()
+		var settings struct {
+			ShowsNotices bool `json:"shows_notices"`
+		}
+		ask(t, http.MethodGet, srv.URL+"/api/env", nil, &settings)
+		if settings.ShowsNotices != want {
+			t.Errorf("the settings say %v, want %v", settings.ShowsNotices, want)
+		}
+	}
+}
+
 func TestReminderSaysHowSoon(t *testing.T) {
 	now := time.Date(2026, 12, 25, 22, 0, 0, 0, time.Local)
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.Local) }

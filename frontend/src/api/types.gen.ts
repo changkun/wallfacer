@@ -1241,6 +1241,8 @@ export interface EnvConfig {
   notify_production: boolean;
   /** and of their day, at this time */
   notify_day: Morning;
+  /** whether the computer shows what no browser does */
+  shows_notices: boolean;
 }
 
 /** Fixed says why an event cannot be changed here. */

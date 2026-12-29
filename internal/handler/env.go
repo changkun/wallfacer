@@ -136,6 +136,7 @@ type envConfigResponse struct {
 	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
 	NotifyProduction     bool              `json:"notify_production"` // and when something is wrong in production
 	NotifyDay            envconfig.Morning `json:"notify_day"`        // and of their day, at this time
+	ShowsNotices         bool              `json:"shows_notices"`     // whether the computer shows what no browser does
 }
 
 // GetEnvConfig returns the current env configuration with tokens masked.
@@ -196,6 +197,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		NotifyFailing:        cfg.NotifyFailing,
 		NotifyProduction:     cfg.NotifyProduction,
 		NotifyDay:            cfg.NotifyDay,
+		ShowsNotices:         h.host.ShowsNotices(),
 	})
 }
 

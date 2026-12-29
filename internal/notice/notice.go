@@ -79,6 +79,9 @@ func NewCrier(system func(context.Context, Notice) error) *Crier {
 	return &Crier{system: system, pages: map[*page]struct{}{}}
 }
 
+// HasSystem reports whether the system shows a notice while no page can.
+func (c *Crier) HasSystem() bool { return c.system != nil }
+
 // Follow has away get each notice too. It is called before the first one.
 func (c *Crier) Follow(away *Away) { c.away = away }
 

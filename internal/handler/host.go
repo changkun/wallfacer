@@ -24,6 +24,8 @@ type Host interface {
 	Awake() bool
 	// KeepAwake begins to do so, or stops to.
 	KeepAwake(on bool) error
+	// ShowsNotices reports whether the computer shows a notice while no page can.
+	ShowsNotices() bool
 	// Newer is the release that is newer than this program, or nil when none is known.
 	Newer() *newer.Release
 	// LookForUpdates begins to look for one, or stops to.
@@ -57,5 +59,6 @@ func (noHost) KeepAwake(on bool) error {
 	}
 	return nil
 }
+func (noHost) ShowsNotices() bool    { return false }
 func (noHost) Newer() *newer.Release { return nil }
 func (noHost) LookForUpdates(bool)   {}
