@@ -11,6 +11,8 @@ const props = defineProps<{
   text: string;
   /** The folders whose files can be opened. */
   folders?: string[];
+  /** The agent is still writing it. */
+  growing?: boolean;
 }>();
 const router = useRouter();
 const workspace = useOpenWorkspaceStore();
@@ -21,5 +23,5 @@ const open = ({ path, line }: Place) => router.push(fileLink(path, line));
 </script>
 
 <template>
-  <MarkdownText :text="text" :find="find" @open="open" />
+  <MarkdownText :text="text" :growing="growing" :find="find" @open="open" />
 </template>

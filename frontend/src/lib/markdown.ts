@@ -152,6 +152,12 @@ said.renderer.rules.link_open = (tokens, i, options, env: SaidOptions, self) => 
   return linkOpen(tokens, i, options, env, self);
 };
 
+/** The end of a text at which a link may have begun: its words, or its words and a part of its address. */
+const HALF_LINK = /!?\[(?:\\.|[^[\]\\\n]){0,300}(?:\](?:\((?:<[^>\n]*>?|[^()\s]*))?)?$/;
+
+/** A text that is still being written, without the link that is not whole yet. */
+export const beforeHalfLink = (text: string) => text.replace(HALF_LINK, '');
+
 /** What a person or an agent wrote, as HTML that is safe to put in the page. */
 export function renderMarkdown(text: string, options: SaidOptions = {}): string {
   return said.render(text, options);

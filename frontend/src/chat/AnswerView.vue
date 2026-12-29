@@ -80,7 +80,7 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
     </details>
 
     <template v-for="(part, i) in parts" :key="i">
-      <AgentText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :folders="workspace.folders" />
+      <AgentText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :growing="!!live && i === parts.length - 1" :folders="workspace.folders" />
       <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" :folders="workspace.folders" />
       <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
     </template>

@@ -116,6 +116,19 @@ describe('in a chat', () => {
     expect(inLog()).toEqual([['Running', 'Export the week as CSV']]);
   });
 
+  it.each(['[the ex', '[the export]', '[the export](task:1a2b', '[the export](<spec:specs/a b'])('has no half of a link in an answer that is being written: %s', async (half) => {
+    const server = await chat();
+    await fill(field('Message'), 'And now?');
+    await key(field('Message'), 'Enter');
+    const answer = () => wordsOf(document.querySelector('[aria-label="Answer"]')!);
+    await server.print(said(`It waits, see ${half}`));
+    await vi.waitFor(() => expect(answer()).toContain('It waits, see'));
+    expect(answer()).not.toMatch(/[[\]]|the ex/);
+    // What only looks like one is there once the answer is whole.
+    await server.finish(`It waits, see ${half}`);
+    await vi.waitFor(() => expect(answer()).toContain('[the ex'));
+  });
+
   it('is there as soon as the link is whole', async () => {
     const server = await chat();
     await fill(field('Message'), 'And now?');
