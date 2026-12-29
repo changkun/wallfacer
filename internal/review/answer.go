@@ -43,7 +43,7 @@ func read(text string, requirements []string) Vote {
 		if !said {
 			how = hooks.Impossible
 		}
-		return Vote{Outcome: how, Says: cmp.Or(sentence(verdictLine.ReplaceAllString(text, "")), "It gave no reason.")}
+		return Vote{Outcome: how, Says: cmp.Or(Sentence(verdictLine.ReplaceAllString(text, "")), "It gave no reason.")}
 	}
 	v := Vote{Outcome: hooks.Passed}
 	if how, _ := Line(answer.Verdict); how != hooks.Passed {
@@ -55,13 +55,13 @@ func read(text string, requirements []string) Vote {
 		}
 		checked := Requirement{Says: requirements[r.Number-1], Met: r.Met}
 		if !r.Met {
-			checked.Why, v.Outcome = sentence(r.Why), hooks.Failed
+			checked.Why, v.Outcome = Sentence(r.Why), hooks.Failed
 		}
 		v.Requirements = append(v.Requirements, checked)
 	}
 	for _, f := range answer.Faults[:min(len(answer.Faults), mostFaults)] {
-		if says := sentence(f.Says); says != "" {
-			v.Faults, v.Outcome = append(v.Faults, Fault{File: file(f.File), Line: max(0, f.Line), Says: says}), hooks.Failed
+		if says := Sentence(f.Says); says != "" {
+			v.Faults, v.Outcome = append(v.Faults, Fault{File: File(f.File), Line: max(0, f.Line), Says: says}), hooks.Failed
 		}
 	}
 	if v.Outcome == hooks.Failed && len(v.Faults) == 0 && v.met() == len(v.Requirements) {
@@ -100,8 +100,8 @@ func (v Vote) met() (n int) {
 	return n
 }
 
-// file returns a path as the changes of a task name it.
-func file(name string) string {
+// File returns a path as the changes of a task name it.
+func File(name string) string {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return ""
@@ -130,9 +130,9 @@ func Line(answer string) (how hooks.Outcome, said bool) {
 // longestSentence is how much is kept of what is asked for as one sentence, in characters.
 const longestSentence = 400
 
-// sentence returns what an agent has written as a sentence for a person: in one line, with a
+// Sentence returns what an agent has written as a sentence for a person: in one line, with a
 // capital at the beginning and an end.
-func sentence(text string) string {
+func Sentence(text string) string {
 	text = sanitize.Truncate(strings.Join(strings.Fields(text), " "), longestSentence)
 	if text == "" {
 		return ""

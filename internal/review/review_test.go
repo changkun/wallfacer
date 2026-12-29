@@ -26,6 +26,10 @@ type jury struct {
 	prompts []string
 }
 
+func (j *jury) Defend(context.Context, func(bool) string) (review.Answer, error) {
+	return review.Answer{}, errors.New("nobody asks the agent that did the work")
+}
+
 var errSilent = errors.New("the agent took too long")
 
 func (j *jury) Seats() int { return len(j.answers) }
@@ -154,5 +158,30 @@ func TestLine(t *testing.T) {
 		if got, said := review.Line(answer); got != want || said != (want != "") {
 			t.Errorf("%q is %q, %v, want %q", answer, got, said, want)
 		}
+	}
+}
+
+// The agent that did the work hears what those have against it who have not passed it.
+func TestAgainst(t *testing.T) {
+	v := review.Verdict{Outcome: hooks.Failed, Votes: []review.Vote{
+		{Outcome: hooks.Passed, Faults: []review.Fault{{Says: "Withdrawn long ago.", State: review.Withdrawn}}},
+		{Outcome: hooks.Impossible, Says: "The agent took too long."},
+		{Outcome: hooks.Failed, Requirements: []review.Requirement{{Says: "The theme stays", Met: true}, {Says: "Names keep their commas", Why: "They are cut."}}, Faults: []review.Fault{
+			{File: "a.go", Line: 3, Says: "The sum is wrong.", Shown: "go test -run TestAdd", Answer: "It is right.", State: review.Disputed},
+			{File: "b.go", Says: "It is never called."},
+			{Says: "Nobody hears of this.", State: review.Withdrawn},
+		}},
+		{Outcome: hooks.Failed, Says: "It gave no reason.", Faults: []review.Fault{{File: "b.go", Says: "It is never called."}}},
+	}}
+	want := "- Not met: Names keep their commas. They are cut.\n" +
+		"- a.go:3: The sum is wrong.\n  go test -run TestAdd\n" +
+		"- b.go: It is never called.\n" +
+		"- It gave no reason."
+	if got := v.Against(); got != want {
+		t.Errorf("%s\nwant\n%s", got, want)
+	}
+	if got, want := v.Votes[2].String(), "The work does not pass.\nNot met: Names keep their commas. They are cut.\na.go:3: The sum is wrong. Answer: It is right.\n"+
+		"b.go: It is never called.\nNobody hears of this. The reviewer has withdrawn this."; got != want {
+		t.Errorf("%s\nwant\n%s", got, want)
 	}
 }

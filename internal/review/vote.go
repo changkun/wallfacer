@@ -32,7 +32,7 @@ func ByVote(prompt func(prompts.ReviewData) string) Judge {
 				votes[seat] = read(answer.Text, work.Requirements)
 				votes[seat].Model = answer.Model
 				if err != nil {
-					votes[seat] = Vote{Model: answer.Model, Outcome: hooks.Impossible, Says: sentence(err.Error())}
+					votes[seat] = Vote{Model: answer.Model, Outcome: hooks.Impossible, Says: Sentence(err.Error())}
 				}
 			})
 		}

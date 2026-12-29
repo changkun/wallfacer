@@ -23,7 +23,7 @@ import (
 func TestSettingsHaveTheirPresentNames(t *testing.T) {
 	const signedIn = "ANTHROPIC_API_KEY=sk-1\n"
 	for name, c := range map[string]struct {
-		was                      string
+		was                    string
 		model, reviews, smallM string
 	}{
 		"nothing chosen":               {"WALLFACER_AUTO_PUSH=false\nWALLFACER_AUTO_PUSH_THRESHOLD=3\n", "", "", ""},

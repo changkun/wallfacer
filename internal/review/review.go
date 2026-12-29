@@ -11,6 +11,7 @@ package review
 import (
 	"context"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 )
 
@@ -21,21 +22,29 @@ type Work struct {
 	Requirements []string // each thing that has to be true
 	Report       string   // of the agent that did the work
 	Evidence     string   // the file with what this agent shows
-	Changes      string   // how the change is seen in the folder of the task
+	Dir          string   // the folder in which the agents of the task start
+	Changes      string   // how the change is seen there
+	// Patch returns the change itself, for a method whose reviewers do not look for it.
+	Patch func(context.Context) (string, error)
 }
 
 // Agents are those that a method asks.
 type Agents interface {
 	// Seats is how many reviewers there are.
 	Seats() int
-	// Review has a reviewer look at the work where it is, once. It cannot change it.
+	// Review asks a reviewer once. It remembers nothing of the time before, and it looks at the
+	// work where that is without changing it. The error is a sentence.
 	Review(ctx context.Context, seat int, prompt string) (Answer, error)
+	// Defend asks the agent that did the work. It answers in a copy of its conversation where
+	// that is possible, and otherwise knows nothing of the work.
+	Defend(ctx context.Context, prompt func(knows bool) string) (Answer, error)
 }
 
-// Answer is what a reviewer has said.
+// Answer is what an agent has said.
 type Answer struct {
 	Text  string
 	Model string // that it ran on
+	Usage harness.Usage
 }
 
 // A Judge has agents review work as the hook sets it. The error is that nothing is known about the
@@ -44,7 +53,7 @@ type Judge func(ctx context.Context, set hooks.Hook, work Work, by Agents) (Verd
 
 // Verdict is what a review has come to.
 //
-//ts:export ReviewVerdict
+//ts:export WorkVerdict
 type Verdict struct {
 	Outcome hooks.Outcome `json:"outcome"`
 	Votes   []Vote        `json:"votes"` // one for each reviewer
@@ -80,6 +89,8 @@ type Fault struct {
 	File string `json:"file,omitempty"` // from the folder in which the agents of the task start
 	Line int    `json:"line,omitzero"`
 	Says string `json:"says"`
+	// Shown is how the fault is seen, for the agent that puts it right.
+	Shown string `json:"-"`
 	// Answer is what the agent that did the work has said to it.
 	Answer string `json:"answer,omitempty"`
 	State  State  `json:"state,omitempty"`
