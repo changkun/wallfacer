@@ -12,6 +12,8 @@ const props = withDefaults(defineProps<{
   /** How much of the ring of "part" is closed, from 0 to 1. */
   share?: number;
   size?: number;
+  /** In grey, for what is put away. */
+  away?: boolean;
 }>(), { label: undefined, share: 0.5, size: 16 });
 
 const name = computed(() => props.label ?? GLYPH[props.glyph]);
@@ -21,7 +23,7 @@ const closed = computed(() => `${AROUND * Math.min(1, Math.max(0, props.share))}
 
 <template>
   <svg
-    class="glyph" :style="{ color: GLYPH_COLOR[glyph] }" :width="size" :height="size" viewBox="0 0 16 16" fill="none"
+    class="glyph" :style="{ color: away ? 'var(--ink-4)' : GLYPH_COLOR[glyph] }" :width="size" :height="size" viewBox="0 0 16 16" fill="none"
     :role="name ? 'img' : undefined" :aria-label="name || undefined" :aria-hidden="!name || undefined"
   >
     <title v-if="name">{{ name }}</title>

@@ -10,6 +10,7 @@ export type Drawn = Shape & { type?: string; x?: number; y?: number; width?: num
 interface Props {
   initialData: { elements: Drawn[]; appState?: object; libraryItems?: Item[] };
   theme: string;
+  viewModeEnabled: boolean;
   excalidrawAPI: (api: unknown) => void;
   onChange: () => void;
   onLibraryChange: (items: Item[]) => void;
@@ -24,6 +25,12 @@ export class Board {
   color = 'white';
   library: Item[] = [];
   closed = false;
+  /** How often the whole drawing was brought into view. */
+  fits = 0;
+  /** What was opened: a dialog, or a part of the side bar. */
+  opened: string[] = [];
+  /** Whether the last change can be undone. */
+  undoable = false;
   /** Where something was dropped. */
   drops: { x: number; y: number }[] = [];
   props!: Props;
@@ -45,9 +52,13 @@ export class Board {
         this.library = libraryItems;
         props.onLibraryChange(libraryItems);
       },
-      updateScene: ({ elements, appState }: { elements: Drawn[]; appState?: { viewBackgroundColor: string } }) => {
-        this.shapes = elements;
-        if (appState) this.color = appState.viewBackgroundColor;
+      scrollToContent: () => { this.fits++; },
+      toggleSidebar: ({ tab }: { tab: string }) => { this.opened.push(tab); },
+      updateScene: ({ elements, appState, captureUpdate }: { elements?: Drawn[]; appState?: { viewBackgroundColor?: string; openDialog?: { name: string } }; captureUpdate?: number }) => {
+        this.shapes = elements ?? this.shapes;
+        this.color = appState?.viewBackgroundColor ?? this.color;
+        if (appState?.openDialog) this.opened.push(appState.openDialog.name);
+        this.undoable = captureUpdate === excalidraw.CaptureUpdateAction.IMMEDIATELY;
         props.onChange();
       },
     });
@@ -100,14 +111,17 @@ export const reactDom = {
     return { render: (el: { props: Props }) => board.open(el.props), unmount: () => { Object.assign(board, { closed: true, shapes: [] }); } };
   },
 };
-const part = Object.assign(() => null, { DefaultItems: {}, Hints: {}, Center: { Heading: null } });
 let made = 0;
 export const excalidraw = {
-  Excalidraw: part, MainMenu: part, WelcomeScreen: part, CaptureUpdateAction: { NEVER: 0 }, MIME_TYPES: { excalidrawlib: 'library' },
+  Excalidraw: () => null, CaptureUpdateAction: { NEVER: 0, IMMEDIATELY: 1 }, MIME_TYPES: { excalidrawlib: 'library' },
+  newElementWith: (s: Drawn, more: Partial<Drawn>) => ({ ...s, ...more, version: s.version + 1 }),
   restoreElements: (shapes: Drawn[]) => shapes,
   reconcileElements: (mine: Drawn[], theirs: Drawn[]) => {
     const all = new Map(theirs.map((s) => [s.id, s]));
-    for (const s of mine) if (!all.has(s.id) || s.version > all.get(s.id)!.version) all.set(s.id, s);
+    for (const s of mine) {
+      const other = all.get(s.id);
+      if (!other || s.version > other.version || (s.version === other.version && s.versionNonce < other.versionNonce)) all.set(s.id, s);
+    }
     return [...all.values()];
   },
   serializeAsJSON: (elements: Drawn[], state: { viewBackgroundColor: string }) => JSON.stringify({ type: 'excalidraw', elements, appState: { viewBackgroundColor: state.viewBackgroundColor } }),

@@ -4,11 +4,13 @@ import { RouterView } from 'vue-router';
 import type { Task } from '../api/types';
 import BoardPage from '../board/BoardPage.vue';
 import { useChatStore } from '../chat/chats';
+import { useWaitingErrors } from '../production/waiting';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { settingsWith } from '../../tests/models';
 import { control, openWorkspace, serve, settle, show, stores } from '../../tests/page';
+import { aPage, aRepository, commit, minutesAgo } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import AppRail from './AppRail.vue';
 import { SHELF_PAGES, WAY_PAGES } from './nav';
@@ -46,13 +48,18 @@ describe('the rail', () => {
     expect(host.querySelector('[data-nav="plan"]')!.getAttribute('title')).toBe('Plan');
   });
 
-  it('counts the tasks that need the person, and says which', async () => {
+  it('counts what waits for the person at Board and Shipping, and not what runs', async () => {
+    serve({ 'GET /git/status': [], 'GET /shipping': aPage({ repositories: [aRepository({ failure: { commit: commit(3), subject: 'one lock', since: minutesAgo(9), tasks: [], others: true, repair: null } })] }) });
     const tasks = useTaskStore();
     const { host } = await rail({ collapsed: false }, '/plan');
+    const at = (page: string) => { const count = host.querySelector(`[data-nav="${page}"] .nav-count`); return count && [count.textContent, count.getAttribute('aria-label')]; };
+    expect(at('board')).toBeNull();
+    expect(at('shipping')).toEqual(['1', '1 waiting']);
     tasks.replace([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'failed'), task('d', 'backlog')]);
+    useWaitingErrors().count = 2;
     await nextTick();
-    const count = host.querySelector('[data-nav="board"] .nav-count')!;
-    expect([count.textContent, count.getAttribute('aria-label')]).toEqual(['2', '1 waiting, 1 failed']);
+    expect(at('board')).toEqual(['2', '1 waiting, 1 failed']);
+    expect(at('shipping')).toEqual(['3', '3 waiting']);
   });
 
   it('names what runs with the word of the board, and not while the board is open', async () => {

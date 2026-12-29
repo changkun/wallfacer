@@ -134,9 +134,9 @@ What the open workspace spent and what became of its tasks, and how long they to
 
 ### GitHub
 
-Connects your GitHub account through a GitHub app of your own, which you create once.
+A row of the page **Connections**. It connects your GitHub account through a GitHub app of your own, which you create once.
 
-1. Under **GitHub app**, press **Create**. It opens the form on GitHub with the permissions filled in. Switch on **Enable Device Flow** there, keep **Expire user authorization tokens** on, and create the app.
+1. Open **Own app** and press **Create app**. It opens the form on GitHub with the permissions filled in. Switch on **Enable Device Flow** there, keep **Expire user authorization tokens** on, and create the app.
 2. Enter the **Client ID** of the app, and what follows `/apps/` in its address as its name. For a GitHub Enterprise Server, enter its address too. Press **Save**.
 
 Then connect your account:
@@ -155,7 +155,7 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 
 ### Linear
 
-Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
+A row of the page **Connections**. It connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
 
 1. Press **Create key**. It opens the page of your account in Linear where you create a personal key. With a key that only reads, issues are listed and stay open when the work is merged.
 2. Enter the key and press **Connect**. Wallfacer tries the key at once and shows whose it is.
@@ -168,7 +168,7 @@ The issues of all your teams are offered at first. The page **Linear teams** of 
 
 ### Calendars
 
-Connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
+A row of the page **Connections**. It connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
 
 ### Organizations
 
@@ -201,21 +201,15 @@ For **Service**, enter its address, the name of a model and your key. It can be 
 - **Language**: detected automatically. Choose one if everybody speaks the same language; short sentences are recognized better then.
 - **Keep**: until transcribed, for 7 or 30 days, or until deleted. A change applies to new recordings. Recordings without a transcript are always kept.
 
-### Storage
+### This computer
 
-What the working copy of each task takes, the largest first. A press on a row opens the task. **Free space** deletes the files of the copy; its changes are kept, and the files come back when the task goes on. This is done by itself after 7 days without use. See [The working copy of a task](workspaces.md#the-working-copy-of-a-task).
-
-### Backup
-
-Saves your tasks, notes, chats and settings in one file, when you press **Back up** and, with **Daily**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
-
-### About
-
-The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
+- **Storage**: how much disk space the working copies of all tasks take. The files of a copy are deleted after 7 days without use. **Free space** deletes those of all copies that are not in use at once. The changes are kept, and the files come back when the task goes on. See [The working copy of a task](workspaces.md#the-working-copy-of-a-task).
+- **Backup**: saves your tasks, notes, chats and settings in one file, when you press **Back up** and, with **Daily**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
+- **Wallfacer**: the version, the source and the license.
 
 When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
 
-- **Updates**: Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
+Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. `WALLFACER_LOOK_FOR_UPDATES=false` in the [settings file](#files-and-locations) ends that, and then no newer version is shown. A development build never asks.
 
 ## System prompt templates
 
@@ -551,7 +545,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
 | `WALLFACER_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |
 | `WALLFACER_NOTIFY_DAY` | | The time at which you are told of your day, and the days of the week with 0 for Sunday, as in `08:30 1,2,3,4,5`. Without days it is every day |
-| `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github) sets this and the next two |
+| `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › Connections](#github) sets this and the next two |
 | `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
 | `WALLFACER_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |
 

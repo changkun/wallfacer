@@ -8,7 +8,7 @@ import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { allReleased, fourRepositories, mainFails, neverReleased, onItsWay, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
+import { allReleased, fourRepositories, mainFails, neverReleased, notSetUp, onItsWay, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
 import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -17,11 +17,20 @@ const press = (name) => (page) => button(page, name).first().click();
 const opened = (name) => (page) => page.locator('summary').filter({ hasText: new RegExp(name.source.replace(/^\^/, '^\\s*')) }).first().click();
 /** For a button that a narrow screen does without. */
 const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
-/** Shows a column of the board on a phone. A wide board has them all, and a press on a name there folds one. */
+/** Opens a part of the board that is closed at first on a phone. In a wide window a press would fold it. */
 const inColumn = (name) => async (page) => {
-  const tab = page.locator('button.tab').filter({ hasText: name });
-  await button(page, new RegExp(`^${name}`)).first().waitFor();
-  if (await tab.isVisible()) await tab.click();
+  const head = button(page, new RegExp(`^${name}`)).first();
+  await head.waitFor();
+  if (await head.getAttribute('aria-expanded') === 'false') await head.click();
+};
+/** Does something with a task, from the menu of its card, or of the open task on a phone, whose cards have none. */
+const ofTask = (name, command) => async (page) => {
+  if (page.viewportSize().width > 768) await press(`More for “${name}”`)(page);
+  else {
+    await page.getByRole('link', { name }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'More actions' }).click();
+  }
+  await item(command)(page);
 };
 const chooseIn = (list, name) => async (page) => {
   await page.getByLabel(list, { exact: true }).last().click();
@@ -55,9 +64,16 @@ const adds = (name, inMenu) => async (page) => {
 /** Opens what else can be done with what the page shows. */
 const more = (name) => (page) => press(page.viewportSize().width > 600 ? name : 'More actions')(page);
 
+/** A command for the open drawing. */
+const ofDrawing = (name) => async (page) => {
+  await more('More for “How the parts talk”')(page);
+  await page.locator('[role^="menuitem"]').filter({ hasText: name }).first().click();
+};
+
 /** Runs a routine, of which a notice tells. The chat window can lie over its button. */
 const notice = async (page) => {
-  await button(page, 'Run now').first().dispatchEvent('click');
+  await button(page, 'More for “Check the links of the docs”').dispatchEvent('click');
+  await item('Run')(page);
   await page.locator('[data-toast]').waitFor();
 };
 
@@ -147,18 +163,8 @@ const SIGNED_IN = { by: 'sign_in', signed_in: true };
 const MARA = { ...SIGNED_IN, email: 'mara@example.com', plan: 'max' };
 
 // Another device, and the three ways to this computer. The code is not one of the server.
-/** What the working copies of a few tasks take. */
-const storage = answers('**/api/storage', {
-  copies: [
-    ['Export the table as CSV', 'waiting', 3, 1.9e9, true], ['Upgrade the date library', 'in_progress', 0, 8.4e8, true],
-    ['Keep the filter after a reload', 'failed', 5, 6.1e8, true], ['Show the time zone beside each event in the list and in its window', 'waiting', 2, 2.2e8, true],
-    ['Rename the settings of the mail server', 'waiting', 12, 3.1e5, false],
-  ].map(([title, status, days, bytes, here], i) => ({
-    task: `00000000-0000-4000-8000-00000000000${i}`, title, status, workspace: 'demo', name: i === 3 ? 'docs' : 'shop', bytes, here,
-    used_at: new Date(Date.now() - days * 86_400_000 - 60_000).toISOString(),
-  })),
-  others: 4.2e8,
-});
+/** What the working copies of all tasks take. */
+const storage = (bytes, tasks) => answers('**/api/storage', { bytes, tasks });
 const devices = (connected) => async (page) => {
   await answers('**/api/devices', { devices: connected, ways: [
     { by: 'name', address: 'http://studio.local:8080', encrypted: false },
@@ -260,7 +266,6 @@ const opens = (change) => async (page) => {
   for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
   await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
-const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
 const INSTALL = { run: 'npm ci', within: 'frontend', again: ['frontend/package-lock.json'] };
@@ -662,17 +667,17 @@ export const SCENES = {
   'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Date')) },
   'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
-  'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
+  'edit-task': { at: '/board', open: ofTask('Report of the month', 'Edit') },
   'new-task-team': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee) },
   'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a cent. Round each line first.')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
-  trash: { at: '/board', open: tool('Trash') },
+  trash: { at: '/board', open: press('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },
-  'card-menu': { at: '/board', open: press('More for “Report of the month”') },
-  'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
+  'card-menu': { at: '/board', open: press('More for “Report of the month”'), wide: true },
+  'task-text-changed': { at: '/board', before: hasOtherText, open: steps(ofTask('Report of the month', 'Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: tool(/^Automation/) },
   'automation-issues': { at: '/board', before: everySwitch, open: tool(/^Automation/) },
   'automation-stopped': { at: '/board', before: rests, open: steps(tool(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
@@ -717,7 +722,7 @@ export const SCENES = {
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
-  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.4.1'), (page) => page.getByText('Allow…').waitFor()), refused: 409 },
+  'shipping-release-held': { at: '/shipping', before: releaseHeld, open: steps(press('Release…'), press('Release v0.5.0'), (page) => page.getByText('Allow…').waitFor()), refused: 409 },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
   'shipping-no-releases': { at: '/shipping', before: neverReleased },
@@ -727,7 +732,9 @@ export const SCENES = {
   'shipping-without-github': { at: '/shipping', before: withoutGitHub },
   'shipping-releases': { at: '/shipping?tab=releases', before: onItsWay, open: press('v0.4.0') },
   'shipping-untested': { at: '/shipping', before: withoutGitHub, open: chooseIn('Commits', 'Untested') },
-  'shipping-setup': { at: '/shipping?tab=setup', before: steps(withoutGitHub, releasesByTag), open: press(/^Merge/) },
+  'shipping-unset': { at: '/shipping', before: notSetUp },
+  'shipping-setup': { at: '/shipping', before: notSetUp, open: press('Set up…') },
+  'shipping-change': { at: '/shipping', before: undecided, open: press('Change') },
   'shipping-commit': { at: '/shipping', open: steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
@@ -739,9 +746,9 @@ export const SCENES = {
   'production-down': { at: '/shipping', before: addressDown },
   'production-silent': { at: '/shipping?tab=errors', before: allIsWell },
   'production-sources': { at: '/shipping?tab=errors', before: allIsWell, open: press('Sources…') },
-  'production-connect': { at: '/shipping?tab=setup', open: steps(press('Set up…'), press('Sentry')) },
+  'production-connect': { at: '/settings?tab=shipping', open: steps(press('Set up…'), press('Sentry')) },
 
-  chat: { at: '/chat', open: press(/^How the sign-in waits/) },
+  chat: { at: '/chat?view=all', open: press(/^How the sign-in waits/) },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
   'plan-diagram': { at: '/plan?spec=specs/core/sync.md', open: press('Enlarge diagram') },
   'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
@@ -761,19 +768,20 @@ export const SCENES = {
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
   'plan-dispatched': { at: '/plan?spec=specs/reports/csv-export.md' },
   'plan-comments': { at: `/plan?spec=${SPEC}`, before: withComments, open: openMark },
-  'chat-new': { at: '/chat', open: press('New chat') },
-  'chat-steps': { at: '/chat', open: steps(press(/^How the sign-in waits/), (page) => page.locator('summary').first().click()) },
-  'chat-tasks': { at: '/chat', open: steps(press('What to do next'), (page) => page.getByText('Refuse an entry that ends').click()) },
-  'chat-failed': { at: '/chat', open: press('Links in the docs') },
-  'chat-running': { at: '/chat', before: answering, open: press(/^Columns of the export/) },
-  'chat-waiting': { at: '/chat?view=chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
-  'chat-files': { at: '/chat?view=chat', before: answering, open: steps(write('And this one?'), attach) },
+  // A phone begins with it.
+  'chat-new': { at: '/chat', open: (page) => (page.viewportSize().width > 900 ? press('New chat')(page) : undefined) },
+  'chat-steps': { at: '/chat?view=all', open: steps(press(/^How the sign-in waits/), (page) => page.locator('summary').first().click()) },
+  'chat-tasks': { at: '/chat?view=all', open: steps(press('What to do next'), (page) => page.getByText('Refuse an entry that ends').click()) },
+  'chat-failed': { at: '/chat?view=all', open: press('Links in the docs') },
+  'chat-running': { at: '/chat?view=all', before: answering, open: press(/^Columns of the export/) },
+  'chat-waiting': { at: '/chat?view=all', before: answering, open: steps(press(/^How the sign-in waits/), write('And who may read it?'), keys('Enter')) },
+  'chat-files': { at: '/chat?view=all', before: answering, open: steps(press(/^How the sign-in waits/), write('And this one?'), attach) },
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
   'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
   'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
   // A phone shows the model once somebody writes.
   'chat-model': { at: '/chat?view=chat', open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
-  'chat-list': { at: '/chat', narrow: true },
+  'chat-list': { at: '/chat?view=all', narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
@@ -801,13 +809,15 @@ export const SCENES = {
   },
   'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Dictate'), (page) => button(page, 'Stop dictation').waitFor()) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
-  'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Shapes') },
+  'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: ofDrawing('Shapes') },
+  'whiteboard-background': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: ofDrawing('Background') },
+  'whiteboard-edit': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: pressIfShown('Edit') },
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
   'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: more('More for “How the parts talk”') },
   'plan-spec-chat': { at: '/plan', open: press('New spec') },
   'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Chat', 'Chat about this') },
-  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(more('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Create spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
+  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('Spec'), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
   'file-chat': { at: '/files', open: steps(openPage, tool('Chat', 'Chat about this')) },
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
@@ -888,7 +898,9 @@ export const SCENES = {
   'settings-organizations': { at: '/settings?tab=organizations', before: inTwo },
   'settings-organizations-none': { at: '/settings?tab=organizations', before: alone },
   'settings-organizations-joining': { at: '/settings?tab=organizations', before: joining },
+  'settings-connections': { at: '/settings?tab=connections' },
   'settings-github': { at: '/settings?tab=github' },
+  'settings-github-app': { at: '/settings?tab=github', open: press('Own app') },
   'settings-linear': { at: '/settings?tab=linear' },
   'settings-linear-connected': { at: '/settings?tab=linear', before: answers('**/api/linear', { connected: true, name: 'Mara Lind' }) },
   'settings-calendars': { at: '/settings?tab=calendars', before: answers('**/api/calendars', CALENDARS) },
@@ -898,11 +910,9 @@ export const SCENES = {
   'settings-recording-service': {
     at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: undefined, service: { address: 'https://speech.example.com', model: 'whisper-large', has_key: true } })),
   },
-  'settings-storage': { at: '/settings?tab=storage', before: storage },
-  'settings-storage-none': { at: '/settings?tab=storage', before: answers('**/api/storage', { copies: [], others: 0 }) },
-  'settings-backup': { at: '/settings?tab=backup' },
+  'settings-computer': { at: '/settings?tab=computer', before: storage(4.2e9, 5) },
+  'settings-computer-free': { at: '/settings?tab=computer', before: storage(4.2e9, 5), open: press('Free space') },
   'settings-backup-failed': { at: '/settings?tab=backup', before: answers('**/api/backup', BACKUPS), open: press('Change…') },
-  'settings-about': { at: '/settings?tab=about' },
   unknown: { at: '/no-such-page' },
 
   projects: { at: '/board', before: inProjects(), open: openProjects },
@@ -928,7 +938,7 @@ export const SCENES = {
   'search-actions': { at: '/board', open: steps(search, keys('Alt+Enter')) },
   shortcuts: { at: '/board', open: keys('?') },
   'chat-window': { at: '/board', open: press('Chat'), wide: true },
-  notice: { at: '/board', before: (page) => page.route('**/routines/*/trigger', (route) => route.fulfill({ json: {} })), open: steps(pressIfShown('Chat'), notice) },
+  notice: { at: '/schedule?tab=routines', before: (page) => page.route('**/routines/*/trigger', (route) => route.fulfill({ json: {} })), open: steps(pressIfShown('Chat'), notice) },
   terminal: { at: '/board', open: tool('Terminal'), settle: 800, foreign: '.xterm' },
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
   'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
@@ -959,7 +969,7 @@ export const SCENES = {
   'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
   'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('Deploy failed').first().waitFor()) },
   'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText('Deploy', { exact: true }).first().waitFor() },
-  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(inColumn('Waiting'), (page) => page.getByText('Hooks to allow').first().waitFor()) },
+  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: (page) => page.getByText('Hooks to allow').first().waitFor() },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),

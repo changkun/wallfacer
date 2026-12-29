@@ -287,8 +287,8 @@ describe('text can be read on every surface of every palette', () => {
 
 // ---- 4. one source -----------------------------------------------------------
 describe('what a component may set by itself', () => {
-  // A frame around every small control makes a form of each page.
-  it('a small button is words or ink, never a frame', () => {
+  // `quiet lead` is the one small button with a hairline, so that all of them look the same.
+  it('a small button is ink, a hairline or words, by one class each', () => {
     const framed = walk(resolve(root, 'src'), '.vue').map(rel).filter((f) => /\bbtn (sm ghost|ghost sm)\b/.test(read(f)));
     expect(framed).toEqual([]);
   });
@@ -312,6 +312,11 @@ describe('what a component may set by itself', () => {
     expect(['.row', '.card-head', '.card-foot'].map(height)).toEqual([46, 46, 46]);
     // Nothing gives a row more of its own for the control that is in it.
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
+  });
+
+  it('a step and the file in it are as high as a finger on a phone', () => {
+    const css = read('src/steps/StepRow.vue');
+    for (const pressed of ['summary\\.step__line', '\\.step__file']) expect(css, pressed).toMatch(new RegExp(`\\n${pressed} \\{[^}]*min-height: [^;]*var\\(--touch\\)`));
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
@@ -388,7 +393,7 @@ describe('what a component may set by itself', () => {
       'ReleaseDialog.vue .release__error pre',
       'RepositoryHooks.vue code',
       'RequirementShown.vue .shown > pre',
-      'ShipFlow.vue .flow__command',
+      'ShipSettings.vue .ship-command',
       'StepDetail.vue .detail pre',
       'StepDetail.vue .detail__line',
       'StepRow.vue .step__line > code',

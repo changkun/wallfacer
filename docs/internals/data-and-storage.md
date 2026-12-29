@@ -41,7 +41,7 @@ The rounds of the chat and the write-ups of notes are counted in a separate plac
 
 The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.wallfacer/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), `released.json` with the folder `released` the [hooks after releases](hooks.md#once-work-is-with-others), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `whiteboards-of-agents/` those that an agent works on now, `pages/` the [pages](#pages), `released.json` with the folder `released` the [hooks after releases](hooks.md#once-work-is-with-others), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
 ### Files of a Person
 
@@ -167,7 +167,11 @@ The numbers start again each time the store is opened. `OpenID` identifies one o
 `internal/whiteboard` keeps the drawings of a workspace in `whiteboards/<id>/`. `drawing.excalidraw` is what Excalidraw writes into a file, and `about.json` has the name and when the drawing was made. The list is sorted by the time of the first file, so nothing else has to be written when a drawing is saved.
 
 - **A workspace always has a drawing.** While the folder is empty, the list answers with one whose ID is `first` and that has no file. The first save writes it.
-- **A save names the version that it started from** with `If-Match`, the `ETag` of the answer before. When another one was saved since, it gets 409 `drawing_changed`. The console then reads the drawing, joins both by shape (`frontend/src/whiteboard/merge.ts`) and saves again. The server does not look into a drawing.
+- **A save names the version that it started from** with `If-Match`, the `ETag` of the answer before. When another one was saved since, it gets 409 `drawing_changed`. The console then reads the drawing, joins both by shape (`frontend/src/whiteboard/merge.ts`) and saves again.
+- **An agent works on a copy** (`whiteboard.Copy`), in `whiteboards-of-agents/<chat>/`. It reads a drawing, thinks, and writes the whole of it: in the file of the person that would remove what was drawn in between, and nobody could tell this from what the agent meant to remove. `Copy.Tell` names the folder in chats and not in tasks, and it is in `Request.Writable`. `Copy.Make` fills it before each answer.
+- **What the agent changed is taken over after its answer** (`Copy.Take`), also when no window is open. A drawing that the person has saved since the agent began is there twice then: the agent's version keeps the name, and the person's gets a folder of its own, with `beside` in its `about.json`. The chat says so. A file that Excalidraw could not open is not taken, and the chat says that too.
+- **The console reads the open drawing again when an answer ends.** Shapes that nobody has changed in this window are taken as they come, since an agent may count their versions anew, and all of it can be undone. What was not saved yet goes beside the agent's version with `POST …/beside`, into the drawing that the server has just made if there is one: `If-Match` names the version that it goes on from.
+- **Two windows that have changed the same shape** cannot be joined. The one that saves later puts its drawing beside the other in the same way (`disagree` in `merge.ts`).
 - **What a browser keeps** is a draft of what is not saved yet, by the address of the drawing, and the shapes that a person has added.
 
 ## Pages
@@ -178,7 +182,7 @@ The numbers start again each time the store is opened. `OpenID` identifies one o
 - **A page is linked by its name.** The agent is asked to write the name between backticks. The console makes a link of a name, or of a whole path, that is in the list of the pages (`usePagesIn` in `frontend/src/files/pages.ts`). It reads the list when a text names a file of such a kind, and again when the text names one more, because the page can be new. `@` puts the same name into a message.
 - **The folder is made before an agent starts** and is in `Request.Writable`. Codex lets its agent write only into folders that it was given, and takes one only when it is there. Cursor has no option for that.
 - **What belongs to a page is no page.** `Folder.List` marks as `Part` what is in a folder with an `index.html`, and pictures in a folder with a web page. The parts are in the answer all the same, because one that is opened from the list of the files is shown by a browser too.
-- **The folder `artifacts/` of each repository is read as well** (`page.In`), since earlier versions had the pages there. Files lists its web pages and not its pictures, because a project can have a folder of this name for the results of a build. They are never deleted by the server.
+- **A web page in a repository is a file like any other.** No folder of a repository is read for the list. Files asks for the address of such a page when it opens the file (`…/explorer/page`, `usePageOf` in `frontend/src/files/pageOf.ts`).
 - **The explorer opens files of the folder** beside those of the workspace (`opensFilesOf`), for the source of a page. It makes no commit there, also when the data of Wallfacer lie in a repository, as they do for a person who keeps the home folder in one.
 
 The addresses at which a browser shows a page are in [API & Transport](api-and-transport.md#pages).
@@ -253,7 +257,7 @@ Everything that answers about many tasks at once follows the rule too: lists, su
 
 The store keeps the title, the prompt, the tags and the summary text of every task in lower case in memory, so that a search does not read the disk.
 
-A search has at least two characters. Each word that starts with `#` must equal a whole tag. `#"two words"` stands for a tag with a space. Every other word must occur in the title, the prompt, the tags or the summary, or be the beginning of the ID. All words must match. The answer has at most 50 tasks, the last changed first, and includes archived ones.
+A search has at least two characters. Each word that starts with `#` must equal a whole tag. `#"two words"` stands for a tag with a space. Every other word must occur in the title, the prompt, the tags or the summary, or be the beginning of the ID. One with up to three letters counts only at the beginning of a word, since "re" is in "there" as well; `internal/pkg/wordplace` has this rule for all searches of the server, and `lib/wordPlace.ts` for those of the console. All words must match. The answer has at most 50 tasks, the last changed first, and includes archived ones.
 
 ## Costs
 
@@ -263,7 +267,7 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 ## Backups
 
-`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `wallfacer backup`, `wallfacer restore` and **Settings › Backup** use it. The reasons are in `specs/local/backup.md`.
+`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `wallfacer backup`, `wallfacer restore` and **Settings › This computer** use it. The reasons are in `specs/local/backup.md`.
 
 **A new file is saved by default.** `leftOut` in `place.go` names what stays out: what can be made again, what belongs to this computer, and secrets. Whoever adds a file with a secret to the folder either gives it the ending `.secret`, which `envconfig.Secret` does, or names it there. Only then is it in no backup. For a secret in the keyring, add its name to `SecretNames` in `internal/edge/secretnames.go`; the keyring cannot be listed, so `--with-secrets` would miss it.
 

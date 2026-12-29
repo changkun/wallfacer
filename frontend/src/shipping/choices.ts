@@ -3,7 +3,6 @@
 import type { Workspace } from '../api/types';
 import type { Hooks, Shipping, ShippingLand, ShippingProposal, ShippingReason, ShippingWhen } from '../api/types.gen';
 import { withList } from '../hooks/hooks';
-import type { IconName } from '../ui/icons';
 
 export type Proposal = ShippingProposal;
 
@@ -12,29 +11,36 @@ export const LANDS: Record<ShippingLand, string> = {
   here: 'on this computer', push: 'by push', pull: 'by pull request', pull_auto: 'by pull request with auto-merge',
 };
 
-export interface Choice { icon: IconName; name: string; does: string }
+interface Choice { name: string; does: string }
 
 export const MERGE: Record<ShippingLand, Choice> = {
-  here: { icon: 'branch', name: 'Local', does: 'Merges into your local branch. Nothing is pushed.' },
-  push: { icon: 'up', name: 'Push', does: 'Merges into your local branch and pushes it.' },
-  pull: { icon: 'pull', name: 'Pull request', does: 'Opens a pull request that you merge.' },
-  pull_auto: { icon: 'automation', name: 'Auto-merge', does: 'Opens a pull request. GitHub merges it when it is ready.' },
+  here: { name: 'Local', does: 'Into your local branch. Nothing is pushed.' },
+  push: { name: 'Push', does: 'Into your local branch, which is pushed.' },
+  pull: { name: 'Pull request', does: 'You merge the pull request.' },
+  pull_auto: { name: 'Auto-merge', does: 'GitHub merges the pull request when it is ready.' },
 };
 export const RELEASE: Record<ShippingWhen, Choice> = {
-  none: { icon: 'minus', name: 'None', does: 'Wallfacer does not release anything.' },
-  tag: { icon: 'tag', name: 'Tag', does: 'Pushes a tag for the version you choose.' },
-  landing: { icon: 'shipping', name: 'Every merge', does: 'Each merge is deployed or published automatically.' },
+  none: { name: 'None', does: 'Nothing is released from here.' },
+  tag: { name: 'Tag', does: 'You choose a version, and its tag is pushed.' },
+  landing: { name: 'Every merge', does: 'Each merge is deployed or published automatically.' },
 };
+/** The choices for a list to choose from. */
+export const optionsOf = <V extends string>(choices: Record<V, Choice>) =>
+  (Object.entries(choices) as [V, Choice][]).map(([value, { name, does }]) => ({ value, label: name, hint: does }));
+
+/** "make check → Pull request → Tag" */
+export const wayOf = ({ shipping, check }: Pick<Offer, 'shipping' | 'check'>) =>
+  [check, MERGE[shipping.land].name, shipping.release === 'none' ? '' : RELEASE[shipping.release].name].filter(Boolean).join(' → ');
 
 const FOUND: Record<Exclude<ShippingReason, 'organization'>, string> = {
-  pull_only: 'takes pull requests only', queue: 'has a merge queue', tags: 'is released by version tags', deploys: 'is deployed with every merge',
+  pull_only: 'pull requests only', queue: 'merge queue', tags: 'version tags', deploys: 'deployed with every merge',
 };
 
-/** "This repository is released by version tags (v0.8.0)." */
-export function found({ names, reasons }: Pick<Offer, 'names' | 'reasons'>, tag: string | undefined, several: boolean): string {
-  if (reasons.includes('organization')) return 'Your organization suggests this setup.';
-  const says = reasons.flatMap((r) => (r === 'organization' ? [] : [`${FOUND[r]}${r === 'tags' && tag ? ` (${tag})` : ''}`]));
-  return `${names.join() || (several ? 'Each repository' : 'This repository')} ${says.join(' and ')}.`;
+/** Why it is suggested: "Found in web: merge queue, version tags (v0.8.0)" */
+export function found({ names, reasons }: Pick<Offer, 'names' | 'reasons'>, tag?: string): string {
+  if (reasons.includes('organization')) return 'From your organization';
+  const all = reasons.flatMap((r) => (r === 'organization' ? [] : [`${FOUND[r]}${r === 'tags' && tag ? ` (${tag})` : ''}`]));
+  return `Found${names.length ? ` in ${names.join()}` : ''}: ${all.join(', ')}`;
 }
 
 type Choices = { shipping: Shipping } | { shipping_of: Record<string, Shipping> };

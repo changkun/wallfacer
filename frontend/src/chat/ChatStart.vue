@@ -63,6 +63,7 @@ function press({ command }: ChatStart) {
   align-items: center;
   gap: 12px;
   margin: 0;
+  padding: 0 8px;
   color: var(--ink-2);
 }
 .start__files {

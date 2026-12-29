@@ -185,6 +185,9 @@ marked, and a card shows the one fact that matters now:
 
 ## The shipping page
 
+*The order of the page and what stands in it was changed on 2026-12-29, see
+[One Purpose per Page](../shared/one-purpose-per-page.md#shipping). What follows holds except for the drawing.*
+
 **Shipping** is a page of the workspace, in the rail below Plan. It answers: is `main`
 healthy, what is on its way there, and what do users not have yet?
 
@@ -265,10 +268,13 @@ the way back has to be as short.
 
 - **The commit**: the newest on `main` whose checks have passed. An older one can be
   chosen.
-- **The version**: the last tag with its last number raised. The other two numbers are one
-  press away. A repository with another form of version types it.
-- **What is in it**: the tasks since the last tag, by title. This is the message of the
-  tag, and can be edited.
+- **The version** follows from the changes: the first number for one that others have to
+  follow, the middle one for a feature, and the last one for everything else. While the first number is
+  0, the middle one stands for both. The other numbers are one press away, and a repository
+  with another form of version types it.
+- **What is in it**: one line for each task since the last tag, and for each fix or feature
+  that no task made. Housekeeping without a task stays out, and a count of commits never
+  gets in, because the readers are users. This is the message of the tag, and can be edited.
 
 Then one of two things happens, by the settings:
 

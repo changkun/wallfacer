@@ -86,7 +86,8 @@ goes to the last chat about the spec that has the focus, or to a new one.
 
 - `ConversationView.vue`: the messages, what waits, and the field. It opens at
   the end and stays there until the person scrolls back. They are one pane, and
-  the field stays at its foot while the messages scroll beneath it. An empty chat
+  the field stays at its foot while the messages scroll beneath it. On the Chat page an
+  empty chat begins with the work (below). Without any, and in the other places, it
   asks a question over the field and has what chats are often used for below it
   (`ChatStart.vue`), a little above the middle of the page.
 - `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
@@ -96,14 +97,36 @@ goes to the last chat about the spec that has the focus, or to a new one.
   Settings › Appearance, since it is chosen once. The field has the menus for `@`
   and `/`; `mentions.ts` gives the files to other forms too.
 - `WaitingList.vue`: the messages that wait.
-- `ChatTitle.vue`: the name, the usage and the actions, in the bar on the Chat page. A
-  new chat has none of them. In the window and on Plan
-  the name also opens the other chats.
-- `ChatList.vue`: the chats by age, and the archive.
+- `ChatTitle.vue`: the name, the cost and the actions, in the bar on the Chat page. A
+  tight bar has the cost in its menu. The model is in the field and not here a second
+  time. A new chat has none of them. In the window and on Plan the name also opens the
+  other chats.
+- `ChatList.vue`: the chats by age, each with what came of it (`outcome.ts`: "2 tasks, 1
+  waiting"), and the archive. On a phone a row has no buttons: what can be done with a
+  chat is in the menu of the open one.
+
+## What Chat begins with
+
+Agents do the work and a person decides, so Chat begins with what is to be decided and not
+with old chats. `WorkNow.vue` has the tasks that need the person and those at work
+(`needsPerson` in `task/now.ts`), above the field. A row that waits has the reason in full
+(`reasonOf`, from the notes of the card) and the main step of the task (`mainActionFor` in
+`task/actions.ts`), the same that its card has. Where no step is right in most cases, as
+after a failed check, there is none, and the row opens the task. With work the field is at the
+foot from the beginning, on both devices; without, a computer has it in the middle.
+
+A computer goes on with the chat that was open last for an hour after its last message
+(`RESUMED_MS` in `chats.ts`), and begins anew after that. A narrow screen has three addresses:
+
+| Address | Shows | Bar of the pages |
+|---|---|---|
+| `/chat` | the beginning, whatever was open | yes |
+| `/chat?view=chat` | the open chat; the way back leads to the beginning | no |
+| `/chat?view=all` | the list, which one icon in the bar opens | no |
 
 The messages and the field share both edges and are at most 760px wide. On the
-Chat page the list has a width of 200px to 480px; below 900px it is a layer over
-the chat. The window can be moved and resized; below 640px it takes the width of
+Chat page the list has a width of 200px to 480px; below 900px it is a page of its own.
+The window can be moved and resized; below 640px it takes the width of
 the screen. The frame that the person chose is kept for a larger one.
 
 ## Tests

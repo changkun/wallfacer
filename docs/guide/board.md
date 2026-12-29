@@ -32,6 +32,23 @@ A press on the name of a column folds it into a narrow strip, and another opens 
 
 Point at the number in the header of a column to see what its tasks have cost.
 
+On a phone the board is one page. It begins with **Waiting**, then come **In progress**, **Backlog** and **Done**. A part without tasks is not there. The backlog has one line for each task, in the order in which they start. **Done** is closed; press it to open it.
+
+## What a card shows
+
+Below its title a card has what you need to know in its state:
+
+| Column | On the card |
+|---|---|
+| **Backlog** | What the task is blocked by, or when it starts. |
+| **In progress** | What the agent does now and for how long. A thin bar is there if the task has a budget, and shows how much of it is used. |
+| **Waiting** | The question of the agent, or the last sentence of its answer. If something has failed, that is there instead. "2 of 3" means that two of three [requirements](#checks) are checked. The time is how long the task has waited for you. |
+| **Done** | The size of the change, and the branch it was merged into. |
+
+The model, the project, a tag or the person is there only if it differs between your tasks. Point at the title to see when the task was created or changed. **View** has [larger cards](#showing-the-board-your-way) with more on them.
+
+A waiting task with a failed check, a requirement that is not checked or a question has no **Merge** button on its card. Open the task and deal with that first. To merge it all the same, use the menu **⋯**.
+
 If Wallfacer cannot read the file of a task, for example because the computer lost its power while the file was written, a line above the columns says so and names the folder of the task. The other tasks are not affected. A [backup](backup.md) may have the missing one. The line goes away when the folder is moved elsewhere and Wallfacer is started again.
 
 ## Writing a task
@@ -73,7 +90,7 @@ Your browser keeps your last choice between **Later** and **Now** for the next t
 
 **Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Checks](#checks). Tests and reviews go by them too. You can leave the field empty: the agent then lists what your text asks for.
 
-**Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The open task shows what is used, as in "31 of 45 min". Once it is all, the card shows it too, in the color of a warning. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
+**Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The open task shows what is used, as in "31 of 45 min". The card has a bar for it while an agent works, which changes its color when the budget is used up. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
 
 A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card. If the text was changed elsewhere while you wrote, for example in a chat about the task, yours does not replace it: the form shows both, and you choose which one stays.
 
@@ -170,7 +187,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 
 When a task stays in the queue because of the branch itself, the reason is below the branch in the navigation. See [Branches](workspaces.md#branches).
 
-After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
+After a test passed, others may be merged before the task. The open task then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
 
 ## The states of a task
 
@@ -243,7 +260,7 @@ An agent that has changed files shows how it checked each requirement: those tha
 | **Not checked** | Nothing. The reason is below the line if the agent has given one |
 | **Before the last change** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
-These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
+These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task shows how many are checked, such as "1 of 3", or "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
@@ -302,9 +319,9 @@ Once the work is on its way, the task shows how far it is: its pull request with
 
 ## Finding a task
 
-The field in the bar over the page filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
+The field in the bar over the page filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task; one with up to three letters has to begin a word there. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same, except on a phone.
 
-**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you, each with the reason, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too. What contains your words comes first, with the words marked; from four letters on, a name that only has them in order is found as well, further down.
+**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you, each with the reason, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too. What contains your words comes first, with the words marked. Up to three letters are looked for at the beginning of words only: "re" finds "report", and not "there". From four letters on, a name that only has them in order is found as well, further down.
 
 Notes are found by their title, their people and all of their text, events by their title, place and people. An event opens in its week. Those to come are listed first, then the past ones. A series is found once, with its next event. Your own events are found from a year back to a year ahead, those of a connected calendar up to 60 days ahead. A calendar that you have hidden is left out.
 
@@ -330,7 +347,7 @@ An `@` at the start of the filter takes you to the search too.
 
 The menu **…** of **Done** has which finished tasks are shown: **All**, those of the past **Week**, or **None**. While some are not shown, the head of the column has their number; press it to see them again.
 
-On a phone the board has one arrangement and no menu **View**.
+On a phone the board has [one arrangement](#columns) and no menu **View**. A card has no menu either: open the task for its other actions.
 
 A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.
 
@@ -344,9 +361,9 @@ The button in the bar over the page opens the switches of the automation. Each o
 
 ## Archive and trash
 
-**Archive** takes a finished or cancelled task off the board. In the menu **…** of **Done** it does so for the whole column, but only for the tasks that are shown. Archived tasks stand under **Archived** at the end of the Done column or of the list, and the search finds them.
+**Archive** takes a finished or cancelled task off the board. In the menu **…** of **Done** it does so for the whole column, but only for the tasks that are shown. On a phone this is **Archive all**, below the finished tasks. Archived tasks are under **Archived**, right below the last finished one, and the search finds them.
 
-**Delete** moves a task to the trash; the button in the bar over the page opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
+**Delete** moves a task to the trash. **Trash**, beside **Archived**, opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
 
 ## See also
 
