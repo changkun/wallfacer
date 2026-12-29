@@ -2,10 +2,10 @@
 // Why nothing lands on the branch of a folder, and what gets it going again; nothing
 // where work lands. Commits of a person are never moved without a press here.
 import { computed } from 'vue';
-import { ApiError, api } from '../api/client';
+import { ApiError } from '../api/client';
 import { plural } from '../lib/format';
 import { useWhileSeen } from '../ui/whileSeen';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import { useLineQuestions } from './questions';
 
@@ -34,7 +34,7 @@ function withFiles(e: unknown): unknown {
 }
 const settle = useAction(async () => {
   try {
-    await api('POST', inWorkspace('/git/line-questions'), { folder: props.folder });
+    await call('POST /git/line-questions', { body: { folder: props.folder } });
   } catch (e) {
     throw withFiles(e);
   } finally {
