@@ -84,7 +84,8 @@ func (b *Board) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusAccepted, chatOutcomeResponse{Status: outcome})
 }
 
-// checkMessage refuses what no chat could answer, now or later.
+// checkMessage refuses what no chat could answer, now or later. Without an ID it is the message
+// that begins the first chat of the workspace.
 func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, id string, req *sendMessageRequest) (agentsession.Outgoing, *refusal) {
 	switch {
 	case strings.TrimSpace(req.Message) == "" && len(req.Files) == 0:
@@ -101,7 +102,7 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 	if refused != nil {
 		return agentsession.Outgoing{}, refused
 	}
-	if _, err := chats.Meta(id); err != nil {
+	if _, err := chats.Meta(id); id != "" && err != nil {
 		return agentsession.Outgoing{}, chatRefusal(err)
 	}
 	if command, _, is := b.commandRegistry.In(req.Message); is && command.OnSpec && req.FocusedSpec == "" {
@@ -112,6 +113,13 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 	}
 	message.FocusedSpec, message.FocusedTask = req.FocusedSpec, task
 	message.Sender = senderOf(ctx)
+	if id == "" {
+		first, err := chats.Create("", "", agentsession.ResumeInfo{})
+		if err != nil {
+			return agentsession.Outgoing{}, chatRefusal(err)
+		}
+		message.Thread = first.ID
+	}
 	return message, nil
 }
 

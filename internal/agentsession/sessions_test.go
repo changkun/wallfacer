@@ -76,12 +76,13 @@ func TestThreadManager_CreateRenameArchive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewThreadManager: %v", err)
 	}
-	// Fresh load seeds a default "Chat 1" thread.
-	threads := tm.List(false)
-	if len(threads) != 1 || threads[0].Name != "Chat 1" {
-		t.Fatalf("expected default Chat 1, got %+v", threads)
+	if threads := tm.List(true); len(threads) != 0 || tm.ActiveID() != "" {
+		t.Fatalf("a workspace in which nobody has written has the chats %+v", threads)
 	}
-	defaultID := threads[0].ID
+	first, err := tm.Create("", "", ResumeInfo{})
+	if err != nil || first.Name != "Chat 1" {
+		t.Fatalf("the first chat is %+v (%v), want Chat 1", first, err)
+	}
 
 	meta, err := tm.Create("", "", ResumeInfo{})
 	if err != nil {
@@ -103,8 +104,8 @@ func TestThreadManager_CreateRenameArchive(t *testing.T) {
 		t.Fatalf("Archive: %v", err)
 	}
 	visible := tm.List(false)
-	if len(visible) != 1 || visible[0].ID != defaultID {
-		t.Errorf("after archive, visible = %+v; want only default thread", visible)
+	if len(visible) != 1 || visible[0].ID != first.ID {
+		t.Errorf("after archive, visible = %+v; want only the first", visible)
 	}
 	all := tm.List(true)
 	if len(all) != 2 {
@@ -123,7 +124,8 @@ func TestThreadManager_SessionIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewThreadManager: %v", err)
 	}
-	a := tm.List(false)[0].ID
+	first, _ := tm.Create("A", "", ResumeInfo{})
+	a := first.ID
 	b, _ := tm.Create("B", "", ResumeInfo{})
 	sa, err := tm.Store(a)
 	if err != nil {
@@ -151,11 +153,11 @@ func TestThreadManager_ActiveFallsBackWhenArchived(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewThreadManager: %v", err)
 	}
-	first := tm.ActiveID()
+	first, _ := tm.Create("First", "", ResumeInfo{})
 	second, _ := tm.Create("Second", "", ResumeInfo{})
 	// Archive the active thread — manager should pick the next available
 	// non-archived thread as the new active.
-	if err := tm.Archive(first); err != nil {
+	if err := tm.Archive(first.ID); err != nil {
 		t.Fatalf("Archive: %v", err)
 	}
 	if tm.ActiveID() != second.ID {
@@ -168,7 +170,8 @@ func TestThreadManager_SetActiveID_RejectsArchived(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := tm.List(false)[0].ID
+	first, _ := tm.Create("A", "", ResumeInfo{})
+	a := first.ID
 	b, _ := tm.Create("B", "", ResumeInfo{})
 	if err := tm.Archive(b.ID); err != nil {
 		t.Fatal(err)

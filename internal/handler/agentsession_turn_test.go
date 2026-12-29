@@ -136,7 +136,9 @@ func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, 
 	t.Helper()
 	agent := &scriptedAgent{turns: turns}
 	runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
-	return turnFixtureOf(newHandler(t, s, runner, t.TempDir(), workspaces, nil), agent, runner)
+	f := turnFixtureOf(newHandler(t, s, runner, t.TempDir(), workspaces, nil), agent, runner)
+	firstChat(t, f.session)
+	return f
 }
 
 func turnFixtureOf(b *Board, agent *scriptedAgent, runner *runnertest.MockRunner) *turnFixture {
@@ -1334,6 +1336,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 				onLaunch: func() { openTestBoard(t, h, other.ID) },
 			}}
 			f := turnFixtureOf(openTestBoard(t, h, own.ID), agent, runner)
+			firstChat(t, f.session)
 			_, conversation := f.thread(t)
 			body := map[string]any{"message": "write it"}
 			id := seedTask(t, f.store, store.TaskStatusBacklog)
@@ -1412,6 +1415,33 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 	history := newStaticWorkspaceHandler(t, nil)
 	rec := callRoute(t, history.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`)
 	wantResponse(t, rec, http.StatusServiceUnavailable, "no_workspace")
+}
+
+// TestAgentTurn_FirstChat writes in a workspace that has no chat. A refused message leaves it
+// so, and the first one that is taken makes the chat it stands in.
+func TestAgentTurn_FirstChat(t *testing.T) {
+	t.Parallel()
+	agent := &scriptedAgent{turns: []scriptedTurn{{stdout: agentReply("s1", "Hello.")}}}
+	runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := turnFixtureOf(newHandler(t, s, runner, t.TempDir(), []string{t.TempDir()}, nil), agent, runner)
+	chats := f.session.Sessions()
+
+	wantResponse(t, callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/x", `{"message":" "}`), http.StatusBadRequest, "chat_message_empty")
+	if all := chats.List(true); len(all) != 0 {
+		t.Fatalf("chats before the first message = %+v, want none", all)
+	}
+	f.sendAccepted(t, map[string]any{"message": "hi"})
+	all := chats.List(true)
+	if len(all) != 1 || chats.ActiveID() != all[0].ID {
+		t.Fatalf("chats = %+v with %q active, want the one of the message", all, chats.ActiveID())
+	}
+	if messages := f.messages(t); len(messages) != 2 || messages[0].Content != "hi" {
+		t.Errorf("messages = %+v, want the first one and its answer", messages)
+	}
 }
 
 // TestAgentTurn_UnusableMessageLog puts a directory where the message log

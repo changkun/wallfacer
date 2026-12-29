@@ -25,10 +25,12 @@ import (
 
 func newAgentSessionWithStore(t *testing.T) *agentsession.Runtime {
 	t.Helper()
-	return agentsession.New(agentsession.Config{
+	p := agentsession.New(agentsession.Config{
 		Fingerprint: "test-fp",
 		ConfigDir:   t.TempDir(),
 	})
+	firstChat(t, p)
+	return p
 }
 
 func TestGetAgentMessages_Empty(t *testing.T) {
@@ -51,6 +53,16 @@ func TestGetAgentMessages_Empty(t *testing.T) {
 	if len(msgs) != 0 {
 		t.Errorf("expected 0 messages, got %d", len(msgs))
 	}
+}
+
+// firstChat makes the first chat of a workspace, which is its active one, and returns its ID.
+func firstChat(t *testing.T, p *agentsession.Runtime) string {
+	t.Helper()
+	chat, err := p.Sessions().Create("", "", agentsession.ResumeInfo{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return chat.ID
 }
 
 // activeThreadStore resolves the runtime's active thread to its conversation

@@ -73,7 +73,7 @@ type Manager struct {
 	given    []Outgoing // those in their chats that have no reply yet
 }
 
-// NewThreadManager opens the chats in root. Where there are none yet it makes the first one.
+// NewThreadManager opens the chats in root.
 func NewThreadManager(root string) (*Manager, error) {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return nil, err
@@ -92,10 +92,7 @@ func (m *Manager) load() error {
 		if err := json.Unmarshal(data, &m.manifest, jsonopt.Read); err != nil {
 			return fmt.Errorf("thread manifest: %w", err)
 		}
-	case errors.Is(err, os.ErrNotExist):
-		if _, err := m.Create("", "", ResumeInfo{}); err != nil {
-			return fmt.Errorf("make the first thread: %w", err)
-		}
+	case errors.Is(err, os.ErrNotExist): // nobody has written anything yet
 	default:
 		return fmt.Errorf("read thread manifest: %w", err)
 	}
@@ -116,7 +113,7 @@ func (m *Manager) loadActive() error {
 	}
 	var f activeThreadFile
 	if err := json.Unmarshal(data, &f, jsonopt.Read); err != nil {
-		//nolint:nilerr // a file that does not parse leaves the default thread active
+		//nolint:nilerr // a file that does not parse leaves the first visible thread active
 		return nil
 	}
 	m.active = f.ActiveThreadID
@@ -159,7 +156,7 @@ func (m *Manager) List(includeArchived bool) []SessionMeta {
 
 // Create adds a thread to a project and returns its metadata. Without a name it is called
 // "Chat N". The session says what the thread is about; the zero value leaves that
-// to its first message. The new thread does not become the active one.
+// to its first message. The first one is active; no later one becomes it.
 func (m *Manager) Create(name, project string, session ResumeInfo) (SessionMeta, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -181,6 +178,9 @@ func (m *Manager) Create(name, project string, session ResumeInfo) (SessionMeta,
 		return SessionMeta{}, err
 	}
 	m.stores[meta.ID] = conversation
+	if m.active == "" {
+		m.activateFirstVisible()
+	}
 	return meta, nil
 }
 
