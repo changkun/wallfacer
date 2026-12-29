@@ -204,7 +204,7 @@ func (x *taskRun) runDue(ctx context.Context, d due) (hookEnd, error) {
 // when the agent was told of it: it can have put right what is not among the files, such as a
 // package that was missing.
 func (x *taskRun) knows(task *store.Task, run store.HookRun) (hooks.Outcome, bool) {
-	if x.anew || run.Trees == nil {
+	if x.again == run.Of || run.Trees == nil {
 		return "", false
 	}
 	if task.HasPassed(run) {

@@ -234,8 +234,8 @@ func (r *Runner) TestBackground(taskID uuid.UUID, prompt string) {
 }
 
 // HooksBackground runs the hooks of finished work and returns at once. See [Runner.RunHooks].
-func (r *Runner) HooksBackground(taskID uuid.UUID, anew bool) {
-	r.taskBackground("run", taskID, func() { r.RunHooks(taskID, anew) })
+func (r *Runner) HooksBackground(taskID uuid.UUID, again string) {
+	r.taskBackground("run", taskID, func() { r.RunHooks(taskID, again) })
 }
 
 // taskBackground runs fn for a task on a goroutine that Shutdown waits for,

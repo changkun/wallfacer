@@ -158,14 +158,14 @@ func TestDone_WhatCannotRunIsForThePerson(t *testing.T) {
 	task = b.tell(task, "why?")
 	wantWaits(t, task, command+" unit: impossible")
 	b.again(task)
-	b.HooksBackground(task.ID, true)
+	b.HooksBackground(task.ID, task.Hooks[0].Of)
 	b.settle()
 	wantWaits(t, b.task(task), command+" unit: passed")
 	if ran() != "unit,unit" || len(b.taskLaunches()) != 2 {
 		t.Errorf("ran %s with %d turns, want it to run again without an agent", ran(), len(b.taskLaunches()))
 	}
 	b.again(task)
-	b.HooksBackground(task.ID, false)
+	b.HooksBackground(task.ID, "")
 	b.settle()
 	if wantWaits(t, b.task(task), command+" unit: passed"); ran() != "unit,unit" {
 		t.Errorf("ran %s although nothing is new", ran())
@@ -247,7 +247,7 @@ func TestDone_InTheFoldersThatHaveChanged(t *testing.T) {
 	// A hook that is not set any more says nothing about the work.
 	b.atDone()
 	b.again(task)
-	b.HooksBackground(task.ID, false)
+	b.HooksBackground(task.ID, "")
 	b.settle()
 	if got := outcomes(b.task(task)); strings.Contains(got, "all") {
 		t.Errorf("the runs are %s", got)
@@ -529,7 +529,7 @@ func TestDone_ThenTheAcceptedWorkLands(t *testing.T) {
 	})
 	got := b.land(b.addWork("work.txt", "edit"))
 	wantDone(t, got)
-	if outcomes(got) != "done: passed, landing: passed" {
+	if outcomes(got) != "landing: passed, done: passed" {
 		t.Errorf("the runs are %s", outcomes(got))
 	}
 

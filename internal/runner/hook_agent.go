@@ -58,7 +58,8 @@ func (i *instruction) follow(ctx context.Context, live io.Writer) hookEnd {
 		how, said = hooks.Impossible, "The agent took too long and was stopped."
 	case err != nil:
 		how = hooks.Impossible
-		said, _ = failureText(err)
+		sentence, printed := failureText(err)
+		said = strings.TrimSpace(sentence + "\n\n" + printed)
 	default:
 		if said = strings.TrimSpace(out.Answer); parseTestVerdict(said, nil, nil) != "pass" {
 			how, err = hooks.Failed, errNotPassed

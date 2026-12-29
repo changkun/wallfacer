@@ -99,7 +99,7 @@ func (r *Runner) KeepHooks(ctx context.Context) {
 	r.atEveryOpening(ctx, func(h home) {
 		for _, task := range h.store.ListTasksByStatus(ctx, store.TaskStatusInProgress) {
 			if r.hooking.takesUp(task.ID) {
-				r.HooksBackground(task.ID, false)
+				r.HooksBackground(task.ID, "")
 			}
 		}
 	})

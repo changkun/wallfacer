@@ -67,7 +67,6 @@ import type {
   Graph,
   HarnessID,
   HealthResponse,
-  HookMoment,
   Hooks,
   Invitation,
   IssueList,
@@ -1576,11 +1575,8 @@ export interface Routes {
     };
     answer: StatusAnswer;
   };
-  /** Runs the hooks of a waiting task again that ran when its agent was done. */
-  'POST /tasks/{id}/hooks': {
-    body: {
-      moment: HookMoment;
-    };
+  /** Runs a hook of a waiting task again that ran when its agent was done. */
+  'POST /tasks/{id}/hooks/{run}/again': {
     answer: StatusAnswer;
   };
   /** Trigger adversarial review verification for a task. */

@@ -4203,7 +4203,10 @@ export interface Task {
    * that is in progress has those that work now among them.
    */
   steps?: StepRun[];
-  /** Hooks are the last run of each hook in each folder, the last one last, see [HookRun]. */
+  /**
+   * Hooks are the last run of each hook in each folder, in the order in which these ran for the
+   * first time, see [HookRun].
+   */
   hooks?: HookRun[];
   /**
    * HookRounds is how many times in a row the agent was done and hooks failed on its work,

@@ -125,14 +125,22 @@ func TestHookOutput_OfARunUnderWay(t *testing.T) {
 	wantReply(t, a.get(a.seed(t, store.TaskStatusInProgress, ""), "/hooks/"+run+"/output"), http.StatusNotFound, `"code":"hook_output_not_found"`)
 }
 
-func TestRunHooks_OnlyOfWorkThatWaits(t *testing.T) {
+func TestRunHookAgain_OnlyOnWorkThatWaits(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	id := a.seed(t, store.TaskStatusWaiting, "")
-	wantReply(t, a.post(id, "/hooks", `{"moment":"landing"}`), http.StatusUnprocessableEntity, `"code":"hook_moment_not_repeatable"`)
-	wantReply(t, a.post(id, "/hooks", `{"moment":"done"}`), http.StatusOK, `"running"`)
+	run := func(at hooks.Moment) string {
+		t.Helper()
+		run, err := a.s.BeginHook(t.Context(), id, store.HookRun{Name: "make check", Moment: at, Of: "a", Folder: "/repo"})
+		must(t, err)
+		return "/hooks/" + run + "/again"
+	}
+	done, landing := run(hooks.Done), run(hooks.Landing)
+	wantReply(t, a.post(id, landing, ""), http.StatusConflict, `"code":"hook_not_repeatable"`)
+	wantReply(t, a.post(id, "/hooks/other/again", ""), http.StatusConflict, `"code":"hook_not_repeatable"`)
+	wantReply(t, a.post(id, done, ""), http.StatusOK, `"running"`)
 	if task, err := a.s.GetTask(t.Context(), id); err != nil || task.Status != store.TaskStatusInProgress || len(a.r.RunBackgroundCalls) != 1 {
 		t.Errorf("the task is %s with %d runs, %v", task.Status, len(a.r.RunBackgroundCalls), err)
 	}
-	wantReply(t, a.post(id, "/hooks", `{"moment":"done"}`), http.StatusConflict, `"code":"task_not_waiting"`)
+	wantReply(t, a.post(id, done, ""), http.StatusConflict, `"code":"task_not_waiting"`)
 }

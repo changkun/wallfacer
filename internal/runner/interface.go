@@ -30,7 +30,7 @@ type Interface interface {
 	// Task execution.
 	RunBackground(taskID uuid.UUID)
 	TestBackground(taskID uuid.UUID, prompt string)
-	HooksBackground(taskID uuid.UUID, anew bool)
+	HooksBackground(taskID uuid.UUID, again string)
 	HookReader(run string) *livelog.Reader
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
 

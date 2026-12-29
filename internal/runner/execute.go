@@ -28,9 +28,9 @@ type taskRun struct {
 	r       *Runner
 	task    *store.Task // as it was at the start
 	flow    flow.Flow
-	testing bool // the run verifies the work of an earlier one
-	hooks   bool // the run is only for the hooks of work that an earlier one has done
-	anew    bool // they run again, whatever they have come to before
+	testing bool   // the run verifies the work of an earlier one
+	hooks   bool   // the run is only for the hooks of work that an earlier one has done
+	again   string // the hook that runs whatever it has come to before, see [hooks.Hook.Of]
 
 	first, others briefing
 	testPrompt    string // of a test, which says all of what it is about
@@ -78,9 +78,9 @@ func (r *Runner) Test(taskID uuid.UUID, prompt string) {
 }
 
 // RunHooks runs the hooks for the moment done on the work of a task in progress, whose agents
-// have finished before. What follows from them is the same as after a turn. With anew they also
-// run when it is known what they come to on these files.
-func (r *Runner) RunHooks(taskID uuid.UUID, anew bool) {
+// have finished before. What follows from them is the same as after a turn. The hook again, by
+// its [hooks.Hook.Of], also runs when it is known what it comes to on these files.
+func (r *Runner) RunHooks(taskID uuid.UUID, again string) {
 	t := r.record(taskID)
 	task, err := t.read()
 	if err != nil {
@@ -88,7 +88,7 @@ func (r *Runner) RunHooks(taskID uuid.UUID, anew bool) {
 		return
 	}
 	x := r.emptyRun(t, task)
-	x.hooks, x.anew = true, anew
+	x.hooks, x.again = true, again
 	x.work(r.shutdownCtx)
 	if x.goesOn || r.wake(t) {
 		r.Run(taskID)

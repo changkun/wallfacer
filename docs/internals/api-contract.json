@@ -1972,9 +1972,9 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks",
-      "name": "RunHooks",
-      "description": "Runs the hooks of a waiting task again that ran when its agent was done.",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/again",
+      "name": "RunHookAgain",
+      "description": "Runs a hook of a waiting task again that ran when its agent was done.",
       "tags": [
         "tasks"
       ]

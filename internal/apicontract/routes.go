@@ -1212,8 +1212,8 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/hooks", Name: "RunHooks",
-		Description: "Runs the hooks of a waiting task again that ran when its agent was done.",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/again", Name: "RunHookAgain",
+		Description: "Runs a hook of a waiting task again that ran when its agent was done.",
 		Tags:        []string{"tasks"},
 	},
 	{

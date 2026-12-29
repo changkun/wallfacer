@@ -145,7 +145,7 @@ func (m *MockRunner) RunBackground(taskID uuid.UUID) {
 func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
 
 // HooksBackground records the hooks as a run, too.
-func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ bool) { m.RunBackground(taskID) }
+func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
 
 // HookReader reads HookLive, whichever run is asked for.
 func (m *MockRunner) HookReader(string) *livelog.Reader {
