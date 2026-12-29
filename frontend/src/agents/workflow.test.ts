@@ -8,7 +8,7 @@ const step = (agent_slug: string, over: Partial<FlowStep> = {}): FlowStep => ({ 
 const flow = (over: Partial<Flow> = {}): Flow => ({ slug: 'mine', name: 'Mine', builtin: false, steps: [step('a'), step('b'), step('c')], ...over });
 /** "a b,c" for a first and then b beside c. */
 const plain = (stages: Step[][]) => stages.map((stage) => stage.map((s) => s.agent).join()).join(' ');
-const stages = (text: string) => text.split(' ').map((stage) => stage.split(',').map((agent): Step => ({ agent, name: agent, optional: false, from: '', backTo: '', atMost: 3 })));
+const stages = (text: string) => text.split(' ').map((stage) => stage.split(',').map((agent): Step => ({ agent, name: agent, optional: false, from: '', taskOnly: false, backTo: '', atMost: 3 })));
 
 test('steps are one stage when one of them names the other, also over a third', () => {
   expect(plain(stagesOf([step('a'), step('b'), step('c', { run_in_parallel_with: ['b'] })]))).toBe('a b,c');
@@ -23,10 +23,10 @@ test('a workflow that is saved as it was keeps everything it had', () => {
   })), 'mine');
   expect(body).toMatchObject({ slug: 'mine', name: 'Mine', description: 'Finds and mends', dynamic: false });
   expect(body.steps).toEqual([
-    { agent_slug: 'a', optional: false, input_from: '', back_to: '', at_most: 0, run_in_parallel_with: [] },
-    { agent_slug: 'b', optional: true, input_from: 'a', back_to: '', at_most: 0, run_in_parallel_with: ['c'] },
-    { agent_slug: 'c', optional: false, input_from: '', back_to: '', at_most: 0, run_in_parallel_with: ['b'] },
-    { agent_slug: 'd', optional: false, input_from: '', back_to: 'b', at_most: 5, run_in_parallel_with: [] },
+    { agent_slug: 'a', optional: false, input_from: '', task_only: false, back_to: '', at_most: 0, run_in_parallel_with: [] },
+    { agent_slug: 'b', optional: true, input_from: 'a', task_only: false, back_to: '', at_most: 0, run_in_parallel_with: ['c'] },
+    { agent_slug: 'c', optional: false, input_from: '', task_only: false, back_to: '', at_most: 0, run_in_parallel_with: ['b'] },
+    { agent_slug: 'd', optional: false, input_from: '', task_only: false, back_to: 'b', at_most: 5, run_in_parallel_with: [] },
   ]);
 });
 
@@ -74,8 +74,8 @@ test('what keeps a workflow from being saved is said', () => {
   expect(problemOf({ ...draft, name: ' ' })).toBe('Enter a name.');
   expect(problemOf({ ...draft, stages: [] })).toBe('Add at least one agent.');
   expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { name: '' }) })).toBe('The agent “b” no longer exists. Remove it.');
-  expect(problemOf({ ...draft, how: 'mesh', depth: 0 })).toBe('Enter 1 or more handoffs.');
-  for (const atMost of [0, 11, 2.5, NaN]) expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { backTo: 'a', atMost }) })).toBe('Enter 1 to 10 returns.');
+  expect(problemOf({ ...draft, how: 'mesh', depth: 0 })).toBe('Enter 1 or more hand-offs.');
+  for (const atMost of [0, 11, 2.5, NaN]) expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { backTo: 'a', atMost }) })).toBe('Enter 1 to 10 rounds.');
   // How often says nothing where the work is not sent back.
   expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { atMost: NaN }) })).toBe('');
 });

@@ -23,6 +23,8 @@ export interface Step {
   optional: boolean;
   /** The one agent whose answer it gets, or '' for the answers of all before it. */
   from: string;
+  /** Whether it gets the task and no answers. */
+  taskOnly: boolean;
   /** The agent that gets the work again when this one finds it wanting, or '' for one that does not judge. */
   backTo: string;
   /** How often it can send the work back. */
@@ -57,7 +59,7 @@ export function stagesOf(steps: readonly FlowStep[] | null | undefined): Step[][
     for (const step of stage) for (const other of [...left]) if (beside(step, other) && left.delete(other)) stage.push(other);
     stage.sort((a, b) => all.indexOf(a) - all.indexOf(b));
     stages.push(stage.map((s) => ({
-      agent: s.agent_slug, name: s.agent_name ?? '', optional: !!s.optional, from: s.input_from ?? '', backTo: s.back_to ?? '', atMost: s.at_most || DEFAULT_ROUNDS,
+      agent: s.agent_slug, name: s.agent_name ?? '', optional: !!s.optional, from: s.input_from ?? '', taskOnly: !!s.task_only, backTo: s.back_to ?? '', atMost: s.at_most || DEFAULT_ROUNDS,
     })));
   }
   return stages;
@@ -87,7 +89,8 @@ export function bodyOf(draft: Workflow, slug: string) {
     dynamic: planned, topology: draft.how === 'mesh' ? 'mesh' : 'orchestrator-worker',
     max_handoff_depth: draft.how === 'mesh' ? draft.depth : 0,
     steps: draft.stages.flatMap((stage) => stage.map((step) => ({
-      agent_slug: step.agent, optional: step.optional, input_from: before(step, step.from),
+      agent_slug: step.agent, optional: step.optional, input_from: step.taskOnly ? '' : before(step, step.from),
+      task_only: !planned && step.taskOnly && !!sourcesFor(draft.stages, step.agent).length,
       back_to: before(step, step.backTo), at_most: before(step, step.backTo) ? step.atMost : 0,
       run_in_parallel_with: stage.filter((other) => other !== step).map((other) => other.agent),
     }))),
@@ -102,8 +105,8 @@ export function problemOf(draft: Workflow): string {
   const missing = steps.find((s) => !s.name);
   if (missing) return `The agent “${missing.agent}” no longer exists. Remove it.`;
   const whole = (n: number, most: number) => Number.isInteger(n) && n > 0 && n <= most;
-  if (draft.how === 'mesh' && !whole(draft.depth, Infinity)) return 'Enter 1 or more handoffs.';
-  return steps.every((s) => !s.backTo || whole(s.atMost, MOST_ROUNDS)) ? '' : `Enter 1 to ${MOST_ROUNDS} returns.`;
+  if (draft.how === 'mesh' && !whole(draft.depth, Infinity)) return 'Enter 1 or more hand-offs.';
+  return steps.every((s) => !s.backTo || whole(s.atMost, MOST_ROUNDS)) ? '' : `Enter 1 to ${MOST_ROUNDS} rounds.`;
 }
 
 /** Who works in it and how, in a few words, for a list. */
@@ -125,7 +128,7 @@ export function sourcesFor(stages: Step[][], agent: string): Step[] {
 /** With an agent as a stage of its own, which becomes the one at the given place. */
 export function added(stages: Step[][], agent: Pick<Agent, 'slug' | 'title'>, at: number): Step[][] {
   if (stageOf(stages, agent.slug) >= 0) return stages;
-  return stages.toSpliced(at, 0, [{ agent: agent.slug, name: agent.title || agent.slug, optional: false, from: '', backTo: '', atMost: DEFAULT_ROUNDS }]);
+  return stages.toSpliced(at, 0, [{ agent: agent.slug, name: agent.title || agent.slug, optional: false, from: '', taskOnly: false, backTo: '', atMost: DEFAULT_ROUNDS }]);
 }
 
 export function removed(stages: Step[][], agent: string): Step[][] {

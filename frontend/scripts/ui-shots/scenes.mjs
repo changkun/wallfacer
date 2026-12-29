@@ -581,7 +581,7 @@ export const SCENES = {
   'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
   'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
-  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Coordination', /^As peers/) },
+  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'They hand it to each other') },
   'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
   'workflow-gone': { at: '/agents/workflow/gone' },
   'agent-built-in': { at: '/agents/agent/commit-msg' },

@@ -5,7 +5,7 @@ import type { Coordination, Step } from './workflow';
 /** "a b,c>a" for a first, and then b beside c, which sends work back to a. */
 const stages = (text: string): Step[][] => text.split(' ').filter(Boolean).map((stage) => stage.split(',').map((one) => {
   const [agent, backTo = ''] = one.split('>');
-  return { agent, name: agent, optional: false, from: '', backTo, atMost: 3 };
+  return { agent, name: agent, optional: false, from: '', taskOnly: false, backTo, atMost: 3 };
 }));
 const at = (drawing: Drawing, id: string) => drawing.boxes.find((b) => b.id === id)!;
 const pairs = (drawing: Drawing, kind: string) => drawing.lines.filter((l) => l.kind === kind).map((l) => `${l.from}>${l.to}`);

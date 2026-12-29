@@ -155,8 +155,8 @@ test('a card opens its workflow, and the way back leads to all of them', async (
   expect(router.currentRoute.value.path).toBe('/agents/workflow/review-twice');
   expect(heading()).toBe('Review twice');
   await goTo(/^Team/);
-  expect(control('Coordination').textContent).toContain('As peers');
-  expect(textIn(field('Maximum handoffs'))).toBe('4');
+  expect(control('Order').textContent).toContain('They hand it to each other');
+  expect(textIn(field('Hand-offs in a row'))).toBe('4');
 });
 
 test('what is gone is said to be gone', async () => {
@@ -183,9 +183,9 @@ test('saving a workflow keeps what each step gets and what runs beside it', asyn
   const [body] = server.sent('PUT /api/flows/review-twice') as { description: string; steps: unknown[] }[];
   expect(body.description).toBe('Two looks');
   expect(body.steps).toEqual([
-    { agent_slug: 'scout', optional: false, input_from: '', back_to: '', at_most: 0, run_in_parallel_with: [] },
-    { agent_slug: 'impl', optional: true, input_from: 'scout', back_to: '', at_most: 0, run_in_parallel_with: ['critic'] },
-    { agent_slug: 'critic', optional: false, input_from: '', back_to: '', at_most: 0, run_in_parallel_with: ['impl'] },
+    { agent_slug: 'scout', optional: false, input_from: '', task_only: false, back_to: '', at_most: 0, run_in_parallel_with: [] },
+    { agent_slug: 'impl', optional: true, input_from: 'scout', task_only: false, back_to: '', at_most: 0, run_in_parallel_with: ['critic'] },
+    { agent_slug: 'critic', optional: false, input_from: '', task_only: false, back_to: '', at_most: 0, run_in_parallel_with: ['impl'] },
   ]);
   expect(control('Save')).toHaveProperty('disabled', true);
 });
@@ -193,19 +193,49 @@ test('saving a workflow keeps what each step gets and what runs beside it', asyn
 test('an agent can judge the work and send it back', async () => {
   const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('impl', 'Implementation'), step('critic', 'Careful critic')] }] });
   await press(/^Careful critic/, drawing());
-  await press(/^Returns rejected work/);
-  expect(control('Return to').textContent).toContain('Implementation');
-  await fill(field('Maximum returns'), '2');
+  await press('Send back until it passes');
+  expect(control('Send back to').textContent).toContain('Implementation');
+  await fill(field('Rounds'), '2');
   expect(drawing().textContent).toContain('max 2 times');
   expect(control(/^Careful critic/, drawing()).textContent).toContain('Checks the work');
   await press('Save');
   expect((server.sent('PUT /api/flows/review-twice')[0] as { steps: unknown[] }).steps[2]).toMatchObject({ agent_slug: 'critic', back_to: 'impl', at_most: 2 });
 });
 
+test('an agent that judges the work ends the run when it fails', async () => {
+  const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('critic', 'Careful critic', { optional: true })] }] });
+  await press(/^Careful critic/, drawing());
+  expect(control('Continue if it fails').getAttribute('aria-checked')).toBe('true');
+  await press('Send back until it passes');
+  expect(() => control('Continue if it fails')).toThrow();
+  await press('Save');
+  expect((server.sent('PUT /api/flows/review-twice')[0] as { steps: unknown[] }).steps[1]).toMatchObject({ back_to: 'scout', optional: false });
+  await press('Send back until it passes');
+  expect(control('Continue if it fails').getAttribute('aria-checked')).toBe('false');
+});
+
+test('an agent gets the task with all answers, with one of them, or alone', async () => {
+  const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('impl', 'Implementation'), step('critic', 'Careful critic', { task_only: true })] }] });
+  const saved = () => (server.sent('PUT /api/flows/review-twice').at(-1) as { steps: unknown[] }).steps[2];
+  await press(/^Careful critic/, drawing());
+  expect(control('Input').textContent).toContain('Task only');
+  await press('Input');
+  await press('Task and the answer of Pathfinder');
+  await press('Save');
+  expect(saved()).toMatchObject({ input_from: 'scout', task_only: false });
+  await press('Input');
+  await press('Task only');
+  await press('Save');
+  expect(saved()).toMatchObject({ input_from: '', task_only: true });
+  // The first one has nothing else to get, and nobody to work beside or to send back to.
+  await press(/^Pathfinder/, drawing());
+  for (const name of ['Input', /^Runs at the same time/, 'Send back until it passes']) expect(() => control(name)).toThrow();
+});
+
 test('a workflow goes back to a fixed order for good', async () => {
   const { server } = await open('/agents/workflow/team');
-  await press('Coordination');
-  await press(/^In order/);
+  await press('Order');
+  await press('In sequence');
   await press('Save');
   expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ dynamic: false });
 });

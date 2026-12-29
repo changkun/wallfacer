@@ -68,10 +68,8 @@ function add(agent: string, at: number) {
   chosen.value = agent;
 }
 
-const WAYS: { value: Coordination; label: string; hint: string }[] = [
-  { value: 'sequence', label: 'In order', hint: 'One after another, or in parallel' },
-  { value: 'lead', label: 'Led by the first agent', hint: 'It assigns the work and combines the results' },
-  { value: 'mesh', label: 'As peers', hint: 'Each agent can hand work to any other' },
+const WAYS: { value: Coordination; label: string }[] = [
+  { value: 'sequence', label: 'In sequence' }, { value: 'lead', label: 'The first one hands out the work' }, { value: 'mesh', label: 'They hand it to each other' },
 ];
 
 const problem = computed(() => problemOf(draft.value));
@@ -137,9 +135,8 @@ function started(task: string) {
 
     <p v-if="saving.error.value" class="workflow__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="!builtin" class="workflow__how">
-      <span>Coordination</span>
-      <AppSelect v-model="draft.how" :options="WAYS" aria-label="Coordination" small />
-      <label v-if="draft.how === 'mesh'">max <input v-model.number="draft.depth" type="number" class="field" min="1" step="1" aria-label="Maximum handoffs"> handoffs</label>
+      <div class="workflow__of"><span>Order</span> <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" /></div>
+      <label v-if="draft.how === 'mesh'" class="workflow__of"><span>Hand-offs in a row</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
     </div>
     <WorkflowDrawing
       class="workflow__drawing" :stages="draft.stages" :how="draft.how" :offered="offered" :selected="step?.agent ?? ''" :agents="bySlug" :states="states"
@@ -164,15 +161,16 @@ function started(task: string) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 4px;
-  min-height: 28px;
+  gap: 8px 20px;
   font-size: var(--fs-base);
-  color: var(--ink-2);
 }
-.workflow__how .field {
-  display: inline-block;
-  width: 56px;
-  min-height: 24px;
+.workflow__of {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workflow__of > .field {
+  width: 64px;
 }
 .workflow__drawing {
   margin: 12px 0 24px;
