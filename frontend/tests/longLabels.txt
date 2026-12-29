@@ -183,17 +183,6 @@ ui/icons.ts: <path d="M6 5v14M18 5v14M6 12h12"/>
 whiteboard/OpenDrawing.vue: Delete this drawing?
 whiteboard/ShapesPanel.vue: Import Excalidraw library…
 whiteboard/ShapesPanel.vue: Save selection as shape
-agents/AgentEditor.vue: Delete this agent?
-agents/AgentsPage.vue: All agents and workflows
-agents/NewAgent.vue: Start from scratch
-agents/StepSettings.vue: Continue if it fails
-agents/StepSettings.vue: Send back until it passes
-agents/StepSettings.vue: Task and all results
-agents/WorkflowView.vue: Agents hand off freely
-agents/WorkflowView.vue: Delete this workflow?
-agents/WorkflowView.vue: First agent delegates
-agents/WorkflowView.vue: Use as default
-agents/agentForm.ts: Read and write
 server/AccountPage.vue: Sign out everywhere
 server/ConnectPage.vue: Code shown on the computer
 server/InvitationList.vue: Works for one person. This link is not shown again.

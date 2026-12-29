@@ -78,7 +78,7 @@ async function deleteIt() {
 }
 const deleting = useAction(deleteIt, { failed: 'The agent was not deleted.' });
 async function remove() {
-  const sure = await dialog.confirm({ title: 'Delete this agent?', message: `“${props.agent!.title}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true });
+  const sure = await dialog.confirm({ title: 'Delete agent?', message: `“${props.agent!.title}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true });
   if (!sure || !await deleting.run()) return;
   before.value = JSON.stringify(form.value);
   emit('deleted');
@@ -109,8 +109,8 @@ const trying = ref(false);
       </section>
       <div class="agent__choices">
         <section>
-          <h2>File access</h2>
-          <AppSegments v-model="form.files" :options="FILES" label="File access" />
+          <h2>Files</h2>
+          <AppSegments v-model="form.files" :options="FILES" label="Files" />
           <p v-if="readers.length" class="agent__reads">{{ new Intl.ListFormat('en').format(readers) }} can still read files</p>
         </section>
         <section>
@@ -119,7 +119,7 @@ const trying = ref(false);
         </section>
       </div>
       <section v-if="usedBy?.length">
-        <h2>Used in</h2>
+        <h2>Workflows</h2>
         <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
       </section>
     </div>
