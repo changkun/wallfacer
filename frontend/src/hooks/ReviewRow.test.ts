@@ -41,6 +41,8 @@ it('is off, and is switched to a method after the other checks', async () => {
   const { last } = await settings({ landing: [{ run: 'make check' }] });
   expect(method()).toBe('Off');
   expect(() => control('Options')).toThrow();
+  const rows = [...row().parentElement!.children].map((r) => r.getAttribute('aria-label'));
+  expect(rows).toEqual(['After checkout', 'When the agent is done', 'Before merging', 'Review', 'After merging']);
   await press('Review', row());
   expect([...document.querySelectorAll('[role="option"]')].map(textsIn)).toEqual([
     'Off', 'One reviewer An agent that did not write the change', 'Consensus Several reviewers vote', 'Debate The agent answers the reviewers',

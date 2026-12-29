@@ -125,7 +125,7 @@ async function remove() {
         <WorkspaceHooks :workspace="workspace" :asks="workspaces.isActive(workspace.id)" :save="(patch) => workspaces.update(workspace!.id, patch)" />
         <h3 class="workspace-heading">Shipping</h3>
         <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
-        <h3 class="workspace-heading">Review</h3>
+        <h3 class="workspace-heading">Approval</h3>
         <WorkspaceReview :workspace="workspace" :busy="saving.busy" @save="save" />
         <template v-if="here.state?.linear">
           <h3 class="workspace-heading">Linear teams</h3>

@@ -104,36 +104,40 @@ const resetting = useAction(async ({ place, moment }: Row) => {
         <span class="row-main"><span class="row-title">Repository</span></span>
         <span class="row-end"><AppSelect v-model="folder" aria-label="Repository" :options="places" /></span>
       </div>
-      <div v-for="row in rows" :key="row.moment" class="row hooks-row" role="group" :aria-label="HOOK_MOMENT[row.moment]">
-        <span class="row-title hooks-row__name">{{ HOOK_MOMENT[row.moment] }}</span>
-        <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own || row.brought }">
-          <span v-if="row.brought === 'asks'" class="hooks-row__none">Not allowed yet</span>
-          <template v-else-if="row.brought">
-            <span v-for="(hook, at) in row.list" :key="at" class="hook hook--brought" :class="{ mono: !hook.name && !isInstruction(hook) }" :title="`${HOOK_FILE}: ${hook.run || hook.ask}`"><AppIcon name="file" :size="12" />{{ labelOf(hook) }}</span>
-          </template>
-          <button
-            v-for="(hook, at) in row.brought ? [] : row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
-            :aria-expanded="open?.moment === row.moment && open.at === at" @click="toggle($event, row.moment, at)"
-          >{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></button>
-          <span v-if="(row.own || row.brought) && row.brought !== 'asks' && !row.list.length" class="hooks-row__none">None</span>
-          <button
-            v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn dashed hook-offer" :title="`Suggested by ${offer.file}`"
-            :aria-label="`Add ${offer.hook.run}${offer.hook.within ? ` in ${offer.hook.within}` : ''}`" :disabled="taking.busy()" @click="taking.run(offer)"
-          ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">in {{ offer.hook.within }}</span></span></button>
-          <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row)">Reset</button>
+      <template v-for="row in rows" :key="row.moment">
+        <div class="row hooks-row" role="group" :aria-label="HOOK_MOMENT[row.moment]">
+          <span class="row-title hooks-row__name">{{ HOOK_MOMENT[row.moment] }}</span>
+          <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own || row.brought }">
+            <span v-if="row.brought === 'asks'" class="hooks-row__none">Not allowed yet</span>
+            <template v-else-if="row.brought">
+              <span v-for="(hook, at) in row.list" :key="at" class="hook hook--brought" :class="{ mono: !hook.name && !isInstruction(hook) }" :title="`${HOOK_FILE}: ${hook.run || hook.ask}`"><AppIcon name="file" :size="12" />{{ labelOf(hook) }}</span>
+            </template>
+            <button
+              v-for="(hook, at) in row.brought ? [] : row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
+              :aria-expanded="open?.moment === row.moment && open.at === at" @click="toggle($event, row.moment, at)"
+            >{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></button>
+            <span v-if="(row.own || row.brought) && row.brought !== 'asks' && !row.list.length" class="hooks-row__none">None</span>
+            <button
+              v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn dashed hook-offer" :title="`Suggested by ${offer.file}`"
+              :aria-label="`Add ${offer.hook.run}${offer.hook.within ? ` in ${offer.hook.within}` : ''}`" :disabled="taking.busy()" @click="taking.run(offer)"
+            ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">in {{ offer.hook.within }}</span></span></button>
+            <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row)">Reset</button>
+          </div>
+          <button type="button" class="icon-btn sm" aria-label="Add hook" title="Add hook" :aria-expanded="open?.moment === row.moment && open.at === row.list.length" @click="toggle($event, row.moment, row.list.length)"><AppIcon name="add" :size="14" /></button>
+          <HookForm
+            v-if="open?.moment === row.moment" :key="open.at" class="hooks-row__form" :moment="row.moment" :hook="row.list[open.at]"
+            :save="(hook) => saveList(row, replaced(row, open!.at, hook))" :remove="() => saveList(row, replaced(row, open!.at))" @close="close"
+          />
         </div>
-        <button type="button" class="icon-btn sm" aria-label="Add hook" title="Add hook" :aria-expanded="open?.moment === row.moment && open.at === row.list.length" @click="toggle($event, row.moment, row.list.length)"><AppIcon name="add" :size="14" /></button>
-        <HookForm
-          v-if="open?.moment === row.moment" :key="open.at" class="hooks-row__form" :moment="row.moment" :hook="row.list[open.at]"
-          :save="(hook) => saveList(row, replaced(row, open!.at, hook))" :remove="() => saveList(row, replaced(row, open!.at))" @close="close"
-        />
-      </div>
-      <ReviewRow v-if="review.save" :key="`${workspace.id} ${folder}`" :hook="review.hook" :save="review.save" />
-      <div v-else class="row hooks-row" role="group" aria-label="Review">
-        <span class="row-title hooks-row__name">Review</span>
-        <span v-if="review.brought === 'asks'" class="hooks-row__none">{{ review.shown }}</span>
-        <span v-else class="hook hook--brought" :title="HOOK_FILE"><AppIcon name="file" :size="12" />{{ review.shown }}</span>
-      </div>
+        <template v-if="row.moment === 'landing'">
+          <ReviewRow v-if="review.save" :key="`${workspace.id} ${folder}`" :hook="review.hook" :save="review.save" />
+          <div v-else class="row hooks-row" role="group" aria-label="Review">
+            <span class="row-title hooks-row__name">Review</span>
+            <span v-if="review.brought === 'asks'" class="hooks-row__none">{{ review.shown }}</span>
+            <span v-else class="hook hook--brought" :title="HOOK_FILE"><AppIcon name="file" :size="12" />{{ review.shown }}</span>
+          </div>
+        </template>
+      </template>
     </div>
   </div>
 </template>
