@@ -236,7 +236,7 @@ func TestCommand_AuthPrintsNoTerminalCodes(t *testing.T) {
 func TestCommand_AuthLoginAtAServerWithoutASignIn(t *testing.T) {
 	web := startWeb(t, newIdentityService(t), "")
 	for address, want := range map[string]string{
-		web.URL:              "WALLFACER_SIGNIN",
+		web.URL:              "NEUTRON_SIGNIN",
 		"http://127.0.0.1:1": "http://127.0.0.1:1 does not answer",
 		"example.com":        "such as https://neutron.example.com",
 	} {

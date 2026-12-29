@@ -22,7 +22,7 @@ A hook is a command that a person has set for a moment in the life of a task. Th
 `Hook.Exec` runs the command with `shell.Serve`, which also starts the programs of a [preview](preview.md): by `sh -c`, or `cmd` on Windows, in a process group of its own that ends as a whole. It gets no input.
 
 - **It works in the copy of the task**, in the folder `within` if there is one.
-- **It has the environment of the user**, without the settings of Neutron, and with `WALLFACER_MOMENT`, `WALLFACER_TASK`, `WALLFACER_FOLDER`, `WALLFACER_BASE` and `WALLFACER_COMMIT`. `shell.Environment` makes it, for a preview too.
+- **It has the environment of the user**, without the settings of Neutron, and with `NEUTRON_MOMENT`, `NEUTRON_TASK`, `NEUTRON_FOLDER`, `NEUTRON_BASE` and `NEUTRON_COMMIT`. `shell.Environment` makes it, for a preview too.
 - **What it prints is kept up to 1 MB**, without colors. The middle is left out, because a build names the first fault at the beginning and the result at the end.
 
 | Outcome | When | What it says of the work |

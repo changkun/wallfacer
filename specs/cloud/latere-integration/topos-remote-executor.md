@@ -319,9 +319,9 @@ content, and the confirmation names it.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `WALLFACER_AGENTS_URL` | `https://api.latere.ai/v1/agents` | The Agents root. A self-hosted core serves the same routes at the root of its own address |
-| `WALLFACER_HOSTED_MODEL` | none | The catalog model for hosted runs when a task names none. Hosted is unavailable until it is set |
-| `WALLFACER_HOSTED_MAX_COST` | `5` | The most one hosted task may spend, in US dollars, as a decimal string |
+| `NEUTRON_AGENTS_URL` | `https://api.latere.ai/v1/agents` | The Agents root. A self-hosted core serves the same routes at the root of its own address |
+| `NEUTRON_HOSTED_MODEL` | none | The catalog model for hosted runs when a task names none. Hosted is unavailable until it is set |
+| `NEUTRON_HOSTED_MAX_COST` | `5` | The most one hosted task may spend, in US dollars, as a decimal string |
 
 All three are read through `internal/envconfig` and shown in Settings.
 `neutron doctor` reports whether the instance is signed in, whether a

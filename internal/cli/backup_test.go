@@ -34,7 +34,7 @@ func TestCommand_BackupAndRestore(t *testing.T) {
 	}
 	here := []string{"DATA_DIR=", "ENV_FILE="}
 	t.Run("while the server runs", func(t *testing.T) {
-		s := startRun(t, config, edgetest.Docs(), "WALLFACER_MAX_PARALLEL=7")
+		s := startRun(t, config, edgetest.Docs(), "NEUTRON_MAX_PARALLEL=7")
 		if resp, body := s.do(t, http.MethodPost, "/api/workspaces", `{"name":"parser","folders":["`+filepath.ToSlash(folder)+`"]}`); resp.StatusCode >= 300 {
 			t.Fatalf("make a workspace: %d %s", resp.StatusCode, body)
 		}
@@ -82,7 +82,7 @@ func TestCommand_BackupWhileAnEarlierVersionRuns(t *testing.T) {
 	if err := os.Mkdir(config, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	const settings = "WALLFACER_SERVER_API_KEY=key-1\nWALLFACER_PLANNING_WINDOW_DAYS=7\n"
+	const settings = "NEUTRON_SERVER_API_KEY=key-1\nWALLFACER_PLANNING_WINDOW_DAYS=7\n"
 	if err := os.WriteFile(filepath.Join(config, ".env"), []byte(settings), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestCommand_BackupWithTheSecretsOfTheKeyring(t *testing.T) {
 	config, to := t.TempDir(), t.TempDir()
 	env := filepath.Join(config, ".env")
 	for file, content := range map[string]string{
-		env: "WALLFACER_SECRET_STORE=file\n",
+		env: "NEUTRON_SECRET_STORE=file\n",
 		filepath.Join(config, "calendars", "accounts.json"):     `[{"id":"a1","kind":"address","name":"Work"}]`,
 		filepath.Join(config, "data", "one", "production.json"): `{"sources":[{"id":"s1","kind":"sentry"},{"id":"s2","kind":"address"}]}`,
 	} {

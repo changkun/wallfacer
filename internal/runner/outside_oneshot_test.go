@@ -270,7 +270,7 @@ func sameFile(a, b string) bool {
 // small things is used.
 func TestEdge_SessionTitle(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, nil, always(codexSays(` 'Fix the login' `)), withEnv(t, "WALLFACER_SMALL_MODEL=openai/small-model"))
+	b := newBench(t, nil, always(codexSays(` 'Fix the login' `)), withEnv(t, "NEUTRON_SMALL_MODEL=openai/small-model"))
 	if got, err := b.GenerateAgentSessionTitle(context.Background(), nil, " \n"); got != "" || err != nil || len(b.launches()) != 0 {
 		t.Errorf("blank message: got %q, %v after %d launches, want nothing", got, err, len(b.launches()))
 	}
@@ -322,7 +322,7 @@ func TestEdge_ModelsOfAccounts(t *testing.T) {
 	} {
 		t.Run(string(account), func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, nil, always(says("PASS"), says("A title")), withEnv(t, append(models, "WALLFACER_SMALL_MODEL="+string(account))...),
+			b := newBench(t, nil, always(says("PASS"), says("A title")), withEnv(t, append(models, "NEUTRON_SMALL_MODEL="+string(account))...),
 				func(c *runner.RunnerConfig) {
 					for _, id := range []harness.ID{harness.Cursor, harness.OpenCode} {
 						c.Binaries[id] = c.Binaries[harness.Claude]

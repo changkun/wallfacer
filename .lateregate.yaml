@@ -72,6 +72,6 @@ postgres:
   # Serving traffic opens the pooled endpoint and falls back to the direct one;
   # the golang-migrate runner keeps the direct endpoint.
   role: pooled
-  # `neutron web` reads WALLFACER_DATABASE_URL and WALLFACER_DATABASE_POOL_URL,
+  # `neutron web` reads NEUTRON_DATABASE_URL and NEUTRON_DATABASE_POOL_URL,
   # so the names the checks look for carry the prefix.
   prefix: NEUTRON

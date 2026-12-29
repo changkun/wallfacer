@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	handedIn = "$WALLFACER_TASK_DIR/evidence/evidence.json"
+	handedIn = "$NEUTRON_TASK_DIR/evidence/evidence.json"
 	aPicture = "GIF89a of the dark theme" // the script of an agent has only text
 	// asksForEvidence is what an agent is told that has not handed in all of it.
 	asksForEvidence = "You have changed files, and this is missing"
@@ -62,7 +62,7 @@ func TestEdge_Evidence(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
 		showing("It is dark.", `{"requirements": [{"given": 1, "by": "picture", "file": "dark.gif"}, {"says": "It is fast", "by": "output", "run": "time it", "after": "1 s"}]}`,
-			map[string]string{"theme.css": "dark", "$WALLFACER_TASK_DIR/evidence/dark.gif": aPicture}),
+			map[string]string{"theme.css": "dark", "$NEUTRON_TASK_DIR/evidence/dark.gif": aPicture}),
 		says("I have nothing more to show."),
 		says("Because it is easier to read."),
 	}}))

@@ -18,7 +18,7 @@ import (
 
 // Variable names the server that the databases are made on. Its user has to be
 // allowed to create one.
-const Variable = "WALLFACER_TEST_DATABASE_URL"
+const Variable = "NEUTRON_TEST_DATABASE_URL"
 
 // Available reports whether there is a server to test with.
 func Available() bool { return os.Getenv(Variable) != "" }

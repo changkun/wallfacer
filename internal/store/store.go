@@ -85,7 +85,7 @@ type Store struct {
 	promptHistoryLimit int
 
 	// maxTurnOutputBytes is the effective per-turn output size limit read from
-	// WALLFACER_MAX_TURN_OUTPUT_BYTES. 0 means unlimited.
+	// NEUTRON_MAX_TURN_OUTPUT_BYTES. 0 means unlimited.
 	maxTurnOutputBytes int
 
 	// compactWg tracks background compaction goroutines so tests can wait
@@ -124,9 +124,9 @@ func NewStore(backend StorageBackend) (*Store, error) {
 		searchIndex:        make(map[uuid.UUID]indexedTaskText),
 		hub:                pubsub.NewHub[TaskDelta](pubsub.WithClone(cloneTaskDelta)),
 		comments:           pubsub.NewHub[struct{}](),
-		retryHistoryLimit:  envutil.Int("WALLFACER_RETRY_HISTORY_LIMIT", constants.DefaultRetryHistoryLimit),
-		promptHistoryLimit: envutil.Int("WALLFACER_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit),
-		maxTurnOutputBytes: envutil.Int("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),
+		retryHistoryLimit:  envutil.Int("NEUTRON_RETRY_HISTORY_LIMIT", constants.DefaultRetryHistoryLimit),
+		promptHistoryLimit: envutil.Int("NEUTRON_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit),
+		maxTurnOutputBytes: envutil.Int("NEUTRON_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),
 	}
 
 	if b, ok := backend.(interface{ Dir() string }); ok {

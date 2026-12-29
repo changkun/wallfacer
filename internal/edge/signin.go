@@ -52,10 +52,10 @@ type account struct {
 
 // signInSettings are the variables that ask for a sign-in at latere.ai or at
 // another service of its kind. The comments that go over
-// WALLFACER_COORDINATION_URL are written in the name of the one who signs in.
+// NEUTRON_COORDINATION_URL are written in the name of the one who signs in.
 var signInSettings = []string{
 	"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_CLIENT_SECRET", "AUTH_REDIRECT_URL", "AUTH_COOKIE_KEY",
-	"AUTH_AUDIENCE", "AUTH_JWKS_URL", "AUTH_ISSUER", "WALLFACER_COORDINATION_URL",
+	"AUTH_AUDIENCE", "AUTH_JWKS_URL", "AUTH_ISSUER", "NEUTRON_COORDINATION_URL",
 }
 
 func newAccount(settings serverSettings, addr, configDir string) (account, error) {

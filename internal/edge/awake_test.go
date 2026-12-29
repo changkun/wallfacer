@@ -23,7 +23,7 @@ func (h aHold) Release()               { close(h.ended) }
 func TestServer_KeepsTheComputerAwake(t *testing.T) {
 	dir := t.TempDir()
 	env := filepath.Join(dir, ".env")
-	if err := os.WriteFile(env, []byte("WALLFACER_SERVER_API_KEY=key-1\n"), 0o600); err != nil {
+	if err := os.WriteFile(env, []byte("NEUTRON_SERVER_API_KEY=key-1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var refused error

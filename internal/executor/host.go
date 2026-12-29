@@ -237,7 +237,7 @@ func (b *HostBackend) buildChildEnv(ctx context.Context, spec Spec, bin string) 
 	for k, v := range spec.Env {
 		env = setEnv(env, k, v)
 	}
-	return setEnv(env, "WALLFACER_AGENT", string(spec.Harness)), nil
+	return setEnv(env, "NEUTRON_AGENT", string(spec.Harness)), nil
 }
 
 // List returns info about the host processes currently tracked by the

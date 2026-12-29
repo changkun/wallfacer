@@ -52,7 +52,7 @@ func TestInProcessModel(t *testing.T) {
 	noCredential := map[string]func(t *testing.T) *Runner{
 		"no env file": func(*testing.T) *Runner { return &Runner{} },
 		"env without anthropic key": func(t *testing.T) *Runner {
-			return &Runner{envFile: writeEnvFile(t, "WALLFACER_MAX_AGENTS=2\n")}
+			return &Runner{envFile: writeEnvFile(t, "NEUTRON_MAX_AGENTS=2\n")}
 		},
 		"env file missing on disk": func(t *testing.T) *Runner {
 			return &Runner{envFile: filepath.Join(t.TempDir(), "absent.env")}
@@ -209,7 +209,7 @@ func TestRun_InProcess(t *testing.T) {
 				if e.Tool != nil {
 					command, _, _ := strings.Cut(e.Tool.On(), "\n") // the model echoes the whole prompt
 					step += " " + e.Tool.Name + " " + command
-					if !strings.Contains(e.Tool.On(), "WALLFACER_TASK_DIR="+string(r.folderOf(task.ID))) {
+					if !strings.Contains(e.Tool.On(), "NEUTRON_TASK_DIR="+string(r.folderOf(task.ID))) {
 						t.Errorf("the agent is not told where its folder is: %s", e.Tool.On())
 					}
 				}
@@ -290,7 +290,7 @@ func TestRun_NothingToRunOn(t *testing.T) {
 		{"two agents", store.TaskCreateOptions{Prompt: "a change > refused-marker.txt", FlowID: "pair", Sandbox: harness.Topos},
 			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, inprocess.ErrNoModelCredential.Error()},
 		{"program not on this computer", store.TaskCreateOptions{Prompt: "change > refused-marker.txt", Sandbox: harness.Claude},
-			store.FailureCategoryUnknown, "Claude Code is not at /no/such/agent, which WALLFACER_HOST_CLAUDE_BINARY names.", "there is no program at /no/such/agent"},
+			store.FailureCategoryUnknown, "Claude Code is not at /no/such/agent, which NEUTRON_HOST_CLAUDE_BINARY names.", "there is no program at /no/such/agent"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -380,7 +380,7 @@ func mustModelConfig(t *testing.T, r *Runner) inprocess.ModelConfig {
 
 func TestInProcessModelRejectsUnavailableSecret(t *testing.T) {
 	t.Parallel()
-	path := writeEnvFile(t, "WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n")
+	path := writeEnvFile(t, "NEUTRON_SECRET_STORE=keyring\nNEUTRON_SECRET_BUNDLE=invalid\n")
 	r := &Runner{envFile: path}
 	if _, err := r.inProcessModel("claude-sonnet-4-6"); !errors.Is(err, envconfig.ErrSecretStore) {
 		t.Fatalf("err = %v, want ErrSecretStore", err)

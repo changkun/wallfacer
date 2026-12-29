@@ -58,7 +58,7 @@ A process that stops serving ends its streams and WebSockets at once, gives othe
 memory. Then it gives the lock back. One that has lost the lock with its connection does the same, and for those seconds the last
 requests of two processes can meet in the database, whose transactions are made for that.
 
-The lock is held on a connection of its own to `WALLFACER_DATABASE_URL`, because a pooler would give it to somebody else, and it is asked
+The lock is held on a connection of its own to `NEUTRON_DATABASE_URL`, because a pooler would give it to somebody else, and it is asked
 every second whether it still is there. The database ends that connection after 20 seconds without a word, for a computer
 that is gone and a process that hangs. PostgreSQL can do so from version 14.
 
@@ -78,7 +78,7 @@ database that has none of it yet, and refuses any other, so that nothing is over
 program reads an older file: it makes the tables as they were at that version, fills them, and then updates them as those of a server
 are updated. A file with tables of a newer version is refused. A restore is one transaction, so one that fails leaves nothing.
 
-With `WALLFACER_BACKUP_DIR` the process that serves writes one each day and keeps the last seven, with the rules
+With `NEUTRON_BACKUP_DIR` the process that serves writes one each day and keeps the last seven, with the rules
 that [the backup of a computer](../../local/backup.md) has. When it fails, the log says so and it is tried again after an hour.
 
 The file holds names, email addresses, comments, and the text of tasks. Sessions, invitations, the tokens of computers and the keys of boards are kept as hashes only. The

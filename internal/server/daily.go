@@ -36,7 +36,7 @@ func dailyBackups(ctx context.Context, log *slog.Logger, folder string, kept sto
 	case folder == "":
 		return nil
 	case kept.turns == nil:
-		log.ErrorContext(ctx, "there will be no daily backup in the folder of WALLFACER_BACKUP_DIR, because everything is in memory", "folder", folder)
+		log.ErrorContext(ctx, "there will be no daily backup in the folder of NEUTRON_BACKUP_DIR, because everything is in memory", "folder", folder)
 		return nil
 	}
 	d := daily{folder: folder, log: log, save: func(ctx context.Context, file string) error {
@@ -51,7 +51,7 @@ func dailyBackups(ctx context.Context, log *slog.Logger, folder string, kept sto
 // a disk can be connected later.
 func (d daily) check(ctx context.Context) {
 	if err := backupfile.Try(d.folder); err != nil {
-		d.log.ErrorContext(ctx, "there will be no daily backup, because the folder of WALLFACER_BACKUP_DIR cannot be used", "folder", d.folder, "error", err)
+		d.log.ErrorContext(ctx, "there will be no daily backup, because the folder of NEUTRON_BACKUP_DIR cannot be used", "folder", d.folder, "error", err)
 	}
 }
 

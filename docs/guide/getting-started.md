@@ -23,7 +23,7 @@ You can add others later. After that you only choose models; see [Configuration]
 curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | sh
 ```
 
-The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `neutron` (on Windows `neutron.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
+The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `NEUTRON_INSTALL_DIR` names another folder and `NEUTRON_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `neutron` (on Windows `neutron.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
 
 To update, stop Neutron, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › About](configuration.md#about) says so and shows the command for the folder in which your Neutron is.
 

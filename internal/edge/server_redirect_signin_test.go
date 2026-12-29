@@ -202,7 +202,7 @@ func TestStart_SignInOnlyWhenAsked(t *testing.T) {
 		}
 	}
 
-	for _, setting := range []string{"AUTH_URL=http://127.0.0.1:1", "AUTH_CLIENT_ID=mine", "WALLFACER_COORDINATION_URL=wss://comments.example/api/coordination/ws"} {
+	for _, setting := range []string{"AUTH_URL=http://127.0.0.1:1", "AUTH_CLIENT_ID=mine", "NEUTRON_COORDINATION_URL=wss://comments.example/api/coordination/ws"} {
 		sc, configDir := runServerOn(t, 0, setting+"\n")
 		if !offered(t, sc, configDir) {
 			t.Errorf("no sign-in is offered with %s", setting)

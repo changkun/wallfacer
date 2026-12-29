@@ -105,15 +105,15 @@ func (m *migration) convertSettings() error {
 	for name := range was {
 		changes[name] = present[name] // another line can have a token or a key that is one
 	}
-	if _, chosen := present["WALLFACER_AGENT_SESSION_WINDOW_DAYS"]; !chosen {
-		changes["WALLFACER_AGENT_SESSION_WINDOW_DAYS"] = was[oldWindow]
+	if _, chosen := present["NEUTRON_AGENT_SESSION_WINDOW_DAYS"]; !chosen {
+		changes["NEUTRON_AGENT_SESSION_WINDOW_DAYS"] = was[oldWindow]
 	}
-	model := cmp.Or(present["WALLFACER_MODEL"], accountOf(was[oldWorks]), accountOf(was[oldProgram]))
-	changes["WALLFACER_MODEL"] = model
-	changes["WALLFACER_TEST_MODEL"] = cmp.Or(present["WALLFACER_TEST_MODEL"], accountOf(was[oldTests]))
-	changes["WALLFACER_SMALL_MODEL"] = present["WALLFACER_SMALL_MODEL"]
-	if changes["WALLFACER_SMALL_MODEL"] == "" {
-		if changes["WALLFACER_SMALL_MODEL"], err = m.smallModel(was, model); err != nil {
+	model := cmp.Or(present["NEUTRON_MODEL"], accountOf(was[oldWorks]), accountOf(was[oldProgram]))
+	changes["NEUTRON_MODEL"] = model
+	changes["NEUTRON_TEST_MODEL"] = cmp.Or(present["NEUTRON_TEST_MODEL"], accountOf(was[oldTests]))
+	changes["NEUTRON_SMALL_MODEL"] = present["NEUTRON_SMALL_MODEL"]
+	if changes["NEUTRON_SMALL_MODEL"] == "" {
+		if changes["NEUTRON_SMALL_MODEL"], err = m.smallModel(was, model); err != nil {
 			return err
 		}
 	}

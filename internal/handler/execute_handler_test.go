@@ -236,7 +236,7 @@ func TestResumeTask_SucceedsAtFullCapacity(t *testing.T) {
 	h, envPath := newTestHandlerWithEnv(t)
 
 	// Set max parallel tasks to 1 so a single in-progress task fills capacity.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=1\n"), 0644); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_MAX_PARALLEL=1\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -266,7 +266,7 @@ func TestSubmitFeedback_SucceedsAtFullCapacity(t *testing.T) {
 	h, envPath := newTestHandlerWithEnv(t)
 
 	// Set max parallel tasks to 1.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=1\n"), 0644); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_MAX_PARALLEL=1\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -361,7 +361,7 @@ func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
 	h, envPath := newTestHandlerWithEnv(t)
 	ctx := context.Background()
 
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=1\n"), 0644); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_MAX_PARALLEL=1\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 

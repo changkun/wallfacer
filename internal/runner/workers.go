@@ -324,7 +324,7 @@ func (x *taskRun) connect(opts *runAgentOpts) {
 	folder := x.r.folderOf(x.id)
 	opts.Env = boardEnv(folder, x.writeBoard())
 	if x.mail != nil {
-		opts.Env["WALLFACER_TASK_DIR"] = string(folder)
+		opts.Env["NEUTRON_TASK_DIR"] = string(folder)
 		opts.Writable = append(opts.Writable, string(folder))
 	}
 	pages := page.Of(x.store.DataDir())

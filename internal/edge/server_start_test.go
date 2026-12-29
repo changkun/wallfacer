@@ -38,7 +38,7 @@ func TestStart_WithoutItsSettings(t *testing.T) {
 	}{
 		"credentials that cannot be resolved": {
 			write: func(path string) error {
-				return os.WriteFile(path, []byte("WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n"), 0o600)
+				return os.WriteFile(path, []byte("NEUTRON_SECRET_STORE=keyring\nNEUTRON_SECRET_BUNDLE=invalid\n"), 0o600)
 			},
 			want: "provider secret storage unavailable",
 		},
@@ -47,8 +47,8 @@ func TestStart_WithoutItsSettings(t *testing.T) {
 			want:  "read the settings",
 		},
 		"a server for several people": {
-			write: func(path string) error { return os.WriteFile(path, []byte("WALLFACER_CLOUD=true\n"), 0o600) },
-			want:  "WALLFACER_CLOUD is set",
+			write: func(path string) error { return os.WriteFile(path, []byte("NEUTRON_CLOUD=true\n"), 0o600) },
+			want:  "NEUTRON_CLOUD is set",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

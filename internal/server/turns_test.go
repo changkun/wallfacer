@@ -372,8 +372,8 @@ func TestDoor_CutsOffWhatTakesTooLong(t *testing.T) {
 // serves, whichever it is.
 func TestServe_TwoAtOneDatabase(t *testing.T) {
 	dsn := postgrestest.URL(t)
-	t.Setenv("WALLFACER_DATABASE_URL", dsn)
-	t.Setenv("WALLFACER_DATABASE_POOL_URL", postgrestest.Pooled(t, dsn))
+	t.Setenv("NEUTRON_DATABASE_URL", dsn)
+	t.Setenv("NEUTRON_DATABASE_POOL_URL", postgrestest.Pooled(t, dsn))
 	company := (*world)(nil)
 	start := func() (*world, *running) {
 		t.Helper()

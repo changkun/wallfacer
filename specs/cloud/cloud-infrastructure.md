@@ -18,7 +18,7 @@ dispatched_task_id: null
 
 > **What no longer fits.** This page takes `neutron run` with a cloud mode as the
 > server. That mode is gone: `neutron run` is for the one person at the computer and
-> refuses to start with `WALLFACER_CLOUD`. A server for several people is `neutron
+> refuses to start with `NEUTRON_CLOUD`. A server for several people is `neutron
 > web`, which runs no agents, and what it shows of a board is question 1 of
 > [Local Edge and Server](local-edge-and-server.md#open-questions). The questions about
 > repositories below stay open for whoever hosts a board.
@@ -59,8 +59,8 @@ An image, a Deployment, and what they need:
 - Resource requests sized for the store and the automation loops.
 - Environment: the `AUTH_*` set with the board's
   redirect address and audience, the hosted
-  executor's variables (`WALLFACER_AGENTS_URL`, `WALLFACER_HOSTED_MODEL`,
-  `WALLFACER_HOSTED_MAX_COST`), and no provider key. A hosted run's model
+  executor's variables (`NEUTRON_AGENTS_URL`, `NEUTRON_HOSTED_MODEL`,
+  `NEUTRON_HOSTED_MAX_COST`), and no provider key. A hosted run's model
   access is the session's.
 - A Service and an Ingress for the board's host, with TLS.
 

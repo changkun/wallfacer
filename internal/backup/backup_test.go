@@ -71,7 +71,7 @@ var secrets = map[string]string{
 	"cookie-key":        "secret-cookie",
 }
 
-const envText = "# Mine\nANTHROPIC_API_KEY=secret-anthropic\nMY_PASSWORD=secret-password\nWALLFACER_MAX_PARALLEL=7\n"
+const envText = "# Mine\nANTHROPIC_API_KEY=secret-anthropic\nMY_PASSWORD=secret-password\nNEUTRON_MAX_PARALLEL=7\n"
 
 func write(t *testing.T, dir string, files ...map[string]string) {
 	t.Helper()
@@ -175,7 +175,7 @@ func TestABackupHasWhatCannotBeMadeAgainAndNoSecret(t *testing.T) {
 		t.Errorf("the backup says of itself %q", got["wallfacer-backup.json"])
 	}
 	delete(got, "wallfacer-backup.json")
-	same(t, "the backup", got, merged(kept, map[string]string{".env": "\nWALLFACER_MAX_PARALLEL=7\n"}))
+	same(t, "the backup", got, merged(kept, map[string]string{".env": "\nNEUTRON_MAX_PARALLEL=7\n"}))
 	for name, content := range got {
 		if strings.Contains(content, "secret-") {
 			t.Errorf("there is a secret in %s", name)
@@ -219,7 +219,7 @@ func TestABackupWithItsSecrets(t *testing.T) {
 	got[".env"] = strings.ReplaceAll(got[".env"], "\n\n", "\n")
 	same(t, "the other computer", got, merged(kept, secrets, map[string]string{
 		".env.old": envText, "speech-service.secret": "secret-speech",
-		".env": "# Mine\nMY_PASSWORD=secret-password\nWALLFACER_MAX_PARALLEL=7\n\nANTHROPIC_API_KEY=secret-anthropic\n",
+		".env": "# Mine\nMY_PASSWORD=secret-password\nNEUTRON_MAX_PARALLEL=7\n\nANTHROPIC_API_KEY=secret-anthropic\n",
 	}))
 }
 
@@ -279,7 +279,7 @@ func TestWhereABackupIsNotWritten(t *testing.T) {
 func TestABackupThatFailsIsNotThere(t *testing.T) {
 	p := aPlace(t)
 	// What the settings name in the keyring is not there.
-	write(t, p.Config, map[string]string{".env": "WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=0189b3a0-0000-7000-8000-000000000000\n"})
+	write(t, p.Config, map[string]string{".env": "NEUTRON_SECRET_STORE=keyring\nNEUTRON_SECRET_BUNDLE=0189b3a0-0000-7000-8000-000000000000\n"})
 	dir := t.TempDir()
 	if _, err := backup.Write(t.Context(), p, filepath.Join(dir, "b.zip"), backup.Options{Secrets: true}); err == nil {
 		t.Error("a backup without its secrets is said to have them")
@@ -366,7 +366,7 @@ func TestARestoreOnTheSameComputer(t *testing.T) {
 		"workspaces.json":                     "broken",
 		"data/fedcba9876543210/t9/task.json":  "since then",
 		"since-then.json":                     "x",
-		".env":                                "ANTHROPIC_API_KEY=secret-new\nWALLFACER_MAX_PARALLEL=1\nMY_PASSWORD=secret-mine\n",
+		".env":                                "ANTHROPIC_API_KEY=secret-new\nNEUTRON_MAX_PARALLEL=1\nMY_PASSWORD=secret-mine\n",
 		"worktrees/t1/parser/main.go":         "package changed",
 		"spent.json":                          "$9",
 		"something-a-later-version-adds.json": "newer",
@@ -392,7 +392,7 @@ func TestARestoreOnTheSameComputer(t *testing.T) {
 	maps.DeleteFunc(now, func(name, _ string) bool { return strings.HasPrefix(name, stamp+"/") })
 
 	want := merged(kept, madeAgain, secrets, map[string]string{
-		".env.old": envText, ".env": "ANTHROPIC_API_KEY=secret-new\nWALLFACER_MAX_PARALLEL=7\nMY_PASSWORD=secret-mine\n",
+		".env.old": envText, ".env": "ANTHROPIC_API_KEY=secret-new\nNEUTRON_MAX_PARALLEL=7\nMY_PASSWORD=secret-mine\n",
 		"worktrees/t1/parser/main.go": "package changed", "spent.json": "$9",
 	})
 	// These went aside with the folder that they are in.

@@ -183,7 +183,7 @@ func withAgent(t *testing.T) (s *workspaceServer, task, pids string) {
 	if err := os.WriteFile(agent, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	settings := "WALLFACER_SERVER_API_KEY=key-1\nWALLFACER_HOST_CLAUDE_BINARY=" + agent + "\n"
+	settings := "NEUTRON_SERVER_API_KEY=key-1\nNEUTRON_HOST_CLAUDE_BINARY=" + agent + "\n"
 	if err := os.WriteFile(filepath.Join(s.configDir, ".env"), []byte(settings), 0o600); err != nil {
 		t.Fatal(err)
 	}

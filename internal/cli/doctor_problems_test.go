@@ -33,8 +33,8 @@ func wantInReport(t *testing.T, out string, parts ...string) {
 
 // agentEnv is an env file with credentials and bin as every agent CLI.
 func agentEnv(bin string) string {
-	return "ANTHROPIC_API_KEY=sk-ant-test1234\nOPENAI_API_KEY=sk-openai-test1234\nWALLFACER_HOST_CLAUDE_BINARY=" + bin +
-		"\nWALLFACER_HOST_CODEX_BINARY=" + bin + "\nWALLFACER_HOST_CURSOR_BINARY=" + bin + "\n"
+	return "ANTHROPIC_API_KEY=sk-ant-test1234\nOPENAI_API_KEY=sk-openai-test1234\nNEUTRON_HOST_CLAUDE_BINARY=" + bin +
+		"\nNEUTRON_HOST_CODEX_BINARY=" + bin + "\nNEUTRON_HOST_CURSOR_BINARY=" + bin + "\n"
 }
 
 // TestCommand_DoctorAllGreen lets git stand for each agent CLI: it is there on
@@ -63,7 +63,7 @@ func TestCommand_DoctorCLIThatFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for env, marks := range map[string][3]string{"": {"[!]", "[ ]", "[ ]"}, "WALLFACER_MODEL=gpt-5\n": {"[ ]", "[!]", "[ ]"}} {
+	for env, marks := range map[string][3]string{"": {"[!]", "[ ]", "[ ]"}, "NEUTRON_MODEL=gpt-5\n": {"[ ]", "[!]", "[ ]"}} {
 		wantInReport(t, doctorReport(t, agentEnv(exe)+env),
 			marks[0]+" Claude, with Claude Code: "+exe+"\n    It does not say its version",
 			marks[1]+" OpenAI, with Codex: "+exe+"\n    It does not say its version",
@@ -79,7 +79,7 @@ func TestCommand_DoctorOneAccountIsEnough(t *testing.T) {
 	if err != nil {
 		t.Skip("git is not installed")
 	}
-	out := doctorReport(t, "OPENAI_API_KEY=sk-openai-test\nWALLFACER_HOST_CODEX_BINARY="+git+"\n")
+	out := doctorReport(t, "OPENAI_API_KEY=sk-openai-test\nNEUTRON_HOST_CODEX_BINARY="+git+"\n")
 	wantInReport(t, out, "[ ] Claude cannot be used yet", "[ok] OpenAI, with Codex", "All checks passed. Ready to run.")
 }
 

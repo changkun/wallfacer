@@ -50,12 +50,12 @@ func TestEdge_WhatATaskRunsOn(t *testing.T) {
 		want     string
 	}{
 		"nothing is chosen":                   {want: "claude, claude"},
-		"a model of the settings":             {settings: []string{"WALLFACER_MODEL=gpt-5"}, want: "codex gpt-5, codex gpt-5"},
-		"a model of the task":                 {settings: []string{"WALLFACER_MODEL=gpt-5"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, claude sonnet"},
-		"a model for tests":                   {settings: []string{"WALLFACER_TEST_MODEL=openai"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, codex"},
+		"a model of the settings":             {settings: []string{"NEUTRON_MODEL=gpt-5"}, want: "codex gpt-5, codex gpt-5"},
+		"a model of the task":                 {settings: []string{"NEUTRON_MODEL=gpt-5"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, claude sonnet"},
+		"a model for tests":                   {settings: []string{"NEUTRON_TEST_MODEL=openai"}, task: store.TaskCreateOptions{ModelOverride: "sonnet"}, want: "claude sonnet, codex"},
 		"a program of the task":               {task: store.TaskCreateOptions{Sandbox: harness.Codex}, want: "codex, codex"},
 		"one with another agent for its test": {task: store.TaskCreateOptions{Sandbox: harness.Codex, SandboxByActivity: map[store.SandboxActivity]harness.ID{store.SandboxActivityTesting: harness.Claude}}, want: "codex, claude"},
-		"an account of the settings":          {settings: []string{"WALLFACER_MODEL=openai", "CODEX_DEFAULT_MODEL=gpt-5-mini"}, want: "codex gpt-5-mini, codex gpt-5-mini"},
+		"an account of the settings":          {settings: []string{"NEUTRON_MODEL=openai", "CODEX_DEFAULT_MODEL=gpt-5-mini"}, want: "codex gpt-5-mini, codex gpt-5-mini"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -117,7 +117,7 @@ func TestEdge_AConversationStaysWhereItIs(t *testing.T) {
 	b := newBench(t, []string{t.TempDir()}, taskRules(says("done"), says("done")), withEnv(t, "CLAUDE_DEFAULT_MODEL=opus"))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
 
-	b.withSettings("CLAUDE_DEFAULT_MODEL=opus", "WALLFACER_MODEL=gpt-5")
+	b.withSettings("CLAUDE_DEFAULT_MODEL=opus", "NEUTRON_MODEL=gpt-5")
 	task = b.tell(task, "more")
 	if got := b.ranOn(); got != "claude opus, claude opus" {
 		t.Fatalf("the task ran on %q, want it to stay", got)
@@ -171,8 +171,8 @@ func TestEdge_SmallThingsCostLittle(t *testing.T) {
 		toolless []string // arguments of an agent without tools
 	}{
 		"claude":              {harness: "claude", model: "haiku", toolless: []string{"--tools", "", "--strict-mcp-config"}},
-		"a choice counts":     {settings: []string{"WALLFACER_SMALL_MODEL=sonnet"}, harness: "claude", model: "sonnet", toolless: []string{"--tools", "", "--strict-mcp-config"}},
-		"of the same account": {settings: []string{"WALLFACER_MODEL=openai/gpt-5"}, harness: "codex", model: "gpt-6-luna"},
+		"a choice counts":     {settings: []string{"NEUTRON_SMALL_MODEL=sonnet"}, harness: "claude", model: "sonnet", toolless: []string{"--tools", "", "--strict-mcp-config"}},
+		"of the same account": {settings: []string{"NEUTRON_MODEL=openai/gpt-5"}, harness: "codex", model: "gpt-6-luna"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -57,11 +57,11 @@ func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 func TestAnAgentGetsNoSecretOfTheServer(t *testing.T) {
 	const own = "secret-of-the-server"
 	settings := filepath.Join(t.TempDir(), ".env")
-	content := "WALLFACER_SERVER_API_KEY=" + own + "\nAUTH_COOKIE_KEY=" + own + "\nOPENAI_API_KEY=key-of-openai\nMY_VALUE=1\n"
+	content := "NEUTRON_SERVER_API_KEY=" + own + "\nAUTH_COOKIE_KEY=" + own + "\nOPENAI_API_KEY=key-of-openai\nMY_VALUE=1\n"
 	if err := os.WriteFile(settings, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("WALLFACER_SERVER_API_KEY", own)
+	t.Setenv("NEUTRON_SERVER_API_KEY", own)
 	t.Setenv("AUTH_CLIENT_SECRET", own)
 	t.Setenv("AUTH_DOMAIN", "of-the-project")
 

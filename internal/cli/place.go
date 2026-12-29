@@ -16,7 +16,7 @@ import (
 // ConfigDir returns the folder in which everything of Neutron is, unless a command is told
 // another one.
 func ConfigDir() string {
-	if named := os.Getenv("WALLFACER_HOME"); named != "" {
+	if named := os.Getenv("NEUTRON_HOME"); named != "" {
 		return whole(named)
 	}
 	return usualConfigDir()
@@ -50,7 +50,7 @@ func placeFlags(fs *flag.FlagSet, configDir string) func() backup.Place {
 }
 
 func homeFlag(fs *flag.FlagSet) *string {
-	return fs.String("home", "", "`folder` for everything that Neutron keeps, or WALLFACER_HOME (default ~/.wallfacer)")
+	return fs.String("home", "", "`folder` for everything that Neutron keeps, or NEUTRON_HOME (default ~/.wallfacer)")
 }
 
 func envFileFlag(fs *flag.FlagSet) *string {

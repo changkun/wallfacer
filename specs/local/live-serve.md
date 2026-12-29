@@ -70,7 +70,7 @@ entry in most workspaces:
 | Variables from | `.env.local` | Optional. A file in the **person's** folder |
 
 A program gets, over the variables of Neutron's own environment without those named
-`WALLFACER_…`:
+`NEUTRON_…`:
 
 - those of its file. They go to the process and are written nowhere, so neither the copy nor
   an agent has them, and no answer of the API has a value;

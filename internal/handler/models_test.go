@@ -69,7 +69,7 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 		t.Errorf("others = %+v, want what is to be installed", o)
 	}
 	a.r.On.Binaries[harness.Cursor] = "/nowhere/agent"
-	if got, _ := a.accounts(t); got["cursor"].Missing != "Cursor cannot be used yet: Cursor CLI is not at /nowhere/agent, which WALLFACER_HOST_CURSOR_BINARY names." || got["cursor"].Install.Name != "Cursor CLI" || got["cursor"].Install.Page != "" {
+	if got, _ := a.accounts(t); got["cursor"].Missing != "Cursor cannot be used yet: Cursor CLI is not at /nowhere/agent, which NEUTRON_HOST_CURSOR_BINARY names." || got["cursor"].Install.Name != "Cursor CLI" || got["cursor"].Install.Page != "" {
 		t.Errorf("cursor = %+v, want that a setting is wrong, and nothing that installs it", got["cursor"])
 	}
 	a.r.On.Keys = map[account.ID]bool{account.OpenAI: true}
@@ -114,7 +114,7 @@ func TestModels_AreChosenInTheSettings(t *testing.T) {
 		Small string `json:"small_model"`
 	}
 	a := newAPI(t)
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_MODEL=openai\nWALLFACER_SMALL_MODEL=claude\n"), 0o600))
+	must(t, os.WriteFile(a.env, []byte("NEUTRON_MODEL=openai\nNEUTRON_SMALL_MODEL=claude\n"), 0o600))
 	settings := func() chosen { return decode[chosen](t, a.do(http.MethodGet, "/api/env", "")) }
 	if got, want := settings(), (chosen{"openai", "", "claude"}); got != want {
 		t.Errorf("settings of the file = %+v, want %+v", got, want)
@@ -144,8 +144,8 @@ func TestAccount_AsksTheAgent(t *testing.T) {
 		{"says no", runner.AccountCheck{Answer: "FAIL: no network", Verdict: "fail"}, nil, []string{`"works":false`, "no network"}},
 		{"says something else", runner.AccountCheck{Answer: "Hello"}, nil, []string{`"works":false`, "Hello"}},
 		{"not signed in", runner.AccountCheck{}, errors.New("Invalid API key"), []string{`"works":false`, "Invalid API key"}},
-		{"not installed", runner.AccountCheck{}, fmt.Errorf("launch agent: %w", &harness.NotInstalledError{Program: harness.Program{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}}),
-			[]string{`"works":false`, "The command claude was not found. Install it, or set WALLFACER_HOST_CLAUDE_BINARY"}},
+		{"not installed", runner.AccountCheck{}, fmt.Errorf("launch agent: %w", &harness.NotInstalledError{Program: harness.Program{Command: "claude", Setting: "NEUTRON_HOST_CLAUDE_BINARY"}}),
+			[]string{`"works":false`, "The command claude was not found. Install it, or set NEUTRON_HOST_CLAUDE_BINARY"}},
 		{"too slow", runner.AccountCheck{}, context.DeadlineExceeded, []string{`"works":false`, "did not respond within 2 min"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

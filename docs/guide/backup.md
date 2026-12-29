@@ -65,8 +65,8 @@ Install Neutron and restore the file before you start it.
 ## Limits
 
 - Backups are not encrypted. Keep them on an encrypted disk where that matters.
-- With `WALLFACER_HOME`, `DATA_DIR` or `ENV_FILE`, or the flags for them, your things are in other places. The command in the settings names them; for one that you type yourself, set the same as for `neutron run`.
-- Agents and workflows are not in it when `WALLFACER_AGENTS_DIR` or `WALLFACER_FLOWS_DIR` names another folder for them.
+- With `NEUTRON_HOME`, `DATA_DIR` or `ENV_FILE`, or the flags for them, your things are in other places. The command in the settings names them; for one that you type yourself, set the same as for `neutron run`.
+- Agents and workflows are not in it when `NEUTRON_AGENTS_DIR` or `NEUTRON_FLOWS_DIR` names another folder for them.
 - `neutron web`, the server for several people, has a [backup of its own](configuration.md#backup-of-a-server).
 
 ## See also

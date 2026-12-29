@@ -29,7 +29,7 @@ func TestServer_SaysThatThereIsANewerRelease(t *testing.T) {
 
 	dir := t.TempDir()
 	env := filepath.Join(dir, ".env")
-	writeFile(t, env, "WALLFACER_SERVER_API_KEY=key-1\n")
+	writeFile(t, env, "NEUTRON_SERVER_API_KEY=key-1\n")
 	var sc *ServerComponents
 	var looker *newer.Looker
 	start := func() {

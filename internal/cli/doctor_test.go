@@ -52,10 +52,10 @@ func TestRunDoctor_Settings(t *testing.T) {
 		want, absent []string
 	}{
 		"none":           {"# empty\n", []string{"Model for work:          that of the first account that is ready", "things:  claude/haiku"}, []string{"_API_KEY", "_TOKEN"}},
-		"no small model": {"WALLFACER_MODEL=cursor\n", []string{"things:  that for work"}, nil},
+		"no small model": {"NEUTRON_MODEL=cursor\n", []string{"things:  that for work"}, nil},
 		"a token":        {"CLAUDE_CODE_OAUTH_TOKEN=real-oauth-token-value\n", []string{"CLAUDE_CODE_OAUTH_TOKEN = real"}, []string{"real-oauth-token-value"}},
 		"all accounts": {
-			"ANTHROPIC_API_KEY=sk-ant-test\nOPENAI_API_KEY=sk-openai-test\nOPENAI_BASE_URL=https://llm.example.com\nCURSOR_API_KEY=key-cursor-test\nWALLFACER_MODEL=openai/gpt-5\nWALLFACER_TEST_MODEL=opus\nWALLFACER_SMALL_MODEL=haiku\n",
+			"ANTHROPIC_API_KEY=sk-ant-test\nOPENAI_API_KEY=sk-openai-test\nOPENAI_BASE_URL=https://llm.example.com\nCURSOR_API_KEY=key-cursor-test\nNEUTRON_MODEL=openai/gpt-5\nNEUTRON_TEST_MODEL=opus\nNEUTRON_SMALL_MODEL=haiku\n",
 			[]string{"ANTHROPIC_API_KEY = ", "OPENAI_API_KEY = ", "OPENAI_BASE_URL = https://llm.example.com", "CURSOR_API_KEY = ", "work:          openai/gpt-5", "tests:         opus", "things:  haiku"},
 			[]string{"sk-ant-test", "sk-openai-test", "key-cursor-test"},
 		},

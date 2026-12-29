@@ -273,10 +273,10 @@ func checkCopied(ctx context.Context, task store.Task, repo string) error {
 }
 
 // StartWorktreeGC collects worktrees and puts idle files away once a day, or at the interval that
-// WALLFACER_WORKTREE_GC_INTERVAL names (such as "6h"), until ctx ends.
+// NEUTRON_WORKTREE_GC_INTERVAL names (such as "6h"), until ctx ends.
 func (r *Runner) StartWorktreeGC(ctx context.Context) {
 	r.deleteRemoved()
-	interval := envutil.Duration("WALLFACER_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval)
+	interval := envutil.Duration("NEUTRON_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval)
 	r.every(ctx, "worktree-gc", interval, func(ctx context.Context) {
 		r.collectAllWorktrees(ctx)
 		for _, h := range r.homes() {

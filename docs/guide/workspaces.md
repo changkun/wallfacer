@@ -64,11 +64,11 @@ A hook starts in the working copy of the task and gets no input. What it changes
 
 | Variable | Value |
 |---|---|
-| `WALLFACER_MOMENT` | `landing` |
-| `WALLFACER_TASK` | The ID of the task |
-| `WALLFACER_FOLDER` | Your folder of the repository, which the command should not change |
-| `WALLFACER_COMMIT` | The last commit of the work |
-| `WALLFACER_BASE` | The commit that the work was put on, so `git diff $WALLFACER_BASE` shows it |
+| `NEUTRON_MOMENT` | `landing` |
+| `NEUTRON_TASK` | The ID of the task |
+| `NEUTRON_FOLDER` | Your folder of the repository, which the command should not change |
+| `NEUTRON_COMMIT` | The last commit of the work |
+| `NEUTRON_BASE` | The commit that the work was put on, so `git diff $NEUTRON_BASE` shows it |
 
 ## Branches
 
@@ -109,7 +109,7 @@ The task works on a copy of the folder, with a git repository only for keeping t
 
 The panel can hold several shells, each in a tab. In a workspace with several folders, **New shell** asks in which one, and the tabs name it. You can move the panel to another edge of the window. Pull its edge with the mouse or a finger to change its size, or go to the edge with `Tab` and use the arrow keys. A shell goes on while you look at another workspace. It ends with the tab of the browser, or when you close it, and with it everything that runs in it; an editor or another program with a window of its own stays open.
 
-`WALLFACER_TERMINAL_ENABLED=false` in the [settings file](configuration.md#environment-variables) switches the terminal off.
+`NEUTRON_TERMINAL_ENABLED=false` in the [settings file](configuration.md#environment-variables) switches the terminal off.
 
 ## See also
 

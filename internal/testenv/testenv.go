@@ -93,7 +93,7 @@ const goEnvTimeout = 30 * time.Second
 // under TMPDIR for the life of the machine. The variable tells the child the
 // isolation is in place, so it makes nothing and the parent removes the one
 // home when its own run returns.
-const isolatedHomeVar = "WALLFACER_TESTENV_HOME"
+const isolatedHomeVar = "NEUTRON_TESTENV_HOME"
 
 // RunIsolated runs the tests in m with HOME, USERPROFILE, XDG_CONFIG_HOME,
 // XDG_DATA_HOME, XDG_CACHE_HOME, AppData and LocalAppData pointed into a fresh

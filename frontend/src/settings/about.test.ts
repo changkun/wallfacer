@@ -7,7 +7,7 @@ import { alerts, control, press, Refusal, serve, settle, show, stores, textsIn, 
 import AboutTab from './AboutTab.vue';
 
 const PAGE = 'https://github.com/changkun/wallfacer/releases/tag/v0.9.0';
-const COMMAND = "curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | WALLFACER_INSTALL_DIR='/opt/tools' sh";
+const COMMAND = "curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | NEUTRON_INSTALL_DIR='/opt/tools' sh";
 const NEWER: NewerRelease = { version: '0.9.0', page: PAGE, command: COMMAND };
 
 /** A server that knows of a newer release for as long as it looks for one. */

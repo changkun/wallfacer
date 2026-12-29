@@ -19,7 +19,7 @@ func secretFixture(t *testing.T) string {
 	t.Helper()
 	keyring.MockInit()
 	path := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(path, []byte("ANTHROPIC_API_KEY=original-secret\nWALLFACER_AGENT_NICE=7\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("ANTHROPIC_API_KEY=original-secret\nNEUTRON_AGENT_NICE=7\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -78,7 +78,7 @@ func TestKeyringFailuresPreserveOriginalConfiguration(t *testing.T) {
 				case "malformed":
 					_ = keyring.Set(secretService, ref, `{"version":2}`)
 				case "invalid-reference":
-					_ = os.WriteFile(path, []byte("WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n"), 0600)
+					_ = os.WriteFile(path, []byte("NEUTRON_SECRET_STORE=keyring\nNEUTRON_SECRET_BUNDLE=invalid\n"), 0600)
 				}
 				if _, err := Parse(path); !errors.Is(err, ErrSecretStore) {
 					t.Fatalf("expected explicit read failure: %v", err)
@@ -180,7 +180,7 @@ func TestKeyringMigrationRemovesPlaintext(t *testing.T) {
 		t.Fatal(err)
 	}
 	mode := "keyring"
-	if err := updateFile(path, map[string]*string{"WALLFACER_SECRET_STORE": &mode}); err != nil {
+	if err := updateFile(path, map[string]*string{"NEUTRON_SECRET_STORE": &mode}); err != nil {
 		t.Fatal(err)
 	}
 	onDisk, err := os.ReadFile(path)

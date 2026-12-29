@@ -356,13 +356,13 @@ func boardEnv(f taskFolder, siblings map[string]map[string]string) map[string]st
 	if _, err := os.Stat(f.board()); err != nil {
 		return env
 	}
-	env["WALLFACER_BOARD_JSON"] = f.board()
+	env["NEUTRON_BOARD_JSON"] = f.board()
 	manifest, err := writeSiblingManifest(string(f), siblings)
 	if err != nil {
 		logger.Runner.Warn("write the list of sibling worktrees", "error", err)
 	}
 	if manifest != "" {
-		env["WALLFACER_SIBLING_WORKTREES_JSON"] = manifest
+		env["NEUTRON_SIBLING_WORKTREES_JSON"] = manifest
 	}
 	return env
 }

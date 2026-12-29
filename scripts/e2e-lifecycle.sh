@@ -15,21 +15,21 @@
 #   sh scripts/e2e-lifecycle.sh codex                        # test codex only
 #   sh scripts/e2e-lifecycle.sh opencode                     # test opencode only
 #   sh scripts/e2e-lifecycle.sh "claude opencode"            # test multiple
-#   WALLFACER_URL=http://localhost:9090 sh scripts/e2e-lifecycle.sh
+#   NEUTRON_URL=http://localhost:9090 sh scripts/e2e-lifecycle.sh
 #
 set -euo pipefail
 
 # Bypass RTK filtering so curl returns raw JSON.
 export RTK_DISABLED=1
 
-BASE_URL="${WALLFACER_URL:-http://localhost:8080}"
-API_KEY="${WALLFACER_SERVER_API_KEY:-}"
+BASE_URL="${NEUTRON_URL:-http://localhost:8080}"
+API_KEY="${NEUTRON_SERVER_API_KEY:-}"
 # A local instance generates a key when none is configured and persists it
 # under the config dir for same-machine clients.
 if [ -z "$API_KEY" ] && [ -r "$HOME/.wallfacer/server-api-key" ]; then
     API_KEY="$(cat "$HOME/.wallfacer/server-api-key")"
 fi
-TIMEOUT="${WALLFACER_TEST_TIMEOUT:-120}"  # seconds to wait for task completion
+TIMEOUT="${NEUTRON_TEST_TIMEOUT:-120}"  # seconds to wait for task completion
 SANDBOXES="${1:-claude codex}"
 FAILURES=0
 
@@ -88,10 +88,10 @@ fi
 WS="/api/o/local/w/$WS_ID" # the address of everything about the workspace
 
 # Preflight: tasks exec the agent CLIs directly, so they must be on $PATH (or
-# pointed at via WALLFACER_HOST_CLAUDE_BINARY / WALLFACER_HOST_CODEX_BINARY on
+# pointed at via NEUTRON_HOST_CLAUDE_BINARY / NEUTRON_HOST_CODEX_BINARY on
 # the server).
 if ! command -v claude >/dev/null 2>&1; then
-    echo "ERROR: 'claude' must be on \$PATH (or WALLFACER_HOST_CLAUDE_BINARY set on the server)"
+    echo "ERROR: 'claude' must be on \$PATH (or NEUTRON_HOST_CLAUDE_BINARY set on the server)"
     exit 1
 fi
 for sb in $SANDBOXES; do

@@ -35,7 +35,7 @@ Built:
 - The coordination opt-in gate (`optIn` in
   `internal/edge/coordination.go`), on by default for a computer that has joined an organization or is signed in, and
   without effect without a coordinator. It is a switch in the settings, under Organizations, for all of them at once, and
-  `WALLFACER_COORDINATION=0` changes its default. An organization is told only of the workspaces that
+  `NEUTRON_COORDINATION=0` changes its default. An organization is told only of the workspaces that
   [belong to it](../shared/organizations-and-projects.md#several-organizations-on-a-computer). What crosses the
   channel is the manifest (an instance ID, the version, the host, owner and name of each
   open repository's git remote with its [keys for comments](local-edge-and-server/comment-keys.md), and a list of capabilities) and spec comments,
@@ -62,7 +62,7 @@ governs. Hosted runs, and so their controls, do not exist.
 ### Coordination channel egress
 
 A signed-in, opted-in local instance holds one outbound connection to the
-coordinator that `WALLFACER_COORDINATION_URL` names, carrying presence, an
+coordinator that `NEUTRON_COORDINATION_URL` names, carrying presence, an
 allow-listed metadata projection, and spec-comment events. Three controls:
 
 1. Gate. The connection opens only when a coordinator is configured, the
@@ -136,7 +136,7 @@ A test of two invariants:
 
 - The coordination channel opens only with a coordinator and on sign-in. A
   signed-in instance is opted in by default, which is a deliberate product
-  decision, and an explicit opt-out (`WALLFACER_COORDINATION=0` or the in-app
+  decision, and an explicit opt-out (`NEUTRON_COORDINATION=0` or the in-app
   toggle) closes it. What a connected instance sends is a subset of the
   allow-list, with no source, diffs, agent output, secrets, env vars, or repo
   paths.

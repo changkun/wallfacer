@@ -19,7 +19,7 @@ import (
 )
 
 // serverAPIKeyFile is the file under the config dir that holds the server
-// API key a local instance generates when WALLFACER_SERVER_API_KEY is unset.
+// API key a local instance generates when NEUTRON_SERVER_API_KEY is unset.
 // Same-machine clients (`neutron status`, the e2e scripts) read it from
 // there; the browser gets it injected into index.html on a loopback request.
 const serverAPIKeyFile = "server-api-key"
@@ -52,10 +52,10 @@ func generatedServerAPIKey(configDir string) (string, error) {
 }
 
 // ReadServerAPIKey returns the key a same-machine client presents to the
-// local server: WALLFACER_SERVER_API_KEY from the environment when set, else
+// local server: NEUTRON_SERVER_API_KEY from the environment when set, else
 // the generated key file, else "" (no server has started here yet).
 func ReadServerAPIKey(configDir string) string {
-	if k := strings.TrimSpace(os.Getenv("WALLFACER_SERVER_API_KEY")); k != "" {
+	if k := strings.TrimSpace(os.Getenv("NEUTRON_SERVER_API_KEY")); k != "" {
 		return k
 	}
 	return generatedKeyIn(configDir)

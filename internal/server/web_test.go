@@ -35,23 +35,23 @@ func webWith(t *testing.T, settings map[string]string) (*http.ServeMux, string) 
 // ends it, and as text only.
 func TestHome_WithoutASignIn(t *testing.T) {
 	for _, tt := range []struct{ own, host, proto, want string }{
-		{"", "comments.example", "", "WALLFACER_COORDINATION_URL=ws://comments.example/api/coordination/ws<"},
-		{"", "comments.example", "https", "WALLFACER_COORDINATION_URL=wss://comments.example/api/coordination/ws<"},
+		{"", "comments.example", "", "NEUTRON_COORDINATION_URL=ws://comments.example/api/coordination/ws<"},
+		{"", "comments.example", "https", "NEUTRON_COORDINATION_URL=wss://comments.example/api/coordination/ws<"},
 		{"", "x<script>alert(1)</script>", "", "ws://x&lt;script&gt;alert(1)&lt;/script&gt;/api/coordination/ws<"},
-		{"https://comments.example/", "10.0.0.7:8080", "", "WALLFACER_COORDINATION_URL=wss://comments.example/api/coordination/ws<"},
+		{"https://comments.example/", "10.0.0.7:8080", "", "NEUTRON_COORDINATION_URL=wss://comments.example/api/coordination/ws<"},
 	} {
-		mux, log := webWith(t, map[string]string{"WALLFACER_URL": tt.own})
+		mux, log := webWith(t, map[string]string{"NEUTRON_URL": tt.own})
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.Host = tt.host
 		r.Header.Set("X-Forwarded-Proto", tt.proto)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, r)
-		for _, want := range []string{tt.want, "<code>WALLFACER_SIGNIN</code>", "<code>WALLFACER_URL</code>"} {
+		for _, want := range []string{tt.want, "<code>NEUTRON_SIGNIN</code>", "<code>NEUTRON_URL</code>"} {
 			if body := rec.Body.String(); !strings.Contains(body, want) {
 				t.Errorf("the page for %s (%s) lacks %q:\n%s", tt.host, tt.proto, want, body)
 			}
 		}
-		if !strings.Contains(log, "WALLFACER_SIGNIN") || !strings.Contains(log, "WALLFACER_URL") {
+		if !strings.Contains(log, "NEUTRON_SIGNIN") || !strings.Contains(log, "NEUTRON_URL") {
 			t.Errorf("the log does not say what to set: %s", log)
 		}
 	}
@@ -60,8 +60,8 @@ func TestHome_WithoutASignIn(t *testing.T) {
 // company are the settings of a server with one service.
 func company(address string) map[string]string {
 	return map[string]string{
-		"WALLFACER_URL": address, "WALLFACER_SIGNIN": "company",
-		"WALLFACER_SIGNIN_COMPANY_ISSUER": "https://login.example.com", "WALLFACER_SIGNIN_COMPANY_CLIENT_ID": "neutron",
+		"NEUTRON_URL": address, "NEUTRON_SIGNIN": "company",
+		"NEUTRON_SIGNIN_COMPANY_ISSUER": "https://login.example.com", "NEUTRON_SIGNIN_COMPANY_CLIENT_ID": "neutron",
 	}
 }
 
@@ -123,10 +123,10 @@ func TestSettings_ThatDoNotFit(t *testing.T) {
 		return s
 	}
 	for want, settings := range map[string]map[string]string{
-		"WALLFACER_URL is not set":                      with("WALLFACER_URL", ""),
-		"WALLFACER_URL: \"example.com\" is not":         with("WALLFACER_URL", "example.com"),
-		"WALLFACER_URL: \"ftp://a\" is not":             {"WALLFACER_URL": "ftp://a"},
-		"WALLFACER_SIGNIN_COMPANY_CLIENT_ID is not set": with("WALLFACER_SIGNIN_COMPANY_CLIENT_ID", ""),
+		"NEUTRON_URL is not set":                      with("NEUTRON_URL", ""),
+		"NEUTRON_URL: \"example.com\" is not":         with("NEUTRON_URL", "example.com"),
+		"NEUTRON_URL: \"ftp://a\" is not":             {"NEUTRON_URL": "ftp://a"},
+		"NEUTRON_SIGNIN_COMPANY_CLIENT_ID is not set": with("NEUTRON_SIGNIN_COMPANY_CLIENT_ID", ""),
 	} {
 		if _, err := readSignIn(func(name string) string { return settings[name] }); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("got %v, want %s", err, want)

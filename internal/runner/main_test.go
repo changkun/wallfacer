@@ -13,10 +13,10 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// Re-exec mode: when WALLFACER_FAKE_MODE is set, the test binary acts as a
+	// Re-exec mode: when NEUTRON_FAKE_MODE is set, the test binary acts as a
 	// fake agent instead of running tests. This replaces shell scripts that are
 	// not portable to Windows.
-	if mode := os.Getenv("WALLFACER_FAKE_MODE"); mode != "" {
+	if mode := os.Getenv("NEUTRON_FAKE_MODE"); mode != "" {
 		runFakeCmd(mode)
 		return
 	}

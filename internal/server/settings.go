@@ -24,19 +24,19 @@ type signIn struct {
 
 func (s signIn) offered() bool { return len(s.services) > 0 }
 
-// readSignIn reads WALLFACER_URL and WALLFACER_SIGNIN…. It is an error when they
+// readSignIn reads NEUTRON_URL and NEUTRON_SIGNIN…. It is an error when they
 // do not fit together, but not when nothing is there.
 func readSignIn(lookup func(string) string) (s signIn, err error) {
-	if address := strings.TrimSpace(lookup("WALLFACER_URL")); address != "" {
+	if address := strings.TrimSpace(lookup("NEUTRON_URL")); address != "" {
 		if s.address, err = joining.ServerAddress(address); err != nil {
-			return signIn{}, fmt.Errorf("WALLFACER_URL: %w", err)
+			return signIn{}, fmt.Errorf("NEUTRON_URL: %w", err)
 		}
 	}
 	if s.services, err = signin.Services(lookup, s.address); err != nil {
 		return signIn{}, err
 	}
 	if s.offered() && s.address == "" {
-		return signIn{}, errors.New("WALLFACER_URL is not set, but WALLFACER_SIGNIN is; " +
+		return signIn{}, errors.New("NEUTRON_URL is not set, but NEUTRON_SIGNIN is; " +
 			"a sign-in service sends people back to the address of this server, such as https://neutron.example.com")
 	}
 	return s, nil
@@ -46,6 +46,6 @@ func readSignIn(lookup func(string) string) (s signIn, err error) {
 func (s signIn) warn(ctx context.Context, log *slog.Logger) {
 	u, err := url.Parse(s.address)
 	if err == nil && u.Scheme == "http" && !loopback.Host(u.Hostname()) {
-		log.WarnContext(ctx, "WALLFACER_URL does not begin with https://, so whoever is between a browser and this server can take over a sign-in", "address", s.address)
+		log.WarnContext(ctx, "NEUTRON_URL does not begin with https://, so whoever is between a browser and this server can take over a sign-in", "address", s.address)
 	}
 }

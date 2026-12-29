@@ -44,7 +44,7 @@ As it was before this spec:
   current workspace. When one person opens another one, everybody who uses that
   server is moved. The automation switches, the breakers, the chat and the
   routines exist once as well.
-- **The mode is spread out.** `WALLFACER_CLOUD` is asked in about nine places, from
+- **The mode is spread out.** `NEUTRON_CLOUD` is asked in about nine places, from
   the start of the program to the names of tasks.
 - **Sign-in works with latere.ai only.** The client has fixed paths instead of
   reading the provider's discovery document, needs an access token that is a JWT,
@@ -93,7 +93,7 @@ that part.
 
 ### What was decided when it was built
 
-- **`WALLFACER_CLOUD` is gone, and `neutron run` refuses to start with it.** The edge
+- **`NEUTRON_CLOUD` is gone, and `neutron run` refuses to start with it.** The edge
   is for one person and gives its key to whoever comes from the same computer. Behind
   a proxy that is every visitor, so a server that was set up for several people must
   not start quietly as one for a single person.
@@ -165,7 +165,7 @@ do its chats.
 
 ### One limit for the whole server
 
-Every board follows its own switches, so several work at once. `WALLFACER_MAX_AGENTS`
+Every board follows its own switches, so several work at once. `NEUTRON_MAX_AGENTS`
 bounds them together: 8 unless it is set, 0 for no limit. Further agents wait, and the
 automation starts no task and no test while so many run in all workspaces. A task that a
 person starts by hand asks only the limit of its workspace, because it is one decision
@@ -269,7 +269,7 @@ Latere, so comments work with each provider.
 ### What was decided when it was built
 
 - **One server at a time, and the one that was joined comes first.** An edge that has
-  joined a server uses that one and not `WALLFACER_COORDINATION_URL`. Joining another one
+  joined a server uses that one and not `NEUTRON_COORDINATION_URL`. Joining another one
   leaves the first. Each token goes only to the server that it is for.
 - **Accounts at latere.ai keep working**, with an actor token as before, at each
   `neutron web`. Their organizations are not those of the server, so the two kinds of
@@ -280,7 +280,7 @@ Latere, so comments work with each provider.
 - **The person at the console needs no sign-in** when the computer has joined. The key of
   the edge is what lets them in, and the token is that of the computer.
 - **`neutron run` offers no sign-in without settings** ([question 4](#open-questions)).
-  One of the `AUTH_` variables or `WALLFACER_COORDINATION_URL` asks for one. A token of
+  One of the `AUTH_` variables or `NEUTRON_COORDINATION_URL` asks for one. A token of
   latere.ai that is left on the computer does not, because the `latere` command puts one
   there as well.
 - **Without a database the server keeps everything in memory** and logs an error, which is
@@ -288,7 +288,7 @@ Latere, so comments work with each provider.
   start, because it would take everybody for a new person and tell their computers that
   they are no longer connected. Without a sign-in it goes on in memory, as before.
 - **Settings that do not fit together end the start**: a service without a client, an
-  address that is none, `WALLFACER_SIGNIN` without `WALLFACER_URL`. Without any service the
+  address that is none, `NEUTRON_SIGNIN` without `NEUTRON_URL`. Without any service the
   server starts as before and says what to set. The address is never taken from a request,
   because whoever sends the request writes it.
 - **Ten wrong codes in ten minutes are the limit of a person.** The count is in memory, so

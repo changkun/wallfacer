@@ -38,7 +38,7 @@ func (j joiner) join(ctx context.Context, address, name string) error {
 	server := client.Server(address)
 	offer, err := j.ask(ctx, server, name)
 	if errors.Is(err, client.ErrNoSignIn) {
-		return fmt.Errorf("%s: %w; whoever runs it turns one on with WALLFACER_SIGNIN and WALLFACER_URL", server, err)
+		return fmt.Errorf("%s: %w; whoever runs it turns one on with NEUTRON_SIGNIN and NEUTRON_URL", server, err)
 	}
 	if err != nil {
 		return err

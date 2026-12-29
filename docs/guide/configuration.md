@@ -9,10 +9,10 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 ### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
-- **Parallel tasks per workspace** (1 or more): `WALLFACER_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
-- **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `WALLFACER_OVERSIGHT_INTERVAL`.
+- **Parallel tasks per workspace** (1 or more): `NEUTRON_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `NEUTRON_MAX_TEST_PARALLEL`. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
+- **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `NEUTRON_OVERSIGHT_INTERVAL`.
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
-- **Prevent sleep**: the computer does not go to sleep by itself while Neutron runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
+- **Prevent sleep**: the computer does not go to sleep by itself while Neutron runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `NEUTRON_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
 - **Review**: how many critics look at a change, how many rounds they go at most, and how many tokens a review may use. See [How a review works](automation.md#how-a-review-works).
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
 
@@ -85,7 +85,7 @@ Connectors that your organization has set up at claude.ai are there only with a 
 
 #### Key storage
 
-**Key storage** offers the settings file, which is the first setting, and the **System keyring**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
+**Key storage** offers the settings file, which is the first setting, and the **System keyring**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `NEUTRON_SECRET_STORE=keyring` and a reference in `NEUTRON_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
 
 The keyring has to be unlocked when you save a key and whenever an agent starts. On Linux it needs a running Secret Service and a session bus. If a key cannot be read, no agent starts and the reason is shown; Neutron does not fall back to the file.
 
@@ -178,7 +178,7 @@ The organizations that this computer has joined, each with its server and as who
 - **Leave** disconnects this computer from one. You are still a member, and your workspaces stay.
 - **Sync boards, rules and comments** is on by default. While it is off, nothing is sent to any of them.
 
-If Neutron was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
+If Neutron was started with [`NEUTRON_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
 
 ### Recording
 
@@ -215,7 +215,7 @@ The version, the address of this server, the source and the license; and, as of 
 
 When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Neutron, run the command, and start Neutron again. On Windows, and when you have given the program a name of your own, there is only the link: download the new version from that page and put it in the place of the old one.
 
-- **Check for updates daily**: Neutron asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
+- **Check for updates daily**: Neutron asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `NEUTRON_LOOK_FOR_UPDATES`. A development build never asks.
 
 ## System prompt templates
 
@@ -247,7 +247,7 @@ neutron run [flags]
 | Flag | Env var | Default | Description |
 |---|---|---|---|
 | `-addr` | `ADDR` | `:8080` | Listen address |
-| `-home` | `WALLFACER_HOME` | `~/.wallfacer` | Folder for everything that Neutron keeps |
+| `-home` | `NEUTRON_HOME` | `~/.wallfacer` | Folder for everything that Neutron keeps |
 | `-data` | `DATA_DIR` | `data` in that folder | Folder of the tasks and notes only |
 | `-env-file` | `ENV_FILE` | `.env` in that folder | Env file with credentials and runtime settings |
 | `-no-browser` | | `false` | Skip auto-opening the browser |
@@ -381,16 +381,16 @@ neutron web restore <file>
 
 | Flag | Env var | Default | Description |
 |---|---|---|---|
-| `-addr` | `WALLFACERD_ADDR` | `:8080` | Listen address |
+| `-addr` | `NEUTRON_WEB_ADDR` | `:8080` | Listen address |
 
 It reads its settings from the environment only, not from `~/.wallfacer/.env`:
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_DATABASE_URL` | | PostgreSQL database for people, organizations, computers, boards and comments. Without it all of this is kept in memory and lost with a restart |
-| `WALLFACER_DATABASE_POOL_URL` | | Address of a connection pooler in front of that database, if there is one. `WALLFACER_DATABASE_URL` stays the address of the database itself |
-| `WALLFACER_BACKUP_DIR` | | Folder for a [backup each day](#backup-of-a-server) |
-| `WALLFACER_URL`, `WALLFACER_SIGNIN…` | | How people sign in, see [below](#signing-in). Without them the server only passes on the comments of people with an account at latere.ai, and its page says what to set |
+| `NEUTRON_DATABASE_URL` | | PostgreSQL database for people, organizations, computers, boards and comments. Without it all of this is kept in memory and lost with a restart |
+| `NEUTRON_DATABASE_POOL_URL` | | Address of a connection pooler in front of that database, if there is one. `NEUTRON_DATABASE_URL` stays the address of the database itself |
+| `NEUTRON_BACKUP_DIR` | | Folder for a [backup each day](#backup-of-a-server) |
+| `NEUTRON_URL`, `NEUTRON_SIGNIN…` | | How people sign in, see [below](#signing-in). Without them the server only passes on the comments of people with an account at latere.ai, and its page says what to set |
 
 Computers that are [signed in at latere.ai](plan.md#with-an-account-at-latereai) can connect too. These variables say which sign-ins the server accepts from them:
 
@@ -405,7 +405,7 @@ Put the server behind a proxy that adds HTTPS and lets WebSocket connections thr
 
 #### A second process that stands by
 
-`neutron web` can run twice with the same `WALLFACER_DATABASE_URL` and the same settings, for example on two computers. One serves. The other stands by, and takes over within about a second when the first is stopped, crashes or loses its connection to the database. When the computer of the first is gone without a word, it takes 20 seconds, and with PostgreSQL 13 or older much longer. The connected computers and open pages connect again by themselves.
+`neutron web` can run twice with the same `NEUTRON_DATABASE_URL` and the same settings, for example on two computers. One serves. The other stands by, and takes over within about a second when the first is stopped, crashes or loses its connection to the database. When the computer of the first is gone without a word, it takes 20 seconds, and with PostgreSQL 13 or older much longer. The connected computers and open pages connect again by themselves.
 
 | Address | The one that serves | One that stands by |
 |---|---|---|
@@ -421,13 +421,13 @@ Without a database, do not run a second process. Each would have people and comm
 
 #### Backup of a server
 
-`neutron web backup` writes the whole database into one file. The server can run meanwhile. The command takes the database from `WALLFACER_DATABASE_URL`, as the server does. Without a name, the file goes into the folder in which you are. A file that is there already is never replaced.
+`neutron web backup` writes the whole database into one file. The server can run meanwhile. The command takes the database from `NEUTRON_DATABASE_URL`, as the server does. Without a name, the file goes into the folder in which you are. A file that is there already is never replaced.
 
-To have one each day, set `WALLFACER_BACKUP_DIR` to a folder for this server alone. The last seven stay. When one fails, the log says so, and the server tries again after an hour.
+To have one each day, set `NEUTRON_BACKUP_DIR` to a folder for this server alone. The last seven stay. When one fails, the log says so, and the server tries again after an hour.
 
 To put a backup back:
 
-1. Create an empty database, and set `WALLFACER_DATABASE_URL` to it.
+1. Create an empty database, and set `NEUTRON_DATABASE_URL` to it.
 2. Run `neutron web restore <file>`. Do this before a server uses the database: the command refuses one that has tables of a server already.
 3. Start the server with this database.
 
@@ -443,28 +443,28 @@ People sign in to the server with an account they already have. Google and GitHu
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_URL` | | Address at which people open the server, such as `https://neutron.example.com`. The services send the browser back to it, and the links of invitations begin with it |
-| `WALLFACER_SIGNIN` | | Services to sign in with, in the order of their buttons: `google`, `github`, or a word of your own in letters and digits, such as `company` |
-| `WALLFACER_SIGNIN_<SERVICE>_CLIENT_ID` | | Client ID that the service gave you |
-| `WALLFACER_SIGNIN_<SERVICE>_CLIENT_SECRET` | | Client secret, where the service gave one. Google and GitHub always do |
-| `WALLFACER_SIGNIN_<SERVICE>_ISSUER` | that of Google, or `https://github.com` | Address of the service. It has to begin with `https://`. For GitHub, set it only to use a GitHub Enterprise Server |
-| `WALLFACER_SIGNIN_<SERVICE>_NAME` | `Google`, `GitHub`, or the word itself | Name on the button |
+| `NEUTRON_URL` | | Address at which people open the server, such as `https://neutron.example.com`. The services send the browser back to it, and the links of invitations begin with it |
+| `NEUTRON_SIGNIN` | | Services to sign in with, in the order of their buttons: `google`, `github`, or a word of your own in letters and digits, such as `company` |
+| `NEUTRON_SIGNIN_<SERVICE>_CLIENT_ID` | | Client ID that the service gave you |
+| `NEUTRON_SIGNIN_<SERVICE>_CLIENT_SECRET` | | Client secret, where the service gave one. Google and GitHub always do |
+| `NEUTRON_SIGNIN_<SERVICE>_ISSUER` | that of Google, or `https://github.com` | Address of the service. It has to begin with `https://`. For GitHub, set it only to use a GitHub Enterprise Server |
+| `NEUTRON_SIGNIN_<SERVICE>_NAME` | `Google`, `GitHub`, or the word itself | Name on the button |
 
 For example:
 
 ```
-WALLFACER_URL=https://neutron.example.com
-WALLFACER_SIGNIN=google,github,company
-WALLFACER_SIGNIN_GOOGLE_CLIENT_ID=…
-WALLFACER_SIGNIN_GOOGLE_CLIENT_SECRET=…
-WALLFACER_SIGNIN_GITHUB_CLIENT_ID=…
-WALLFACER_SIGNIN_GITHUB_CLIENT_SECRET=…
-WALLFACER_SIGNIN_COMPANY_ISSUER=https://login.example.com
-WALLFACER_SIGNIN_COMPANY_CLIENT_ID=…
-WALLFACER_SIGNIN_COMPANY_NAME=Example Inc.
+NEUTRON_URL=https://neutron.example.com
+NEUTRON_SIGNIN=google,github,company
+NEUTRON_SIGNIN_GOOGLE_CLIENT_ID=…
+NEUTRON_SIGNIN_GOOGLE_CLIENT_SECRET=…
+NEUTRON_SIGNIN_GITHUB_CLIENT_ID=…
+NEUTRON_SIGNIN_GITHUB_CLIENT_SECRET=…
+NEUTRON_SIGNIN_COMPANY_ISSUER=https://login.example.com
+NEUTRON_SIGNIN_COMPANY_CLIENT_ID=…
+NEUTRON_SIGNIN_COMPANY_NAME=Example Inc.
 ```
 
-The server does not start when one of these settings is missing or wrong, and says which one. It does not start either while the database in `WALLFACER_DATABASE_URL` cannot be used, because it would know nobody. An address without `https://` works, but others on the network can then take over a sign-in, so use one only to try the server out.
+The server does not start when one of these settings is missing or wrong, and says which one. It does not start either while the database in `NEUTRON_DATABASE_URL` cannot be used, because it would know nobody. An address without `https://` works, but others on the network can then take over a sign-in, so use one only to try the server out.
 
 A sign-in asks for the name, the email address and the picture of a person, and for no access to anything they have there. The email address is shown to the members of their organizations and is not used to recognize them: whoever signs in with two services has two accounts, unless they add the second service under **Account → Sign-in methods**.
 
@@ -474,7 +474,7 @@ A sign-in asks for the name, the email address and the picture of a person, and 
 
 1. Open the [Google Cloud console](https://console.cloud.google.com/auth/clients), choose or create a project, and set up its consent screen when asked. **Internal** lets in the people of your Google Workspace only. **External** lets in every Google account once the app is published, and until then the test users that you list.
 2. Under **Clients**, choose **Create client** and the type **Web application**.
-3. Under **Authorized redirect URIs**, enter `<WALLFACER_URL>/signin/google/callback`, such as `https://neutron.example.com/signin/google/callback`.
+3. Under **Authorized redirect URIs**, enter `<NEUTRON_URL>/signin/google/callback`, such as `https://neutron.example.com/signin/google/callback`.
 4. Copy the client ID and the client secret into the settings.
 
 Google accepts an address without `https://` only for `localhost`.
@@ -483,8 +483,8 @@ Google accepts an address without `https://` only for `localhost`.
 
 An OAuth app and a GitHub App both work. In your account or your organization, open **Settings → Developer settings**.
 
-- **OAuth app**: choose **OAuth Apps → New OAuth app**. Enter the address of the server as **Homepage URL**, and `<WALLFACER_URL>/signin/github/callback` as **Authorization callback URL**. Every GitHub account can sign in.
-- **GitHub App**: choose **GitHub Apps → New GitHub App**. Enter the address of the server as **Homepage URL**, and `<WALLFACER_URL>/signin/github/callback` as **Callback URL**. Turn off **Active** under **Webhook**, and give no permissions. **Only on this account** lets in the members of the organization that owns the app, **Any account** every GitHub account.
+- **OAuth app**: choose **OAuth Apps → New OAuth app**. Enter the address of the server as **Homepage URL**, and `<NEUTRON_URL>/signin/github/callback` as **Authorization callback URL**. Every GitHub account can sign in.
+- **GitHub App**: choose **GitHub Apps → New GitHub App**. Enter the address of the server as **Homepage URL**, and `<NEUTRON_URL>/signin/github/callback` as **Callback URL**. Turn off **Active** under **Webhook**, and give no permissions. **Only on this account** lets in the members of the organization that owns the app, **Any account** every GitHub account.
 
 Then choose **Generate a new client secret**, and copy it and the client ID into the settings. A GitHub App also shows an App ID, which is another number and does not work here.
 
@@ -492,7 +492,7 @@ GitHub gives the email address only of people who show it on their profile. For 
 
 ##### Register at another service
 
-Create a client for a web application with the *authorization code* flow, and enter `<WALLFACER_URL>/signin/<service>/callback` as its redirect address, with the word from `WALLFACER_SIGNIN` in place of `<service>`. The issuer is the address below which the service has `/.well-known/openid-configuration`.
+Create a client for a web application with the *authorization code* flow, and enter `<NEUTRON_URL>/signin/<service>/callback` as its redirect address, with the word from `NEUTRON_SIGNIN` in place of `<service>`. The issuer is the address below which the service has `/.well-known/openid-configuration`.
 
 ## Environment variables
 
@@ -500,19 +500,19 @@ Where a variable is read from depends on what it is for:
 
 | Variables | Read from |
 |---|---|
-| Credentials, models and runtime knobs, and `WALLFACER_SERVER_API_KEY` | `~/.wallfacer/.env` only |
-| `AUTH_…` and `WALLFACER_COORDINATION…` | The environment that Neutron is started in, and then the file |
+| Credentials, models and runtime knobs, and `NEUTRON_SERVER_API_KEY` | `~/.wallfacer/.env` only |
+| `AUTH_…` and `NEUTRON_COORDINATION…` | The environment that Neutron is started in, and then the file |
 | The other operational ones, and those of the [flags](#flags-as-environment-variables) | The environment only |
 
-Agents get what is in the file and in the environment, except `WALLFACER_SERVER_API_KEY`, `AUTH_CLIENT_SECRET` and `AUTH_COOKIE_KEY`.
+Agents get what is in the file and in the environment, except `NEUTRON_SERVER_API_KEY`, `AUTH_CLIENT_SECRET` and `AUTH_COOKIE_KEY`.
 
 ### Credentials and models
 
 | Variable | Description |
 |---|---|
-| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models) sets this and the next two |
-| `WALLFACER_TEST_MODEL` | Model for tests; empty: that of the task |
-| `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the default model when it has none |
+| `NEUTRON_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models) sets this and the next two |
+| `NEUTRON_TEST_MODEL` | Model for tests; empty: that of the task |
+| `NEUTRON_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the default model when it has none |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
 | `ANTHROPIC_API_KEY` | Anthropic API key |
 | `ANTHROPIC_AUTH_TOKEN` | Bearer token for a gateway. The page Settings does not show it |
@@ -532,58 +532,58 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_MAX_PARALLEL` | `1` | Concurrent running tasks. It is 1 at first because the programs that run the models share state in folders such as `~/.claude` and `~/.codex` |
-| `WALLFACER_MAX_TEST_PARALLEL` | `2` | Concurrent test verification runs |
-| `WALLFACER_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks and tests run. `0` is no limit |
-| `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
-| `WALLFACER_OVERSIGHT_INTERVAL` | `0` | Minutes between periodic oversight generation (0 = only at completion) |
-| `WALLFACER_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
-| `WALLFACER_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
-| `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run. Tokens read from or written to the cache do not count |
-| `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time |
-| `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
-| `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
-| `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Neutron runs; set `false` to let it sleep |
-| `WALLFACER_LOOK_FOR_UPDATES` | `true` | Asks GitHub once a day whether there is a newer version; set `false` to never ask |
-| `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications) sets this and the next three |
-| `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
-| `WALLFACER_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |
-| `WALLFACER_NOTIFY_DAY` | | The time at which you are told of your day, and the days of the week with 0 for Sunday, as in `08:30 1,2,3,4,5`. Without days it is every day |
-| `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github) sets this and the next two |
-| `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
-| `WALLFACER_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |
+| `NEUTRON_MAX_PARALLEL` | `1` | Concurrent running tasks. It is 1 at first because the programs that run the models share state in folders such as `~/.claude` and `~/.codex` |
+| `NEUTRON_MAX_TEST_PARALLEL` | `2` | Concurrent test verification runs |
+| `NEUTRON_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks and tests run. `0` is no limit |
+| `NEUTRON_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
+| `NEUTRON_OVERSIGHT_INTERVAL` | `0` | Minutes between periodic oversight generation (0 = only at completion) |
+| `NEUTRON_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
+| `NEUTRON_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
+| `NEUTRON_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run. Tokens read from or written to the cache do not count |
+| `NEUTRON_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time |
+| `NEUTRON_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
+| `NEUTRON_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
+| `NEUTRON_KEEP_AWAKE` | `true` | Keeps the computer awake while Neutron runs; set `false` to let it sleep |
+| `NEUTRON_LOOK_FOR_UPDATES` | `true` | Asks GitHub once a day whether there is a newer version; set `false` to never ask |
+| `NEUTRON_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications) sets this and the next three |
+| `NEUTRON_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
+| `NEUTRON_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |
+| `NEUTRON_NOTIFY_DAY` | | The time at which you are told of your day, and the days of the week with 0 for Sunday, as in `08:30 1,2,3,4,5`. Without days it is every day |
+| `NEUTRON_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github) sets this and the next two |
+| `NEUTRON_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
+| `NEUTRON_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |
 
 ### Operational
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine only; a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `neutron status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
-| `WALLFACER_DRIFT_TESTER` | off | Experimental spec drift pipeline: on task completion, an assessment agent classifies the linked spec as complete or stale instead of completing it directly |
-| `WALLFACER_TOMBSTONE_RETENTION_DAYS` | `7` | Days soft-deleted tasks remain restorable from the Trash |
-| `WALLFACER_MAX_TURN_OUTPUT_BYTES` | `8388608` | Per-turn output budget; longer output is truncated (0 = unlimited) |
-| `WALLFACER_CONTAINER_CB_THRESHOLD` | `5` | Consecutive agent launch failures before the circuit breaker opens |
-| `WALLFACER_CONTAINER_CB_OPEN_SECONDS` | `30` | Seconds the circuit breaker stays open before probing |
-| `WALLFACER_WORKTREE_GC_INTERVAL` | `24h` | How often working copies that no task needs are removed, and files that were not used for 7 days are deleted (such as `6h`) |
-| `WALLFACER_FLOWS_DIR` | `~/.wallfacer/flows` | Directory scanned for user flow descriptors; loaded at startup, merged with the built-ins, and reloaded when the directory changes |
-| `WALLFACER_AGENTS_DIR` | `~/.wallfacer/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
-| `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
-| `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
-| `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations) |
-| `WALLFACER_COORDINATION` | on | Set `0` to keep Neutron from connecting to a server until somebody switches it on in the [Settings › Organizations](#organizations) |
+| `NEUTRON_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine only; a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `neutron status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
+| `NEUTRON_DRIFT_TESTER` | off | Experimental spec drift pipeline: on task completion, an assessment agent classifies the linked spec as complete or stale instead of completing it directly |
+| `NEUTRON_TOMBSTONE_RETENTION_DAYS` | `7` | Days soft-deleted tasks remain restorable from the Trash |
+| `NEUTRON_MAX_TURN_OUTPUT_BYTES` | `8388608` | Per-turn output budget; longer output is truncated (0 = unlimited) |
+| `NEUTRON_CONTAINER_CB_THRESHOLD` | `5` | Consecutive agent launch failures before the circuit breaker opens |
+| `NEUTRON_CONTAINER_CB_OPEN_SECONDS` | `30` | Seconds the circuit breaker stays open before probing |
+| `NEUTRON_WORKTREE_GC_INTERVAL` | `24h` | How often working copies that no task needs are removed, and files that were not used for 7 days are deleted (such as `6h`) |
+| `NEUTRON_FLOWS_DIR` | `~/.wallfacer/flows` | Directory scanned for user flow descriptors; loaded at startup, merged with the built-ins, and reloaded when the directory changes |
+| `NEUTRON_AGENTS_DIR` | `~/.wallfacer/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
+| `NEUTRON_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
+| `NEUTRON_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
+| `NEUTRON_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations) |
+| `NEUTRON_COORDINATION` | on | Set `0` to keep Neutron from connecting to a server until somebody switches it on in the [Settings › Organizations](#organizations) |
 
 ### Sign-in (OIDC)
 
-`neutron run` offers no sign-in unless one of these variables or `WALLFACER_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
+`neutron run` offers no sign-in unless one of these variables or `NEUTRON_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
 
 `AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Neutron instance on the same machine, `neutron run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, and `/login` answers the error `redirect_sign_in_unavailable`. The console signs in and changes the organization with a code, which works on any port, as `neutron auth login` does. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
 
 ### Flags as environment variables
 
-`LOG_FORMAT`, `ADDR`, `WALLFACER_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-addr`, `-home`, `-data` and `-env-file` of `neutron run`. Every command that has the flag reads the variable too.
+`LOG_FORMAT`, `ADDR`, `NEUTRON_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-addr`, `-home`, `-data` and `-env-file` of `neutron run`. Every command that has the flag reads the variable too.
 
 ## Files and locations
 
-With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
+With `-home` or `NEUTRON_HOME`, that folder takes the place of `~/.wallfacer`.
 
 | Path | Contents |
 |---|---|

@@ -20,7 +20,7 @@ func TestCommand_RunInAFolderOfItsOwn(t *testing.T) {
 	t.Setenv("DATA_DIR", filepath.Join(mine, "tasks"))
 	t.Setenv("ENV_FILE", filepath.Join(mine, "my.env"))
 	for name, content := range map[string]string{
-		".env":             "WALLFACER_HOST_CLAUDE_BINARY=" + filepath.Join(other, ".env") + "\nWALLFACER_SERVER_API_KEY=key-of-the-other\nAUTH_URL=http://127.0.0.1:1\n",
+		".env":             "NEUTRON_HOST_CLAUDE_BINARY=" + filepath.Join(other, ".env") + "\nNEUTRON_SERVER_API_KEY=key-of-the-other\nAUTH_URL=http://127.0.0.1:1\n",
 		"agents/mine.yaml": "slug: mine\ntitle: An agent of this folder\n",
 	} {
 		path := filepath.Join(other, name)

@@ -209,7 +209,7 @@ A page of the console has [one connection](#many-streams-over-one-connection) fo
 
 ## The Terminal
 
-`GET …/terminal/ws` is a WebSocket to shells on the computer of the server. `cwd` in the address names the folder to start in, which has to be in the workspace; otherwise it is the first folder of the workspace. `WALLFACER_TERMINAL_ENABLED=false` switches the terminal off.
+`GET …/terminal/ws` is a WebSocket to shells on the computer of the server. `cwd` in the address names the folder to start in, which has to be in the workspace; otherwise it is the first folder of the workspace. `NEUTRON_TERMINAL_ENABLED=false` switches the terminal off.
 
 A shell can do everything, so the server accepts the connection only from a page of its own host. Browsers do not check this for a WebSocket. A program that sends no `Origin` passes with the key.
 

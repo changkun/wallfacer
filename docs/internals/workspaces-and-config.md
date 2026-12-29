@@ -108,8 +108,8 @@ A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-
 
 1. The agent definition.
 2. The task's harness for this activity (`sandbox_by_activity`), for tests, titles, summaries and commit messages. Only the API sets it.
-3. For the work on a task, the task's own model, and then the settings. For a test it is the other way around: `WALLFACER_TEST_MODEL` first, because a person sets it to have another model look at the work. For titles, summaries and commit messages it is `WALLFACER_SMALL_MODEL`, and then the small model of the account that has the default model (`Provider.Small`). An account has none when `models.go` names none, when its address is not one of the provider, or when the name of the default model says nothing about its account: nobody then knows what is there, and the default model does it.
-4. The default, `WALLFACER_MODEL`.
+3. For the work on a task, the task's own model, and then the settings. For a test it is the other way around: `NEUTRON_TEST_MODEL` first, because a person sets it to have another model look at the work. For titles, summaries and commit messages it is `NEUTRON_SMALL_MODEL`, and then the small model of the account that has the default model (`Provider.Small`). An account has none when `models.go` names none, when its address is not one of the provider, or when the name of the default model says nothing about its account: nobody then knows what is there, and the default model does it.
+4. The default, `NEUTRON_MODEL`.
 5. The first account that is ready, in the order of `providers`.
 
 ### What Runs It
@@ -138,9 +138,9 @@ Settings are in `~/.wallfacer/.env`, one `KEY=value` on each line. The console w
 
 **When a change takes effect.** The runner reads the file again for every agent it starts. Agents that run keep what they started with. The limits for parallel tasks are read again after the settings were saved. Settings that shape the server itself, such as the address, the sign-in and the number of agents, are read once at the start.
 
-**The environment of the server wins over the file** for the sign-in (`AUTH_*`) and the coordinator (`WALLFACER_COORDINATION*`), so `AUTH_URL=… neutron run` works for one run. An agent gets the environment of the server, then the values of the file, then those that the runner sets.
+**The environment of the server wins over the file** for the sign-in (`AUTH_*`) and the coordinator (`NEUTRON_COORDINATION*`), so `AUTH_URL=… neutron run` works for one run. An agent gets the environment of the server, then the values of the file, then those that the runner sets.
 
-**The credentials of the providers can be in the system keyring** instead of the file, with `WALLFACER_SECRET_STORE=keyring`. The file then holds only a reference to a bundle in the keyring. A change writes a new bundle, checks it and then replaces the reference, so a failure leaves the old one valid. If the keyring cannot be read, no agent starts.
+**The credentials of the providers can be in the system keyring** instead of the file, with `NEUTRON_SECRET_STORE=keyring`. The file then holds only a reference to a bundle in the keyring. A change writes a new bundle, checks it and then replaces the reference, so a failure leaves the old one valid. If the keyring cannot be read, no agent starts.
 
 If the file was given with `--env-file` or `ENV_FILE` and is gone when an agent starts, `~/.wallfacer/.env` is used in its place. Without that file too, the start fails with an error that names the file.
 

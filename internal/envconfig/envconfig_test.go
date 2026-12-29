@@ -57,9 +57,9 @@ UNKNOWN_KEY=ignored
 // TestParseReviewTuning verifies the review token-dial knobs are read, and that a
 // non-positive value is ignored (leaving the field zero so the default applies).
 func TestParseReviewTuning(t *testing.T) {
-	content := `WALLFACER_REVIEW_FORKS=3
-WALLFACER_REVIEW_ROUNDS=6
-WALLFACER_REVIEW_COST_CAP=120000
+	content := `NEUTRON_REVIEW_FORKS=3
+NEUTRON_REVIEW_ROUNDS=6
+NEUTRON_REVIEW_COST_CAP=120000
 `
 	cfg, err := envconfig.Parse(writeEnvFile(t, content))
 	if err != nil {
@@ -76,7 +76,7 @@ WALLFACER_REVIEW_COST_CAP=120000
 	}
 
 	// Non-positive values are rejected, leaving zero (default applies downstream).
-	cfg2, err := envconfig.Parse(writeEnvFile(t, "WALLFACER_REVIEW_FORKS=0\nWALLFACER_REVIEW_ROUNDS=-1\n"))
+	cfg2, err := envconfig.Parse(writeEnvFile(t, "NEUTRON_REVIEW_FORKS=0\nNEUTRON_REVIEW_ROUNDS=-1\n"))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
@@ -209,11 +209,11 @@ func TestUpdateAppendsNewKeys(t *testing.T) {
 	if !strings.Contains(string(raw), "ANTHROPIC_BASE_URL=https://example.com") {
 		t.Errorf("expected ANTHROPIC_BASE_URL in file, got:\n%s", raw)
 	}
-	if !strings.Contains(string(raw), "WALLFACER_MODEL=claude-sonnet-4-5") {
-		t.Errorf("expected WALLFACER_MODEL in file, got:\n%s", raw)
+	if !strings.Contains(string(raw), "NEUTRON_MODEL=claude-sonnet-4-5") {
+		t.Errorf("expected NEUTRON_MODEL in file, got:\n%s", raw)
 	}
-	if !strings.Contains(string(raw), "WALLFACER_SMALL_MODEL=claude-haiku-4-5") {
-		t.Errorf("expected WALLFACER_SMALL_MODEL in file, got:\n%s", raw)
+	if !strings.Contains(string(raw), "NEUTRON_SMALL_MODEL=claude-haiku-4-5") {
+		t.Errorf("expected NEUTRON_SMALL_MODEL in file, got:\n%s", raw)
 	}
 }
 
@@ -277,7 +277,7 @@ func TestUpdateCursorAPIKey(t *testing.T) {
 
 // TestParseOversightIntervalInvalid verifies that a non-numeric value is silently ignored (defaults to 0).
 func TestParseOversightIntervalInvalid(t *testing.T) {
-	content := "WALLFACER_OVERSIGHT_INTERVAL=notanumber\n"
+	content := "NEUTRON_OVERSIGHT_INTERVAL=notanumber\n"
 	path := writeEnvFile(t, content)
 	cfg, err := envconfig.Parse(path)
 	if err != nil {
@@ -369,7 +369,7 @@ func TestParseTerminalEnabledDefaultsToTrue(t *testing.T) {
 
 // TestParseTerminalEnabledFalse verifies that TerminalEnabled is false when explicitly set to "false".
 func TestParseTerminalEnabledFalse(t *testing.T) {
-	path := writeEnvFile(t, "WALLFACER_TERMINAL_ENABLED=false\n")
+	path := writeEnvFile(t, "NEUTRON_TERMINAL_ENABLED=false\n")
 	cfg, err := envconfig.Parse(path)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -394,7 +394,7 @@ func TestParse_AgentSessionWindowDaysDefault(t *testing.T) {
 
 func TestParse_AgentSessionWindowDays(t *testing.T) {
 	for value, want := range map[string]int{"14": 14, "0": 0, "365": 365} { // 0 is all time
-		cfg, err := envconfig.Parse(writeEnvFile(t, "WALLFACER_AGENT_SESSION_WINDOW_DAYS="+value))
+		cfg, err := envconfig.Parse(writeEnvFile(t, "NEUTRON_AGENT_SESSION_WINDOW_DAYS="+value))
 		if err != nil {
 			t.Fatalf("Parse: %v", err)
 		}
@@ -412,9 +412,9 @@ func TestParse_AgentSessionWindowDaysInvalid(t *testing.T) {
 		name string
 		raw  string
 	}{
-		{"non-numeric", "WALLFACER_AGENT_SESSION_WINDOW_DAYS=soon"},
-		{"negative", "WALLFACER_AGENT_SESSION_WINDOW_DAYS=-5"},
-		{"float", "WALLFACER_AGENT_SESSION_WINDOW_DAYS=1.5"},
+		{"non-numeric", "NEUTRON_AGENT_SESSION_WINDOW_DAYS=soon"},
+		{"negative", "NEUTRON_AGENT_SESSION_WINDOW_DAYS=-5"},
+		{"float", "NEUTRON_AGENT_SESSION_WINDOW_DAYS=1.5"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := writeEnvFile(t, tc.raw)

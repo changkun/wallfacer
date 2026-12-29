@@ -21,8 +21,8 @@ import (
 )
 
 const secretService = "wallfacer"
-const secretModeKey = "WALLFACER_SECRET_STORE"
-const secretBundleKey = "WALLFACER_SECRET_BUNDLE"
+const secretModeKey = "NEUTRON_SECRET_STORE"
+const secretBundleKey = "NEUTRON_SECRET_BUNDLE"
 
 // ErrSecretStore marks a configuration error that must prevent agent launch.
 // Keyring errors are deliberately not wrapped: platform errors can include
@@ -38,7 +38,7 @@ var providerSecretKeys = []string{
 }
 
 // ownSecrets are the settings that open the server itself: its API, and the sign-in at it.
-var ownSecrets = []string{"WALLFACER_SERVER_API_KEY", "AUTH_CLIENT_SECRET", "AUTH_COOKIE_KEY"}
+var ownSecrets = []string{"NEUTRON_SERVER_API_KEY", "AUTH_CLIENT_SECRET", "AUTH_COOKIE_KEY"}
 
 // IsOwnSecret reports whether the variable with this name has a secret of the server
 // itself. An agent never gets one: it would be in the transcript of an agent that prints

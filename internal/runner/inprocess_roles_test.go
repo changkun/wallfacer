@@ -62,7 +62,7 @@ func scriptedModel(t *testing.T, reply string) (envFile string, requests func() 
 	}))
 	t.Cleanup(srv.Close)
 	envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+srv.URL+
-		"\nCLAUDE_DEFAULT_MODEL=default-model\nWALLFACER_SMALL_MODEL=title-model\n")
+		"\nCLAUDE_DEFAULT_MODEL=default-model\nNEUTRON_SMALL_MODEL=title-model\n")
 	return envFile, func() []string {
 		mu.Lock()
 		defer mu.Unlock()
@@ -128,7 +128,7 @@ func TestAnswer_InProcess(t *testing.T) {
 	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, fakeCmdScript(t, "", 1))
 	envFile, requests := scriptedModel(t, "fine")
-	if err := os.WriteFile(envFile, append(readBytes(t, envFile), "WALLFACER_MODEL=claude\n"...), 0o600); err != nil {
+	if err := os.WriteFile(envFile, append(readBytes(t, envFile), "NEUTRON_MODEL=claude\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r.envFile = envFile

@@ -193,9 +193,9 @@ func TestPruneTaskPayload_AtLoadTime(t *testing.T) {
 }
 
 // TestPruneTaskPayload_ZeroLimitDisablesPruning verifies that setting a limit
-// to 0 via WALLFACER_*_LIMIT leaves the slice untouched on disk.
+// to 0 via NEUTRON_*_LIMIT leaves the slice untouched on disk.
 func TestPruneTaskPayload_ZeroLimitDisablesPruning(t *testing.T) {
-	t.Setenv("WALLFACER_RETRY_HISTORY_LIMIT", "0")
+	t.Setenv("NEUTRON_RETRY_HISTORY_LIMIT", "0")
 
 	s, err := newTestFileStore(t, t.TempDir())
 	if err != nil {
@@ -250,11 +250,11 @@ func TestGetPayloadLimits(t *testing.T) {
 	}
 }
 
-// TestGetPayloadLimits_EnvOverride verifies that WALLFACER_*_LIMIT env vars
+// TestGetPayloadLimits_EnvOverride verifies that NEUTRON_*_LIMIT env vars
 // are picked up when creating a new store.
 func TestGetPayloadLimits_EnvOverride(t *testing.T) {
-	t.Setenv("WALLFACER_RETRY_HISTORY_LIMIT", "3")
-	t.Setenv("WALLFACER_PROMPT_HISTORY_LIMIT", "7")
+	t.Setenv("NEUTRON_RETRY_HISTORY_LIMIT", "3")
+	t.Setenv("NEUTRON_PROMPT_HISTORY_LIMIT", "7")
 
 	s, err := newTestFileStore(t, t.TempDir())
 	if err != nil {

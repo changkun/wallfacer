@@ -37,7 +37,7 @@ type links struct {
 	configDir  string
 	version    string // of Neutron
 
-	// configured is the address in WALLFACER_COORDINATION_URL. There is no default: the
+	// configured is the address in NEUTRON_COORDINATION_URL. There is no default: the
 	// connector shows the server a token of the person, and no name is known to be held by
 	// somebody whom that person trusts. latere returns that token, and false when nobody is
 	// signed in at latere.ai. It is nil when this computer has no such sign-in.

@@ -44,7 +44,7 @@ Three consequences shape this feature:
    references apply to the local target only; a hosted dispatch of a task that
    has them is refused with a message that names them.
 
-The board and the worktrees of sibling tasks reach the agent as files whose paths are in `WALLFACER_BOARD_JSON` and `WALLFACER_SIBLING_WORKTREES_JSON` (`internal/runner/board.go`).
+The board and the worktrees of sibling tasks reach the agent as files whose paths are in `NEUTRON_BOARD_JSON` and `NEUTRON_SIBLING_WORKTREES_JSON` (`internal/runner/board.go`).
 
 ---
 

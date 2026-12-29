@@ -100,7 +100,7 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 func TestAutomation_FillsTheLimitAndNoMore(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=2\n"), 0o600))
+	must(t, os.WriteFile(a.env, []byte("NEUTRON_MAX_PARALLEL=2\n"), 0o600))
 	for range 5 {
 		a.seed(t, store.TaskStatusBacklog, "")
 	}
@@ -142,7 +142,7 @@ func TestAutomation_StartsNothingWhileAgentsCannotRun(t *testing.T) {
 func TestAutomation_StartsOneTaskAsATrial(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=3\n"), 0o600))
+	must(t, os.WriteFile(a.env, []byte("NEUTRON_MAX_PARALLEL=3\n"), 0o600))
 	a.r.circuitTry = true
 	a.seed(t, store.TaskStatusBacklog, "")
 	a.seed(t, store.TaskStatusBacklog, "")

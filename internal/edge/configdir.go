@@ -35,12 +35,12 @@ const envTemplate = `# The settings of Neutron. The page Settings changes them a
 # ------
 # What agents run on when nothing else was chosen. It is an account (claude,
 # openai, cursor), a model of it (opus), or both (openai/gpt-6.2-sol).
-# WALLFACER_MODEL=
+# NEUTRON_MODEL=
 # For tests, when that should be another one:
-# WALLFACER_TEST_MODEL=
+# NEUTRON_TEST_MODEL=
 # For titles, summaries and commit messages, when that should not be the small
 # model of the same account:
-# WALLFACER_SMALL_MODEL=
+# NEUTRON_SMALL_MODEL=
 `
 
 // initConfigDir ensures the configuration directory exists and seeds the .env

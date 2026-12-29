@@ -108,14 +108,14 @@ come last, so that the commands see the final files.
 | `made` | The working copy is made |
 |---|---|
 | When | Before the first agent. Again when a file of `Again` has changed since (a sync, a rebase, the agent), and when a copy that was put away is opened: ignored files such as `node_modules` are not saved |
-| Where, input | In each copy. `WALLFACER_BASE`, the commit where the work begins |
+| Where, input | In each copy. `NEUTRON_BASE`, the commit where the work begins |
 | Changed files | Tracked ones are taken back and named in the history. They would be in the diff of the task |
 | On failure | The task does not start: `failed` with the new reason `hook` and the end of the output. The first failure ends the moment, and automation does not try it again. Later in the task the failure goes to the agent, as at `done` |
 
 | `done` | The agent says that it is done |
 |---|---|
 | When | The whole workflow has ended normally, files have changed since the last time, and the agent does not wait for an answer |
-| Where, input | In the copies as they are; nothing is committed for it. `WALLFACER_BASE`. An agent gets the requirements, the evidence and the change |
+| Where, input | In the copies as they are; nothing is committed for it. `NEUTRON_BASE`. An agent gets the requirements, the evidence and the change |
 | Changed files | They stay, are part of the work and are named. This is how a formatter works |
 | On failure | All commands run. The agent hears of all failures in one message: command, exit code, the last 8 KB, the path of the whole. After 3 rounds without a word from the person the task waits for them |
 
@@ -124,14 +124,14 @@ Whether the [evidence](#evidence) is complete is looked at before. That is alway
 | `landing` | Before the merge |
 |---|---|
 | When | Agents after the acceptance and the commit, **before** the task has its turn in the line. Commands in the turn, after the rebase, where the check is today |
-| Where, input | In the copies; a command sees exactly what will be published. `WALLFACER_BASE`, `WALLFACER_COMMIT` |
+| Where, input | In the copies; a command sees exactly what will be published. `NEUTRON_BASE`, `NEUTRON_COMMIT` |
 | Changed files | Dropped, as today: all of the work is committed |
 | On failure | No merge. The first failure goes to the agent, and the task keeps its place. After 3 returns (`MaxLandingReturns`) it goes to the person |
 
 | `landed`, `released` | Afterwards |
 |---|---|
 | When | The work is on the target; with a pull request, when Neutron learns of the merge. `released`: after the tag. One after the other in each repository |
-| Where, input | In a new copy of the commit, never in the person's folder. `WALLFACER_COMMIT`, `WALLFACER_VERSION`, the file of `Variables` |
+| Where, input | In a new copy of the commit, never in the person's folder. `NEUTRON_COMMIT`, `NEUTRON_VERSION`, the file of `Variables` |
 | Changed files | Thrown away with the copy |
 | On failure | Told once, as a notice and on the card. The task stays done, and no agent hears of it |
 
@@ -140,8 +140,8 @@ Whether the [evidence](#evidence) is complete is looked at before. That is alway
 ## How a command runs
 
 - **Shell and environment**: `internal/pkg/shell`, so `sh -c`, on Windows `cmd /S /C`. The environment of the
-  programs of the preview (the server's without `WALLFACER_*`), and `NO_COLOR=1`, `GIT_TERMINAL_PROMPT=0`,
-  `WALLFACER_MOMENT`, `WALLFACER_TASK`, `WALLFACER_FOLDER` (the person's folder) and the inputs above. The
+  programs of the preview (the server's without `NEUTRON_*`), and `NO_COLOR=1`, `GIT_TERMINAL_PROMPT=0`,
+  `NEUTRON_MOMENT`, `NEUTRON_TASK`, `NEUTRON_FOLDER` (the person's folder) and the inputs above. The
   variables of git, such as `GIT_DIR`, are removed.
 - **No text of a task is put into a command.** A title with `$(…)` would run.
 - **Not possible is not failed.** A program that is not there (126, 127) or a limit that is reached goes to the
@@ -155,7 +155,7 @@ Whether the [evidence](#evidence) is complete is looked at before. That is alway
 - **After a crash of the server** `made`, `done` and `landing` run again. `landed` and `released` do not,
   because deploying twice can do harm: the person is told that the end is not known.
 - **Output**: a file in the data of the task, `hooks/<run>.log`, without colors, at most 1 MB with the middle
-  left out. The agent has a copy at `$WALLFACER_TASK_DIR/hooks/<name>.log`.
+  left out. The agent has a copy at `$NEUTRON_TASK_DIR/hooks/<name>.log`.
 - **Secrets**: up to `landing` a command knows no more than a preview does, and an agent can see its output.
   Secrets come only with `Variables`, and that output goes to no agent. Its values, and those of variables with
   `KEY`, `TOKEN`, `SECRET` or `PASSWORD` in the name, are replaced by `•••` before anything is stored. This
@@ -180,7 +180,7 @@ the workspace's programs, so that the agent can make a picture. A conversation h
 requirements or the programs have changed. A later turn has one line: bring it up to date. It is no setting, and
 a task that changes no files needs none.
 
-**Handed in** as `$WALLFACER_TASK_DIR/evidence/evidence.json`, with the pictures beside it. That folder lies
+**Handed in** as `$NEUTRON_TASK_DIR/evidence/evidence.json`, with the pictures beside it. That folder lies
 beside the copies, so nothing in it can be committed.
 
 ```json
@@ -356,7 +356,7 @@ title, summary and commit message, each with a choice of its own.
 | An own workflow with the step `test` | Goes on: *Testing* is written as an own agent of the person that reads only, with the text of `test.tmpl` or their version of it |
 | `LastTestResult`, `Tested`, `ReviewOutcome` and the like | Hook runs named *Test* and *Review*. Reports stay in the history. A test that runs during the update ends as stopped |
 | `CustomPassPatterns`, `CustomFailPatterns` | Dropped: the exit code says it, and the console never offered them |
-| `WALLFACER_TEST_MODEL`, `WALLFACER_MAX_TEST_PARALLEL` | `WALLFACER_REVIEW_MODEL`, `WALLFACER_MAX_CHECKS` |
+| `NEUTRON_TEST_MODEL`, `NEUTRON_MAX_TEST_PARALLEL` | `NEUTRON_REVIEW_MODEL`, `NEUTRON_MAX_CHECKS` |
 | Costs under `testing`, `test`, `oversight-test` | Stay, shown as *Test* |
 
 Removed: `execute_testrun.go`, `Work.Test`, `automation_tests.go`, `automation_review.go`, `test.tmpl`, and the

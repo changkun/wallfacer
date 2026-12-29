@@ -198,7 +198,7 @@ func cursorTool(raw jsontext.Value) *ToolCall {
 // Program implements [Harness].
 func (cursorHarness) Program() Program {
 	return Program{
-		Name: "Cursor CLI", Command: "cursor-agent", Setting: "WALLFACER_HOST_CURSOR_BINARY",
+		Name: "Cursor CLI", Command: "cursor-agent", Setting: "NEUTRON_HOST_CURSOR_BINARY",
 		Page: "https://cursor.com/docs/cli",
 	}
 }

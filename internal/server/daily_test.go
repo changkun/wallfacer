@@ -93,7 +93,7 @@ func TestDaily_WithoutItsFolder(t *testing.T) {
 			return os.WriteFile(file, nil, 0o600)
 		}}
 		d.check(t.Context())
-		if !strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), "WALLFACER_BACKUP_DIR") || !strings.Contains(log.String(), backupfile.ErrNoFolder.Error()) {
+		if !strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), "NEUTRON_BACKUP_DIR") || !strings.Contains(log.String(), backupfile.ErrNoFolder.Error()) {
 			t.Errorf("the log says %s", &log)
 		}
 		ctx, stop := context.WithCancel(t.Context())
@@ -161,8 +161,8 @@ func TestDailyBackups(t *testing.T) {
 		t.Errorf("without a database there are backups, or no word about it: %s", &log)
 	}
 
-	t.Setenv("WALLFACER_DATABASE_URL", postgrestest.URL(t))
-	t.Setenv("WALLFACER_DATABASE_POOL_URL", "")
+	t.Setenv("NEUTRON_DATABASE_URL", postgrestest.URL(t))
+	t.Setenv("NEUTRON_DATABASE_POOL_URL", "")
 	kept, err := openStorage(t.Context(), to, true)
 	if err != nil {
 		t.Fatal(err)

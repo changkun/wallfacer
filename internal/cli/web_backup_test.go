@@ -25,7 +25,7 @@ func TestCommand_WebBackupAndRestore(t *testing.T) {
 	ids, company := newIdentityService(t), signintest.New(t)
 	var ada *visitor
 	t.Run("the server that is saved", func(t *testing.T) {
-		web := startWebOf(t, ids, company, "WALLFACER_DATABASE_URL="+first, "WALLFACER_BACKUP_DIR="+daily)
+		web := startWebOf(t, ids, company, "NEUTRON_DATABASE_URL="+first, "NEUTRON_BACKUP_DIR="+daily)
 		ada = arrive(t, web, company, "Ada")
 		ada.ask(t, http.MethodPost, "/api/o", `{"name": "The Team"}`, nil)
 		if code, out := runCommand(t, dir, nil, "web", "backup", "saved.zip"); code != 0 || !strings.Contains(out, "Saved ") || !strings.Contains(out, "saved.zip") {
@@ -42,12 +42,12 @@ func TestCommand_WebBackupAndRestore(t *testing.T) {
 			return err == nil && len(made) == 1
 		})
 	})
-	t.Setenv("WALLFACER_DATABASE_URL", second)
+	t.Setenv("NEUTRON_DATABASE_URL", second)
 	if code, out := runCommand(t, dir, nil, "web", "restore", "saved.zip"); code != 0 || !strings.Contains(out, "Restored ") {
 		t.Fatalf("restore: %d %s", code, out)
 	}
 	t.Run("the server after it", func(t *testing.T) {
-		ada.web = startWebOf(t, ids, company, "WALLFACER_DATABASE_URL="+second)
+		ada.web = startWebOf(t, ids, company, "NEUTRON_DATABASE_URL="+second)
 		var me struct {
 			Name          string
 			Organizations []struct{ Name string }
@@ -67,9 +67,9 @@ func TestCommand_WebWithAWrongFolderForBackups(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = occupied.Close() }()
-	webSettings(t, map[string]string{"WALLFACER_DATABASE_URL": postgrestest.URL(t), "WALLFACER_BACKUP_DIR": filepath.Join(t.TempDir(), "none")})
+	webSettings(t, map[string]string{"NEUTRON_DATABASE_URL": postgrestest.URL(t), "NEUTRON_BACKUP_DIR": filepath.Join(t.TempDir(), "none")})
 	_, out := runCommand(t, t.TempDir(), nil, "web", "-addr", occupied.Addr().String())
-	for _, want := range []string{"the folder of WALLFACER_BACKUP_DIR cannot be used", "there is no such folder", "address already in use"} {
+	for _, want := range []string{"the folder of NEUTRON_BACKUP_DIR cannot be used", "there is no such folder", "address already in use"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the log lacks %q: %s", want, out)
 		}

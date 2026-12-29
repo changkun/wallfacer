@@ -69,7 +69,7 @@ git show <commit>^:<path>
 ## Specs
 
 ### Compare finished work with its spec before the spec counts as complete
-**In part.** An agent compares the changes of a finished task with the spec, and the result decides between complete and stale. It is behind `WALLFACER_DRIFT_TESTER` and off, because it costs one more agent for each task and nobody has tried whether its results can be relied on. Without it, a spec becomes complete although nobody has looked, and what was built differently is not written into it. Next would be a trial with real tasks, a way to repeat a comparison that failed, and the acceptance criteria of the spec in the criteria field of its task. Several ideas below wait for this one.
+**In part.** An agent compares the changes of a finished task with the spec, and the result decides between complete and stale. It is behind `NEUTRON_DRIFT_TESTER` and off, because it costs one more agent for each task and nobody has tried whether its results can be relied on. Without it, a spec becomes complete although nobody has looked, and what was built differently is not written into it. Next would be a trial with real tasks, a way to repeat a comparison that failed, and the acceptance criteria of the spec in the criteria field of its task. Several ideas below wait for this one.
 *From* `…/spec-state-control-plane/drift-pipeline.md`
 
 ### A comparison that failed is not a pass
@@ -205,7 +205,7 @@ git show <commit>^:<path>
 *From* `shared/host-exec-mode.md`, `local/workspace-model.md`
 
 ### A hard limit on CPU and memory
-**Open.** Agents run with low priority and `WALLFACER_MAX_AGENTS` limits how many run. Neither stops one build from using all the memory. A limit has to cover the whole group of processes, because the load comes from builds and tests. Linux has cgroups for this, macOS nothing like it.
+**Open.** Agents run with low priority and `NEUTRON_MAX_AGENTS` limits how many run. Neither stops one build from using all the memory. A limit has to cover the whole group of processes, because the load comes from builds and tests. Linux has cgroups for this, macOS nothing like it.
 *From* `local/agent-resource-governance.md`
 
 ### An agent that asks before it runs a command

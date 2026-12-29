@@ -15,7 +15,7 @@ A start is always a press. Nothing in the automation starts a preview.
 A preview belongs to a task or to the folders of the workspace as they are (`preview.Folder`). For a task, each folder of a program is replaced by its working copy.
 
 - **The command before the first start** runs once in each copy. What has run is in memory only, so it runs again after a restart of the server; an install that finds everything there is short. It never runs in the folder of the person.
-- **Variables** are read from the file in the folder of the person at each start, and given to the process. They are not written to a file, because the agent works in the same copy, and no answer has them. Variables of the server that begin with `WALLFACER_` are left out.
+- **Variables** are read from the file in the folder of the person at each start, and given to the process. They are not written to a file, because the agent works in the same copy, and no answer has them. Variables of the server that begin with `NEUTRON_` are left out.
 - **A preview ends before its copy is deleted.** The runner calls `StopIn` first, for each way in which a copy goes. On Windows a folder cannot be deleted while a program runs in it, and elsewhere the program would go on without its files.
 
 A program is started as the leader of a group of processes (`internal/pkg/procgroup`), and the whole group is ended with it. `npm run dev` alone is three processes.

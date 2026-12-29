@@ -39,7 +39,7 @@ func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, captured 
 }
 
 // TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck confirms a JWT
-// authenticates the request even when WALLFACER_SERVER_API_KEY is set,
+// authenticates the request even when NEUTRON_SERVER_API_KEY is set,
 // thanks to BearerAuth's claims bypass.
 func TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck(t *testing.T) {
 	key, jwks := lateretest.Keys(t)

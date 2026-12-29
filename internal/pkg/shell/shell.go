@@ -81,7 +81,7 @@ func Serve(ctx context.Context, dir, line string, env []string, out io.Writer) e
 // Environment returns the variables for a command of a person: those of this process without
 // the settings of Neutron, which are not for the command, and without colors.
 func Environment() []string {
-	env := slices.DeleteFunc(os.Environ(), func(variable string) bool { return strings.HasPrefix(variable, "WALLFACER_") })
+	env := slices.DeleteFunc(os.Environ(), func(variable string) bool { return strings.HasPrefix(variable, "NEUTRON_") })
 	return append(env, "NO_COLOR=1")
 }
 

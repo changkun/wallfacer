@@ -45,7 +45,7 @@ func TestServer_SaysWhereItWasStarted(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			at := t.TempDir()
 			env := filepath.Join(at, ".env")
-			if err := os.WriteFile(env, []byte("WALLFACER_SERVER_API_KEY=key-1\n"), 0o600); err != nil {
+			if err := os.WriteFile(env, []byte("NEUTRON_SERVER_API_KEY=key-1\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			sc := startServer(t, at, ServerConfig{LogFormat: "text", Addr: "127.0.0.1:0", DataDir: filepath.Join(at, "data"), EnvFile: env, StartedIn: tc.in}, testFS(t), testFS(t))

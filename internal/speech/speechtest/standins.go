@@ -24,8 +24,8 @@ import (
 // The program of a test is the stand-in for whisper-cli as well, so that there is one
 // on each system. It is when these variables are set.
 const (
-	doesVar = "WALLFACER_TEST_WHISPER"
-	saysVar = "WALLFACER_TEST_WHISPER_CALLS"
+	doesVar = "NEUTRON_TEST_WHISPER"
+	saysVar = "NEUTRON_TEST_WHISPER_CALLS"
 )
 
 // What a stand-in does.

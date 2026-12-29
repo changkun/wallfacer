@@ -43,7 +43,7 @@ func (o *optIn) set(on bool) error {
 }
 
 // load takes the choice of the person, or, before there is one, what configured says, the
-// value of WALLFACER_COORDINATION. Without either it is on: nothing is sent before somebody
+// value of NEUTRON_COORDINATION. Without either it is on: nothing is sent before somebody
 // has joined an organization or signed in.
 func (o *optIn) load(path, configured string) {
 	o.path = path
@@ -55,7 +55,7 @@ func (o *optIn) load(path, configured string) {
 }
 
 // latereToken returns what gives the token that a server of
-// WALLFACER_COORDINATION_URL is shown, or nil when no token can be kept here.
+// NEUTRON_COORDINATION_URL is shown, or nil when no token can be kept here.
 func latereToken(ctx context.Context, a account) func() (string, bool) {
 	if a.tokens == nil {
 		return nil

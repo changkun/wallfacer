@@ -17,25 +17,25 @@ import (
 
 // Config holds the known configuration values from the .env file.
 type Config struct {
-	SecretStore            string // WALLFACER_SECRET_STORE (file or keyring)
+	SecretStore            string // NEUTRON_SECRET_STORE (file or keyring)
 	OAuthToken             string // CLAUDE_CODE_OAUTH_TOKEN
 	APIKey                 string // ANTHROPIC_API_KEY
 	AuthToken              string // ANTHROPIC_AUTH_TOKEN (gateway proxy token)
 	BaseURL                string // ANTHROPIC_BASE_URL
-	ServerAPIKey           string // WALLFACER_SERVER_API_KEY
-	Model                  string // WALLFACER_MODEL, see harness.AccountOf
-	TestModel              string // WALLFACER_TEST_MODEL (empty: Model)
-	SmallModel             string // WALLFACER_SMALL_MODEL, for titles, summaries and commit messages (empty: see harness.Computer.Small)
+	ServerAPIKey           string // NEUTRON_SERVER_API_KEY
+	Model                  string // NEUTRON_MODEL, see harness.AccountOf
+	TestModel              string // NEUTRON_TEST_MODEL (empty: Model)
+	SmallModel             string // NEUTRON_SMALL_MODEL, for titles, summaries and commit messages (empty: see harness.Computer.Small)
 	DefaultModel           string // CLAUDE_DEFAULT_MODEL
-	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
-	MaxTestParallelTasks   int    // WALLFACER_MAX_TEST_PARALLEL (0 means use default)
-	MaxAgents              int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited, unset the default)
-	AgentNice              int    // WALLFACER_AGENT_NICE niceness for agent processes (0 means default, negative disables)
-	OversightInterval      int    // WALLFACER_OVERSIGHT_INTERVAL in minutes (0 = disabled)
-	ReviewForkCount        int    // WALLFACER_REVIEW_FORKS (0 means use default)
-	ReviewMaxRounds        int    // WALLFACER_REVIEW_ROUNDS (0 means use default)
-	ReviewCostCap          int    // WALLFACER_REVIEW_COST_CAP in tokens (0 means use default)
-	AgentSessionWindowDays int    // WALLFACER_AGENT_SESSION_WINDOW_DAYS — default agent-session cost window (days); 0 = all time
+	MaxParallelTasks       int    // NEUTRON_MAX_PARALLEL (0 means use default)
+	MaxTestParallelTasks   int    // NEUTRON_MAX_TEST_PARALLEL (0 means use default)
+	MaxAgents              int    // NEUTRON_MAX_AGENTS global agent-process budget (0 means unlimited, unset the default)
+	AgentNice              int    // NEUTRON_AGENT_NICE niceness for agent processes (0 means default, negative disables)
+	OversightInterval      int    // NEUTRON_OVERSIGHT_INTERVAL in minutes (0 = disabled)
+	ReviewForkCount        int    // NEUTRON_REVIEW_FORKS (0 means use default)
+	ReviewMaxRounds        int    // NEUTRON_REVIEW_ROUNDS (0 means use default)
+	ReviewCostCap          int    // NEUTRON_REVIEW_COST_CAP in tokens (0 means use default)
+	AgentSessionWindowDays int    // NEUTRON_AGENT_SESSION_WINDOW_DAYS — default agent-session cost window (days); 0 = all time
 
 	// OpenAI Codex sandbox fields.
 	OpenAIAPIKey      string // OPENAI_API_KEY
@@ -53,25 +53,25 @@ type Config struct {
 	// Binaries are the places of the programs of harnesses that are not looked for in PATH,
 	// each by the variable that its [harness.Program] names.
 	Binaries        harness.Binaries
-	TerminalEnabled bool // WALLFACER_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
+	TerminalEnabled bool // NEUTRON_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
 	// KeepAwake keeps the computer from going to sleep by itself while the server runs.
-	KeepAwake bool // WALLFACER_KEEP_AWAKE, true when unset
+	KeepAwake bool // NEUTRON_KEEP_AWAKE, true when unset
 	// LookForUpdates asks once a day whether there is a newer release.
-	LookForUpdates bool // WALLFACER_LOOK_FOR_UPDATES, true when unset
+	LookForUpdates bool // NEUTRON_LOOK_FOR_UPDATES, true when unset
 
 	// What the person is told while they do not look: that a task waits for them, and
 	// that a branch fails.
-	NotifyWaiting bool // WALLFACER_NOTIFY_WAITING
-	NotifyFailing bool // WALLFACER_NOTIFY_FAILING
+	NotifyWaiting bool // NEUTRON_NOTIFY_WAITING
+	NotifyFailing bool // NEUTRON_NOTIFY_FAILING
 	// NotifyProduction does so when something is wrong with the released app.
-	NotifyProduction bool // WALLFACER_NOTIFY_PRODUCTION
+	NotifyProduction bool // NEUTRON_NOTIFY_PRODUCTION
 	// When they are told of their day.
-	NotifyDay Morning // WALLFACER_NOTIFY_DAY
+	NotifyDay Morning // NEUTRON_NOTIFY_DAY
 
 	// The GitHub App for the connection to GitHub, when it is not the public one.
-	GitHubURL      string // WALLFACER_GITHUB_URL, of a GitHub Enterprise Server
-	GitHubClientID string // WALLFACER_GITHUB_CLIENT_ID
-	GitHubApp      string // WALLFACER_GITHUB_APP, the name in the address of its page
+	GitHubURL      string // NEUTRON_GITHUB_URL, of a GitHub Enterprise Server
+	GitHubClientID string // NEUTRON_GITHUB_CLIENT_ID
+	GitHubApp      string // NEUTRON_GITHUB_APP, the name in the address of its page
 }
 
 // knownKeys is the ordered list of keys managed by this package.
@@ -82,40 +82,40 @@ var knownKeys = []string{
 	"CLAUDE_CODE_OAUTH_TOKEN",
 	"ANTHROPIC_API_KEY",
 	"ANTHROPIC_BASE_URL",
-	"WALLFACER_SERVER_API_KEY",
+	"NEUTRON_SERVER_API_KEY",
 	"OPENAI_API_KEY",
 	"OPENAI_BASE_URL",
-	"WALLFACER_MODEL",
-	"WALLFACER_TEST_MODEL",
-	"WALLFACER_SMALL_MODEL",
+	"NEUTRON_MODEL",
+	"NEUTRON_TEST_MODEL",
+	"NEUTRON_SMALL_MODEL",
 	"CLAUDE_DEFAULT_MODEL",
 	"CODEX_DEFAULT_MODEL",
 	"CURSOR_API_KEY",
 	"OPENCODE_SERVER_PASSWORD",
-	"WALLFACER_MAX_PARALLEL",
-	"WALLFACER_MAX_TEST_PARALLEL",
-	"WALLFACER_MAX_AGENTS",
-	"WALLFACER_AGENT_NICE",
-	"WALLFACER_OVERSIGHT_INTERVAL",
-	"WALLFACER_REVIEW_FORKS",
-	"WALLFACER_REVIEW_ROUNDS",
-	"WALLFACER_REVIEW_COST_CAP",
-	"WALLFACER_AGENT_SESSION_WINDOW_DAYS",
-	"WALLFACER_HOST_CLAUDE_BINARY",
-	"WALLFACER_HOST_CODEX_BINARY",
-	"WALLFACER_HOST_CURSOR_BINARY",
-	"WALLFACER_HOST_OPENCODE_BINARY",
-	"WALLFACER_HOST_PI_BINARY",
-	"WALLFACER_TERMINAL_ENABLED",
-	"WALLFACER_KEEP_AWAKE",
-	"WALLFACER_LOOK_FOR_UPDATES",
-	"WALLFACER_NOTIFY_WAITING",
-	"WALLFACER_NOTIFY_FAILING",
-	"WALLFACER_NOTIFY_PRODUCTION",
-	"WALLFACER_NOTIFY_DAY",
-	"WALLFACER_GITHUB_URL",
-	"WALLFACER_GITHUB_CLIENT_ID",
-	"WALLFACER_GITHUB_APP",
+	"NEUTRON_MAX_PARALLEL",
+	"NEUTRON_MAX_TEST_PARALLEL",
+	"NEUTRON_MAX_AGENTS",
+	"NEUTRON_AGENT_NICE",
+	"NEUTRON_OVERSIGHT_INTERVAL",
+	"NEUTRON_REVIEW_FORKS",
+	"NEUTRON_REVIEW_ROUNDS",
+	"NEUTRON_REVIEW_COST_CAP",
+	"NEUTRON_AGENT_SESSION_WINDOW_DAYS",
+	"NEUTRON_HOST_CLAUDE_BINARY",
+	"NEUTRON_HOST_CODEX_BINARY",
+	"NEUTRON_HOST_CURSOR_BINARY",
+	"NEUTRON_HOST_OPENCODE_BINARY",
+	"NEUTRON_HOST_PI_BINARY",
+	"NEUTRON_TERMINAL_ENABLED",
+	"NEUTRON_KEEP_AWAKE",
+	"NEUTRON_LOOK_FOR_UPDATES",
+	"NEUTRON_NOTIFY_WAITING",
+	"NEUTRON_NOTIFY_FAILING",
+	"NEUTRON_NOTIFY_PRODUCTION",
+	"NEUTRON_NOTIFY_DAY",
+	"NEUTRON_GITHUB_URL",
+	"NEUTRON_GITHUB_CLIENT_ID",
+	"NEUTRON_GITHUB_APP",
 }
 
 // Parse reads the env file at path and returns the known configuration values.
@@ -159,61 +159,61 @@ func Parse(path string) (Config, error) {
 			cfg.AuthToken = v
 		case "ANTHROPIC_BASE_URL":
 			cfg.BaseURL = v
-		case "WALLFACER_SERVER_API_KEY":
+		case "NEUTRON_SERVER_API_KEY":
 			cfg.ServerAPIKey = v
-		case "WALLFACER_MODEL":
+		case "NEUTRON_MODEL":
 			cfg.Model = v
-		case "WALLFACER_TEST_MODEL":
+		case "NEUTRON_TEST_MODEL":
 			cfg.TestModel = v
-		case "WALLFACER_SMALL_MODEL":
+		case "NEUTRON_SMALL_MODEL":
 			cfg.SmallModel = v
 		case "CLAUDE_DEFAULT_MODEL":
 			cfg.DefaultModel = v
-		case "WALLFACER_MAX_PARALLEL":
+		case "NEUTRON_MAX_PARALLEL":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.MaxParallelTasks = n
 			}
-		case "WALLFACER_MAX_TEST_PARALLEL":
+		case "NEUTRON_MAX_TEST_PARALLEL":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.MaxTestParallelTasks = n
 			}
-		case "WALLFACER_MAX_AGENTS":
+		case "NEUTRON_MAX_AGENTS":
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 				cfg.MaxAgents = n
 			}
-		case "WALLFACER_AGENT_NICE":
+		case "NEUTRON_AGENT_NICE":
 			// Any int is valid: 0 keeps the backend default, negative disables
 			// throttling, positive sets the niceness.
 			if n, err := strconv.Atoi(v); err == nil {
 				cfg.AgentNice = n
 			}
-		case "WALLFACER_OVERSIGHT_INTERVAL":
+		case "NEUTRON_OVERSIGHT_INTERVAL":
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 				cfg.OversightInterval = n
 			}
-		case "WALLFACER_REVIEW_FORKS":
+		case "NEUTRON_REVIEW_FORKS":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.ReviewForkCount = n
 			}
-		case "WALLFACER_REVIEW_ROUNDS":
+		case "NEUTRON_REVIEW_ROUNDS":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.ReviewMaxRounds = n
 			}
-		case "WALLFACER_REVIEW_COST_CAP":
+		case "NEUTRON_REVIEW_COST_CAP":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.ReviewCostCap = n
 			}
-		case "WALLFACER_AGENT_SESSION_WINDOW_DAYS":
+		case "NEUTRON_AGENT_SESSION_WINDOW_DAYS":
 			// 0 means "all time"; negative values are rejected silently (keeps
 			// the initialized default of 30).
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 				cfg.AgentSessionWindowDays = n
 			}
-		case "WALLFACER_GITHUB_URL":
+		case "NEUTRON_GITHUB_URL":
 			cfg.GitHubURL = v
-		case "WALLFACER_GITHUB_CLIENT_ID":
+		case "NEUTRON_GITHUB_CLIENT_ID":
 			cfg.GitHubClientID = v
-		case "WALLFACER_GITHUB_APP":
+		case "NEUTRON_GITHUB_APP":
 			cfg.GitHubApp = v
 		case "OPENAI_API_KEY":
 			cfg.OpenAIAPIKey = v
@@ -225,19 +225,19 @@ func Parse(path string) (Config, error) {
 			cfg.CursorAPIKey = v
 		case "OPENCODE_SERVER_PASSWORD":
 			cfg.OpenCodeServerPassword = v
-		case "WALLFACER_TERMINAL_ENABLED":
+		case "NEUTRON_TERMINAL_ENABLED":
 			cfg.TerminalEnabled = v != "false"
-		case "WALLFACER_KEEP_AWAKE":
+		case "NEUTRON_KEEP_AWAKE":
 			cfg.KeepAwake = v != "false"
-		case "WALLFACER_LOOK_FOR_UPDATES":
+		case "NEUTRON_LOOK_FOR_UPDATES":
 			cfg.LookForUpdates = v != "false"
-		case "WALLFACER_NOTIFY_WAITING":
+		case "NEUTRON_NOTIFY_WAITING":
 			cfg.NotifyWaiting = ParseBoolFlag(v)
-		case "WALLFACER_NOTIFY_FAILING":
+		case "NEUTRON_NOTIFY_FAILING":
 			cfg.NotifyFailing = ParseBoolFlag(v)
-		case "WALLFACER_NOTIFY_PRODUCTION":
+		case "NEUTRON_NOTIFY_PRODUCTION":
 			cfg.NotifyProduction = ParseBoolFlag(v)
-		case "WALLFACER_NOTIFY_DAY":
+		case "NEUTRON_NOTIFY_DAY":
 			cfg.NotifyDay = parseMorning(v)
 		}
 	}
@@ -284,7 +284,7 @@ func Lookup(envFile map[string]string, key string) string {
 // variables: "true", "1", and "yes" (all case-insensitive). Everything
 // else — including empty, "false", "0", "no" — parses as false. Used by
 // flags that are explicitly documented as accepting "true/1/yes", not
-// the older WALLFACER_* flags that use `v == "true"` or `v != "false"`.
+// the older NEUTRON_* flags that use `v == "true"` or `v != "false"`.
 func ParseBoolFlag(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "true", "1", "yes":
@@ -337,35 +337,35 @@ type Updates struct {
 // Comments and unrecognized keys are preserved verbatim.
 func Update(path string, u Updates) error {
 	updates := map[string]*string{
-		secretModeKey:                  u.SecretStore,
-		"CLAUDE_CODE_OAUTH_TOKEN":      u.OAuthToken,
-		"ANTHROPIC_API_KEY":            u.APIKey,
-		"ANTHROPIC_BASE_URL":           u.BaseURL,
-		"WALLFACER_SERVER_API_KEY":     u.ServerAPIKey,
-		"OPENAI_API_KEY":               u.OpenAIAPIKey,
-		"OPENAI_BASE_URL":              u.OpenAIBaseURL,
-		"CURSOR_API_KEY":               u.CursorAPIKey,
-		"WALLFACER_MODEL":              u.Model,
-		"WALLFACER_TEST_MODEL":         u.TestModel,
-		"WALLFACER_SMALL_MODEL":        u.SmallModel,
-		"WALLFACER_MAX_PARALLEL":       u.MaxParallel,
-		"WALLFACER_MAX_TEST_PARALLEL":  u.MaxTestParallel,
-		"WALLFACER_MAX_AGENTS":         u.MaxAgents,
-		"WALLFACER_AGENT_NICE":         u.AgentNice,
-		"WALLFACER_REVIEW_FORKS":       u.ReviewForks,
-		"WALLFACER_REVIEW_ROUNDS":      u.ReviewRounds,
-		"WALLFACER_REVIEW_COST_CAP":    u.ReviewCostCap,
-		"WALLFACER_OVERSIGHT_INTERVAL": u.OversightInterval,
-		"WALLFACER_TERMINAL_ENABLED":   u.TerminalEnabled,
-		"WALLFACER_KEEP_AWAKE":         u.KeepAwake,
-		"WALLFACER_LOOK_FOR_UPDATES":   u.LookForUpdates,
-		"WALLFACER_NOTIFY_WAITING":     u.NotifyWaiting,
-		"WALLFACER_NOTIFY_FAILING":     u.NotifyFailing,
-		"WALLFACER_NOTIFY_PRODUCTION":  u.NotifyProduction,
-		"WALLFACER_NOTIFY_DAY":         u.NotifyDay,
-		"WALLFACER_GITHUB_URL":         u.GitHubURL,
-		"WALLFACER_GITHUB_CLIENT_ID":   u.GitHubClientID,
-		"WALLFACER_GITHUB_APP":         u.GitHubApp,
+		secretModeKey:                u.SecretStore,
+		"CLAUDE_CODE_OAUTH_TOKEN":    u.OAuthToken,
+		"ANTHROPIC_API_KEY":          u.APIKey,
+		"ANTHROPIC_BASE_URL":         u.BaseURL,
+		"NEUTRON_SERVER_API_KEY":     u.ServerAPIKey,
+		"OPENAI_API_KEY":             u.OpenAIAPIKey,
+		"OPENAI_BASE_URL":            u.OpenAIBaseURL,
+		"CURSOR_API_KEY":             u.CursorAPIKey,
+		"NEUTRON_MODEL":              u.Model,
+		"NEUTRON_TEST_MODEL":         u.TestModel,
+		"NEUTRON_SMALL_MODEL":        u.SmallModel,
+		"NEUTRON_MAX_PARALLEL":       u.MaxParallel,
+		"NEUTRON_MAX_TEST_PARALLEL":  u.MaxTestParallel,
+		"NEUTRON_MAX_AGENTS":         u.MaxAgents,
+		"NEUTRON_AGENT_NICE":         u.AgentNice,
+		"NEUTRON_REVIEW_FORKS":       u.ReviewForks,
+		"NEUTRON_REVIEW_ROUNDS":      u.ReviewRounds,
+		"NEUTRON_REVIEW_COST_CAP":    u.ReviewCostCap,
+		"NEUTRON_OVERSIGHT_INTERVAL": u.OversightInterval,
+		"NEUTRON_TERMINAL_ENABLED":   u.TerminalEnabled,
+		"NEUTRON_KEEP_AWAKE":         u.KeepAwake,
+		"NEUTRON_LOOK_FOR_UPDATES":   u.LookForUpdates,
+		"NEUTRON_NOTIFY_WAITING":     u.NotifyWaiting,
+		"NEUTRON_NOTIFY_FAILING":     u.NotifyFailing,
+		"NEUTRON_NOTIFY_PRODUCTION":  u.NotifyProduction,
+		"NEUTRON_NOTIFY_DAY":         u.NotifyDay,
+		"NEUTRON_GITHUB_URL":         u.GitHubURL,
+		"NEUTRON_GITHUB_CLIENT_ID":   u.GitHubClientID,
+		"NEUTRON_GITHUB_APP":         u.GitHubApp,
 	}
 	return updateFile(path, updates)
 }

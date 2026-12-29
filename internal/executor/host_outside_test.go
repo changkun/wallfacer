@@ -28,11 +28,11 @@ import (
 // it leaves in codex's last-message file, and whether it then stays running
 // until it is stopped.
 const (
-	stdoutVar = "WALLFACER_OUTSIDE_STDOUT"
-	lastVar   = "WALLFACER_OUTSIDE_LAST"
-	stayVar   = "WALLFACER_OUTSIDE_STAY"
-	errVar    = "WALLFACER_OUTSIDE_STDERR" // bytes to write to stderr before anything else
-	childVar  = "WALLFACER_OUTSIDE_CHILD"  // leave a child behind that holds the output open
+	stdoutVar = "NEUTRON_OUTSIDE_STDOUT"
+	lastVar   = "NEUTRON_OUTSIDE_LAST"
+	stayVar   = "NEUTRON_OUTSIDE_STAY"
+	errVar    = "NEUTRON_OUTSIDE_STDERR" // bytes to write to stderr before anything else
+	childVar  = "NEUTRON_OUTSIDE_CHILD"  // leave a child behind that holds the output open
 )
 
 // These, as the text to print, make the agent print its command line, and its

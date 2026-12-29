@@ -436,8 +436,8 @@ Every config change that toggles an automation loop writes two records: a `Confi
 
 A member with role `editor` can create tasks that the admin-enabled autoimplement will promote. Per-org config (`admin`-only) adds:
 
-- `WALLFACER_AUTOIMPLEMENT_ALLOWED_ACTORS` - optional allow-list of principal subs whose tasks autoimplement will promote. Empty (default) means "any member."
-- `WALLFACER_AUTOIMPLEMENT_PER_ACTOR_LIMIT` - cap on concurrent in_progress tasks promoted by autoimplement per actor. Prevents one member hogging the entire parallel-worker budget.
+- `NEUTRON_AUTOIMPLEMENT_ALLOWED_ACTORS` - optional allow-list of principal subs whose tasks autoimplement will promote. Empty (default) means "any member."
+- `NEUTRON_AUTOIMPLEMENT_PER_ACTOR_LIMIT` - cap on concurrent in_progress tasks promoted by autoimplement per actor. Prevents one member hogging the entire parallel-worker budget.
 
 Both are org-level config, admin-editable via `PUT /api/config`.
 
@@ -463,7 +463,7 @@ Append-only, admin-read. Covers every write the RBAC matrix labels as admin-only
 
 ### Storage
 
-Append-only `data/.audit/YYYY-MM-DD.ndjson`. No fsync-per-write (too expensive); batch fsync on a 1 s tick, like the event stream. Retention default 180 days (configurable via `WALLFACER_AUDIT_RETENTION_DAYS`).
+Append-only `data/.audit/YYYY-MM-DD.ndjson`. No fsync-per-write (too expensive); batch fsync on a 1 s tick, like the event stream. Retention default 180 days (configurable via `NEUTRON_AUDIT_RETENTION_DAYS`).
 
 ### Exposure
 
@@ -566,7 +566,7 @@ Sequenced to deliver value at each step and avoid a year-long landing. Each step
 
 1. **Identity plumbing through the server** - actor context carrier (`store.WithActorPrincipal`), `auth.PrincipalFromContext`, JWT/cookie → Identity resolution, anonymous fallback. **DONE** (internal/auth/, internal/store/actor.go).
 2. **Actor fields on store records + migration** - `Task.CreatedBy`/`OrgID`, `TaskEvent.ActorSub`/`ActorType`, `Principal` + `TasksForPrincipal` read filter, legacy-record handling. **DONE** for the high-traffic records (internal/store/models.go, principal.go). Remaining records (`UpdatedBy`, `Tombstone.DeletedBy`, `TaskFeedback.Author`, etc.) are pending.
-3. **Authentication wire-up** - apply auth middleware to routes; keep `WALLFACER_SERVER_API_KEY` as a coexisting fallback. **PARTIAL**: middleware and principal resolution exist, and requests for a workspace the caller cannot see are refused; no route asks for a role except the one behind `requireAdministrator`.
+3. **Authentication wire-up** - apply auth middleware to routes; keep `NEUTRON_SERVER_API_KEY` as a coexisting fallback. **PARTIAL**: middleware and principal resolution exist, and requests for a workspace the caller cannot see are refused; no route asks for a role except the one behind `requireAdministrator`.
 4. **RBAC middleware + matrix enforcement** - scope-aware gate wired on every mutating route per the matrix. Table-driven test on every route. **Pending.**
 5. **Service actors on automation loops** - each loop stamps `service:<name>`, reconciled with the `ActorType` values. **Pending.**
 6. **Audit log infrastructure** - backend append, `GET /api/audit`, admin-only UI tab. **Pending.**
@@ -575,7 +575,7 @@ Sequenced to deliver value at each step and avoid a year-long landing. Each step
 9. **Attribution UI** - timeline actor chips, created-by chips on cards, audit log tab. **Pending.**
 10. **Thread visibility** - `Visibility` field, creator-gated read for private, admin-only visibility change, lock icon in the list of chats. **Pending.**
 11. **Typing indicators + compose awareness** - optional polish; last to land because nothing depends on it. **Pending.**
-12. **Per-member autoimplement controls** - `WALLFACER_AUTOIMPLEMENT_ALLOWED_ACTORS`, `WALLFACER_AUTOIMPLEMENT_PER_ACTOR_LIMIT`, admin UI. **Pending.**
+12. **Per-member autoimplement controls** - `NEUTRON_AUTOIMPLEMENT_ALLOWED_ACTORS`, `NEUTRON_AUTOIMPLEMENT_PER_ACTOR_LIMIT`, admin UI. **Pending.**
 
 Steps 1-5 form the **RBAC-on-rails** minimum viable milestone. Steps 1-2 are done; with steps 3-5 any cloud-hosted deployment can launch with correct attribution + authorization; 6-12 layer collaborative polish.
 

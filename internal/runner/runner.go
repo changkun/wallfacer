@@ -329,8 +329,8 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	// Defaults: 5 consecutive failures trip the breaker; it stays open for
 	// 30 s before allowing a single probe (half-open).
 	// Both values can be overridden via environment variables.
-	cbThreshold := envutil.IntMin("WALLFACER_CONTAINER_CB_THRESHOLD", constants.DefaultCBThreshold, 1)
-	cbOpenSec := envutil.IntMin("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, 1)
+	cbThreshold := envutil.IntMin("NEUTRON_CONTAINER_CB_THRESHOLD", constants.DefaultCBThreshold, 1)
+	cbOpenSec := envutil.IntMin("NEUTRON_CONTAINER_CB_OPEN_SECONDS", 30, 1)
 	r.launchCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
 	r.backend = executor.NewHostBackend(executor.HostBackendConfig{
 		Binaries: cfg.Binaries, AgentNice: cfg.AgentNice, MaxAgents: cfg.MaxAgents, Running: cfg.RunningDir,

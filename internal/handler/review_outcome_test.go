@@ -28,7 +28,7 @@ func TestReviewOutcome_UnfinishedReviewSubmitsNothing(t *testing.T) {
 		err    error
 		reason string
 	}{
-		"the token limit is reached":         {env: "WALLFACER_REVIEW_COST_CAP=50\nWALLFACER_REVIEW_FORKS=2\n", answer: noAttacks, reason: "token limit"},
+		"the token limit is reached":         {env: "NEUTRON_REVIEW_COST_CAP=50\nNEUTRON_REVIEW_FORKS=2\n", answer: noAttacks, reason: "token limit"},
 		"the critic answers in another form": {answer: "Your credit balance is too low.", reason: "stopped with an error"},
 		"the critic cannot run":              {err: errors.New("no credits"), reason: "could not be run"},
 	} {
@@ -37,7 +37,7 @@ func TestReviewOutcome_UnfinishedReviewSubmitsNothing(t *testing.T) {
 			calls := 0
 			oneRoundReview(t, a, func(context.Context, string) (string, error) { calls++; return tc.answer, tc.err })
 			if tc.env != "" {
-				must(t, os.WriteFile(a.env, []byte("WALLFACER_REVIEW_ROUNDS=1\n"+tc.env), 0o600))
+				must(t, os.WriteFile(a.env, []byte("NEUTRON_REVIEW_ROUNDS=1\n"+tc.env), 0o600))
 			}
 			id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/"+strings.ReplaceAll(name, " ", "-")))
 			a.switchOn(t, "review", "autosubmit")
@@ -128,7 +128,7 @@ func TestReviewOutcome_OpenAttacksOutweighAnUnfinishedReview(t *testing.T) {
 	repo := newRepo(t)
 	a := newAPI(t)
 	oneRoundReview(t, a, func(context.Context, string) (string, error) { return oneAttack, nil })
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_REVIEW_FORKS=2\nWALLFACER_REVIEW_ROUNDS=1\nWALLFACER_REVIEW_COST_CAP=50\n"), 0o600))
+	must(t, os.WriteFile(a.env, []byte("NEUTRON_REVIEW_FORKS=2\nNEUTRON_REVIEW_ROUNDS=1\nNEUTRON_REVIEW_COST_CAP=50\n"), 0o600))
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
 	wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
 	a.settle(t)

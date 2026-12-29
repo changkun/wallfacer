@@ -23,7 +23,7 @@ Each workspace follows its own switches, also while you look at another one or a
 A task is started when all of this holds:
 
 - Fewer tasks run than the number allows, which is set under Settings › Execution and can differ for each [workspace](workspaces.md).
-- Fewer than eight tasks and tests run in all workspaces together. `WALLFACER_MAX_AGENTS` changes this number, and 0 takes it away.
+- Fewer than eight tasks and tests run in all workspaces together. `NEUTRON_MAX_AGENTS` changes this number, and 0 takes it away.
 - The work of every task that it waits for is merged.
 - Its date, if it has one, has come. A task with a date starts then without this switch as well.
 - No agent is just changing its text.
@@ -90,9 +90,9 @@ Settings › Execution has three numbers for it, which the environment can set t
 
 | Setting | Variable | At first | Meaning |
 |---|---|---|---|
-| **Critics** | `WALLFACER_REVIEW_FORKS` | 1 | How many critics look at the change, each on its own. |
-| **Maximum rounds** | `WALLFACER_REVIEW_ROUNDS` | 3 | An attack, an answer and a second look are three rounds. With fewer, the critic never sees the answer. |
-| **Token limit** | `WALLFACER_REVIEW_COST_CAP` | 50000 | The review stops soon after it used this many. Tokens from the cache do not count. |
+| **Critics** | `NEUTRON_REVIEW_FORKS` | 1 | How many critics look at the change, each on its own. |
+| **Maximum rounds** | `NEUTRON_REVIEW_ROUNDS` | 3 | An attack, an answer and a second look are three rounds. With fewer, the critic never sees the answer. |
+| **Token limit** | `NEUTRON_REVIEW_COST_CAP` | 50000 | The review stops soon after it used this many. Tokens from the cache do not count. |
 
 These are the lowest useful values. More critics and rounds find more and cost more.
 
@@ -117,11 +117,11 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 
 **A step that keeps failing rests.** In each workspace, the switches above and the retries count their own errors. After an error the step pauses for 30 seconds, then for twice as long each time, up to five minutes. One success ends the pause. The other steps go on, and everything you do by hand works. During the pause, the dot on the button of the automation is amber, and the step says that it has stopped. Rest the pointer on the sentence to read the error.
 
-**Agents that cannot be started stop everything new.** When five starts in a row have failed, no task is started and no crash is retried for 30 seconds. `WALLFACER_CONTAINER_CB_THRESHOLD` and `WALLFACER_CONTAINER_CB_OPEN_SECONDS` change the two numbers.
+**Agents that cannot be started stop everything new.** When five starts in a row have failed, no task is started and no crash is retried for 30 seconds. `NEUTRON_CONTAINER_CB_THRESHOLD` and `NEUTRON_CONTAINER_CB_OPEN_SECONDS` change the two numbers.
 
 **After an answer that was cut off, no more tasks are started.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money, and **Start tasks from the backlog** is switched off. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch it on again.
 
-**Long output is cut.** Of each turn, 8 MB are kept; `WALLFACER_MAX_TURN_OUTPUT_BYTES` changes that. The task says where something is missing.
+**Long output is cut.** Of each turn, 8 MB are kept; `NEUTRON_MAX_TURN_OUTPUT_BYTES` changes that. The task says where something is missing.
 
 ## See also
 

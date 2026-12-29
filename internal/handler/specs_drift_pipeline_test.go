@@ -219,9 +219,9 @@ func TestDriftRoute_SwitchedByEnvironment(t *testing.T) {
 		value string
 		want  bool
 	}{{"", false}, {"0", false}, {" TRUE ", true}, {"on", true}} {
-		t.Setenv("WALLFACER_DRIFT_TESTER", tc.value)
+		t.Setenv("NEUTRON_DRIFT_TESTER", tc.value)
 		if got := NewDriftTester(&runnertest.MockRunner{}) != nil; got != tc.want {
-			t.Errorf("WALLFACER_DRIFT_TESTER=%q: tester = %v, want %v", tc.value, got, tc.want)
+			t.Errorf("NEUTRON_DRIFT_TESTER=%q: tester = %v, want %v", tc.value, got, tc.want)
 		}
 	}
 }

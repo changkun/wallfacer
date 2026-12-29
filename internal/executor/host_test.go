@@ -45,7 +45,7 @@ func TestAProgramThatIsNotOnThisComputer(t *testing.T) {
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Codex: "/no/such/binary"}})
 	for id, want := range map[harness.ID]string{
 		harness.Claude: "claude was not found in PATH",
-		harness.Codex:  "there is no program at /no/such/binary, which WALLFACER_HOST_CODEX_BINARY names",
+		harness.Codex:  "there is no program at /no/such/binary, which NEUTRON_HOST_CODEX_BINARY names",
 	} {
 		_, err := b.Launch(t.Context(), Spec{Harness: id, Prompt: "hi", Cwd: t.TempDir()})
 		if missing, ok := errors.AsType[*harness.NotInstalledError](err); !ok || missing.Error() != want {

@@ -6,7 +6,7 @@ declare module '*.vue' {
   export default component;
 }
 
-declare const __WALLFACER_VERSION__: string;
+declare const __NEUTRON_VERSION__: string;
 
 interface NeutronBootConfig {
   serverApiKey?: string;

@@ -138,7 +138,7 @@ flow are in [repo-identity](coordination-plane/repo-identity.md).
 lands on one replica (its home) while presence and routing must span all of them.
 Cross-replica state then reuses the shared managed **Valkey** (`latere-valkey`): a TTL-refreshed instance
 index plus pub/sub fan-out, namespaced
-`wf:coord:*`, config-gated by `WALLFACER_REDIS_URL` with an in-memory
+`wf:coord:*`, config-gated by `NEUTRON_REDIS_URL` with an in-memory
 single-replica fallback for local dev. Valkey is a cache and holds only ephemeral
 coordination state; **durable, authoritative** data (spec comments, the projection
 long-tail rollups) lives in **Postgres** (`latere-pg`, the `wallfacer`
@@ -280,7 +280,7 @@ This plane is the one channel by which a **local instance phones home**.
    lives in Valkey; authoritative spec comments and the projection long-tail
    rollups live in Postgres (a cache is eviction-unsafe for a system of record).
    The deployment reads the `wallfacer` database's address from
-   `WALLFACER_DATABASE_URL` (secret `wallfacer-db`). The implementation owns the
+   `NEUTRON_DATABASE_URL` (secret `wallfacer-db`). The implementation owns the
    schema and migrations.
 3. **Comment anchoring across spec edits.** A comment pins to a spec
    line/section; the underlying spec changes in git. Anchor on content hash +
@@ -298,7 +298,7 @@ The **connection** (phase 1 transport) and **spec comments** (phase 4) are built
 
 - One outbound WSS per opted-in instance, to the server that its computer has
   [joined](../local-edge-and-server.md#how-an-edge-joins-a-server), or with an account
-  at latere.ai to that of `WALLFACER_COORDINATION_URL` (`internal/edge/coordination.go`,
+  at latere.ai to that of `NEUTRON_COORDINATION_URL` (`internal/edge/coordination.go`,
   `internal/coordinator/client`).
 - A coordinator that is authoritative for comment threads, scoped to the
   organization and kept in Postgres (`internal/coordinator`).
@@ -309,7 +309,7 @@ The **connection** (phase 1 transport) and **spec comments** (phase 4) are built
   (`frontend/src/plan`).
 
 The opt-in is persisted and defaults to **on for an instance with a login**; opt out
-with `WALLFACER_COORDINATION=0`. The gate governs each user's `neutron run`,
+with `NEUTRON_COORDINATION=0`. The gate governs each user's `neutron run`,
 not the `neutron web` coordinator.
 
 **Presence, metadata projection, remote control, and the multi-replica

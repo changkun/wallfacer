@@ -36,7 +36,7 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 		"one of another account":       {signedIn + "CODEX_TITLE_MODEL=gpt-5-mini\n", "", "", ""},
 		"a program that is gone":       {"WALLFACER_DEFAULT_SANDBOX=gemini\n", "", "", ""},
 		"a choice of today": {
-			"WALLFACER_MODEL=opus\nWALLFACER_TEST_MODEL=sonnet\nWALLFACER_SMALL_MODEL=haiku\nWALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_TESTING=codex\nWALLFACER_SANDBOX_TITLE=codex\n",
+			"NEUTRON_MODEL=opus\nNEUTRON_TEST_MODEL=sonnet\nNEUTRON_SMALL_MODEL=haiku\nWALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_TESTING=codex\nWALLFACER_SANDBOX_TITLE=codex\n",
 			"opus", "sonnet", "haiku",
 		},
 	} {
@@ -110,7 +110,7 @@ func TestAnAccessTokenInTheKeyring(t *testing.T) {
 	} {
 		keyring.MockInit()
 		h := homeWith(t, map[string]string{".env": others + was})
-		h.must(envconfig.Set(h.EnvFile, map[string]string{"WALLFACER_SECRET_STORE": "keyring"}))
+		h.must(envconfig.Set(h.EnvFile, map[string]string{"NEUTRON_SECRET_STORE": "keyring"}))
 		h.migrated()
 		is, err := envconfig.Parse(h.EnvFile)
 		h.must(err)
@@ -132,7 +132,7 @@ func TestAnAccessTokenInTheKeyring(t *testing.T) {
 func TestALockedKeyringDoesNotKeepTheStart(t *testing.T) {
 	keyring.MockInit()
 	h := homeWith(t, map[string]string{".env": "OPENAI_API_KEY=sk-real\n"})
-	h.must(envconfig.Set(h.EnvFile, map[string]string{"WALLFACER_SECRET_STORE": "keyring"}))
+	h.must(envconfig.Set(h.EnvFile, map[string]string{"NEUTRON_SECRET_STORE": "keyring"}))
 	was := h.read(".env")
 	keyring.MockInitWithError(errors.New("locked"))
 	if is := h.migrated().read(".env"); is != was {
@@ -142,8 +142,8 @@ func TestALockedKeyringDoesNotKeepTheStart(t *testing.T) {
 
 func TestDaysOfTheCostsOfChats(t *testing.T) {
 	for was, want := range map[string]int{
-		"WALLFACER_PLANNING_WINDOW_DAYS=7\n":                                        7,
-		"WALLFACER_PLANNING_WINDOW_DAYS=7\nWALLFACER_AGENT_SESSION_WINDOW_DAYS=0\n": 0,
+		"WALLFACER_PLANNING_WINDOW_DAYS=7\n":                                      7,
+		"WALLFACER_PLANNING_WINDOW_DAYS=7\nNEUTRON_AGENT_SESSION_WINDOW_DAYS=0\n": 0,
 	} {
 		h := homeWith(t, map[string]string{".env": was}).migrated()
 		if is, err := envconfig.Parse(h.EnvFile); err != nil || is.AgentSessionWindowDays != want {

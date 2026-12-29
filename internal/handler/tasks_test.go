@@ -576,7 +576,7 @@ func TestTryAutoPromote_DoesNotCountTestRuns(t *testing.T) {
 	ctx := context.Background()
 
 	// Set regular max to 1.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=1\n"), 0644); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_MAX_PARALLEL=1\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -638,7 +638,7 @@ func TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity(t *testing.T) {
 	h.SetAutosync(true)
 	ctx := context.Background()
 
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=1\n"), 0644); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_MAX_PARALLEL=1\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -781,7 +781,7 @@ func TestTryAutoTest_LeavesTaskAlone(t *testing.T) {
 }
 
 // TestTryAutoTest_RespectsMaxTestConcurrencyLimit verifies that tryAutoTest does
-// not trigger more test runs than the configured WALLFACER_MAX_TEST_PARALLEL limit.
+// not trigger more test runs than the configured NEUTRON_MAX_TEST_PARALLEL limit.
 func TestTryAutoTest_RespectsMaxTestConcurrencyLimit(t *testing.T) {
 	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
@@ -789,7 +789,7 @@ func TestTryAutoTest_RespectsMaxTestConcurrencyLimit(t *testing.T) {
 	ctx := context.Background()
 
 	// Set test-run max parallel to 1 via the dedicated variable.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_TEST_PARALLEL=1\n"), 0644); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_MAX_TEST_PARALLEL=1\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -836,7 +836,7 @@ func TestTryAutoTest_RegularTasksDoNotConsumeTestSlots(t *testing.T) {
 	ctx := context.Background()
 
 	// Set test-run max parallel to 1 and regular max to 2.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=2\nWALLFACER_MAX_TEST_PARALLEL=1\n"), 0644); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_MAX_PARALLEL=2\nNEUTRON_MAX_TEST_PARALLEL=1\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 

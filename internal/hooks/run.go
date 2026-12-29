@@ -65,12 +65,12 @@ func (h Hook) Exec(ctx context.Context, on Work, out io.Writer) (Outcome, error)
 // wait for ever, because nobody sees it.
 func (w Work) environment() []string {
 	env := append(shell.Environment(), "GIT_TERMINAL_PROMPT=0",
-		"WALLFACER_MOMENT="+string(w.Moment), "WALLFACER_TASK="+w.Task, "WALLFACER_FOLDER="+w.Folder)
+		"NEUTRON_MOMENT="+string(w.Moment), "NEUTRON_TASK="+w.Task, "NEUTRON_FOLDER="+w.Folder)
 	if w.Base != "" {
-		env = append(env, "WALLFACER_BASE="+w.Base)
+		env = append(env, "NEUTRON_BASE="+w.Base)
 	}
 	if w.Commit != "" {
-		env = append(env, "WALLFACER_COMMIT="+w.Commit)
+		env = append(env, "NEUTRON_COMMIT="+w.Commit)
 	}
 	return env
 }

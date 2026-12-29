@@ -259,7 +259,7 @@ func claudeResult(line claudeLine) Event {
 // Program implements [Harness].
 func (claudeHarness) Program() Program {
 	return Program{
-		Name: "Claude Code", Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY",
+		Name: "Claude Code", Command: "claude", Setting: "NEUTRON_HOST_CLAUDE_BINARY",
 		Install: "npm i -g @anthropic-ai/claude-code",
 	}
 }

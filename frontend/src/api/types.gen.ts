@@ -4322,7 +4322,7 @@ export interface Task {
   failure_category?: FailureCategory;
   /**
    * TruncatedTurns records turn numbers whose stdout or stderr was truncated
-   * by the server-side WALLFACER_MAX_TURN_OUTPUT_BYTES budget. Set
+   * by the server-side NEUTRON_MAX_TURN_OUTPUT_BYTES budget. Set
    * automatically by SaveTurnOutput when truncation occurs.
    */
   truncated_turns?: number[];

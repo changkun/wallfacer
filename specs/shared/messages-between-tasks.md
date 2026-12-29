@@ -34,7 +34,7 @@ This was the state before:
 - **A task could be spoken to in one state only.** Feedback was accepted while the
   task was `waiting`; in any other state the answer was 409.
 - **Tasks did not know of each other.** The server wrote `board.json` before each
-  turn and put its path into `WALLFACER_BOARD_JSON`, but no prompt mentioned it, so
+  turn and put its path into `NEUTRON_BOARD_JSON`, but no prompt mentioned it, so
   agents were never told. A dependency only delayed the start and handed over nothing.
 - **The conversation ended with the merge.** A finished task could not be asked
   anything, although its session was still recorded.
@@ -115,7 +115,7 @@ messages. That is what Codex gets already.
 
 ### What an agent sees and does
 
-Each task has a folder outside its worktree, named in `WALLFACER_TASK_DIR`:
+Each task has a folder outside its worktree, named in `NEUTRON_TASK_DIR`:
 
 ```
 board.json    the tasks of the workspace, kept up to date during the turn

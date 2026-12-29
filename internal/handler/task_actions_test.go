@@ -128,7 +128,7 @@ func TestTaskAction_CancelStopsOnlyItsOwnRoutine(t *testing.T) {
 // test answers itself, so that no agent is needed to defend the work.
 func oneRoundReview(t *testing.T, a *api, critic func(ctx context.Context, cwd string) (string, error)) {
 	t.Helper()
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_REVIEW_FORKS=1\nWALLFACER_REVIEW_ROUNDS=1\n"), 0o600))
+	must(t, os.WriteFile(a.env, []byte("NEUTRON_REVIEW_FORKS=1\nNEUTRON_REVIEW_ROUNDS=1\n"), 0o600))
 	a.r.ReviewFn = func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
 		text, err := critic(ctx, turn.Dir)
 		return runner.ReviewAnswer{Text: text, InputTokens: 100, OutputTokens: 20, CostUSD: 0.5}, err

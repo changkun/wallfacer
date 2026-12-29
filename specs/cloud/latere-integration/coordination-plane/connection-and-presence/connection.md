@@ -188,7 +188,7 @@ content data.
 Cross-replica state reuses the **shared managed Valkey** (`latere-valkey`,
 Redis-compatible, TLS `rediss://`), a cluster other Latere services share;
 Neutron has its own secret for it and namespaces every key
-under `wf:coord:*`. Config-gated by `WALLFACER_REDIS_URL`, which the deployment
+under `wf:coord:*`. Config-gated by `NEUTRON_REDIS_URL`, which the deployment
 sets and no code reads yet: **absent** selects
 `memDirectory` (local dev, current `replicas: 1`, byte-identical to single
 process); **present** selects `redisDirectory`. Parsed with `redis.ParseURL`
@@ -236,7 +236,7 @@ authoritative** data does **not** live in Valkey:
 
 - **Spec comments** are cloud-authoritative (the one relay-not-mirror exception),
   so their system of record is **Postgres** (`latere-pg`), not the cache. The
-  `wallfacer` database and `WALLFACER_DATABASE_URL` are provisioned. Connection and presence themselves are
+  `wallfacer` database and `NEUTRON_DATABASE_URL` are provisioned. Connection and presence themselves are
   Valkey-only and need no Postgres.
 - **Metadata projection** live read-model may sit in Valkey (it is a cache of
   record, regenerable by replay); only its long-retention rollups want Postgres
@@ -281,7 +281,7 @@ never on the critical path of a local task.
 7. **Multi-replica.** Two instances connected to **different** replicas appear in
    each other's org `Snapshot` (via the Valkey index), and a frame targeting an
    instance whose home replica differs is delivered via pub/sub. With no
-   `WALLFACER_REDIS_URL`, the same scenario falls back to single-replica
+   `NEUTRON_REDIS_URL`, the same scenario falls back to single-replica
    (`memDirectory`) and a single process behaves identically.
 8. **Replica crash.** When a replica dies, its instances' Valkey keys expire
    within the TTL window and drop out of the org `Snapshot` with no cleanup job.

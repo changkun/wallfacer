@@ -176,7 +176,7 @@ func (openCodeHarness) Events(raw []byte) []Event {
 // Program implements [Harness].
 func (openCodeHarness) Program() Program {
 	return Program{
-		Name: "OpenCode", Command: "opencode", Setting: "WALLFACER_HOST_OPENCODE_BINARY",
+		Name: "OpenCode", Command: "opencode", Setting: "NEUTRON_HOST_OPENCODE_BINARY",
 		Page: "https://opencode.ai/docs/",
 	}
 }

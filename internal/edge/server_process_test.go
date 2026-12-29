@@ -12,7 +12,7 @@ import (
 
 // processVar has the folder of a server that this test binary is to be, for the tests of
 // what is left when the process of a server ends.
-const processVar = "WALLFACER_EDGE_TEST_SERVER"
+const processVar = "NEUTRON_EDGE_TEST_SERVER"
 
 // What such a server prints, each before a value.
 const (

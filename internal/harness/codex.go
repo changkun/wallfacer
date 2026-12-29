@@ -228,7 +228,7 @@ func bareCommand(command string) string {
 // Program implements [Harness].
 func (codexHarness) Program() Program {
 	return Program{
-		Name: "Codex", Command: "codex", Setting: "WALLFACER_HOST_CODEX_BINARY",
+		Name: "Codex", Command: "codex", Setting: "NEUTRON_HOST_CODEX_BINARY",
 		Install: "npm i -g @openai/codex",
 	}
 }

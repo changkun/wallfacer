@@ -200,7 +200,7 @@ Two background jobs cover what a crash or a stray command leaves behind.
 
 **The health watcher** runs at start and every 2 minutes. It repairs damaged working copies of tasks that are in progress, waiting or committing, in every open workspace, and notes it on the timeline. The files of a waiting task may be away. If the work cannot be found, it changes nothing, and the next run or commit of the task fails with the reason.
 
-**The collection** removes working copies that nobody needs. It runs when a workspace is opened or deleted, and once a day. `WALLFACER_WORKTREE_GC_INTERVAL` sets another interval, such as `6h`.
+**The collection** removes working copies that nobody needs. It runs when a workspace is opened or deleted, and once a day. `NEUTRON_WORKTREE_GC_INTERVAL` sets another interval, such as `6h`.
 
 | Task | Its working copies and branches |
 |---|---|
@@ -222,7 +222,7 @@ The commits of each landing are in `Merges`. `CommitHashes` has the last commit 
 
 ## Sibling Worktree Access
 
-A task can be allowed to read the working copies of other tasks. This is the field `MountWorktrees`, set when the task is created or while it is in the backlog. The agent then gets a second file beside the [board](task-lifecycle.md#the-board), whose path is in `WALLFACER_SIBLING_WORKTREES_JSON`:
+A task can be allowed to read the working copies of other tasks. This is the field `MountWorktrees`, set when the task is created or while it is in the backlog. The agent then gets a second file beside the [board](task-lifecycle.md#the-board), whose path is in `NEUTRON_SIBLING_WORKTREES_JSON`:
 
 ```json
 {

@@ -24,14 +24,14 @@ func TestStart_WhileAnEarlierVersionRuns(t *testing.T) {
 		}
 	}))
 	defer other.Close()
-	t.Setenv("WALLFACER_SERVER_API_KEY", "of-a-client") // which a server does not have for its own
+	t.Setenv("NEUTRON_SERVER_API_KEY", "of-a-client") // which a server does not have for its own
 	for name, tt := range map[string]struct {
 		key, env string
 		starts   bool
 		newTasks bool // the folder of the tasks is not there yet
 	}{
 		"with the key of the folder":          {key: "of-this-folder", env: old},
-		"with the key of the settings":        {env: old + "WALLFACER_SERVER_API_KEY=of-this-folder\n"},
+		"with the key of the settings":        {env: old + "NEUTRON_SERVER_API_KEY=of-this-folder\n"},
 		"for another folder":                  {key: "of-another-one-that-has-its-own-key", env: old, starts: true},
 		"before anything has made a key":      {env: old, starts: true},
 		"when there is nothing to be changed": {key: "of-this-folder", starts: true},

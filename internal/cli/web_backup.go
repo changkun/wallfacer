@@ -19,7 +19,7 @@ import (
 // runWebBackup implements `neutron web backup`.
 func runWebBackup(args []string) {
 	flags := flag.NewFlagSet("web backup", flag.ExitOnError)
-	usage(flags, "[file]", `Save the database in WALLFACER_DATABASE_URL in one file. Without a name it is written
+	usage(flags, "[file]", `Save the database in NEUTRON_DATABASE_URL in one file. Without a name it is written
 into this folder, with the time in its name. The server can run meanwhile.`)
 	_ = flags.Parse(args) // it ends the process
 	if flags.NArg() > 1 {
@@ -37,7 +37,7 @@ into this folder, with the time in its name. The server can run meanwhile.`)
 // runWebRestore implements `neutron web restore`.
 func runWebRestore(args []string) {
 	flags := flag.NewFlagSet("web restore", flag.ExitOnError)
-	usage(flags, "<file>", `Write a backup into the database in WALLFACER_DATABASE_URL. It has to be a new one, that
+	usage(flags, "<file>", `Write a backup into the database in NEUTRON_DATABASE_URL. It has to be a new one, that
 no server has used yet.`)
 	_ = flags.Parse(args) // it ends the process
 	if flags.NArg() != 1 {

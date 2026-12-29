@@ -43,7 +43,7 @@ watch(() => profile.me, (me) => { if (me) void router.replace(back.value); }, { 
           <AppIcon v-if="serviceIcon(s.id)" :name="serviceIcon(s.id)!" />Continue with {{ s.name }}
         </a>
       </template>
-      <template #empty><p>No sign-in method is set up. Add one on the server with <code>WALLFACER_SIGNIN</code>.</p></template>
+      <template #empty><p>No sign-in method is set up. Add one on the server with <code>NEUTRON_SIGNIN</code>.</p></template>
     </LoadState>
   </NarrowPage>
 </template>

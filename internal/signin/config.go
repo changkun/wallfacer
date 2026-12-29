@@ -28,11 +28,11 @@ var serviceID = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 // Services returns the services that the settings turn on, in the order they
 // are listed there:
 //
-//	WALLFACER_SIGNIN=google,github,company
-//	WALLFACER_SIGNIN_GOOGLE_CLIENT_ID=…
-//	WALLFACER_SIGNIN_GOOGLE_CLIENT_SECRET=…    for others where they gave one
-//	WALLFACER_SIGNIN_COMPANY_ISSUER=https://login.example.com
-//	WALLFACER_SIGNIN_COMPANY_NAME=Example      what the button says
+//	NEUTRON_SIGNIN=google,github,company
+//	NEUTRON_SIGNIN_GOOGLE_CLIENT_ID=…
+//	NEUTRON_SIGNIN_GOOGLE_CLIENT_SECRET=…    for others where they gave one
+//	NEUTRON_SIGNIN_COMPANY_ISSUER=https://login.example.com
+//	NEUTRON_SIGNIN_COMPANY_NAME=Example      what the button says
 //
 // Google and GitHub have a name and an address already. An address given for
 // GitHub is that of a GitHub Enterprise Server.
@@ -43,16 +43,16 @@ var serviceID = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 func Services(lookup func(string) string, base string) ([]Service, error) {
 	var services []Service
 	seen := map[string]bool{}
-	for id := range strings.SplitSeq(lookup("WALLFACER_SIGNIN"), ",") {
+	for id := range strings.SplitSeq(lookup("NEUTRON_SIGNIN"), ",") {
 		id = strings.ToLower(strings.TrimSpace(id))
 		if id == "" {
 			continue
 		}
 		if !serviceID.MatchString(id) {
-			return nil, fmt.Errorf("WALLFACER_SIGNIN: %q is no name for a service; use letters and digits", id)
+			return nil, fmt.Errorf("NEUTRON_SIGNIN: %q is no name for a service; use letters and digits", id)
 		}
 		if seen[id] {
-			return nil, fmt.Errorf("WALLFACER_SIGNIN names %s twice", id)
+			return nil, fmt.Errorf("NEUTRON_SIGNIN names %s twice", id)
 		}
 		seen[id] = true
 		s, err := service(id, lookup, base)
@@ -65,7 +65,7 @@ func Services(lookup func(string) string, base string) ([]Service, error) {
 }
 
 func service(id string, lookup func(string) string, base string) (Service, error) {
-	variable := func(name string) string { return "WALLFACER_SIGNIN_" + strings.ToUpper(id) + "_" + name }
+	variable := func(name string) string { return "NEUTRON_SIGNIN_" + strings.ToUpper(id) + "_" + name }
 	setting := func(name string) string { return strings.TrimSpace(lookup(variable(name))) }
 
 	preset, isKnown := known[id]
@@ -75,7 +75,7 @@ func service(id string, lookup func(string) string, base string) (Service, error
 	}
 	client := Client{ID: setting("CLIENT_ID"), Secret: setting("CLIENT_SECRET"), Callback: CallbackAddress(base, id)}
 	if client.ID == "" {
-		return Service{}, fmt.Errorf("%s is not set, but WALLFACER_SIGNIN names %s", variable("CLIENT_ID"), id)
+		return Service{}, fmt.Errorf("%s is not set, but NEUTRON_SIGNIN names %s", variable("CLIENT_ID"), id)
 	}
 	if isKnown && client.Secret == "" {
 		return Service{}, fmt.Errorf("%s is not set, and %s asks for it", variable("CLIENT_SECRET"), preset.name)

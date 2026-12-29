@@ -32,14 +32,14 @@ set -euo pipefail
 export RTK_DISABLED=1
 
 WORKSPACE="${1:?usage: $0 <workspace-path>}"
-BASE_URL="${WALLFACER_URL:-http://localhost:8080}"
-API_KEY="${WALLFACER_SERVER_API_KEY:-}"
+BASE_URL="${NEUTRON_URL:-http://localhost:8080}"
+API_KEY="${NEUTRON_SERVER_API_KEY:-}"
 # A local instance generates a key when none is configured and persists it
 # under the config dir for same-machine clients.
 if [ -z "$API_KEY" ] && [ -r "$HOME/.wallfacer/server-api-key" ]; then
     API_KEY="$(cat "$HOME/.wallfacer/server-api-key")"
 fi
-TIMEOUT="${WALLFACER_TEST_TIMEOUT:-300}"
+TIMEOUT="${NEUTRON_TEST_TIMEOUT:-300}"
 FAILURES=0
 
 pass() { printf "  \033[32mPASS\033[0m %s\n" "$1"; }

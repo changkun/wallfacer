@@ -41,7 +41,7 @@ func among(rules ...rule) []rule {
 // writes is a run that ends with text and leaves a letter in the outbox.
 func writes(text, letter string) reply {
 	rep := says(text)
-	rep.Files = map[string]string{"$WALLFACER_TASK_DIR/outbox/question.md": letter}
+	rep.Files = map[string]string{"$NEUTRON_TASK_DIR/outbox/question.md": letter}
 	return rep
 }
 
@@ -88,7 +88,7 @@ func TestEdge_QuestionAndAnswer(t *testing.T) {
 	for id, end := range map[harness.ID]func(string) reply{harness.Claude: says, harness.Codex: codexSays} {
 		t.Run(string(id), func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "WALLFACER_SMALL_MODEL=claude"))
+			b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "NEUTRON_SMALL_MODEL=claude"))
 			opts := store.TaskCreateOptions{Prompt: "rename Get", Sandbox: id, SandboxByActivity: map[store.SandboxActivity]harness.ID{store.SandboxActivityOversight: harness.Claude}}
 			other := b.addTask(store.TaskStatusInProgress, opts)
 			renamed := end("renamed it")
@@ -102,7 +102,7 @@ func TestEdge_QuestionAndAnswer(t *testing.T) {
 			opts.Prompt = "call Find"
 			asking := b.addTask(store.TaskStatusInProgress, opts)
 			question := end("I have asked")
-			question.Files = map[string]string{"$WALLFACER_TASK_DIR/outbox/question.md": "to: " + shortID(other) + "\nasks: yes\n\nIs it Find now?"}
+			question.Files = map[string]string{"$NEUTRON_TASK_DIR/outbox/question.md": "to: " + shortID(other) + "\nasks: yes\n\nIs it Find now?"}
 			b.follow(among(
 				rule{Match: "in answer to your question", Replies: []reply{end("called it")}},
 				rule{Match: "Is it Find now?", Replies: []reply{end("Yes, since the last commit.")}},
@@ -206,12 +206,12 @@ func TestEdge_LettersThatAreNotSent(t *testing.T) {
 	to := "to: " + shortID(other) + "\n\n"
 	work := says("done")
 	work.Files = map[string]string{
-		"$WALLFACER_TASK_DIR/outbox/1.md":    "Hello?",
-		"$WALLFACER_TASK_DIR/outbox/2.md":    to,
-		"$WALLFACER_TASK_DIR/outbox/3.md":    "to: " + shortID(task) + "\n\nTo myself",
-		"$WALLFACER_TASK_DIR/outbox/4.md":    to + strings.Repeat("long ", 4000),
-		"$WALLFACER_TASK_DIR/outbox/.5.md":   to + "of an editor",
-		"$WALLFACER_TASK_DIR/outbox/six.txt": "TO : `" + strings.ToUpper(shortID(other)) + "`\r\nAsks: no\r\nwithout the empty line",
+		"$NEUTRON_TASK_DIR/outbox/1.md":    "Hello?",
+		"$NEUTRON_TASK_DIR/outbox/2.md":    to,
+		"$NEUTRON_TASK_DIR/outbox/3.md":    "to: " + shortID(task) + "\n\nTo myself",
+		"$NEUTRON_TASK_DIR/outbox/4.md":    to + strings.Repeat("long ", 4000),
+		"$NEUTRON_TASK_DIR/outbox/.5.md":   to + "of an editor",
+		"$NEUTRON_TASK_DIR/outbox/six.txt": "TO : `" + strings.ToUpper(shortID(other)) + "`\r\nAsks: no\r\nwithout the empty line",
 	}
 	b.follow(among(rule{Match: "", Replies: []reply{work, says("I see")}}))
 	b.run(task)
@@ -448,7 +448,7 @@ func TestEdge_AWorkflowAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := says("renamed it")
-	work.Files = map[string]string{"$WALLFACER_TASK_DIR/outbox/note.md": "to: " + shortID(asking) + "\nasks: yes\n\nDo you call Get?"}
+	work.Files = map[string]string{"$NEUTRON_TASK_DIR/outbox/note.md": "to: " + shortID(asking) + "\nasks: yes\n\nDo you call Get?"}
 	b.follow(among(
 		rule{Match: writer, Replies: []reply{says("It is Find.")}},
 		rule{Match: checker, Replies: []reply{work}},
@@ -507,7 +507,7 @@ func TestEdge_TheBoardOfSeveralFolders(t *testing.T) {
 	one, plain := runner.NewRepo(t), t.TempDir()
 	writeFile(t, filepath.Join(plain, "README.md"), "start\n")
 	seen := says("done")
-	seen.Files = map[string]string{"${WALLFACER_SIBLING_WORKTREES_JSON}.seen": "", "${WALLFACER_BOARD_JSON}.seen": ""}
+	seen.Files = map[string]string{"${NEUTRON_SIBLING_WORKTREES_JSON}.seen": "", "${NEUTRON_BOARD_JSON}.seen": ""}
 	b := newBench(t, []string{one, plain}, among(rule{Match: "", Replies: []reply{seen}}))
 	other, worktree := b.addWorktreeTask(store.TaskStatusWaiting)
 	for i := range 101 {

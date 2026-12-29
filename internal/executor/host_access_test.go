@@ -89,7 +89,7 @@ func TestWhatAnAgentGetsInWith(t *testing.T) {
 			got := map[string]string{}
 			echo, _ := said["env_echo"].(map[string]any)
 			for name, value := range echo {
-				if name != "WALLFACER_AGENT" {
+				if name != "NEUTRON_AGENT" {
 					got[name], _ = value.(string)
 				}
 			}

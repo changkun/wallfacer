@@ -22,7 +22,7 @@ func TestEdge_AnAgentWritesAPage(t *testing.T) {
 	for id, end := range map[harness.ID]func(string) reply{harness.Claude: says, harness.Codex: codexSays} {
 		t.Run(string(id), func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "WALLFACER_SMALL_MODEL=claude"))
+			b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "NEUTRON_SMALL_MODEL=claude"))
 			pages := page.Of(b.store.DataDir())
 			wrote := end("The plan is there.")
 			wrote.Files = map[string]string{filepath.Join(pages.Dir(), "Release plan.html"): "<h1>Plan</h1>"}

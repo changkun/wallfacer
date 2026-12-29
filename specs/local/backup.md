@@ -134,7 +134,7 @@ there is no server. The tab says the command.
 - Not for a server for several people (`neutron web`). It keeps its data in PostgreSQL and has a
   [backup of its own](../cloud/local-edge-and-server/running-a-server.md#backup).
 - No encryption. Who needs it keeps the file on an encrypted disk.
-- Folders named by `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` are not in it.
+- Folders named by `NEUTRON_AGENTS_DIR` and `NEUTRON_FLOWS_DIR` are not in it.
 
 ## Tests
 

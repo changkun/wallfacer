@@ -79,9 +79,9 @@ func TestGitHub_NamesNobody(t *testing.T) {
 // Google and GitHub need an id and a secret and nothing else.
 func TestServices_Known(t *testing.T) {
 	got, err := signin.Services(settings(
-		"WALLFACER_SIGNIN", "google,github",
-		"WALLFACER_SIGNIN_GOOGLE_CLIENT_ID", "g", "WALLFACER_SIGNIN_GOOGLE_CLIENT_SECRET", "s",
-		"WALLFACER_SIGNIN_GITHUB_CLIENT_ID", "h", "WALLFACER_SIGNIN_GITHUB_CLIENT_SECRET", "s",
+		"NEUTRON_SIGNIN", "google,github",
+		"NEUTRON_SIGNIN_GOOGLE_CLIENT_ID", "g", "NEUTRON_SIGNIN_GOOGLE_CLIENT_SECRET", "s",
+		"NEUTRON_SIGNIN_GITHUB_CLIENT_ID", "h", "NEUTRON_SIGNIN_GITHUB_CLIENT_SECRET", "s",
 	), base)
 	if err != nil {
 		t.Fatal(err)
@@ -103,8 +103,8 @@ func TestServices_Known(t *testing.T) {
 	}
 
 	for _, id := range []string{"GOOGLE", "GITHUB"} {
-		_, err := signin.Services(settings("WALLFACER_SIGNIN", id, "WALLFACER_SIGNIN_"+id+"_CLIENT_ID", "x"), base)
-		if want := "WALLFACER_SIGNIN_" + id + "_CLIENT_SECRET"; err == nil || !strings.Contains(err.Error(), want) {
+		_, err := signin.Services(settings("NEUTRON_SIGNIN", id, "NEUTRON_SIGNIN_"+id+"_CLIENT_ID", "x"), base)
+		if want := "NEUTRON_SIGNIN_" + id + "_CLIENT_SECRET"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %v, want one that names %s", err, want)
 		}
 	}

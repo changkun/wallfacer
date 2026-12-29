@@ -33,7 +33,7 @@ import (
 
 // agentDirVar names the folder that holds the script of the fake agents and
 // receives a record of each launch. It turns the test binary into an agent.
-const agentDirVar = "WALLFACER_OUTSIDE_AGENT_DIR"
+const agentDirVar = "NEUTRON_OUTSIDE_AGENT_DIR"
 
 // reply is what one launch of the fake agent does, in the order of the fields.
 type reply struct {
@@ -67,7 +67,7 @@ type launch struct {
 }
 
 func init() {
-	if dir := os.Getenv(agentDirVar); dir != "" && os.Getenv("WALLFACER_AGENT") != "" {
+	if dir := os.Getenv(agentDirVar); dir != "" && os.Getenv("NEUTRON_AGENT") != "" {
 		os.Exit(runFakeAgent(dir))
 	}
 }
@@ -90,7 +90,7 @@ func runFakeAgent(dir string) int {
 	files, _ := os.ReadDir(".")
 	input, _ := io.ReadAll(os.Stdin)
 	record, err := json.Marshal(launch{
-		Harness: os.Getenv("WALLFACER_AGENT"), Dir: cwd, Empty: len(files) == 0, Material: materialIn(cwd), Args: os.Args[1:], Input: string(input),
+		Harness: os.Getenv("NEUTRON_AGENT"), Dir: cwd, Empty: len(files) == 0, Material: materialIn(cwd), Args: os.Args[1:], Input: string(input),
 	}, jsonopt.Write)
 	if err != nil {
 		return fail(err)
@@ -125,7 +125,7 @@ func runFakeAgent(dir string) int {
 			break
 		}
 	}
-	if folder := os.Getenv("WALLFACER_TASK_DIR"); folder != "" && len(rep.Files)+len(rep.Git) > 0 && !rep.Mute {
+	if folder := os.Getenv("NEUTRON_TASK_DIR"); folder != "" && len(rep.Files)+len(rep.Git) > 0 && !rep.Mute {
 		if err := os.WriteFile(filepath.Join(folder, "evidence", "evidence.json"), []byte(someEvidence), 0o600); err != nil {
 			return fail(err)
 		}

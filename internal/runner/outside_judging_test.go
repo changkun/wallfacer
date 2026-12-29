@@ -162,7 +162,7 @@ func TestEdge_AVerdictIsAboutTheFiles(t *testing.T) {
 func TestEdge_WorkIsHandedOn(t *testing.T) {
 	t.Parallel()
 	hands := says("I need two eyes.")
-	hands.Files = map[string]string{"$WALLFACER_TASK_DIR/outbox/a.md": "to: checker\n\nIs the name right?"}
+	hands.Files = map[string]string{"$NEUTRON_TASK_DIR/outbox/a.md": "to: checker\n\nIs the name right?"}
 	b := newBench(t, []string{runner.NewRepo(t)}, []rule{
 		{Match: oversightPrompt, Replies: []reply{oversightReply}},
 		{Match: writer, Replies: []reply{hands, writes("One more.", "to: thinker\n\nThink of a better one."), says("It is called Find.")}},

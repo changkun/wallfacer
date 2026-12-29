@@ -39,7 +39,7 @@ Other commands:
 		os.Exit(2)
 	}
 
-	if err := server.Run(cmp.Or(os.Getenv("WALLFACERD_ADDR"), *addr), Version, console); err != nil {
+	if err := server.Run(cmp.Or(os.Getenv("NEUTRON_WEB_ADDR"), *addr), Version, console); err != nil {
 		slog.Error("server error", "error", err)
 		os.Exit(1)
 	}

@@ -34,7 +34,7 @@ const (
 // developer's real sign-in.
 func isolateKeyGateEnv(t *testing.T) {
 	t.Helper()
-	for _, k := range append([]string{"WALLFACER_SERVER_API_KEY"}, signInSettings...) {
+	for _, k := range append([]string{"NEUTRON_SERVER_API_KEY"}, signInSettings...) {
 		t.Setenv(k, "")
 	}
 	home := t.TempDir()

@@ -85,7 +85,7 @@ type Interface interface {
 
 	// Drift assessment (task-free flavor). Runs a one-shot agent comparing a
 	// spec against a task's actual changes; the drift pipeline consumes the
-	// verdict. Gated behind WALLFACER_DRIFT_TESTER at the call site.
+	// verdict. Gated behind NEUTRON_DRIFT_TESTER at the call site.
 	AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
 
 	// Review asks an agent for one turn of a review, on its harness and no other. A failure

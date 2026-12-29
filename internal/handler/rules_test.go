@@ -119,7 +119,7 @@ func TestRules_WhatStartsWithoutASwitch(t *testing.T) {
 	repo := atHost(t)
 	a := newManagedAPI(t, repo).follows(t, repo)
 	a.says(t, rules.Rules{Alone: rules.AloneNothing})
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=10\n"), 0o600))
+	must(t, os.WriteFile(a.env, []byte("NEUTRON_MAX_PARALLEL=10\n"), 0o600))
 	own, err := a.m.Create("", []string{newRepo(t)}, nil)
 	must(t, err)
 	opened, leave, err := a.m.Open(own.ID)

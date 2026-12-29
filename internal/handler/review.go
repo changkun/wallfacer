@@ -82,7 +82,7 @@ func (b *Board) isReviewRunning(id uuid.UUID) bool {
 // critic, even = proposer), so 3 rounds is one full cycle: attack, rebuttal,
 // re-assessment. Fewer would never let the critic see the rebuttal, leaving a
 // fixed attack spuriously "unresolved" — which the supersede-test barrier then
-// parks for human review. Users expand depth via env (WALLFACER_REVIEW_FORKS /
+// parks for human review. Users expand depth via env (NEUTRON_REVIEW_FORKS /
 // _ROUNDS / _COST_CAP) or the Execution settings tab.
 const (
 	reviewForkCount = 1

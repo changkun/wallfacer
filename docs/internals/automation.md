@@ -20,7 +20,7 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | auto-submit | Waiting tasks that were found good | Commits them | `autosubmit` |
 | host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair`, `revise` |
 | issues | Tasks whose work has landed and whose issue is still open | Closes the issue, see [A Task for an Issue](shipping.md#a-task-for-an-issue) | None, always on |
-| needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
+| needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `NEUTRON_NOTIFY_WAITING` |
 
 Whether accepted work is pushed is not a switch but the way in which the work of a workspace lands, see [Commit Pipeline](git-worktrees.md#commit-pipeline).
 
@@ -79,11 +79,11 @@ The [day](schedule.md#the-day) shows the same needs as a list. The watcher `need
 
 ### Parallel Tasks
 
-Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
+Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `NEUTRON_MAX_PARALLEL` and `NEUTRON_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
 
 The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`), and for a turn that another task has caused. Messages of a person, resume, sync, commit and routines are not limited by it.
 
-Because several workspaces work at once, one more number counts for all of them together: `WALLFACER_MAX_AGENTS`, 8 when it is not set, and 0 for no limit. It works in two places:
+Because several workspaces work at once, one more number counts for all of them together: `NEUTRON_MAX_AGENTS`, 8 when it is not set, and 0 for no limit. It works in two places:
 
 - The executor lets that many agent processes run and makes further ones wait. This counts every agent, also those that write titles and summaries.
 - The automation starts no task and no test while as many tasks and tests run in all workspaces (`held.room` in `internal/work/work.go`). They stay in the backlog, where a person sees them, instead of waiting for a process. Starting a task by hand asks the limit of its workspace only.
@@ -118,7 +118,7 @@ When the switch is on, a review takes the place of the test for every task with 
 
 Resume, and a message that starts a turn, remove the outcome, so the changed work is reviewed again. A review that ran meanwhile was about the work before: its outcome is stored only if the task waits with the work that the review began with, which the store compares in the change that stores the outcome (`ErrWorkMovedOn`). Otherwise it is thrown away and the timeline says so. The next review of the task begins when the old one has ended. The tokens are booked on the task as `review` in either case.
 
-The numbers of critics, rounds and tokens are `WALLFACER_REVIEW_FORKS` (1), `WALLFACER_REVIEW_ROUNDS` (3) and `WALLFACER_REVIEW_COST_CAP` (50000). Fewer than three rounds make no sense: the critic has to see the answer to its attack. The records of a debate are in `.review`, beside the working copies of the task, and are removed with them. Reviews do not run on Windows.
+The numbers of critics, rounds and tokens are `NEUTRON_REVIEW_FORKS` (1), `NEUTRON_REVIEW_ROUNDS` (3) and `NEUTRON_REVIEW_COST_CAP` (50000). Fewer than three rounds make no sense: the critic has to see the answer to its attack. The records of a debate are in `.review`, beside the working copies of the task, and are removed with them. Reviews do not run on Windows.
 
 ## Routines
 
@@ -162,7 +162,7 @@ The record has, for each turn, what the agent said, every tool with its input an
 
 A short record stands in the prompt; a longer one is a file for each turn, see [Long Material](workspaces-and-config.md#long-material).
 
-It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. With `WALLFACER_OVERSIGHT_INTERVAL` (in minutes, 0 is off) it is also renewed during a run. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
+It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. With `NEUTRON_OVERSIGHT_INTERVAL` (in minutes, 0 is off) it is also renewed during a run. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
 
 Only one summary per task is made at a time. The task does not wait for it, and a summary that fails changes nothing but its own status (`generating`, `ready` or `failed`).
 
@@ -170,7 +170,7 @@ Only one summary per task is made at a time. The task does not wait for it, and 
 
 A breaker stops something that keeps failing, and lets it try again later. There are two kinds.
 
-**The launch breaker** counts agent processes that could not be started. One that starts and crashes later does not count. After `WALLFACER_CONTAINER_CB_THRESHOLD` failures in a row (5) no agent of a task is started for `WALLFACER_CONTAINER_CB_OPEN_SECONDS` (30), and auto-promote and the retry after a crash wait as well. Then the breaker admits one attempt. A success closes it, a failure blocks again. The names say "container", but the agents are ordinary processes.
+**The launch breaker** counts agent processes that could not be started. One that starts and crashes later does not count. After `NEUTRON_CONTAINER_CB_THRESHOLD` failures in a row (5) no agent of a task is started for `NEUTRON_CONTAINER_CB_OPEN_SECONDS` (30), and auto-promote and the retry after a crash wait as well. Then the breaker admits one attempt. A success closes it, a failure blocks again. The names say "container", but the agents are ordinary processes.
 
 **Each watcher has a breaker of its own**, except for the one of the routines. After an error the watcher rests for 30 seconds, and after each further one twice as long, up to five minutes. One success ends this. The others go on, and so does everything that a person does by hand. The breakers belong to the workspace, so an error in one does not stop the automation of another. A commit that failed after auto-submit counts against auto-submit. `GET …`, the workspace itself, lists the states in `watcher_health`, and its [stream](api-and-transport.md#the-stream-of-tasks) tells when a rest begins and when it is over. The console says so at the switch of the step (`useStopped` in `frontend/src/board/automation.ts`); the retries have no switch, so theirs is in the answer only.
 

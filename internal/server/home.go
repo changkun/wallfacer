@@ -22,9 +22,9 @@ var homePage = template.Must(template.New("home").Parse(`<!doctype html>
 <p>This server shares comments on specs between people who run Neutron. Nobody can sign in here yet, so it has no console.</p>
 <h2>Connect to it with an account at latere.ai</h2>
 <p>Start Neutron with this variable, or add the line to <code>~/.wallfacer/.env</code>, and sign in:</p>
-<pre>WALLFACER_COORDINATION_URL={{.}}</pre>
+<pre>NEUTRON_COORDINATION_URL={{.}}</pre>
 <h2>Let people sign in here</h2>
-<p>Start this server with its own address in <code>WALLFACER_URL</code> and with the services to sign in with in <code>WALLFACER_SIGNIN</code>, for example <code>google</code>, <code>github</code> or the sign-in of your company. The configuration guide of Neutron says under “Signing in” how to register the server there.</p>
+<p>Start this server with its own address in <code>NEUTRON_URL</code> and with the services to sign in with in <code>NEUTRON_SIGNIN</code>, for example <code>google</code>, <code>github</code> or the sign-in of your company. The configuration guide of Neutron says under “Signing in” how to register the server there.</p>
 </html>
 `))
 

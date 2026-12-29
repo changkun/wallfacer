@@ -153,10 +153,10 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cmp.Or(cfg.Version, "dev"), e.agenda.tellNoBackup,
 	), cfg.Commands}
 	e.organizations = joined
-	joined.on.load(filepath.Join(configDir, "coordination-opt-in"), settings.lookup("WALLFACER_COORDINATION"))
+	joined.on.load(filepath.Join(configDir, "coordination-opt-in"), settings.lookup("NEUTRON_COORDINATION"))
 	joined.start(ctx, &links{
 		ctx: ctx, loop: loops.Go, core: h, workspaces: wsMgr, rules: joined.rules, on: &joined.on, configDir: configDir, version: cmp.Or(cfg.Version, "dev"),
-		configured: settings.lookup("WALLFACER_COORDINATION_URL"), latere: latereToken(ctx, signIn),
+		configured: settings.lookup("NEUTRON_COORDINATION_URL"), latere: latereToken(ctx, signIn),
 	})
 
 	// A task that used up its context will not get further on its own, so
@@ -246,7 +246,7 @@ func (s serverSettings) lookup(key string) string { return envconfig.Lookup(s.fi
 // people. Without the switch that this version no longer has, it would be a
 // server for one person, which hands its key to everybody who comes through a
 // proxy on the same machine.
-var errForSeveralPeople = errors.New("WALLFACER_CLOUD is set, but `neutron run` is for the one person who uses this computer; remove the variable to start it that way")
+var errForSeveralPeople = errors.New("NEUTRON_CLOUD is set, but `neutron run` is for the one person who uses this computer; remove the variable to start it that way")
 
 // readSettings reads the env file and gives an instance without a server key
 // the one generated for it. A file that cannot be read is an error, since a
@@ -261,7 +261,7 @@ func readSettings(configDir, envFile string) (serverSettings, error) {
 		return serverSettings{}, fmt.Errorf("read the settings: %w", err)
 	}
 	s := serverSettings{Config: parsed, file: file}
-	if envconfig.ParseBoolFlag(s.lookup("WALLFACER_CLOUD")) {
+	if envconfig.ParseBoolFlag(s.lookup("NEUTRON_CLOUD")) {
 		return serverSettings{}, errForSeveralPeople
 	}
 	if strings.TrimSpace(s.ServerAPIKey) == "" {
@@ -305,8 +305,8 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		WorktreesDir:     worktreesDir,
 		TmpDir:           tmpDir,
 		RunningDir:       agentsIn(configDir),
-		AgentsDir:        cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_AGENTS_DIR")), filepath.Join(configDir, "agents")),
-		FlowsDir:         cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_FLOWS_DIR")), filepath.Join(configDir, "flows")),
+		AgentsDir:        cmp.Or(strings.TrimSpace(os.Getenv("NEUTRON_AGENTS_DIR")), filepath.Join(configDir, "agents")),
+		FlowsDir:         cmp.Or(strings.TrimSpace(os.Getenv("NEUTRON_FLOWS_DIR")), filepath.Join(configDir, "flows")),
 		Binaries:         env.Binaries,
 		AgentNice:        env.AgentNice,
 		MaxAgents:        env.MaxAgents,
@@ -338,7 +338,7 @@ func prepareStores(ctx context.Context, wsMgr *workspace.Manager, r *runner.Runn
 
 // tombstoneRetentionDays is how long a deleted task can still be restored.
 func tombstoneRetentionDays() int {
-	if v, err := strconv.Atoi(os.Getenv("WALLFACER_TOMBSTONE_RETENTION_DAYS")); err == nil && v > 0 {
+	if v, err := strconv.Atoi(os.Getenv("NEUTRON_TOMBSTONE_RETENTION_DAYS")); err == nil && v > 0 {
 		return v
 	}
 	return constants.DefaultTombstoneRetentionDays

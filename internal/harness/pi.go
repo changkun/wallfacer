@@ -217,7 +217,7 @@ func piResult(messages []piMessage) Event {
 // Program implements [Harness].
 func (piHarness) Program() Program {
 	return Program{
-		Name: "Pi", Command: "pi", Setting: "WALLFACER_HOST_PI_BINARY",
+		Name: "Pi", Command: "pi", Setting: "NEUTRON_HOST_PI_BINARY",
 		Install: "npm i -g @earendil-works/pi-coding-agent",
 	}
 }

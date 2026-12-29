@@ -116,9 +116,9 @@ func TestConfigDir_ReturnsPath(t *testing.T) {
 	}
 	folder := t.TempDir()
 	t.Chdir(filepath.Dir(folder))
-	t.Setenv("WALLFACER_HOME", filepath.Base(folder)) // agents work in other folders, where it would mean another one
+	t.Setenv("NEUTRON_HOME", filepath.Base(folder)) // agents work in other folders, where it would mean another one
 	if got := ConfigDir(); !filepath.IsAbs(got) || filepath.Base(got) != filepath.Base(folder) {
-		t.Errorf("ConfigDir() = %q with WALLFACER_HOME, want %q", got, folder)
+		t.Errorf("ConfigDir() = %q with NEUTRON_HOME, want %q", got, folder)
 	}
 }
 

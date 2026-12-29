@@ -36,7 +36,7 @@ latere.ai: the session and flow cookie names (`__Host-latere-session-v2`,
 Self-hosted Neutron deployments that want real login against a
 non-latere.ai identity provider (Keycloak, Entra ID, Okta, Authelia,
 Dex, Google Workspace, GitHub Enterprise) have to keep using
-`WALLFACER_SERVER_API_KEY`, a single static bearer token, because
+`NEUTRON_SERVER_API_KEY`, a single static bearer token, because
 nothing else works today.
 
 ## What this spec does
@@ -118,7 +118,7 @@ ends up living:
 ## Deployment posture
 
 Until this ships, self-hosted non-latere.ai deployments continue to
-use `WALLFACER_SERVER_API_KEY` as a single shared bearer token. Once
+use `NEUTRON_SERVER_API_KEY` as a single shared bearer token. Once
 this ships, a third issuer row opens up:
 
 | `AUTH_URL` | `neutron run` |

@@ -20,9 +20,9 @@ import (
 type runnerDriftTester struct{ r runner.Interface }
 
 // NewDriftTester returns the tester of finished tasks, or nil when
-// WALLFACER_DRIFT_TESTER does not ask for one.
+// NEUTRON_DRIFT_TESTER does not ask for one.
 func NewDriftTester(r runner.Interface) spec.DriftTester {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("WALLFACER_DRIFT_TESTER"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEUTRON_DRIFT_TESTER"))) {
 	case "1", "true", "yes", "on":
 		return runnerDriftTester{r: r}
 	}

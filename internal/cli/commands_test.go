@@ -76,7 +76,7 @@ func TestCommand_RestoreThatTheConsoleShows(t *testing.T) {
 	}
 	// Another terminal, in which the variables name something else.
 	terminal := t.TempDir()
-	others := []string{"HOME=" + terminal, "WALLFACER_HOME=" + terminal, "DATA_DIR=" + filepath.Join(terminal, "d"), "ENV_FILE=" + filepath.Join(terminal, "e")}
+	others := []string{"HOME=" + terminal, "NEUTRON_HOME=" + terminal, "DATA_DIR=" + filepath.Join(terminal, "d"), "ENV_FILE=" + filepath.Join(terminal, "e")}
 	if code, out := runCommand(t, terminal, others, inTerminal(t, now.Restore)[1:]...); code != 0 {
 		t.Fatalf("%s: %d %s", now.Restore, code, out)
 	}
@@ -91,7 +91,7 @@ func TestCommand_RestoreThatTheConsoleShows(t *testing.T) {
 // The usual Neutron needs no flag, and the command is one to remember.
 func TestCommand_RestoreOfTheUsualOne(t *testing.T) {
 	ownSignIn(t)
-	t.Setenv("WALLFACER_HOME", "")
+	t.Setenv("NEUTRON_HOME", "")
 	usual := ConfigDir()
 	other := filepath.Join(filepath.Dir(usual), "d")
 	for name, tt := range map[string]struct {
@@ -122,7 +122,7 @@ func startRunWith(t *testing.T, dataDir string, args []string) *liveServer {
 	t.Helper()
 	t.Setenv("DATA_DIR", dataDir)
 	t.Setenv("ENV_FILE", "")
-	t.Setenv("WALLFACER_HOME", "")
+	t.Setenv("NEUTRON_HOME", "")
 	config := ConfigDir()
 	if i := slices.Index(args, "-home"); i >= 0 {
 		config = args[i+1]
@@ -131,7 +131,7 @@ func startRunWith(t *testing.T, dataDir string, args []string) *liveServer {
 		t.Fatal(err)
 	}
 	env := filepath.Join(config, ".env")
-	if err := os.WriteFile(env, []byte("WALLFACER_HOST_CLAUDE_BINARY="+env+"\nWALLFACER_SERVER_API_KEY=key-1\nAUTH_URL=http://127.0.0.1:1\n"), 0o600); err != nil {
+	if err := os.WriteFile(env, []byte("NEUTRON_HOST_CLAUDE_BINARY="+env+"\nNEUTRON_SERVER_API_KEY=key-1\nAUTH_URL=http://127.0.0.1:1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s := startCommand(t, func(addr string) {

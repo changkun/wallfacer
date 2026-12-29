@@ -99,8 +99,8 @@ only converted from the form that it has.
 | Workspaces | `workspace-groups.json`, `workspaces`, `shown_to`, no ID, tasks that no workspace has | `workspaces.json` |
 | Server | one organization | a list of them |
 | Settings | the switch to push for all workspaces | a choice of each workspace |
-| | a program for each activity, a small model for each account | `WALLFACER_MODEL`, `WALLFACER_TEST_MODEL`, `WALLFACER_SMALL_MODEL` |
-| | `WALLFACER_PLANNING_WINDOW_DAYS` | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` |
+| | a program for each activity, a small model for each account | `NEUTRON_MODEL`, `NEUTRON_TEST_MODEL`, `NEUTRON_SMALL_MODEL` |
+| | `WALLFACER_PLANNING_WINDOW_DAYS` | `NEUTRON_AGENT_SESSION_WINDOW_DAYS` |
 | The browser | messages that waited there, the height of the old panel, the filter `incomplete` of the specs, a drawing that was not saved | the text of the chat, the present layout, `open`, the first drawing |
 
 The settings lose one thing: a program was a choice, and an account is one now. `pi` and

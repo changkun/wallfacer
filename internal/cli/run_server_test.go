@@ -140,12 +140,12 @@ func startRun(t *testing.T, dir string, docs fs.FS, lines ...string) *liveServer
 	t.Helper()
 	for _, k := range []string{
 		"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_CLIENT_SECRET", "AUTH_AUDIENCE", "AUTH_ISSUER", "AUTH_JWKS_URL", "AUTH_REDIRECT_URL", "AUTH_COOKIE_KEY",
-		"WALLFACER_SERVER_API_KEY", "WALLFACER_COORDINATION", "WALLFACER_COORDINATION_URL", "ADDR", "DATA_DIR", "ENV_FILE", "LOG_FORMAT",
+		"NEUTRON_SERVER_API_KEY", "NEUTRON_COORDINATION", "NEUTRON_COORDINATION_URL", "ADDR", "DATA_DIR", "ENV_FILE", "LOG_FORMAT",
 	} {
 		t.Setenv(k, "")
 	}
 	env := filepath.Join(dir, ".env")
-	lines = append([]string{"WALLFACER_HOST_CLAUDE_BINARY=" + env, "AUTH_URL=http://127.0.0.1:1", "WALLFACER_SERVER_API_KEY=key-1"}, lines...)
+	lines = append([]string{"NEUTRON_HOST_CLAUDE_BINARY=" + env, "AUTH_URL=http://127.0.0.1:1", "NEUTRON_SERVER_API_KEY=key-1"}, lines...)
 	if err := os.WriteFile(env, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestCommand_RunOpensTheBoard(t *testing.T) {
 	dir, opened := t.TempDir(), fakeBrowser(t)
 	ownSignIn(t)
 	env := filepath.Join(dir, "my.env")
-	if err := os.WriteFile(env, []byte("WALLFACER_HOST_CLAUDE_BINARY="+env+"\nWALLFACER_SERVER_API_KEY=key-1\nAUTH_URL=http://127.0.0.1:1\n"), 0o600); err != nil {
+	if err := os.WriteFile(env, []byte("NEUTRON_HOST_CLAUDE_BINARY="+env+"\nNEUTRON_SERVER_API_KEY=key-1\nAUTH_URL=http://127.0.0.1:1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s := startCommand(t, func(addr string) {
@@ -604,7 +604,7 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 func TestCommand_RunGitHubConnection(t *testing.T) {
 	gh, dir := githubtest.New(t), t.TempDir()
 	start := func(t *testing.T) *liveServer {
-		return startRun(t, dir, edgetest.Docs(), "WALLFACER_COORDINATION=0", "WALLFACER_GITHUB_URL="+gh.App.URL, "WALLFACER_GITHUB_CLIENT_ID="+gh.App.ClientID, "WALLFACER_GITHUB_APP="+gh.App.Name)
+		return startRun(t, dir, edgetest.Docs(), "NEUTRON_COORDINATION=0", "NEUTRON_GITHUB_URL="+gh.App.URL, "NEUTRON_GITHUB_CLIENT_ID="+gh.App.ClientID, "NEUTRON_GITHUB_APP="+gh.App.Name)
 	}
 	borrowed := filepath.Join(dir, "github", "1f3a.json")
 	if err := os.MkdirAll(filepath.Dir(borrowed), 0o700); err != nil {

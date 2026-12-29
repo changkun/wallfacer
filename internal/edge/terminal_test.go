@@ -45,10 +45,10 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool, ot
 	envPath := filepath.Join(t.TempDir(), ".env")
 	envContent := ""
 	if !terminalEnabled {
-		envContent = "WALLFACER_TERMINAL_ENABLED=false\n"
+		envContent = "NEUTRON_TERMINAL_ENABLED=false\n"
 	}
 	if apiKey != "" {
-		envContent += "WALLFACER_SERVER_API_KEY=" + apiKey + "\n"
+		envContent += "NEUTRON_SERVER_API_KEY=" + apiKey + "\n"
 	}
 	if err := os.WriteFile(envPath, []byte(envContent), 0644); err != nil {
 		t.Fatal(err)

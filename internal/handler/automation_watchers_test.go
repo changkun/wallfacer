@@ -200,7 +200,7 @@ func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
 	// Prime the cache. Host mode caps parallelism to 1 when no explicit
-	// WALLFACER_MAX_PARALLEL is set — the value is what matters for cache
+	// NEUTRON_MAX_PARALLEL is set — the value is what matters for cache
 	// invalidation, not the specific number.
 	initial := h.maxConcurrentTasks()
 	if initial < 1 {

@@ -238,7 +238,7 @@ A test and a review neither get evidence nor write any.
 
 ## The Folder of a Task
 
-Each task has a folder `.task` beside its working copies, whose path the agent gets in the variable `WALLFACER_TASK_DIR`. It is outside of the working copies, so nothing in it becomes part of the work, and it is removed with them. The code is in `internal/runner/taskfolder.go`.
+Each task has a folder `.task` beside its working copies, whose path the agent gets in the variable `NEUTRON_TASK_DIR`. It is outside of the working copies, so nothing in it becomes part of the work, and it is removed with them. The code is in `internal/runner/taskfolder.go`.
 
 | Name | What it holds |
 |---|---|
@@ -277,7 +277,7 @@ tokens: 1.2 million, without this turn
 
 ### The Board
 
-`board.json` is written before each turn and again during a turn, at most once a second, when a task changes. Its path is also in `WALLFACER_BOARD_JSON`. The code is in `internal/runner/board.go`.
+`board.json` is written before each turn and again during a turn, at most once a second, when a task changes. Its path is also in `NEUTRON_BOARD_JSON`. The code is in `internal/runner/board.go`.
 
 The file has every task of the same [project](workspaces-and-config.md#projects) that is not archived and shares a folder with this one. The task's own entry (`is_self`) is complete. Of the others it has the first 500 characters of the prompt and the first 1,000 of the result. Session IDs are left out, so that no agent can enter the session of another. A file above 64 KiB is still written, and the server logs a warning.
 

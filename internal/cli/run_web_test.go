@@ -43,7 +43,7 @@ func webSettings(t *testing.T, settings map[string]string) {
 	t.Helper()
 	for _, name := range []string{
 		"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_AUDIENCE", "AUTH_ISSUER", "AUTH_JWKS_URL",
-		"WALLFACERD_ADDR", "WALLFACER_DATABASE_URL", "WALLFACER_DATABASE_POOL_URL", "WALLFACER_BACKUP_DIR", "WALLFACER_URL", "WALLFACER_SIGNIN",
+		"NEUTRON_WEB_ADDR", "NEUTRON_DATABASE_URL", "NEUTRON_DATABASE_POOL_URL", "NEUTRON_BACKUP_DIR", "NEUTRON_URL", "NEUTRON_SIGNIN",
 	} {
 		t.Setenv(name, "")
 	}
@@ -65,9 +65,9 @@ func startWebOf(t *testing.T, ids *identityService, company *signintest.Service,
 	t.Helper()
 	addr := freeAddress(t)
 	webSettings(t, map[string]string{
-		"AUTH_URL": ids.URL, "WALLFACER_URL": "http://" + addr, "WALLFACER_SIGNIN": "company",
-		"WALLFACER_SIGNIN_COMPANY_ISSUER": company.URL, "WALLFACER_SIGNIN_COMPANY_NAME": "Example",
-		"WALLFACER_SIGNIN_COMPANY_CLIENT_ID": company.ClientID, "WALLFACER_SIGNIN_COMPANY_CLIENT_SECRET": company.Secret,
+		"AUTH_URL": ids.URL, "NEUTRON_URL": "http://" + addr, "NEUTRON_SIGNIN": "company",
+		"NEUTRON_SIGNIN_COMPANY_ISSUER": company.URL, "NEUTRON_SIGNIN_COMPANY_NAME": "Example",
+		"NEUTRON_SIGNIN_COMPANY_CLIENT_ID": company.ClientID, "NEUTRON_SIGNIN_COMPANY_CLIENT_SECRET": company.Secret,
 	})
 	for _, line := range more {
 		name, value, _ := strings.Cut(line, "=")
@@ -176,8 +176,8 @@ func TestCommand_WebServesCommentsAlone(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/", http.StatusOK, "WALLFACER_COORDINATION_URL=ws://" + host + "/api/coordination/ws"},
-		{"/", http.StatusOK, "WALLFACER_SIGNIN"},
+		{"/", http.StatusOK, "NEUTRON_COORDINATION_URL=ws://" + host + "/api/coordination/ws"},
+		{"/", http.StatusOK, "NEUTRON_SIGNIN"},
 		{"/signin", http.StatusNotFound, ""},
 		{"/livez", http.StatusOK, ""},
 		{"/readyz", http.StatusOK, ""},
@@ -345,7 +345,7 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines
 	}
 	lines = append(lines, "AUTH_URL="+ids.URL)
 	if web != nil {
-		lines = append(lines, "WALLFACER_COORDINATION_URL=ws"+strings.TrimPrefix(web.URL, "http")+"/api/coordination/ws")
+		lines = append(lines, "NEUTRON_COORDINATION_URL=ws"+strings.TrimPrefix(web.URL, "http")+"/api/coordination/ws")
 	}
 	s, _ := startRunOnASpec(t, lines...)
 	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
@@ -546,7 +546,7 @@ func TestCommand_WithoutACommentServer(t *testing.T) {
 // env file as it does in the environment.
 func TestCommand_CoordinationOffInTheEnvFile(t *testing.T) {
 	ids := newIdentityService(t)
-	s, _ := startSignedInRun(t, ids, startWeb(t, ids, ""), "WALLFACER_COORDINATION=0")
+	s, _ := startSignedInRun(t, ids, startWeb(t, ids, ""), "NEUTRON_COORDINATION=0")
 	s.waitForServer(t, "off")
 }
 

@@ -8,7 +8,7 @@ Two kinds of data live elsewhere. The coordination server, which a team can shar
 
 ## Where the Files Are
 
-`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `WALLFACER_HOME`, else `~/.wallfacer`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Neutron. On these pages `~/.wallfacer` stands for that folder.
+`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `NEUTRON_HOME`, else `~/.wallfacer`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Neutron. On these pages `~/.wallfacer` stands for that folder.
 
 Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.wallfacer/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.wallfacer`.
 
@@ -185,10 +185,10 @@ The addresses at which a browser shows a page are in [API & Transport](api-and-t
 
 | What | Default | Setting |
 |---|---|---|
-| Records of earlier attempts in a task | 10 | `WALLFACER_RETRY_HISTORY_LIMIT` |
-| Earlier prompts in a task | 20 | `WALLFACER_PROMPT_HISTORY_LIMIT` |
-| Output of one turn, stdout and stderr each | 8 MB | `WALLFACER_MAX_TURN_OUTPUT_BYTES` |
-| Days until a deleted task is removed | 7 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` |
+| Records of earlier attempts in a task | 10 | `NEUTRON_RETRY_HISTORY_LIMIT` |
+| Earlier prompts in a task | 20 | `NEUTRON_PROMPT_HISTORY_LIMIT` |
+| Output of one turn, stdout and stderr each | 8 MB | `NEUTRON_MAX_TURN_OUTPUT_BYTES` |
+| Days until a deleted task is removed | 7 | `NEUTRON_TOMBSTONE_RETENTION_DAYS` |
 | Evidence of a task | 40 requirements beside those that were given (an agent is told 12), 2 KB of each output, 5 MB for each picture | |
 
 The first two are applied when a task is saved and when it is loaded, and the oldest entries go first. Zero turns such a limit off. The full list stays in memory until the store is opened again.

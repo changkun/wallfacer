@@ -186,10 +186,10 @@ const base = "https://neutron.example.com"
 
 func TestServices(t *testing.T) {
 	got, err := signin.Services(settings(
-		"WALLFACER_SIGNIN", "partner, Company",
-		"WALLFACER_SIGNIN_PARTNER_ISSUER", "http://localhost:9000", "WALLFACER_SIGNIN_PARTNER_CLIENT_ID", "x",
-		"WALLFACER_SIGNIN_COMPANY_ISSUER", "https://login.example.com", "WALLFACER_SIGNIN_COMPANY_CLIENT_ID", "y",
-		"WALLFACER_SIGNIN_COMPANY_NAME", "Example Inc.",
+		"NEUTRON_SIGNIN", "partner, Company",
+		"NEUTRON_SIGNIN_PARTNER_ISSUER", "http://localhost:9000", "NEUTRON_SIGNIN_PARTNER_CLIENT_ID", "x",
+		"NEUTRON_SIGNIN_COMPANY_ISSUER", "https://login.example.com", "NEUTRON_SIGNIN_COMPANY_CLIENT_ID", "y",
+		"NEUTRON_SIGNIN_COMPANY_NAME", "Example Inc.",
 	), base)
 	if err != nil {
 		t.Fatal(err)
@@ -211,13 +211,13 @@ func TestServices_NameTheMistake(t *testing.T) {
 		settings func(string) string
 		names    string // what the error has to name
 	}{
-		"no issuer": {settings("WALLFACER_SIGNIN", "company"), "WALLFACER_SIGNIN_COMPANY_ISSUER"},
-		"an issuer without TLS": {settings("WALLFACER_SIGNIN", "company",
-			"WALLFACER_SIGNIN_COMPANY_ISSUER", "http://login.example.com", "WALLFACER_SIGNIN_COMPANY_CLIENT_ID", "x"), "WALLFACER_SIGNIN_COMPANY_ISSUER"},
-		"no client id": {settings("WALLFACER_SIGNIN", "company", "WALLFACER_SIGNIN_COMPANY_ISSUER", "https://login.example.com"), "WALLFACER_SIGNIN_COMPANY_CLIENT_ID"},
-		"a name twice": {settings("WALLFACER_SIGNIN", "company,company",
-			"WALLFACER_SIGNIN_COMPANY_ISSUER", "https://login.example.com", "WALLFACER_SIGNIN_COMPANY_CLIENT_ID", "x"), "company twice"},
-		"a name with a slash": {settings("WALLFACER_SIGNIN", "a/b"), "a/b"},
+		"no issuer": {settings("NEUTRON_SIGNIN", "company"), "NEUTRON_SIGNIN_COMPANY_ISSUER"},
+		"an issuer without TLS": {settings("NEUTRON_SIGNIN", "company",
+			"NEUTRON_SIGNIN_COMPANY_ISSUER", "http://login.example.com", "NEUTRON_SIGNIN_COMPANY_CLIENT_ID", "x"), "NEUTRON_SIGNIN_COMPANY_ISSUER"},
+		"no client id": {settings("NEUTRON_SIGNIN", "company", "NEUTRON_SIGNIN_COMPANY_ISSUER", "https://login.example.com"), "NEUTRON_SIGNIN_COMPANY_CLIENT_ID"},
+		"a name twice": {settings("NEUTRON_SIGNIN", "company,company",
+			"NEUTRON_SIGNIN_COMPANY_ISSUER", "https://login.example.com", "NEUTRON_SIGNIN_COMPANY_CLIENT_ID", "x"), "company twice"},
+		"a name with a slash": {settings("NEUTRON_SIGNIN", "a/b"), "a/b"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := signin.Services(test.settings, base)

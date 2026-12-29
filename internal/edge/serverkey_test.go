@@ -52,7 +52,7 @@ func TestLoadOrCreateServerAPIKey_GeneratesAndReuses(t *testing.T) {
 // fallback, and neither yields "".
 func TestReadServerAPIKey(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("WALLFACER_SERVER_API_KEY", "")
+	t.Setenv("NEUTRON_SERVER_API_KEY", "")
 	if got := ReadServerAPIKey(dir); got != "" {
 		t.Errorf("no env, no file: got %q, want empty", got)
 	}
@@ -62,7 +62,7 @@ func TestReadServerAPIKey(t *testing.T) {
 	if got := ReadServerAPIKey(dir); got != "from-file" {
 		t.Errorf("file fallback: got %q, want from-file", got)
 	}
-	t.Setenv("WALLFACER_SERVER_API_KEY", "from-env")
+	t.Setenv("NEUTRON_SERVER_API_KEY", "from-env")
 	if got := ReadServerAPIKey(dir); got != "from-env" {
 		t.Errorf("env precedence: got %q, want from-env", got)
 	}

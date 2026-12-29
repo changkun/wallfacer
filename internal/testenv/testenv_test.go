@@ -142,12 +142,12 @@ func TestWithin(t *testing.T) {
 // RunIsolated through TestMain; a home it made for itself would survive the
 // exit, since os.Exit runs no deferred removal.
 func TestChildProcessThatExitsLeavesNoHomeBehind(t *testing.T) {
-	if os.Getenv("WALLFACER_TESTENV_CHILD_EXIT") == "1" {
+	if os.Getenv("NEUTRON_TESTENV_CHILD_EXIT") == "1" {
 		os.Exit(3)
 	}
 	tmp := t.TempDir()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestChildProcessThatExitsLeavesNoHomeBehind$")
-	cmd.Env = append(os.Environ(), "WALLFACER_TESTENV_CHILD_EXIT=1", "TMPDIR="+tmp, "TMP="+tmp, "TEMP="+tmp)
+	cmd.Env = append(os.Environ(), "NEUTRON_TESTENV_CHILD_EXIT=1", "TMPDIR="+tmp, "TMP="+tmp, "TEMP="+tmp)
 	out, err := cmd.CombinedOutput()
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 3 {

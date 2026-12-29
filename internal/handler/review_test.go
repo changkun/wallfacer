@@ -500,7 +500,7 @@ func TestReviewTuning_MinimalDefaultsAndOverride(t *testing.T) {
 	}
 
 	// Env overrides expand verification depth.
-	envBody := "WALLFACER_REVIEW_FORKS=2\nWALLFACER_REVIEW_ROUNDS=6\nWALLFACER_REVIEW_COST_CAP=120000\n"
+	envBody := "NEUTRON_REVIEW_FORKS=2\nNEUTRON_REVIEW_ROUNDS=6\nNEUTRON_REVIEW_COST_CAP=120000\n"
 	if err := os.WriteFile(envPath, []byte(envBody), 0o644); err != nil {
 		t.Fatal(err)
 	}

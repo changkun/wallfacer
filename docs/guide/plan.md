@@ -135,8 +135,8 @@ For each leaf, the server creates a task whose prompt is the spec body, tagged `
 
 What happens when a dispatched task finishes depends on the drift tester gate:
 
-- **Default** (`WALLFACER_DRIFT_TESTER` unset): the spec's status is written to `complete` directly when its task reaches `done`.
-- **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. Everything lands in a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Mark as complete**.
+- **Default** (`NEUTRON_DRIFT_TESTER` unset): the spec's status is written to `complete` directly when its task reaches `done`.
+- **With `NEUTRON_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. Everything lands in a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Mark as complete**.
 
 Work that was done without a task has nothing that completes its spec. Send `/wrapup` in the chat. An agent checks that all of it is there, writes the section **Outcome**, and then the spec becomes `complete`. When something is missing, the agent says what, and the spec stays as it is. For a spec that is complete already, `/wrapup` only writes the outcome. While its task is open, or a spec under it is not complete, it is refused.
 
@@ -182,11 +182,11 @@ The comments of others have the name and the picture that they have on the serve
 The same program is the server. It needs a computer that all of you can reach, a PostgreSQL database, and a service that people sign in with, such as Google, GitHub or the sign-in of your company:
 
 ```bash
-WALLFACER_URL=https://neutron.example.com \
-WALLFACER_DATABASE_URL='postgres://user:password@localhost:5432/neutron' \
-WALLFACER_SIGNIN=github \
-WALLFACER_SIGNIN_GITHUB_CLIENT_ID=… \
-WALLFACER_SIGNIN_GITHUB_CLIENT_SECRET=… \
+NEUTRON_URL=https://neutron.example.com \
+NEUTRON_DATABASE_URL='postgres://user:password@localhost:5432/neutron' \
+NEUTRON_SIGNIN=github \
+NEUTRON_SIGNIN_GITHUB_CLIENT_ID=… \
+NEUTRON_SIGNIN_GITHUB_CLIENT_SECRET=… \
 neutron web -addr :8080
 ```
 
@@ -204,12 +204,12 @@ The page of the organization has four tabs. **Board** has the [boards of the tea
 
 ### With an account at latere.ai
 
-People with an account at latere.ai can connect to a server without signing in on it. This works on each `neutron web`, also on one without `WALLFACER_SIGNIN`:
+People with an account at latere.ai can connect to a server without signing in on it. This works on each `neutron web`, also on one without `NEUTRON_SIGNIN`:
 
 1. Add the address of the server to `~/.wallfacer/.env` and start Neutron again:
 
    ```bash
-   WALLFACER_COORDINATION_URL=wss://neutron.example.com/api/coordination/ws
+   NEUTRON_COORDINATION_URL=wss://neutron.example.com/api/coordination/ws
    ```
 
 2. [Sign in to latere.ai](getting-started.md#signing-in) in the console.

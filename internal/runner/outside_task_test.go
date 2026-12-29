@@ -352,7 +352,7 @@ func TestEdge_StopAWaitingTask(t *testing.T) {
 // TestEdge_LaunchFailuresOpenTheBreaker checks that launches that fail again
 // and again stop further launches until some time has passed.
 func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
-	t.Setenv("WALLFACER_CONTAINER_CB_THRESHOLD", "2")
+	t.Setenv("NEUTRON_CONTAINER_CB_THRESHOLD", "2")
 	b := newBench(t, []string{t.TempDir()}, nil, func(c *runner.RunnerConfig) {
 		c.Binaries = harness.Binaries{harness.Claude: filepath.Join(c.TmpDir, "gone")}
 	})
@@ -383,7 +383,7 @@ func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 // the env file holds no key.
 func TestEdge_InProcessTaskNeedsACredential(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "WALLFACER_MAX_PARALLEL=1"))
+	b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "NEUTRON_MAX_PARALLEL=1"))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Sandbox: harness.Topos}))
 	if task.Status != store.TaskStatusFailed || task.FailureCategory != store.FailureCategoryModelCredential || text(task.Result) != harness.ToposCredentialRequired {
 		t.Errorf("status %s, category %q, result %q, want the missing credential", task.Status, task.FailureCategory, text(task.Result))

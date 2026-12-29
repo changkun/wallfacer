@@ -30,10 +30,10 @@ func run(t *testing.T, ctx context.Context, hook hooks.Hook, script string) (hoo
 }
 
 func TestExec_WhatACommandIsGiven(t *testing.T) {
-	t.Setenv("WALLFACER_SERVER_API_KEY", "ours")
+	t.Setenv("NEUTRON_SERVER_API_KEY", "ours")
 	t.Setenv("OF_THE_PERSON", "theirs")
-	how, said, err := run(t, t.Context(), hooks.Hook{}, `echo "$WALLFACER_MOMENT|$WALLFACER_TASK|$WALLFACER_FOLDER|$WALLFACER_BASE|$WALLFACER_COMMIT"; `+
-		`echo "[$WALLFACER_SERVER_API_KEY] $OF_THE_PERSON $NO_COLOR $GIT_TERMINAL_PROMPT"; printf '\033[31mred\033[0m\n'`)
+	how, said, err := run(t, t.Context(), hooks.Hook{}, `echo "$NEUTRON_MOMENT|$NEUTRON_TASK|$NEUTRON_FOLDER|$NEUTRON_BASE|$NEUTRON_COMMIT"; `+
+		`echo "[$NEUTRON_SERVER_API_KEY] $OF_THE_PERSON $NO_COLOR $GIT_TERMINAL_PROMPT"; printf '\033[31mred\033[0m\n'`)
 	if want := "landing|t-1|/of/the/person|b1|c1\n[] theirs 1 0\nred"; how != hooks.Passed || err != nil || said != want {
 		t.Errorf("%s, %v:\n%s\nwant\n%s", how, err, said, want)
 	}

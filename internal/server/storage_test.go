@@ -17,12 +17,12 @@ import (
 // people sign in does not start when the database it was given cannot be used.
 func TestStorage_SaysWhyNothingIsKept(t *testing.T) {
 	for _, tc := range []struct{ name, dsn, cause string }{
-		{"no database", "", "WALLFACER_DATABASE_URL is not set"},
+		{"no database", "", "NEUTRON_DATABASE_URL is not set"},
 		{"an address that is none", "postgres://u:p@127.0.0.1:port/neutron", "invalid port"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("WALLFACER_DATABASE_URL", tc.dsn)
-			t.Setenv("WALLFACER_DATABASE_POOL_URL", "")
+			t.Setenv("NEUTRON_DATABASE_URL", tc.dsn)
+			t.Setenv("NEUTRON_DATABASE_POOL_URL", "")
 			var log bytes.Buffer
 			kept, err := openStorage(t.Context(), slog.New(slog.NewTextHandler(&log, nil)), false)
 			if err != nil || kept.comments == nil {
@@ -40,7 +40,7 @@ func TestStorage_SaysWhyNothingIsKept(t *testing.T) {
 			switch {
 			case tc.dsn == "" && err != nil:
 				t.Errorf("trying the server needs a database: %v", err)
-			case tc.dsn != "" && (err == nil || !strings.Contains(err.Error(), tc.cause) || !strings.Contains(err.Error(), "WALLFACER_DATABASE_URL")):
+			case tc.dsn != "" && (err == nil || !strings.Contains(err.Error(), tc.cause) || !strings.Contains(err.Error(), "NEUTRON_DATABASE_URL")):
 				t.Errorf("people would sign in to a server that forgets them: %v", err)
 			}
 		})
@@ -50,8 +50,8 @@ func TestStorage_SaysWhyNothingIsKept(t *testing.T) {
 // What people do is there again after a restart.
 func TestStorage_KeepsPeopleInTheDatabase(t *testing.T) {
 	dsn := postgrestest.URL(t)
-	t.Setenv("WALLFACER_DATABASE_URL", dsn)
-	t.Setenv("WALLFACER_DATABASE_POOL_URL", "")
+	t.Setenv("NEUTRON_DATABASE_URL", dsn)
+	t.Setenv("NEUTRON_DATABASE_POOL_URL", "")
 	open := func() storage {
 		kept, err := openStorage(t.Context(), slog.New(slog.DiscardHandler), true)
 		if err != nil {
@@ -74,8 +74,8 @@ func TestStorage_KeepsPeopleInTheDatabase(t *testing.T) {
 
 // The computers that only pass comments on are in the memory of one process, too.
 func TestStorage_TakesTurnsWithoutASignIn(t *testing.T) {
-	t.Setenv("WALLFACER_DATABASE_URL", postgrestest.URL(t))
-	t.Setenv("WALLFACER_DATABASE_POOL_URL", "")
+	t.Setenv("NEUTRON_DATABASE_URL", postgrestest.URL(t))
+	t.Setenv("NEUTRON_DATABASE_POOL_URL", "")
 	kept, err := openStorage(t.Context(), slog.New(slog.DiscardHandler), false)
 	if err != nil {
 		t.Fatal(err)
@@ -90,8 +90,8 @@ func TestStorage_TakesTurnsWithoutASignIn(t *testing.T) {
 // pool opens. The pooled DSN is the claim on the cluster that does not move
 // with the replica count, so it wins whenever it is set.
 func TestServingDatabaseURLPrefersThePool(t *testing.T) {
-	t.Setenv("WALLFACER_DATABASE_URL", "postgres://u:p@directhost.invalid:5432/neutron")
-	t.Setenv("WALLFACER_DATABASE_POOL_URL", "postgres://u:p@pooled.invalid:25061/neutron-pool")
+	t.Setenv("NEUTRON_DATABASE_URL", "postgres://u:p@directhost.invalid:5432/neutron")
+	t.Setenv("NEUTRON_DATABASE_POOL_URL", "postgres://u:p@pooled.invalid:25061/neutron-pool")
 	want := "postgres://u:p@pooled.invalid:25061/neutron-pool"
 	if got := servingDatabaseURL(); got != want {
 		t.Fatalf("servingDatabaseURL() = %q, want the pooled endpoint %q", got, want)
@@ -102,8 +102,8 @@ func TestServingDatabaseURLPrefersThePool(t *testing.T) {
 // whose Secret does not carry the pooled key: it serves on the direct endpoint
 // exactly as it did before the pooler existed.
 func TestServingDatabaseURLFallsBackToDirect(t *testing.T) {
-	t.Setenv("WALLFACER_DATABASE_URL", "postgres://u:p@directhost.invalid:5432/neutron")
-	t.Setenv("WALLFACER_DATABASE_POOL_URL", "")
+	t.Setenv("NEUTRON_DATABASE_URL", "postgres://u:p@directhost.invalid:5432/neutron")
+	t.Setenv("NEUTRON_DATABASE_POOL_URL", "")
 	want := "postgres://u:p@directhost.invalid:5432/neutron"
 	if got := servingDatabaseURL(); got != want {
 		t.Fatalf("servingDatabaseURL() = %q, want the direct endpoint %q", got, want)

@@ -176,7 +176,7 @@ func (b *Board) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID
 
 	// Detect server-side truncation by checking the tail of the data.
 	// A truncation_notice sentinel is appended by SaveTurnOutput when the output
-	// exceeds the WALLFACER_MAX_TURN_OUTPUT_BYTES budget.
+	// exceeds the NEUTRON_MAX_TURN_OUTPUT_BYTES budget.
 	if len(data) > 0 {
 		tailSize := min(len(data), 256)
 		if bytes.Contains(data[len(data)-tailSize:], []byte(`"truncation_notice"`)) {

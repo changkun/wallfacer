@@ -524,8 +524,8 @@ func TestOversightIntervalFromEnv(t *testing.T) {
 		"no env file":            {"", 0},
 		"a file that is gone":    {"/nonexistent/path/.env", 0},
 		"no interval":            {envFile("CLAUDE_CODE_OAUTH_TOKEN=tok"), 0},
-		"not a number":           {envFile("WALLFACER_OVERSIGHT_INTERVAL=notanumber"), 0},
-		"an interval in minutes": {envFile("WALLFACER_OVERSIGHT_INTERVAL=5"), 5 * time.Minute},
+		"not a number":           {envFile("NEUTRON_OVERSIGHT_INTERVAL=notanumber"), 0},
+		"an interval in minutes": {envFile("NEUTRON_OVERSIGHT_INTERVAL=5"), 5 * time.Minute},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := NewRunner(nil, RunnerConfig{EnvFile: tc.envFile})
@@ -547,7 +547,7 @@ func TestPeriodicOversightWorkerExitsOnContextCancel(t *testing.T) {
 	t.Parallel()
 	envPath := filepath.Join(t.TempDir(), ".env")
 	// Use a 1-minute interval — worker should exit before the first tick.
-	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=1\n"), 0600); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_OVERSIGHT_INTERVAL=1\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	r := NewRunner(nil, RunnerConfig{EnvFile: envPath})
@@ -575,7 +575,7 @@ func TestPeriodicOversightWorkerExitsOnContextCancel(t *testing.T) {
 func TestPeriodicOversightWorkerDisabledExitsImmediately(t *testing.T) {
 	t.Parallel()
 	envPath := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=0\n"), 0600); err != nil {
+	if err := os.WriteFile(envPath, []byte("NEUTRON_OVERSIGHT_INTERVAL=0\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	r := NewRunner(nil, RunnerConfig{EnvFile: envPath})

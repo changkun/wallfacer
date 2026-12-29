@@ -32,12 +32,12 @@ type Workspace struct {
 	Folders []string `json:"folders"`            // mutable; absolute, clean, sorted, deduped
 	DataKey string   `json:"data_key,omitempty"` // stable storage handle under data/<DataKey>
 
-	// MaxParallel, when non-nil, overrides WALLFACER_MAX_PARALLEL for this
+	// MaxParallel, when non-nil, overrides NEUTRON_MAX_PARALLEL for this
 	// workspace only. A value of 0 means "unlimited"; negative values are
 	// normalized to nil (inherit the env-file default). Pointer so that an
 	// absent field in on-disk JSON deserializes to nil rather than 0.
 	MaxParallel *int `json:"max_parallel,omitzero"`
-	// MaxTestParallel does the same for WALLFACER_MAX_TEST_PARALLEL.
+	// MaxTestParallel does the same for NEUTRON_MAX_TEST_PARALLEL.
 	MaxTestParallel *int `json:"max_test_parallel,omitzero"`
 	// MaxTurnsAlone is how many turns in a row a task takes on messages of other
 	// tasks before it waits for its person. 0 is no limit, and nil the default.

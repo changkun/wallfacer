@@ -21,7 +21,7 @@ import (
 // process that TestCommand_ExitHelper runs it in. The child leaves through
 // os.Exit, so it keeps its files in its working directory, which the parent
 // removes.
-const exitArgsVar = "WALLFACER_TEST_COMMAND"
+const exitArgsVar = "NEUTRON_TEST_COMMAND"
 
 // TestCommand_ExitHelper runs the command line in exitArgsVar and does nothing
 // in an ordinary run.
@@ -77,7 +77,7 @@ func TestCommand_ExitCodes(t *testing.T) {
 	writeSpecFile(t, filepath.Join(dir, "broken", "local", "bad.md"), strings.Replace(validSpec("Bad"), "drafted", "nonsense", 1))
 	writeSpecFile(t, filepath.Join(dir, "unparsed", "local", "bad.md"), "---\ntitle: [\n---\n")
 	writeSpecFile(t, filepath.Join(dir, "specs", "local", "there.md"), validSpec("There"))
-	writeSpecFile(t, filepath.Join(dir, "env"), "WALLFACER_HOST_CLAUDE_BINARY="+filepath.Join(dir, "env")+"\n")
+	writeSpecFile(t, filepath.Join(dir, "env"), "NEUTRON_HOST_CLAUDE_BINARY="+filepath.Join(dir, "env")+"\n")
 	writeSpecFile(t, filepath.Join(dir, "config", "server-api-key", "occupied"), "")
 	occupied, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -114,16 +114,16 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "login for two contexts", args: []string{"auth", "login", "--no-browser", "--auth-url=http://127.0.0.1:1", "--personal", "--org=org-1"}, code: 1, want: "--personal and --org"},
 		{name: "web with a command that is none", args: []string{"web", "fold"}, code: 2, want: "neutron web backup [file]"},
 		{name: "web backup into two files", args: []string{"web", "backup", "a.zip", "b.zip"}, code: 2, want: "Usage: neutron web backup [file]"},
-		{name: "web backup of nothing", args: []string{"web", "backup"}, env: []string{"WALLFACER_DATABASE_URL="}, code: 1, want: "neutron web backup: WALLFACER_DATABASE_URL is not set"},
-		{name: "web backup over a file", args: []string{"web", "backup", "env"}, env: []string{"WALLFACER_DATABASE_URL=postgres://127.0.0.1:1/none"}, code: 1, want: "file already exists"},
+		{name: "web backup of nothing", args: []string{"web", "backup"}, env: []string{"NEUTRON_DATABASE_URL="}, code: 1, want: "neutron web backup: NEUTRON_DATABASE_URL is not set"},
+		{name: "web backup over a file", args: []string{"web", "backup", "env"}, env: []string{"NEUTRON_DATABASE_URL=postgres://127.0.0.1:1/none"}, code: 1, want: "file already exists"},
 		{name: "web restore of nothing", args: []string{"web", "restore"}, code: 2, want: "Usage: neutron web restore <file>"},
-		{name: "web restore of another file", args: []string{"web", "restore", "env"}, env: []string{"WALLFACER_DATABASE_URL=postgres://127.0.0.1:1/none"}, code: 1, want: "the file is not a complete backup of a server"},
-		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
-		{name: "web with a sign-in that is not set up", args: []string{"web", "-addr", "127.0.0.1:0"}, env: []string{"WALLFACER_URL=", "WALLFACER_SIGNIN=company"}, code: 1, want: "WALLFACER_SIGNIN_COMPANY_ISSUER"},
-		{name: "run with a key it cannot keep", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "env")}, env: []string{"WALLFACER_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
+		{name: "web restore of another file", args: []string{"web", "restore", "env"}, env: []string{"NEUTRON_DATABASE_URL=postgres://127.0.0.1:1/none"}, code: 1, want: "the file is not a complete backup of a server"},
+		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"NEUTRON_WEB_ADDR=", "NEUTRON_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
+		{name: "web with a sign-in that is not set up", args: []string{"web", "-addr", "127.0.0.1:0"}, env: []string{"NEUTRON_URL=", "NEUTRON_SIGNIN=company"}, code: 1, want: "NEUTRON_SIGNIN_COMPANY_ISSUER"},
+		{name: "run with a key it cannot keep", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "env")}, env: []string{"NEUTRON_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
 		// It ends for the reason of the case before, and not because there is no agent.
-		{name: "run without any agent program", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, env: []string{"WALLFACER_SERVER_API_KEY="}, code: 1, want: "no agent can work yet"},
-		{name: "run without any agent program goes on", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, env: []string{"WALLFACER_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
+		{name: "run without any agent program", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, env: []string{"NEUTRON_SERVER_API_KEY="}, code: 1, want: "no agent can work yet"},
+		{name: "run without any agent program goes on", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, env: []string{"NEUTRON_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -143,7 +143,7 @@ func TestCommand_WebLogsInOneFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = occupied.Close() }()
-	_, out := runCommand(t, t.TempDir(), []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, "web", "-addr", occupied.Addr().String())
+	_, out := runCommand(t, t.TempDir(), []string{"NEUTRON_WEB_ADDR=", "NEUTRON_DATABASE_URL=", "AUTH_CLIENT_ID="}, "web", "-addr", occupied.Addr().String())
 	if !strings.Contains(out, "in memory") {
 		t.Errorf("the log lacks the warning about the comments:\n%s", out)
 	}

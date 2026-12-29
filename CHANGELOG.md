@@ -103,7 +103,7 @@ Before you update:
 - **`neutron run -home <folder>` starts one with a folder of its own**: its workspaces, tasks,
   chats and settings are separate from yours, so you can try something and delete the folder.
   The sign-ins to Claude, OpenAI and latere.ai are shared. The variable for it is
-  `WALLFACER_HOME`. `status`, `doctor`, `auth`, `backup` and `restore` have the flag too; `status`
+  `NEUTRON_HOME`. `status`, `doctor`, `auth`, `backup` and `restore` have the flag too; `status`
   needs the address with `-addr` as well. `-data` moves only the tasks and notes, as before.
 
 ### Fewer pages, each with one purpose
@@ -405,7 +405,7 @@ Before you update:
   now works until it is done or you stop it.
 
 - **If you relied on a limit, nothing stops the spending now**, except that of a review, which
-  ends after `WALLFACER_REVIEW_COST_CAP` tokens. What you had set as the limit of a
+  ends after `NEUTRON_REVIEW_COST_CAP` tokens. What you had set as the limit of a
   task or a routine is kept as its budget, except for the 60 minutes. To keep costs down,
   look at the cost on the board and in **Settings › Analytics**, and set a limit at the provider of your
   model. How many agents work at the same time can still be limited in the settings.
@@ -875,11 +875,11 @@ Before you update:
   nobody for longer than a moment. `/readyz` answers 200 only where the server serves, and
   503 on the other. Before, two processes each had half of the connected computers. For the
   update from v0.8.0, stop the old server first, because it does not stand by.
-  `WALLFACER_DATABASE_URL` has to be the address of the database itself. The one of a
-  connection pooler goes into `WALLFACER_DATABASE_POOL_URL`.
+  `NEUTRON_DATABASE_URL` has to be the address of the database itself. The one of a
+  connection pooler goes into `NEUTRON_DATABASE_POOL_URL`.
 
 - `neutron web backup` saves the database of a server in one file while it runs, and
-  `neutron web restore` writes it into an empty one. With `WALLFACER_BACKUP_DIR` the
+  `neutron web restore` writes it into an empty one. With `NEUTRON_BACKUP_DIR` the
   server makes one each day and keeps the last seven.
 
 - `neutron web` followed by a word that is no command says so. It started a server.
@@ -980,14 +980,14 @@ Before you update:
 - **The computer stays awake while Neutron runs**, so that agents work on while you are
   away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
   off under **Prevent sleep** in **Settings › Execution**, or with
-  `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
+  `NEUTRON_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
 
 - **Neutron says when there is a newer version.** **Settings › About** names it, with a link
   to what is new and, on macOS and Linux, the command that installs it. The menu at the bottom
   of the navigation has a dot. For this, Neutron asks GitHub when it starts and then once a
   day which version is the newest. It sends nothing about you, your computer or your version.
   Switch it off under **Check for updates daily** on the same page, or with
-  `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
+  `NEUTRON_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
 
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
   `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
@@ -1009,14 +1009,14 @@ Before you update:
   back.
 
 - **Settings that named a program name a model now.** `WALLFACER_DEFAULT_SANDBOX` and
-  `WALLFACER_SANDBOX_IMPLEMENTATION` become `WALLFACER_MODEL`, `WALLFACER_SANDBOX_TESTING`
-  becomes `WALLFACER_TEST_MODEL`, and the ones for titles, summaries and commit messages
-  become one `WALLFACER_SMALL_MODEL`, with `CLAUDE_TITLE_MODEL` or `CODEX_TITLE_MODEL`. The
+  `WALLFACER_SANDBOX_IMPLEMENTATION` become `NEUTRON_MODEL`, `WALLFACER_SANDBOX_TESTING`
+  becomes `NEUTRON_TEST_MODEL`, and the ones for titles, summaries and commit messages
+  become one `NEUTRON_SMALL_MODEL`, with `CLAUDE_TITLE_MODEL` or `CODEX_TITLE_MODEL`. The
   program for the work counts before the default one, and one for titles before those for
   summaries and commit messages. `pi` and `opencode` become the account `others`, which takes
   OpenCode when it is installed. Look at **Settings › Models** if you had chosen one of these.
 
-- `WALLFACER_PLANNING_WINDOW_DAYS` is `WALLFACER_AGENT_SESSION_WINDOW_DAYS`. Old names that are
+- `WALLFACER_PLANNING_WINDOW_DAYS` is `NEUTRON_AGENT_SESSION_WINDOW_DAYS`. Old names that are
   written into the env file later are converted at the next start.
 
 - API: a new routine no longer takes `spawn_kind`. A task no longer has `model`, `lineage`,
@@ -1083,7 +1083,7 @@ Before you update:
 - A task whose landing met a conflict waits for you. In a workspace whose pull requests merge
   themselves, it could go back into the line by itself, and the reason was gone.
 
-- A repair that begins by itself keeps to `WALLFACER_MAX_AGENTS` and waits while agents cannot be
+- A repair that begins by itself keeps to `NEUTRON_MAX_AGENTS` and waits while agents cannot be
   started. The history of its task says that automation has started it.
 
 - With **Start tasks from the backlog** on, a repair that you had asked for could be reported as
@@ -1169,7 +1169,7 @@ Before you update:
   website whose name was made to lead there. With the key, one can start agents. If you have
   opened your console to others in this way, stop Neutron, delete
   `~/.wallfacer/server-api-key` and start it again: it makes a new key. If you set
-  `WALLFACER_SERVER_API_KEY` yourself, change that instead. The proxy has to pass on the name
+  `NEUTRON_SERVER_API_KEY` yourself, change that instead. The proxy has to pass on the name
   that was asked for in `Host`, or add `X-Forwarded-For`, as most do. Behind one that does
   neither, everybody still gets the key.
 

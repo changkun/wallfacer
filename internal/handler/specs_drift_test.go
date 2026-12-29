@@ -155,7 +155,7 @@ func TestDriftPipeline_SkipsNonValidated(t *testing.T) {
 func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
 	// Exercises NewDriftTester: the hook runs the verdict via the runner
 	// interface, not a hand-rolled stub.
-	t.Setenv("WALLFACER_DRIFT_TESTER", "1")
+	t.Setenv("NEUTRON_DRIFT_TESTER", "1")
 	ws := initGitTestRepo(t)
 	writeFanoutSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
 	runGit(t, ws, "add", "specs/")

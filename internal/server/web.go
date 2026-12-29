@@ -46,7 +46,7 @@ func Run(addr, version string, console fs.FS) error {
 		return err
 	}
 	defer kept.close()
-	each := dailyBackups(ctx, logger, os.Getenv("WALLFACER_BACKUP_DIR"), kept, version)
+	each := dailyBackups(ctx, logger, os.Getenv("NEUTRON_BACKUP_DIR"), kept, version)
 	// A sender who never ends the head of a request would hold its connection for good.
 	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second}
 	slog.Info("neutron web started", "addr", addr)
@@ -83,7 +83,7 @@ func newMux(ctx context.Context, log *slog.Logger, how signIn, kept storage, ver
 			return nil, fmt.Errorf("the pages to sign in are missing: %w", err)
 		}
 	} else {
-		log.WarnContext(ctx, "nobody can sign in here: set WALLFACER_URL to the address of this server and WALLFACER_SIGNIN to the services to sign in with")
+		log.WarnContext(ctx, "nobody can sign in here: set NEUTRON_URL to the address of this server and NEUTRON_SIGNIN to the services to sign in with")
 		mux.Handle("GET /{$}", webHome(how.address))
 	}
 	mux.Handle("GET "+coordinator.Path, until(ctx, connect))

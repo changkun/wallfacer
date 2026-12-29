@@ -381,7 +381,7 @@ func TestAnAppIsNotStartedWhenItCouldNotBePrepared(t *testing.T) {
 }
 
 func TestTheVariablesOfAProgram(t *testing.T) {
-	t.Setenv("WALLFACER_SERVER_API_KEY", "ours")
+	t.Setenv("NEUTRON_SERVER_API_KEY", "ours")
 	t.Setenv("FROM_THE_TERMINAL", "yes")
 	folder, task := t.TempDir(), t.TempDir()
 	if err := os.Mkdir(filepath.Join(folder, "web"), 0o755); err != nil {
@@ -397,7 +397,7 @@ func TestTheVariablesOfAProgram(t *testing.T) {
 	start(t, p, of("a"), preview.App{Programs: []preview.Place{
 		preview.Program{
 			Name: "web", Folder: folder, Within: "web", Variables: ".env.local",
-			Start: app("print", "SECRET", "PORT", "JOB_QUEUE_PORT", "JOB_QUEUE_URL", "WALLFACER_SERVER_API_KEY", "FROM_THE_TERMINAL", "BROWSER", "{port}"),
+			Start: app("print", "SECRET", "PORT", "JOB_QUEUE_PORT", "JOB_QUEUE_URL", "NEUTRON_SERVER_API_KEY", "FROM_THE_TERMINAL", "BROWSER", "{port}"),
 		}.In(task),
 		preview.Program{Name: "job queue", Folder: folder, Start: app("print", "SECRET", "PORT")}.In(task),
 	}})
@@ -413,7 +413,7 @@ func TestTheVariablesOfAProgram(t *testing.T) {
 	}
 	web, queue := values("web"), values("job queue")
 	for name, want := range map[string]string{
-		"SECRET": "sesame", "WALLFACER_SERVER_API_KEY": "", "FROM_THE_TERMINAL": "yes", "BROWSER": "none",
+		"SECRET": "sesame", "NEUTRON_SERVER_API_KEY": "", "FROM_THE_TERMINAL": "yes", "BROWSER": "none",
 		"JOB_QUEUE_PORT": queue["PORT"], "JOB_QUEUE_URL": "http://localhost:" + queue["PORT"],
 	} {
 		if web[name] != want {

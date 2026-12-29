@@ -224,7 +224,7 @@ var failTerminalDisabled = failure.New(http.StatusForbidden, "terminal_disabled"
 
 // HandleTerminalWS relays between a WebSocket connection and shells on this computer.
 func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) {
-	// Gate on WALLFACER_TERMINAL_ENABLED (defaults to true for local use).
+	// Gate on NEUTRON_TERMINAL_ENABLED (defaults to true for local use).
 	if b.EnvFile() != "" {
 		cfg, err := envconfig.Parse(b.EnvFile())
 		if err == nil && !cfg.TerminalEnabled {

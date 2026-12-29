@@ -47,7 +47,7 @@ Beyond environment constraints, many power users simply prefer terminal interfac
 - **HTTP API**: all operations are exposed via REST, declared in `internal/apicontract/routes.go`. The web UI is a pure API client.
 - **SSE streams**: `GET …/tasks/stream` pushes a full snapshot then incremental task-updated/task-deleted events; `GET …/git/stream` pushes git status updates; `GET …/tasks/{id}/logs` streams the output of a task as plain text while its agent works.
 - **WebSocket terminal**: `GET …/terminal/ws` provides interactive host shell access (PTY-backed, `internal/edge/terminal.go`). It is declared in `internal/apicontract/routes.go` with the other routes.
-- **Server auth**: API requests authenticate via a Bearer token (`WALLFACER_SERVER_API_KEY`, or the key that a local server without one writes to `<configDir>/server-api-key`) or an OIDC cookie/JWT identity. The TUI client uses the Bearer path.
+- **Server auth**: API requests authenticate via a Bearer token (`NEUTRON_SERVER_API_KEY`, or the key that a local server without one writes to `<configDir>/server-api-key`) or an OIDC cookie/JWT identity. The TUI client uses the Bearer path.
 
 The existing `neutron status -watch` is a minimal terminal view: it polls and reprints a text table. It has no interactivity, no task management, no log viewing.
 
@@ -260,7 +260,7 @@ neutron tui [flags]
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--addr` | (none) | Connect to existing server instead of starting embedded |
-| `--api-key` | (none) | Bearer token for the server; falls back to `WALLFACER_SERVER_API_KEY`, then to the key file of a local server, as `neutron status` does (`readServerAPIKey`) |
+| `--api-key` | (none) | Bearer token for the server; falls back to `NEUTRON_SERVER_API_KEY`, then to the key file of a local server, as `neutron status` does (`readServerAPIKey`) |
 | `--no-mouse` | `false` | Disable mouse support |
 | `--color` | `auto` | Color mode: `auto`, `256`, `truecolor`, `none` |
 
@@ -475,7 +475,7 @@ Both should be supported. The inline textarea for quick prompts, `$EDITOR` for c
 ### 5. SSH and remote access
 
 When connecting to a remote Neutron server via `neutron tui --addr http://remote:8080`:
-- **Authentication**: The `--api-key` flag or `WALLFACER_SERVER_API_KEY` env var provides the Bearer token, which the server asks for (`requireKey` in `internal/edge/access.go`).
+- **Authentication**: The `--api-key` flag or `NEUTRON_SERVER_API_KEY` env var provides the Bearer token, which the server asks for (`requireKey` in `internal/edge/access.go`).
 - **Latency**: SSE events may arrive with delay. The TUI should show "last updated" timestamps and handle reconnection gracefully.
 - **Network interruption**: The SSE client should reconnect with backoff. During disconnection, the board shows a "disconnected" indicator and the last-known state.
 
