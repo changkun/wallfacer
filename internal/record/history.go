@@ -165,11 +165,11 @@ func Of(ctx context.Context, dir, hash string) (Whole, error) {
 func patchOf(ctx context.Context, dir string, s step) (patch string, cut bool, err error) {
 	before := s.before()
 	if before == "" { // the first commit of a repository is compared with nothing
-		empty, err := cmdexec.Git(dir, "hash-object", "-t", "tree", "--stdin").WithContext(ctx).Output()
+		empty, err := gitpatch.EmptyTree(ctx, dir)
 		if err != nil {
-			return "", false, fmt.Errorf("name the empty tree: %w", err)
+			return "", false, err
 		}
-		before = strings.TrimSpace(empty)
+		before = empty
 	}
 	last := s.commits[0].Hash
 	patch, cut, err = gitpatch.Read(ctx, dir, "diff", before, last, "--")

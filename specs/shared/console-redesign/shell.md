@@ -28,7 +28,7 @@ panels docked beside it, and the dialogs that every page can open.
 flowchart LR
   L[AppLayout] --> R["AppRail<br/>workspace, branches, search,<br/>pages, account"]
   L --> M["page card"]
-  M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal, shortcuts"]
+  M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal"]
   M --> D["DockWorkspace<br/>page and terminal"]
   L --> O["dialogs, search, chat window, notices"]
 ```
@@ -51,13 +51,14 @@ From top to bottom:
   out.
 - **Search**.
 - **The way of the work**, in its order: Chat, Plan, Board, Shipping. Board has the
-  number of tasks that run or wait, over all of the workspace and without regard
-  to the filter.
+  number of tasks that wait or have failed, as at the foot of a phone, over all of the
+  workspace and without regard to the filter.
 - **What is at hand** along it: Schedule, Notes, Artifacts, Whiteboard, Agents. No
   group has a heading; the order and the gap say enough.
-- Who is working.
+- Who is working, and the step they are at. A page that lists the tasks at work, the board
+  or an empty chat, calls `listsWork` (`task/now.ts`), and they are not named here meanwhile.
 - **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
-  what was spent lately, Docs, the theme, and the account with its organizations where the server has a sign-in. It is there
+  what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is there
   without one, too. It is marked while one of its pages is on screen.
 
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
@@ -110,7 +111,8 @@ the page (`stays`). `inspect.mjs` fails on a field for something new in the uppe
 
 **What a finger presses is 40px high.** `--touch` is 40px below 860 px and 0 above. A row takes
 `min-height: max(28px, var(--touch))`; what must stay small to look at has the class `.reach`,
-which makes the room around it part of it.
+which makes the room around it part of it. Small buttons, tabs and segments have that without the
+class ([Shape](tokens-and-primitives.md#shape)).
 
 ## Top bar
 
@@ -123,7 +125,7 @@ draws it, here and on the console of a server. From left to right:
 | Name | The page, as `nav.ts` calls it. Not the workspace, which the rail names. |
 | `beside` | What is open in the page: a drawing, the files, a chat, the tabs, the project |
 | `tools` | What can be done with the page or with what is open |
-| After a hairline, in a wide bar | The chat window, the terminal and the list of shortcuts, the same on every page |
+| After a hairline, in a wide bar | The chat window and the terminal, the same on every page |
 
 A page puts its parts there with `<InBar place="…">`, a `Teleport` that needs no
 registration: the part belongs to the page, and goes with it. Where there is no bar,

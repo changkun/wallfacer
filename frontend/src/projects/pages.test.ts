@@ -100,7 +100,7 @@ describe('the specs', () => {
     useTaskStore().replace([aTask({ id: 'x' }), aTask({ id: 'y', project: 'p1' })]);
     await useSpecStore().fetchTree();
     await withProjects();
-    await show(SpecList, { pinia, at: '/plan' });
+    await show(SpecList, { props: { words: '' }, pinia, at: '/plan' });
     expect(rows()).toEqual(['local 2', 'cloud 1']);
     await showProject('p1');
     expect(rows()).toEqual(['local 1']);
@@ -109,7 +109,7 @@ describe('the specs', () => {
     control(/^Print it/);
     document.querySelector<HTMLElement>('[role="treeitem"]')!.click();
     await settle();
-    expect(rows()).toEqual(['local 1', 'Export Drafted']);
+    expect(rows()).toEqual(['local 1', 'Export']);
   });
 
   it('go to another project with a press, where the facts are', async () => {

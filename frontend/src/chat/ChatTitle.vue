@@ -2,17 +2,15 @@
 // The name of a chat and what can be done with it. In a small surface the name
 // is also the way to the other chats.
 import { computed, nextTick, ref, watch } from 'vue';
-import { logoOf, shortModelName } from '../models/models';
 import { cost, count, percent } from '../lib/format';
 import ProjectOf from '../projects/ProjectOf.vue';
 import { useProjectsStore } from '../projects/projects';
-import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import { barIsTight } from '../ui/bar';
 import BarMenu from '../ui/BarMenu.vue';
 import { useDialogStore } from '../ui/dialog';
-import LogoMark from '../ui/LogoMark.vue';
 import RenameField from '../ui/RenameField.vue';
 import { newestFirst } from './chatList';
 import { useChatStore } from './chats';
@@ -24,7 +22,6 @@ const props = defineProps<{ chat: string; switcher?: boolean }>();
 const emit = defineEmits<{ choose: [chat: string] }>();
 
 const chats = useChatStore();
-const config = useConfigStore();
 const dialog = useDialogStore();
 const projects = useProjectsStore();
 const name = computed(() => chats.nameOf(props.chat));
@@ -42,7 +39,6 @@ const movable = computed(() => projects.several && !props.switcher && !chats.fin
 
 // The messages are asked for by the conversation; here they are only read.
 const entries = computed(() => entriesOf(chats.known(props.chat)?.history.data.value ?? [], []));
-const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.turn!.startedWith ?? chats.known(props.chat)?.answer?.turn.startedWith ?? '');
 const used = computed(() => sumUsage(entries.value.map((e) => e.turn?.usage ?? null)));
 const usedLong = computed(() => [
   `${count(used.value.input)} input tokens`,
@@ -61,16 +57,21 @@ const archiving = useAction((id: string) => chats.setArchived(id, true), {
 });
 
 const answering = computed(() => chats.isAnswering(props.chat));
-const actions = computed<MenuItem<'rename' | 'archive' | 'clear'>[]>(() => [
+type Action = 'cost' | 'rename' | 'archive' | 'clear';
+// A tight bar has the room for the name, and the menu says what the chat has cost.
+const costInMenu = computed(() => !props.switcher && barIsTight.value);
+const actions = computed<MenuItem<Action>[]>(() => [
+  ...(costInMenu.value && used.value.answers ? [{ id: 'cost', label: 'Cost', hint: cost(used.value.cost), icon: 'analytics', disabled: true } as const] : []),
   { id: 'rename', label: 'Rename', icon: 'edit' },
   { id: 'archive', label: 'Archive', icon: 'archive', disabled: answering.value, hint: answering.value ? 'Stop the answer first' : undefined },
   { id: 'clear', label: 'Clear', icon: 'trash', danger: true, separated: true, disabled: answering.value || !entries.value.length,
     hint: answering.value ? 'Stop the answer first' : undefined },
 ]);
-async function act(what: 'rename' | 'archive' | 'clear') {
+async function act(what: Action) {
   const id = props.chat;
   if (what === 'rename') { renaming.value = true; return; }
   if (what === 'archive') { void archiving.run(id); return; }
+  if (what !== 'clear') return;
   const sure = await dialog.confirm({
     title: 'Clear chat?', message: `All messages in “${name.value}” will be permanently deleted, and the agent loses their context.`,
     confirmLabel: 'Clear', danger: true,
@@ -92,10 +93,7 @@ async function renamed() {
     </AppMenu>
     <h2 v-else class="title__name" :title="name">{{ name }}</h2>
     <template v-if="!isNew(chat)">
-      <span class="title__facts">
-        <LogoMark v-if="model" :name="logoOf(config.server, model)" :label="shortModelName(model)" />
-        <span v-if="used.answers" :title="usedLong">{{ cost(used.cost) }}</span>
-      </span>
+      <span class="title__cost" :title="usedLong">{{ used.answers && !costInMenu ? cost(used.cost) : '' }}</span>
       <ProjectOf v-if="movable" class="title__project" :project="chats.find(chat)?.project" :work="{ chats: [chat] }" @moved="chats.list.reload()" />
       <component :is="switcher ? AppMenu : BarMenu" :items="actions" :label="`More for “${name}”`" button-class="icon-btn sm" @select="act" />
     </template>
@@ -133,11 +131,8 @@ async function renamed() {
   font-size: var(--fs-sm);
   color: var(--ink-2);
 }
-.title__facts {
-  display: flex;
-  align-items: center;
+.title__cost {
   flex: none;
-  gap: 12px;
   margin-left: auto;
   font-size: var(--fs-sm);
   color: var(--ink-3);

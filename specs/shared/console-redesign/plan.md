@@ -97,8 +97,9 @@ The list is 200 to 520 px wide and folds to a strip of 30 px.
 
 ## Columns
 
-`SpecColumns.vue` has a column for each status that a spec can have while it counts, also with
-nothing in it, and one for the documents where there are some. The frame, the columns and folding
+`SpecColumns.vue` has a column for each status that at least one spec has, so that the cards get
+the room, and one for the documents. A search moves no column: one without a match stays, empty.
+The frame, the columns and folding
 them are those of the board (`board/BoardFrame.vue`, `board/BoardColumn.vue`). A card
 (`SpecCard.vue`) is a link to the spec, which opens in the list, and Back returns. Below the title
 is how many specs block it, the folder or the project where there are several, and the marks of the
@@ -106,11 +107,20 @@ list without the state. Archived specs are not there: they are a status of the l
 
 ## Page of a spec
 
-`SpecPage.vue`: the title with the actions; the facts (`SpecFacts.vue`); what a
-person should know first (`SpecNotices.vue`); the text. One action is filled, the
-one that `next.ts` names as the next step, and the sentence beside "Next" says
-the same in words. A name is shown wherever there is one: the title of a
-dependency, the title and state of the task.
+`SpecPage.vue`: a spec is a text, and it begins at once. Above it are the title and one
+line with the status, what speaks against going on, the button for the next step
+(`next.ts` names it, and a second one where the question has two answers), and **More**. That
+opens the facts (`SpecFacts.vue`): the file, the task, the pull request, what the spec
+depends on and affects. A name is shown wherever there is one: the title of a
+dependency, the title and state of the task. On a phone the next step is at the foot of the
+page (`ui/AtFoot.vue`). What is needed less often is in the menu of the bar
+(`SpecMenu.vue`): break down, undispatch, unlink, reopen, archive.
+
+A complete spec whose files have changed is outdated, like one with the status `stale`.
+Every spec in the store has its status as it is shown (`state` in `stores/specs.ts`), so the
+list, its groups and filter, the columns and the page have one word and one mark for both. Nobody has to agree first: Reopen makes either a draft again. "Code changed" opens
+what has changed (`SpecChanges.vue`): the patch of the files in `affects` between the last
+commit before the check counts, the end of the day of the last update, and `HEAD`.
 
 An action that reaches further than this spec asks first and names what it
 reaches: archiving with specs below, undispatching a task that runs, breaking
@@ -120,8 +130,9 @@ down, dispatching before what should come first.
 
 `ReadingView.vue` shows a text of any of the three pages. From 820 px on, a
 column beside it holds the contents or the comments, and stays in view. Below
-that, both are behind buttons above the text, the comments in a dialog. Nothing
-lies over the text or the header at any width. A link to another spec opens it
+that, the contents are behind a button of the bar (`ContentsButton.vue`), and comments open
+in the text, below the block that they are about (`BelowLine.vue`): who reads one sees its
+lines. Nothing lies over the text or the header at any width. A link to another spec opens it
 in the plan. The place where a text was left is kept with each step of the
 history (`useKeptScroll.ts`).
 
@@ -130,7 +141,11 @@ history (`useKeptScroll.ts`).
 `comments.ts` holds the threads of the repository. Nothing is asked for while
 nobody is signed in to a server that has accounts. A thread belongs to lines, so
 the whole block is marked (`textLines.ts`), and its card stands at that height or
-under the card above it. A comment that was not sent stays in its field with the
+under the card above it. In a narrow window the mark is a button, and Next comment goes from
+one to the next. The one number at comments is how many are not sent; one button sends all of
+them, at the foot of a phone, where the next step of the spec gives way to it. To whom they go
+is shown only where there is a choice. On a phone the button Comment for a selection is at the
+foot too, because the phone has its own menu at the text. A comment that was not sent stays in its field with the
 reason. Threads whose lines are gone are listed for a person to file away; the
 console guesses no new place for them.
 

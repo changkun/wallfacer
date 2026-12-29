@@ -1,10 +1,14 @@
 <script setup lang="ts">
 // A row of a card with more behind it: what it is and how it stands in one line, and the rest
 // of it below once it is pressed.
+import { ref, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
 
 defineProps<{ name: string; /** Which one it is, in grey behind the name. */ note?: string }>();
 const open = defineModel<boolean>('open', { default: false });
+/** The rest is hidden when the row is closed again and not taken away, with what is typed in it. */
+const wasOpen = ref(false);
+watch(open, (now) => { if (now) wasOpen.value = true; }, { immediate: true });
 </script>
 
 <template>
@@ -16,7 +20,7 @@ const open = defineModel<boolean>('open', { default: false });
       <slot name="state" />
       <AppIcon class="open-row__mark" :name="open ? 'chevron-down' : 'chevron-right'" :size="14" />
     </div>
-    <div v-if="open" class="rows open-row__more"><slot /></div>
+    <div v-if="wasOpen" v-show="open" class="rows open-row__more"><slot /></div>
   </section>
 </template>
 

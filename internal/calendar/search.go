@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/pkg/wordplace"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
 
@@ -59,7 +60,7 @@ func (e Event) has(words []string) bool {
 		}
 	}
 	text := strings.ToLower(strings.Join(in, "\n"))
-	return !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) })
+	return !slices.ContainsFunc(words, func(w string) bool { return wordplace.Index(text, w) < 0 })
 }
 
 // oneOfEach returns the first event of each series, and those that take place once.

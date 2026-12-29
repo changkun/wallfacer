@@ -3,6 +3,7 @@
 import type { MenuItem } from '../ui/AppMenu.vue';
 import type { Glyph } from '../lib/labels';
 import { IN_TEXT, nameScore, wordsIn } from '../lib/nameScore';
+import { placeOf } from '../lib/wordPlace';
 import type { IconName } from '../ui/icons';
 
 export type PaletteAction = MenuItem & { run: () => unknown };
@@ -13,6 +14,8 @@ export interface PaletteRow {
   icon: IconName;
   /** Drawn in place of the icon; the context says the same in words. */
   state?: Glyph;
+  /** It is archived, and its state is grey. */
+  away?: boolean;
   /** Behind the name, for example the state of a task and its age. */
   context?: string;
   /** Text inside the thing around what was found. */
@@ -47,8 +50,8 @@ export function find<T>(items: readonly T[], query: string, limit: number, words
   return items
     .map((item) => {
       const { name, text = [] } = words(item);
-      const all = [name, ...text].join('\n').toLowerCase();
-      return { item, name, score: Math.max(nameScore(name, query), wanted.every((word) => all.includes(word)) ? IN_TEXT : 0) };
+      const all = [name, ...text].join('\n');
+      return { item, name, score: Math.max(nameScore(name, query), wanted.every((word) => placeOf(all, word) >= 0) ? IN_TEXT : 0) };
     })
     .filter((m) => m.score > 0)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
@@ -58,7 +61,7 @@ export function find<T>(items: readonly T[], query: string, limit: number, words
 
 /** Those of the texts that have a word of the query which the name does not have. */
 export function beside(name: string, texts: readonly string[], query: string): string | undefined {
-  const has = (text: string, word: string) => text.toLowerCase().includes(word);
+  const has = (text: string, word: string) => placeOf(text, word) >= 0;
   const missing = wordsIn(query).filter((w) => !has(name, w));
   return texts.filter((t) => missing.some((w) => has(t, w))).join(' · ') || undefined;
 }
@@ -74,7 +77,7 @@ export function excerpt(texts: readonly string[], query: string): string | undef
   const wanted = query.trim().toLowerCase();
   for (const text of texts) {
     const line = text.replace(/\s+/g, ' ').trim();
-    const at = [wanted, ...wordsIn(query)].map((words) => line.toLowerCase().indexOf(words)).find((place) => place >= 0);
+    const at = [wanted, ...wordsIn(query)].map((words) => placeOf(line, words)).find((place) => place >= 0);
     if (at === undefined) continue;
     const from = Math.max(0, at - BEFORE);
     // It begins with a whole word where there is one, and never with half a character.

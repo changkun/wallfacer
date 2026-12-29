@@ -191,7 +191,8 @@ function begin(e: MouseEvent, day: number) {
   background: none;
   color: var(--ink-3);
 }
-.week__fold:is(:hover, .chosen) {
+.week__fold:hover,
+.week__fold.chosen {
   background: var(--bg-hover);
   color: var(--ink);
 }

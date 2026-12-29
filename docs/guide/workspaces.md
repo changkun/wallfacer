@@ -206,7 +206,7 @@ When a task starts, Wallfacer makes a copy of each repository in a folder of its
 
 **Merge** brings the work [onto its branch](board.md#merging), and the copy is removed then. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
 
-After 7 days without use, or when you archive the task, the files of the copy are deleted to free space. The changes are kept, and the files are written again when the task goes on; only what git ignores has to be installed again. **Settings › Storage** shows what each task takes, and **Free space** does this at once.
+After 7 days without use, or when you archive the task, the files of the copy are deleted to free space. The changes are kept, and the files are written again when the task goes on; only what git ignores has to be installed again. A copy stays when it has a file that git ignores and that nothing would write again, such as an `.env`, a key or a database that your folder does not have in the same form. **Settings › This computer** shows what all copies take. **Free space** does this at once, also with such files.
 
 ### Folders without git
 

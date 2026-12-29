@@ -38,7 +38,7 @@ If Wallfacer cannot read the file of a task, for example because the computer lo
 
 Press `n` or **New task** at the top of the Backlog. What you type is kept until the task is added, also when you close the dialog or reload the page.
 
-Write what the agent should do and press **Add**. The task is then in the backlog. **Start** starts an agent on it at once. If as many tasks run as the limit allows, it starts when another one ends. A task with a schedule, or one that is blocked by unfinished tasks, can only be added.
+Write what the agent should do and press **Add**, or Cmd+Enter (Ctrl+Enter). The task is then in the backlog. When you have chosen **Now** as its schedule, the button is called **Start**, and an agent begins with the task at once.
 
 `/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. **Aa** shows the tools that format the text; see [Formatting a text](chat.md#formatting-a-text). Beside it you add [files and pictures](#files-and-pictures) and choose [an issue](#a-task-from-an-issue).
 
@@ -51,7 +51,16 @@ The line under the text shows how the task will run. What you have changed is da
 | Project | Where the task belongs, in a workspace with several [projects](projects.md). |
 | Workflow | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
 | Model | The model that the agents use. It begins with the default of the workspace. |
-| Schedule | **Manual**, **Once** at a date and time, or **Repeat** as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
+| Schedule | When an agent begins with it. |
+
+| Schedule | When an agent begins |
+|---|---|
+| **Later** | When you start the task from the backlog, or the automation does. |
+| **Now** | As soon as you press **Start**. If as many tasks run as the limit allows, it begins when another one ends. A task that is blocked by unfinished tasks cannot begin now. |
+| **Date** | At a date and time. The [schedule](schedule.md) shows what is coming. |
+| **Repeat** | Again and again: the task becomes a [routine](routines.md). |
+
+Your browser keeps your last choice between **Later** and **Now** for the next task.
 
 **+** at the end of the line adds what most tasks do not need:
 
@@ -102,7 +111,7 @@ Whether an agent can look at a picture depends on its model.
 
 ## Starting a task
 
-Press **Start** on its card (▷) or in the form, drag it into **In progress**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
+Press **Start** on its card (▷), choose **Now** in the form, drag it into **In progress**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
 A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. No more tasks run than the limit allows. A task that you start beyond it is queued: its card says **Starts next**, and it starts when another task ends, before the ones that the automation would start. This also holds after a restart of Wallfacer.
 
@@ -215,7 +224,7 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 |---|---|
 | **Overview** | The last answer of the agent, the [checks](#checks) of its work, and the text of the task. |
 | **Activity** | What has happened to the task from its beginning: your messages, what the agent did and said, tests, merges. See [One task](oversight.md#one-task). |
-| **Changes** | The commits of the task and all changes against the base branch, file by file. |
+| **Changes** | The commits of the task and all changes against the base branch, file by file. On a phone, press a file to see its lines. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
 
 A task in the backlog has only **Overview** and **Activity**.
@@ -293,9 +302,9 @@ Once the work is on its way, the task shows how far it is: its pull request with
 
 ## Finding a task
 
-The field in the bar over the page filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
+The field in the bar over the page filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task; one with up to three letters has to begin a word there. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
-**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you, each with the reason, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too. What contains your words comes first, with the words marked; from four letters on, a name that only has them in order is found as well, further down.
+**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you, each with the reason, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too. What contains your words comes first, with the words marked. Up to three letters are looked for at the beginning of words only: "re" finds "report", and not "there". From four letters on, a name that only has them in order is found as well, further down.
 
 Notes are found by their title, their people and all of their text, events by their title, place and people. An event opens in its week. Those to come are listed first, then the past ones. A series is found once, with its next event. Your own events are found from a year back to a year ahead, those of a connected calendar up to 60 days ahead. A calendar that you have hidden is left out.
 

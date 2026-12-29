@@ -9,8 +9,7 @@ const DOING: Record<string, string> = {
 
 /** What a tool that runs does: "Reading token.go", "Run the tests". */
 export function inWords(step: ActivityRow): string {
-  // What is not a sentence or a name is the raw input.
-  const about = step.summary && !/^[[{]/.test(step.summary) ? step.summary : '';
+  const about = step.counted ? undefined : step.summary;
   if (!about) return `Using ${step.label}`;
   return DOING[step.label] ? `${DOING[step.label]} ${about}` : about;
 }

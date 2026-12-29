@@ -80,7 +80,8 @@
 }
 @media (max-width: 860px) {
   .topbar .btn:not(.sm) {
-    height: var(--h-control);
+    height: var(--h-control-sm);
+    padding: 0 12px;
   }
 }
 /* The name of what is open gives way, and its tooltip has the rest. */

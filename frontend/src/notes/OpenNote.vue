@@ -1,36 +1,37 @@
 <script setup lang="ts">
-// An open note: its title and its text, which a person writes, the brief for its event
-// and the transcript in tabs, and beside them what comes of it.
+// An open note: its title, where it is from, and its text, with the brief for its event and
+// the transcript in tabs. It is a page to read and to write on, and what there is to do is a
+// part of the text: each entry becomes a task where it stands.
 import { computed, nextTick, onScopeDispose, toRef } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSubject } from '../chat/subject';
-import { dateTime } from '../lib/format';
 import { ANSWER_PROBLEM } from '../lib/labels';
-import { useNow } from '../lib/useNow';
 import { here } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import LoadingLines from '../ui/LoadingLines.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import { aboutNote } from './draft';
 import NoteBrief from './NoteBrief.vue';
 import NoteConflict from './NoteConflict.vue';
+import NoteFacts from './NoteFacts.vue';
+import NoteLine from './NoteLine.vue';
 import NoteMenu from './NoteMenu.vue';
-import NoteSide from './NoteSide.vue';
 import NoteSound from './NoteSound.vue';
 import { useNoteText } from './noteText';
 import NoteTranscript from './NoteTranscript.vue';
 import RecordButton from './RecordButton.vue';
 import { deleteIfEmpty, writeUp, type Note } from './server';
 import { isCopy } from './shared';
+import ToDoItem from './ToDoItem.vue';
 
 const props = defineProps<{ note: Note }>();
 const emit = defineEmits<{ change: [Note] }>();
-const now = useNow();
 
 const typed = useNoteText(toRef(props, 'note'), (note) => emit('change', note));
 const { title, text, other, error } = typed;
-const something = computed(() => !!text.value.trim() || props.note.transcript);
+const something = computed(() => !!text.value.trim() || props.note.transcript || !!props.note.sound?.state);
 
 useSubject(() => {
   const { id, name, empty } = props.note;
@@ -41,8 +42,7 @@ const copy = computed(() => isCopy(props.note));
 const saved = computed(() => {
   if (error.value || other.value) return '';
   if (typed.changed.value) return 'Saving…';
-  if (!props.note.shared) return 'Saved';
-  return props.note.sent ? 'Saved' : 'Saved locally';
+  return props.note.shared && !props.note.sent ? 'Saved locally' : '';
 });
 // What nobody has put anything into is not kept. The next page waits for that, since it may
 // be the list.
@@ -64,44 +64,50 @@ const writing = useAction(async () => {
   await typed.save();
   emit('change', await writeUp(props.note.id));
 }, { failed: 'The note was not summarized.', inline: true });
-/** It is one of the facts under the title, where it moves nothing: it can come while the person types. */
 const notSummarized = computed(() => {
   const { problem } = props.note.write_up;
   return writing.error.value || (problem ? `The note was not summarized. ${ANSWER_PROBLEM[problem]}` : '');
 });
+/** An agent reads the recording first, and then writes. */
+const listening = computed(() => ['waiting', 'listening'].includes(props.note.sound?.state ?? ''));
+const summarizing = computed(() => ['writing', 'planned'].includes(props.note.write_up.state));
+const isWritten = computed(() => props.note.write_up.state === 'done');
+
+/** An entry has for whom it is in front, as the agent wrote it. */
+const parts = computed(() => props.note.proposals.map((p) => ({ id: p.id, words: p.for ? `${p.for}: ${p.title}` : p.title })));
+const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
 </script>
 
 <template>
   <header class="note__head">
     <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
-    <template v-if="!copy">
-      <span v-if="note.write_up.state === 'writing'" class="note__summary" role="status"><AppIcon name="spinner" :size="13" /> Summarizing…</span>
-      <span v-else-if="note.write_up.state === 'planned'" class="note__summary" role="status">Summary after transcription</span>
-      <button v-else-if="note.write_up.state !== 'done'" type="button" class="btn ghost" title="Add a summary and propose tasks" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
-    </template>
-    <RecordButton v-if="!copy" :note="note" />
+    <button v-if="!copy && something && !isWritten && !summarizing && !notSummarized" type="button" class="btn ghost" title="Add a summary and propose tasks" :disabled="writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
+    <RecordButton v-if="!copy" :note="note" :look="something ? 'quiet' : 'main'" />
     <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />
   </header>
-  <p class="note__when">
-    {{ dateTime(note.at, now) }}
-    <span class="note__saved" role="status" :title="saved === 'Saved locally' ? 'Not sent to the team yet' : undefined">{{ saved }}</span>
-    <span v-if="notSummarized" class="note__failed" role="alert">{{ notSummarized }}</span>
-  </p>
+  <NoteFacts :note="note" :saved="saved" @change="emit('change', $event)" />
   <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Retry</button></p>
   <p v-if="note.broken" class="note__error" role="alert">The file note.json cannot be read. Time, people and proposals are missing; the text is complete.</p>
   <NoteConflict v-if="other" :mine="{ title, text }" :other="other" @mine="typed.keepMine()" @other="typed.keepOther()" />
   <NoteSound :note="note" @change="emit('change', $event)" />
+  <NoteLine v-if="summarizing && !listening"><p role="status"><AppIcon name="spinner" :size="13" /> Summarizing…</p></NoteLine>
+  <NoteLine v-else-if="notSummarized && !copy">
+    <p role="alert">{{ notSummarized }}</p>
+    <button type="button" class="btn sm" :disabled="!something || writing.busy()" @click="writing.run()">Retry</button>
+  </NoteLine>
 
-  <div class="note__columns">
-    <div class="note__main">
-      <MarkdownField v-if="copy" v-model="text" label="Text" placeholder="Write a note…" :rows="10" />
-      <PageTabs v-else v-slot="{ tab }" label="Note" :tabs="tabs">
-        <MarkdownField v-if="tab === 'text'" v-model="text" label="Text" placeholder="Write a note…" :rows="10" />
-        <NoteBrief v-else-if="tab === 'brief'" :note="note" @change="emit('change', $event)" />
-        <NoteTranscript v-else :note="note" @change="emit('change', $event)" />
-      </PageTabs>
-    </div>
-    <NoteSide :note="note" @change="emit('change', $event)" />
+  <div class="note__main">
+    <MarkdownField v-if="copy" v-model="text" bare label="Text" placeholder="Write a note…" :rows="10" />
+    <PageTabs v-else v-slot="{ tab }" label="Note" :tabs="tabs">
+      <template v-if="tab === 'text'">
+        <LoadingLines v-if="listening || summarizing" :lines="3" />
+        <MarkdownField v-model="text" bare label="Text" placeholder="Write a note…" :rows="10" :parts="parts" parts-under="To do">
+          <template #part="{ id }"><ToDoItem v-if="proposal(id)" :note="note" :proposal="proposal(id)!" @change="emit('change', $event)" /></template>
+        </MarkdownField>
+      </template>
+      <NoteBrief v-else-if="tab === 'brief'" :note="note" @change="emit('change', $event)" />
+      <NoteTranscript v-else :note="note" @change="emit('change', $event)" />
+    </PageTabs>
   </div>
 </template>
 
@@ -135,48 +141,24 @@ const notSummarized = computed(() => {
 .note__title::placeholder {
   color: var(--ink-3);
 }
-.note__when,
 .note__error {
-  margin: 2px 0 0;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-}
-.note__error {
-  margin-top: 8px;
+  margin: 8px 0 0;
   color: var(--err-ink);
-  font-size: var(--fs-base);
-}
-.note__saved,
-.note__failed {
-  margin-left: 8px;
-}
-.note__failed {
-  color: var(--err-ink);
-}
-/* As much room as the button has that it stands for. */
-.note__summary {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--h-control);
-  padding: 0 11px;
-  color: var(--ink-3);
   font-size: var(--fs-base);
 }
 .note__main {
   --md-max: none; /* The page scrolls, and not the text in it. */
   min-width: 0;
-}
-.note__columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 28px;
   margin-top: 14px;
 }
-@media (max-width: 960px) {
-  .note__columns {
-    grid-template-columns: minmax(0, 1fr);
+/* The title has the whole width of a phone, and the buttons are under it. */
+@media (max-width: 720px) {
+  .note__head {
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .note__title {
+    flex: 1 0 100%;
   }
 }
 </style>

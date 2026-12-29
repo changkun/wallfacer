@@ -18,7 +18,7 @@ export function useTaskOf() {
 export function useMarks(shown: () => Spec[], groupedBy: () => string, order: () => OrderBy) {
   const taskOf = useTaskOf();
   return computed<Property[]>(() => [
-    ...(groupedBy() !== 'status' && new Set(shown().map((s) => s.spec.status)).size > 1 ? ['status' as const] : []),
+    ...(groupedBy() !== 'status' && new Set(shown().map((s) => s.state)).size > 1 ? ['status' as const] : []),
     'progress',
     ...(order() === 'changed' ? ['changed' as const] : []),
     ...(shown().some(taskOf) ? ['task' as const] : []),

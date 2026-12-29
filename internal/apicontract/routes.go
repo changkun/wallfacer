@@ -325,6 +325,11 @@ var Routes = []Route{
 		Tags:        []string{"specs"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/specs/changes", Name: "SpecChanges",
+		Description: "What has changed in the files that a spec affects since the spec was last updated, as one patch. Query: path, and workspace for the folder that it is relative to.",
+		Tags:        []string{"specs"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/specs/dismiss-stale-candidates", Name: "DismissAllStaleCandidates",
 		Description: "Bulk-dismiss every stale candidate by bumping its updated timestamp (status unchanged), one commit per workspace. Returns {dismissed:N}.",
 		Tags:        []string{"specs"},
@@ -1594,11 +1599,11 @@ var Routes = []Route{
 		Tags:        []string{"backup"},
 	}, {
 		Method: http.MethodGet, Pattern: "/api/storage", Name: "GetStorage",
-		Description: "What the working copies of the tasks take on the disk, the largest first.",
+		Description: "What the working copies of the tasks take on the disk, and how many tasks have files that can be deleted now.",
 		Tags:        []string{"tasks"},
 	}, {
-		Method: http.MethodDelete, Pattern: "/api/storage/{id}", Name: "FreeStorage",
-		Description: "Delete the files of the working copies of a task until something needs them again. What it has changed is kept.",
+		Method: http.MethodDelete, Pattern: "/api/storage", Name: "FreeStorage",
+		Description: "Delete the files of all working copies that nothing works with, until something needs them again. What the tasks have changed is kept.",
 		Tags:        []string{"tasks"},
 	}, {
 		Method: http.MethodGet, Pattern: "/api/github", Name: "GitHubConnection",

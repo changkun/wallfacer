@@ -42,11 +42,10 @@ const prefs = usePrefsStore();
 const page = computed(() => pageOf(route)?.id);
 const hasNewTasks = useNewTasks();
 const errors = useWaitingErrors();
-/** The drawer of a phone has the number of the bar at its foot, which leaves out what runs. */
+/** What needs the person, as in the bar at the foot of a phone. What runs is named below. */
 const boardCount = computed(() => {
-  const { running, waiting, failed } = tasks.counts;
-  if (ui.railOpen) return { total: waiting + failed, text: `${waiting} waiting, ${failed} failed` };
-  return { total: running + waiting + failed, text: `${running} running, ${waiting} waiting, ${failed} failed` };
+  const { waiting, failed } = tasks.counts;
+  return { total: waiting + failed, text: `${waiting} waiting, ${failed} failed` };
 });
 const chats = useChatStore();
 const folded = computed(() => props.collapsed && !ui.railOpen);

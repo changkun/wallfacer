@@ -158,7 +158,7 @@ A section `## Outcome` in the spec says how it was judged. Everything is in one 
 
 A spec is stale when what it describes may have changed. `SpreadStale` marks the specs that name the changed one in `depends_on`, and those whose `affects` overlap with its own. It goes one step along the chain and leaves archived specs alone.
 
-The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today.
+The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today. What has changed in these files is the diff from the last commit before that later day to `HEAD` (`File.ChangesSince`); it is asked for one spec at a time, when a person opens it.
 
 ## Archive
 
@@ -171,7 +171,7 @@ An undo in the chat reverts a commit, and keeps edits that the user has not comm
 The archive is a place to wait, not the place where ideas are kept. `/condense` (`commands_templates/condense.tmpl`) has the agent of a chat write them into `specs/ideas.md` and delete the files, and the ready text `/condense` of a task has the same done by a routine. The server has no part in it, for three reasons: which idea is worth keeping is a judgment and a person should see it, a round of a chat is a commit that can be undone already, and git has the full text. So a condensed spec is not in the tree any more, and `depends_on` must not name it.
 
 - **30 days** are left between archiving and condensing, because `Unarchive` restores a spec exactly only as long as its file is there.
-- **`specs/ideas.md` has the status `vague`**: it is a list of ideas without a design. As a document without a header it would be offered one.
+- **`specs/ideas.md` has the status `vague`**: it is a list of ideas without a design. As a document without a header it would be offered one. An agent is told of the file at its real place, and only when it is there (`Place.Ideas`).
 - **A round that deletes archived specs makes no other spec stale** (`spreadStale`). It changes live specs only where they named the deleted ones.
 
 ## Comments on a Spec

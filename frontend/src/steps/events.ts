@@ -3,6 +3,7 @@
 // show it.
 
 import type { AgentEvent, AgentToolCall } from '../api/types';
+import { plural } from '../lib/format';
 import { basename } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import { inWords } from './words';
@@ -17,6 +18,8 @@ export interface ActivityRow {
   label: string;
   /** What the step is about in one line; of a text, all of it. */
   summary?: string;
+  /** The summary is only how many things the tool was given. */
+  counted?: boolean;
   /** The command, or the whole path of the file, where the summary is other words. */
   preview?: string;
   /** The file that the step is about, as the agent named it. */
@@ -57,12 +60,30 @@ export function truncate(s: string, n = SUMMARY_MAX): string {
 
 export const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
+/** The input of a tool. Some agents hand over data as a text. */
+function given(input: unknown): unknown {
+  if (!isText(input) || !/^\s*[[{]/.test(input)) return input;
+  try {
+    return JSON.parse(input);
+  } catch {
+    return input;
+  }
+}
+
+/** What a list is about: the one thing in it, or how many there are. */
+function useOfList(list: unknown[]): Pick<ActivityRow, 'summary' | 'counted'> {
+  const [only] = list;
+  const text = list.length === 1 ? [only, ...Object.values(only ?? {})].find(isText) : undefined;
+  return text ? { summary: truncate(text) } : { summary: plural(list.length, 'item'), counted: true };
+}
+
 /**
  * What a tool is used for: in the words of the agent, by the name of the file, or by the command
  * or the words it looks for. The agents name these differently; for a tool of somebody else it is
- * the first value.
+ * the first value. What has none, such as options in groups, is only in the opened step.
  */
-function use(input: unknown): Pick<ActivityRow, 'summary' | 'preview' | 'path'> {
+function use(tool: unknown): Pick<ActivityRow, 'summary' | 'counted' | 'preview' | 'path'> {
+  const input = given(tool);
   if (isText(input)) return { summary: truncate(input) };
   if (input == null || typeof input !== 'object') return {};
   const of = input as Record<string, unknown>;
@@ -75,7 +96,9 @@ function use(input: unknown): Pick<ActivityRow, 'summary' | 'preview' | 'path'> 
   if (command) return { summary: truncate(command) };
   if (path) return { summary: basename(path), preview: path.includes('/') ? truncate(path, PREVIEW_MAX) : undefined, path };
   const value = Object.values(of).find((v) => isText(v) || typeof v === 'number' || typeof v === 'boolean');
-  return { summary: truncate(value === undefined ? JSON.stringify(of) : String(value)) };
+  if (value !== undefined) return { summary: truncate(String(value)) };
+  const list = Object.values(of).find((v): v is unknown[] => Array.isArray(v) && v.length > 0);
+  return list ? useOfList(list) : {};
 }
 
 /** An agent answers each comment that it was given below a line such as "--- comment 2". */

@@ -14,18 +14,32 @@ button {
   -webkit-appearance: button;
 }
 
-/* ---- what is lower than a finger needs, and is reached around it too ---- */
+/* ---- what is lower than a finger needs, and is reached around it too ----
+   Buttons, tabs and segments have it on a phone. They stand side by side, so the
+   areas of two meet in the middle of the room between them (--between). */
 .reach {
   position: relative;
+  --least: var(--touch);
 }
-.reach::after {
-  content: '';
+.reach::after,
+:is(.btn, .tab, .seg-btn)::after {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: max(100%, var(--touch));
+  width: max(100% + var(--between, 0px), var(--least, 0px));
   height: max(100%, var(--touch));
   transform: translate(-50%, -50%);
+}
+.reach::after {
+  content: '';
+}
+@media (max-width: 860px) {
+  .btn {
+    position: relative;
+  }
+  :is(.btn, .tab, .seg-btn)::after {
+    content: '';
+  }
 }
 /* A box to tick is pressed on its words. */
 label:has(> :is([type='checkbox'], [type='radio'])) {
@@ -59,12 +73,15 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 /* ---- buttons ----
    Three ranks. Ink is for the one control of a screen that starts its work: the
    darkest thing on it, which inverts in dark because both halves are tokens that
-   swap. A hairline (.ghost) is for the other ways to go on, at the foot of a dialog
-   or the head of a page. Inside the content a control is words (.quiet), and its
-   ground comes under the pointer: a frame around each would make a form of every
-   page. */
+   swap. A hairline (.ghost, and .quiet.lead in the size of a row) is for the other ways
+   to go on. Inside the content a control is words (.quiet), and its ground comes under
+   the pointer: a frame around each would make a form of every page.
+
+   A button is wider than it is high: beside its words is more room than above them. So
+   on a phone it is not drawn as high as a finger needs, but pressed around it. Its
+   lines are whole pixels, which keeps the words in its middle. */
 .btn {
-  height: var(--h-control);
+  height: var(--h-button);
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -77,7 +94,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   color: var(--bg);
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  line-height: 1.4;
+  line-height: 18px;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -92,7 +109,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 .btn.ghost:hover,
 .btn.ghost[aria-pressed='true'],
-.btn.ghost[aria-expanded='true'] {
+.btn.ghost[aria-haspopup][aria-expanded='true'] {
   background: var(--bg-hover);
 }
 .btn.quiet {
@@ -105,21 +122,22 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 .btn.quiet:hover,
 .btn.quiet[aria-pressed='true'],
-.btn.quiet[aria-expanded='true'] {
+.btn.quiet[aria-haspopup][aria-expanded='true'] {
   background: var(--bg-hover);
+  color: var(--ink);
+}
+/* What it opens below it on the page is not a layer that hangs on it, and its arrow turns. */
+.btn.quiet[aria-expanded='true'] {
   color: var(--ink);
 }
 .btn.quiet[aria-current] {
   background: var(--bg-active);
   color: var(--ink);
 }
-/* The next step among several: it lies on a fill, the others are words. */
+/* The next step among several: it has a frame, the others are words. */
 .btn.quiet.lead {
-  background: var(--bg-active);
   color: var(--ink);
-}
-.btn.quiet.lead:hover {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  border-color: var(--rule-2);
 }
 /* Where it begins a line, its words stand on the edge of the text around it. */
 .btn.quiet.at-edge {
@@ -173,11 +191,22 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   gap: 5px;
   font-size: var(--fs-sm);
 }
+/* In a list they are below each other, each with a short word of its own. */
+.btn:is(.sm, .lead) {
+  min-width: 56px;
+}
 @media (max-width: 860px) {
-  .btn,
-  .btn.sm {
-    padding: 0 14px;
+  .btn {
+    padding: 0 16px;
+    border-radius: var(--r-md);
+  }
+  .btn.sm,
+  .btn.quiet {
+    padding: 0 12px;
     font-size: var(--fs-base);
+  }
+  .btn:is(.sm, .lead) {
+    min-width: 68px;
   }
 }
 .btn.block {
@@ -369,6 +398,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   align-items: center;
   gap: var(--gap-inline);
 }
+.row-end > .btn {
+  --between: var(--gap-inline);
+}
 
 /* ---- segmented control: a track, and a thumb under the one that is on ---- */
 .seg {
@@ -392,6 +424,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   cursor: pointer;
+  --between: 1px;
   transition:
     background var(--dur-hover),
     color var(--dur-hover);
@@ -407,16 +440,10 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   padding: 0 8px;
   font-size: var(--fs-10);
 }
-/* The track is no higher than a button, and the thumb lies inside it. */
+/* The track is as high as a small button. */
 @media (max-width: 860px) {
-  .seg {
-    padding: 0 2px;
-  }
   .seg .seg-btn.seg-btn {
-    height: var(--h-control);
-  }
-  .seg .seg-btn.on::before {
-    inset: 2px 0;
+    height: calc(var(--h-control-sm) - 4px);
   }
 }
 
@@ -441,6 +468,11 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 .field::placeholder {
   color: var(--ink-3);
+}
+@media (max-width: 860px) {
+  .field {
+    padding-inline: 12px;
+  }
 }
 .field:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
@@ -504,9 +536,15 @@ kbd.key {
   font-weight: var(--fw-medium);
   cursor: pointer;
   white-space: nowrap;
+  --between: 2px;
   transition:
     background var(--dur-hover),
     color var(--dur-hover);
+}
+@media (max-width: 860px) {
+  .tab {
+    height: var(--h-control-sm);
+  }
 }
 .tab:hover {
   background: var(--bg-hover);

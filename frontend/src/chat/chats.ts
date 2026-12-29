@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, markRaw, onScopeDispose, reactive, ref, watch } from 'vue';
 import { ApiError } from '../api/client';
 import type { ChatSession } from '../api/types';
+import { instant } from '../lib/format';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { inProject, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
@@ -21,6 +22,8 @@ import { isNew, NEW, taskOfNew, useTalks, type Message } from './talks';
 /** Set while the person is in a new chat, for the next visit. */
 const AT_NEW = 'wallfacer-chat-at-new';
 const POLL_MS = 3000;
+/** Whoever comes back later than this after the last message begins with what waits, and not where they left off. */
+const RESUMED_MS = 60 * 60_000;
 
 export const useChatStore = defineStore('chats', () => {
   const workspace = useOpenWorkspaceStore();
@@ -185,8 +188,9 @@ export const useChatStore = defineStore('chats', () => {
     tellRefused(!begun);
     if (!begun) {
       begun = true;
-      const known = shown.value.some((c) => c.id === now.active);
-      if (known && getStored(AT_NEW) !== workspace.id) open.value = now.active;
+      const before = shown.value.find((c) => c.id === now.active);
+      const goesOn = before && (before.id === now.busy || Date.now() - instant(before.updated) < RESUMED_MS);
+      if (goesOn && getStored(AT_NEW) !== workspace.id) open.value = before.id;
     }
     sending.learn(now.busy, now.asked);
     for (const key of new Set(onScreen.values())) void sending.catchUp(key);

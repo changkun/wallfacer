@@ -84,7 +84,10 @@ line gets an indent. The text is never written from what is shown.
   field of the chat and in the form of a task the row is hidden until it is asked for,
   with a choice of its own.
 - **Without a frame** (`bare`) the field is the content of its window, as in the form of a
-  task.
+  task. Where the text is the page itself, as an open note, all its tools are above it,
+  dictation and **Aa** too, so that nothing stands under the last line.
+- **A screen can draw an entry of a list itself** (`parts`). A note does that with what there
+  is to do, which has a button and a state. The text keeps the entry as it is written.
 - **Preview** is gone from the prompt of a task and from the system prompts. The field
   shows all that it showed.
 

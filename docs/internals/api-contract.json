@@ -466,6 +466,15 @@
       ]
     },
     {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/specs/changes",
+      "name": "SpecChanges",
+      "description": "What has changed in the files that a spec affects since the spec was last updated, as one patch. Query: path, and workspace for the folder that it is relative to.",
+      "tags": [
+        "specs"
+      ]
+    },
+    {
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/specs/dismiss-stale-candidates",
       "name": "DismissAllStaleCandidates",
@@ -2640,16 +2649,16 @@
       "method": "GET",
       "pattern": "/api/storage",
       "name": "GetStorage",
-      "description": "What the working copies of the tasks take on the disk, the largest first.",
+      "description": "What the working copies of the tasks take on the disk, and how many tasks have files that can be deleted now.",
       "tags": [
         "tasks"
       ]
     },
     {
       "method": "DELETE",
-      "pattern": "/api/storage/{id}",
+      "pattern": "/api/storage",
       "name": "FreeStorage",
-      "description": "Delete the files of the working copies of a task until something needs them again. What it has changed is kept.",
+      "description": "Delete the files of all working copies that nothing works with, until something needs them again. What the tasks have changed is kept.",
       "tags": [
         "tasks"
       ]

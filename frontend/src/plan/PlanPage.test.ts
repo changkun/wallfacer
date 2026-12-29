@@ -9,7 +9,7 @@ import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { notText, theText } from '../../tests/files';
 import { atFoot, withFoot } from '../../tests/foot';
-import { alerts, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, together, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
+import { alerts, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, together, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aPage, aPull, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
@@ -71,6 +71,17 @@ const row = (name: string) => {
   if (!found) throw new Error(`no row ${name} in ${rows().map((r) => r.textContent!.trim()).join(' | ')}`);
   return found;
 };
+/** What is known of the spec that is open, behind More, by its names. */
+async function facts() {
+  if (!document.querySelector('.facts')) await press('More', page());
+  return new Map([...document.querySelectorAll('.facts > dt')].map((dt) => [dt.textContent, textsIn(dt.nextElementSibling!)]));
+}
+/** The line below the title: the status, what the matter is, and what can be done. */
+const line = () => textsIn(document.querySelector('.spec-page__now')!);
+async function inMenu(name: string | RegExp) {
+  await press('More actions');
+  await press(name, document.querySelector('[role="menu"]')!);
+}
 const dialog = () => document.querySelector('[role="dialog"], [role="alertdialog"]')!;
 /** Chooses one of the values of a select, by its name. */
 async function choose(line: string, option: string) {
@@ -134,17 +145,17 @@ describe('the address and what is open', () => {
     const other = '/home/bo/shop';
     await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })], [other]: [aSpec('specs/a.md', { title: 'Alpha' })] }, `/plan?spec=specs/a.md&folder=${other}`);
     expect([...document.querySelectorAll('aside h2')].map((h) => h.textContent!.trim())).toEqual(['ada/shop', 'bo/shop']);
-    expect(document.querySelector('.facts')!.textContent).toContain('bo/shop');
+    expect((await facts()).get('Folder')).toBe('bo/shop');
   });
 
   it('the page names the folder also when the others of the workspace have no specs', async () => {
     const at = '/plan?spec=specs/a.md';
     const specs = { [WS]: [aSpec('specs/a.md')], [LIB]: [] };
     await open(specs, at, { 'GET /specs/tree': aTree({ [WS]: specs[WS] }) });
-    expect(document.querySelector('.facts__line')!.textContent).toContain('shop');
+    expect((await facts()).get('Folder')).toBe('shop');
     document.body.innerHTML = '';
     await open({ [WS]: specs[WS] }, at);
-    expect(document.querySelector('.facts__line')!.textContent).not.toContain('shop');
+    expect((await facts()).has('Folder')).toBe(false);
   });
 
   it('a link in the text to another spec opens it here', async () => {
@@ -222,7 +233,7 @@ describe('the text', () => {
     await router.push('/plan?spec=specs/b.md');
     await settle();
     await press('Contents');
-    expect([...document.querySelectorAll('[role^="menuitem"]')].map((i) => i.textContent!.trim())).toEqual(['One', 'Two']);
+    expect(textsIn(document.querySelector('nav[aria-label="Contents"]')!)).toBe('One Two');
   });
 
   it('has its contents beside it where there is room, until they are hidden for good', async () => {
@@ -273,6 +284,17 @@ describe('what comes next', () => {
   const at = '/plan?spec=specs/a.md';
   const one = (header: Parameters<typeof aSpec>[1], node: Parameters<typeof aSpec>[2] = {}) => ({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', ...header }, node)] });
 
+  it('is said in one line with the status, and the text follows', async () => {
+    await open(one({ status: 'drafted', depends_on: ['specs/b.md'], affects: ['src/cart.ts'], author: 'ada', created: '2026-12-01', updated: '2026-12-02' }), at);
+    expect(line()).toBe('Drafted Validate More');
+    expect(document.querySelector('.facts')).toBeNull();
+    expect([...(await facts())]).toEqual([
+      ['File', 'specs/a.md'], ['Type', 'Implementation'], ['Effort', 'Small'], ['Depends on', 'specs/b.md Not found'], ['Affects', 'src/cart.ts'], ['Written', 'by ada on Dec 1, changed on Dec 2'],
+    ]);
+    await press('More', page());
+    expect(document.querySelector('.facts')).toBeNull();
+  });
+
   it('a draft is validated, in its folder', async () => {
     await open(one({ status: 'drafted' }), at, { [TRANSITION]: {} });
     server.answers({ 'GET /specs/tree': aTree(one({ status: 'validated' }, { dispatchable: true })) });
@@ -283,7 +305,7 @@ describe('what comes next', () => {
 
   it('says what a vague one lacks, and leaves the chat to the button of the bar', async () => {
     await open(one({ status: 'vague' }), at);
-    expect(document.querySelector('.notice')!.textContent).toBe('Describe what to build and how to test it.');
+    expect(line()).toBe('Vague Describe what to build and how to test it. More');
     expect(() => control(/chat/i)).toThrow();
   });
 
@@ -291,7 +313,7 @@ describe('what comes next', () => {
     await open(one({ status: 'vague' }), at, { 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: 'c1' } });
     await vi.waitFor(() => expect(useChatStore().busy).toBe('c1'));
     await settle();
-    expect(document.querySelector('.notice')).toBeNull();
+    expect(line()).toBe('Vague More');
   });
 
   it('says why a spec was not validated', async () => {
@@ -321,7 +343,7 @@ describe('what comes next', () => {
     await open({
       [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'validated', depends_on: ['specs/b.md'] }, { dispatchable: true, blocked_by: ['specs/b.md'] }), aSpec('specs/b.md', { title: 'Beta' })],
     }, at, { [TRANSITION]: { dispatched: [{ spec_path: 'specs/a.md', task_id: 't9' }], errors: [] } });
-    expect(text()).toContain('Depends on “Beta”');
+    expect(line()).toBe('Validated Depends on “Beta”, not complete and not dispatched. Dispatch More');
     await press('Dispatch');
     expect(dialog().textContent).toContain('It depends on “Beta”');
     await press('Dispatch anyway');
@@ -344,8 +366,10 @@ describe('what comes next', () => {
     await open(one({ status: 'validated', dispatched_task_id: 't1' }), at, { 'GET /tasks/t1': task, [TRANSITION]: {} });
     useTaskStore().tasks = [task];
     await settle();
+    expect(line()).toBe('Validated Task: running Open task More');
+    await facts();
     expect(control('Build it').getAttribute('href')).toBe('/board?task=t1');
-    await press('Undispatch');
+    await inMenu('Undispatch');
     expect(dialog().textContent).toContain('This cancels its task');
     await press('Cancel task');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'undispatch', workspace: WS, paths: ['specs/a.md'] }]);
@@ -357,6 +381,7 @@ describe('what comes next', () => {
       'GET /tasks/t1': task,
       'GET /shipping': aPage({ coming: [work('t1', { pull: aPull({ number: 7, title: 'Export', url: 'https://github.com/a/b/pull/7', draft: true }) })] }),
     });
+    await facts();
     expect(control(/^#7/).getAttribute('href')).toBe('https://github.com/a/b/pull/7');
     expect(server.calls.some((c) => c.call.endsWith('/pr'))).toBe(false);
   });
@@ -372,7 +397,7 @@ describe('what comes next', () => {
 
   it('a link to a deleted task can be cleared', async () => {
     await open(one({ status: 'validated', dispatched_task_id: 'gone' }), at, { 'GET /tasks/gone': new Refusal(404, 'no', 'not_found'), [TRANSITION]: {} });
-    expect(text()).toContain('Deleted');
+    expect(line()).toBe('Validated Its task was deleted. Unlink More');
     expect(document.body.textContent).not.toContain('gone');
     await press('Unlink');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'undispatch', workspace: WS, paths: ['specs/a.md'] }]);
@@ -381,7 +406,7 @@ describe('what comes next', () => {
   it('breaking a spec down asks first and then tells the chat', async () => {
     await open(one({ status: 'drafted' }), at);
     const say = vi.spyOn(useChatWindowStore(), 'say').mockImplementation(() => undefined as never);
-    await press('Break down');
+    await inMenu('Break down');
     expect(say).not.toHaveBeenCalled();
     await press('Break down', dialog());
     expect(say).toHaveBeenCalledWith('/break-down');
@@ -389,14 +414,15 @@ describe('what comes next', () => {
 
   it('an archived spec can only be read and unarchived', async () => {
     await open(one({ status: 'archived' }), at, { [TRANSITION]: {} });
-    expect(() => control('Archive', page())).toThrow();
-    expect(() => control('Break down')).toThrow();
+    await press('More actions');
+    expect(wordsOf(document.querySelector('[role="menu"]')!)).toBe('Unarchive');
     await press('Unarchive');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'unarchive', workspace: WS, path: 'specs/a.md' }]);
   });
 
   it.each(['vague', 'drafted', 'validated', 'testing', 'complete', 'stale'] as const)('a spec that is %s can be archived', async (status) => {
     await open(one({ status }), at, { [TRANSITION]: {} });
+    await press('More actions');
     await press('Archive');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'archive', workspace: WS, path: 'specs/a.md' }]);
   });
@@ -406,6 +432,7 @@ describe('what comes next', () => {
       aSpec('specs/a.md', { title: 'Alpha', status: 'validated' }, { is_leaf: false, children: ['specs/a/b.md'] }),
       aSpec('specs/a/b.md', { title: 'Beta', status: 'validated' }, { depth: 1 }),
     ] }, at, { [TRANSITION]: new Refusal(409, 'A task of this spec is still open.', 'spec_task_open', { spec_path: 'specs/a/b.md' }) });
+    await press('More actions');
     await press('Archive');
     await press('Archive', dialog());
     expect(alerts().join()).toContain('The spec was not archived. “Beta”: A task of this spec is still open.');
@@ -413,6 +440,7 @@ describe('what comes next', () => {
 
   it('a refusal to archive the spec itself does not name it', async () => {
     await open(one({ status: 'validated' }), at, { [TRANSITION]: new Refusal(409, 'A task of this spec is still open.', 'spec_task_open', { spec_path: 'specs/a.md' }) });
+    await press('More actions');
     await press('Archive');
     expect(alerts().join()).toContain('The spec was not archived. A task of this spec is still open.');
   });
@@ -422,26 +450,59 @@ describe('what comes next', () => {
       aSpec('specs/a.md', { title: 'Alpha', status: 'complete' }, { is_leaf: false, children: ['specs/a/b.md'] }),
       aSpec('specs/a/b.md', { title: 'Beta', status: 'complete' }, { depth: 1 }),
     ] }, at, { [TRANSITION]: {} });
-    await press('Archive');
+    await inMenu('Archive');
     expect(dialog().textContent).toMatch(/1 sub-spec\?\s*“Beta”/);
     expect(server.sent(TRANSITION)).toEqual([]);
   });
 
-  it('a spec that may be stale shows the files and both answers', async () => {
+  it('a spec whose code has changed is outdated, and has both answers', async () => {
     await open(one({ status: 'complete', affects: ['src/cart.ts'] }), at, {
       'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }, [TRANSITION]: {},
     });
-    expect(control('src/cart.ts').getAttribute('href')).toBe(`/files?file=${WS}/src/cart.ts`);
-    expect(text().match(/changed since/gi)).toHaveLength(1);
-    expect([...page().querySelectorAll('button')].filter((b) => b.textContent!.trim() === 'Mark stale')).toHaveLength(1);
-    await press('Mark stale');
-    expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
+    expect(line()).toBe('Outdated Code changed Reopen Dismiss More');
+    await press('More actions');
+    expect(wordsOf(document.querySelector('[role="menu"]')!)).toBe('Archive');
+    await press('Dismiss');
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'dismiss-stale', workspace: WS, path: 'specs/a.md' }]);
+  });
+
+  it('what has changed in the code of a spec is one press away', async () => {
+    const patch = 'diff --git a/src/cart.ts b/src/cart.ts\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1 +1 @@\n-const most = 5;\n+const most = 50;\n';
+    await open(one({ status: 'complete', affects: ['src/cart.ts'] }), at, {
+      'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] },
+      'GET /specs/changes': { patch, cut: true },
+    });
+    expect(server.calls.some((c) => c.call === 'GET /specs/changes')).toBe(false);
+    await press('Code changed');
+    expect(server.calls.find((c) => c.call === 'GET /specs/changes')!.query).toEqual({ workspace: WS, path: 'specs/a.md' });
+    expect(textsIn(dialog())).toContain('Since Dec 2');
+    expect(dialog().textContent).toContain('const most = 50;');
+    expect(textsIn(dialog())).toContain('The rest is too large to show.');
+    expect([...dialog().querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([`/files?file=${WS}/src/cart.ts`]);
+    await press('Close');
+    expect(dialog()).toBeNull();
+  });
+
+  it('work that no agent could check is completed by the person', async () => {
+    await open(one({ status: 'testing', testing_pending: 'no model answered', dispatched_task_id: 't1' }), at, { 'GET /tasks/t1': aTask({ id: 't1', status: 'done' }), [TRANSITION]: {} });
+    expect(line()).toBe('Testing The work could not be checked against the spec: no model answered Open task Complete More');
+    await press('Complete');
+    await press('Complete', dialog());
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'force-complete', workspace: WS, path: 'specs/a.md' }]);
+  });
+
+  it('a spec that somebody has found outdated has the same word, and is a draft with one press', async () => {
+    await open(one({ status: 'stale' }), at, { [TRANSITION]: {} });
+    expect(line()).toBe('Outdated Reopen More');
+    await press('Reopen');
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'unstale', workspace: WS, path: 'specs/a.md' }]);
+    expect(document.body.textContent).not.toMatch(/stale/i);
   });
 
   it('a complete spec can be built again, as the refusal to dispatch it says', async () => {
     await open(one({ status: 'complete' }), at, { [TRANSITION]: {} });
-    await press('Mark stale');
-    expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
+    await inMenu(/^Reopen/);
+    expect(server.sent(TRANSITION)).toEqual(['stale', 'unstale'].map((action) => ({ action, workspace: WS, path: 'specs/a.md' })));
   });
 
   it('everything that was missing is loaded when the server is back', async () => {
@@ -457,7 +518,7 @@ describe('what comes next', () => {
     up = true;
     await connection('back');
     expect(rows()).toHaveLength(1);
-    expect(text()).toContain('src/cart.ts');
+    expect(line()).toContain('Code changed');
   });
 
   it('a document can get a spec header', async () => {
@@ -469,12 +530,13 @@ describe('what comes next', () => {
 
   it('a dependency shows its title, and one that is missing says so', async () => {
     await open({ [WS]: [aSpec('specs/a.md', { depends_on: ['specs/b.md', 'specs/none.md'] }), aSpec('specs/b.md', { title: 'Beta', status: 'complete' })] }, at);
+    expect((await facts()).get('Depends on')).toBe('Complete Beta specs/none.md Not found');
     expect(control('Beta', page()).getAttribute('href')).toBe('/plan?spec=specs/b.md');
-    expect(text()).toContain('specs/none.mdNot found');
   });
 
   it('a dependency in another folder of the workspace leads there', async () => {
     await open({ [WS]: [aSpec('specs/a.md', { depends_on: ['specs/b.md'] })], [LIB]: [aSpec('specs/b.md', { title: 'Beta' })] }, `/plan?spec=specs/a.md&folder=${WS}`);
+    await facts();
     expect(control('Beta', page()).getAttribute('href')).toBe(`/plan?spec=specs/b.md&folder=${LIB}`);
   });
 });
@@ -723,12 +785,12 @@ describe('the specs in columns', () => {
   const columns = () => Object.fromEntries([...document.querySelectorAll('section[data-board-column]')].map((c) => [c.getAttribute('aria-label')!, [...c.querySelectorAll('.spec-card h3')].map((t) => t.textContent)]));
   const card = (name: string) => [...document.querySelectorAll('.spec-card')].find((c) => c.querySelector('h3')!.textContent === name)!;
 
-  it('has one for each status, also with nothing in it, and a press opens a spec in the list', async () => {
+  it('has one for each status that a spec has, and a press opens a spec in the list', async () => {
     const { router } = await open({ [WS]: PLAN });
     await press('View');
     await press('Columns');
     expect(router.currentRoute.value.fullPath).toBe('/plan?view=columns');
-    expect(columns()).toEqual({ Vague: [], Drafted: ['Alpha', 'Beta'], Validated: [], Testing: [], Stale: [], Complete: ['Gamma'] });
+    expect(columns()).toEqual({ Drafted: ['Alpha', 'Beta'], Complete: ['Gamma'] });
     await press('Beta');
     expect([heading(), router.currentRoute.value.fullPath]).toEqual(['Beta', '/plan?spec=specs/app/b.md']);
     router.back();
@@ -969,6 +1031,23 @@ describe('finished specs whose code has changed', () => {
     only().click();
     await settle();
     expect(names()).toEqual(['Spec c']);
+  });
+
+  it('have one mark, in the place of their status', async () => {
+    localStorage.clear();
+    await open(folder, '/plan?spec=specs/a.md', { 'GET /specs/stale-candidates': both });
+    expect([...row('Spec a').querySelectorAll('.marks [role="img"]')].map((el) => el.getAttribute('aria-label'))).toEqual(['Outdated']);
+  });
+
+  it('are in one group with those that somebody has found outdated, and are counted with them', async () => {
+    localStorage.setItem('wallfacer-display:plan', '{"group":"status"}');
+    await open({ [WS]: [...folder[WS], aSpec('specs/d.md', { title: 'Spec d', status: 'stale' })] }, '/plan', { 'GET /specs/stale-candidates': both });
+    expect(textsIn(document.querySelector('[role="tree"]')!)).toMatch(/^Drafted 1 Spec c Outdated 3 Spec a Spec b Spec d$/);
+    expect(control(/^3 outdated specs/)).toBeTruthy();
+    await choose('Status', 'Outdated');
+    expect(names()).toEqual(['Spec a', 'Spec b', 'Spec d']);
+    await choose('Status', 'Complete');
+    expect(names()).toEqual([]);
   });
 
   it('are kept as they are, all at once, after a question', async () => {

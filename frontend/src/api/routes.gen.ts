@@ -57,6 +57,7 @@ import type {
   FolderGit,
   FoundHooks,
   FoundPrograms,
+  FreedStorage,
   GitBranch,
   GitBranches,
   GitHubConnection,
@@ -137,6 +138,7 @@ import type {
   SlackConnection,
   SoundKeep,
   SpanStatsResponse,
+  SpecChanges,
   SpecDispatchResult,
   SpecStaleCandidates,
   SpecStaleDismissed,
@@ -601,6 +603,10 @@ export interface Routes {
   /** Advisory scan: complete specs whose affects files changed since the spec's updated date. No mutation; returns {candidates:[{path,files,reason}]}. */
   'GET /specs/stale-candidates': {
     answer: SpecStaleCandidates;
+  };
+  /** What has changed in the files that a spec affects since the spec was last updated, as one patch. Query: path, and workspace for the folder that it is relative to. */
+  'GET /specs/changes': {
+    answer: SpecChanges;
   };
   /** Bulk-dismiss every stale candidate by bumping its updated timestamp (status unchanged), one commit per workspace. Returns {dismissed:N}. */
   'POST /specs/dismiss-stale-candidates': {
@@ -2022,13 +2028,13 @@ export interface Routes {
   'POST /api/backup': {
     answer: BackupSettings;
   };
-  /** What the working copies of the tasks take on the disk, the largest first. */
+  /** What the working copies of the tasks take on the disk, and how many tasks have files that can be deleted now. */
   'GET /api/storage': {
     answer: Storage;
   };
-  /** Delete the files of the working copies of a task until something needs them again. What it has changed is kept. */
-  'DELETE /api/storage/{id}': {
-    answer: Saved;
+  /** Delete the files of all working copies that nothing works with, until something needs them again. What the tasks have changed is kept. */
+  'DELETE /api/storage': {
+    answer: FreedStorage;
   };
   /** The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person. */
   'GET /api/github': {

@@ -24,7 +24,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 
 <template>
   <div class="palette-row" role="row" :aria-selected="selected" @click="emit('run', row)">
-    <span class="palette-icon"><StateGlyph v-if="row.state" :glyph="row.state" /><AppIcon v-else :name="row.icon" /></span>
+    <span class="palette-icon"><StateGlyph v-if="row.state" :glyph="row.state" :away="row.away" /><AppIcon v-else :name="row.icon" /></span>
     <div class="palette-text" role="gridcell" :title="whole">
       <div class="palette-line">
         <span class="palette-title"><MarkedText :text="row.title" :words="words" /></span>

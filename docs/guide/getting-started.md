@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh 
 
 The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `wallfacer` (on Windows `wallfacer.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
 
-To update, stop Wallfacer, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › About](configuration.md#about) says so and shows the command for the folder in which your Wallfacer is.
+To update, stop Wallfacer, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › This computer](configuration.md#this-computer) says so and shows the command for the folder in which your Wallfacer is.
 
 ## Start
 
@@ -42,10 +42,10 @@ The console opens in the browser at `http://localhost:8080`. `-addr :9090` choos
 
 The console opens on the [chat](chat.md). Ask something about your project, or press one of the lines below the field:
 
-- **Explain this project** says what it does, draws its parts and shows where to begin.
-- **Find a bug** looks for one that is real and says how it comes to it.
-- **What should I do next?** names three things that are worth doing, with the reason.
-- **Review my changes** is there when something is not committed yet.
+- **Explain project** says what it does, draws its parts and shows where to begin.
+- **Find bug** looks for one that is real and says how it comes to it.
+- **Next steps** names three things that are worth doing, with the reason.
+- **Review changes** is there when something is not committed yet.
 
 The names of files in an answer are links. When something should be changed, the agent proposes tasks below its answer. **Start** has an agent do one, in a copy of your project, and the line then says how far it is. Press it to look at the changes.
 
@@ -54,7 +54,7 @@ The names of files in an answer are links. When something should be changed, the
 ![The board](images/board.png)
 
 1. Open the **Board**, press `n` and write what should be done, as you would tell a colleague: what is wrong, where, and how to see that it is right. `@` offers the files of the project.
-2. Press **Start**. Wallfacer makes a copy of the project for this task and starts the agent in it. Your own files do not change.
+2. Press **Later** below the text, choose **Now** and press **Start**. Wallfacer makes a copy of the project for this task and starts the agent in it. Your own files do not change.
 3. Open the card to watch. **Activity** shows each step.
 4. When the agent has finished, the card moves to **Waiting**. Look at **Changes**. If something is not right, click the number of a line to comment on it, or write to the agent; it goes on where it stopped. **Test** lets a second agent check the result.
 5. Press **Merge**. The changes are committed and merged into your branch. The board shows how many commits your branch is ahead of the remote, with a button to push them.

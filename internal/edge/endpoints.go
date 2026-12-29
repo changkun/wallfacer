@@ -279,6 +279,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"GetGraph":                  {board: (*handler.Board).GetGraph},
 		"SpecTransition":            {board: (*handler.Board).SpecTransition},
 		"StaleCandidates":           {board: (*handler.Board).StaleCandidates},
+		"SpecChanges":               {board: (*handler.Board).SpecChanges},
 		"DismissAllStaleCandidates": {board: (*handler.Board).DismissAllStaleCandidates},
 
 		// Comments on files.

@@ -39,7 +39,7 @@ const placeOf = ({ workspace, spec }: Spec) => [specs.folders.length > 1 && name
 <template>
   <main class="spec-columns under-bar" aria-label="Specs by status">
     <ProjectInBar class="spec-columns__line" />
-    <LoadState :of="load" failed="The specs could not be loaded." :is-empty="() => specs.none">
+    <LoadState :of="load" failed="The specs could not be loaded." :is-empty="() => specs.none || !columns.length">
       <p v-if="words.trim() && columns.every((g) => !g.shown.length)" class="spec-columns__line" role="status">
         No matches for “{{ words.trim() }}”. <button type="button" class="btn quiet" @click="words = ''">Clear</button>
       </p>
@@ -48,7 +48,7 @@ const placeOf = ({ workspace, spec }: Spec) => [specs.folders.length > 1 && name
           <SpecCard v-for="s in g.shown" :id="keyOf(s)" :key="keyOf(s)" :spec="s" :place="placeOf(s)" :marks="marks" />
         </BoardColumn>
       </BoardFrame>
-      <template #empty><EmptyPage line="No specs yet" /></template>
+      <template #empty><EmptyPage :line="specs.none ? 'No specs yet' : 'No specs'" /></template>
     </LoadState>
   </main>
 </template>
@@ -69,5 +69,6 @@ const placeOf = ({ workspace, spec }: Spec) => [specs.folders.length > 1 && name
 /* A spec says less than a task, and there are more states of it. */
 .spec-columns__board {
   --least: 184px;
+  --most: 420px;
 }
 </style>

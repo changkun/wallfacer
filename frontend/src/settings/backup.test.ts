@@ -16,11 +16,13 @@ async function open<Call extends string>(first: Partial<BackupSettings> = {}, an
     'GET /api/backup': () => now,
     'PATCH /api/backup': (change: Partial<BackupSettings>) => Object.assign(now, change),
     'POST /api/backup': () => Object.assign(now, { making: true }),
+    'GET /api/storage': { bytes: 0, tasks: 0 },
   }, answers);
   await show(SettingsPage, { pinia: stores(), at: '/settings?tab=backup' });
   return { server, now };
 }
 const says = () => wordsOf(document.body);
+const folderRow = () => [...document.querySelectorAll('.row')].filter((row) => /Folder|Not set/.test(row.textContent!) || row.querySelector('input'));
 const isOff = (name: string) => control(name).hasAttribute('disabled');
 /** The console asks again while a backup is made. */
 async function later() {
@@ -31,40 +33,44 @@ async function later() {
 it('needs a folder before anything else', async () => {
   const { server } = await open();
   expect([isOff('Back up'), isOff('Daily backup')]).toEqual([true, true]);
-  await fill(field('Or enter a path'), '/Volumes/Safe');
+  expect(folderRow(), 'one row for the folder').toHaveLength(1);
+  await fill(field('Folder path'), '/Volumes/Safe');
   await press('Use');
   expect(server.sent('PATCH /api/backup')).toEqual([{ folder: '/Volumes/Safe' }]);
   expect(says()).toContain('/Volumes/Safe');
   expect([isOff('Back up'), isOff('Daily backup')]).toEqual([false, false]);
-  expect(says()).not.toContain('Or enter a path');
+  expect(document.querySelector('[aria-label="Folder path"]')).toBeNull();
 
   await press('Change…');
-  await fill(field('Or enter a path'), '~/safe');
+  expect(folderRow()).toHaveLength(1);
+  await fill(field('Folder path'), '~/safe');
   await press('Use');
   expect(says()).toContain('~/safe');
-  expect(says()).not.toContain('Or enter a path');
+  expect(document.querySelector('[aria-label="Folder path"]')).toBeNull();
 });
 
 it('says beside the field why a folder is not taken, and keeps the one before', async () => {
   await open({ folder: '/Volumes/Safe' }, { 'PATCH /api/backup': new Refusal(422, 'This folder is part of the backup. Choose one outside of it.') });
   await press('Change…');
-  await fill(field('Or enter a path'), '~/.wallfacer');
+  await fill(field('Folder path'), '~/.wallfacer');
   await press('Use');
   expect(alerts().join()).toContain('This folder is part of the backup.');
   await press('Cancel');
   expect(says()).toContain('/Volumes/Safe');
-  expect(says()).not.toContain('Or enter a path');
+  expect(document.querySelector('[aria-label="Folder path"]')).toBeNull();
 });
 
 it('makes a backup and shows it when it is there', async () => {
   const { now } = await open({ folder: '/Volumes/Safe' });
-  expect(says()).toContain('wallfacer restore <file>');
+  expect(says(), 'there is nothing to put back').not.toContain('wallfacer restore');
   await press('Back up');
   expect(isOff('Backing up…')).toBe(true);
   const restore = `wallfacer restore -home '/srv/it is a try' ${MADE.file}`;
   Object.assign(now, { making: false, last: MADE, restore });
   await later();
   expect(says()).toMatch(/Latest.*12\.4 MB/);
+  expect(says()).not.toContain('wallfacer restore');
+  await press('Restore…');
   expect(says(), 'the server knows where its things are').toContain(restore);
   expect(isOff('Back up')).toBe(false);
 });

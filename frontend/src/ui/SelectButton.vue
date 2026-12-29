@@ -27,7 +27,7 @@ withDefaults(defineProps<{
 
 <template>
   <button
-    type="button" class="select-button" :class="{ small, inline, usual }" :role="opens === 'listbox' ? 'combobox' : undefined" :aria-haspopup="opens"
+    type="button" class="select-button" :class="{ small, inline, usual, reach: small || inline }" :role="opens === 'listbox' ? 'combobox' : undefined" :aria-haspopup="opens"
     :aria-expanded="open" :aria-controls="open ? list : undefined"
   >
     <slot name="mark"><AppIcon v-if="icon" class="select-button__mark" :name="icon" :size="14" /></slot>
@@ -87,7 +87,8 @@ withDefaults(defineProps<{
 .select-button:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
-.select-button:is(.small, .inline):is(:hover, [aria-expanded='true']) {
+.select-button:is(.small, .inline):hover,
+.select-button:is(.small, .inline)[aria-expanded='true'] {
   border-color: transparent;
   background: var(--bg-hover);
   color: var(--ink);
@@ -102,9 +103,11 @@ withDefaults(defineProps<{
   background: none;
   color: var(--ink-3);
 }
-@media (max-width: 720px) {
+@media (max-width: 860px) {
+  .select-button:not(.small, .inline) {
+    padding-inline: 12px;
+  }
   .select-button.inline {
-    min-height: 40px;
     font-size: var(--fs-base);
   }
 }

@@ -17,8 +17,9 @@
   visibility: hidden;
 }
 
-/* Rendered state (applied after successful render) */
-.mermaid-rendered {
+/* A diagram, or the room for it while it is drawn: the frame is the same, so nothing moves. */
+.mermaid-rendered,
+.mermaid-drawing {
   position: relative;
   background: var(--bg-card);
   border: 1px solid var(--rule);
@@ -30,8 +31,17 @@
   border-color: var(--rule-2);
 }
 
-/* Fallback source display */
-.mermaid-rendered > .mermaid-src {
+/* As the lines of what is loading. Most diagrams are about this high. */
+.mermaid-room {
+  max-width: 100%;
+  height: 220px;
+  margin: 0 auto;
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  animation: breathe 1.5s ease-in-out infinite;
+}
+
+.mermaid-src[hidden] {
   display: none;
 }
 .mermaid-src {

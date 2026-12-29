@@ -6,9 +6,11 @@ import type { CommentReceiver } from '../api/types.gen';
 import { plural } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
+import { useIsAtFoot } from '../ui/foot';
 import { useThreadStore, type Thread } from './threads';
 
-const props = defineProps<{ of: Thread[] }>();
+const props = defineProps<{ of: Thread[]; /** What is around it has the word "comments". */ short?: boolean }>();
+const isAtFoot = useIsAtFoot();
 
 const threads = useThreadStore();
 const receivers = computed(() => {
@@ -29,10 +31,13 @@ async function send() {
 
 <template>
   <div v-if="of.length" class="send-comments">
-    <button type="button" class="btn sm" :disabled="sending.busy()" @click="send">Send {{ plural(of.length, 'comment') }}</button>
-    <span>to</span>
-    <AppSelect v-if="known" v-model="to" small aria-label="Send to" :options="[{ value: 'known', label: whom }, { value: 'new', label: aNew }]" />
-    <span v-else>{{ aNew }}</span>
+    <button
+      type="button" class="btn" :class="{ sm: !isAtFoot }" :aria-label="`Send ${plural(of.length, 'comment')}`" :title="known ? undefined : `To ${aNew}`" :disabled="sending.busy()" @click="send"
+    >{{ short ? `Send ${of.length}` : `Send ${plural(of.length, 'comment')}` }}</button>
+    <template v-if="known">
+      <span>to</span>
+      <AppSelect v-model="to" small aria-label="Send to" :options="[{ value: 'known', label: whom }, { value: 'new', label: aNew }]" />
+    </template>
   </div>
 </template>
 
@@ -47,5 +52,9 @@ async function send() {
 }
 .send-comments > .btn {
   flex: none;
+}
+.send-comments > .btn:not(.sm) {
+  flex: 1;
+  height: 44px;
 }
 </style>

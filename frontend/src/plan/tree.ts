@@ -42,9 +42,9 @@ export const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter
 
 export function lets(filter: TreeFilter, spec: Spec): boolean {
   if (!filter.shows(spec.project) || (filter.only && !filter.only(spec))) return false;
-  const { status, doc } = spec.spec;
+  const { state, spec: { doc } } = spec;
   if (isArchived(spec) && filter.status !== 'archived') return false;
-  if (filter.status === 'open' ? doc || status === 'complete' : filter.status !== 'all' && (doc || status !== filter.status)) return false;
+  if (filter.status === 'open' ? doc || state === 'complete' : filter.status !== 'all' && (doc || state !== filter.status)) return false;
   const words = filter.text.trim().toLowerCase();
   return !words || nameOf(spec).toLowerCase().includes(words) || spec.path.toLowerCase().includes(words);
 }

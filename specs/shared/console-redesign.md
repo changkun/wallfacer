@@ -131,7 +131,7 @@ size that a finger can hit.
   glass, and no bar lies over the terminal or a canvas.
 - **No logo on a working screen.** The person knows which program is open; the
   first line of the navigation is for what changes, the workspace. The mark is in
-  the browser tab and under Settings › About.
+  the browser tab and under Settings › This computer.
 - **The mark is a letter n with a ball in its door**: two flat shapes in two colors, the
   letter in ink and the ball in gold. On a dark ground the letter is light. The colors are
   its own (`--brand` and `--brand-ball`), and no palette changes them. Pressed, the ball

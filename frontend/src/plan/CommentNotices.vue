@@ -67,7 +67,6 @@ const turnOn = useAction(async () => {
   color: var(--ink-3);
 }
 .comment-notices section {
-  max-width: 720px;
   margin-bottom: 12px;
   color: var(--ink);
 }

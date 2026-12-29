@@ -1,7 +1,7 @@
 // The projects of a workspace: the menu that chooses one, the dialog that names one, and what
 // the board and the task forms make of them.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, together, wordsOf, type Answers } from '../../tests/page';
+import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, together, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aPerson, aView } from '../../tests/board';
 import { choose, GENERAL, REPORTS, SEARCH, withProjects } from '../../tests/projects';
 import { aTask, historyOf } from '../../tests/task';
@@ -43,7 +43,8 @@ async function board<Call extends string>(answers?: Answers<Call>, tasks = TASKS
 const cards = () => [...document.querySelectorAll('[data-task]')].map((el) => el.getAttribute('data-task')!).join('');
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-task="${id}"]`)!;
 const bar = () => document.querySelector('header')!;
-const menu = () => bar().querySelector<HTMLElement>('[aria-haspopup="menu"]')?.textContent!.trim();
+const menuButton = () => bar().querySelector<HTMLElement>('[aria-haspopup="menu"]');
+const menu = () => (menuButton() ? wordsOf(menuButton()!) : undefined);
 const openMenu = () => press(menu()!, bar());
 async function open(project: string) {
   await openMenu();
@@ -86,6 +87,7 @@ describe('the project that is chosen', () => {
     expect([cards(), wordsOf(card('b'))]).toEqual(['abcd', expect.stringContaining('Reports')]);
     await open('Reports');
     expect([menu(), cards()]).toEqual(['Reports', 'bd']);
+    expect(menuButton()!.querySelector('.mark-tile')!.textContent).toBe('R'); // the mark that its cards had
     expect(wordsOf(card('b'))).not.toContain('Reports');
     await open('General');
     expect(cards()).toBe('ac');
@@ -181,6 +183,16 @@ describe('an open task', () => {
     await choose('Project', 'Reports', side());
     expect(server.sent('POST /projects/p1/work')).toHaveLength(2);
     expect(control('Project', side()).textContent).toContain('Reports');
+  });
+});
+
+describe('a phone', () => {
+  it('has the project in the one bar, and no line of its own for it', async () => {
+    windowIs(390);
+    await board();
+    await withProjects();
+    expect(menu()).toBe('All projects');
+    expect(document.querySelectorAll('.project-menu')).toHaveLength(1);
   });
 });
 

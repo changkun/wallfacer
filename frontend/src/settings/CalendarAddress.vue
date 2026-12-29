@@ -21,7 +21,7 @@ const connecting = useAction(async () => {
       <span v-if="connecting.error.value" class="row-help calendar-address__wrong" role="alert">{{ connecting.error.value }}</span>
     </span>
     <input v-model="address" class="row-end field" type="text" inputmode="url" aria-label="iCal URL" placeholder="https://…/basic.ics" autocomplete="off" spellcheck="false">
-    <button type="submit" class="btn sm" aria-label="Connect iCal URL" :disabled="connecting.busy() || !address.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
+    <button type="submit" class="btn ghost sm" aria-label="Connect iCal URL" :disabled="connecting.busy() || !address.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
   </form>
 </template>
 

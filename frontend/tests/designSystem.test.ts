@@ -81,6 +81,8 @@ function blocks(css: string): Block[] {
   }
   return out;
 }
+/** The rules of a stylesheet without comments: what each is on, and what it does. */
+const blocksOf = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, does]) => ({ on: on!.trim(), does: does! }));
 const tokensCss = read('src/styles/tokens.css');
 const palettesCss = read('src/styles/palettes.css');
 const defaultLight = blocks(tokensCss).find((b) => b.selector.startsWith(':root'))!;
@@ -312,6 +314,36 @@ describe('what a component may set by itself', () => {
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
 
+  it('a step and the file in it are as high as a finger on a phone', () => {
+    const css = read('src/steps/StepRow.vue');
+    for (const pressed of ['summary\\.step__line', '\\.step__file']) expect(css, pressed).toMatch(new RegExp(`\\n${pressed} \\{[^}]*min-height: [^;]*var\\(--touch\\)`));
+  });
+
+  // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
+  it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 40px high', () => {
+    const phone = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media \(max-width: 860px\) \{([\s\S]*?\n)\}/g)].map((m) => m[1]!).join('\n');
+    const tokens = Object.assign({}, ...blocks(phone(tokensCss)).map((b) => b.tokens)) as Record<string, string>;
+    expect([tokens['--h-control-sm'], tokens['--h-button'], tokens['--touch']]).toEqual(['30px', '36px', '40px']);
+
+    const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const small = ':is(.btn, .tab, .seg-btn)::after';
+    const area = css.split('}').find((rule) => rule.includes(small))!;
+    expect(area).toContain('height: max(100%, var(--touch))');
+    expect(area).toContain('width: max(100% + var(--between, 0px), var(--least, 0px))');
+    expect(phone(css).split('}').find((rule) => rule.includes(small))).toContain("content: ''");
+
+    // Drawn as high as that: what sets another height on a phone would bring the blocks back.
+    const drawn = ([['primitives.css', '.tab'], ['topbar.css', '.topbar .btn:not(.sm)']] as const).map(([file, on]) =>
+      blocksOf(phone(read(`src/styles/${file}`))).find((r) => r.on === on)?.does);
+    expect(drawn.map((does) => /(?<!-)height: ([^;]+)/.exec(does ?? '')?.[1])).toEqual(['var(--h-control-sm)', 'var(--h-control-sm)']);
+    // A segment and the padding of its track, above and below.
+    expect(blocksOf(phone(css)).find((r) => r.on === '.seg .seg-btn.seg-btn')?.does).toContain('height: calc(var(--h-control-sm) - 4px)');
+    expect(blocksOf(css).find((r) => r.on === '.seg')?.does).toContain('padding: 2px');
+
+    // A line of tabs that scrolls cuts off what stands out of it.
+    expect(blocksOf(read('src/ui/PageTabs.vue').split('<style scoped>')[1]!).find((r) => r.on === '.page-tabs')?.does).toContain('min-height: var(--touch)');
+  });
+
   // The rules that name a token, as "file selector".
   const where = (token: string) => [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).flatMap((file) => {
     const whole = read(file);
@@ -420,6 +452,23 @@ describe('what a component may set by itself', () => {
     expect(spaced, 'only the code to type in at a sign-in is set wide').toEqual(['CodeToEnter.vue .code-to-enter']);
     const sizes = rules.filter(({ does }) => /font-size:\s*(1[1-57]|12\.5)px/.test(does)).map(({ at }) => at);
     expect(sizes, 'sizes that have a token').toEqual([]);
+  });
+
+  // A date that is chosen makes the line longer than a phone is wide.
+  it('the options of a task stay in one line on a phone, and its schedule has rows for a finger', () => {
+    const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
+    expect(onPhone).toMatch(/\.option-line \{\s*flex-wrap: nowrap;\s*overflow-x: auto;/);
+    expect(rules.find(({ at }) => at === 'ScheduleField.vue .schedule-field__ways > button')!.does).toContain('var(--touch)');
+  });
+
+  // On a phone a button is twice as high as the line it stands in. A distance of its own from the
+  // top put each of them at another height.
+  it('the buttons in the head of a dialog are centered on its first line', () => {
+    const inHead = rules.filter(({ on }) => /dialog-(head|title)/.test(on));
+    const does = (selector: string) => inHead.filter(({ on }) => on.trim() === selector).map((r) => r.does).join(' ');
+    expect(does('.dialog-title')).toContain('line-height: var(--head-line)');
+    expect(does('.dialog-head__side')).toMatch(/align-items: center;[\s\S]*(?<!-)height: var\(--head-line\)/);
+    expect(inHead.filter(({ does: d }) => /margin(-top)?:\s*-/.test(d)).map(({ at }) => at), 'moved by hand').toEqual([]);
   });
 
   // It is dark in most palettes, also in the light theme, so nothing on a page can lie on it.
