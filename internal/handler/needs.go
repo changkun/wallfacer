@@ -181,6 +181,8 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		}
 		if t.HeldHooks != nil {
 			held = append(held, t) // several are one question
+		} else if parts := b.heldParts(ctx, t); len(parts) > 0 {
+			held = append(held, parts...)
 		} else if stands := b.whyItNeedsPerson(ctx, &t); stands.why != "" {
 			needs[t.ID.String()] = &need{about: t.Label(), stop: stands, from: t.UpdatedAt, path: pathOfTask(&t)}
 		}
@@ -198,6 +200,21 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		}
 	}
 	return needs
+}
+
+// heldParts returns a task once for each of its parts that waits for an answer to the hooks of a
+// repository, as if it waited itself: the person knows the task and not its parts.
+func (b *Board) heldParts(ctx context.Context, lead store.Task) (held []store.Task) {
+	if lead.Parts.Going == 0 {
+		return nil
+	}
+	for _, part := range b.store.PartsOf(ctx, lead.ID) {
+		if part.HeldHooks != nil {
+			lead.HeldHooks, lead.UpdatedAt = part.HeldHooks, part.UpdatedAt
+			held = append(held, lead)
+		}
+	}
+	return held
 }
 
 // needOfLine is that accepted work cannot land in a repository.

@@ -173,7 +173,8 @@ func (s *Store) DropParts(ctx context.Context, lead uuid.UUID) error {
 	return nil
 }
 
-// goes reports whether a part goes on without a word from its lead. The caller holds s.mu.
+// goes reports whether a part goes on without a word from its lead. One that waits for its person
+// to allow the hooks of a repository does so once they have answered. The caller holds s.mu.
 func (s *Store) goes(t *Task) bool {
 	switch t.Status {
 	case TaskStatusInProgress, TaskStatusCommitting:
@@ -183,7 +184,7 @@ func (s *Store) goes(t *Task) bool {
 	case TaskStatusFailed:
 		return t.IsAsked(0) || !t.IsStopped() && IsAutoRetryEligible(*t, t.FailureCategory)
 	default:
-		return t.IsAsked(0) || t.HasNews()
+		return t.IsAsked(0) || t.HasNews() || t.HeldHooks != nil && !t.IsStopped()
 	}
 }
 

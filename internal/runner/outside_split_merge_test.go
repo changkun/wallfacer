@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -451,6 +452,50 @@ func TestParts_AreMergedWithWhatTheLeadHasLeft(t *testing.T) {
 	wantIn(t, "what the lead hears", b.heard("its work is put on your last commit."), "But git rejects the commit in "+copied, "no bad files")
 	if got := git(t, copied, "status", "--porcelain"); got != "" {
 		t.Errorf("not committed is %q", got)
+	}
+}
+
+// A part that changes files has its copy made ready as a task has. When its lead has changed the
+// hooks of the repository, the person is asked before any of them runs.
+func TestParts_ThatBeginOnOtherHooks(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	command, ran := tracing(t, repo, "true")
+	first := plans("I split it.", change("import", "export"))
+	first.Files[hookfile.Name] = fileOf(t, hooks.Hooks{hooks.Made: {{Run: command + " made"}}})
+	b := asks(t, among(rule{Replies: []reply{first}}), repo)
+	lead := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "import and export", FlowID: "implement-in-parts"})
+	b.run(lead)
+	b.follow(among(passed(2),
+		thePart("import", built("It is read", "import.txt", "import")), thePart("export", built("It is written", "export.txt", "export")),
+		rule{Replies: []reply{saw("both work")}},
+	))
+	b.carry()
+	for _, name := range []string{"import", "export"} {
+		b.wantHeld(b.part(lead, name), hooks.Made, repo)
+	}
+	if ran() != "" || len(b.launchedWith("This has become of the parts")) > 0 {
+		t.Errorf("before the answer %q ran, and the lead was called", ran())
+	}
+
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := b.HookFiles(t.Context(), all[0].DataKey, repo)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("the person is asked about %d files: %v", len(files), err)
+	}
+	if err := b.cfg.HookFiles.Allow(files[0]); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"import", "export"} {
+		b.goesOn(b.part(lead, name))
+	}
+	b.carry()
+	b.wantParts(lead, "import: done, export: done")
+	if ran() != "made,made" {
+		t.Errorf("%q ran, want the hook in the copy of each part", ran())
 	}
 }
 
