@@ -8,6 +8,7 @@ import Toaster from '../ui/Toaster.vue';
 import ArchivedTasks from './ArchivedTasks.vue';
 import { useBoardStore } from './board';
 import RoutineCard from './RoutineCard.vue';
+import TaskDialogs from '../task/TaskDialogs.vue';
 import TrashDialog from './TrashDialog.vue';
 
 let pinia: ReturnType<typeof stores>;
@@ -130,15 +131,31 @@ describe('a routine', () => {
     id: 'r', title: 'Tidy up', kind: 'routine', routine_enabled: true, routine_interval_seconds: 3600, routine_next_run: new Date(Date.now() + 30.5 * 60_000).toISOString(), ...over,
   });
 
-  it('says when it runs, and can be paused and run at once', async () => {
+  it('says when it runs, and is run and paused in its menu alone', async () => {
     const server = serve({ 'PATCH /routines/r/schedule': { id: 'r', routine_enabled: false }, 'POST /routines/r/trigger': { queued: true } });
-    await show(RoutineCard, { pinia, props: { task: routine() } });
+    const { host } = await show(RoutineCard, { pinia, props: { task: routine() } });
     // Once, with the rule as the tooltip.
     expect(document.querySelector('.task-card__state')!.textContent!.trim()).toBe('Next run in 30m');
     expect(document.querySelector('.task-notes > li')!.getAttribute('title')).toBe('Every hour. Has not run yet');
-    await press('Runs “Tidy up” on schedule');
+    expect([...host.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['More for “Tidy up”']);
+    await press('More for “Tidy up”');
+    await press('Pause');
     expect(server.sent('PATCH /routines/r/schedule')).toEqual([{ enabled: false }]);
-    await press('Run now');
+    await press('More for “Tidy up”');
+    await press('Run');
     expect(server.calls.map((c) => c.call)).toContain('POST /routines/r/trigger');
+  });
+
+  it('goes on in its menu when it is paused, and its schedule is changed there', async () => {
+    const server = serve({ 'PATCH /routines/r/schedule': { id: 'r', routine_enabled: true } });
+    useTaskStore().replace([routine({ routine_enabled: false })]);
+    const Both = { components: { RoutineCard, TaskDialogs }, setup: () => ({ task: useTaskStore().find('r') }), template: '<RoutineCard :task="task" /><TaskDialogs />' };
+    await show(Both, { pinia });
+    await press('More for “Tidy up”');
+    await press('Resume');
+    expect(server.sent('PATCH /routines/r/schedule')).toEqual([{ enabled: true }]);
+    await press('More for “Tidy up”');
+    await press('Edit');
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit routine');
   });
 });

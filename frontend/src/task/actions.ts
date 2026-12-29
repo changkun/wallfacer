@@ -13,6 +13,7 @@ import { hookFileLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import { isOver } from '../lib/taskStatus';
 import { excuse, orAnyway, type Excused } from '../rules/anyway';
+import { useRoutineActions } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
 import { allows, LANDS } from '../rules/words';
 import { useConfigStore } from '../stores/config';
@@ -29,7 +30,8 @@ import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'to-backlog' | 'archive' | 'unarchive' | 'cancel' | 'delete'
-  | 'restore' | 'hooks' | 'unqueue' | 'take-out' | 'take-back' | 'hand-over' | 'top';
+  | 'restore' | 'hooks' | 'unqueue' | 'take-out' | 'take-back' | 'hand-over' | 'top'
+  | 'run-now' | 'pause' | 'unpause';
 
 /** What the person has said about an action before it is done. */
 type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean; commit_changes?: boolean }>;
@@ -58,6 +60,9 @@ export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   'take-out': { label: 'Leave queue', icon: 'back' },
   'take-back': { label: 'Revert', icon: 'back' },
   'hand-over': { label: 'Assign…', icon: 'team' },
+  'run-now': { label: 'Run', icon: 'play', title: 'Run now' },
+  pause: { label: 'Pause', icon: 'pause', title: 'Pause the schedule' },
+  unpause: { label: 'Resume', icon: 'routines', title: 'Resume the schedule' },
   cancel: { label: 'Cancel', icon: 'close', danger: true },
   delete: { label: 'Delete', icon: 'trash', danger: true },
 };
@@ -68,7 +73,7 @@ export const ACCEPT: Record<Way, Named> = {
   update: { label: 'Update pull request', icon: 'pull' },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'routine_enabled'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -85,12 +90,13 @@ const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.
 /** Whether it waits for the hooks that come before its first turn. */
 const isBeforeWork = (task: State) => task.held_hooks?.moment === CHECKOUT && !task.session_id;
 
-/** In the order they are offered, the one that moves the task forward first. A routine is run and paused by controls of its own. */
+/** In the order they are offered, the one that moves the task forward first. */
 export function actionsFor(task: State): TaskAction[] {
   if (task.deleted_at) return ['restore'];
   if (task.archived) return ['unarchive', 'delete'];
+  if (task.kind === 'routine') return ['run-now', task.routine_enabled ? 'pause' : 'unpause', 'edit', 'top', 'delete'];
   // Somebody else goes on with it.
-  if (task.kind === 'routine' || (task.shared?.left && !isOver(task))) return ['delete'];
+  if (task.shared?.left && !isOver(task)) return ['delete'];
   const resume = !!task.session_id && 'resume';
   const copy = hasWork(task);
   const undo = landedIn(task).length > 0 && 'take-back';
@@ -148,6 +154,7 @@ export function useTaskActions() {
   const waitsFor = useDependencies();
   const rules = useRulesStore();
   const way = useWay();
+  const routines = useRoutineActions();
 
   /** What an action is called for a task. */
   const named = (task: Parameters<typeof way>[0], what: TaskAction): Named => (what === 'done' ? ACCEPT[way(task)] : TASK_ACTIONS[what]);
@@ -292,11 +299,14 @@ export function useTaskActions() {
     if (a === 'take-back') return !takenBackBy(task, tasks.takingBack);
     return a !== 'review' || config.server?.review_supported !== false;
   });
-  const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);
+  const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id) || routines.busy(task);
 
   /** Answers whether it was done. The server is told more of it, if there is more to say. */
   async function run(task: Task, what: TaskAction, more: Said = {}): Promise<boolean> {
     if (busy(task)) return false;
+    // These say themselves what came of them.
+    if (what === 'run-now') return routines.runNow(task);
+    if (what === 'pause' || what === 'unpause') return routines.schedule(task, { enabled: what === 'unpause' });
     const said = await ask(task, what);
     if (said === null) return false;
     return (what === 'archive' || what === 'delete' ? away : here).run(task, what, { ...said, ...more });
