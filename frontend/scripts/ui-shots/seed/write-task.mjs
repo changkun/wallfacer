@@ -216,9 +216,14 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     const name = workspace.split('/').at(-1);
     event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
     move('waiting', 'committing', 'user');
+    // The names and the order of the server. It takes each step also when there is nothing to commit.
+    span('commit', 'commit', commit ? 9 : 1.4, () => { if (commit) span('container_run', 'commit_message', 7, () => spend(turns.length, 'commit_message', 0.004)); });
+    span('commit', 'base', 0.3);
+    span('commit', 'rebase', commit ? 0.2 : 0.014);
+    span('commit', 'publish', 0.001);
+    span('commit', 'here', commit ? 0.1 : 0.014);
     if (commit) {
-      span('commit', 'stage', 9, () => { span('container_run', 'commit_message', 7, () => spend(turns.length, 'commit_message', 0.004)); });
-      span('commit', 'rebase_merge', 0.6, () => event('system', { result: `Merged into main of ${name} as commit ${commit.hash.slice(0, 8)}.` }));
+      event('system', { result: `Merged into main of ${name} as commit ${commit.hash.slice(0, 8)}.` });
       task.commit_message = commit.subject;
       task.commit_hashes = { [workspace]: commit.hash };
       task.base_commit_hashes = { [workspace]: commit.parent };
