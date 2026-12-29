@@ -8,9 +8,7 @@ This page explains how a finished task gets into your branch, through a pull req
 
 ![The Shipping page with what needs you, the number of commits that are not released and the course of them](images/shipping.png)
 
-The wall below the number is the history of your repository. Each release is a finished part of it, as high as the release had commits, and a press on one opens the releases. The blue courses on top are not released yet. The bricks over them come next: a gold one waits for you, a red one failed, and one that is half filled is being worked on. A press on a brick opens it.
-
-What waits for you stands below the wall: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Nothing is there when nothing waits.
+What waits for you stands above the number: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Nothing is there when nothing waits.
 
 With several repositories, press one to see it. The page opens with one that fails, or else with one that has something to release.
 

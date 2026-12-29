@@ -9,13 +9,11 @@ import AppIcon from '../ui/AppIcon.vue';
 import { besideControls } from '../ui/besideControls';
 import PersonMark from '../ui/PersonMark.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
-import BrickGlyph from './BrickGlyph.vue';
 import { GLYPH_OF, type Dot } from './facts';
-import type { Brick } from './wall';
 
 const props = defineProps<{
   /** Without one, the name begins where the line does. */
-  dot?: Dot; state?: string; /** What is not in the wall yet is the brick that hangs over it. */ brick?: Brick; name: string; to?: RouteLocationRaw; href?: string;
+  dot?: Dot; state?: string; name: string; to?: RouteLocationRaw; href?: string;
   mark?: string; /** Where its number leads, when the name leads to a task. */ markHref?: string;
   /** The kind of a commit, as a color that the drawing above the list explains. */ hue?: string; kind?: string;
   person?: string;
@@ -29,8 +27,7 @@ const press = besideControls(() => { if (props.more) toggle(); else row.value?.q
 
 <template>
   <li ref="row" class="ship-row" :class="{ 'ship-row--open': open && more, 'ship-row--opens': more || to || href }" @click="press">
-    <BrickGlyph v-if="brick" class="ship-row__glyph" :brick="brick" />
-    <StateGlyph v-else-if="dot" class="ship-row__glyph" :glyph="GLYPH_OF[dot]" :label="state ?? ''" />
+    <StateGlyph v-if="dot" class="ship-row__glyph" :glyph="GLYPH_OF[dot]" :label="state ?? ''" />
     <span class="ship-row__text">
       <i v-if="hue" class="ship-row__kind" :style="{ background: hue }" :title="kind" />
       <RouterLink v-if="to" class="ship-row__name" :to="to" :title="name">{{ name }}</RouterLink>

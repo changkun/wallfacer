@@ -19,7 +19,7 @@ const needs = computed(() => needsOf(props.page, props.production));
 </script>
 
 <template>
-  <section v-if="needs.any" class="needs" aria-label="Needs you">
+  <section v-if="needs.any" class="card needs" aria-label="Needs you">
     <ul>
       <AddressDown v-for="d in needs.down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
       <BranchFailure
@@ -35,11 +35,12 @@ const needs = computed(() => needsOf(props.page, props.production));
 
 <style scoped>
 .needs {
-  margin-bottom: 22px;
+  margin-bottom: 26px;
+  box-shadow: var(--sh-2);
 }
 .needs ul {
   margin: 0;
-  padding: 0;
+  padding: 4px 16px;
   list-style: none;
 }
 .needs ul > :deep(* + *) {
@@ -47,13 +48,13 @@ const needs = computed(() => needsOf(props.page, props.production));
 }
 .needs :deep(.ship-row) {
   min-height: 42px;
-  margin: 0;
-  padding: 0;
+  margin: 0 -16px;
+  padding: 0 16px;
   border-radius: 0;
 }
 @media (max-width: 600px) {
   .needs :deep(.ship-row) {
-    padding: 6px 0;
+    padding: 6px 16px;
   }
 }
 /* What the person does first is the one button of the page. */

@@ -25,7 +25,6 @@ import { useOffersStore } from './offers';
 import ReleaseButton from './ReleaseButton.vue';
 import ReleaseDialog from './ReleaseDialog.vue';
 import ReleasesTab from './ReleasesTab.vue';
-import ReleaseWall from './ReleaseWall.vue';
 import RepositoryTiles from './RepositoryTiles.vue';
 import SetupTab from './SetupTab.vue';
 import StandingHead from './StandingHead.vue';
@@ -91,8 +90,9 @@ const nothing = (all: Page) => !all.repositories.length;
 </script>
 
 <template>
-  <PageFrame class="shipping" title="Shipping" width="full">
+  <PageFrame class="shipping" title="Shipping">
     <template #before>
+      <NeedsYou v-if="page.data.value" :page="page.data.value" :production="production.data.value" @changed="page.reload()" @errors-changed="production.reload()" />
       <RepositoryTiles v-if="several" :repositories="repositories" :chosen="repository!.folder" :link-of="linkOf" />
     </template>
     <template v-if="(repository && offers.known) || page.loading.value" #name>
@@ -105,8 +105,6 @@ const nothing = (all: Page) => !all.repositories.length;
       <button v-if="offers.undecided && route.query.tab !== 'setup'" type="button" class="btn ghost" @click="show('setup')">Set up…</button>
       <ReleaseButton :repository="repository" :second="needs" @release="releasing = repository" />
     </template>
-    <ReleaseWall v-if="repository && page.data.value" :page="page.data.value" :repository="repository" :releases-at="{ query: { ...route.query, tab: 'releases' } }" />
-    <NeedsYou v-if="page.data.value" :page="page.data.value" :production="production.data.value" @changed="page.reload()" @errors-changed="production.reload()" />
     <LoadState :of="page" failed="The state of the repositories could not be loaded." :is-empty="nothing">
       <template #default="{ value }">
         <template v-if="repository">
@@ -133,18 +131,10 @@ const nothing = (all: Page) => !all.repositories.length;
 </template>
 
 <style scoped>
-/* The wall goes from edge to edge, and all other parts are a column. */
-.shipping {
-  --column: 804px;
-}
-.shipping :deep(> :not(.wall)) {
-  max-width: var(--column);
-  margin-inline: auto;
-}
 /* The number and what is done about it are one line. */
 .shipping :deep(> .page__head) {
   align-items: center;
-  margin-bottom: 0;
+  margin-bottom: 24px;
 }
 /* Below the number, the button begins where the number does. */
 @media (max-width: 600px) {

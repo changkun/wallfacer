@@ -4,7 +4,7 @@ import { factOf, mergeable, type Coming, type Page, type Repository } from './fa
 
 export interface Work { work: Coming; repository: Repository }
 
-export function needsPerson({ work: { pull, task }, repository }: Work): boolean {
+function needsPerson({ work: { pull, task }, repository }: Work): boolean {
   if (!pull) return false;
   if (pull.waits_for_me) return true;
   // Its author sees to the work of others.
