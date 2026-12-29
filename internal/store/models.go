@@ -182,6 +182,14 @@ const (
 	TaskStatusCancelled  TaskStatus = "cancelled"   // user-cancelled; can be retried to backlog
 )
 
+// IsAtWork reports whether something works on the task right now.
+func (s TaskStatus) IsAtWork() bool {
+	return s == TaskStatusInProgress || s == TaskStatusCommitting
+}
+
+// IsFinished reports whether nothing is left to do. A task that has failed can go on.
+func (s TaskStatus) IsFinished() bool { return s == TaskStatusDone || s == TaskStatusCancelled }
+
 // FailureCategory identifies the root cause of a task failure.
 type FailureCategory string
 

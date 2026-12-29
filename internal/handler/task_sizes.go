@@ -101,19 +101,15 @@ type keptSize struct {
 	at   int64 // when the task had last changed, in nanoseconds
 }
 
-func isFinished(t *store.Task) bool {
-	return t.Status == store.TaskStatusDone || t.Status == store.TaskStatusCancelled
-}
-
 func (c *sizeCache) get(t *store.Task) (changeSize, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	kept, ok := c.sizes[t.ID]
-	return kept.size, ok && isFinished(t) && kept.at == t.UpdatedAt.UnixNano()
+	return kept.size, ok && t.Status.IsFinished() && kept.at == t.UpdatedAt.UnixNano()
 }
 
 func (c *sizeCache) set(t *store.Task, size changeSize) {
-	if !isFinished(t) {
+	if !t.Status.IsFinished() {
 		return
 	}
 	c.mu.Lock()
