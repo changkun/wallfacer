@@ -547,6 +547,6 @@ test('each environment names the commit that runs there', async () => {
   await open(aPage({ repositories: [aRepository({ deployed })] }));
   expect(rows('Waiting')).toEqual([expect.stringMatching(/^production Waiting for approval.* Approve/)]);
   await tab('Releases');
-  expect([...part('Deployments').querySelectorAll('li')].map(textsIn)).toEqual(['Waiting for approval production Approve · 1111111', 'Deployed staging 1h ago · 3333333']);
+  expect([...part('Deployments').querySelectorAll('li')].map(textsIn)).toEqual(['Waiting for approval production Waiting · 1111111', 'Deployed staging 1h ago · 3333333']);
   expect(part('Deployments').querySelector('a[href="https://staging.example"]')).toBeTruthy();
 });

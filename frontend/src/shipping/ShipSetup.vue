@@ -36,7 +36,7 @@ const saving = useAction(async () => {
     <ShipSettings :shipping="written" :check="draft!.check" :of="repository.name" @change="change" @check="draft = { ...draft!, check: $event }" />
     <div class="ship-setup__foot">
       <button type="button" class="btn quiet" @click="draft = null">Cancel</button>
-      <button type="button" class="btn" :disabled="saving.busy()" @click="saving.run()">Save</button>
+      <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">Save</button>
     </div>
   </section>
   <SuggestedShipping v-else-if="offer" class="ship-setup" :offer="offer" :tag="repository.releases[0]?.tag" :busy="offers.busy()" :first="first" @take="offers.take(offer)" @aside="offers.putAside(offer)">

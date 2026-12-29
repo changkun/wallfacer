@@ -4,6 +4,7 @@
 import type { ShippingDeployment } from '../api/types.gen';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import AppIcon from '../ui/AppIcon.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { deployedFact, GLYPH_OF } from './facts';
 
@@ -16,8 +17,8 @@ const now = useNow();
     <li v-for="d in deployed" :key="d.environment">
       <component :is="d.url ? 'a' : 'div'" class="environment" :href="d.url || undefined" :target="d.url ? '_blank' : undefined" rel="noopener" :title="dateTime(d.at, now)">
         <StateGlyph :glyph="GLYPH_OF[deployedFact(d).dot]" :label="deployedFact(d).text" />
-        <span class="environment__name">{{ d.environment }}</span>
-        <span class="environment__about">{{ d.waits ? 'Approve' : ago(d.at, now) }} · <code>{{ d.commit.slice(0, 7) }}</code></span>
+        <span class="environment__name">{{ d.environment }}<AppIcon v-if="d.url" name="external" :size="12" /></span>
+        <span class="environment__about">{{ d.waits ? 'Waiting' : ago(d.at, now) }} · <code>{{ d.commit.slice(0, 7) }}</code></span>
       </component>
     </li>
   </ul>
@@ -51,7 +52,14 @@ a.environment:hover {
   background: var(--bg-hover);
 }
 .environment__name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   font-weight: var(--fw-medium);
+}
+.environment__name > svg {
+  color: var(--ink-3);
 }
 .environment__about {
   grid-column: 2;

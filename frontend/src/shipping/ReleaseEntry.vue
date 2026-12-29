@@ -36,6 +36,7 @@ const started = computed(() => worst(hooksFact(props.hooks), runsFact(props.runs
       <KindBar class="release__kinds" :kinds="release.kinds" :hue-of="hueOf" :share="share" />
       <a v-if="release.url" class="icon-btn sm release__host" :href="release.url" target="_blank" rel="noopener" :aria-label="`${release.tag} on GitHub`"><LogoMark name="github" plain :size="15" /></a>
       <time class="release__when" :title="dateTime(release.at, now)">{{ date(release.at, now) }}</time>
+      <AppIcon class="release__arrow" name="chevron-down" :size="14" />
     </div>
     <div v-if="open" class="release__below">
       <TagRuns v-if="runs.length" :runs="runs" />
@@ -119,6 +120,14 @@ const started = computed(() => worst(hooksFact(props.hooks), runsFact(props.runs
   text-align: right;
   white-space: nowrap;
 }
+.release__arrow {
+  grid-column: 8;
+  color: var(--ink-3);
+  transition: transform var(--dur-hover);
+}
+.release--open > .release__line > .release__arrow {
+  transform: rotate(180deg);
+}
 .release__below {
   grid-column: 1 / -1;
   min-width: 0;
@@ -140,6 +149,9 @@ const started = computed(() => worst(hooksFact(props.hooks), runsFact(props.runs
   }
   .release__when {
     grid-column: 6;
+  }
+  .release__arrow {
+    grid-column: 7;
   }
 }
 </style>

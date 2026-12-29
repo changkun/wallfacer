@@ -73,32 +73,42 @@ A finding on a line that the change does not show is named in the text of the re
 A pull request without a task opens on a page of its own, from its row on the Shipping page. One of a task has
 [another review](../../docs/internals/automation.md) already.
 
-On the left stand the text of the author and the changes, file by file, with comments on their lines, as in the changes of
-a task. On the right, in view all the time:
+*Changed on 2026-12-29:* the findings were put into the review by themselves, the changes stood beside
+it, and one button posted everything. On a phone that was a round arrow without a word, and one press
+of it sent what agents had written in the name of the person. A finding also stood on the page twice.
 
-1. **The agents:** a button that starts them, then how far they are, then what the change does and how many faults
-   they found.
-2. **The comments**, one line for each. A press shows its place, and one more removes it.
-3. **A text, a choice and Post.** The choice is *Comment*, *Approve* or *Ask for changes*, and begins with *Comment*. On
-   a pull request of one's own GitHub takes nothing else, and there is no choice.
+The page has, from top to bottom:
 
-Agents and person write **one review**, not two. What the agents found is put into it once: each finding as a comment on
-its line. From there on it belongs to the person, who changes or removes it like their own. So there is no list of findings
-to accept, and nothing to copy.
+1. **What the agents say:** a button that starts them, then how far they are, then the number of problems and what
+   the change does.
+2. **One card for each problem:** the sentence, its place, the line with two lines around it, what
+   goes wrong, and **Keep** or **Drop**. One that is decided is a row, which opens again.
+3. **The comments of the person**, one line for each. A press shows its place, and one more removes it.
+4. **The description and the changes**, each closed. Comments are written on the lines of the changes, as in those of a task.
+5. **A text and the answers**, at the foot of a phone: **Approve**, **Send back** and **Comment**. A pull request of
+   one's own has only the last one, because GitHub takes nothing else. The line beside them says that they post to GitHub, with how
+   many comments, and how many problems are undecided.
 
-Nothing is posted without a press. After it the page is left, and what the agents found is removed.
+**Nothing becomes a part of the review without a press, and nothing is posted without a button that says what the
+author will read.** A problem that nobody has decided is not posted. After it the page is left, and what
+the agents found is removed.
+
+A kept problem is a comment like any other: the person can edit it. It stays in its card, so the page never has
+it twice.
 
 | Considered | Why not |
 |---|---|
 | A draft at the server, with every change of the person | Nobody else may see it, and a second copy of a text that is being typed has to be kept in step |
-| Findings in a list of their own, each with "Take it" | One press more for each, and the same sentence in two places |
+| The findings in the review from the beginning, to be removed | It was built like this. Whoever overlooks one posts it in their own name |
+| A choice of the verdict, and Post | Two controls for one decision, and the button does not say which one is chosen |
 | A dialog | A review is written while one reads files, for minutes |
 
 ### After new commits
 
 A comment knows its line by number and by text. When the line is another one now, the comment goes into the text of the
-review, with its place. The page says that there are new commits, and **Read it again** starts the agents once more. Their old
-findings go then, except for those that the person has changed.
+review, with its place. The page says that there are new commits, and **Rerun** starts the agents once more. A problem is known
+by its file, its line and its title: one that they find again keeps its decision and moves with its line, and one that
+they find no more goes, except when the person has edited it.
 
 ## Data
 

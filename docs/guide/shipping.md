@@ -101,14 +101,29 @@ When others are merged first and the repository wants the newest commits in each
 
 ### Reviewing a pull request
 
-A pull request that belongs to no task opens on a page with its description and all of its changes. Press the number of a line to comment on it. Beside the changes you write a text and choose what your review does: **Comment**, **Approve** or **Request changes**. **Post** sends all of it to GitHub as one review in your name.
+A pull request that belongs to no task opens on a page of its own. **Agent review** asks two agents to read it: one looks for problems, and another one checks what it found. Only you see the result.
 
-**Agent review** asks two agents first. One looks for problems, and another one checks what it found. What holds up becomes a part of your review, each problem as a comment on its line. A problem in a line that GitHub does not show is named in the text instead. Change or remove what you do not want to say. Only you see any of it before you post.
+The page begins with how many problems there are and what the pull request does. Each problem is a card with a few lines of the code:
+
+- **Keep** makes it a comment of your review. Press it again to edit the comment.
+- **Drop** leaves it out.
+
+What you do not decide is not posted. **Description** and **Changes** are below the problems. In the changes, press **+** beside the number of a line to write a comment of your own.
+
+At the foot you can write a text. Each of the three buttons posts your review to GitHub in your name, with the comments that you kept or wrote:
+
+| Button | What the author sees |
+|---|---|
+| **Approve** | You approved the pull request |
+| **Send back** | You requested changes. Needs a text or a comment |
+| **Comment** | A review without a decision. Needs a text or a comment |
+
+A comment on a line that GitHub does not show is named in the text instead.
 
 - The agents cannot change files or start programs, and they do not run the code of the pull request.
 - What you have written stays in your browser until you post it.
-- After new commits, **Rerun** has the agents look at the pull request as it is now. What they found before goes, unless you have changed it.
-- GitHub lets nobody approve their own pull request, so a review of yours can only comment.
+- After new commits, **Rerun** has the agents look at the pull request as it is now. A problem that they find again keeps your decision. One that they no longer find goes, unless you have edited its comment.
+- GitHub lets nobody approve their own pull request, so yours has only **Comment**.
 
 ### A pull request for a single task
 
