@@ -21,7 +21,7 @@ var builtins = []Flow{
 	},
 	{
 		Slug: "implement-in-parts", Name: "Implement in parts",
-		Description: "One agent that has others do parts of the work",
+		Description: "One agent splits the work",
 		Steps:       []Step{{AgentSlug: agents.Implementation.Slug}},
 		Dynamic:     true,
 	},

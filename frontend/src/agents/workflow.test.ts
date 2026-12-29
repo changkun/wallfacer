@@ -65,6 +65,8 @@ test('agents are put in once, taken out, moved, joined and made the first', () =
 test('a workflow is said in a few words', () => {
   expect(inWords(flow({ steps: [step('a'), step('b'), step('c', { run_in_parallel_with: ['b'] })] }))).toBe('A, then B and C');
   expect(inWords(flow({ dynamic: true }))).toBe('A and 2 more');
+  expect(inWords(flow({ dynamic: true, steps: [step('a')] }))).toBe('A splits the work');
+  expect(inWords(flow({ description: 'Finds and mends' }))).toBe('Finds and mends');
 });
 
 test('what keeps a workflow from being saved is said', () => {

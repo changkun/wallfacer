@@ -111,10 +111,12 @@ export function problemOf(draft: Workflow): string {
 /** What the agent of a step is called, or its short name when there is none any more. */
 export const agentOf = (step: Pick<Step, 'agent' | 'name'>): string => step.name || step.agent;
 
-/** Who works in it and how, in a few words, for a list. */
+/** What it is, in a few words, for a list: as somebody has described it, or else who works in it and how. */
 export function inWords(flow: Flow): string {
+  if (flow.description) return flow.description;
   const stages = stagesOf(flow.steps).map((stage) => listed(stage.map(agentOf)));
   if (coordinationOf(flow) === 'sequence') return stages.join(', then ');
+  if (stages.length === 1) return `${stages[0]} splits the work`;
   return `${stages[0]} and ${stages.length - 1} more`;
 }
 
