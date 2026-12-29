@@ -580,7 +580,7 @@ export const SCENES = {
   agents: { at: '/agents' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
   'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
-  'workflow-run': { at: '/agents/workflow/careful-change', open: press(/^Show what is running/) },
+  'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
   'workflow-new': { at: '/agents/new/workflow', open: press('Put an agent in here') },
   'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('How the agents share the work', /^and hand it on/) },
   'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try it') },
