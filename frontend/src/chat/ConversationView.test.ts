@@ -418,11 +418,12 @@ describe('an answer', () => {
     await write('Hello');
     await press('Send');
     expect(log()).toContain('Starting the agent');
-    await server.print(used('Read', { file_path: '/w/app/auth/token.go' }));
+    await server.print(used('Read', { file_path: '/w/app/auth/token.go' }), { kind: 'used', usage: { input_tokens: 1000, output_tokens: 200 } });
     await wait(150);
     await nextTick();
     expect(log()).toContain('Reading');
     expect(log()).toContain('auth/token.go');
+    expect(log()).toContain('1.2k tokens');
     expect(control('Stop')).toBeTruthy();
     const events = [used('Read', { file_path: '/w/app/auth/token.go' }), said('All good.')].map((f) => JSON.stringify(f)).join('\n');
     await server.finish('All good.', { events });

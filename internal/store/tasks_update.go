@@ -176,18 +176,17 @@ func (s *Store) buildAndSaveSummary(task Task) {
 
 // UpdateTaskTitleGenerating publishes whether a title agent is running.
 func (s *Store) UpdateTaskTitleGenerating(_ context.Context, id uuid.UUID, generating bool) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.TitleGenerating = generating
-		return nil
-	})
+	return s.annotate(id, func(t *Task) { t.TitleGenerating = generating })
 }
 
 // UpdateTaskTitle sets a task's display title.
 func (s *Store) UpdateTaskTitle(_ context.Context, id uuid.UUID, title string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.Title = title
-		return nil
-	})
+	return s.annotate(id, func(t *Task) { t.Title = title })
+}
+
+// LeaveUndescribed notes that nobody could write what the task lacks, see [Task.Undescribed].
+func (s *Store) LeaveUndescribed(_ context.Context, id uuid.UUID) error {
+	return s.annotate(id, func(t *Task) { t.Undescribed = true })
 }
 
 // UpdateTaskTurns updates only the turn counter for a task, leaving all other
@@ -225,7 +224,7 @@ func (s *Store) UpdateTaskSession(_ context.Context, id uuid.UUID, sessionID str
 // and records the contribution under the named sub-agent in UsageBreakdown.
 // agent should be one of the SandboxActivity constants.
 func (s *Store) AccumulateSubAgentUsage(_ context.Context, id uuid.UUID, agent SandboxActivity, delta TaskUsage) error {
-	return s.mutateTask(id, func(t *Task) error {
+	return s.annotate(id, func(t *Task) {
 		t.Usage.Add(delta)
 		if t.UsageBreakdown == nil {
 			t.UsageBreakdown = make(map[SandboxActivity]TaskUsage)
@@ -233,7 +232,6 @@ func (s *Store) AccumulateSubAgentUsage(_ context.Context, id uuid.UUID, agent S
 		prev := t.UsageBreakdown[agent]
 		prev.Add(delta)
 		t.UsageBreakdown[agent] = prev
-		return nil
 	})
 }
 

@@ -59,7 +59,7 @@ A request says in `Permission` what the agent may do: everything, only reading, 
 
 ### One form of events
 
-The programs print lines of JSON, each in a form of its own that changes without notice. `Events` turns a line into the common form, `harness.Event`: a run begins, the agent says or thinks something, a tool starts or ends, the run is over or has failed. A command in a shell is the tool `Bash` for every program. A line that is not known has no event and harms nothing.
+The programs print lines of JSON, each in a form of its own that changes without notice. `Events` turns a line into the common form, `harness.Event`: a run begins, the agent says or thinks something, a tool starts or ends, so much is used by now, the run is over or has failed. A command in a shell is the tool `Bash` for every program. A line that is not known has no event and harms nothing.
 
 This happens once, where the output is read (`harness.Listener`). From the events come the answer, the session, the use, and why a run failed (`Output.Reason`: the account is at its limit, or the session is lost). They are stored beside the raw output of the turn, and the steps on the screen, the summary and the chat read only them. So the console has one reader for all programs, in `frontend/src/steps`. What a tool returned is not in the events; the raw output has it. An output that was stored by an earlier version has no events beside it and is converted when it is read.
 

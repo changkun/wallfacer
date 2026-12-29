@@ -2,7 +2,7 @@
 // agents that work at the same time. The server calls it a flow and lists its
 // steps, each with the others it runs next to.
 import type { Agent, Flow, FlowStep } from '../api/types';
-import { plural } from '../lib/format';
+import { listed, plural } from '../lib/format';
 import type { BodyOf } from '../stores/call';
 
 /**
@@ -113,7 +113,7 @@ export const agentOf = (step: Pick<Step, 'agent' | 'name'>): string => step.name
 
 /** Who works in it and how, in a few words, for a list. */
 export function inWords(flow: Flow): string {
-  const stages = stagesOf(flow.steps).map((stage) => stage.map(agentOf).join(' and '));
+  const stages = stagesOf(flow.steps).map((stage) => listed(stage.map(agentOf)));
   if (coordinationOf(flow) === 'sequence') return stages.join(', then ');
   return `${stages[0]} and ${stages.length - 1} more`;
 }

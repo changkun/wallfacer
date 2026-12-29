@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	"latere.ai/x/pkg/sanitize"
+
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/inprocess"
@@ -37,9 +39,9 @@ type exitError struct {
 }
 
 func (e *exitError) Error() string {
-	s := fmt.Sprintf("%s: the agent exited with code %d: stderr=%s", e.role, e.code, truncate(e.stderr, 200))
+	s := fmt.Sprintf("%s: the agent exited with code %d: stderr=%s", e.role, e.code, sanitize.Truncate(e.stderr, 200))
 	if e.stdout != "" {
-		s += " stdout=" + truncate(e.stdout, 200)
+		s += " stdout=" + sanitize.Truncate(e.stdout, 200)
 	}
 	return s
 }

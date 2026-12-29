@@ -18,7 +18,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// tell returns the events that a listener writes about an output, one short line each.
+// tell returns the events that a listener writes about an output, one short line each. What the
+// run has used so far is no line: it has to add up to what the listener knows of it.
 func tell(t *testing.T, program ID, output string) (Output, []string) {
 	t.Helper()
 	var written bytes.Buffer
@@ -30,7 +31,12 @@ func tell(t *testing.T, program ID, output string) (Output, []string) {
 	}
 	l.End()
 	var told []string
+	var used Usage
 	for e := range ReadEvents(written.Bytes()) {
+		if e.Kind == KindUsed {
+			used = *e.Usage
+			continue
+		}
 		line := string(e.Kind)
 		if e.Tool != nil {
 			line += " " + e.Tool.Name
@@ -45,6 +51,9 @@ func tell(t *testing.T, program ID, output string) (Output, []string) {
 			line += ": " + e.Text
 		}
 		told = append(told, strings.TrimSpace(line))
+	}
+	if used != l.SoFar {
+		t.Errorf("the last event about the use has %+v, want %+v", used, l.SoFar)
 	}
 	return l.Output, told
 }

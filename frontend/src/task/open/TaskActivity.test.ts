@@ -309,6 +309,17 @@ describe('the end of the steps', () => {
     expect(document.querySelectorAll('.step')).toHaveLength(1);
     expect(textsIn(panel())).toMatch(/Thinking.*249 tokens/);
   });
+
+  it('says how many tokens the task has used so far, with those of the turns before', async () => {
+    await open(going, { 'GET /tasks/t1/events': historyOf([started()]) });
+    const now = () => textsIn(document.querySelector('.work-line')!);
+    await prints({ kind: 'turn', turn: 1 }, tool('Read'), { kind: 'result', text: 'Done.', usage: { input_tokens: 9000, output_tokens: 500 } }, { kind: 'turn' }, tool('Edit'));
+    expect(now()).toContain('9.5k tokens');
+    await prints({ kind: 'used', usage: { input_tokens: 2000, cache_read_tokens: 8000 } });
+    expect(now()).toContain('19.5k tokens');
+    await prints({ kind: 'thinking', tokens: 500 });
+    expect(now()).toMatch(/Thinking.* 20k tokens/);
+  });
 });
 
 describe('the timeline', () => {

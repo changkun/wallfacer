@@ -5,6 +5,8 @@ package runner
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -19,42 +21,41 @@ func parseTitle(answer string) (any, error) {
 	return strings.TrimSpace(strings.Trim(strings.TrimSpace(answer), `"'`)), nil
 }
 
-// GenerateTitle has an agent write a 2-5 word
-// title summarizing the task prompt, then persists it via the store.
+// GenerateTitle has an agent write a title of a few words for a task that has none.
 func (r *Runner) GenerateTitle(taskID uuid.UUID, prompt string) {
-	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
+	if err := r.giveTitle(taskID, prompt); err != nil {
+		logger.Runner.Warn("no title", "task", taskID, "error", err)
+	}
+}
+
+func (r *Runner) giveTitle(taskID uuid.UUID, prompt string) error {
+	t := r.record(taskID)
+	task, err := t.read()
 	if err != nil {
-		logger.Runner.Warn("GenerateTitle get task failed", "task", taskID, "error", err)
-		return
+		return err
 	}
 	if task.Title != "" {
-		return
+		return nil
 	}
-	if err := r.taskStore(taskID).UpdateTaskTitleGenerating(r.shutdownCtx, taskID, true); err != nil {
-		logger.Runner.Warn("title generation: publish start failed", "task", taskID, "error", err)
-		return
+	if err := t.store.UpdateTaskTitleGenerating(t.ctx, taskID, true); err != nil {
+		return fmt.Errorf("store that a title is written: %w", err)
 	}
 	defer func() {
-		if err := r.taskStore(taskID).UpdateTaskTitleGenerating(r.shutdownCtx, taskID, false); err != nil {
-			logger.Runner.Warn("title generation: publish finish failed", "task", taskID, "error", err)
-		}
+		t.check("that no title is written any more", t.store.UpdateTaskTitleGenerating(t.ctx, taskID, false))
 	}()
 
-	titlePrompt := r.promptsMgr.Title(prompt)
-	res, err := r.runAgent(r.shutdownCtx, agents.Title, task, titlePrompt, runAgentOpts{})
+	res, err := r.runAgent(r.shutdownCtx, agents.Title, task, r.promptsMgr.Title(prompt), runAgentOpts{})
 	if err != nil {
-		logger.Runner.Warn("title generation failed", "task", taskID, "error", err)
-		return
+		return err
 	}
-
 	title, _ := res.Parsed.(string)
 	if title == "" {
-		logger.Runner.Warn("title generation: blank result", "task", taskID)
-		return
+		return errors.New("the agent answered with nothing")
 	}
-	if err := r.taskStore(taskID).UpdateTaskTitle(r.shutdownCtx, taskID, title); err != nil {
-		logger.Runner.Warn("title generation: store update failed", "task", taskID, "error", err)
+	if err := t.store.UpdateTaskTitle(t.ctx, taskID, title); err != nil {
+		return fmt.Errorf("store the title: %w", err)
 	}
+	return nil
 }
 
 // GenerateAgentSessionTitle produces a short (2–5 word) title for an agent session

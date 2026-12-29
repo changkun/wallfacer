@@ -8,7 +8,6 @@ import { usePrefsStore } from '../stores/prefs';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { wayBack } from '../ui/bar';
 import { useToastStore } from '../ui/toast';
-import { useUiStore } from '../stores/ui';
 import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
 import { pagesOf } from '../../tests/settings';
@@ -78,10 +77,10 @@ it('has what nearly nobody changes only where somebody has, with the way back', 
   const agents = () => [...document.querySelectorAll('section[aria-label="Agents"] .row')].map(textsIn);
   let env: Partial<EnvConfig> = { ...ENV, max_checks: 4 };
   const { saved } = await open('/settings', { 'GET /api/env': () => env });
-  expect(agents()).toEqual(['Parallel tasks', 'Prompts Edit…', 'Prevent sleep', 'Parallel checks 4 Reset']);
+  expect(agents()).toEqual(['Parallel tasks', 'Prevent sleep', 'Parallel checks 4 Reset']);
   env = ENV;
   await press('Reset Parallel checks');
-  expect(agents()).toEqual(['Parallel tasks', 'Prompts Edit…', 'Prevent sleep']);
+  expect(agents()).toEqual(['Parallel tasks', 'Prevent sleep']);
   expect(saved()).toEqual([{ max_checks: 0 }]);
 });
 
@@ -130,38 +129,16 @@ it('says the range that the server names, and why another save failed', async ()
   expect(field('Parallel tasks').value).toBe('30');
 });
 
-it('says how many titles and summaries are being written, and asks for as many as chosen', async () => {
-  const { server } = await open('/settings', {
-    'POST /tasks/generate-titles': { queued: 2, total_without_title: 2, task_ids: [] },
-    'POST /tasks/generate-oversight': { queued: 5, total_without_oversight: 12, task_ids: [] },
-  });
-  await press('Generate missing titles');
-  await press('Summaries: number of tasks');
-  await press('5 tasks');
-  await press('Generate missing summaries');
-  expect(server.sent('POST /tasks/generate-titles')).toEqual([{ limit: 10 }]);
-  expect(server.sent('POST /tasks/generate-oversight')).toEqual([{ limit: 5 }]);
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual([
-    'Titles are being generated for 2 tasks.', 'Summaries are being generated for 5 of 12 tasks.',
-  ]);
-});
-
 it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
   const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
   await open();
-  expect(cards()).toEqual(['Automation', 'Agents', 'Older tasks']);
+  expect(cards()).toEqual(['Automation', 'Agents']);
   useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
   await nextTick();
-  expect(cards()).toEqual(['Automation Workspace app', 'Agents', 'Older tasks Workspace app']);
+  expect(cards()).toEqual(['Automation Workspace app', 'Agents']);
   openWorkspace('');
   await nextTick();
   expect(cards()).toEqual(['Agents']);
-});
-
-it('opens the system prompts', async () => {
-  await open();
-  await press('Edit prompts');
-  expect(useUiStore().showSystemPrompts).toBe(true);
 });
 
 it('has its pages in groups at the side, each with an address of its own', async () => {

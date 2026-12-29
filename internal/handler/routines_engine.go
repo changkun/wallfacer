@@ -345,7 +345,7 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		Criteria:          routineTask.Criteria,
 		FlowID:            routineTask.RoutineSpawnFlow,
 		Project:           b.projectAfter(routineTask.Project),
-		Tags:              append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),
+		Tags:              append(slices.Clone(routineTask.Tags), store.RunTag(routineID)),
 		Budget:            routineTask.Budget,
 		ModelOverride:     value(routineTask.ModelOverride),
 		Sandbox:           routineTask.Sandbox,

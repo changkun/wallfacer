@@ -19,11 +19,12 @@ import ExecutionTab from './ExecutionTab.vue';
 import ModelsTab from './ModelsTab.vue';
 import NotificationsTab from './NotificationsTab.vue';
 import OrganizationsTab from './OrganizationsTab.vue';
+import PromptsTab from './PromptsTab.vue';
 import RecordingTab from './RecordingTab.vue';
 import { isOfWorkspace, useWorkspacePages, WORKSPACE_PANELS } from './workspace/pages';
 
 const PANELS: Record<string, Component> = {
-  execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab, analytics: AnalyticsTab,
+  execution: ExecutionTab, models: ModelsTab, prompts: PromptsTab, appearance: AppearanceTab, notifications: NotificationsTab, analytics: AnalyticsTab,
   connections: ConnectionsTab, organizations: OrganizationsTab,
   devices: DevicesTab, recording: RecordingTab, computer: ComputerTab,
   ...WORKSPACE_PANELS,
@@ -44,7 +45,7 @@ const { named, workspace, name, mark, pages } = useWorkspacePages();
 const entry = ({ id, label }: { id: string; label: string }) => ({ id, label, to: { path: '/settings', query: { tab: id, ...(named.value && { of: named.value }) } } });
 const group = (title: string, ...entries: [string, string][]) => ({ name: title, entries: entries.map(([id, label]) => entry({ id, label })) });
 const groups = computed(() => [
-  group('Preferences', ['execution', 'Execution'], ['models', 'Models'], ['appearance', 'General'], ['notifications', 'Notifications'], ['recording', 'Recording']),
+  group('Preferences', ['execution', 'Execution'], ['models', 'Models'], ['prompts', 'System prompts'], ['appearance', 'General'], ['notifications', 'Notifications'], ['recording', 'Recording']),
   ...(workspace.value ? [{
     name: name.value, mark: mark.value,
     // The costs are known of the workspace on screen.

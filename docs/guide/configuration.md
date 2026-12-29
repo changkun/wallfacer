@@ -10,9 +10,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
 - **Parallel tasks**: how many tasks run at the same time in each workspace, 1 or more (`WALLFACER_MAX_PARALLEL`). A workspace can have a number of its own, in [its settings](workspaces.md#changing-one). The commands of [hooks](workspaces.md#hooks) are counted separately, two at a time.
-- **Prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Prevent sleep**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
-- **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
 
 How many commands of hooks run at once is only in the [settings file](#files-and-locations) (`WALLFACER_MAX_CHECKS`), because nearly nobody changes it. Once you have, it is shown here, with **Reset**.
 
@@ -214,7 +212,7 @@ Wallfacer asks GitHub when it starts and then once a day which version is the ne
 
 ## System prompt templates
 
-Built-in Go templates tell each agent what to do. There are eight. Settings → Execution → Prompts lists them by what they do:
+Built-in Go templates tell each agent what to do. There are eight. Settings → System prompts lists them by what they do, and a press on one opens its text:
 
 | In Settings | File | Purpose |
 |---|---|---|
@@ -227,7 +225,7 @@ Built-in Go templates tell each agent what to do. There are eight. Settings → 
 | Plan, no specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
 | Plan | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
 
-A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed, and refuses one that is not a valid template. **Reset** deletes the file.
+A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The page shows which prompts are changed, and refuses one that is not a valid template. It uses `/api/system-prompts`. **Reset** deletes the file.
 
 ## CLI reference
 

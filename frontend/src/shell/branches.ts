@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import type { FolderGit } from '../api/types.gen';
+import { listed } from '../lib/format';
 import { useSse } from '../lib/useSse';
 import { useShippingStore } from '../shipping/state';
 import { call } from '../stores/call';
@@ -27,8 +28,8 @@ export const useBranchesStore = defineStore('branches', () => {
   /** What the navigation says about commits that are not on both sides, and '' for none. */
   const words = computed(() => {
     const has = (count: 'behind_count' | 'ahead_count') => repositories.value.some((f) => f.has_remote && f[count] > 0);
-    const steps = [has('behind_count') && 'pull', has('ahead_count') && 'push'].filter(Boolean);
-    return steps.length ? `Commits to ${steps.join(' and ')}` : '';
+    const steps = [has('behind_count') && 'pull', has('ahead_count') && 'push'].filter((step) => step !== false);
+    return steps.length ? `Commits to ${listed(steps)}` : '';
   });
 
   const { page: shipping } = useShippingStore();

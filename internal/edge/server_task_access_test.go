@@ -153,7 +153,6 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 	// These name no task. TestRoutes_TasksOfAnotherPerson asks the lists of tasks.
 	withoutTask := []string{
 		"ListTasks", "StreamTasks", "SearchTasks", "ListArchivedTasks", "ListDeletedTasks", "ListTasksBehind", "ListTaskSizes", "ListTasksToLookAt", "ListSummaries",
-		"GenerateMissingTitles", "GenerateMissingOversight",
 		"ListRoutineRuns", "CreateRoutine",
 		"ListAgentSessions", "GetAgentCommands", "GetChatStarts",
 	}

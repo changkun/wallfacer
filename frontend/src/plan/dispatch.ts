@@ -3,7 +3,7 @@
 import { useRouter } from 'vue-router';
 import { ApiError, naming } from '../api/client';
 import type { SpecRefusal } from '../api/types';
-import { plural } from '../lib/format';
+import { plural, quoted } from '../lib/format';
 import { newTasks } from '../lib/links';
 import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
@@ -15,13 +15,6 @@ import { nameOf } from './specStatus';
 import { below } from './tree';
 
 type Refused = SpecRefusal & { folder: string };
-
-const quoted = (names: string[]) => names.map((n) => `“${n}”`);
-/** "“A”, “B” and “C”" */
-export function listed(names: string[]): string {
-  const all = quoted(names);
-  return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
-}
 
 /** A sentence of the server about a spec, with its title before it, or its path when the list does not have it. */
 export function aboutSpec(path: string, folder: string, sentence: string): string {
@@ -50,7 +43,7 @@ export function useDispatch() {
       ? 'This adds a task to the backlog.'
       : `This adds ${leaves.length} tasks to the backlog, one per spec.`;
     const wait = open.length
-      ? `\n\nIt depends on ${listed(open)}, which ${open.length === 1 ? 'is' : 'are'} not done and not dispatched. The new ${leaves.length === 1 ? 'task' : 'tasks'} will not wait for ${open.length === 1 ? 'it' : 'them'}.`
+      ? `\n\nIt depends on ${quoted(open)}, which ${open.length === 1 ? 'is' : 'are'} not done and not dispatched. The new ${leaves.length === 1 ? 'task' : 'tasks'} will not wait for ${open.length === 1 ? 'it' : 'them'}.`
       : '';
     return {
       title: chosen.length === 1 ? `Dispatch “${nameOf(chosen[0])}”?` : `Dispatch ${chosen.length} specs?`,

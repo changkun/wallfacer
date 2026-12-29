@@ -56,7 +56,7 @@ const most = computed(() => Math.max(1, ...all.value.map((r) => r.commits)));
 </script>
 
 <template>
-  <EnvironmentCards v-if="repository.deployed.length" :deployed="repository.deployed" />
+  <EnvironmentCards v-if="repository.deployed.length" :folder="repository.folder" :deployed="repository.deployed" />
   <LoadState v-if="hooked.error.value" :of="hooked" failed="The hooks after the releases could not be loaded." />
   <div v-if="all.some((r) => r.tasks)" class="releases__tool"><ChangeFilter v-model="only" /></div>
   <ol v-if="all.length" class="releases" aria-label="Releases">

@@ -13,6 +13,8 @@ export interface StageLine extends Fact {
   ahead: boolean;
   /** Where the text leads. */
   href?: string;
+  /** Stands in place of the text, and leads to its changes. */
+  commit?: string;
   /** What can be opened below the line. */
   below?: 'reviews' | 'checks';
 }
@@ -47,8 +49,8 @@ const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
   }),
   queue: ({ pull }) => ({ name: 'Queue', text: !pull?.queue ? '' : pull.queue.fails ? 'Failed' : `${nth(pull.queue.position)}${queueLeft(pull.queue.seconds)}` }),
   branch: (way, { state }) => ({
-    name: `On ${way.branch}`,
-    text: state === 'done' ? way.commit.slice(0, 8) : way.place ? factOf(way, way.branch).text : state === 'waits' ? 'Only on this computer' : needsUpdate(way) ? 'After an update' : '',
+    name: `On ${way.branch}`, commit: state === 'done' ? way.commit : undefined,
+    text: state === 'done' ? '' : way.place ? factOf(way, way.branch).text : state === 'waits' ? 'Only on this computer' : needsUpdate(way) ? 'After an update' : '',
   }),
   checks: ({ branch }, { state }) => ({
     name: `Checks on ${branch}`, text: { failed: 'Failed', done: 'Passed', runs: 'Running', waits: 'No result yet', ahead: '' }[state],
