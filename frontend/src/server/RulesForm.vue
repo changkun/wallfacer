@@ -28,8 +28,7 @@ const may = choices<RuleAlone>(MAY);
 const ALONE: Record<RuleAlone | '', string> = {
   '': 'Each workspace uses its own settings.',
   nothing: 'No task starts automatically, including scheduled tasks and routines.',
-  start: 'Starts tasks from the backlog, the schedule and routines, and fixes failures. People review and merge.',
-  judge: 'Starts, reviews and syncs tasks. People merge.',
+  start: 'Starts tasks from the backlog, the schedule and routines, and fixes failures. People merge.',
 };
 
 const ACCOUNTS = Object.keys(ACCOUNT) as ModelAccount[];
