@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -49,7 +50,7 @@ func newDriftWorkspace(t *testing.T) string {
 
 // completeTask fires the completion hook for the source spec's task.
 func completeTask(ws string, tester spec.DriftTester, base, tip string) {
-	SpecCompletionHook(func() []string { return []string{ws} }, tester)(store.Task{
+	SpecCompletionHook(func() []spec.Place { return spectest.In(ws) }, tester)(store.Task{
 		SpecSourcePath:   driftSource,
 		BaseCommitHashes: map[string]string{ws: base},
 		CommitHashes:     map[string]string{ws: tip},
@@ -63,7 +64,7 @@ func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
 	ws := newDriftWorkspace(t)
 	base := gitOutput(t, ws, "rev-parse", "HEAD")
 	writeTestSpec(t, ws, "internal/x/a.go", "package x\n")
-	writeTestSpec(t, ws, "internal/x/b.go", "package x\n")
+	writeTestSpec(t, ws, "internal/x/größe.go", "package x\n")
 	runGit(t, ws, "add", ".")
 	runGit(t, ws, "commit", "-m", "implement")
 	tip := gitOutput(t, ws, "rev-parse", "HEAD")
@@ -78,7 +79,7 @@ func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
 		return driftFree, nil
 	}), base, tip)
 
-	if want := []string{"internal/x/a.go", "internal/x/b.go"}; !slices.Equal(got.ChangedFiles, want) {
+	if want := []string{"internal/x/a.go", "internal/x/größe.go"}; !slices.Equal(got.ChangedFiles, want) {
 		t.Errorf("changed files = %v, want %v", got.ChangedFiles, want)
 	}
 	if !strings.Contains(got.Diff, "+package x") {

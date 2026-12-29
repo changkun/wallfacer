@@ -1,0 +1,5 @@
+/* Whose a task is, in the corner of its card. */
+.team-card__person {
+  display: inline-flex;
+  margin-right: 6px;
+}

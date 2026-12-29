@@ -9,7 +9,7 @@ const landing = (over: Partial<Landing>, id = 't1') => aTask({
 
 describe('a task that lands', () => {
   it('says its place, and then what is done with its work', () => {
-    expect(standing(landing({}))).toEqual({ text: 'Accepted', tone: 'run' });
+    expect(standing(landing({}))).toEqual({ text: 'Queued', tone: 'run' });
     expect(standing(landing({ in: { '/srv/app': { place: 2 } } }))).toEqual({ text: '2nd for main', tone: 'neutral' });
     expect(standing(landing({ step: 'rebase', in: { '/srv/app': { place: 1 } } }))).toEqual({ text: 'Rebasing', tone: 'run' });
   });

@@ -6,15 +6,18 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import { workspaceLabel } from '../lib/workspaceName';
+import type { Workspace } from '../api/types';
 import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceHooks from '../hooks/WorkspaceHooks.vue';
-import WorkspaceAccepting from './WorkspaceAccepting.vue';
+import { plural } from '../lib/format';
+import WorkspaceSpecs from '../plan/WorkspaceSpecs.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspaceLimits from './WorkspaceLimits.vue';
 import WorkspacePrograms from './WorkspacePrograms.vue';
+import WorkspaceReview from './WorkspaceReview.vue';
 import WorkspaceRules from './WorkspaceRules.vue';
 import WorkspaceTeams from './WorkspaceTeams.vue';
 import WorkspaceShipping from '../shipping/WorkspaceShipping.vue';
@@ -56,15 +59,21 @@ async function addFolder(path: string) {
   if (after.folders.length === folders.length) throw new Error('This folder is already in the workspace.');
 }
 
+/** How many specs are in the app of folders that no other workspace has: they go with this one. */
+const lostSpecs = (w: Workspace) => w.folders
+  .filter((f) => !workspaces.workspaces.some((other) => other.id !== w.id && other.folders.includes(f)))
+  .reduce((sum, f) => sum + w.specs_at[f].kept, 0);
+
 const deletion = useAction((id: string) => workspaces.remove(id), {
   failed: 'The workspace was not deleted.', done: 'The workspace was deleted.',
 });
 async function remove() {
   const w = workspace.value;
   if (!w) return;
+  const specs = lostSpecs(w);
   const sure = await dialog.confirm({
     title: `Delete workspace ${workspaces.nameOf(w.id)}?`,
-    message: 'This permanently deletes its tasks, chats, notes and working copies. Changes that are not merged yet are lost. The folders themselves are not deleted.',
+    message: `This permanently deletes its tasks, chats, notes${specs ? `, working copies and ${plural(specs, 'spec')} in the app` : ' and working copies'}. Changes that are not merged yet are lost. The folders themselves are not deleted.`,
     confirmLabel: 'Delete workspace',
     danger: true,
   });
@@ -84,6 +93,7 @@ async function remove() {
               <input v-model="name" class="field" type="text" :placeholder="workspaceLabel('', workspace.folders)" autocomplete="off" @change="saveName" @keydown.enter.prevent="saveName">
             </span>
           </label>
+          <WorkspaceSpecs v-if="workspace.folders.length" :workspace="workspace" :busy="saving.busy" @save="save" />
           <WorkspaceLimits :key="workspace.id" :workspace="workspace" />
           <div class="row">
             <span class="row-main"><span class="row-title">Share notes with agents</span></span>
@@ -103,7 +113,7 @@ async function remove() {
 
       <h3 class="workspace-heading">Folders</h3>
       <WorkspaceFolders
-        :folders="workspace.folders" :busy="saving.busy('folders')" :add="addFolder"
+        :folders="workspace.folders" :busy="saving.busy('folders')" :add="addFolder" :specs="(folder) => workspace!.specs_at[folder]?.kept ?? 0"
         @remove="save({ folders: workspace.folders.filter((f) => f !== $event) })"
       />
 
@@ -111,11 +121,11 @@ async function remove() {
         <h3 class="workspace-heading">Start command</h3>
         <WorkspacePrograms :workspace="workspace" :save="(programs) => workspaces.update(workspace!.id, { programs })" />
         <h3 class="workspace-heading">Hooks</h3>
-        <WorkspaceHooks :workspace="workspace" :save="(patch) => workspaces.update(workspace!.id, patch)" />
+        <WorkspaceHooks :workspace="workspace" :asks="workspaces.isActive(workspace.id)" :save="(patch) => workspaces.update(workspace!.id, patch)" />
         <h3 class="workspace-heading">Shipping</h3>
         <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
-        <h3 class="workspace-heading">Accepting work</h3>
-        <WorkspaceAccepting :workspace="workspace" :busy="saving.busy" @save="save" />
+        <h3 class="workspace-heading">Review</h3>
+        <WorkspaceReview :workspace="workspace" :busy="saving.busy" @save="save" />
         <template v-if="here.state?.linear">
           <h3 class="workspace-heading">Linear teams</h3>
           <WorkspaceTeams :workspace="workspace" :busy="saving.busy('linear_teams')" @save="save" />

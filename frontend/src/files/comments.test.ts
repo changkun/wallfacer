@@ -6,6 +6,7 @@ import { aThread, commentsOnFiles, said } from '../../tests/comments';
 import { fieldAtFoot, withFoot } from '../../tests/foot';
 import { aTask } from '../../tests/task';
 import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useEditorTabsStore } from './editorTabs';
 import FilesPage from './FilesPage.vue';
@@ -90,6 +91,23 @@ describe('a comment on code', () => {
     useEditorTabsStore().openFile('/w/app', '/w/app/specs/.archive/a.md', { line: 1 });
     await settle();
     expect(cards()[0].textContent).toContain('Words of c2');
+  });
+  it('is on the spec whose file is open, wherever that is', async () => {
+    const [app, docs] = ['/kept/specs/app-1/specs', '/w/lib/docs/specs'];
+    Object.assign(disk, { [`${app}/a.md`]: '# A\n', [`${docs}/b.md`]: '# B\n' });
+    threads = [on('c1', 'open', { folder: '/w/app', path: 'specs/a.md', from: 1, to: 1 }), on('c2', 'open', { folder: '/w/lib', path: 'specs/b.md', from: 1, to: 1 })];
+    await open('');
+    openWorkspace('one', ['/w/app', '/w/lib']);
+    Object.assign(useOpenWorkspaceStore().state!.workspace.specs_at, { '/w/app': { folder: '', dir: app, kept: 1 }, '/w/lib': { folder: 'docs/specs', dir: docs, kept: 0 } });
+    for (const [folder, path, id] of [[app, `${app}/a.md`, 'c1'], ['/w/lib', `${docs}/b.md`, 'c2']]) {
+      useEditorTabsStore().openFile(folder, path, { line: 1 });
+      await settle();
+      expect(cards().map((card) => card.textContent)).toEqual([expect.stringContaining(`Words of ${id}`)]);
+    }
+    await press('Comment on line 2');
+    await fill(field('Comment on line 2'), 'And then?');
+    await press('Comment', document.querySelector('.cm-content .code-editor__box:last-child')!);
+    expect(server.sent('POST /comments')).toMatchObject([{ folder: '/w/lib', path: 'specs/b.md' }]);
   });
   it('that a task has leads to the task', async () => {
     threads = [on('c1', 'given')];

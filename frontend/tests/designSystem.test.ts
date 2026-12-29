@@ -111,7 +111,9 @@ describe('only bars are glass', () => {
   it('and is on the bars that a page scrolls beneath, nowhere else', () => {
     const users = walk(resolve(root, 'src'), '.vue').filter((f) => /\bfrost\b/.test(read(rel(f)).split(/<style[^>]*>/)[0])).map((f) => f.split('/').at(-1)).sort();
     expect(users).toEqual([
-      'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue', 'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
+      'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue',
+      'FootPlace.vue', // the foot of a phone
+      'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
       'TaskDialog.vue', // the field for the message, over the end of each tab
     ]);
   });
@@ -273,27 +275,29 @@ describe('what a component may set by itself', () => {
 
   it('the monospace font is for what is run, edited or compared, and for no part of the interface', () => {
     expect(where('--font-mono')).toEqual([
+      'ActivityTab.vue .activity__raw',
       'AnswerView.vue .answer__why > code',
       'CheckLog.vue .check-log pre',
       'DiffFileView.vue .diff-lines',
+      'FaultShown.vue pre',
+      'FollowedOutput.vue .output pre',
       'HookForm.vue .field.mono',
       'LinesField.vue .lines-field > .field',
       'LostComments.vue .lost pre',
-      'OverviewTab.vue .overview__raw, .overview__problem > pre',
+      'OverviewTab.vue .overview__raw, .overview__problem',
       'ProgramCommands.vue .programs code',
       'ProgramForm.vue .field.mono',
-      'ProgramOutput.vue .output pre',
+      'ProgramOffer.vue .offer__row code',
       'ReleaseDialog.vue .release__error pre',
+      'RequirementShown.vue .shown > pre',
       'ShipFlow.vue .flow__command',
       'StepDetail.vue .detail pre',
       'StepDetail.vue .detail__line',
       'StepRow.vue .step__line > code',
+      'StoryLine.vue .happened__printed',
       'TaskLanding.vue .landing pre',
-      'TaskRequirements.vue .requirement__shown pre',
-      'TranscriptView.vue .transcript__raw',
       'WorkLine.vue code',
-      'WorkSummary.vue .summary__commands > pre',
-      'WorkspaceHooks.vue .hook.mono',
+      'WorkspaceHooks.vue .hook.mono, .hook-offer',
       'base.css code, pre, samp',
       'markdown-field.css .md-code',
       'markdown-field.css .md-field .cm-line.md-block',

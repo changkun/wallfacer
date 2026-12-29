@@ -1,47 +1,89 @@
 <script setup lang="ts">
-// A hook, to write down. The command is enough for most.
-import { onMounted, ref } from 'vue';
-import type { Hook } from '../api/types.gen';
+// A hook, to write down: a command, or an instruction for an agent. That alone is enough for most.
+import { computed, onMounted, ref } from 'vue';
+import { FILES } from '../agents/agentForm';
+import type { Hook, HookKind, HookMoment } from '../api/types.gen';
 import { minutes } from '../lib/format';
+import ModelField from '../models/ModelField.vue';
 import { useAction } from '../ui/action';
+import AppSegments from '../ui/AppSegments.vue';
 import MinutesField from '../ui/MinutesField.vue';
-import { tidied, USUAL_MINUTES } from './hooks';
+import { CHECKOUT, isInstruction, tidied } from './hooks';
 
-const props = defineProps<{ /** Undefined for a new one. */ hook?: Hook; save: (hook: Hook) => Promise<unknown>; remove: () => Promise<unknown> }>();
+const props = defineProps<{ moment: HookMoment; /** Undefined for a new one. */ hook?: Hook; save: (hook: Hook) => Promise<unknown>; remove: () => Promise<unknown> }>();
 const emit = defineEmits<{ close: [] }>();
 
-const draft = ref<Hook>({ name: '', within: '', windows: '', run: '', ...props.hook });
-const limit = ref<number | null>(props.hook?.minutes ?? USUAL_MINUTES);
-const all = ref(Object.keys(props.hook ?? {}).length > 1);
-const LIMITS = [5, 10, USUAL_MINUTES, 60, 120].map((value) => ({ value, label: minutes(value) }));
+const KINDS: { value: HookKind; label: string }[] = [{ value: 'command', label: 'Command' }, { value: 'instruction', label: 'Agent' }];
+const ACCESS = FILES.filter((f) => f.value !== 'none');
+const LIMITS = [{ value: 0, label: 'Default' }, ...[5, 10, 30, 60, 120].map((value) => ({ value, label: minutes(value) }))];
 
-const saving = useAction(() => props.save(tidied({ ...draft.value, minutes: limit.value === USUAL_MINUTES ? 0 : limit.value ?? 0 })), { failed: 'The hook was not saved.', inline: true });
+const kind = ref<HookKind>(props.hook && isInstruction(props.hook) ? 'instruction' : 'command');
+const asks = computed(() => kind.value === 'instruction');
+const draft = ref({ name: '', run: '', within: '', windows: '', ask: '', model: '', ...props.hook });
+const access = ref<string>(props.hook?.changes ? 'change' : 'read');
+const limit = ref<number | null>(props.hook?.minutes ?? 0);
+/** The files of `again` as one line. */
+const files = ref((props.hook?.again ?? []).join(', '));
+const all = ref(Object.keys(props.hook ?? {}).length > 1);
+
+/** What was written for the other kind is not saved. */
+function written(): Hook {
+  const { name, run, within, windows, ask, model } = draft.value;
+  const own = asks.value
+    ? { ask, model, changes: props.moment === 'done' && access.value === 'change' }
+    : { run, within, windows, again: files.value.split(',').map((file) => file.trim()).filter(Boolean) };
+  return tidied({ ...own, name, minutes: limit.value ?? 0 });
+}
+const missing = computed(() => !(asks.value ? draft.value.ask : draft.value.run).trim());
+const saving = useAction(() => props.save(written()), { failed: 'The hook was not saved.', inline: true });
 const removing = useAction(() => props.remove(), { failed: 'The hook was not deleted.', inline: true });
 const closeAfter = async (done: Promise<boolean>) => { if (await done) emit('close'); };
 
-const command = ref<HTMLInputElement | null>(null);
-onMounted(() => command.value?.focus());
+const form = ref<HTMLFormElement | null>(null);
+onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
 </script>
 
 <template>
-  <form class="hook-form" :aria-label="hook ? 'Edit hook' : 'New hook'" @submit.prevent="closeAfter(saving.run())">
-    <label>
+  <form ref="form" class="hook-form" :aria-label="hook ? 'Edit hook' : 'New hook'" @submit.prevent="closeAfter(saving.run())">
+    <!-- An agent works on what is there, and at a checkout there is nothing yet. -->
+    <AppSegments v-if="moment !== CHECKOUT" v-model="kind" class="hook-form__kind" compact label="Run" :options="KINDS" />
+    <label v-if="asks" class="hook-form__ask">
+      <span>Instructions</span>
+      <textarea v-model="draft.ask" class="field" rows="3" placeholder="Check that every new option is documented" />
+    </label>
+    <label v-else>
       <span>Command</span>
-      <input ref="command" v-model="draft.run" class="field mono" type="text" placeholder="make check, npm test, …" autocomplete="off" spellcheck="false">
+      <input v-model="draft.run" class="field mono" type="text" placeholder="npm ci, make check, …" autocomplete="off" spellcheck="false">
     </label>
     <template v-if="all">
       <label>
         <span>Name</span>
         <input v-model="draft.name" class="field" type="text" placeholder="Optional" autocomplete="off">
       </label>
-      <label>
-        <span>Working directory</span>
-        <input v-model="draft.within" class="field mono" type="text" placeholder="Repository root" autocomplete="off" spellcheck="false">
-      </label>
-      <label>
-        <span>Windows command</span>
-        <input v-model="draft.windows" class="field mono" type="text" placeholder="Same command" autocomplete="off" spellcheck="false">
-      </label>
+      <template v-if="asks">
+        <div v-if="moment === 'done'" class="hook-form__line">
+          <span>File access</span>
+          <AppSegments v-model="access" compact label="File access" :options="ACCESS" />
+        </div>
+        <div class="hook-form__line">
+          <span>Model</span>
+          <ModelField v-model="draft.model" framed label="Model" none="Same as the task" />
+        </div>
+      </template>
+      <template v-else>
+        <label>
+          <span>Working directory</span>
+          <input v-model="draft.within" class="field mono" type="text" placeholder="Repository root" autocomplete="off" spellcheck="false">
+        </label>
+        <label>
+          <span>Windows command</span>
+          <input v-model="draft.windows" class="field mono" type="text" placeholder="Same command" autocomplete="off" spellcheck="false">
+        </label>
+        <label v-if="moment === CHECKOUT">
+          <span>Rerun if changed</span>
+          <input v-model="files" class="field mono" type="text" placeholder="package-lock.json, …" autocomplete="off" spellcheck="false">
+        </label>
+      </template>
       <div class="hook-form__line">
         <span>Time limit</span>
         <MinutesField v-model="limit" :presets="LIMITS" label="Time limit" />
@@ -52,7 +94,7 @@ onMounted(() => command.value?.focus());
       <button v-if="hook" type="button" class="btn ghost danger" :disabled="removing.busy()" @click="closeAfter(removing.run())">Delete</button>
       <button v-if="!all" type="button" class="btn quiet at-edge" @click="all = true">More options</button>
       <button type="button" class="btn quiet hook-form__cancel" @click="emit('close')">Cancel</button>
-      <button type="submit" class="btn" :disabled="saving.busy()">Save</button>
+      <button type="submit" class="btn" :disabled="missing || saving.busy()">Save</button>
     </div>
   </form>
 </template>
@@ -70,8 +112,19 @@ label,
   align-items: center;
   gap: 2px 8px;
 }
-.hook-form__line {
+.hook-form__line,
+.hook-form__kind {
   justify-items: start;
+  justify-self: start;
+}
+.hook-form__ask {
+  align-items: start;
+}
+.hook-form__ask > span {
+  padding-top: 6px;
+}
+.hook-form__ask > .field {
+  resize: vertical;
 }
 label > span,
 .hook-form__line > span:first-child {

@@ -46,7 +46,7 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 // rule keeps from being tested or reviewed waits for them. So does work that was accepted
 // and came back.
 func (b *Board) readyToSubmit(t *store.Task) (ready, untested bool) {
-	if t.Status != store.TaskStatusWaiting || t.HasLeft() || t.IsCutOff() || t.IsTestRun || t.WaitsForAnswer() || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
+	if t.Status != store.TaskStatusWaiting || t.HasLeft() || isLeftToPerson(t) || t.IsTestRun || t.WaitsForAnswer() || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
 		return false, false
 	}
 	if b.reviewChosen() && canBeReviewed(t) {
@@ -56,6 +56,13 @@ func (b *Board) readyToSubmit(t *store.Task) (ready, untested bool) {
 		return true, true
 	}
 	return t.LastTestResult == "pass", false
+}
+
+// isLeftToPerson reports whether nothing follows by itself on the work of a waiting task,
+// because its agent was cut off or a hook has not passed the work.
+func isLeftToPerson(t *store.Task) bool {
+	_, held := t.NotPassed()
+	return held || t.IsCutOff()
 }
 
 // mergesCleanly reports whether no file of a task is in conflict, and whether
@@ -88,7 +95,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if err != nil {
 		return false // it was deleted
 	}
-	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.NotChecked > 0 || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
+	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.LacksSomething() || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
 		return false
 	}
 	ready, untested := b.readyToSubmit(t) // by the switches as they are now

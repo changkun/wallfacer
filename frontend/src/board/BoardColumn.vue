@@ -1,22 +1,23 @@
 <script setup lang="ts">
-// A column of a board: its head and its cards, which are the slot. One with nothing in it is a
-// narrow strip, which opens with a press and in which a dropped card can land.
+// A column of a board: its head and its cards, which are the slot. A press on the head folds it
+// into a narrow strip and opens it again. A dropped card can land in the strip.
 import GroupHead from '../ui/GroupHead.vue';
 import type { Group } from '../ui/groups';
 
-defineProps<{ of: Group<unknown>; filtered: boolean; folded: boolean; spent?: string }>();
-const emit = defineEmits<{ open: [] }>();
+defineProps<{ of: Group<unknown>; filtered: boolean; folded: boolean; canFold: boolean; spent?: string }>();
+const emit = defineEmits<{ fold: [] }>();
 </script>
 
 <template>
   <section class="board-column" :class="{ 'board-column--folded': folded }" data-board-column :aria-label="of.name">
     <template v-if="folded">
-      <button type="button" class="board-column__strip" :title="`Show ${of.name}`" @click="emit('open')"><GroupHead :of="of" :filtered="filtered" /></button>
+      <button type="button" class="board-column__strip" :title="`Expand ${of.name}`" aria-expanded="false" @click="emit('fold')"><GroupHead :of="of" :filtered="filtered" /></button>
       <slot name="strip" />
     </template>
     <div v-else class="board-column__tray">
       <header class="board-column__head frost">
-        <span class="board-column__name"><GroupHead :of="of" :filtered="filtered" :spent="spent" /></span>
+        <button v-if="canFold" type="button" class="board-column__name" :title="`Collapse ${of.name}`" aria-expanded="true" @click="emit('fold')"><GroupHead :of="of" :filtered="filtered" :spent="spent" /></button>
+        <GroupHead v-else :of="of" :filtered="filtered" :spent="spent" />
         <span class="board-column__controls"><slot name="controls" /></span>
       </header>
       <slot name="top" />
@@ -65,10 +66,21 @@ const emit = defineEmits<{ open: [] }>();
   white-space: nowrap;
 }
 .board-column__name {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  height: 26px;
+  margin-left: -7px;
+  padding: 0 7px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  cursor: pointer;
+}
+.board-column__name:hover {
+  background: var(--bg-hover);
 }
 .board-column__controls {
   display: flex;
@@ -113,7 +125,7 @@ const emit = defineEmits<{ open: [] }>();
     padding: 0;
   }
   .board-column__head::before,
-  .board-column__name {
+  .board-column__head > :not(.board-column__controls) {
     display: none;
   }
   .board-column__controls {

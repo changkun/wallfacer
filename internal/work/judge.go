@@ -5,9 +5,11 @@ package work
 
 import (
 	"context"
+	"slices"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -51,6 +53,30 @@ func (w *Work) Test(ctx context.Context, seen *store.Task, by store.Trigger, pro
 		h.left(ctx, seen, store.TaskStatusInProgress, by)
 		h.w.ws.Record(ctx, seen.ID, store.EventTypeSystem, map[string]string{"result": says, "test_prompt": prompt})
 		h.w.server.agents.TestBackground(seen.ID, prompt)
+		return nil
+	})
+}
+
+// RunHook runs a hook again that ran when the agents of a waiting task were done. What follows
+// is the same as after a turn, and how often its hooks have failed counts from here.
+func (w *Work) RunHook(ctx context.Context, id uuid.UUID, run string) error {
+	return w.alone(func(h held) error {
+		seen, err := h.task(ctx, id)
+		if err != nil {
+			return err
+		}
+		if seen.Status != store.TaskStatusWaiting {
+			return &StatusError{seen.Status}
+		}
+		at := slices.IndexFunc(seen.Hooks, func(r store.HookRun) bool { return r.ID == run && r.Moment == hooks.Done })
+		if at < 0 {
+			return ErrNotRepeatable
+		}
+		if err := h.w.ws.Tasks.CheckAgain(ctx, id); err != nil {
+			return err
+		}
+		h.left(ctx, seen, store.TaskStatusInProgress, store.TriggerUser)
+		h.w.server.agents.HooksBackground(id, seen.Hooks[at].Of)
 		return nil
 	})
 }

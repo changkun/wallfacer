@@ -22,13 +22,15 @@ const ui = useUiStore();
 const { groups, group } = props.parts.grouping;
 const { dragged } = props.parts.dropping;
 
-const { isFolded, open } = useFolding(() => board.view.empty);
-const columns = computed(() => groups.value.map((g) => ({ ...g, folded: isFolded(g) })));
+const { canFold, isFolded, turn } = useFolding('wallfacer-board-folded');
+/** The ID of a group is its own only among those of the same kind. */
+const keyOf = (id: string) => `${group.value}/${id}`;
+const columns = computed(() => groups.value.map((g) => ({ ...g, folded: isFolded(keyOf(g.id)) })));
 const order = computed(() => groups.value.map((g) => g.shown.map((c) => c.id).join()).join('|'));
 const archiveAsked = ref(false);
 function openArchive(id: string) {
   archiveAsked.value = true;
-  open(id);
+  turn(keyOf(id));
 }
 const isStatus = (g: Group, id: string) => group.value === 'status' && g.id === id;
 
@@ -38,7 +40,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
 
 <template>
   <BoardFrame ref="frame" :columns="columns" :order="order">
-    <BoardColumn v-for="g in columns" :key="g.id" :of="g" :filtered="board.filtered" :folded="g.folded" :spent="spentOn(g.shown)" @open="open(g.id)">
+    <BoardColumn v-for="g in columns" :key="g.id" :of="g" :filtered="board.filtered" :folded="g.folded" :can-fold="canFold" :spent="spentOn(g.shown)" @fold="turn(keyOf(g.id))">
       <template #controls><GroupControls :of="g" /></template>
       <template v-if="isStatus(g, 'backlog') && !barIsTight" #top>
         <button type="button" class="new-task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /> New task</button>

@@ -25,11 +25,11 @@ import (
 // values are replaced with sensible defaults (see Scaffold). Path is the
 // only required field.
 type ScaffoldOptions struct {
-	// Folder is the workspace folder that Path is relative to. Empty means the
-	// current directory.
-	Folder string
+	// Place is where the specs are that the new one belongs to. Empty means the current
+	// directory.
+	Place Place
 
-	// Path is the target spec file, e.g. "specs/local/auth-refactor.md".
+	// Path is the address of the new spec, e.g. "specs/local/auth-refactor.md".
 	// Must end in .md and live under a track directory (specs/<track>/...).
 	Path string
 
@@ -42,7 +42,7 @@ type ScaffoldOptions struct {
 	// Effort defaults to [EffortMedium].
 	Effort Effort
 
-	// Author defaults to the name that git has for the person in Folder, or
+	// Author defaults to the name that git has for the person in the folder of Place, or
 	// "unknown" when it has none.
 	Author string
 
@@ -55,7 +55,8 @@ type ScaffoldOptions struct {
 	// value here so generated content is stable.
 	Now time.Time
 
-	// Body follows the skeleton of the new file.
+	// Body is the text of the new file, with or without its heading. Without a text, the file
+	// has an outline to fill in.
 	Body string
 
 	// Force overwrites an existing file at Path. Without it, Scaffold
@@ -70,8 +71,8 @@ var (
 	ErrNotWritten = errors.New("the file could not be written")
 )
 
-// Scaffold creates the spec file at opts.Path with a valid header, a skeleton
-// and the given body, and returns where it is. It is the only place that writes
+// Scaffold creates the spec file at opts.Path with a valid header and the given text or
+// an outline, and returns where it is. It is the only place that writes
 // a new spec, so an agent never composes a header itself. An error that is
 // neither ErrExists nor ErrNotWritten names what is wrong with the options.
 func Scaffold(opts ScaffoldOptions) (string, error) {
@@ -79,17 +80,20 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 		return "", err
 	}
 	content := RenderSkeleton(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now)
-	if opts.Body != "" {
-		content += "\n" + strings.Trim(opts.Body, "\n") + "\n"
+	if text := strings.TrimSpace(opts.Body); text != "" {
+		if !strings.HasPrefix(text, "# ") {
+			text = "# " + opts.Title + "\n\n" + text
+		}
+		content = renderFrontmatter(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now) + "\n" + text + "\n"
 	}
-	path := filepath.Join(opts.Folder, filepath.FromSlash(opts.Path))
+	path := opts.Place.File(opts.Path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", errors.Join(ErrNotWritten, err)
 	}
 	err := writeNew(path, content)
 	if opts.Force && errors.Is(err, os.ErrExist) {
-		f := File{Folder: opts.Folder, Path: filepath.ToSlash(filepath.Clean(opts.Path)), Abs: path}
-		c := Change{folder: opts.Folder, turns: []turn{f.as(content)}}
+		f := File{Place: opts.Place, Path: filepath.ToSlash(filepath.Clean(opts.Path)), Abs: path}
+		c := Change{place: opts.Place, turns: []turn{f.as(content)}}
 		err = c.make()
 	}
 	if err != nil {
@@ -103,6 +107,7 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 
 // complete checks the options and fills in the defaults.
 func (o *ScaffoldOptions) complete() error {
+	o.Place = cmp.Or(o.Place, In(".", Usual))
 	if err := ValidateSpecPath(o.Path); err != nil {
 		return err
 	}
@@ -116,7 +121,7 @@ func (o *ScaffoldOptions) complete() error {
 	}
 	o.Title = cmp.Or(o.Title, TitleFromFilename(o.Path))
 	if o.Author == "" {
-		o.Author = authorIn(o.Folder)
+		o.Author = authorIn(o.Place.Folder)
 	}
 	if o.Now.IsZero() {
 		o.Now = time.Now()

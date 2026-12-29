@@ -7,6 +7,7 @@ package runnertest
 
 import (
 	"context"
+	"io"
 	"os"
 	"slices"
 	"sync"
@@ -41,6 +42,7 @@ type MockRunner struct {
 	EnvFilePath string
 	AgentLimit  int              // what MaxAgents returns
 	Backend     executor.Backend // starts the agents of the chats
+	HookLive    *livelog.Log     // what the hook prints that runs
 
 	// Recorded call arguments (mutex-protected for race-safety).
 	RunBackgroundCalls    []uuid.UUID
@@ -87,6 +89,9 @@ type MockRunner struct {
 	// answers.
 	FilesErr error
 	Disk     []runner.TaskFiles
+
+	// MakeReadyFn answers MakeReady when it is set.
+	MakeReadyFn func(taskID uuid.UUID, repeat bool, beside io.Writer) error
 
 	// Questions has what Question answers, by folder.
 	Questions map[string]*runner.Question
@@ -138,6 +143,17 @@ func (m *MockRunner) RunBackground(taskID uuid.UUID) {
 
 // TestBackground records the test as a run, too.
 func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
+
+// HooksBackground records the hooks as a run, too.
+func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
+
+// HookReader reads HookLive, whichever run is asked for.
+func (m *MockRunner) HookReader(string) *livelog.Reader {
+	if m.HookLive == nil {
+		return nil
+	}
+	return m.HookLive.NewReader()
+}
 
 // Land records the call. The task stays as it is.
 func (m *MockRunner) Land(taskID uuid.UUID) {
@@ -259,6 +275,14 @@ func (m *MockRunner) UseFiles(task *store.Task) (release func(), err error) {
 	folder := task.ID.String()
 	m.setHeld(folder, 1)
 	return sync.OnceFunc(func() { m.setHeld(folder, -1) }), nil
+}
+
+// MakeReady is MakeReadyFn, or finds that everything is ready.
+func (m *MockRunner) MakeReady(_ context.Context, taskID uuid.UUID, repeat bool, beside io.Writer) error {
+	if m.MakeReadyFn == nil {
+		return nil
+	}
+	return m.MakeReadyFn(taskID, repeat, beside)
 }
 
 // PutFilesAway answers with FilesErr.

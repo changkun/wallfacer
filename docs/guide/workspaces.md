@@ -29,46 +29,87 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | Setting | What it does |
 |---|---|
 | **Name** | What the workspace is called. |
+| **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
 | **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
 | **Parallel tests** | The same for tests. |
 | **Turns without you before a pause** | How many times in a row tasks can message each other without you. Then the task waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
 | **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
-| **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
+| **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
 | **Start command** | The commands that a [preview](preview.md) of a task runs. |
-| **Hooks** | Commands that must pass before a finished task is merged. See [Hooks](#hooks). |
+| **Hooks** | What runs in every task, such as the installation of packages, your tests, or an agent that looks at the result. See [Hooks](#hooks). |
 | **Shipping** | How a finished task is merged and released. See [Shipping](shipping.md#setup). |
 | **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. It is there once [Linear is connected](configuration.md#linear). |
-| **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |
+| **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
 
 A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.
 
 ## Hooks
 
-A hook is a command that Wallfacer runs at a certain moment of every task, such as `make check` or `npm test`. The hooks under **Before merging** run when a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all of them have passed.
+A hook runs at a certain moment of every task. It is a command, or an agent with instructions of yours.
 
-Press **+** to add one, and a hook to change or delete it. Only the command is needed. **More options** has the rest:
+| Moment | When it runs | Example |
+|---|---|---|
+| **After checkout** | In each new [working copy](#the-working-copy-of-a-task), before the agent starts | `npm ci` |
+| **When the agent is done** | Each time the agent has finished and the task would wait for you. It does not run while the agent asks you something. | `make test` |
+| **Before merging** | When a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all hooks have passed. | `make check` |
+
+Press **+** to add one, and a hook to change or delete it. A hook in grey is a suggestion from the files of your repository, such as a lock file. Press it to add it. Only the command, or the instructions of the **Agent**, are needed. **More options** has the rest:
 
 | Field | What it does |
 |---|---|
-| **Name** | What the hook is called in the settings, instead of its command. |
+| **Name** | What the hook is called, instead of its command or the first line of its instructions. |
 | **Working directory** | A folder in the repository in which the command runs, such as `frontend`. |
 | **Windows command** | The command on Windows, if it is a different one there. |
-| **Time limit** | After this time the command is stopped. |
+| **Rerun if changed** | Files, separated by commas. The hook runs again when one of them has changed. This is only for **After checkout**. |
+| **File access** | Whether the agent may change files. This is only for **When the agent is done**; at the other moments it can only read. |
+| **Model** | What the agent runs on. The default is the model of the task. |
+| **Time limit** | After this time the hook is stopped. The default is 15 minutes after checkout and 30 minutes otherwise. |
 
-They run one after the other. If one fails, the agent of the task gets the end of its output and goes on working, and after three attempts the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once.
+The hooks of a moment run one after the other. They run only in repositories that the task has changed, except after checkout.
 
 If the workspace has several folders, choose one under **Repository** to give it hooks of its own. They replace those of the workspace, and **Reset** removes them again.
 
-A hook starts in the working copy of the task and gets no input. What it changes in the files is not merged. These variables tell it more:
+### After checkout
+
+A working copy has the files that git keeps, and nothing that git ignores, such as installed packages. A hook after checkout adds what your project needs. It runs once in each working copy, and again
+
+- when one of its files under **Rerun if changed** has changed, for example because the agent added a package,
+- when the working copy had to be created again.
+
+A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. As many tasks run hooks at the same time as may run [tests](configuration.md#execution).
+
+If one fails before the agent has started, the task fails with "A hook failed" and the output. Correct the hook and press **Retry**. Later in a task, the agent gets the end of the output and repairs it. If the program is missing, or its time is over, the task fails also later. Its work stays.
+
+What a hook changes in files that git keeps is undone, because it would be part of the work. The history of the task names these files. Only when a preview runs the hooks, the changes stay, because you or the agent may be working in the files at that time. New files stay, unless git ignores them, and become part of the work.
+
+### When the agent is done
+
+Use this moment for your tests and for whatever the agent should put right before you look at its work. If a hook fails, the agent of the task gets the output and goes on working. When hooks have failed three times in a row, the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once. A message of yours lets the agent try three times again.
+
+**An agent** gets the task and the changes and follows your instructions, for example "Check that every new option is documented". What it finds goes to the agent of the task, like the output of a command. If it may change files, it works before the commands, and its changes become part of the work. The agent of the task then tests the work again. So does what a command changes, such as a formatter. The history of the task names the files.
+
+Each hook has a line in the [checks](board.md#checks) of the task. The [automation](automation.md#merging) leaves work alone that a hook has not passed. You can still merge it.
+
+A hook that has passed runs again only when files have changed since, also before merging.
+
+### Before merging
+
+If a hook fails, the agent of the task gets the end of its output and goes on working, and after three attempts the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once. What a hook changes in the files is not merged.
+
+An agent looks at the work before the commands run. Meanwhile other tasks are merged.
+
+### What a hook gets
+
+A command starts in the working copy of the task and gets no input. These variables tell it more:
 
 | Variable | Value |
 |---|---|
-| `WALLFACER_MOMENT` | `landing` |
+| `WALLFACER_MOMENT` | `made` after checkout, `done` when the agent is done, or `landing` before merging |
 | `WALLFACER_TASK` | The ID of the task |
 | `WALLFACER_FOLDER` | Your folder of the repository, which the command should not change |
-| `WALLFACER_COMMIT` | The last commit of the work |
-| `WALLFACER_BASE` | The commit that the work was put on, so `git diff $WALLFACER_BASE` shows it |
+| `WALLFACER_BASE` | The commit that the work begins at, so `git diff $WALLFACER_BASE` shows it |
+| `WALLFACER_COMMIT` | Before merging, the last commit of the work |
 
 ## Branches
 
@@ -95,13 +136,13 @@ The list that opens with a press on the branch also names the tasks that are mer
 
 When a task starts, Wallfacer makes a copy of each repository in a folder of its own under `~/.wallfacer/worktrees/`, on a branch `task/…`. The agent works there. The copy takes little space, because it uses the history of your repository. Your branches and your stash are left as they are. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
 
-**Accept** has the work [merged](board.md#merging), and the copy is removed then. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
+**Merge** brings the work [onto its branch](board.md#merging), and the copy is removed then. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
 
 After 7 days without use, or when you archive the task, the files of the copy are deleted to free space. The changes are kept, and the files are written again when the task goes on; only what git ignores has to be installed again. **Settings › Storage** shows what each task takes, and **Free space** does this at once.
 
 ### Folders without git
 
-The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Accept** writes the changed files back. If you have changed one of them in the meantime, the agent brings both versions together, and you look at the result and press **Accept** again. There are no branches, and nothing to push.
+The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Merge** writes the changed files back. If you have changed one of them in the meantime, the agent brings both versions together, and you look at the result and press **Merge** again. There are no branches, and nothing to push.
 
 ## The terminal
 

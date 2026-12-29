@@ -94,8 +94,6 @@ describe('the steps', () => {
     const reader = createEventReader();
     reader.push(`${lines(at(0, init), at(3000, { kind: 'thinking', text: 'Hm.' }), at(3100, uses('Bash', { command: 'make' }, 'x')), at(9100, ended('x')))}\n`);
     expect(reader.rows().map((r) => r.to! - r.from!)).toEqual([3000, 6000]);
-    expect(reader.took()).toBe(9100);
-    expect(createEventReader().took()).toBeUndefined();
   });
 
   it('show once why the agent failed, though it may say it twice', () => {

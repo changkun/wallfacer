@@ -46,6 +46,8 @@ const props = withDefaults(defineProps<{
   line?: boolean;
   /** What else can be added at the foot of a phone, in one menu with the sources. */
   adds?: MenuItem[];
+  /** Without a frame: the text is what the window around it is for, and takes the room in it. */
+  bare?: boolean;
 }>(), { placeholder: undefined, rows: 3, sources: () => [], adds: () => [] });
 const emit = defineEmits<{
   'update:modelValue': [string];
@@ -194,7 +196,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 <template>
   <div
     ref="box" class="prompt-box md-field"
-    :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--foot': atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
+    :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': bare && !atFoot, 'md-field--foot': atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
     @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout"
   >
     <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />
@@ -360,6 +362,34 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* The text and the marks of the tools begin where everything else in the window does. */
+.md-field--bare {
+  --md-side: 0px;
+  flex: 1;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.md-field--bare > .md-field__tools {
+  padding: 0;
+  margin-left: -5px;
+}
+.md-field--bare > .prompt-box__bar {
+  padding: 0;
+  margin-left: -4px;
+}
+.md-field--bare > .md-field__text {
+  flex: 1;
+  display: flex;
+}
+.md-field--bare > .md-field__text :deep(.cm-editor) {
+  flex: 1;
+  min-width: 0;
+}
+.md-field--bare > .md-field__text :deep(.cm-editor .cm-content) {
+  padding-top: 4px;
 }
 /* A phone enlarges the page for smaller type when the field gets the focus. */
 @media (max-width: 720px) {

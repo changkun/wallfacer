@@ -7,7 +7,7 @@ import type { TaskPullRequests } from '../../api/types.gen';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
-import { useTaskActions } from '../actions';
+import { ACCEPT, useTaskActions } from '../actions';
 import { notConnected } from '../issues';
 import { loadPulls } from '../pull';
 
@@ -34,8 +34,8 @@ const { run, busy } = useTaskActions();
     <p v-if="!connected" class="pull__quiet"><RouterLink class="link" to="/settings?tab=github">Connect GitHub</RouterLink> to open pull requests.</p>
     <LoadState v-else :of="pull" :lines="1" failed="The pull request could not be loaded.">
       <template #default>
-        <button type="button" class="btn quiet" title="Accept the work and open a pull request" :disabled="busy(task)" @click="run(task, 'done', { pull_request: true })">
-          <AppIcon name="pull" :size="13" /> Open pull request
+        <button type="button" class="btn quiet" :title="ACCEPT.pull.title" :disabled="busy(task)" @click="run(task, 'done', { pull_request: true })">
+          <AppIcon name="pull" :size="13" /> {{ ACCEPT.pull.label }}
         </button>
       </template>
     </LoadState>

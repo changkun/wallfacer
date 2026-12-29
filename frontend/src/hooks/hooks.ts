@@ -1,16 +1,25 @@
 // The hooks of a workspace, and of those of its repositories that have a list of their own.
 import type { Workspace } from '../api/types';
-import type { Hook, HookMoment, Hooks } from '../api/types.gen';
+import type { FoundHook, Hook, HookMoment, Hooks } from '../api/types.gen';
 
 export type HooksPatch = { hooks: Hooks } | { hooks_of: Record<string, Hooks> };
 
-/** The time that the server gives a hook without a limit of its own. */
-export const USUAL_MINUTES = 30;
+/**
+ * When a working copy is made. Its hooks get the copy ready for what runs there: each once, and
+ * again when one of its files has changed.
+ */
+export const CHECKOUT: HookMoment = 'made';
 
-export const labelOf = (hook: Hook) => hook.name || hook.run;
+/** What an agent does, and not a command. */
+export const isInstruction = (hook: Hook) => !!hook.ask;
+
+export const labelOf = (hook: Hook) => hook.name || hook.run || (hook.ask ?? '').split('\n')[0];
 
 /** The list that a repository has for itself, or undefined where it follows the workspace. */
 export const ownList = (workspace: Workspace, folder: string, moment: HookMoment): Hook[] | undefined => workspace.hooks_of[folder]?.[moment];
+
+/** What runs in a repository at a moment, or in all of them without one. */
+export const listOf = (workspace: Workspace, folder: string, moment: HookMoment): Hook[] => ownList(workspace, folder, moment) ?? workspace.hooks[moment] ?? [];
 
 /** What to save so that a list counts for a repository, or for the workspace without one. */
 export function withList(workspace: Workspace, folder: string, moment: HookMoment, list: Hook[]): HooksPatch {
@@ -24,8 +33,24 @@ export function withoutList(workspace: Workspace, folder: string, moment: HookMo
   return { hooks_of: { ...workspace.hooks_of, [folder]: others } };
 }
 
+/** Where a suggestion for a repository is saved: for the workspace when that has only one. */
+const placeOf = (workspace: Workspace, { folder }: FoundHook) => (workspace.folders.length > 1 ? folder : '');
+
+/** The suggestions that a workspace does not have yet. */
+export const missingIn = (workspace: Workspace, found: readonly FoundHook[]) => found.filter((f) => !listOf(workspace, placeOf(workspace, f), f.moment)
+  .some((h) => h.run === f.hook.run && (h.within ?? '') === (f.hook.within ?? '')));
+
+/** What to save so that suggestions run. */
+export function withFound(workspace: Workspace, found: readonly FoundHook[]): HooksPatch {
+  const after = found.reduce((now: Workspace, f) => {
+    const place = placeOf(now, f);
+    return { ...now, ...withList(now, place, f.moment, [...listOf(now, place, f.moment), f.hook]) };
+  }, workspace);
+  return workspace.folders.length > 1 ? { hooks_of: after.hooks_of } : { hooks: after.hooks };
+}
+
 /** The hook as it is saved: without the spaces around what was typed, and without what says nothing. */
 export function tidied(hook: Hook): Hook {
-  const said = Object.entries(hook).map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value]).filter(([, value]) => value);
-  return { run: '', ...Object.fromEntries(said) as Partial<Hook> };
+  const said = Object.entries(hook).map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value]).filter(([, value]) => (Array.isArray(value) ? value.length : value));
+  return Object.fromEntries(said) as Hook;
 }

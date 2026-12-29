@@ -124,7 +124,7 @@ function begin(e: MouseEvent, day: number) {
   color: var(--ink);
   display: inline-grid;
   place-items: center;
-  min-width: 22px;
+  width: 22px;
   height: 22px;
 }
 .week__day.today .week__name {

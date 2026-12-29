@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { control, press, show, stores, windowIs, wordsOf } from '../../tests/page';
+import AppPanel from './AppPanel.vue';
 import { barIsTight, useBarPanel, useOneThing, type WayBack } from './bar';
 import BarMenu from './BarMenu.vue';
 import InBar from './InBar.vue';
@@ -91,8 +92,9 @@ describe('the way back from the one thing that a page shows', () => {
 describe('the menu of a tight bar', () => {
   const did: string[] = [];
   const Panel = {
+    components: { AppPanel },
     setup: () => useBarPanel(() => ({ id: 'display', label: 'Display' })),
-    template: '<div v-if="open" ref="panel" role="dialog" :style="style"><button>Order</button></div>',
+    template: '<AppPanel v-model:open="open" :anchor="anchor" label="Display"><button>Order</button></AppPanel>',
   };
   const Page = {
     components: { ...parts, BarMenu, Panel },

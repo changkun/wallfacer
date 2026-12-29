@@ -79,6 +79,6 @@ describe('the board on a phone', () => {
     await nextTick();
     await press('More actions');
     await press('Display');
-    expect(control('Empty columns')).toBeTruthy();
+    expect(control('Finished tasks')).toBeTruthy();
   });
 });

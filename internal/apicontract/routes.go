@@ -123,6 +123,11 @@ var Routes = []Route{
 		Tags:        []string{"workspaces"},
 	},
 	{
+		Method: http.MethodPost, Pattern: "/api/workspaces/{id}/move-specs", Name: "MoveSpecs",
+		Description: "Write the specs that the app has of a repository into a folder of it, and commit them there. All of them, or none.",
+		Tags:        []string{"workspaces", "specs"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace, Name: "GetWorkspace",
 		Description: "Get a workspace: its folders, its limit of parallel tasks, its automation switches and the state of its watchers.",
 		Tags:        []string{"workspaces"},
@@ -844,6 +849,11 @@ var Routes = []Route{
 		Tags:        []string{"production"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/hooks/proposals", Name: "FindHooks",
+		Description: "The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace.",
+		Tags:        []string{"workspaces"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/previews/proposals", Name: "FindPrograms",
 		Description: "The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started.",
 		Tags:        []string{"previews"},
@@ -1173,7 +1183,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/stop", Name: "StopTurn",
-		Description: "End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person.",
+		Description: "End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person. With wait, it waits for its person in any case.",
 		Tags:        []string{"tasks"},
 	},
 	{
@@ -1204,6 +1214,11 @@ var Routes = []Route{
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/test", Name: "TestTask",
 		Description: "Trigger the test agent for a task.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/again", Name: "RunHookAgain",
+		Description: "Runs a hook of a waiting task again that ran when its agent was done.",
 		Tags:        []string{"tasks"},
 	},
 	{
@@ -1251,7 +1266,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/output", Name: "ServeHookOutput",
-		Description: "What a run of a hook has printed, as text, once it has ended.",
+		Description: "What a run of a hook has printed, as text. While it runs, it is followed. With ?answer= it is what one of several agents has answered.",
 		Tags:        []string{"tasks"},
 	},
 	{

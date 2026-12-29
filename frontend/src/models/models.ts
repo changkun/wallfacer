@@ -95,6 +95,12 @@ export function logoOf(settings: Settings, choice: string): LogoName {
   return MAKERS.find(([name]) => name.test(wanted.toLowerCase()))?.[1] ?? 'several';
 }
 
+/** The logo and the name of the model of a task, where one is known. */
+export function modelMark(settings: Settings, task: Parameters<typeof modelOfTask>[1]): { logo: LogoName; name: string } | undefined {
+  const model = modelOfTask(settings, task);
+  return model ? { logo: logoOf(settings, model), name: modelName(settings, model) } : undefined;
+}
+
 const ownDefault = (settings: Settings, a: Account): ModelRow => ({ key: a.account, label: 'Default model', note: a.model ? modelName(settings, a.model) : undefined, group: a.label });
 
 /** The first list: a few models of each account, what is chosen now, and the ways to the others. */

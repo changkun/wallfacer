@@ -1,88 +1,4 @@
-/* A card of the board, for a task and for a routine. In the column of its state it has no
-   mark for that. */
-.task-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 9px 12px 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  transition:
-    box-shadow var(--dur-hover),
-    border-color var(--dur-hover);
-  /* A long column is laid out only where it is seen. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 104px;
-}
-.task-card--over {
-  background: transparent;
-}
-.task-card:hover {
-  border-color: var(--ink-4);
-}
-.task-card:has(.task-card__link:focus-visible) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-.task-card--fresh {
-  animation: ring 1.2s ease-out;
-}
-
-.task-card__state {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 20px;
-  font-size: var(--fs-10);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.task-card__live {
-  overflow: hidden;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.task-card__corner {
-  position: absolute;
-  z-index: 1; /* above the link */
-  top: 7px;
-  right: 6px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-}
-/* Its title begins where the state would stand, and leaves the corner free. */
-.task-card--unmarked .task-card__link {
-  padding-right: 48px;
-}
-.task-card__link {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-medium);
-  line-height: 1.35;
-  color: var(--ink);
-  text-decoration: none;
-  outline: none;
-}
-.task-card__link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  cursor: pointer;
-}
-.task-card--over .task-card__link {
-  color: var(--ink-2);
-}
+/* What a card has in the parts of its frame, see CardFrame.vue. */
 .task-card__naming {
   display: inline-flex;
   align-items: center;
@@ -92,7 +8,7 @@
 
 .task-card__inline {
   position: relative;
-  z-index: 1;
+  z-index: 1; /* above the link */
   margin-left: 4px;
   padding: 0 2px;
   border: none;
@@ -133,28 +49,6 @@
   color: var(--err-ink);
 }
 
-.task-card__foot,
-.task-card__facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 10px;
-}
-.task-card__foot {
-  min-height: 24px;
-  font-size: var(--fs-10);
-  line-height: 1.4;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-/* The step stays beside them, on however many lines they are. */
-.task-card__facts {
-  flex: 1;
-  min-width: 0;
-}
-.task-card__foot:has(.task-card__facts) {
-  flex-wrap: nowrap;
-}
 .task-card__named {
   display: inline-flex;
   align-items: center;
@@ -195,100 +89,31 @@ button.task-card__tag:hover {
   color: var(--warn-ink);
 }
 /* What is over is not urgent. */
-:is(.task-card--done, .task-card--cancelled) .task-card__tag {
+.task-card--over .task-card__tag {
   color: inherit;
 }
 .task-card__step {
   position: relative;
-  z-index: 1;
+  z-index: 1; /* above the link */
   height: 24px;
-  margin-left: auto;
   padding: 0 9px;
   font-size: var(--fs-sm);
 }
 .task-card__step--icon {
   width: 28px;
-  margin-right: -7px;
   padding: 0;
   color: var(--ink-3);
 }
 
-/* ---- one line of a list ---- */
-.task-card--row {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--r-sm);
-  background: none;
-  box-shadow: none;
-  contain-intrinsic-size: auto 40px;
-}
-.task-card--row:hover {
-  background: var(--bg-hover);
-}
-.task-card--row:has(.task-card__link:focus-visible) {
-  outline-offset: -2px;
-}
-/* The state stands before the title, and the corner behind everything. */
-.task-card--row :is(.task-card__state, .task-card__facts) {
-  display: contents;
-}
-.task-card--row .task-card__link {
-  flex: 0 1 auto;
-  min-width: 96px;
-  -webkit-line-clamp: 1;
-}
-.task-card--row :is(.task-card__notes, .task-card__excerpt) {
+.task-card--row .task-card__excerpt {
   flex: 0 100 auto;
   min-width: 0;
-  height: 1.4em;
-  color: var(--ink-3);
-}
-.task-card--row .task-card__notes {
-  overflow: hidden;
-}
-.task-card--row .task-card__excerpt {
+  height: 1.45em;
   -webkit-line-clamp: 1;
 }
-.task-card--row .task-card__foot {
-  flex: 1 0 auto;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-}
-.task-card--row .task-card__size {
-  justify-content: flex-end;
-  min-width: 88px;
-}
-.task-card--row .task-card__step {
-  margin-left: 0;
-}
-.task-card--row .task-card__step--icon {
-  margin-right: 0;
-}
-.task-card--row :is(.task-card__age, .task-card__live) {
-  order: 2;
-  min-width: 52px;
-  flex: none;
-  text-align: right;
-  font-size: var(--fs-10);
-  color: var(--ink-3);
-}
-.task-card--row .task-card__corner {
-  position: relative;
-  inset: auto;
-  order: 3;
-}
 @media (max-width: 768px) {
-  .task-card--row :is(.task-card__notes, .task-card__excerpt, .task-card__age, .task-card__live, .task-card__facts, .task-card__foot > :not(.task-card__step)) {
+  /* A name that takes the room of the title. The open task has the button. */
+  .task-card--row :is(.task-card__excerpt, .task-card__step--long) {
     display: none;
-  }
-  .task-card--row .task-card__link {
-    flex: 1;
-  }
-  .task-card--row .task-card__foot {
-    flex: none;
   }
 }

@@ -2,6 +2,7 @@
 import { beforeAll, expect, it, vi } from 'vitest';
 import { RouterView } from 'vue-router';
 import { aPage } from '../../tests/shipping';
+import { aSpec, aTree } from '../../tests/specs';
 import { withProjects } from '../../tests/projects';
 import { control, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
 import { routes } from '../router';
@@ -21,10 +22,10 @@ const texts = (selector: string) => [...document.querySelectorAll(selector)].map
 // Their files take longer than a test may.
 beforeAll(() => Promise.all(routes.map(async (r) => (r.component as (() => Promise<unknown>) | undefined)?.())), 60_000);
 
-/** Opens a page with nothing in it: what it asks for is not there. */
+/** Opens a page with little in it: one spec, and nothing else that it asks for. */
 async function open(address: string) {
   const pinia = stores();
-  serve({ 'GET /shipping': aPage(), 'GET /specs/tree': { nodes: [], progress: {} }, 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' } });
+  serve({ 'GET /shipping': aPage(), 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/export.md')] }), 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' } });
   useTaskStore().replace([]);
   const shown = await show(Console, { pinia, at: address, routes });
   await withProjects();

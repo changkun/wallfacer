@@ -30,6 +30,8 @@ const browser = await chromium.launch(BROWSER);
 const faults = new Map();
 const jobs = chosen().flatMap((name) => VIEWS.filter((v) => (!wanted.length || wanted.includes(v.name)) && fits(SCENES[name], v)).map((view) => ({ name, view })));
 let seen = 0;
+// What a scene answers in place of the server can break while another screen is looked at.
+process.on('unhandledRejection', (e) => faults.set(`a scene broke: ${String(e.stack).split('\n').slice(0, 4).join(' ')}`, []));
 process.once('SIGTERM', () => { tell(`stopped after ${seen} of ${jobs.length} screens`); process.exit(1); });
 await inParallel(jobs, AT_ONCE, async ({ name, view }) => {
   let wrong;

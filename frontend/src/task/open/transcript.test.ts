@@ -26,7 +26,11 @@ function open(over: Partial<Task> = {}, view = ref<View>('steps')) {
   const task = ref(aTask({ status: 'waiting', turns: 1, ...over }));
   return { task, view, ...scope.run(() => useTranscript(() => task.value, view))! };
 }
-const names = (t: ReturnType<typeof open>) => t.rows.value.map((r) => r.label);
+/** The steps, with the number of each turn after the first one, and "note" for what was said at the end of an earlier one. */
+const names = (t: ReturnType<typeof open>) => t.turns.value.flatMap((x, i, all) => [
+  ...(i ? [`Turn ${x.number}`] : []), ...x.rows.map((r) => r.label), ...(x.answer && i < all.length - 1 ? ['note'] : []),
+]);
+const answer = (t: ReturnType<typeof open>) => t.turns.value.at(-1)?.answer ?? '';
 
 beforeEach(() => { stores(); vi.useFakeTimers(); streams = []; scope = effectScope(); });
 afterEach(() => { scope.stop(); vi.useRealTimers(); });
@@ -50,7 +54,7 @@ describe('the output of the agents', () => {
     expect(last().url).toBe('/api/o/local/w/one/tasks/t1/logs?format=events&after=0');
     last().onText(turn(1) + tool(0) + says('Half.') + turn(2) + tool(1) + says('Done.'));
     last().onEnd();
-    expect([names(t), t.answer.value]).toEqual([['tool-0', 'note', 'Turn 2', 'tool-1'], 'Done.']);
+    expect([names(t), answer(t)]).toEqual([['tool-0', 'note', 'Turn 2', 'tool-1'], 'Done.']);
     t.task.value = { ...t.task.value, status: 'in_progress' };
     await nextTick();
     expect(streams).toHaveLength(2);
@@ -58,10 +62,10 @@ describe('the output of the agents', () => {
     expect(last().url).toContain('&after=2');
     last().onText(turn());
     vi.advanceTimersByTime(200);
-    expect(t.answer.value).toBe('Done.');
+    expect(answer(t)).toBe('Done.');
     last().onText(tool(2));
     vi.advanceTimersByTime(200);
-    expect([names(t), t.answer.value]).toEqual([['tool-0', 'note', 'Turn 2', 'tool-1', 'note', 'Turn 3', 'tool-2'], '']);
+    expect([names(t), answer(t)]).toEqual([['tool-0', 'note', 'Turn 2', 'tool-1', 'note', 'Turn 3', 'tool-2'], '']);
   });
 
   it('has the steps of the present turn once, when it is over', async () => {
@@ -73,7 +77,7 @@ describe('the output of the agents', () => {
     expect(last().url).toContain('&after=1');
     last().onText(turn(2) + tool(1) + says('Done.'));
     last().onEnd();
-    expect([names(t), t.answer.value]).toEqual([['tool-0', 'Turn 2', 'tool-1'], 'Done.']);
+    expect([names(t), answer(t)]).toEqual([['tool-0', 'Turn 2', 'tool-1'], 'Done.']);
   });
 
   it('is empty when the task begins again from nothing', async () => {

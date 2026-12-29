@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// What opens a list to choose from: the chosen value and an arrow.
+// What opens a list to choose from: the chosen value and an arrow. In a line of several, a
+// mark says what the value is of, and there is no arrow.
 import AppIcon from './AppIcon.vue';
+import type { IconName } from './icons';
 
-defineProps<{
+withDefaults(defineProps<{
   /** The chosen value in words. */
   text?: string;
   /** Shown without one. */
@@ -12,13 +14,25 @@ defineProps<{
   list?: string;
   /** Without a frame, for the content of a page: words and an arrow. */
   small?: boolean;
-}>();
+  /** One of several in a line under a text: a mark and the value. */
+  inline?: boolean;
+  /** The mark of one in a line. The slot "mark" takes its place. */
+  icon?: IconName;
+  /** The value is the one that holds without a choice. In a line it is grey. */
+  usual?: boolean;
+  /** What a press opens. */
+  opens?: 'listbox' | 'dialog';
+}>(), { text: undefined, placeholder: undefined, list: undefined, icon: undefined, opens: 'listbox' });
 </script>
 
 <template>
-  <button type="button" class="select-button" :class="{ small }" role="combobox" aria-haspopup="listbox" :aria-expanded="open" :aria-controls="open ? list : undefined">
+  <button
+    type="button" class="select-button" :class="{ small, inline, usual }" :role="opens === 'listbox' ? 'combobox' : undefined" :aria-haspopup="opens"
+    :aria-expanded="open" :aria-controls="open ? list : undefined"
+  >
+    <slot name="mark"><AppIcon v-if="icon" class="select-button__mark" :name="icon" :size="14" /></slot>
     <span class="select-button__value" :class="{ nothing: !text }">{{ text || placeholder }}</span>
-    <AppIcon class="select-button__caret" name="chevron-down" :size="14" />
+    <AppIcon v-if="!inline" class="select-button__caret" name="chevron-down" :size="14" />
   </button>
 </template>
 
@@ -49,10 +63,31 @@ defineProps<{
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
+.select-button.inline {
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  min-height: var(--h-control-sm);
+  padding: 1px 7px;
+  border-color: transparent;
+  background: none;
+  font-size: var(--fs-sm);
+}
+.select-button.inline.usual {
+  color: var(--ink-3);
+}
+/* A name that is still loading has its room. */
+.select-button.inline .select-button__value:empty {
+  min-width: 52px;
+}
+.select-button__mark {
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
 .select-button:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
-.select-button.small:is(:hover, [aria-expanded='true']) {
+.select-button:is(.small, .inline):is(:hover, [aria-expanded='true']) {
   border-color: transparent;
   background: var(--bg-hover);
   color: var(--ink);
@@ -60,6 +95,17 @@ defineProps<{
 .select-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+.select-button.inline:disabled {
+  background: none;
+  color: var(--ink-3);
+  opacity: 1;
+}
+@media (max-width: 720px) {
+  .select-button.inline {
+    min-height: 40px;
+    font-size: var(--fs-base);
+  }
 }
 .select-button__value {
   flex: 1;

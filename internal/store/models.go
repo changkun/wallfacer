@@ -4,6 +4,7 @@
 package store
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"maps"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
@@ -152,6 +154,9 @@ const (
 	SandboxActivityPullReview SandboxActivity = "pull-review"
 	// SandboxActivityAgentDraft is a usage-attribution-only activity for the draft of an agent.
 	SandboxActivityAgentDraft SandboxActivity = "agent-draft"
+	// SandboxActivityHook is a usage-attribution-only activity for the agent that follows the
+	// instruction of a hook.
+	SandboxActivityHook SandboxActivity = "hook"
 )
 
 // SandboxActivities lists activities that support per-activity sandbox routing.
@@ -200,7 +205,13 @@ const (
 	FailureCategoryModelCredential FailureCategory = "model_credential_missing"
 	// FailureCategorySilent marks a task that waits because its agent printed nothing for
 	// too long and was ended.
-	FailureCategorySilent  FailureCategory = "silent"
+	FailureCategorySilent FailureCategory = "silent"
+	// FailureCategoryStopped marks a task whose person has ended the turn of its agent. It is
+	// set as soon as they ask for it, so also while the agent still ends.
+	FailureCategoryStopped FailureCategory = "stopped"
+	// FailureCategoryHook marks a task of which a hook has not passed that has to before an
+	// agent can work. The same command would fail again, so it is not retried by itself.
+	FailureCategoryHook    FailureCategory = "hook"
 	FailureCategoryUnknown FailureCategory = "unknown"
 )
 
@@ -217,6 +228,8 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategoryCommit,
 		FailureCategoryModelCredential,
 		FailureCategorySilent,
+		FailureCategoryStopped,
+		FailureCategoryHook,
 		FailureCategoryUnknown:
 		return category, true
 	default:
@@ -262,9 +275,12 @@ type Task struct {
 	// Evidence counts the requirements for which an agent has shown something, and the others. It
 	// is right while the task waits; before, those that nobody has begun with are not in it.
 	// What it has shown is in [Store.Evidence].
-	Evidence      evidence.Count `json:"evidence,omitzero"`
-	PromptHistory []string       `json:"prompt_history,omitempty"`
-	RetryHistory  []RetryRecord  `json:"retry_history,omitempty"`
+	Evidence evidence.Count `json:"evidence,omitzero"`
+	// Unchanged is set once its agents have ended their work without a changed file. It is not
+	// set for a task that waits since before there was evidence, of which nobody knows.
+	Unchanged     bool          `json:"unchanged,omitzero"`
+	PromptHistory []string      `json:"prompt_history,omitempty"`
+	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
 	// ExecutionAttempt counts the times that the task was begun, from 1. RetryHistory has only
 	// the last of them.
 	ExecutionAttempt int        `json:"execution_attempt"`
@@ -277,8 +293,12 @@ type Task struct {
 	// Steps are the turns of the agents in the present attempt, the first one first. A task
 	// that is in progress has those that work now among them.
 	Steps []StepRun `json:"steps,omitempty"`
-	// Hooks are the last run of each hook in each folder, the last one last, see [HookRun].
+	// Hooks are the last run of each hook in each folder, in the order in which these ran for the
+	// first time, see [HookRun].
 	Hooks []HookRun `json:"hooks,omitempty"`
+	// HookRounds is how many times in a row the agent was done and hooks failed on its work,
+	// without a word from the person.
+	HookRounds int `json:"hook_rounds,omitzero"`
 	// Conversations are, by the short name of an agent, where it goes on. SessionID is the one
 	// of the agent that has changed the files last.
 	Conversations     map[string]Conversation        `json:"conversations,omitempty"`
@@ -398,6 +418,10 @@ type Task struct {
 	// FromChat is where in the chats of the workspace the task was proposed, or nil. The
 	// chat may have been deleted since.
 	FromChat *ChatOrigin `json:"from_chat,omitzero"`
+
+	// FromEvent is the event at which the task was started, or nil. The event may have been
+	// moved or deleted since.
+	FromEvent *EventOrigin `json:"from_event,omitzero"`
 
 	// About is what outside of this computer the task is for, or nil.
 	About *About `json:"about,omitzero"`
@@ -531,14 +555,11 @@ func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
 }
 
-// Label names the task for a person: its title or, as long as it has none, the
-// first line of its prompt.
+// Label names the task for a person: its title or, as long as it has none, what its
+// prompt begins with.
 func (t *Task) Label() string {
-	if t.Title != "" {
-		return t.Title
-	}
 	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
-	return strings.TrimSpace(first)
+	return cmp.Or(t.Title, headline.Title(t.Prompt), first)
 }
 
 // Tombstone records when and why a task was soft-deleted.
@@ -593,12 +614,12 @@ const (
 
 // OversightPhase is a logical grouping of related agent activities within a task run.
 type OversightPhase struct {
+	// Timestamp is when the first thing that belongs to it was done, or when its turn began where
+	// the output has no times.
 	Timestamp time.Time `json:"timestamp"`
+	Turn      int       `json:"turn,omitzero"` // the one it begins in; summaries of earlier versions have none
 	Title     string    `json:"title"`
 	Summary   string    `json:"summary"`
-	ToolsUsed []string  `json:"tools_used,omitempty"`
-	Commands  []string  `json:"commands,omitempty"`
-	Actions   []string  `json:"actions,omitempty"`
 }
 
 // TaskOversight holds the aggregated high-level summary of a task's agent execution trace.

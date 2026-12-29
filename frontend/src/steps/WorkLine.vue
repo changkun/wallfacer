@@ -3,7 +3,7 @@
 // has thought. It is there from the first second on, where the person looks.
 import { computed } from 'vue';
 import { elapsed, tokens } from '../lib/format';
-import { inFolder, within } from '../lib/paths';
+import { within } from '../lib/paths';
 import { useNow } from '../lib/useNow';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
@@ -20,7 +20,7 @@ const time = computed(() => {
 const exactly = computed(() => {
   const { row } = props.now;
   if (!row?.path) return row?.preview;
-  const file = (inFolder(row.path, workspace.pagesFolder) ?? within(row.path, props.folders))?.label ?? row.path;
+  const file = (workspace.inApp(row.path) ?? within(row.path, props.folders))?.label ?? row.path;
   return file.includes('/') ? file : undefined;
 });
 </script>

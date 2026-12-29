@@ -10,14 +10,15 @@ const props = defineProps<{
   not?: string;
 }>();
 const chosen = defineModel<string[]>({ required: true });
+const open = defineModel<boolean>('open', { default: false });
 
 const tasks = useTaskStore();
 watch(chosen, (ids) => {
-  for (const id of ids) tasks.load(id).catch(() => { /* The chip shows the ID. */ });
+  for (const id of ids) tasks.load(id).catch(() => { /* The list shows the ID. */ });
 }, { immediate: true });
 const others = computed(() => tasks.tasks.filter((t) => t.id !== props.not && t.kind !== 'routine').map((t) => ({ id: t.id, name: taskName(t), status: t.status })));
 </script>
 
 <template>
-  <TaskPicker v-model="chosen" :chosen="dependencies({ depends_on: chosen }, tasks.find)" :tasks="others" />
+  <TaskPicker v-model="chosen" v-model:open="open" :chosen="dependencies({ depends_on: chosen }, tasks.find)" :tasks="others" />
 </template>

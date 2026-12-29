@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -22,7 +23,7 @@ const (
 	handedIn = "$WALLFACER_TASK_DIR/evidence/evidence.json"
 	aPicture = "GIF89a of the dark theme" // the script of an agent has only text
 	// asksForEvidence is what an agent is told that has not handed in all of it.
-	asksForEvidence = "You have changed files, and this is missing"
+	asksForEvidence = "Files have changed, and this is missing"
 )
 
 // showing is a run that ends with text, writes files, and hands in evidence, or nothing for "".
@@ -34,6 +35,14 @@ func showing(text, evidence string, files map[string]string) reply {
 		rep.Files[handedIn] = evidence
 	}
 	return rep
+}
+
+// showChecked has the agent of a task show that it has checked its work.
+func (b *bench) showChecked(task *store.Task) {
+	b.t.Helper()
+	if err := b.store.KeepEvidence(b.t.Context(), task.ID, []evidence.Entry{{Says: "It works", By: evidence.Output, Run: "true", After: "exit code 0"}}, nil); err != nil {
+		b.t.Fatal(err)
+	}
 }
 
 // evidenceOf returns what is stored for a task, a line each, without the names of pictures.
@@ -140,7 +149,8 @@ func TestEdge_EvidenceInAnAnswer(t *testing.T) {
 	})
 }
 
-// TestEdge_EvidenceGetsOld has an agent change files after it has shown something.
+// TestEdge_EvidenceGetsOld has an agent change files after it has shown something. It is asked to
+// check again what it has left as it was, does so the first time, and the command prints the same.
 func TestEdge_EvidenceGetsOld(t *testing.T) {
 	t.Parallel()
 	const both = `{"requirements": [{"says": "It is dark", "by": "test", "run": "check", "after": "ok"}, {"says": "It is fast", "by": "output", "run": "time it", "after": "1 s"}]}`
@@ -148,6 +158,9 @@ func TestEdge_EvidenceGetsOld(t *testing.T) {
 		showing("dark", both, map[string]string{"theme.css": "dark"}),
 		says("I only looked."),
 		showing("darker", strings.Replace(both, "1 s", "2 s", 1), map[string]string{"theme.css": "darker"}),
+		showing("It is still dark.", strings.Replace(both, "1 s", "2 s", 1), nil),
+		showing("black", strings.Replace(both, "1 s", "3 s", 1), map[string]string{"theme.css": "black"}),
+		says("I do not know."),
 		held(showing("", "", map[string]string{"theme.css": "darkest"})),
 	}}))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
@@ -156,17 +169,62 @@ func TestEdge_EvidenceGetsOld(t *testing.T) {
 		t.Errorf("after a turn that changed nothing, %q is stored, want %q", got, want)
 	}
 	task = b.tell(task, "darker")
-	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast\n"; got != want {
-		t.Errorf("after a change %q is stored, want %q", got, want)
+	if asked := b.told(3); !strings.Contains(asked, asksForEvidence) || !strings.Contains(asked, "- It is dark: The files have changed since it was checked.") || strings.Contains(asked, "It is fast") {
+		t.Errorf("the agent is asked %q, want for what is old alone", asked)
+	}
+	if got, want := b.evidenceOf(task), "test: It is dark\noutput: It is fast\n"; got != want || task.Evidence != (evidence.Count{Shown: 2}) {
+		t.Errorf("after it was checked again %q is stored and counted %+v, want %q", got, task.Evidence, want)
+	}
+	task = b.tell(task, "black")
+	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast\n"; got != want || task.Evidence != (evidence.Count{Shown: 1, NotChecked: 1}) {
+		t.Errorf("after a change %q is stored and counted %+v, want %q", got, task.Evidence, want)
+	}
+	if file := readFile(filepath.Join(b.taskDir(task), "evidence", "evidence.json")); strings.Count(file, `"old": true`) != 1 {
+		t.Errorf("the agent finds %q, want a mark at what is old", file)
 	}
 
 	b.say(task, "darkest")
-	runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 4 })
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 7 })
 	writeFile(t, filepath.Join(task.WorktreePaths[b.cfg.Workspaces[0]], "theme.css"), "half")
 	b.StopAgents(task.ID)
 	b.settle()
 	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast (old)\n"; got != want {
 		t.Errorf("after a turn that was stopped %q is stored, want %q", got, want)
+	}
+}
+
+// TestEdge_EvidenceOfWorkThatWasRebased has an agent bring in what others have merged. That is no
+// change of its work unless there is a conflict.
+func TestEdge_EvidenceOfWorkThatWasRebased(t *testing.T) {
+	t.Parallel()
+	for name, conflicts := range map[string]bool{"in another file": false, "in the same file too": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b := newBench(t, []string{repo}, nil)
+			rebases := says("It is on main now.")
+			rebases.Mute, rebases.Git = true, [][]string{{"add", "-A"}, {"commit", "-qm", "dark"}, {"rebase", "-q", "-X", "theirs", "main"}}
+			b.follow(among(rule{Match: "", Replies: []reply{showing("dark", someEvidence, map[string]string{"theme.css": "dark"}), rebases, says("I do not know.")}}))
+			task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+			writeFile(t, filepath.Join(repo, "other.css"), "light")
+			if conflicts {
+				writeFile(t, filepath.Join(repo, "theme.css"), "light")
+			}
+			git(t, repo, "add", "-A")
+			git(t, repo, "commit", "-qm", "light")
+
+			want, turns := evidence.Count{Shown: 1}, 2
+			if conflicts {
+				want, turns = evidence.Count{NotChecked: 1}, 3
+			}
+			task = b.tell(task, "rebase it")
+			if git(t, task.WorktreePaths[repo], "log", "-1", "--format=%s", "HEAD~1") != "light" {
+				t.Fatal("the work is not on what others have merged")
+			}
+			if n := len(b.taskLaunches()); task.Evidence != want || n != turns {
+				t.Errorf("counted %+v after %d turns, want %+v after %d", task.Evidence, n, want, turns)
+			}
+		})
 	}
 }
 
@@ -183,6 +241,11 @@ func TestEdge_EvidenceAfterACrash(t *testing.T) {
 	b.RecoverOrphanedTasks(t.Context(), b.store)
 	if got := b.evidenceOf(task); got != "output: It works (old)\n" || exists(filepath.Dir(picture)) {
 		t.Errorf("stored is %q, and the picture is in the work: %v", got, exists(picture))
+	}
+	b.follow(among(rule{Match: "", Replies: []reply{says("What was I doing?")}}))
+	b.tell(task, "go on")
+	if file := readFile(filepath.Join(b.taskDir(task), "evidence", "evidence.json")); !strings.Contains(file, `"old": true`) {
+		t.Errorf("the agent finds %q, want a mark at what is old", file)
 	}
 }
 
@@ -214,11 +277,90 @@ func TestEdge_NothingToShow(t *testing.T) {
 	asks := writes("I wait.", "to: "+shortID(other)+"\nasks: yes\n\nDo you call it?")
 	asks.Mute, asks.Files["theme.css"] = true, "dark"
 	b.follow(among(rule{Match: "", Replies: []reply{says("It is a theme."), asks}}))
-	for range 2 {
+	for _, count := range []evidence.Count{{}, {NotChecked: 1}} {
 		task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "what is it?", Criteria: "It is dark"}))
-		if task.Status != store.TaskStatusWaiting || len(b.launchedWith(asksForEvidence)) != 0 {
-			t.Errorf("status %s, asked %q", task.Status, b.launchedWith(asksForEvidence))
+		if task.Status != store.TaskStatusWaiting || len(b.launchedWith(asksForEvidence)) != 0 || task.Evidence != count {
+			t.Errorf("status %s, asked %q, counted %+v, want %+v", task.Status, b.launchedWith(asksForEvidence), task.Evidence, count)
 		}
+	}
+}
+
+// TestEdge_NothingIsShown has an agent change files and show nothing, also when it is asked. It
+// stays so until the files are as they were.
+func TestEdge_NothingIsShown(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	undoes := says("It is as it was.")
+	undoes.Mute, undoes.Git = true, [][]string{{"clean", "-fdq"}}
+	b.follow(among(rule{Match: "", Replies: []reply{
+		says("It is a theme."), showing("dark", "", map[string]string{"theme.css": "dark"}), says("I have nothing."), says("Because."), undoes, says("Nothing is left."),
+	}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	for _, step := range []struct {
+		say   string // is empty for what the task was created with
+		count evidence.Count
+		turns int
+	}{{"", evidence.Count{}, 1}, {"make it dark", evidence.Count{Nothing: true}, 3}, {"why?", evidence.Count{Nothing: true}, 4}, {"undo it", evidence.Count{}, 6}} {
+		if step.say != "" {
+			task = b.tell(task, step.say)
+		}
+		if n := len(b.taskLaunches()); task.Evidence != step.count || n != step.turns {
+			t.Errorf("%q: counted %+v after %d turns, want %+v after %d", step.say, task.Evidence, n, step.count, step.turns)
+		}
+	}
+}
+
+// TestLanding_AsksAgainWhatWasChecked has the agent change work that was accepted, because it
+// conflicts or because a hook fails. What automation has accepted lands only when all of it was
+// checked again. What a person has accepted lands as it is.
+func TestLanding_AsksAgainWhatWasChecked(t *testing.T) {
+	t.Parallel()
+	resolves := reply{Git: [][]string{{"rebase", "-X", "theirs", "main"}}, Stdout: says("resolved").Stdout}
+	repairs := reply{Files: map[string]string{"fixed.txt": "yes"}, Git: [][]string{{"add", "fixed.txt"}, {"commit", "-m", "fix it"}}, Stdout: says("fixed").Stdout}
+	for name, tt := range map[string]struct {
+		by      store.Trigger
+		does    reply
+		again   bool // it checks its work again
+		stopped bool
+	}{
+		"a conflict, checked again":            {store.TriggerAutoSubmit, resolves, true, false},
+		"a conflict, not checked again":        {store.TriggerAutoSubmit, resolves, false, true},
+		"a failed hook, checked again":         {store.TriggerAutoSubmit, repairs, true, false},
+		"a failed hook, not checked again":     {store.TriggerAutoSubmit, repairs, false, true},
+		"not checked again, and no automation": {store.TriggerUser, repairs, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			replies := []reply{tt.does}
+			if !tt.again {
+				replies[0].Mute = true
+				replies = append(replies, says("I do not know."))
+			}
+			b := ships(t, here, taskRules(replies...), repo)
+			if tt.does.Files != nil {
+				b.checked(testrepo.Command(t, repo, "test -e fixed.txt"))
+			}
+			task := b.addWork("README.md", "task side")
+			commit(t, repo, "other.txt", "came in")
+			if tt.does.Files == nil {
+				commit(t, repo, "README.md", "main side")
+			}
+			before := git(t, repo, "rev-parse", "main")
+			got := b.acceptAs(task, store.Acceptance{By: tt.by})
+			if n := len(b.taskLaunches()); n != len(replies) {
+				t.Errorf("%d turns, want %d", n, len(replies))
+			}
+			if !tt.stopped {
+				wantDone(t, got)
+				return
+			}
+			wantStop(t, got, store.ProblemChanged, "has not checked all of it again. Have it check the rest, or select Merge again.")
+			if on := git(t, repo, "rev-parse", "main"); on != before {
+				t.Errorf("main is at %s, want nothing of the work there", on)
+			}
+			wantDone(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser}))
+		})
 	}
 }
 
@@ -284,14 +426,14 @@ func TestEdge_ThePrograms(t *testing.T) {
 	b, mgr, _ := newManagedBench(t, repo, among(rule{Match: "", Replies: []reply{says("ok")}}))
 	for _, ws := range mgr.Opened() {
 		if _, err := mgr.Update(ws.WorkspaceID, func(w *workspace.Workspace) error {
-			w.Programs = []preview.Program{{Name: "web", Folder: repo, Within: "site", Prepare: "npm ci", Start: "npm run dev -- --port {port}"}}
+			w.Programs = []preview.Program{{Name: "web", Folder: repo, Within: "site", Start: "npm run dev -- --port {port}"}}
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
-	want := "- web, in " + filepath.Join(task.WorktreePaths[repo], "site") + ": `npm ci` once, then `npm run dev -- --port {port}`"
+	want := "- web, in " + filepath.Join(task.WorktreePaths[repo], "site") + ": `npm run dev -- --port {port}`"
 	if told := b.told(0); !strings.Contains(told, want) {
 		t.Errorf("the agent is told %q, want %q in it", told, want)
 	}

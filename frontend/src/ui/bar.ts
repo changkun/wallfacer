@@ -4,8 +4,6 @@
 import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watchEffect } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { MenuItem } from './AppMenu.vue';
-import { useLayer } from './layers';
-import { usePlace } from './place';
 
 export type Place = 'beside' | 'tools';
 
@@ -78,17 +76,13 @@ export const useBarCommands = (of: () => BarCommand[]) => { commands.say(of); };
 export const barMenuButton = shallowRef<HTMLElement | null>(null);
 
 /**
- * For a button of a page's bar that opens a panel. A tight bar has a command in its menu in
+ * For a button of a page's bar that opens an AppPanel. A tight bar has a command in its menu in
  * place of the button, and the panel opens where the menu was.
  */
 export function useBarPanel(command: () => Omit<BarCommand, 'run'>) {
   const open = ref(false);
   const button = ref<HTMLElement | null>(null);
-  const panel = ref<HTMLElement | null>(null);
-  const close = () => { open.value = false; };
   const anchor = computed(() => button.value ?? barMenuButton.value);
-  const style = usePlace(anchor, panel, () => open.value, { align: 'end' });
-  useLayer(panel, () => open.value, { modal: false, anchor, close });
   useBarCommands(() => [{ ...command(), run: () => { open.value = true; } }]);
-  return { open, button, panel, style, close };
+  return { open, button, anchor };
 }

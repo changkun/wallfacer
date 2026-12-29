@@ -33,6 +33,8 @@ All switches are off at first, are stored with the workspace, and are changed wi
 - **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit, auto-review and waiting-sync, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
 - **A remote is asked once in a pass, and holds nobody up.** `waiting-sync` fetches each repository once for all waiting tasks and notes on each of them whether that worked. A fetch ends after two minutes (`gitremote.Limit`) and when the board closes, which is no failure. So does a pass that a request has started (`startPasses`).
 
+- **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-test, auto-review and auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) have failed three times or could not run. It is still put on newer commits.
+
 ### Starting Tasks
 
 Auto-promote fills the free places in the backlog's order: first the task that the longest chain of others depends on, then the higher one, then the older one. It passes over routines, tasks whose date is in the future, tasks that depend on one whose work has not landed, and tasks that a [chat](plan-mode.md#chats-about-a-task) is changing. A timer is set for the next date, so that a scheduled task starts on time.
@@ -98,7 +100,11 @@ Auto-submit commits a waiting task when one of these holds:
 
 In addition, the working copies must exist. Those of repositories with a remote must be level with their target branch and free of conflicts, and no fetch may have failed in the last five minutes, because the comparison would be out of date.
 
-Work with a requirement that was not checked (`Evidence.NotChecked`) is never accepted by automation, whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). A task without a requirement, neither given nor listed by its agent, is not held up by this.
+Work that has something not checked, or not since the files have [changed](task-lifecycle.md#evidence), is never accepted by automation (`Evidence.LacksSomething`), whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). When there is no requirement either, neither given nor listed by the agent, the task has `Evidence.Nothing`, and waits too.
+
+Only a task without a changed file has nothing to show and goes on (`Task.Unchanged`). The runner sets this at the end of a run, when no working copy differs from the commit that the work begins at, and takes it back when the next run begins. So it is not set after a run that has ended with the server, nor for a task that waits since a version without evidence.
+
+A landing asks the same again of work that automation has accepted (`wantChecked`), before its first step. The agent can have changed the work since, because of a conflict or a hook that failed. The task then waits for its person with the problem `changed`, and nothing is published. So the store counts also when a run ends in the line. What a person has accepted lands as it is. A pull request of such work is not merged either as long as something in it is not checked, since the board of a team can change what is asked for (`mergePulls`); a merge that somebody has asked the host for is theirs.
 
 ## Review
 
@@ -158,7 +164,7 @@ Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinishe
 
 Oversight is the summary of what an agent did, divided into phases. It lets a person check a result without reading the whole output. `GenerateOversight` in `internal/runner/oversight.go` writes the record of the turns (`turnrecord.go`) and has the agent Oversight read it.
 
-The record has, for each turn, what the agent said, every tool with its input and its answer, and what failed. It is as complete as the events, in which a long answer of a tool lacks its middle. Each entry has a number, counted through all turns. The agent answers for each phase with the number at which it begins, a title, a sentence or two and what was notable. The time, the tools and the commands of a phase come from the record (`phasesOf`), so they are complete, and the agent does not write them out again, which would be most of what it writes. A template of the person's own can still ask for them.
+The record has, for each turn, what the agent said, every tool with its input and its answer, and what failed. It is as complete as the events, in which a long answer of a tool lacks its middle. Each entry has a number, counted through all turns. The agent answers for each phase with the number at which it begins, a title and a sentence or two. The turn and the time of that entry come from the record (`phasesOf`), and by them the console puts the steps below their phase (`frontend/src/task/open/story.ts`). The agent does not list what was read or run, which would be most of what it writes and is there already. A template of the person's own can ask for the time instead of the number.
 
 A short record stands in the prompt; a longer one is a file for each turn, see [Long Material](workspaces-and-config.md#long-material).
 

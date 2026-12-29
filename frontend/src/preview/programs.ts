@@ -11,12 +11,12 @@ export function another(programs: readonly AppProgram[], folders: readonly strin
   const names = new Set(programs.map((p) => p.name));
   let name = 'app';
   for (let n = 2; names.has(name); n++) name = `app${n}`;
-  return { name, folder: folders[0] ?? '', within: '', prepare: '', start: '', variables: '' };
+  return { name, folder: folders[0] ?? '', within: '', start: '', variables: '' };
 }
 
 /** The programs without the spaces around what was typed. */
 export const tidied = (programs: readonly AppProgram[]): AppProgram[] => programs.map((p) => ({
-  ...p, name: p.name.trim(), within: p.within.trim(), prepare: p.prepare.trim(), start: p.start.trim(), variables: p.variables.trim(),
+  ...p, name: p.name.trim(), within: p.within.trim(), start: p.start.trim(), variables: p.variables.trim(),
 }));
 
 /** The end of an output for the agent: whole lines, and no more than it needs to see. */

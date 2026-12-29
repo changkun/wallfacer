@@ -2,7 +2,7 @@
 // Why nothing lands on the branch of a folder, and what gets it going again; nothing
 // where work lands. Commits of a person are never moved without a press here.
 import { computed } from 'vue';
-import { ApiError } from '../api/client';
+import { withNames } from '../api/client';
 import { plural } from '../lib/format';
 import { useWhileSeen } from '../ui/whileSeen';
 import { call } from '../stores/call';
@@ -27,16 +27,11 @@ const said = computed(() => {
     title: `Rebase your ${plural(here, 'commit')} onto the remote ${branch}`,
   };
 });
-/** The error with the names of the files in the way, which the server sends beside its sentence. */
-function withFiles(e: unknown): unknown {
-  if (!(e instanceof ApiError) || !Array.isArray(e.details.files) || !e.details.files.length) return e;
-  return new Error(`${e.message} (${e.details.files.join(', ')})`);
-}
 const settle = useAction(async () => {
   try {
     await call('POST /git/line-questions', { body: { folder: props.folder } });
   } catch (e) {
-    throw withFiles(e);
+    throw withNames(e, 'files');
   } finally {
     await questions.answer.reload();
   }

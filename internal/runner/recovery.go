@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -19,7 +20,8 @@ import (
 // the server stopped. Their agents ended with it.
 //
 //   - A task in progress waits for its user, who sees what there is. Without
-//     its worktree it fails.
+//     its worktree it fails. When its agent had finished and hooks ran on its work, they
+//     run again, see [Runner.KeepHooks].
 //   - A task that was landing stays in the line, see [Runner.KeepLine].
 //
 // The worktrees of tasks that are over are collected at the end.
@@ -29,7 +31,13 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 	for _, task := range tasks {
 		if task.Status == store.TaskStatusInProgress {
 			r.movePictures(task.ID, task.WorktreePaths)
-			recoverRun(ctx, r.recordIn(s, task.ID), task)
+			t := r.recordIn(s, task.ID)
+			if hooksRan(&task) && len(missingWorktrees(task)) == 0 {
+				t.openCopies(ctx, task)
+				r.hooking.goesOn(task.ID)
+				continue
+			}
+			recoverRun(ctx, t, task)
 		}
 	}
 	r.sendWhatIsLeft(tasks, s)
@@ -47,11 +55,7 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 		_ = t.force(store.TaskStatusFailed, store.TriggerRecovery) // logged; the next start tries again
 		return
 	}
-	for folder, dir := range task.WorktreePaths {
-		if c := (workcopy.Copy{Folder: folder, Dir: dir}); c.State() != workcopy.Lost { // a sync may have stopped in the middle
-			t.check("the end of a sync", errors.Join(c.Open(ctx), workcopy.Unlock(ctx, dir), gitbranch.Unpark(ctx, dir)))
-		}
-	}
+	t.openCopies(ctx, task)
 	if task.IsTestRun {
 		// It ended without a verdict, and can be started again.
 		t.endTest()
@@ -59,6 +63,46 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) == nil {
 		t.note("The server restarted while the agent was working, and the agent was stopped. Check its work, then message it or accept the task.")
 	}
+}
+
+// openCopies puts the working copies of a task in order after a sync that has stopped in the
+// middle.
+func (t taskRecord) openCopies(ctx context.Context, task store.Task) {
+	for folder, dir := range task.WorktreePaths {
+		if c := (workcopy.Copy{Folder: folder, Dir: dir}); c.State() != workcopy.Lost {
+			t.check("the end of a sync", errors.Join(c.Open(ctx), workcopy.Unlock(ctx, dir), gitbranch.Unpark(ctx, dir)))
+		}
+	}
+}
+
+// hooksRan reports whether the agents of a task in progress had finished and its hooks ran when
+// the server stopped: no agent has begun since, but those of the hooks.
+func hooksRan(task *store.Task) bool {
+	ofHooks := map[int]bool{}
+	var last store.HookRun
+	for _, run := range task.Hooks {
+		for _, answer := range run.Answers {
+			ofHooks[answer.Turn] = true
+		}
+		if run.Moment == hooks.Done && run.Started.After(last.Started) {
+			last = run
+		}
+	}
+	return last.ID != "" && !task.IsTestRun && !slices.ContainsFunc(task.Steps, func(s store.StepRun) bool {
+		return !ofHooks[s.Turn] && s.Started.After(last.Started)
+	})
+}
+
+// KeepHooks goes on with the hooks that ran on finished work when the server stopped, in every
+// workspace that is open or opened later. It returns when ctx ends.
+func (r *Runner) KeepHooks(ctx context.Context) {
+	r.atEveryOpening(ctx, func(h home) {
+		for _, task := range h.store.ListTasksByStatus(ctx, store.TaskStatusInProgress) {
+			if r.hooking.takesUp(task.ID) {
+				r.HooksBackground(task.ID, "")
+			}
+		}
+	})
 }
 
 // missingWorktrees returns the folders whose working copy is gone.

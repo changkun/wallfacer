@@ -86,7 +86,7 @@ func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
 	at := func(when, ws, name string) {
 		t.Helper()
 		t.Setenv("GIT_COMMITTER_DATE", when)
-		snapshot := SnapshotSpecs(t.Context(), []string{ws})
+		snapshot := SnapshotSpecs(t.Context(), spectest.In(ws))
 		spectest.WriteSpec(t, ws, name, "validated", "Text of "+name, nil, nil)
 		round := Round{Message: "write " + name, Reply: "Wrote it.", Thread: "chat"}
 		if _, err := commitSince(t.Context(), snapshot[0], round, nil); err != nil {
@@ -103,12 +103,12 @@ func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
 		{Workspace: first, Files: []string{"specs/b.md"}},
 		{Workspace: first, Files: []string{"specs/a.md"}},
 	} {
-		got, err := UndoRound(t.Context(), []string{first, second}, "chat")
+		got, err := UndoRound(t.Context(), spectest.In(first, second), "chat")
 		if err != nil || got.Workspace != want.Workspace || !slices.Equal(got.Files, want.Files) {
 			t.Errorf("undid %v in %s (%v), want %v in %s", got.Files, got.Workspace, err, want.Files, want.Workspace)
 		}
 	}
-	if _, err := UndoRound(t.Context(), []string{first, second}, "chat"); !errors.Is(err, ErrNothingToUndo) {
+	if _, err := UndoRound(t.Context(), spectest.In(first, second), "chat"); !errors.Is(err, ErrNothingToUndo) {
 		t.Errorf("error = %v, want ErrNothingToUndo", err)
 	}
 }

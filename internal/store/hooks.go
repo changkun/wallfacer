@@ -24,15 +24,39 @@ import (
 type HookRun struct {
 	ID     string       `json:"id"`
 	Name   string       `json:"name"` // what the hook was called at that time
+	Kind   hooks.Kind   `json:"kind"`
 	Moment hooks.Moment `json:"moment"`
-	Of     string       `json:"of"` // what ran, see [hooks.Hook.Of]
-	Folder string       `json:"folder"`
-	// Trees are the files that it ran on, as the tree of git, by folder.
-	Trees   map[string]string `json:"trees"`
-	Started time.Time         `json:"started"`
-	Ended   time.Time         `json:"ended,omitzero"`
+	Of     string       `json:"of"`     // what ran, see [hooks.Hook.Of]
+	Folder string       `json:"folder"` // empty when it is about all of the work
+	// Trees are the files that the outcome is about, as the tree of git, by folder: those that
+	// it ran on, with what it has changed in them when that stays.
+	Trees map[string]string `json:"trees"`
+	// Answers are those of the agents that work in the run, which a command has none of. The
+	// output of each is its answer.
+	Answers []HookAnswer `json:"answers,omitempty"`
+	Started time.Time    `json:"started"`
+	Ended   time.Time    `json:"ended,omitzero"`
 	// Outcome is empty while the hook runs.
 	Outcome hooks.Outcome `json:"outcome,omitempty"`
+}
+
+// HookAnswer is the part of one agent in a run.
+//
+//ts:export
+type HookAnswer struct {
+	Turn int `json:"turn"` // of the task, in which it works
+	// Model is what it has run on, once it has ended.
+	Model   string        `json:"model,omitempty"`
+	Outcome hooks.Outcome `json:"outcome,omitempty"`
+}
+
+// HookEnd is what a run has come to.
+type HookEnd struct {
+	Outcome hooks.Outcome
+	// Outputs are what the command has printed, or the answer of each agent.
+	Outputs []string
+	Answers []HookAnswer
+	Trees   map[string]string // nil when the files are as they were
 }
 
 // ErrHookRunNotFound is returned for a run that the task has not, or no more.
@@ -43,7 +67,14 @@ const mostHookRuns = 40
 
 const hookPrefix = "hooks/"
 
-func hookKey(run string) string { return hookPrefix + run + ".log" }
+func hookKey(run string, output int) string {
+	if output == 0 {
+		return hookPrefix + run + ".log"
+	}
+	return fmt.Sprintf("%s%s-%d.log", hookPrefix, run, output)
+}
+
+func (r HookRun) outputs() int { return max(1, len(r.Answers)) }
 
 // repeats reports whether r is an earlier run of the same hook at the same moment and place.
 func (r HookRun) repeats(next HookRun) bool {
@@ -58,62 +89,117 @@ func (t *Task) HasPassed(run HookRun) bool {
 	})
 }
 
-// BeginHook stores that a hook runs, in place of its last run in the same folder, and
-// returns the ID of the run.
+// HookOn returns the last run of the same hook at the same moment and place, when it was on the
+// same files.
+func (t *Task) HookOn(run HookRun) (HookRun, bool) {
+	at := slices.IndexFunc(t.Hooks, func(r HookRun) bool { return r.repeats(run) && maps.Equal(r.Trees, run.Trees) })
+	if at < 0 {
+		return HookRun{}, false
+	}
+	return t.Hooks[at], true
+}
+
+// NotPassed returns the first hook that ran when the work was done and has not passed it.
+func (t *Task) NotPassed() (HookRun, bool) {
+	at := slices.IndexFunc(t.Hooks, func(r HookRun) bool { return r.Moment == hooks.Done && r.Outcome != hooks.Passed })
+	if at < 0 {
+		return HookRun{}, false
+	}
+	return t.Hooks[at], true
+}
+
+// BeginHook stores that a hook runs, in the place of its last run in the same folder, and
+// returns the ID of the run. A task that has mostHookRuns loses the oldest for another one.
 func (s *Store) BeginHook(_ context.Context, id uuid.UUID, run HookRun) (string, error) {
 	run.ID, run.Started = uuid.NewString(), time.Now().UTC()
-	var gone []HookRun
+	var gone HookRun
 	err := s.mutateTask(id, func(t *Task) error {
-		t.Hooks = slices.DeleteFunc(t.Hooks, func(r HookRun) bool {
-			if r.repeats(run) {
-				gone = append(gone, r)
-			}
-			return r.repeats(run)
-		})
-		t.Hooks = append(t.Hooks, run)
-		if more := len(t.Hooks) - mostHookRuns; more > 0 {
-			gone = append(gone, t.Hooks[:more]...)
-			t.Hooks = slices.Delete(t.Hooks, 0, more)
+		if at := slices.IndexFunc(t.Hooks, run.repeats); at >= 0 {
+			gone, t.Hooks[at] = t.Hooks[at], run
+			return nil
 		}
+		if len(t.Hooks) == mostHookRuns {
+			gone = slices.MinFunc(t.Hooks, func(a, b HookRun) int { return a.Started.Compare(b.Started) })
+			t.Hooks = slices.DeleteFunc(t.Hooks, func(r HookRun) bool { return r.ID == gone.ID })
+		}
+		t.Hooks = append(t.Hooks, run)
 		return nil
 	})
 	if err != nil {
 		return "", err
 	}
-	for _, r := range gone {
-		if err := s.backend.DeleteBlob(id, hookKey(r.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			// Nothing reads it any more, and it goes with the task.
-			logger.Store.Warn("the output of an earlier run is still there", "task", id, "error", err)
-		}
+	if gone.ID != "" {
+		s.dropHookOutputs(id, gone)
 	}
 	return run.ID, nil
 }
 
-// EndHook stores how a run has ended and what it has printed.
-func (s *Store) EndHook(_ context.Context, id uuid.UUID, run string, how hooks.Outcome, output string) error {
-	if err := s.backend.SaveBlob(id, hookKey(run), []byte(output)); err != nil {
-		return fmt.Errorf("save the output of a hook: %w", err)
+func (s *Store) dropHookOutputs(id uuid.UUID, r HookRun) {
+	for n := range r.outputs() {
+		if err := s.backend.DeleteBlob(id, hookKey(r.ID, n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			// Nothing reads it any more, and it goes with the task.
+			logger.Store.Warn("the output of an earlier run is still there", "task", id, "error", err)
+		}
+	}
+}
+
+// EndHook stores what a run has come to.
+func (s *Store) EndHook(_ context.Context, id uuid.UUID, run string, end HookEnd) error {
+	for n, output := range end.Outputs {
+		if err := s.backend.SaveBlob(id, hookKey(run, n), []byte(output)); err != nil {
+			return fmt.Errorf("save the output of a hook: %w", err)
+		}
 	}
 	return s.mutateTask(id, func(t *Task) error {
 		at := slices.IndexFunc(t.Hooks, func(r HookRun) bool { return r.ID == run })
 		if at < 0 {
 			return ErrHookRunNotFound
 		}
-		t.Hooks[at].Ended, t.Hooks[at].Outcome = time.Now().UTC(), how
+		r := &t.Hooks[at]
+		r.Ended, r.Outcome, r.Answers = time.Now().UTC(), end.Outcome, end.Answers
+		if end.Trees != nil {
+			r.Trees = end.Trees
+		}
 		return nil
 	})
 }
 
-// HookOutput returns what a run has printed, once it has ended.
-func (s *Store) HookOutput(ctx context.Context, id uuid.UUID, run string) ([]byte, error) {
+// KeepHooks takes the runs at a moment off the task that are not of one of these. A hook that
+// is not set any more says nothing about the work, and neither does one in a folder that the
+// task has not changed.
+func (s *Store) KeepHooks(_ context.Context, id uuid.UUID, at hooks.Moment, these []HookRun) error {
+	var gone []HookRun
+	err := s.mutateTask(id, func(t *Task) error {
+		t.Hooks = slices.DeleteFunc(t.Hooks, func(r HookRun) bool {
+			old := r.Moment == at && !slices.ContainsFunc(these, r.repeats)
+			if old {
+				gone = append(gone, r)
+			}
+			return old
+		})
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, r := range gone {
+		s.dropHookOutputs(id, r)
+	}
+	return nil
+}
+
+// HookOutput returns what a run has printed once it has ended, or the answer of one of its
+// agents, by its place in the run.
+func (s *Store) HookOutput(ctx context.Context, id uuid.UUID, run string, answer int) ([]byte, error) {
 	t, err := s.GetTask(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(t.Hooks, func(r HookRun) bool { return r.ID == run }) {
+	at := slices.IndexFunc(t.Hooks, func(r HookRun) bool { return r.ID == run })
+	if at < 0 || answer < 0 || answer >= t.Hooks[at].outputs() {
 		return nil, ErrHookRunNotFound
 	}
-	return s.backend.ReadBlob(id, hookKey(run))
+	return s.backend.ReadBlob(id, hookKey(run, answer))
 }
 
 // stopHooks ends the runs that the server has not seen the end of.
@@ -123,4 +209,42 @@ func (t *Task) stopHooks() {
 			t.Hooks[i].Outcome = hooks.Stopped
 		}
 	}
+}
+
+// EndHooksFailed is EndTurn for work on which hooks have failed when it was done. The report
+// waits as a message for the agent, which goes on with it at once. When that has been the case
+// most times in a row without a word from the person, the task waits for them, and its work
+// does not land by itself.
+func (s *Store) EndHooksFailed(ctx context.Context, id uuid.UUID, report string, most int) (next TaskStatus, err error) {
+	return s.endWork(ctx, id, func(t *Task) bool {
+		t.put(Message{ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutCheck, Text: report, Sent: time.Now()})
+		t.HookRounds++
+		if t.HookRounds < most || t.hasNewsIn(TaskStatusWaiting) {
+			return true
+		}
+		t.Landing = nil
+		return false
+	})
+}
+
+// CheckAgain puts a task that waits to work on its hooks alone. A person wants it, so how often
+// they have failed counts from here.
+func (s *Store) CheckAgain(_ context.Context, id uuid.UUID) error {
+	return s.setStatus(id, func(t *Task) error {
+		if err := TaskMachine.Validate(t.Status, TaskStatusInProgress); err != nil {
+			return err
+		}
+		t.HookRounds = 0
+		t.enter(TaskStatusInProgress)
+		return nil
+	})
+}
+
+// HooksPassed stores that nothing is left of what hooks had against the work when it was done.
+func (s *Store) HooksPassed(_ context.Context, id uuid.UUID) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.HookRounds = 0
+		t.dropWaiting(AboutCheck)
+		return nil
+	})
 }
