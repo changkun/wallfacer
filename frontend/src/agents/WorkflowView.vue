@@ -70,7 +70,7 @@ function add(agent: string, at: number) {
 }
 
 const WAYS: { value: Coordination; label: string }[] = [
-  { value: 'sequence', label: 'In sequence' }, { value: 'lead', label: 'The first one hands out the work' }, { value: 'mesh', label: 'They hand it to each other' },
+  { value: 'sequence', label: 'In sequence' }, { value: 'lead', label: 'First agent delegates' }, { value: 'mesh', label: 'Agents hand off freely' },
 ];
 
 const problem = computed(() => problemOf(draft.value));
@@ -137,7 +137,7 @@ function started(task: string) {
     <p v-if="saving.error.value" class="workflow__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="!builtin" class="workflow__how">
       <div class="workflow__of"><span>Order</span> <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" /></div>
-      <label v-if="draft.how === 'mesh'" class="workflow__of"><span>Hand-offs in a row</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
+      <label v-if="draft.how === 'mesh'" class="workflow__of"><span>Max hand-offs</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
     </div>
     <WorkflowDrawing
       class="workflow__drawing" :stages="draft.stages" :how="draft.how" :offered="offered" :selected="step?.agent ?? ''" :agents="bySlug" :states="states"

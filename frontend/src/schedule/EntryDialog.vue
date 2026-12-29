@@ -55,6 +55,11 @@ const problem = computed(() => problemOfEntry(form.value, Date.now()));
 const task = computed(() => form.value.kind === 'task');
 /** It has no first day: the first run is on the next of its days. */
 const routine = computed(() => task.value && form.value.again);
+const title = computed(() => {
+  if (props.event) return props.event.occurrence ? 'Edit this event' : 'Edit event';
+  if (routine.value) return 'New routine';
+  return task.value ? 'New task' : 'New event';
+});
 const over = computed(() => !task.value && isOver(form.value, Date.now()));
 
 const KINDS = [{ value: 'event', label: 'Event' }, { value: 'task', label: 'Task' }] as const;
@@ -114,7 +119,7 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <AppDialog open :title="event ? 'Edit event' : routine ? 'New routine' : task ? 'New task' : 'New event'" size="wide" :before-close="mayLeave" @close="emit('close')">
+  <AppDialog open :title="title" size="wide" :before-close="mayLeave" @close="emit('close')">
     <div class="entry-form" @keydown="onKeydown">
       <input v-model="form.title" type="text" class="field entry-form__title" aria-label="Title" placeholder="Title" autocomplete="off" @keydown.enter="save">
       <AppSegments v-if="!event" v-model="form.kind" class="entry-form__kind" label="Type" :options="KINDS" compact />
@@ -131,8 +136,7 @@ function onKeydown(e: KeyboardEvent) {
           <span v-else-if="!form.again" class="entry-form__times">to <input v-model="form.lastDay" type="date" class="field" aria-label="Last day" :min="form.day"></span>
           <span v-if="endsLater(form) && !task">on {{ date(endOf(form)) }}</span>
           <label v-if="!task" class="entry-form__check"><input type="checkbox" :checked="form.allDay" :disabled="event?.other_repeat" @change="setAllDay(($event.target as HTMLInputElement).checked)"> <span>All day</span></label>
-          <p v-if="event?.occurrence" class="entry-form__note">Changes this event only, not the series</p>
-          <p v-else-if="event?.other_repeat" class="entry-form__note">Change the date in the calendar it is from</p>
+          <p v-if="event?.other_repeat" class="entry-form__note">Change the date in the calendar it is from</p>
         </div>
       </div>
       <div v-if="!event?.occurrence && !event?.other_repeat" class="entry-form__row">

@@ -155,8 +155,8 @@ test('a card opens its workflow, and the way back leads to all of them', async (
   expect(router.currentRoute.value.path).toBe('/agents/workflow/review-twice');
   expect(heading()).toBe('Review twice');
   await goTo(/^Team/);
-  expect(control('Order').textContent).toContain('They hand it to each other');
-  expect(textIn(field('Hand-offs in a row'))).toBe('4');
+  expect(control('Order').textContent).toContain('Agents hand off freely');
+  expect(textIn(field('Max hand-offs'))).toBe('4');
 });
 
 test('what is gone is said to be gone', async () => {
@@ -220,7 +220,7 @@ test('an agent gets the task with all answers, with one of them, or alone', asyn
   await press(/^Careful critic/, drawing());
   expect(control('Input').textContent).toContain('Task only');
   await press('Input');
-  await press('Task and the answer of Pathfinder');
+  await press('Task and result of Pathfinder');
   await press('Save');
   expect(saved()).toMatchObject({ input_from: 'scout', task_only: false });
   await press('Input');
@@ -229,7 +229,7 @@ test('an agent gets the task with all answers, with one of them, or alone', asyn
   expect(saved()).toMatchObject({ input_from: '', task_only: true });
   // The first one has nothing else to get, and nobody to work beside or to send back to.
   await press(/^Pathfinder/, drawing());
-  for (const name of ['Input', /^Runs at the same time/, 'Send back until it passes']) expect(() => control(name)).toThrow();
+  for (const name of ['Input', /^Parallel with/, 'Send back until it passes']) expect(() => control(name)).toThrow();
 });
 
 test('a workflow goes back to a fixed order for good', async () => {
@@ -313,9 +313,9 @@ test('a workflow becomes the one for new tasks', async () => {
 test('a workflow is tried with a task that starts at once', async () => {
   const { server, router } = await open('/agents/workflow/review-twice', { 'POST /tasks': aTask({ id: 'run-1', flow_id: 'review-twice' }), 'PATCH /tasks/run-1': {} });
   await press('Try');
-  expect(control('Start')).toHaveProperty('disabled', true);
+  expect(control('Create and start')).toHaveProperty('disabled', true);
   await fill(field('Prompt'), 'Mend the login');
-  await press('Start');
+  await press('Create and start');
   expect(server.sent('POST /tasks')[0]).toMatchObject({ prompt: 'Mend the login', flow: 'review-twice' });
   expect(server.sent('PATCH /tasks/run-1')).toEqual([{ status: 'in_progress' }]);
   expect(router.currentRoute.value.query.run).toBe('run-1');

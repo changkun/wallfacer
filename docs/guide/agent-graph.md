@@ -21,8 +21,8 @@ The drawing shows how each agent does. What you started is a task like any other
 
 | Workflow | What it does |
 |---|---|
-| Implement | One agent works on the task. |
-| Implement and check | A second agent tests the work and sends it back until it holds, at most 3 times. |
+| Implement | One agent |
+| Implement and check | A second agent tests until it passes, at most 3 times |
 
 They stay as they are. **Duplicate** gives you one that you can change.
 
@@ -64,8 +64,8 @@ A failure ends the run, and the task says why. With **Continue if it fails**, th
 
 **Order** above the drawing has two other ways beside **In sequence**:
 
-- **The first one hands out the work.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
-- **They hand it to each other.** Every agent can ask another one, and gets its answer. **Hand-offs in a row** is how often one can ask the next before an answer has come.
+- **First agent delegates.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
+- **Agents hand off freely.** Every agent can ask another one, and gets its answer. **Max hand-offs** is how often one can ask the next before an answer has come.
 
 They work one after the other, because they share one copy of the files. In one run, work is handed on at most 20 times. If you know the order beforehand, a fixed order is faster and costs less.
 
@@ -81,12 +81,12 @@ The quickest way is a template at the end of the page:
 
 | Template | What it does | Files |
 |---|---|---|
-| Reviewer | Reads a change as a careful colleague would. | reads |
-| Security check | Looks for ways to misuse what was changed. | reads |
-| Bug hunter | Finds the cause of a fault and proves it. | reads |
-| Test writer | Adds the tests that are missing and tries them. | changes |
-| Docs writer | Brings the documentation in line with the code. | changes |
-| Tidier | Makes code simpler without changing what it does. | changes |
+| Reviewer | Reviews code changes | reads |
+| Security check | Finds security issues | reads |
+| Bug hunter | Finds and reproduces bugs | reads |
+| Test writer | Adds missing tests | changes |
+| Docs writer | Updates the docs | changes |
+| Simplifier | Simplifies code | changes |
 
 A press opens a form with everything filled in. Change what you want, and press **Save**. The agent is yours then, and is not changed when the template is.
 

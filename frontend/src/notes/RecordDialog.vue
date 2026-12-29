@@ -21,7 +21,7 @@ const record = ref<HTMLElement | null>(null);
 
 <template>
   <AppDialog open title="Record" :initial-focus="() => record" @close="emit('close')">
-    <p v-if="!agreed" class="ask__agree">Get consent from everyone who will be recorded. Many countries require it by law.</p>
+    <p v-if="!agreed" class="ask__agree">Get consent from everyone before you record.</p>
     <fieldset v-if="shares" class="ask__what">
       <legend class="eyebrow">Audio</legend>
       <label><input v-model="call" type="radio" name="record" :value="false"> <span>Microphone</span></label>

@@ -122,7 +122,7 @@ test('one of a series is changed alone, stays open where it went, and its remind
   await press('Edit event');
   await press('Edit this event');
   expect(queries(server, ONE)).toEqual([{ calendar: PRIVATE.id }]);
-  expect(dialog().textContent).toContain('Changes this event only, not the series');
+  expect(dialog().querySelector('h2')!.textContent).toBe('Edit this event');
   expect(() => control('Repeat', dialog())).toThrow();
   expect(() => control('Calendar', dialog())).toThrow();
   await fill(field('From'), '20:00');
