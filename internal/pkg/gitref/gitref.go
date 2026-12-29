@@ -141,7 +141,7 @@ func home(repo gitfolder.Place, name string) string {
 }
 
 // packed returns the commit of a ref without a file, or "" when there is no such ref. It is false
-// for a repository that keeps its refs in another way: that has no folder for its branches.
+// for a repository that keeps its refs in another way.
 func packed(repo gitfolder.Place, name string) (commit string, ok bool) {
 	list, err := os.ReadFile(filepath.Join(repo.Common, "packed-refs"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -149,8 +149,7 @@ func packed(repo gitfolder.Place, name string) (commit string, ok bool) {
 	}
 	before, _, found := strings.Cut(string(list), " "+name+"\n")
 	if !found {
-		info, err := os.Stat(filepath.Join(repo.Common, "refs", "heads"))
-		return "", err == nil && info.IsDir()
+		return "", hasFiles(repo)
 	}
 	commit = before[strings.LastIndexByte(before, '\n')+1:]
 	return commit, IsHash(commit)

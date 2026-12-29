@@ -25,23 +25,23 @@ type refs struct {
 
 // refsOf reads the refs below some names.
 func refsOf(ctx context.Context, dir string, below ...string) (refs, error) {
-	out, err := output(ctx, dir, append([]string{"for-each-ref", "--format=%(refname) %(objectname) %(symref) %(HEAD)"}, below...)...)
+	all, err := gitref.Below(ctx, dir, below...)
 	if err != nil {
 		return refs{}, err
 	}
 	r := refs{at: map[string]string{}, sameAs: map[string]string{}}
-	for line := range strings.Lines(out) {
-		fields := strings.Fields(line)
-		if n := len(fields) - 1; fields[n] == "*" { // which no name can be
-			r.head, fields = fields[0], fields[:n]
-		}
-		if len(fields) == 3 {
-			r.sameAs[fields[0]] = fields[2]
+	for _, ref := range all {
+		if ref.SameAs != "" {
+			r.sameAs[ref.Name] = ref.SameAs
 		} else {
-			r.at[fields[0]] = fields[1]
+			r.at[ref.Name] = ref.Object
 		}
 	}
-	return r, nil
+	head, err := gitref.Branch(ctx, dir)
+	if name := "refs/heads/" + head; r.at[name] != "" {
+		r.head = name
+	}
+	return r, err
 }
 
 // below returns the refs of a repository that begin with one of the names.

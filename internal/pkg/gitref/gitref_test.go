@@ -99,6 +99,7 @@ func TestTheAnswersOfGit(t *testing.T) {
 				want[name], _ = git(t, dir, "rev-parse", "--quiet", "--verify", name+"^{commit}") // it fails when there is none
 			}
 			branch := run(t, dir, "branch", "--show-current")
+			refs := listOfGit(t, dir)
 			for _, name := range theNames {
 				if got, err := gitref.Tip(t.Context(), dir, name); err != nil || got != want[name] {
 					t.Errorf("%s is at %q, %v, want %q", name, got, err, want[name])
@@ -109,6 +110,9 @@ func TestTheAnswersOfGit(t *testing.T) {
 			}
 			if got, err := gitref.Branch(t.Context(), dir); err != nil || got != branch {
 				t.Errorf("the branch is %q, %v, want %q", got, err, branch)
+			}
+			if got := listOf(t, dir); got != refs {
+				t.Errorf("the refs are\n%s\nwant\n%s", got, refs)
 			}
 			if !c.reads {
 				return
@@ -125,7 +129,66 @@ func TestTheAnswersOfGit(t *testing.T) {
 			if got, err := gitref.Branch(t.Context(), dir); err != nil || got != branch {
 				t.Errorf("without git, the branch is %q, %v, want %q", got, err, branch)
 			}
+			if got := listOf(t, dir); got != refs {
+				t.Errorf("without git, the refs are\n%s\nwant\n%s", got, refs)
+			}
 		})
+	}
+}
+
+// theFolders are names below which there are refs, or none. The first one is below the second.
+var theFolders = []string{"refs/heads/deep/", "refs/heads", "refs/remotes", "refs/tags", "refs/wallfacer/none", "refs/wallfacer"}
+
+func listOf(t *testing.T, dir string) string {
+	t.Helper()
+	refs, err := gitref.Below(t.Context(), dir, theFolders...)
+	must(t, err)
+	var lines []string
+	for _, ref := range refs {
+		lines = append(lines, strings.TrimSpace(ref.Name+" "+ref.Object+" "+ref.SameAs))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func listOfGit(t *testing.T, dir string) string {
+	t.Helper()
+	list := run(t, dir, append([]string{"for-each-ref", "--format=%(refname) %(objectname) %(symref)"}, theFolders...)...)
+	return strings.ReplaceAll(list, " \n", "\n")
+}
+
+// What lies among the refs and is none does not count. Of some of it only git can say so.
+func TestBelow_WhatIsNoRef(t *testing.T) {
+	repo := aRepository(t)
+	at := run(t, repo, "rev-parse", "main")
+	put := func(name, content string) {
+		t.Helper()
+		file := filepath.Join(repo, ".git", "refs", "heads", name)
+		must(t, os.MkdirAll(filepath.Dir(file), 0o755))
+		must(t, os.WriteFile(file, []byte(content), 0o644))
+	}
+	put(".hidden/main", at+"\n")
+	put(".DS_Store", "anything")
+	put("main.lock", at+"\n")
+	run(t, repo, "symbolic-ref", "refs/remotes/origin/gone", "refs/remotes/origin/none")
+	want := listOfGit(t, repo)
+	t.Run("without git", func(t *testing.T) {
+		t.Setenv("PATH", "")
+		if got := listOf(t, repo); got != want {
+			t.Errorf("the refs are\n%s\nwant\n%s", got, want)
+		}
+	})
+	put("ma in", at+"\n") // as a program names a second copy
+	if got := listOf(t, repo); got != want {
+		t.Errorf("with a second copy of a file, the refs are\n%s\nwant\n%s", got, want)
+	}
+	put("ma in", "")
+	put("empty", "")
+	if got := listOf(t, repo); got != want {
+		t.Errorf("with an empty file, the refs are\n%s\nwant\n%s", got, want)
+	}
+	run(t, repo, "symbolic-ref", "refs/tags/newest", "refs/tags/v1") // a tag is an object of its own
+	if got, want := listOf(t, repo), listOfGit(t, repo); got != want || !strings.Contains(got, "refs/tags/newest") {
+		t.Errorf("with a name of a tag, the refs are\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -136,6 +199,9 @@ func TestADamagedList(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(repo, ".git", "packed-refs"), []byte("0123 refs/heads/main\n"), 0o644))
 	if got, err := gitref.Tip(t.Context(), repo, "refs/heads/main"); err == nil {
 		t.Errorf("the branch is at %q", got)
+	}
+	if got, err := gitref.Below(t.Context(), repo, "refs/heads"); err == nil {
+		t.Errorf("the branches are %v", got)
 	}
 }
 
@@ -158,6 +224,9 @@ func TestARepositoryWithATable(t *testing.T) {
 	if got, err := gitref.Branch(t.Context(), repo); err != nil || got != "main" {
 		t.Errorf("the branch is %q, %v", got, err)
 	}
+	if got, want := listOf(t, repo), "refs/heads/main "+at; got != want {
+		t.Errorf("the refs are\n%s\nwant\n%s", got, want)
+	}
 }
 
 func TestNoRepository(t *testing.T) {
@@ -167,5 +236,8 @@ func TestNoRepository(t *testing.T) {
 	}
 	if got, err := gitref.Branch(t.Context(), dir); err == nil || !strings.Contains(err.Error(), dir) {
 		t.Errorf("the branch is %q, %v", got, err)
+	}
+	if got, err := gitref.Below(t.Context(), dir, "refs/heads"); err == nil || !strings.Contains(err.Error(), dir) {
+		t.Errorf("the refs are %v, %v", got, err)
 	}
 }
