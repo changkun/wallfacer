@@ -21,34 +21,31 @@ var (
 )
 
 // fixture builds a representative spec tree + task list exercising all four
-// edge kinds, both actions, the blocked set, and the critical path.
+// edge kinds and the blocked set.
 //
 //	spec:parent (validated, non-leaf)
-//	  ├─containment─ spec:childA (validated leaf, undispatched)  -> dispatch action
+//	  ├─containment─ spec:childA (validated leaf, undispatched)
 //	  └─containment─ spec:childB (validated leaf, dispatched->t1)
 //	  spec_dep: childA -> childB
 //	  dispatch: childB -> task:t1 (in_progress)
 //	  task_dep: t1 -> t2 (backlog, blocked since t1 not done)
-//	  task:t3 (backlog, no deps) -> start action
+//	  task:t3 (backlog, no deps)
 func fixture() ([]spec.NodeResponse, []store.Task) {
 	specs := []spec.NodeResponse{
 		{
 			Path:     "specs/x/parent.md",
 			Children: []string{"specs/x/parent/childA.md", "specs/x/parent/childB.md"},
 			IsLeaf:   false,
-			Depth:    0,
 			Spec:     spec.Spec{Title: "Parent", Status: spec.StatusValidated},
 		},
 		{
 			Path:   "specs/x/parent/childA.md",
 			IsLeaf: true,
-			Depth:  1,
 			Spec:   spec.Spec{Title: "Child A", Status: spec.StatusValidated},
 		},
 		{
 			Path:   "specs/x/parent/childB.md",
 			IsLeaf: true,
-			Depth:  1,
 			Spec: spec.Spec{
 				Title:            "Child B",
 				Status:           spec.StatusValidated,
@@ -107,86 +104,6 @@ func TestBuild_NodesAndEdges(t *testing.T) {
 	}
 }
 
-func TestBuild_AvailableActions(t *testing.T) {
-	specs, tasks := fixture()
-	g := Build(specs, tasks, false)
-
-	cases := map[string][]string{
-		SpecID("specs/x/parent.md"):        nil,                // validated non-leaf: nothing in the flow
-		SpecID("specs/x/parent/childA.md"): {ActionDispatch},   // validated leaf, undispatched
-		SpecID("specs/x/parent/childB.md"): {ActionUndispatch}, // validated, already dispatched
-		TaskID(t2.String()):                nil,                // backlog but blocked
-		TaskID(t3.String()):                {ActionStart},      // backlog, ready
-	}
-	for id, want := range cases {
-		n, ok := nodeByID(g, id)
-		if !ok {
-			t.Fatalf("node %s missing", id)
-		}
-		if !reflect.DeepEqual(n.AvailableActions, want) {
-			t.Errorf("%s actions = %v, want %v", id, n.AvailableActions, want)
-		}
-	}
-}
-
-func TestSpecActions_PerState(t *testing.T) {
-	leaf := func(st spec.Status, dispatched bool) spec.Spec {
-		s := spec.Spec{Status: st}
-		if dispatched {
-			s.DispatchedTaskID = new(t1.String())
-		}
-		return s
-	}
-	cases := []struct {
-		name     string
-		s        spec.Spec
-		isLeaf   bool
-		expected []string
-	}{
-		{"drafted", leaf(spec.StatusDrafted, false), true, []string{ActionValidate}},
-		{"validated-leaf", leaf(spec.StatusValidated, false), true, []string{ActionDispatch}},
-		{"validated-nonleaf", leaf(spec.StatusValidated, false), false, nil},
-		{"validated-dispatched", leaf(spec.StatusValidated, true), true, []string{ActionUndispatch}},
-		{"testing", leaf(spec.StatusTesting, false), true, []string{ActionForceComplete}},
-		{"stale", leaf(spec.StatusStale, false), true, []string{ActionUnstale}},
-		{"archived", leaf(spec.StatusArchived, false), true, []string{ActionUnarchive}},
-		{"complete", leaf(spec.StatusComplete, false), true, nil}, // terminal in the flow
-		{"vague", leaf(spec.StatusVague, false), true, nil},       // advances via the agent, not a server transition
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			got := specActions(c.s, c.isLeaf)
-			if !reflect.DeepEqual(got, c.expected) {
-				t.Errorf("specActions(%s) = %v, want %v", c.name, got, c.expected)
-			}
-		})
-	}
-}
-
-// TestSpecActions_RespectLifecycleMachine guards against drift: every
-// state-changing action the builder offers must correspond to a legal edge in
-// the canonical spec.StatusMachine.
-func TestSpecActions_RespectLifecycleMachine(t *testing.T) {
-	// action → the lifecycle target it drives (dispatch/undispatch change no
-	// spec status, so they are exempt).
-	target := map[string]spec.Status{
-		ActionValidate:      spec.StatusValidated,
-		ActionForceComplete: spec.StatusComplete,
-		ActionUnarchive:     spec.StatusDrafted,
-	}
-	for _, st := range spec.ValidStatuses() {
-		for _, act := range specActions(spec.Spec{Status: st}, true) {
-			to, ok := target[act]
-			if !ok {
-				continue // dispatch/undispatch/unstale: not a single fixed edge
-			}
-			if !spec.StatusMachine.CanTransition(st, to) {
-				t.Errorf("action %q offered in state %q but %q→%q is not a legal edge", act, st, st, to)
-			}
-		}
-	}
-}
-
 func TestBuild_Blocked(t *testing.T) {
 	specs, tasks := fixture()
 	g := Build(specs, tasks, false)
@@ -194,7 +111,7 @@ func TestBuild_Blocked(t *testing.T) {
 		t.Errorf("blocked = %v, want [%s]", g.Blocked, TaskID(t2.String()))
 	}
 
-	// When the prerequisite is done, t2 is no longer blocked and gains start.
+	// When the prerequisite is done, t2 is no longer blocked.
 	tasks[0].Status = store.TaskStatusDone
 	g = Build(specs, tasks, false)
 	if len(g.Blocked) != 0 {
@@ -205,10 +122,6 @@ func TestBuild_Blocked(t *testing.T) {
 	tasks[0].Status, tasks[0].Merges = store.TaskStatusInProgress, make([]store.Merge, 1)
 	if g := Build(nil, tasks, false); len(g.Blocked) != 0 {
 		t.Errorf("blocked = %v, want empty when prereq goes on", g.Blocked)
-	}
-	n, _ := nodeByID(g, TaskID(t2.String()))
-	if !reflect.DeepEqual(n.AvailableActions, []string{ActionStart}) {
-		t.Errorf("t2 actions = %v, want [start] after prereq done", n.AvailableActions)
 	}
 }
 
@@ -227,78 +140,6 @@ func TestBuild_ArchivedDonePrereqDoesNotBlock(t *testing.T) {
 	}
 	if len(g.Blocked) != 0 {
 		t.Errorf("blocked = %v, want empty (prereq is done, just archived)", g.Blocked)
-	}
-	n, ok := nodeByID(g, TaskID(t2.String()))
-	if !ok {
-		t.Fatal("t2 node missing")
-	}
-	if !reflect.DeepEqual(n.AvailableActions, []string{ActionStart}) {
-		t.Errorf("t2 actions = %v, want [start]", n.AvailableActions)
-	}
-}
-
-func TestBuild_CriticalPath(t *testing.T) {
-	specs, tasks := fixture()
-	g := Build(specs, tasks, false)
-	// Containment (parent → child) is organizational and excluded; the chain
-	// follows only dependency edges: spec_dep, dispatch, task_dep.
-	want := []string{
-		SpecID("specs/x/parent/childA.md"),
-		SpecID("specs/x/parent/childB.md"),
-		TaskID(t1.String()),
-		TaskID(t2.String()),
-	}
-	if !reflect.DeepEqual(g.CriticalPath, want) {
-		t.Errorf("critical path = %v, want %v", g.CriticalPath, want)
-	}
-}
-
-// Nothing waits for what is over, so it is not on the way of what is left.
-func TestBuild_CriticalPathHasOnlyOpenWork(t *testing.T) {
-	is := func(path string, status spec.Status, on ...string) spec.NodeResponse {
-		return spec.NodeResponse{Path: path, IsLeaf: true, Spec: spec.Spec{Status: status, DependsOn: on}}
-	}
-	chain := func(paths ...string) []string {
-		ids := []string{}
-		for _, p := range paths {
-			ids = append(ids, SpecID(p))
-		}
-		return ids
-	}
-	for _, c := range []struct {
-		name  string
-		specs []spec.NodeResponse
-		tasks []store.Task
-		want  []string
-	}{
-		{"finished specs", []spec.NodeResponse{is("a", spec.StatusComplete), is("b", spec.StatusComplete, "a"), is("c", spec.StatusComplete, "b"), is("d", spec.StatusDrafted), is("e", spec.StatusDrafted, "d")}, nil, chain("d", "e")},
-		{"a finished one in between", []spec.NodeResponse{is("a", spec.StatusDrafted), is("b", spec.StatusComplete, "a"), is("c", spec.StatusDrafted, "b")}, nil, chain()},
-		{"an archived one", []spec.NodeResponse{is("a", spec.StatusArchived), is("b", spec.StatusStale, "a")}, nil, chain()},
-		{"tasks that are done, cancelled or archived", nil, []store.Task{
-			{ID: t1, Status: store.TaskStatusDone},
-			{ID: t2, Status: store.TaskStatusCancelled, DependsOn: []string{t1.String()}},
-			{ID: t3, Status: store.TaskStatusFailed, Archived: true, DependsOn: []string{t2.String()}},
-			{ID: t4, Status: store.TaskStatusBacklog, DependsOn: []string{t3.String()}},
-		}, chain()},
-	} {
-		if got := Build(c.specs, c.tasks, true).CriticalPath; !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%s: critical path = %v, want %v", c.name, got, c.want)
-		}
-	}
-}
-
-func TestBuild_CriticalPathIgnoresContainmentStar(t *testing.T) {
-	// A parent with many dependency-less children has no real dependency chain;
-	// containment hops must not fabricate one.
-	specs := []spec.NodeResponse{
-		{Path: "p.md", Children: []string{"a.md", "b.md", "c.md"}, Spec: spec.Spec{Status: spec.StatusDrafted}},
-		{Path: "a.md", IsLeaf: true, Spec: spec.Spec{Status: spec.StatusDrafted}},
-		{Path: "b.md", IsLeaf: true, Spec: spec.Spec{Status: spec.StatusDrafted}},
-		{Path: "c.md", IsLeaf: true, Spec: spec.Spec{Status: spec.StatusDrafted}},
-	}
-	g := Build(specs, nil, false)
-	if len(g.CriticalPath) != 0 {
-		t.Errorf("critical path = %v, want empty (containment is not a chain)", g.CriticalPath)
 	}
 }
 

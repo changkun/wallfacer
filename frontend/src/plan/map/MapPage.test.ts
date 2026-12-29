@@ -13,9 +13,9 @@ import { useToastStore } from '../../ui/toast';
 import PlanPage from '../PlanPage.vue';
 
 const spec = (name: string, status: string, over: Partial<GraphNode> = {}): GraphNode =>
-  ({ id: `spec:specs/${name}.md`, kind: 'spec', ref: `specs/${name}.md`, label: name, status, depth: 0, ...over });
+  ({ id: `spec:specs/${name}.md`, kind: 'spec', ref: `specs/${name}.md`, label: name, status, ...over });
 const node = (task: Task, over: Partial<GraphNode> = {}): GraphNode =>
-  ({ id: `task:${task.id}`, kind: 'task', ref: task.id, label: task.title ?? '', status: task.status, depth: 0, ...over });
+  ({ id: `task:${task.id}`, kind: 'task', ref: task.id, label: task.title ?? '', status: task.status, ...over });
 const treeOf = (...nodes: SpecNode[]) => aTree({ '/repo': nodes });
 const treeNode = (name: string, header: Partial<SpecHeader> = {}, node: Partial<SpecNode> = {}) =>
   aSpec(`specs/${name}.md`, { title: name, status: 'validated', ...header }, { dispatchable: true, ...node });
@@ -24,9 +24,9 @@ const backlog = aTask({ id: 't1', title: 'Add the page' });
 const finished = aTask({ id: 't2', title: 'Old work', status: 'done' });
 const routine = aTask({ id: 't3', kind: 'routine', title: '', prompt: 'Audit the packages', routine_interval_seconds: 3600, routine_enabled: true });
 const GRAPH: Graph = {
-  nodes: [spec('Login', 'validated', { available_actions: ['dispatch'] }), spec('Logout', 'drafted', { available_actions: ['validate'] }), node(backlog), node(finished), node(routine, { label: 'Audit the packages' })],
+  nodes: [spec('Login', 'validated'), spec('Logout', 'drafted'), node(backlog), node(finished), node(routine, { label: 'Audit the packages' })],
   edges: [{ from: 'spec:specs/Login.md', to: 'spec:specs/Logout.md', kind: 'spec_dep' }],
-  critical_path: ['spec:specs/Login.md', 'spec:specs/Logout.md'], blocked: ['spec:specs/Logout.md'],
+  blocked: ['spec:specs/Logout.md'],
 };
 
 let pinia: ReturnType<typeof stores>;
@@ -135,7 +135,7 @@ test('a graph that could not be loaded is not called empty', async () => {
 });
 
 test('a graph without specs and tasks says so', async () => {
-  await open({ 'GET /graph': { nodes: [], edges: [], critical_path: [], blocked: [] } });
+  await open({ 'GET /graph': { nodes: [], edges: [], blocked: [] } });
   expect(document.body.textContent).toContain('No specs or tasks yet');
 });
 
@@ -165,9 +165,9 @@ test('dispatching asks, makes a task and leads to it', async () => {
 });
 
 test('of two specs at the same path, the one that was selected is changed and opened', async () => {
-  const at = (folder: string) => spec('Login', 'drafted', { id: `spec:${folder}/specs/Login.md`, label: `Login of ${folder}`, workspace: folder, available_actions: ['validate'] });
+  const at = (folder: string) => spec('Login', 'drafted', { id: `spec:${folder}/specs/Login.md`, label: `Login of ${folder}`, workspace: folder });
   const { server, router } = await open({
-    'GET /graph': { nodes: [at('/api'), at('/web')], edges: [], critical_path: [], blocked: [] },
+    'GET /graph': { nodes: [at('/api'), at('/web')], edges: [], blocked: [] },
     'GET /specs/tree': aTree({ '/api': [treeNode('Login', { status: 'drafted' })], '/web': [treeNode('Login', { status: 'drafted' })] }),
   });
   await select('Login of /web');
@@ -188,7 +188,7 @@ test('before a dispatch, the specs that should come first are named', async () =
 
 test('undispatching says that a task which still runs is cancelled', async () => {
   const { server } = await open({
-    'GET /graph': { ...GRAPH, nodes: [spec('Login', 'validated', { available_actions: ['undispatch'] })], edges: [], critical_path: [], blocked: [] },
+    'GET /graph': { ...GRAPH, nodes: [spec('Login', 'validated')], edges: [], blocked: [] },
     'GET /specs/tree': treeOf(treeNode('Login', { dispatched_task_id: 't1' })), 'GET /tasks/t1': backlog,
   });
   await select('Login');
@@ -338,7 +338,7 @@ describe('the order of the work', () => {
       { from: 'spec:specs/Export spec.md', to: 'task:r', kind: 'dispatch' }, { from: 'spec:specs/Export spec.md', to: 'spec:specs/Later.md', kind: 'spec_dep' },
       { from: 'task:r', to: 'task:p', kind: 'task_dep' }, { from: 'task:t2', to: 'task:s', kind: 'task_dep' },
     ],
-    critical_path: [], blocked: ['spec:specs/Later.md', 'task:p'],
+    blocked: ['spec:specs/Later.md', 'task:p'],
   };
   const tree = treeOf(
     treeNode('Later', {}, { blocked_by: ['specs/Export spec.md'] }), treeNode('Idea', { status: 'vague' }), treeNode('Export spec', { dispatched_task_id: 'r' }), treeNode('Draft', { status: 'drafted' }),

@@ -316,7 +316,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/graph", Name: "GetGraph",
-		Description: "Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map.",
+		Description: "Get the unified spec+task dependency graph (nodes, typed edges, blocked set) for the Map.",
 		Tags:        []string{"specs", "tasks"},
 	},
 	{

@@ -1450,16 +1450,11 @@ export interface GoogleAppSettings {
 export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  /** longest dependency chain of open work (node IDs) */
-  critical_path: string[];
   /** node IDs whose prerequisites are unmet */
   blocked: string[];
 }
 
-/**
- * Edge is one directed relationship; direction is prerequisite → dependent so a
- * longest-path walk follows the flow of work.
- */
+/** Edge is one directed relationship, from what comes first to what depends on it. */
 export interface GraphEdge {
   from: string;
   to: string;
@@ -1479,15 +1474,12 @@ export interface GraphNode {
   label: string;
   /** spec lifecycle or task status */
   status: string;
-  /** spec path or task id, for deep-jumps + actions */
+  /** spec path or task id, which its page is opened with */
   ref: string;
   /** the folder that the path of a spec is relative to */
   workspace?: string;
-  /** tree depth hint (specs); 0 for tasks */
-  depth: number;
   /** in the graph only because the archive was asked for */
   archived?: boolean;
-  available_actions?: string[];
 }
 
 /** NodeKind distinguishes spec nodes from task nodes. */

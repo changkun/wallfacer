@@ -450,7 +450,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/graph",
       "name": "GetGraph",
-      "description": "Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map.",
+      "description": "Get the unified spec+task dependency graph (nodes, typed edges, blocked set) for the Map.",
       "tags": [
         "specs",
         "tasks"

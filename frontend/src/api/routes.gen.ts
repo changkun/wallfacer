@@ -593,7 +593,7 @@ export interface Routes {
   'GET /specs/tree': {
     answer: SpecTree;
   };
-  /** Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map. */
+  /** Get the unified spec+task dependency graph (nodes, typed edges, blocked set) for the Map. */
   'GET /graph': {
     answer: Graph;
   };
