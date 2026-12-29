@@ -199,7 +199,7 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 | Tab | What it shows |
 |---|---|
 | **Overview** | The text of the task and the last answer of the agent. |
-| **Activity** | What the agent did, step by step, with a summary for each phase of its work. The output can also be read as it came. |
+| **Activity** | What the agent did, step by step, with your messages between the steps and a summary for each phase of its work. The output can also be read as it came. |
 | **Changes** | The commits of the task and all changes against the base branch, file by file. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
 | **Verification** | The [requirements](#requirements) and how the agent checked them, the result of the test and the rounds of the review. |
@@ -221,7 +221,7 @@ An agent that has changed files shows how it checked its work. **Verification** 
 
 Press a line to see the picture or the output.
 
-All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". You can mark the task as done all the same, or write to the agent what it should check.
+All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 

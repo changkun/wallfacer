@@ -419,6 +419,7 @@ Through a request or a command, with the stand-in for agents and real git.
 
 ## Decided by the owner
 
-1. **Automation never accepts work that has something not checked.** The task waits for the person.
+1. **Automation never accepts work that has something not checked.** The task waits for the person. This is built with
+   step 4, for a given requirement also when no agent has handed in anything.
 2. **There are several methods of review**, because each is right for some work: one reviewer, a consensus of several
    that look at the same time, and a debate. The three settings of the debate go to its method.

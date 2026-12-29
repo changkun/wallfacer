@@ -96,7 +96,7 @@ test('the browser shows it while the person looks at something else, and the ser
   expect(FakeStream.held().map((s) => s.url)).toEqual(['/api/notices/stream?shows=true']);
   const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
   await say(NOTICE);
-  expect(shown.map((n) => [n.title, n.options])).toEqual([['Review', { body: 'In 10 minutes, 10:00', tag: 'n1', icon: '/static/wallfacer-icon.png' }]]);
+  expect(shown.map((n) => [n.title, n.options])).toEqual([['Review', { body: 'In 10 minutes, 10:00', tag: 'n1', icon: '/static/app-icon.png' }]]);
   focus.mockReturnValue(true);
   await say({ ...NOTICE, id: 'n2' });
   expect(shown).toHaveLength(1);

@@ -35,9 +35,9 @@ export function page({ path, title, description, text, active, body, assets, dia
 <script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}document.documentElement.classList.add('js')</script>
 <link rel="preload" href="${url('inter.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${url('style.css')}">
-<link rel="icon" type="image/png" href="${url('icon-light.png')}" media="(prefers-color-scheme: light)">
-<link rel="icon" type="image/png" href="${url('icon.png')}" media="(prefers-color-scheme: dark)">
-<link rel="apple-touch-icon" href="${url('icon.png')}">
+<link rel="icon" type="image/png" href="${url('tab-light.png')}" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/png" href="${url('tab-dark.png')}" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="${url('app-icon.png')}">
 <link rel="canonical" href="${ADDRESS}${path}">
 ${languages}
 <meta property="og:type" content="website">

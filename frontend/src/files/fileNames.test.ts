@@ -2,19 +2,23 @@ import { describe, it, expect } from 'vitest';
 import { bestNames, placesOf } from './fileNames';
 
 describe('the names for a few letters', () => {
-  const files = ['src/README.md', 'src/app.js', 'docs/readme-extra.md', 'specs/plan.md'];
-  it('empty query returns all (capped)', () => {
+  const files = ['app/README.md', 'app/src/app.js', 'app/docs/the-app.md', 'app/src/routes/user.ts'];
+
+  it('are all without any, up to the limit', () => {
     expect(bestNames(files, '')).toHaveLength(4);
-  });
-  it('ranks basename-prefix matches above path-substring matches', () => {
-    const data = ['src/app.js', 'docs/the-app.md', 'lib/readme.md'];
-    const r = bestNames(data, 'app');
-    expect(r[0]).toBe('src/app.js'); // basename "app.js" starts with "app" (score 3)
-    expect(r).toContain('docs/the-app.md'); // basename substring (score 2)
-    expect(r).not.toContain('lib/readme.md');
-  });
-  it('respects the limit', () => {
     expect(bestNames(files, '', 2)).toHaveLength(2);
+  });
+
+  it('are those that begin with them, then those that have them, then those in such a folder', () => {
+    expect(bestNames(files, 'app')).toEqual(['app/src/app.js', 'app/docs/the-app.md']);
+    expect(bestNames([...files, 'app/user/index.ts'], 'user')).toEqual(['app/src/routes/user.ts', 'app/user/index.ts']);
+    expect(bestNames(files, 'usts')).toEqual(['app/src/routes/user.ts']);
+  });
+
+  it('look at the folder of the workspace only for a text with a slash', () => {
+    expect(bestNames(files, 'app/')).toHaveLength(4);
+    expect(bestNames(files, 'app/src/')).toEqual(['app/src/app.js', 'app/src/routes/user.ts']);
+    expect(bestNames(files, 'src/routes')).toEqual(['app/src/routes/user.ts']);
   });
 });
 

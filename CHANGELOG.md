@@ -115,6 +115,9 @@ Before you update:
   between the two, and Plan opens with the one that you chose last. The map does all that
   Mission Control did, and its old address leads there.
 
+- **Display in Plan** changes how the specs are shown, as it does on the board: by folder, status
+  or project, in the order you choose, only the open ones, and what stands at the end of a row.
+
 - **Plan shows what comes next** while no spec is open: tasks that wait for you, tasks that can
   start, and specs to go on with. Most have a button for the step; work that you have to look at
   first opens when you press its name. On a phone, **What comes next** above the list leads there.
@@ -281,6 +284,25 @@ Before you update:
   changes** brings them back.
 
 - API: `GET …/agent/starts` has the ways to begin that fit the folders.
+
+### Checking the work
+
+- **You see how each requirement was checked.** What has to be true at the end is called
+  **Requirements**, for a task, a spec and a review. An agent that has changed files shows for each
+  one a test, a command with its output, a picture or a place in the code. Where it has shown
+  nothing, the task says **Not checked**. All of this comes from the agent: Wallfacer looks that
+  something is there, not that it is right.
+
+- **Automation leaves work to you when a requirement was not checked**, also when a test has
+  passed. The card says how many. You can accept it all the same, or tell the agent what is missing.
+
+- **A hook is a command that has to pass before the work is merged**, such as `make check`. A
+  workspace can have several, each with a name, a time limit and a command of its own for Windows,
+  and a repository can have others. They are in the settings of the workspace, and take the place
+  of the one command under **Shipping**, which is kept as the first of them. The output of each is
+  at the task.
+
+- API: `GET …/tasks/{id}/evidence` has what was shown, and `…/hooks/{run}/output` what a hook printed.
 
 ### Watching an agent
 

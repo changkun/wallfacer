@@ -155,6 +155,20 @@ describe('the row of tools', () => {
     await press('Formatting');
     expect(names()).toContain('Bold');
   });
+
+  it('waits in a quiet field until somebody wants it, there and at the next visit', async () => {
+    const quiet = () => show(MarkdownField, { pinia: stores(), props: { label: 'Message', modelValue: '', quiet: true } });
+    await quiet();
+    expect(names()).toEqual([]);
+    await press('Formatting');
+    expect(names()).toContain('Bold');
+    await quiet();
+    expect(names()).toContain('Bold');
+    await press('Formatting');
+    // The other fields have a choice of their own.
+    await write('|');
+    expect(names()).toContain('Bold');
+  });
 });
 
 describe('a field that is not in use', () => {

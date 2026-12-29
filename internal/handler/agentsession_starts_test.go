@@ -84,6 +84,47 @@ func TestChatStarts_AboutASpec(t *testing.T) {
 	wantResponse(t, callRoute(t, f.h.GetChatStarts, http.MethodGet, "/x?spec=specs/none.md", ""), http.StatusNotFound, "spec_not_found")
 }
 
+// TestAgentCommands_AboutASpec checks that a chat is offered no command that would be refused.
+func TestAgentCommands_AboutASpec(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	f := newTurnFixture(t, []string{dir})
+	commands := func(query string) []string {
+		t.Helper()
+		rec := callRoute(t, f.h.GetAgentCommands, http.MethodGet, "/x"+query, "")
+		wantResponse(t, rec, http.StatusOK, "")
+		var names []string
+		for _, c := range decodeResponse[[]agentsession.Command](t, rec) {
+			names = append(names, c.Name)
+		}
+		return names
+	}
+	all := commands("")
+	task := "\ndispatched_task_id: 8a5f0c1e-0000-4000-8000-000000000001"
+	for _, tc := range []struct{ status, without string }{
+		{"vague", "diff dispatch review-impl wrapup"},
+		{"drafted", "diff dispatch review-impl wrapup"},
+		{"validated", ""},
+		{"validated" + task, "dispatch"},
+		{"complete", "break-down dispatch impact refine review-breakdown"},
+		{"stale", "dispatch wrapup"},
+		{"archived", "break-down diff dispatch impact refine review-breakdown review-impl validate wrapup"},
+	} {
+		put(t, filepath.Join(dir, "specs", "local", "a.md"), "---\ntitle: A\nstatus: "+tc.status+"\n---\n\n# A\n")
+		got := commands("?spec=specs/local/a.md")
+		missing := slices.DeleteFunc(slices.Clone(all), func(name string) bool { return slices.Contains(got, name) })
+		if strings.Join(missing, " ") != tc.without {
+			t.Errorf("a chat about a spec that is %s is not offered %q, want %q", tc.status, missing, tc.without)
+		}
+		for _, start := range f.starts(t, "?spec=specs/local/a.md") {
+			if !slices.Contains(got, start) {
+				t.Errorf("a chat about a spec that is %s begins with %s, which does not fit it", tc.status, start)
+			}
+		}
+	}
+	wantResponse(t, callRoute(t, f.h.GetAgentCommands, http.MethodGet, "/x?spec=specs/none.md", ""), http.StatusNotFound, "spec_not_found")
+}
+
 // TestChat_CommandAlone checks a message that is a command and nothing else: the agent is
 // asked what the command stands for, and the chat is called what its button said.
 func TestChat_CommandAlone(t *testing.T) {

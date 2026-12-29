@@ -4119,7 +4119,8 @@ export interface Task {
    */
   criteria?: string;
   /**
-   * Evidence counts the requirements for which an agent has shown something, and the others.
+   * Evidence counts the requirements for which an agent has shown something, and the others. It
+   * is right while the task waits; before, those that nobody has begun with are not in it.
    * What it has shown is in [Store.Evidence].
    */
   evidence?: EvidenceCount;

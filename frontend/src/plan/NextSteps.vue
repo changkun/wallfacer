@@ -4,6 +4,7 @@
 import { computed, reactive } from 'vue';
 import type { GraphNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { NEW_SPEC } from '../chat/commands';
 import { plural } from '../lib/format';
 import { CHAT, taskLink } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
@@ -76,7 +77,7 @@ const all = reactive(new Set<string>());
       </section>
       <div v-if="withoutSpecs" class="next__first">
         <p>A spec describes a feature. Agents turn it into tasks.</p>
-        <button type="button" class="btn" @click="chat.begin({ text: '/create ' })">New spec</button>
+        <button type="button" class="btn" @click="chat.begin({ text: NEW_SPEC })">New spec</button>
       </div>
     </LoadState>
   </main>

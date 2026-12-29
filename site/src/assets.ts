@@ -25,8 +25,9 @@ export class Assets {
     await mkdir(join(out, FOLDER), { recursive: true });
     const site = join(repo, 'site');
 
-    await assets.add('icon.png', join(repo, 'frontend/public/static/wallfacer-icon.png'));
-    await assets.add('icon-light.png', join(repo, 'frontend/public/static/wallfacer-icon-light.png'));
+    for (const icon of ['app-icon.png', 'tab-light.png', 'tab-dark.png']) {
+      await assets.add(icon, join(repo, 'frontend/public/static', icon));
+    }
     await assets.addFolder('images', join(repo, 'docs/guide/images'));
     await assets.addFolder('', join(site, 'public'));
     const films = Bun.file(join(site, 'public/film/film.json'));
