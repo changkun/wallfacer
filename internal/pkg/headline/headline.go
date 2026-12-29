@@ -80,11 +80,14 @@ func lines(text string) iter.Seq[string] {
 var (
 	link      = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
 	comment   = regexp.MustCompile(`(?s)<!--.*?-->`)
+	emphasis  = regexp.MustCompile(`\B\*([^*\s](?:[^*]*[^*\s])?)\*\B`)
 	textMarks = strings.NewReplacer("**", "", "__", "", "~~", "", "`", "")
 )
 
 // Plain is a line of Markdown without its marks, for a place that shows them as they are.
-func Plain(line string) string { return textMarks.Replace(link.ReplaceAllString(line, "$1")) }
+func Plain(line string) string {
+	return emphasis.ReplaceAllString(textMarks.Replace(link.ReplaceAllString(line, "$1")), "$1")
+}
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 

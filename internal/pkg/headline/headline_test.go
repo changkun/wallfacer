@@ -26,6 +26,7 @@ func TestTitle(t *testing.T) {
 		"First line\nand a second one":                                  "First line",
 		"<!-- a note -->\n| a | b |\nWords.":                            "Words",
 		"Repair main.go. Then test it.":                                 "Repair main.go",
+		"Make *this* faster in *.md and 2*3*4. Now.":                    "Make this faster in *.md and 2*3*4",
 		"Version 1.5 of the reader.":                                    "Version 1.5 of the reader",
 	} {
 		if got := headline.Title(text); got != want {
