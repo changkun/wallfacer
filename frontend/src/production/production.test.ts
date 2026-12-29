@@ -36,11 +36,11 @@ const FAULT = '/production/sources/s1/errors/71';
 
 test('an error names the release and the task that it came with', async () => {
   await open(at({ errors: [anError({ tasks: [report], likely: true })] }));
-  expect(on('Needs you')).toContain('TypeError: total is undefined');
-  expect(on('Needs you')).toContain('12×');
-  expect(on('Needs you')).toContain('Since v0.8.0, probably caused by “Weekly report”');
+  expect(on('Waiting for you')).toContain('TypeError: total is undefined');
+  expect(on('Waiting for you')).toContain('12×');
+  expect(on('Waiting for you')).toContain('Since v0.8.0, probably caused by “Weekly report”');
   await press('Details of TypeError: total is undefined: Since v0.8.0, probably caused by “Weekly report”');
-  const below = on('Needs you');
+  const below = on('Waiting for you');
   expect(below).toContain('12 times for 5 people, first 3h ago, last 4m ago');
   expect(below).toContain('report.js:12');
   expect(below).toContain('Probably caused by Weekly report');
@@ -57,7 +57,7 @@ test('says what becomes of the repair', async () => {
     ],
   }));
   // Only the one that came back needs the person.
-  expect(on('Needs you')).toContain('one');
+  expect(on('Waiting for you')).toContain('one');
   await production();
   expect(on('Errors')).toContain('1 new error above');
   const facts = ['one', 'two', 'three', 'four', 'five'].map((title) => wordsOf(control(new RegExp(`^Details of ${title}:`))));
@@ -70,9 +70,9 @@ test('says what becomes of the repair', async () => {
 test('names more than one task without a choice of one', async () => {
   const both = [report, { id: 't2', title: 'Smaller menus' }];
   await open(at({ errors: [anError({ tasks: both })] }));
-  expect(on('Needs you')).toContain('Since v0.8.0, with 2 tasks');
+  expect(on('Waiting for you')).toContain('Since v0.8.0, with 2 tasks');
   await press('Details of TypeError: total is undefined: Since v0.8.0, with 2 tasks');
-  expect(on('Needs you')).toContain('In this release: Weekly report, Smaller menus');
+  expect(on('Waiting for you')).toContain('In this release: Weekly report, Smaller menus');
   // Nobody knows which of them would have to go.
   expect(buttons()).not.toContain('Revert');
   expect(buttons()).toContain('Ignore');
@@ -80,8 +80,8 @@ test('names more than one task without a choice of one', async () => {
 
 test('says once from which work an error is, when each landing is a release', async () => {
   await open(at({ errors: [anError({ since: { repository: '', tag: '', landing: 'Weekly report' }, tasks: [report], likely: true })] }));
-  expect(on('Needs you')).toContain('Since “Weekly report”');
-  expect(on('Needs you')).not.toContain('probably caused by');
+  expect(on('Waiting for you')).toContain('Since “Weekly report”');
+  expect(on('Waiting for you')).not.toContain('probably caused by');
 });
 
 test('an error that somebody works on cannot be put aside', async () => {
@@ -171,7 +171,7 @@ test('the errors of one workspace are not shown in another', async () => {
   await openShipping(aPage(), { 'GET /production': () => answer() });
   useWaitingErrors().count = 1;
   await settle();
-  expect(on('Needs you')).toContain('TypeError: total is undefined');
+  expect(on('Waiting for you')).toContain('TypeError: total is undefined');
   answer = () => new Promise(() => {}); // the other one has no answer yet
   openWorkspace('two');
   expect(useWaitingErrors().count).toBe(0);
@@ -225,5 +225,5 @@ test('a new error is on the page without a press', async () => {
   server.says.state = at({ errors: [anError()] });
   useWaitingErrors().count = 1;
   await settle();
-  expect(on('Needs you')).toContain('TypeError: total is undefined');
+  expect(on('Waiting for you')).toContain('TypeError: total is undefined');
 });

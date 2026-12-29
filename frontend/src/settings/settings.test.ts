@@ -285,13 +285,13 @@ describe('notifications', () => {
     const asks = browser('granted');
     const { saved } = await open('/settings?tab=notifications');
     expect(place('This browser')).toBe('This browser Not allowed yet Allow…');
-    await press('Tasks that need you');
+    await press('Tasks waiting for you');
     expect(saved()).toEqual([{ notify_waiting: true }]);
-    expect(control('Tasks that need you').getAttribute('aria-checked')).toBe('true');
+    expect(control('Tasks waiting for you').getAttribute('aria-checked')).toBe('true');
     expect(control('Failing checks on GitHub').getAttribute('aria-checked')).toBe('false');
     expect(asks).toHaveBeenCalledOnce();
     expect(place('This browser')).toBe('This browser Allowed');
-    await press('Tasks that need you');
+    await press('Tasks waiting for you');
     expect(saved().at(-1)).toEqual({ notify_waiting: false });
   });
 

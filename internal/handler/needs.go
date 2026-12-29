@@ -152,7 +152,7 @@ func (b *Board) noticeOf(news []*need) notice.Notice {
 		about = append(about, n.about)
 	}
 	slices.Sort(about)
-	return b.noticeAbout(fmt.Sprintf("%d tasks need you", len(news)), strings.Join(about, ", "), "/board")
+	return b.noticeAbout(fmt.Sprintf("%d tasks wait for you", len(news)), strings.Join(about, ", "), "/board")
 }
 
 // noticeAbout names the workspace too, because the person can be in another one.

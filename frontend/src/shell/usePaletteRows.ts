@@ -105,7 +105,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     const waiting = things.filter((t) => t.state === 'wait' || t.state === 'failed');
     const first = (all: typeof things, limit: number) => all.slice(0, limit).map((t) => t.row());
     return [
-      group('Needs attention', first(waiting, WAITING), waiting.length),
+      group('Waiting for you', first(waiting, WAITING), waiting.length),
       group('Active', things.filter((t) => t.state === 'run').map((t) => t.row())),
       group('Recent', first(things.filter((t) => !waiting.includes(t) && t.state !== 'run'), RECENT)),
       group('Actions', beginnings.value),

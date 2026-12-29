@@ -12,7 +12,7 @@ Click an event to open it beside its place. The page has three tabs:
 
 Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. A routine is on each day on which it will run, at its time. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
 
-## What else needs you
+## What waits for you
 
 Beside the agenda is what you should look at besides your events. It covers all your workspaces, and each line opens in its own:
 
