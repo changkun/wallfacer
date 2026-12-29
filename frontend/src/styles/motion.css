@@ -88,6 +88,12 @@ details[open] > :not(summary) {
   to { transform: scale(2.4); opacity: 0; }
 }
 
+/* A brick fills from the left, and stands for a moment before it begins anew. */
+@keyframes lay {
+  from { transform: translateX(-21px); }
+  70%, 100% { transform: translateX(-4px); }
+}
+
 /* ---- something wants to be seen once ---- */
 @keyframes ring {
   0% { box-shadow: 0 0 0 0 var(--accent-ring); }
