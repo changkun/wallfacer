@@ -68,3 +68,40 @@ func TestAtHost(t *testing.T) {
 		}
 	}
 }
+
+// The remote is one of its own, which takes what is pushed.
+func TestPublish(t *testing.T) {
+	for _, branch := range []string{"main", "team/work"} {
+		dir := testrepo.New(t, "a.txt", "one\n")
+		git(t, dir, "checkout", "-q", "-B", branch)
+		origin := testrepo.Publish(t, dir)
+		if got, want := git(t, dir, "rev-parse", "--symbolic-full-name", "@{upstream}"), "refs/remotes/origin/"+branch; got != want {
+			t.Errorf("the branch follows %s, want %s", got, want)
+		}
+		git(t, dir, "commit", "-q", "--allow-empty", "-m", "second")
+		if got := git(t, dir, "status", "-sb"); got != "## "+branch+"...origin/"+branch+" [ahead 1]" {
+			t.Errorf("status = %q", got)
+		}
+		git(t, dir, "push", "-q", "origin", "HEAD")
+		if got := git(t, origin, "log", "--format=%s", branch); got != "second\ninit" {
+			t.Errorf("the remote has %q", got)
+		}
+		git(t, origin, "fsck", "--strict")
+	}
+}
+
+// Git reads the settings as they were given, and the last value of each only.
+func TestConfigure(t *testing.T) {
+	dir := testrepo.New(t, "a.txt", "one\n")
+	path, script := `C:\work\a.git`, "f() { echo \"$1\"; # not a remark\n}; f"
+	testrepo.Configure(t, dir, "remote.origin.url", "first", "core.sshCommand", script, "remote.other.url", "stays")
+	testrepo.Configure(t, dir, "remote.origin.url", path, "url."+path+".pushInsteadOf", "https://example.com/a.git")
+	for name, want := range map[string]string{
+		"remote.origin.url": path, "core.sshCommand": script, "remote.other.url": "stays",
+		"url." + path + ".pushInsteadOf": "https://example.com/a.git", "core.autocrlf": "false",
+	} {
+		if got := git(t, dir, "config", "--get-all", name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+}

@@ -50,15 +50,6 @@ func saidNo(err error) bool {
 	return ok && exit.ExitCode() == 1
 }
 
-// tip returns the commit that a ref is at, or "" when there is none.
-func tip(ctx context.Context, dir, ref string) (string, error) {
-	out, err := output(ctx, dir, "rev-parse", "--quiet", "--verify", ref+"^{commit}")
-	if saidNo(err) {
-		return "", nil
-	}
-	return out, err
-}
-
 // The refs are changed to the end, also when nobody waits for it any more: a git that is
 // killed leaves its locks.
 

@@ -138,7 +138,7 @@ func onHost(t *testing.T, s shipchoice.Shipping, rules []rule, folders ...string
 	t.Helper()
 	h := &host{t: t, origins: map[string]string{}}
 	for _, folder := range folders {
-		h.origins[folder] = publish(t, folder)
+		h.origins[folder] = testrepo.Publish(t, folder)
 	}
 	return serverIn(t, shipsFrom(t, s, folders...), rules, h.serve), h
 }
@@ -178,7 +178,7 @@ func TestPull_HoldsUpNobody(t *testing.T) {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
-			h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
+			h := &host{t: t, origins: map[string]string{repo: testrepo.Publish(t, repo)}}
 			dir := shipsFrom(t, shipchoice.Shipping{Land: shipchoice.LandPull}, repo)
 			b := serverIn(t, dir, nil, h.serve).checked("git log -1")
 			first, second := b.addWork("first.txt", "work"), b.addWork("second.txt", "work")
@@ -707,7 +707,7 @@ func TestPull_ByHandWithoutAll(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo, other, plain := runner.NewRepo(t), runner.NewRepo(t), t.TempDir()
-			h := &host{t: t, origins: map[string]string{repo: publish(t, repo), other: publish(t, other)}}
+			h := &host{t: t, origins: map[string]string{repo: testrepo.Publish(t, repo), other: testrepo.Publish(t, other)}}
 			b := serverIn(t, shipsFrom(t, push, repo, other, plain), nil, h.serve)
 			task := b.addWork("work.txt", "work")
 			b.byHand(h, task, repo)
@@ -752,7 +752,7 @@ func TestPull_WhatTheHostRefuses(t *testing.T) {
 	t.Run("nowhere to go", func(t *testing.T) {
 		t.Parallel()
 		repo := runner.NewRepo(t)
-		publish(t, repo)
+		testrepo.Publish(t, repo)
 		b := ships(t, pull, nil, repo)
 		wantStop(t, b.land(b.addWork("work.txt", "work")), store.ProblemHost, "not on GitHub")
 	})
