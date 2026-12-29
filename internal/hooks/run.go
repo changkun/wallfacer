@@ -6,12 +6,15 @@ package hooks
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
+	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
 )
 
@@ -38,18 +41,33 @@ type Work struct {
 	Copy   string // that of the task, in which the command runs
 	Base   string // the commit that the work is on, or empty
 	Commit string // the last one of the work, or empty
+	// Version is that of a release, or empty.
+	Version string
 }
 
 // Exec runs the command of the hook on the work and writes what it prints to out, without
 // colors. The error says why the hook has not passed. The end of ctx stops the command with
 // everything that it started. The caller gives ctx the limit of the hook as its deadline; any
-// other end is one that somebody wanted.
+// other end is one that somebody wanted. No secret is in what is written to out, as far as the
+// command prints it as it is.
 func (h Hook) Exec(ctx context.Context, on Work, out io.Writer) (Outcome, error) {
 	dir := filepath.Join(on.Copy, filepath.FromSlash(h.Within))
 	if _, err := os.Stat(dir); err != nil { // the shell would not say that it is the folder
 		return Impossible, err
 	}
-	err := shell.Serve(ctx, dir, h.Line(), on.environment(), ansi.NewPlainWriter(out))
+	given, err := h.given()
+	if err != nil {
+		return Impossible, err
+	}
+	env := on.environment()
+	open := newHider(out, secretsOf(env, given))
+	for name, value := range given {
+		env = append(env, name+"="+value)
+	}
+	err = shell.Serve(ctx, dir, h.Line(), env, ansi.NewPlainWriter(open))
+	if last := open.close(); err == nil {
+		err = last
+	}
 	switch {
 	case err == nil:
 		return Passed, nil
@@ -59,6 +77,26 @@ func (h Hook) Exec(ctx context.Context, on Work, out io.Writer) (Outcome, error)
 		return Impossible, err
 	}
 	return Failed, err
+}
+
+// given returns the variables of the file that the hook has for them.
+func (h Hook) given() (map[string]string, error) {
+	path := h.Variables
+	if path == "" {
+		return nil, nil
+	}
+	if in, ok := strings.CutPrefix(filepath.ToSlash(path), "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, err
+		}
+		path = filepath.Join(home, filepath.FromSlash(in))
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("the environment file cannot be read: %w", err)
+	}
+	return dotenv.Parse(content), nil
 }
 
 // environment returns the variables for a command. A question of git for a password would
@@ -71,6 +109,9 @@ func (w Work) environment() []string {
 	}
 	if w.Commit != "" {
 		env = append(env, "WALLFACER_COMMIT="+w.Commit)
+	}
+	if w.Version != "" {
+		env = append(env, "WALLFACER_VERSION="+w.Version)
 	}
 	return env
 }
