@@ -230,6 +230,20 @@ const withGoogle = async (page) => {
   await page.route('**/api/schedule/events/yoga_1?*', (route) => route.fulfill({ json: { ...one, id: 'yoga_1', occurrence: day(1, 18), version: '1' } }));
 };
 
+/** An invitation as companies send them: with everybody, and with a page about how to dial in. */
+const invitation = async (page) => {
+  await page.route('**/api/schedule?*', async (route) => {
+    const answer = await route.fetch();
+    const read = await answer.json();
+    const at = (hour) => new Date(new Date(Date.now() + 86_400_000).setHours(hour, 0, 0, 0)).toISOString();
+    const people = ['Jonas', 'Ines', 'Bo', 'Chen', 'Mr. Okafor', 'Lena', 'Tomás', 'Aylin'].map((name, i) => ({ name, answer: ['accepted', 'declined', 'tentative'][i % 3] }));
+    await route.fulfill({ response: answer, json: { ...read, events: [...read.events, {
+      calendar: read.calendars[0].id, id: 'hours_1', uid: 'hours', title: 'What counts as an hour', place: 'https://meet.example.com/hours', call: 'https://meet.example.com/hours', start: at(11), end: at(12), people,
+      text: 'We decide how a break is counted, and what happens to an entry that goes over midnight. Please bring one example from your own week.\n\nJoin from a computer: https://meet.example.com/hours\nJoin by telephone: +49 30 5550 1420, code 204 118\nJoin from a meeting room: 204118@meet.example.com\n\nIf the telephone does not take the code, wait for the second tone and enter it again. Whoever is early waits in the lobby until the first person of the team is there.',
+    }] } });
+  });
+};
+
 /** Has the server say that a task has changed, once the page has them all. change gets the task and its folder. */
 const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (socket) => {
   const server = socket.connectToServer();
@@ -543,7 +557,7 @@ const newIn = (name) => async (page) => {
   await item('File')(page);
 };
 /** What else the steps of an open task have. The bar of a phone has a button of the same name. */
-const moreOfSteps = (page) => button(page.getByRole('dialog'), 'More').click();
+const moreOfSteps = (page) => button(page.getByRole('main'), 'More').click();
 /** Moves everything on the drawing a little. */
 const movesAll = async (page) => {
   await page.locator('.excalidraw canvas').last().click({ position: { x: 12, y: 200 } });
@@ -690,6 +704,12 @@ const pageOfParts = async (page) => {
   await frame.getByRole('heading', { name: 'Hours by project' }).waitFor();
 };
 
+/** Nobody has written an agent or a workflow of their own yet. */
+const onlyBuiltIn = (page) => page.route(/\/api\/(agents|flows)(\?|$)/, async (route) => {
+  const answer = await route.fetch();
+  await route.fulfill({ response: answer, json: (await answer.json()).filter((one) => one.builtin) });
+});
+
 export const SCENES = {
   board: { at: '/board' },
   'board-empty': { at: '/board', before: withoutTasks },
@@ -781,7 +801,7 @@ export const SCENES = {
   'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^app\.js:31/) },
   'task-prompt': { at: task(TASK.csv), open: steps(opened(/^Prompt/), opened(/^Details/)) },
   'task-details': { at: task(TASK.csv), before: changed({ [TASK.csv]: () => ({ depends_on: [TASK.signIn], from_chat: { chat: CHAT.polling } }) }), open: steps(opened(/^Details/), (page) => page.locator('.details').evaluate((e) => e.scrollIntoView({ block: 'center' }))) },
-  'task-review-ways': { at: task(TASK.csv), open: (page) => button(page.getByRole('dialog'), page.viewportSize().width > 600 ? 'Review method' : 'More actions').first().click() },
+  'task-review-ways': { at: task(TASK.csv), open: more('Review method') },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
   'task-failed': { at: task(TASK.tags) },
@@ -905,6 +925,7 @@ export const SCENES = {
   'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
   'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
+  'agents-none': { at: '/agents', before: onlyBuiltIn },
   workflow: { at: '/agents/workflow/careful-change' },
   'workflow-built-in': { at: '/agents/workflow/implement' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
@@ -937,6 +958,7 @@ export const SCENES = {
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
   'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
+  'schedule-invitation': { at: '/schedule', before: invitation, open: press(/What counts as an hour/) },
   'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task')) },
   'schedule-work-again': { at: '/schedule', open: steps(press('New event'), press('Task'), press(/^Schedule/), press('Repeat')) },
   routines: { at: '/schedule?tab=routines' },
@@ -959,6 +981,8 @@ export const SCENES = {
   'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },
   settings: { at: '/settings' },
   'settings-execution': { at: '/settings?tab=execution', before: everySwitch },
+  'settings-prompts': { at: '/settings?tab=prompts' },
+  'settings-prompt': { at: '/settings?tab=prompts', open: steps((page) => page.getByRole('main').locator('[aria-expanded=false]').first().click(), (page) => page.getByRole('main').getByRole('textbox').first().waitFor()) },
   'settings-execution-changed': { at: '/settings?tab=execution', before: answers('**/api/env', { max_checks: 4 }) },
   'settings-models': { at: '/settings?tab=models' },
   'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
