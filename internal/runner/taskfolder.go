@@ -29,6 +29,7 @@ const taskFolderName = ".task"
 //	inbox/       what was said to this task, one file each
 //	outbox/      what its agent writes to other tasks, until the server takes it
 //	budget.md    how much of the budget is used, when the task has one
+//	evidence/    what its agent shows for each requirement
 type taskFolder string
 
 func (r *Runner) folderOf(task uuid.UUID) taskFolder {
@@ -40,8 +41,10 @@ func (f taskFolder) inbox() string  { return filepath.Join(string(f), "inbox") }
 func (f taskFolder) outbox() string { return filepath.Join(string(f), "outbox") }
 func (f taskFolder) budget() string { return filepath.Join(string(f), "budget.md") }
 
+func (f taskFolder) evidence() string { return filepath.Join(string(f), "evidence") }
+
 func (f taskFolder) make() error {
-	for _, dir := range []string{f.inbox(), f.outbox()} {
+	for _, dir := range []string{f.inbox(), f.outbox(), f.evidence()} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("make the folder of the task: %w", err)
 		}

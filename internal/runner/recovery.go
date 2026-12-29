@@ -28,6 +28,7 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 	tasks := s.ListTasks(ctx, true)
 	for _, task := range tasks {
 		if task.Status == store.TaskStatusInProgress {
+			r.movePictures(task.ID, task.WorktreePaths)
 			recoverRun(ctx, r.recordIn(s, task.ID), task)
 		}
 	}
@@ -37,6 +38,9 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 
 func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 	t.cutOff()
+	if !task.IsTestRun {
+		t.evidenceIsOld()
+	}
 	if missing := missingWorktrees(task); len(missing) > 0 {
 		t.failsFor(store.FailureCategoryWorktree)
 		t.event(store.EventTypeError, map[string]string{"error": "The server was restarted, and the working copy of the task is gone for " + strings.Join(missing, ", ") + "."})
