@@ -205,20 +205,23 @@ func TestWorkspaceRequest_ChangesThatCannotBeStored(t *testing.T) {
 }
 
 type routineReply struct {
-	ID       string     `json:"id"`
-	Prompt   string     `json:"prompt"`
-	Interval int        `json:"routine_interval_seconds"`
-	Enabled  bool       `json:"routine_enabled"`
-	NextRun  *time.Time `json:"routine_next_run"`
+	ID        string         `json:"id"`
+	Kind      store.TaskKind `json:"kind"`
+	Prompt    string         `json:"prompt"`
+	Interval  int            `json:"routine_interval_seconds"`
+	Enabled   bool           `json:"routine_enabled"`
+	NextRun   *time.Time     `json:"routine_next_run"`
+	CreatedAt time.Time      `json:"created_at"`
 }
 
+// routines returns those among the tasks of the workspace, the oldest first.
 func (a *api) routines(t *testing.T) []routineReply {
 	t.Helper()
-	rec := a.do(http.MethodGet, "/routines", "")
+	rec := a.do(http.MethodGet, "/tasks", "")
 	wantReply(t, rec, http.StatusOK, "")
-	return decode[struct {
-		Routines []routineReply `json:"routines"`
-	}](t, rec).Routines
+	list := slices.DeleteFunc(decode[[]routineReply](t, rec), func(r routineReply) bool { return r.Kind != store.TaskKindRoutine })
+	slices.SortFunc(list, func(a, b routineReply) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return list
 }
 
 // The scheduler shows when a routine runs next, and stops showing it once the
@@ -240,7 +243,7 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
 	list := a.routines(t)
 	if len(list) != 2 || list[0].Prompt != "check links" || list[1].Prompt != "tidy up" {
-		t.Fatalf("routines = %+v, want the oldest first", list)
+		t.Fatalf("routines = %+v, want the two that were made", list)
 	}
 	if next := time.Until(*list[0].NextRun); next < 25*time.Minute || next > 30*time.Minute {
 		t.Errorf("next run in %v, want about 30 minutes", next)
@@ -340,10 +343,9 @@ func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
 	rec = a.do(http.MethodPost, "/routines", `{"prompt":"check links","interval_minutes":30,`+settings+`}`)
 	wantReply(t, rec, http.StatusCreated, "")
 	id := decode[routineReply](t, rec).ID
-	list := a.do(http.MethodGet, "/routines", "").Body.String()
 	for field := range strings.SplitSeq(settings, ",") {
-		if !strings.Contains(rec.Body.String(), field) || !strings.Contains(list, field) {
-			t.Errorf("%s is missing in the answers:\n%s\n%s", field, rec.Body.String(), list)
+		if !strings.Contains(rec.Body.String(), field) {
+			t.Errorf("%s is missing in the answer:\n%s", field, rec.Body.String())
 		}
 	}
 

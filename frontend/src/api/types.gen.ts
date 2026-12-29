@@ -2967,9 +2967,8 @@ export interface RoundPoint {
 }
 
 /**
- * RoutineResponse is the JSON shape returned by the routines API. It is
- * a deliberate subset of store.Task: only the fields the UI needs to
- * render a routine card.
+ * RoutineResponse is a routine as the answers have it that make or change one. All of them
+ * are in the answer of GET …/tasks.
  */
 export interface Routine {
   id: string;
@@ -3006,11 +3005,6 @@ export interface Routine {
   routine_spawn_flow?: string;
   created_at: string;
   updated_at: string;
-}
-
-/** routineList has the routines of the workspace, oldest first. */
-export interface RoutineList {
-  routines: Routine[];
 }
 
 /** routineRun is a run of a routine that is to come. */

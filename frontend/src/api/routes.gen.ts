@@ -115,7 +115,6 @@ import type {
   ReviewVerdict,
   Role,
   Routine,
-  RoutineList,
   RoutineRuns,
   RoutineTriggered,
   RuleExcuse,
@@ -437,10 +436,6 @@ export interface Routes {
       text: string;
     };
     answer: null;
-  };
-  /** List routine task cards with their schedules and next-run times. */
-  'GET /routines': {
-    answer: RoutineList;
   };
   /** List the runs of all routines between two times: the first of each day, for one that runs several times a day. */
   'GET /routines/runs': {

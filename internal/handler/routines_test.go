@@ -96,38 +96,6 @@ func TestCreateRoutine_AcceptsSpawnFlow(t *testing.T) {
 	}
 }
 
-func TestListRoutines_FiltersByKind(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "normal"})
-	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:                 "routine",
-		Kind:                   store.TaskKindRoutine,
-		RoutineIntervalSeconds: 3600,
-		RoutineEnabled:         true,
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/routines", nil)
-	rec := httptest.NewRecorder()
-	h.ListRoutines(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
-	var resp struct {
-		Routines []RoutineResponse `json:"routines"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
-	if len(resp.Routines) != 1 {
-		t.Fatalf("got %d routines, want 1", len(resp.Routines))
-	}
-	if resp.Routines[0].ID != routine.ID {
-		t.Fatalf("got %s, want %s", resp.Routines[0].ID, routine.ID)
-	}
-}
-
 func TestUpdateRoutineSchedule_RejectsShortInterval(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)

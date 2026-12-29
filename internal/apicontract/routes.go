@@ -204,11 +204,6 @@ var Routes = []Route{
 	// --- Routines ---
 
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/routines", Name: "ListRoutines",
-		Description: "List routine task cards with their schedules and next-run times.",
-		Tags:        []string{"routines"},
-	},
-	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/routines/runs", Name: "ListRoutineRuns",
 		Description: "List the runs of all routines between two times: the first of each day, for one that runs several times a day.",
 		Tags:        []string{"routines"},
