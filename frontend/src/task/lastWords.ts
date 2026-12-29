@@ -10,10 +10,18 @@ export interface LastWords {
 const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
 /** What an agent that checks work writes at the end for Wallfacer. */
 const VERDICT = /^(?:PASS|FAIL)$/;
-const ASKS = /[?？]["'”’)»]*$/;
+const ASKS = /[?？][)»]*$/;
+/** Code, and what somebody else has said or a program has printed. */
+const QUOTED = /`[^`\n]+`|"[^"\n]{1,200}"|“[^”\n]{1,200}”/g;
+const ENDS = '?？!！.。';
+const HIDDEN = 0xe000; // characters that no text has
+
+/** Hides what ends a sentence inside of code and quotations: the agent neither asks nor ends there. */
+const hide = (text: string) => text.replace(QUOTED, (quoted) => quoted.replace(/[?？!！.。]/g, (c) => String.fromCharCode(HIDDEN + ENDS.indexOf(c))));
+const unhide = (text: string) => text.replace(/[\ue000-\ue005]/g, (c) => ENDS[c.charCodeAt(0) - HIDDEN]);
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' });
-const sentencesOf = (text: string) => [...segmenter.segment(text)].map((s) => s.segment.trim()).filter(Boolean);
+const sentencesOf = (markdown: string) => [...segmenter.segment(plainText(hide(markdown)))].map((s) => s.segment.trim()).filter(Boolean);
 
 /**
  * The last question of an answer, when it ends with one, also when the choices are listed after
@@ -25,8 +33,8 @@ export function lastWords(answer: string | null | undefined): LastWords | null {
   const last = blocks.at(-1);
   if (!last) return null;
   const end = isList(last) ? blocks.findLast((b) => !isList(b)) ?? last : last;
-  const question = [last, end].map((b) => sentencesOf(plainText(b)).findLast((s) => ASKS.test(s))).find(Boolean);
-  if (question) return { text: question, asks: true };
-  const text = sentencesOf(plainText(isList(last) ? last.split('\n').at(-1)! : last)).at(-1);
-  return text ? { text, asks: false } : null;
+  const question = [last, end].map((b) => sentencesOf(b).findLast((s) => ASKS.test(s))).find(Boolean);
+  if (question) return { text: unhide(question), asks: true };
+  const text = sentencesOf(isList(last) ? last.split('\n').at(-1)! : last).at(-1);
+  return text ? { text: unhide(text), asks: false } : null;
 }

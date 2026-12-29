@@ -17,6 +17,13 @@ it('is the last sentence of one that asks nothing now', () => {
   expect(said('It is there.', '```sh\nwhat? is this?\n```')).toBe('It is there.');
 });
 
+it('is no question where one stands in code or in a quotation', () => {
+  expect(said('All cases pass:\n- ✓ `slug("What is REST?")` → `"what-is-rest"`\n- ✓ Commas are gone too')).toBe('✓ Commas are gone too');
+  expect(said('Titles like "What is REST?" now become `what-is-rest`.')).toBe('Titles like "What is REST?" now become what-is-rest.');
+  expect(said('Die Seite „Hilfe“ sagt jetzt “Was ist das?” in einer Zeile.')).toBe('Die Seite „Hilfe“ sagt jetzt “Was ist das?” in einer Zeile.');
+  expect(said('Shall the page "What is REST?" stay (or shall I delete it?)')).toBe('? Shall the page "What is REST?" stay (or shall I delete it?)');
+});
+
 it('is nothing where nothing was said', () => {
   expect([said(), said('**PASS**'), lastWords(undefined)]).toEqual([null, null, null]);
 });
