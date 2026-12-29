@@ -1,30 +1,23 @@
 <script setup lang="ts">
 // The agents that a person can begin with. A press opens one as a form; nothing is saved yet.
-import { computed } from 'vue';
 import { newLink } from '../lib/links';
 import MarkTile from '../ui/MarkTile.vue';
 import { markOf } from './marks';
+import PageSection from './PageSection.vue';
 import { TEMPLATES } from './templates';
-
-const props = defineProps<{
-  /** The names of the agents that there are; a template with the same name was used already. */
-  taken?: ReadonlySet<string>;
-}>();
-const offered = computed(() => TEMPLATES.filter((t) => !props.taken?.has(t.title)));
 </script>
 
 <template>
-  <section v-if="offered.length" class="picks" aria-label="Templates">
-    <header class="picks__head"><h2>Templates</h2></header>
+  <PageSection title="Templates">
     <ul class="templates">
-      <li v-for="t in offered" :key="t.id">
+      <li v-for="t in TEMPLATES" :key="t.id">
         <RouterLink class="template" :to="{ ...newLink('agent'), query: { template: t.id } }">
           <MarkTile v-bind="markOf(t, t.title)" :size="28" />
           <span class="template__words"><span class="template__name">{{ t.title }}</span> <span class="template__about">{{ t.description }}</span></span>
         </RouterLink>
       </li>
     </ul>
-  </section>
+  </PageSection>
 </template>
 
 <style scoped>

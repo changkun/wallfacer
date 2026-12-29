@@ -1,76 +1,121 @@
 <script setup lang="ts">
-// Who does the work, and in which steps: the workflows, the person's own agents, and what a
-// new one can begin with.
+// Who does the work: the workflow that takes new tasks, with what each of its agents is at now,
+// then the other workflows and all agents.
 import { computed } from 'vue';
 import type { Agent, Flow } from '../api/types';
-import { newLink } from '../lib/links';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { agentLink, newLink, workflowLink } from '../lib/links';
 import { useTaskStore } from '../stores/tasks';
-import { useWorkspacesStore } from '../stores/workspaces';
-import { useAction } from '../ui/action';
-import AppIcon from '../ui/AppIcon.vue';
-import EmptyPage from '../ui/EmptyPage.vue';
-import AgentRow from './AgentRow.vue';
-import TemplateList from './TemplateList.vue';
+import MarkTile from '../ui/MarkTile.vue';
+import PageFrame from '../ui/PageFrame.vue';
+import RunStrip from '../ui/RunStrip.vue';
+import { aloneIn, flowOf, USUAL } from './definitions';
+import { markOf } from './marks';
+import OverviewRow from './OverviewRow.vue';
+import PageSection from './PageSection.vue';
+import Relay from './Relay.vue';
+import RelayLine from './RelayLine.vue';
 import { endsOf, endsOfAgent } from './usage';
-import WorkflowCard from './WorkflowCard.vue';
 
-const props = defineProps<{ agents: Agent[]; flows: Flow[]; usual: string }>();
+const props = defineProps<{
+  agents: Agent[];
+  flows: Flow[];
+  /** The short name of the workflow for new tasks. */
+  usual: string;
+}>();
 
-const workspace = useOpenWorkspaceStore();
-const workspaces = useWorkspacesStore();
 const tasks = useTaskStore();
-
-const own = computed(() => props.agents.filter((a) => !a.builtin));
 const known = computed(() => new Map(props.agents.map((a) => [a.slug, a])));
-const taken = computed(() => new Set(own.value.map((a) => a.title)));
-const choosing = useAction((slug: string) => workspaces.update(workspace.id, { workflow: slug }), { failed: 'The default was not changed.' });
+/** The tasks of a workflow that is gone run the usual one of Wallfacer. */
+const takes = computed(() => flowOf(props, props.usual) ?? flowOf(props, USUAL));
+const others = computed(() => props.flows.filter((f) => f !== takes.value));
+/** Those that a workflow can have. */
+const workers = computed(() => props.agents.filter((a) => !a.every_task));
+
+const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : workflowLink(slug));
 </script>
 
 <template>
-  <main class="overview" aria-label="Agents and workflows">
-    <section class="picks" aria-label="Workflows">
-      <header class="picks__head">
-        <h2>Workflows</h2>
-        <RouterLink class="btn ghost" :to="newLink('workflow')" aria-label="New workflow"><AppIcon name="add" :size="14" /> New</RouterLink>
-      </header>
-      <ul class="picks__cards">
-        <WorkflowCard
-          v-for="f in flows" :key="f.slug" :flow="f" :agents="known" :runs="endsOf(tasks.tasks, f.slug)" :usual="f.slug === usual" :busy="choosing.busy()"
-          @use="choosing.run(f.slug)"
-        />
+  <PageFrame width="full">
+    <PageSection title="Workflows" :add="{ label: 'New workflow', to: newLink('workflow') }">
+      <div v-if="takes" class="card takes">
+        <header class="takes__head">
+          <h3><RouterLink class="takes__name" :to="linkOf(takes)">{{ takes.name || takes.slug }}</RouterLink></h3>
+          <span class="takes__usual" title="Used for new tasks">Default</span>
+          <RunStrip :runs="endsOf(tasks.tasks, takes.slug)" />
+        </header>
+        <Relay :flow="takes" :agents="known" />
+      </div>
+      <ul v-if="others.length" class="card rows overview__rows">
+        <OverviewRow v-for="f in others" :key="f.slug" :to="workflowLink(f.slug)" :name="f.name || f.slug" :title="f.description" :runs="endsOf(tasks.tasks, f.slug)">
+          <RelayLine :flow="f" :agents="known" />
+        </OverviewRow>
       </ul>
-    </section>
-    <section class="picks" aria-label="Agents">
-      <header class="picks__head">
-        <h2>Agents</h2>
-        <RouterLink v-if="own.length" class="btn ghost" :to="newLink('agent')" aria-label="New agent"><AppIcon name="add" :size="14" /> New</RouterLink>
-      </header>
-      <ul v-if="own.length" class="card rows overview__agents">
-        <AgentRow v-for="a in own" :key="a.slug" :agent="a" :runs="endsOfAgent(tasks.tasks, a.slug)" />
+    </PageSection>
+    <PageSection title="Agents" :add="{ label: 'New agent', to: newLink('agent') }">
+      <ul class="card rows overview__rows">
+        <OverviewRow v-for="a in workers" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :runs="endsOfAgent(tasks.tasks, a.slug)">
+          <template #mark><MarkTile v-bind="markOf(a, a.title || a.slug)" :size="24" /></template>
+          {{ a.description }}
+        </OverviewRow>
       </ul>
-      <EmptyPage v-else line="No agents yet"><RouterLink class="btn" :to="newLink('agent')" aria-label="New agent">New</RouterLink></EmptyPage>
-    </section>
-    <TemplateList :taken="taken" />
-  </main>
+    </PageSection>
+  </PageFrame>
 </template>
 
 <style scoped>
-.overview {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 24px 28px 48px;
-}
-.overview__agents {
+.overview__rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-@media (max-width: 720px) {
-  .overview {
-    padding: 16px 14px 32px;
-  }
+.takes {
+  position: relative;
+  padding: 12px 14px 14px;
+  transition: border-color var(--dur-hover);
+}
+.takes:hover {
+  border-color: var(--rule-2);
+}
+.takes + .overview__rows {
+  margin-top: 10px;
+}
+.takes__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.takes__head > h3 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.takes__head > .runs {
+  margin-left: auto;
+}
+.takes__name {
+  color: inherit;
+  text-decoration: none;
+}
+/* The link covers the card, so it is pressed anywhere. */
+.takes__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-lg);
+}
+.takes__name:focus-visible {
+  outline: none;
+}
+.takes:has(.takes__name:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.takes__usual {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 </style>

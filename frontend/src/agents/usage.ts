@@ -24,3 +24,5 @@ export function endsOfAgent(tasks: readonly Task[], agent: string): Glyph[] {
     return outcome ? STEP_OUTCOME[outcome].glyph : isWorking(t) ? 'run' : 'cancelled';
   });
 }
+/** Whether an agent has a task now. One that works has a turn without an end. */
+export const isAt = (task: Task, agent: string): boolean => isWorking(task) && !!task.steps?.some((s) => s.agent === agent && !s.outcome);
