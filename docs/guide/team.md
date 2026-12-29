@@ -126,7 +126,7 @@ The page of the organization on the server has the same boards, under **Board**.
 
 ## Its name and its end
 
-The page **Team** in the settings of the workspace has the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take over**.
+The page **Team** in the settings of the workspace has, under **Board**, the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take over**.
 
 - **Leave…** ends it for your workspace. Your open tasks stay with all that was done, and are yours alone. On the board they become unassigned, without your changes.
 - **Delete…** deletes the board for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.
