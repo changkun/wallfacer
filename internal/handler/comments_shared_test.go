@@ -190,7 +190,7 @@ func TestTeamComments_AnAgentAnswers(t *testing.T) {
 	}
 	waittest.For(t, testwait.Limit, func() bool {
 		kept, err := kim.store.Comments().Threads()
-		return err == nil && len(kept) == 0 // all is at the server
+		return err == nil && !slices.ContainsFunc(kept, func(t comments.Thread) bool { return len(t.Said) > 0 }) // all is at the server
 	})
 
 	ada.threads(ada.h.ChangeComment, http.MethodPatch, map[string]any{"resolved": true}, made.ID)
@@ -297,10 +297,10 @@ func (signedOut) SignIn() SignIn { return SignIn{Offered: true} }
 // What earlier versions have written is where its lines are, or without a place.
 func TestTeamComments_OfEarlierVersions(t *testing.T) {
 	t.Parallel()
-	c := newCommentServer(t).computer("kim", kims)
+	s := newCommentServer(t)
 	of := func(id, path, line string) speccomment.Thread {
 		return speccomment.Thread{
-			ID: id, WorkspaceID: commentRepo, SpecPath: path, AuthorSub: "ada", Status: speccomment.StatusActive, CreatedAt: time.Now(),
+			ID: id, OrgID: "acme", WorkspaceID: commentRepo, SpecPath: path, AuthorSub: "ada", Status: speccomment.StatusActive, CreatedAt: time.Now(),
 			Anchor:   comments.AnchorOf(line+"\n", comments.Lines{From: 1, To: 1}, true),
 			Comments: []speccomment.Comment{{ID: id + "1", ThreadID: id, AuthorSub: "ada", Body: "x"}},
 		}
@@ -309,9 +309,11 @@ func TestTeamComments_OfEarlierVersions(t *testing.T) {
 	filed.Status = speccomment.StatusOutdated
 	settled := of("3", "specs/cache.md", "Keep it small.")
 	settled.Status, settled.Resolved = speccomment.StatusResolved, true
-	c.relay().HandleInbound(frame(speccomment.Event{Op: speccomment.OpSync, Repo: commentRepo, Threads: []speccomment.Thread{
-		of("1", "cache.md", "# Cache"), of("2", "specs/gone.md", "It was here."), settled, filed,
-	}}))
+	for _, t := range []speccomment.Thread{of("1", "cache.md", "# Cache"), of("2", "specs/gone.md", "It was here."), settled, filed} {
+		s.put(t)
+	}
+	c := s.computer("kim", kims)
+	c.becomes("3", in(comments.Resolved))
 	threads := c.threads(c.h.ListComments, http.MethodGet, nil)
 	if len(threads) != 3 {
 		t.Fatalf("there are %+v", threads)
@@ -410,7 +412,7 @@ func TestTeamComments_TooLong(t *testing.T) {
 	}
 	waittest.For(t, testwait.Limit, func() bool {
 		kept, err := kim.store.Comments().Threads()
-		return err == nil && len(kept) == 0 // all is at the server
+		return err == nil && !slices.ContainsFunc(kept, func(t comments.Thread) bool { return len(t.Said) > 0 }) // all is at the server
 	})
 }
 
@@ -490,7 +492,7 @@ func TestTeamComments_AnAnswerThatTheServerHasCut(t *testing.T) {
 	}
 	waittest.For(t, testwait.Limit, func() bool {
 		kept, err := kim.store.Comments().Threads()
-		return err == nil && len(kept) == 0 // nothing waits here
+		return err == nil && !slices.ContainsFunc(kept, func(t comments.Thread) bool { return len(t.Said) > 0 }) // nothing waits here
 	})
 }
 

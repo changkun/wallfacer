@@ -336,28 +336,26 @@ func (f Folder) those(meant func(Thread) bool, do func(*Thread)) error {
 }
 
 // Follow keeps what is only about this computer of threads that a team shares: how far an agent
-// has come with them, and what it says until the server has it.
+// has come with them, and what it says until the server has it. Those about which nothing is
+// left to keep go.
 func (f Folder) Follow(shared []Thread) error {
-	here, err := f.Threads()
-	if err != nil {
-		return err
-	}
-	shared = slices.DeleteFunc(slices.Clone(shared), func(t Thread) bool {
-		return t.Shared == "" || slices.ContainsFunc(here, func(h Thread) bool { return h.ID == t.ID })
-	})
+	shared = slices.DeleteFunc(slices.Clone(shared), func(t Thread) bool { return t.Shared == "" })
 	if len(shared) == 0 {
 		return nil
 	}
 	return f.change(func(k *kept) error {
+		k.Threads = slices.DeleteFunc(k.Threads, func(t Thread) bool { return t.Shared != "" && t.Sent == "" && len(t.Said) == 0 })
 		for _, t := range shared {
-			k.Threads = append(k.Threads, Thread{ID: t.ID, Folder: t.Folder, Path: t.Path, Shared: t.Shared})
+			if !slices.ContainsFunc(k.Threads, func(h Thread) bool { return h.ID == t.ID }) {
+				k.Threads = append(k.Threads, Thread{ID: t.ID, Folder: t.Folder, Path: t.Path, Shared: t.Shared})
+			}
 		}
 		return nil
 	})
 }
 
 // Drop removes what an agent has said in a thread that a team shares, because their server has
-// it. With nothing else to keep, the thread goes too.
+// it. The thread stays, also with nothing else to keep: it can be about to be given again.
 func (f Folder) Drop(id string, said Comment) error {
 	return f.change(func(k *kept) error {
 		i := slices.IndexFunc(k.Threads, func(t Thread) bool { return t.ID == id })
@@ -367,7 +365,7 @@ func (f Folder) Drop(id string, said Comment) error {
 		t := &k.Threads[i]
 		t.Said = slices.DeleteFunc(t.Said, func(c Comment) bool { return c.ID == said.ID })
 		if len(t.Said) == 0 && t.Sent == said.To {
-			k.Threads = slices.Delete(k.Threads, i, i+1)
+			t.Sent, t.Task, t.Chat = "", "", ""
 		}
 		return nil
 	})

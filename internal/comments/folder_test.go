@@ -231,3 +231,47 @@ func TestFolder_AnAgentIsLost(t *testing.T) {
 		t.Errorf("it was told of %d changes, and then of %d", before, told)
 	}
 }
+
+// The answer of an agent goes to the server of a team while the thread is given to it again. The
+// next answer has its thread all the same, and what is settled goes with the next that is given.
+func TestFolder_SharedThreadGivenAgain(t *testing.T) {
+	f := comments.In(t.TempDir())
+	thread := comments.Thread{ID: "1", Shared: "github.com/acme/widgets", Said: []comments.Comment{{ID: "a", Text: "How small?"}}}
+	follow := func(thread comments.Thread) {
+		t.Helper()
+		if err := f.Follow([]comments.Thread{thread}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	answer := func(text string) comments.Comment {
+		t.Helper()
+		if err := f.Answer(map[string]string{thread.ID: text}); err != nil {
+			t.Fatal(err)
+		}
+		threads, err := f.Threads()
+		if err != nil || len(threads) != 1 || len(threads[0].Said) != 1 || threads[0].Said[0].Text != text {
+			t.Fatalf("after the answer %q there is %+v (%v)", text, threads, err)
+		}
+		return threads[0].Said[0]
+	}
+	drop := func(said comments.Comment) {
+		t.Helper()
+		if err := f.Drop(thread.ID, said); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	follow(thread)
+	give(t, f, 1, thread)
+	first := answer("Ten entries.")
+	thread.Said = append(thread.Said, first, comments.Comment{ID: "b", Text: "In MB."})
+	follow(thread)
+	drop(first) // the server has it
+	give(t, f, 2, thread)
+	drop(answer("About one."))
+
+	follow(comments.Thread{ID: "2", Shared: thread.Shared})
+	if threads, err := f.Threads(); err != nil || len(threads) != 1 || threads[0].ID != "2" {
+		t.Errorf("there are %+v (%v)", threads, err)
+	}
+}
