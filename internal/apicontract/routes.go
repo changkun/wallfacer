@@ -507,7 +507,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/agent/commands", Name: "GetAgentCommands",
-		Description: "List available slash commands.",
+		Description: "List the slash commands, or those that fit the spec that ?spec= names.",
 		Tags:        []string{"agent"},
 	},
 	{

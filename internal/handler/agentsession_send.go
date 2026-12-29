@@ -36,7 +36,7 @@ var (
 	failChatAboutSpecs = newFailure(http.StatusConflict, "chat_about_specs",
 		"This chat is about specs. Start a new chat to work on a task.")
 	failChatCommandOnSpec = newFailure(http.StatusUnprocessableEntity, "chat_command_on_spec",
-		"This command needs a spec. Choose one under “Context”, or create one with /create.")
+		"This command needs a spec. Attach one, or create one with /create.")
 	failChatSpecWithoutTitle = newFailure(http.StatusBadRequest, "chat_spec_without_title",
 		"Enter a title for the spec after the command.")
 	failChatSpecCommand = newFailure(http.StatusBadRequest, "chat_spec_command_invalid",

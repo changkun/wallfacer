@@ -750,7 +750,7 @@ export interface Routes {
   'POST /agent/undo': {
     answer: ChatPromptUndoResult | ChatUndoResult;
   };
-  /** List available slash commands. */
+  /** List the slash commands, or those that fit the spec that ?spec= names. */
   'GET /agent/commands': {
     answer: ChatCommand[];
   };

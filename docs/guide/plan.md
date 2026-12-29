@@ -17,7 +17,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **New spec** opens the chat with `/create`. Add what it is about and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
+In a workspace without specs, **New spec** opens the chat. Write what should be built and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
 
 ## What comes next
 
@@ -92,7 +92,7 @@ The page offers the steps that fit the status:
 | Validated | **Dispatch**, break down |
 | Validated, with a task | **Open task**, undispatch, break down |
 | Testing | **Open task**; mark as complete when the comparison failed |
-| Complete | Archive |
+| Complete | Mark as stale, to build it again; archive |
 | Stale | **Reopen as draft**, archive |
 | Archived | Unarchive |
 

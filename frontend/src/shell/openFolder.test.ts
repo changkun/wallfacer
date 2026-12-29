@@ -152,22 +152,24 @@ describe('the menu of workspaces', () => {
     expect(alerts()).toEqual([]);
   });
 
-  it('says beforehand that the path has to be entered, and leads to the field', async () => {
-    const server = serve(list(false));
-    await openMenu();
-    expect(rows().at(-1)).toBe('Open folder…Enter the folder\'s path above.');
-    field().blur();
-    await press(/^Open folder…/);
+  it('has no row for the folder window where there is none, and asks for the path in its field', async () => {
+    serve(list(false));
+    await showMenu();
+    useUiStore().openFolder();
+    await settle();
+    expect(rows()).toEqual(['app', 'site', 'docs', 'New project…']);
+    expect(field().placeholder).toBe('Search or enter a folder path');
     expect(document.activeElement).toBe(field());
-    expect(server.calls.map((c) => c.call)).toEqual(ASKED);
+    await fill(field(), '~/work');
+    expect(rows()).toEqual(['Open ~/work', 'site']);
   });
 
-  it('says so afterwards when the window turns out to be missing', async () => {
+  it('goes on in its field when the window turns out to be missing', async () => {
     serve({ ...list(true), 'POST /api/workspaces/pick-folder': noWindow });
     await openMenu();
     field().blur();
     await press('Open folder…');
-    expect(rows().at(-1)).toContain('Enter the folder\'s path above.');
+    expect(rows()).toEqual(['app', 'site', 'docs', 'New project…']);
     expect(document.activeElement).toBe(field());
     expect(alerts()).toEqual([]);
   });

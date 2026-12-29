@@ -1,6 +1,6 @@
 // What the browser keeps of a chat, because the server does not know it: the
-// text and the files that are not sent, the changes that were taken back, and what the chat was
-// about last. It survives a reload, and every tab of the console sees the same.
+// text and the files that are not sent and what they are about, the changes that were taken
+// back, and what the chat was about last. It survives a reload, and every tab of the console sees the same.
 import type { AttachedFile } from '../api/types';
 import { getStored, onStoredElsewhere, removeStored, setStored } from '../lib/storage';
 
@@ -13,11 +13,13 @@ export interface Kept {
   undone: number[];
   /** The spec of the last message. */
   spec: string;
+  /** The spec that the text and the files are about, or '' for none. null while there are none. */
+  writtenFor: string | null;
   /** The beginning of the first message, until the server has a name for the chat. */
   title: string;
 }
 
-export const nothingKept = (): Kept => ({ text: '', files: [], undone: [], spec: '', title: '' });
+export const nothingKept = (): Kept => ({ text: '', files: [], undone: [], spec: '', writtenFor: null, title: '' });
 
 export function readKept(chat: string): Kept {
   try {

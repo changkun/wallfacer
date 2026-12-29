@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { excerpt, find, nameScore } from './palette';
+import { nameScore } from '../lib/nameScore';
+import { excerpt, find } from './palette';
 
 const name = (n: string) => ({ name: n });
 

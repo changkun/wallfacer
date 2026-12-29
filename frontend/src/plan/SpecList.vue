@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import type { SpecStatus } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { NEW_SPEC } from '../chat/commands';
 import { plural } from '../lib/format';
 import { folderNames } from '../lib/paths';
 import { NEXT } from '../lib/links';
@@ -109,7 +110,7 @@ async function dispatchSelected() {
 <template>
   <aside class="list" aria-label="Specs">
     <InBar place="tools">
-      <button type="button" class="btn quiet" aria-label="New spec" @click="chat.begin({ text: '/create ' })"><AppIcon name="add" :size="14" /> <span class="topbar__word">New spec</span></button>
+      <button type="button" class="btn quiet" aria-label="New spec" @click="chat.begin({ text: NEW_SPEC })"><AppIcon name="add" :size="14" /> <span class="topbar__word">New spec</span></button>
     </InBar>
     <div class="list__head">
       <ProjectInBar />
