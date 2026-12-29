@@ -95,10 +95,12 @@ function codexOutput({ steps, answer, cost }, session) {
   ];
 }
 
-const phasesOf = (turn, n, from) => turn.phases.map(([title, summary, ...actions], i) => {
+/** A phase begins with a step of the turn, as the server has it from the record. */
+const phasesOf = (turn, n, events) => turn.phases.map(([title, summary, ...actions], i) => {
+  const begins = events.filter((e) => e.kind === 'tool_start').map((e) => e.at);
   const used = turn.steps.filter(([kind]) => TOOL[kind]);
   return {
-    timestamp: later(from, (i * turn.minutes * 60) / turn.phases.length), turn: n, title, summary,
+    timestamp: new Date(begins[Math.floor((i * begins.length) / turn.phases.length)]), turn: n, title, summary,
     tools_used: [...new Set(used.map(([kind]) => TOOL[kind]))],
     commands: i === turn.phases.length - 1 ? used.filter(([kind]) => kind === 'run').map(([, c]) => c) : [],
     actions,
@@ -198,8 +200,9 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     const place = copy?.path ?? join(copies, story.id, workspace.split('/').at(-1));
     const file = join(dir, 'outputs', `turn-${String(n).padStart(4, '0')}`);
     lines(`${file}.json`, harness === 'codex' ? codexOutput(turn, task.session_id) : claudeOutput(turn, task.session_id, place));
-    lines(`${file}.events.jsonl`, eventsOf(turn, task.session_id, place, from));
-    if (turn.phases) (test ? tested : oversight).phases.push(...phasesOf(turn, n, from));
+    const steps = eventsOf(turn, task.session_id, place, from);
+    lines(`${file}.events.jsonl`, steps);
+    if (turn.phases) (test ? tested : oversight).phases.push(...phasesOf(turn, n, steps));
     // The answer of a test stands beside the result, unless a workflow has made it.
     if (!test || story.workflow) task.result = turn.answer;
     task.stop_reason = 'end_turn';
