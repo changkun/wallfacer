@@ -6,6 +6,7 @@ package notes
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -47,13 +48,47 @@ const (
 
 // parseAnswer reads an answer and reports what does not fit the form, in words that the
 // agent can act on.
-func parseAnswer(text string, labels []string) (answer, error) {
+func parseAnswer(text string, known []Link) (answer, error) {
 	a, err := ask.Decode[answer](text)
 	if err != nil {
 		return answer{}, err
 	}
 	a.tidy()
-	return a, a.check(labels)
+	labels := labelsOf(known)
+	if err := a.check(labels); err != nil {
+		return answer{}, err
+	}
+	a.spellOut(labels, known)
+	return a, nil
+}
+
+var label = regexp.MustCompile(`known-(?:task|spec)-\d+`)
+
+// spellOut puts the title of a task or spec in place of its label, which nobody but the agent
+// knows. A source stays as it is, because it is a quote.
+func (a *answer) spellOut(labels []string, known []Link) {
+	title := func(s *string) {
+		*s = label.ReplaceAllStringFunc(*s, func(found string) string {
+			if k := slices.Index(labels, found); k >= 0 {
+				return "“" + oneLine(known[k].Title) + "”"
+			}
+			return found
+		})
+	}
+	title(&a.Title)
+	for i := range a.Summary {
+		title(&a.Summary[i])
+	}
+	for i := range a.Decisions {
+		title(&a.Decisions[i].Text)
+	}
+	for i := range a.Questions {
+		title(&a.Questions[i])
+	}
+	for i := range a.Todo {
+		title(&a.Todo[i].Title)
+		title(&a.Todo[i].Prompt)
+	}
 }
 
 // tidy makes one line of everything that is one in the note. A line that began with "#"

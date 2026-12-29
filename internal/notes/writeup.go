@@ -142,11 +142,12 @@ func (f Folder) WriteUp(ctx context.Context, id string, agent ask.Agent, known [
 	return nil
 }
 
-// labelsOf names what there is already, for an agent that answers with one of the names.
+// labelsOf names what there is already, for an agent that answers with one of the names. Nobody
+// uses such a name for something else.
 func labelsOf(known []Link) []string {
 	labels := make([]string, len(known))
 	for i, link := range known {
-		labels[i] = fmt.Sprintf("%s%d", map[Kind]string{KindTask: "T", KindSpec: "S"}[link.Kind], i+1)
+		labels[i] = fmt.Sprintf("known-%s-%d", link.Kind, i+1)
 	}
 	return labels
 }
@@ -210,13 +211,12 @@ func (w writer) write(ctx context.Context, said string) (answer, error) {
 // ask asks for one answer.
 func (w writer) ask(ctx context.Context, d prompts.NoteData) (answer, error) {
 	d.Mark, d.Event, d.Most = w.mark, w.event, mostEntries
-	labels := labelsOf(w.known)
-	for i, label := range labels {
+	for i, label := range labelsOf(w.known) {
 		d.Known = append(d.Known, label+": "+oneLine(w.known[i].Title))
 	}
 	return ask.For(ctx, w.agent,
 		func(wrong string) string { d.Wrong = wrong; return prompts.Default.Note(d) },
-		func(text string) (answer, error) { return parseAnswer(text, labels) })
+		func(text string) (answer, error) { return parseAnswer(text, w.known) })
 }
 
 // finish puts an answer into the note. heard is how many lines the agent knew.

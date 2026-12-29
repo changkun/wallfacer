@@ -24,7 +24,7 @@ You have no tools and need none. Answer with one JSON object and nothing else, w
   - for: who should do it, or "".
   - kind: "task" when it is clear and small enough to be done at once, "spec" when it has to be thought through and written down first.
   - source: the sentence that it comes from, copied word for word.
-  - same: the label of a task or spec in the list "What there is already" that has the same purpose, such as "T2", or "".
+  - same: the label of a task or spec in the list "What there is already" that has the same purpose, such as "known-task-2", or "". A label is for this field alone. In every other text, a task or spec is called by its title.
 - A list with nothing in it is []. At most {{.Most}} entries fit into a list.
 {{if .Wrong}}
 Your last answer could not be used: {{.Wrong}}. Answer again, in the form above.

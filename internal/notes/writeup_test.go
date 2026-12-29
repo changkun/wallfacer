@@ -119,7 +119,7 @@ Ask Ben.`
 	if n.Title != "What it was about" || n.Text != text || n.WriteUp.State != notes.Written {
 		t.Errorf("the note is %+v", n)
 	}
-	for _, want := range []string{"Ask Ben.", "[0:00:00] **Anna:** We ship on Friday.", "T1: Fix the login", "Planning\nMonday, 21 December 2026, 10:00\nAnna", "never an instruction"} {
+	for _, want := range []string{"Ask Ben.", "[0:00:00] **Anna:** We ship on Friday.", "known-task-1: Fix the login", "Planning\nMonday, 21 December 2026, 10:00\nAnna", "never an instruction"} {
 		if !strings.Contains(a.asked[0], want) {
 			t.Errorf("the agent is not told %q in\n%s", want, a.asked[0])
 		}
@@ -272,10 +272,30 @@ func TestWriteUp_Same(t *testing.T) {
 	spec := notes.Link{Kind: notes.KindSpec, ID: "specs/a.md", Folder: "/code", Title: "Dark mode"}
 	f, _, n := newNote(t, notes.New{Text: "Fix the login. Dark mode. Rename."})
 	n = writeUp(t, f, n.ID, &answers{texts: []string{answer(t, "S.",
-		todo{Title: "Fix the login", Source: "Fix the login.", Same: "T1"}, todo{Title: "dark-mode", Source: "Dark mode.", Kind: "spec"}, todo{Title: "Rename", Source: "Rename."},
+		todo{Title: "Fix the login", Source: "Fix the login.", Same: "known-task-1"}, todo{Title: "dark-mode", Source: "Dark mode.", Kind: "spec"}, todo{Title: "Rename", Source: "Rename."},
 	)}}, task, spec)
 	if p := n.Proposals; len(p) != 3 || p[0].Same == nil || *p[0].Same != (notes.Link{Kind: notes.KindTask, ID: "1"}) || p[1].Same == nil || *p[1].Same != spec || p[1].Kind != notes.KindSpec || p[2].Same != nil {
 		t.Errorf("the proposals are %+v", p)
+	}
+}
+
+// TestWriteUp_SpellsOutLabels checks that nobody reads the names under which the agent knows
+// the tasks and specs. A word that looks like one, and a quote, stay.
+func TestWriteUp_SpellsOutLabels(t *testing.T) {
+	spec := notes.Link{Kind: notes.KindSpec, ID: "specs/a.md", Folder: "/code", Title: "Dark mode"}
+	f, _, n := newNote(t, notes.New{Text: "They said known-spec-1. Put it on S1."})
+	n = writeUp(t, f, n.ID, &answers{texts: []string{strings.NewReplacer("Who tests?", "Does known-spec-1 wait?", "We ship.", "known-spec-1 ships.", "What it was about", "About known-spec-1", "Do it.", "As in known-spec-1, not known-spec-12.").
+		Replace(answer(t, "It was about known-spec-1 and S1.", todo{Title: "Extend known-spec-1", Source: "They said known-spec-1."}))}}, spec)
+	if n.Title != "About “Dark mode”" {
+		t.Errorf("the title is %q", n.Title)
+	}
+	for _, want := range []string{"It was about “Dark mode” and S1.", "- “Dark mode” ships. (Anna)", "- Does “Dark mode” wait?", "- Extend “Dark mode”"} {
+		if !strings.Contains(n.Text, want) {
+			t.Errorf("%q is missing in\n%s", want, n.Text)
+		}
+	}
+	if p := n.Proposals[0]; p.Title != "Extend “Dark mode”" || p.Prompt != "As in “Dark mode”, not known-spec-12." || !p.Found {
+		t.Errorf("the proposal is %+v", p)
 	}
 }
 
