@@ -72,7 +72,7 @@ func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, folders []string
 	out, err := r.ask(ctx, r.settings().ChoiceFor(activityTitle), agentRun{
 		role:   "planttitle",
 		prompt: r.promptsMgr.Title(firstUserMessage), folders: folders,
-		labels: map[string]string{"wallfacer.task.activity": "title_planning"}, need: needOf(agents.Title),
+		labels: map[string]string{"wallfacer.task.activity": "title_planning"}, need: needOf(agents.Title, nil),
 	})
 	if err != nil {
 		return "", err

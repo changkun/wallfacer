@@ -72,13 +72,14 @@ func (r *Runner) Land(taskID uuid.UUID) {
 	}
 }
 
-// KeepLine lands what was accepted before the server started, in every workspace
-// that is open or opened later, and asks again where a repository stands still.
-// It returns when ctx ends.
+// KeepLine lands what was accepted before the server started, and merges the parts that had
+// passed, in every workspace that is open or opened later. It asks again where a repository
+// stands still, and returns when ctx ends.
 func (r *Runner) KeepLine(ctx context.Context) {
 	r.backgroundWg.Go("line", func() { r.every(ctx, "line-questions", constants.LineQuestionInterval, r.askAgain) })
 	r.atEveryOpening(ctx, func(h home) {
 		r.enterLine(h, h.store.ListTasksByStatus(ctx, store.TaskStatusCommitting)...)
+		r.mergeWhatPassed(ctx, h)
 	})
 }
 

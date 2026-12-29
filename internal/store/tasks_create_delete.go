@@ -85,6 +85,8 @@ type TaskCreateOptions struct {
 	Shared *Shared
 	// FromHook is the moment whose hook has made the task.
 	FromHook hooks.Moment
+	// Part is set for the kind TaskKindPart.
+	Part *Part
 }
 
 // Work is what a task has in its repositories, by folder.
@@ -142,6 +144,9 @@ func (s *Store) CreateTasks(_ context.Context, opts []TaskCreateOptions) ([]Task
 		s.notify(task, false)
 		created[i] = deepCloneTask(task)
 	}
+	for _, task := range tasks { // now that those are there which it comes after
+		s.recount(task)
+	}
 	return created, nil
 }
 
@@ -159,20 +164,30 @@ func (s *Store) makeRoom(tasks []*Task, opts []TaskCreateOptions) error {
 	return nil
 }
 
-// saveOnTop stores new tasks at the top of the backlog. The caller holds s.mu.
+// saveOnTop stores new tasks at the top of the backlog, and parts after those that their lead
+// has. The caller holds s.mu.
 func (s *Store) saveOnTop(tasks []*Task) error {
 	top, placed := 0, false
+	parts := map[uuid.UUID]int{}
 	for _, t := range s.tasks {
-		if t.Status == TaskStatusBacklog && (!placed || t.Position < top) {
+		switch {
+		case t.IsPart():
+			parts[t.Part.Lead] = max(parts[t.Part.Lead], t.Position+1)
+		case t.Status == TaskStatusBacklog && (!placed || t.Position < top):
 			top, placed = t.Position, true
 		}
 	}
 	for _, task := range tasks {
-		if placed {
-			top--
+		if task.IsPart() {
+			task.Position = parts[task.Part.Lead]
+			parts[task.Part.Lead]++
+		} else {
+			if placed {
+				top--
+			}
+			placed = true
+			task.Position = top
 		}
-		placed = true
-		task.Position = top
 		if err := s.saveTask(task); err != nil {
 			return err
 		}
@@ -251,6 +266,9 @@ func newTask(opts TaskCreateOptions) *Task {
 	task.Comments = comments.Numbers(opts.Comments)
 	task.TakesBack = opts.TakesBack
 	task.FromHook = opts.FromHook
+	if opts.Kind == TaskKindPart && opts.Part != nil {
+		task.Part = new(*opts.Part)
+	}
 	task.Shared = opts.Shared.clone()
 	task.BranchName, task.WorktreePaths = opts.Work.Branch, maps.Clone(opts.Work.Worktrees)
 	task.Targets, task.Pulls = maps.Clone(opts.Work.Targets), maps.Clone(opts.Work.Pulls)
@@ -303,41 +321,53 @@ func normalizeSandboxByActivity(input map[SandboxActivity]harness.ID) map[Sandbo
 	return out
 }
 
-// DeleteTask soft-deletes a task by writing a tombstone.json marker.
+// DeleteTask soft-deletes a task by writing a tombstone.json marker, and its parts with it.
 // The task directory is retained on disk; the task is moved from s.tasks to
 // s.deleted so it no longer appears in ListTasks but can be restored.
 // reason is optional human-readable context for why the task was deleted.
 // After the tombstone is written, any non-terminal tasks that depend on id have
 // id removed from their DependsOn list so they are no longer permanently blocked.
 func (s *Store) DeleteTask(ctx context.Context, id uuid.UUID, reason string) error {
-	s.mu.Lock()
-
-	t, ok := s.tasks[id]
-	if !ok {
-		s.mu.Unlock()
-		return fmt.Errorf("%w: %s", ErrTaskNotFound, id)
-	}
-	tomb := Tombstone{DeletedAt: time.Now(), Reason: reason}
-	tombData, err := json.Marshal(tomb, jsonopt.Write)
+	tombData, err := json.Marshal(Tombstone{DeletedAt: time.Now(), Reason: reason}, jsonopt.Write)
 	if err != nil {
-		s.mu.Unlock()
 		return fmt.Errorf("marshal tombstone: %w", err)
 	}
-	if err := s.backend.SaveBlob(id, "tombstone.json", tombData); err != nil {
-		s.mu.Unlock()
-		return fmt.Errorf("write tombstone: %w", err)
+	if err := s.moveToTrash(id, tombData); err != nil {
+		return err
 	}
-	s.removeFromStatusIndex(t.Status, id)
-	delete(s.tasks, id)
-	delete(s.searchIndex, id)
-	s.deleted[id] = t
-	s.notify(t, true) // task-deleted delta — SSE clients work unchanged
-	s.mu.Unlock()
-
 	// Clean up orphaned dependencies: any backlog/in_progress/waiting/failed task
 	// that listed id in DependsOn is now permanently blocked, so remove id from
 	// each dependent's DependsOn slice.
 	s.removeOrphanedDependents(ctx, id)
+	return nil
+}
+
+// moveToTrash marks a task and its parts as deleted, all of them or none.
+func (s *Store) moveToTrash(id uuid.UUID, tombstone []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.tasks[id]
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrTaskNotFound, id)
+	}
+	all := append(partsIn(s.tasks, id), t) // the task last: without its mark, all of them are back
+	for i, t := range all {
+		if err := s.backend.SaveBlob(t.ID, tombstoneKey, tombstone); err != nil {
+			for _, marked := range all[:i] {
+				if undoErr := s.backend.DeleteBlob(marked.ID, tombstoneKey); undoErr != nil {
+					logger.Store.Error("a part is deleted without its task", "part", marked.ID, "error", undoErr)
+				}
+			}
+			return fmt.Errorf("write tombstone: %w", err)
+		}
+	}
+	for _, t := range all {
+		s.removeFromStatusIndex(t.Status, t.ID)
+		delete(s.tasks, t.ID)
+		delete(s.searchIndex, t.ID)
+		s.deleted[t.ID] = t
+		s.notify(t, true) // task-deleted delta — SSE clients work unchanged
+	}
 	return nil
 }
 
@@ -377,8 +407,17 @@ func (s *Store) removeOrphanedDependents(ctx context.Context, cancelledID uuid.U
 // (which bypasses the normal state-machine transitions) and then removes the
 // task's ID from the DependsOn list of any non-terminal tasks that reference it.
 // Cancelled tasks can never reach done, so their dependents would otherwise be
-// permanently blocked by the auto-promoter's dependency check.
+// permanently blocked by the auto-promoter's dependency check. Its parts that are not over
+// are cancelled before it.
 func (s *Store) CancelTask(ctx context.Context, id uuid.UUID) error {
+	for _, part := range s.PartsOf(ctx, id) {
+		if part.Status.IsFinished() {
+			continue
+		}
+		if err := s.ForceUpdateTaskStatus(ctx, part.ID, TaskStatusCancelled); err != nil {
+			return fmt.Errorf("cancel the part %q: %w", part.Part.Name, err)
+		}
+	}
 	if err := s.ForceUpdateTaskStatus(ctx, id, TaskStatusCancelled); err != nil {
 		return err
 	}
@@ -386,8 +425,14 @@ func (s *Store) CancelTask(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// ListDeletedTasks returns all soft-deleted (tombstoned) tasks sorted by UpdatedAt DESC.
-func (s *Store) ListDeletedTasks(_ context.Context) ([]Task, error) {
+// ListDeletedTasks returns all soft-deleted (tombstoned) tasks sorted by UpdatedAt DESC,
+// without their parts.
+func (s *Store) ListDeletedTasks(ctx context.Context) ([]Task, error) {
+	return slices.DeleteFunc(s.ListDeletedWork(ctx), func(t Task) bool { return t.IsPart() }), nil
+}
+
+// ListDeletedWork is ListDeletedTasks with the parts of the tasks.
+func (s *Store) ListDeletedWork(_ context.Context) []Task {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	out := make([]Task, 0, len(s.deleted))
@@ -397,34 +442,27 @@ func (s *Store) ListDeletedTasks(_ context.Context) ([]Task, error) {
 	slices.SortFunc(out, func(a, b Task) int {
 		return b.UpdatedAt.Compare(a.UpdatedAt)
 	})
-	return out, nil
+	return out
 }
 
 // ErrNotDeleted refuses to restore a task that is not among the deleted ones.
 var ErrNotDeleted = errors.New("the task is not deleted")
 
-// RestoreTask removes the tombstone from a soft-deleted task, moving it back
-// into the active task map so it reappears in ListTasks.
-// The method uses a two-phase locking strategy: first a read lock to snapshot
-// the task and perform disk I/O (oversight text loading), then a write lock
-// to apply the state change. The write lock re-checks the task still exists
-// in s.deleted to guard against concurrent Restore or Purge calls.
+// RestoreTask removes the tombstones from a soft-deleted task and its parts, moving them back
+// into the active task map so the task reappears in ListTasks.
 func (s *Store) RestoreTask(_ context.Context, id uuid.UUID) error {
-	// Snapshot the deleted task pointer under a brief read lock so the
-	// oversight disk read and buildIndexEntry can run outside the write lock.
-	s.mu.RLock()
-	t, ok := s.deleted[id]
-	if !ok {
-		s.mu.RUnlock()
-		return fmt.Errorf("%w: %s", ErrNotDeleted, id)
+	all, err := s.inTrash(id)
+	if err != nil {
+		return err
 	}
-	s.mu.RUnlock()
-
 	// Disk I/O and CPU work outside the write lock. Loading oversight text
 	// can be slow for tasks with large oversight files, so keeping this
 	// outside the lock avoids blocking all concurrent readers.
-	oversightRaw, _ := s.LoadOversightText(id)
-	entry := buildIndexEntry(t, oversightRaw)
+	entries := make([]indexedTaskText, len(all))
+	for i, t := range all {
+		oversightRaw, _ := s.LoadOversightText(t.ID)
+		entries[i] = buildIndexEntry(t, oversightRaw)
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -435,20 +473,40 @@ func (s *Store) RestoreTask(_ context.Context, id uuid.UUID) error {
 	if _, ok := s.deleted[id]; !ok {
 		return fmt.Errorf("%w: %s", ErrNotDeleted, id)
 	}
-	if err := s.backend.DeleteBlob(id, "tombstone.json"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove tombstone: %w", err)
+	for i, t := range all {
+		if _, ok := s.deleted[t.ID]; !ok {
+			continue
+		}
+		if err := s.backend.DeleteBlob(t.ID, tombstoneKey); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove tombstone: %w", err)
+		}
+		delete(s.deleted, t.ID)
+		s.tasks[t.ID] = t
+		s.addToStatusIndex(t.Status, t.ID)
+		s.searchIndex[t.ID] = entries[i]
+		s.notify(t, false)
+		s.recount(t)
 	}
-	delete(s.deleted, id)
-	s.tasks[id] = t
-	s.addToStatusIndex(t.Status, id)
-	s.searchIndex[id] = entry
-	s.notify(t, false)
 	return nil
 }
 
+// inTrash returns a deleted task, and its parts after it.
+func (s *Store) inTrash(id uuid.UUID) ([]*Task, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	t, ok := s.deleted[id]
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", ErrNotDeleted, id)
+	}
+	return append([]*Task{t}, partsIn(s.deleted, id)...), nil
+}
+
+// tombstoneKey is the file that marks a task as deleted.
+const tombstoneKey = "tombstone.json"
+
 // readTombstone reads when a deleted task was deleted, and why.
 func (s *Store) readTombstone(id uuid.UUID) (Tombstone, error) {
-	raw, err := s.backend.ReadBlob(id, "tombstone.json")
+	raw, err := s.backend.ReadBlob(id, tombstoneKey)
 	if err != nil {
 		return Tombstone{}, err
 	}

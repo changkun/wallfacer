@@ -23,7 +23,7 @@ type used struct {
 }
 
 func usedOf(task *store.Task) used {
-	return used{budget: task.Budget, worked: task.Worked(), spent: task.Usage}
+	return used{budget: task.Budget, worked: task.WorkedByAll(), spent: task.Spent()}
 }
 
 // lines returns the content of the file for the agents.

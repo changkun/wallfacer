@@ -113,7 +113,9 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		breaker:  opts.Breaker,
 		reads:    binding.ReadsOnly,
 		writable: opts.Writable,
-		need:     needOf(role),
+	}
+	if run.need = needOf(role, task); activity != activityImplementation {
+		run.need = needOf(role, nil) // whoever reviews simple work is no less good for that
 	}
 	if opts.Fresh != "" {
 		run.fresh = preamble + opts.Fresh

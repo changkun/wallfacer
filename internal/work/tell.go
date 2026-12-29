@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 
@@ -27,7 +28,8 @@ type Word struct {
 
 // Tell gives a task a message. It reports whether the task goes to work on it at once, which it
 // does without asking for room: it had its place before it stopped, and automation could keep
-// all of them. Otherwise its agent reads the message with the next turn.
+// all of them. Otherwise its agent reads the message with the next turn. What is written to a
+// part that is over goes to its lead.
 func (w *Work) Tell(ctx context.Context, id uuid.UUID, word Word) (goesOn bool, err error) {
 	err = w.alone(func(h held) error {
 		goesOn, err = h.tell(ctx, id, word)
@@ -43,6 +45,10 @@ func (h held) tell(ctx context.Context, id uuid.UUID, word Word) (goesOn bool, e
 	}
 	if word.When != nil && !word.When(task) {
 		return false, ErrChanged
+	}
+	if task.IsPart() && task.Status.IsFinished() && len(word.On) == 0 { // its agent reads nothing more
+		word.Text = fmt.Sprintf("About the part %q: %s", task.Part.Name, word.Text)
+		return h.tell(ctx, task.Part.Lead, word)
 	}
 	// The comments are given first, because the agent can have answered them a moment later.
 	word.Comments = comments.Ask(word.On, comments.Next(task.Comments))

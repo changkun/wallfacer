@@ -30,7 +30,7 @@ var retryableCategories = map[store.FailureCategory]bool{
 // a breaker that lets agents start again changes nothing in the store.
 func (b *Board) StartAutoRetrier(ctx context.Context) {
 	retryAll := func(ctx context.Context) {
-		for _, t := range b.store.ListTasksByStatus(ctx, store.TaskStatusFailed) {
+		for _, t := range b.store.ListWork(ctx, store.TaskStatusFailed) {
 			b.tryAutoRetry(ctx, t)
 		}
 	}

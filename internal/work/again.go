@@ -31,16 +31,23 @@ func (w *Work) BeginAgain(ctx context.Context, id uuid.UUID, prompt string, fres
 		return w.alone(again)
 	}
 	var task *store.Task
+	var parts []store.Task
 	err := w.alone(func(h held) (err error) {
-		if task, err = h.hasRun(ctx, id); err == nil {
-			h.empties(task)
+		if task, err = h.hasRun(ctx, id); err != nil {
+			return err
 		}
-		return err
+		parts = h.w.ws.Tasks.PartsOf(ctx, id)
+		if err := h.w.ws.Tasks.DropParts(ctx, id); err != nil {
+			return err
+		}
+		h.partsEnd(parts)
+		h.empties(task)
+		return nil
 	})
 	if err != nil {
 		return err
 	}
-	return w.empty(task, again)
+	return w.empty(task, parts, again)
 }
 
 func (h held) beginAgain(ctx context.Context, id uuid.UUID, prompt string, fresh bool) error {

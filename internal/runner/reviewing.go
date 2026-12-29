@@ -96,7 +96,7 @@ func (r *Runner) reviewBy(ctx context.Context, task *store.Task, method hooks.Me
 func (r *Runner) reviewersOf(t taskRecord, task *store.Task, hook hooks.Hook, first int, m *meter) *reviewers {
 	by := &reviewers{taskRecord: t, r: r, task: task}
 	role := AgentRole{Slug: "hook-" + hook.Of(), Title: hook.Label(), Capabilities: []string{agents.CapWorkspaceRead}}
-	picks := r.seats(task, hook, needOf(role))
+	picks := r.seats(task, hook, needOf(role, nil))
 	for seat, on := range picks {
 		if len(picks) > 1 {
 			role.Title = fmt.Sprintf("%s %d", hook.Label(), seat+1)

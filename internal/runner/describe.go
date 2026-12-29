@@ -115,6 +115,6 @@ func lacksSummary(s *store.Store, t *store.Task) bool {
 
 // isReadyFor reports whether a harness is there that can do the work of role for a task.
 func (r *Runner) isReadyFor(role AgentRole, task *store.Task) bool {
-	_, err := r.computerFor(task).For(choiceFor(r.settings(), role, task), needOf(role))
+	_, err := r.computerFor(task).For(choiceFor(r.settings(), role, task), needOf(role, task))
 	return err == nil
 }

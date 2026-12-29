@@ -48,9 +48,9 @@ func (s *Store) Send(ctx context.Context, from, to uuid.UUID, m Message) error {
 	if err != nil {
 		return err
 	}
-	m.From = Sender{Kind: FromTask, Task: from, Name: sender.Label()}
-	m.Aside, m.Sent, m.Turn = m.Answers == uuid.Nil, time.Now(), 0
-	if err := s.InsertEvent(ctx, from, EventTypeLetter, Letter{m, Sender{Kind: FromTask, Task: to, Name: receiver.Label()}}); err != nil {
+	m.From = sender.asSenderTo(receiver)
+	m.Aside, m.Sent, m.Turn = m.Answers == uuid.Nil && m.From.Part == "", time.Now(), 0
+	if err := s.InsertEvent(ctx, from, EventTypeLetter, Letter{m, receiver.asSenderTo(sender)}); err != nil {
 		return err
 	}
 	// The question is open before the other task has it, and read until that one has
@@ -89,9 +89,10 @@ func (s *Store) Send(ctx context.Context, from, to uuid.UUID, m Message) error {
 // something and has no answer yet. Its work is not finished then.
 func (t *Task) WaitsForAnswer() bool { return len(t.Asked) > 0 }
 
-// isOver reports whether nobody works on the task until a person says so.
+// isOver reports whether nobody works on the task until a person says so. A part that has failed
+// goes on when its lead writes to it.
 func (t *Task) isOver() bool {
-	return t.Status == TaskStatusDone || t.Status == TaskStatusFailed || t.Status == TaskStatusCancelled
+	return t.Status == TaskStatusDone || t.Status == TaskStatusFailed && !t.IsPart() || t.Status == TaskStatusCancelled
 }
 
 // tellThatItIsOver tells the task that has sent m to the task over what became of
@@ -119,6 +120,9 @@ func (s *Store) tellThatItIsOver(ctx context.Context, over *Task, m Message) err
 // howItEnded says in a sentence for an agent what became of a task.
 func (t *Task) howItEnded() string {
 	name := fmt.Sprintf("The task %q (%s)", t.Label(), t.ID.String()[:8])
+	if t.IsPart() {
+		name = fmt.Sprintf("The part %q", t.Part.Name)
+	}
 	switch t.Status {
 	case TaskStatusFailed:
 		return name + " has failed."
@@ -163,7 +167,7 @@ func (s *Store) SettleLetters(ctx context.Context) error {
 			switch m := (Message{ID: q.ID, From: Sender{Kind: FromTask, Task: t.ID}, Asks: true}); {
 			case other == nil:
 				letters = append(letters, unread{Task{ID: q.Task, Title: q.Name, Status: TaskStatusCancelled}, m})
-			case other.isOver():
+			case other.isOver() && !(t.isOf(other.ID) && other.Status == TaskStatusFailed): // a lead that has failed can still answer
 				if i := slices.IndexFunc(other.Inbox, func(has Message) bool { return has.ID == q.ID }); i >= 0 {
 					m.Text = other.Inbox[i].Text
 				}

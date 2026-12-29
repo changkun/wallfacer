@@ -33,9 +33,9 @@ var errNoMessage = errors.New("commit message generation failed")
 
 // commit commits the changes in the worktrees of a task that lands. It needs no
 // turn, because nothing outside the worktrees is touched.
-func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) error {
+func (l *landing) commit(ctx context.Context, task *store.Task, shares []*share) error {
 	worktrees := map[string]string{}
-	for _, p := range parts {
+	for _, p := range shares {
 		if !p.landed {
 			worktrees[p.folder] = p.worktree
 		}
@@ -48,7 +48,7 @@ func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) e
 	} else if err != nil {
 		return err
 	}
-	for _, p := range parts {
+	for _, p := range shares {
 		if err := l.putInOrder(ctx, task, p); err != nil {
 			return err
 		}
@@ -67,7 +67,7 @@ func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) e
 }
 
 // putInOrder readies a worktree for its commit.
-func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *part) error {
+func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *share) error {
 	if p.landed {
 		return nil
 	}
@@ -83,22 +83,43 @@ func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *part) err
 		}
 		return dropChanges(ctx, p.worktree, "HEAD")
 	}
-	err := canBeCommitted(ctx, p.folder, p.worktree)
-	letter := &toAgent{From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict}
+	return l.sentBack(canBeCommitted(ctx, p.folder, p.worktree), p, "")
+}
+
+// sentBack has the agent of a landing put right what keeps a commit from having all of its work.
+// Any other error stays what it is.
+func (l *landing) sentBack(err error, p *share, branch string) error {
+	text, note := whatToFinish(err, p.worktree, p.name(), branch)
+	if text == "" {
+		return err
+	}
+	return &toAgent{
+		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+		Text: "Your work was accepted, but " + text, note: note,
+	}
+}
+
+// whatToFinish says to the agent of a task what in its working copy keeps a commit from having all
+// of its work, as the rest of a sentence, and to its person what the agent has left there. Both
+// are empty when it is not up to the agent.
+func whatToFinish(err error, worktree, name, branch string) (text, note string) {
 	if half, ok := errors.AsType[*Unfinished](err); ok {
-		letter.Text = fmt.Sprintf("Your work was accepted, but `git %[1]s` is not finished in %[2]s. Finish it, or take it back with `git %[1]s --abort`, "+
-			"so that your branch has all of your work.", half.Command, p.worktree)
-		letter.note = fmt.Sprintf("The agent has left an unfinished git %s in %s.", half.Command, p.name())
-		return letter
+		return fmt.Sprintf("`git %[1]s` is not finished in %[2]s. Finish it, or take it back with `git %[1]s --abort`, "+
+				"so that your branch has all of your work.", half.Command, worktree),
+			fmt.Sprintf("The agent has left an unfinished git %s in %s.", half.Command, name)
 	}
 	if own, ok := errors.AsType[*Nested](err); ok {
-		letter.Text = fmt.Sprintf("Your work was accepted, but there are git repositories inside %s that you have made: %s. "+
-			"The commit would not have the files in them. If they belong to your work, remove the `.git` of each. If not, delete them or have git ignore them.",
-			p.worktree, strings.Join(own.Inside, ", "))
-		letter.note = fmt.Sprintf("The agent has left repositories of their own in %s: %s.", p.name(), few(own.Inside))
-		return letter
+		return fmt.Sprintf("there are git repositories inside %s that you have made: %s. "+
+				"The commit would not have the files in them. If they belong to your work, remove the `.git` of each. If not, delete them or have git ignore them.",
+				worktree, strings.Join(own.Inside, ", ")),
+			fmt.Sprintf("The agent has left repositories of their own in %s: %s.", name, few(own.Inside))
 	}
-	return err
+	if errors.Is(err, errLeftBranch) {
+		return fmt.Sprintf("%s is not on the branch %s, and that branch has commits which your working copy does not have. "+
+				"Only this branch is merged. Bring all of your work onto it and check it out.", worktree, branch),
+			fmt.Sprintf("The agent has left the branch of the task in %s.", name)
+	}
+	return "", ""
 }
 
 // An Unfinished says that the agent of a task has left a command of git half way.
@@ -218,16 +239,69 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 	}
 
 	for _, c := range staged {
-		from := c.worktree
-		if foldercopy.Is(from) { // which has a made-up name, in case that the person has none
-			from = c.repo
-		}
-		args := append(append([]string{"-C", c.worktree}, workcopy.Identity(ctx, from)...), "commit", "-m", msg)
-		if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
-			return &commitRefused{c.repo, gitFailure("git commit", c.repo, err, out)}
+		if err := c.commit(ctx, msg); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// commit commits the change. The error is a [*commitRefused].
+func (c *stagedChange) commit(ctx context.Context, msg string) error {
+	from := c.worktree
+	if foldercopy.Is(from) { // which has a made-up name, in case that the person has none
+		from = c.repo
+	}
+	args := append(append([]string{"-C", c.worktree}, workcopy.Identity(ctx, from)...), "commit", "-m", msg)
+	if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
+		return &commitRefused{c.repo, gitFailure("git commit", c.repo, err, out)}
+	}
+	return nil
+}
+
+// An unready is work that cannot be committed before its agent has done something.
+type unready struct {
+	text string // for the agent, as the rest of a sentence
+	note string // for the person
+}
+
+func (e *unready) Error() string { return e.note }
+
+// longestRefusal is how much of what git has printed goes to an agent, in bytes.
+const longestRefusal = 4 << 10
+
+// commitAll commits all that is in the working copies of a task, on its branch. An agent writes the
+// message when there is none. The error is an [*unready] when the agent of the task has to do
+// something first. The caller holds the lock of the copies.
+func (r *Runner) commitAll(ctx context.Context, task *store.Task, msg string) error {
+	copies := task.WorktreePaths
+	for _, folder := range slices.Sorted(maps.Keys(copies)) {
+		dir := copies[folder]
+		err := canBeCommitted(ctx, folder, dir)
+		if err == nil && !foldercopy.Is(dir) {
+			err = returnToBranch(ctx, folder, dir, task.BranchName)
+		}
+		if text, note := whatToFinish(err, dir, filepath.Base(folder), task.BranchName); text != "" {
+			return &unready{text, note}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	err := r.commitWorktrees(ctx, task, copies, msg)
+	if errors.Is(err, errNoMessage) {
+		err = r.commitWorktrees(ctx, task, copies, task.Label())
+	}
+	if refused, ok := errors.AsType[*commitRefused](err); ok {
+		return &unready{
+			text: fmt.Sprintf("git rejects the commit in %s:\n\n%s\n\nPut this right.", copies[refused.repo], lastPart(refused.err.Error(), longestRefusal)),
+			note: "Git rejected the commit in " + filepath.Base(refused.repo) + ".",
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("commit the work: %w", err)
+	}
+	return r.captureTaskCommits(ctx, task.ID, task.Turns)
 }
 
 // checkWorktree reports a worktree that is not there, or that is no checkout
@@ -296,7 +370,7 @@ func (r *Runner) GenerateCommitMessage(ctx context.Context, folder string, data 
 	out, err := r.ask(ctx, r.settings().ChoiceFor(activityCommitMessage), agentRun{
 		role:   "plancommit",
 		prompt: r.promptsMgr.CommitMessage(data), folders: []string{folder},
-		labels: map[string]string{"wallfacer.task.activity": "commit_message_planning"}, need: needOf(agents.CommitMessage),
+		labels: map[string]string{"wallfacer.task.activity": "commit_message_planning"}, need: needOf(agents.CommitMessage, nil),
 	})
 	if err != nil {
 		return "", err

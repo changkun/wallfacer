@@ -121,28 +121,6 @@ func Take(content string, lead Lead) (plan Plan, mistakes []string) {
 	return c.plan, nil
 }
 
-// FromAnswer parts an answer from the plan in it, which ends with the answer or where the next
-// mark begins, such as that of a message.
-func FromAnswer(answer string) (rest, plan string, found bool) {
-	var kept, taken strings.Builder
-	to := &kept
-	for line := range strings.Lines(answer) {
-		bare := strings.TrimSpace(line)
-		if strings.EqualFold(bare, Mark) {
-			to, found = &taken, true
-			continue
-		}
-		if strings.HasPrefix(bare, "--- ") {
-			to = &kept
-		}
-		to.WriteString(line)
-	}
-	if !found {
-		return answer, "", false
-	}
-	return strings.TrimSpace(kept.String()), strings.TrimSpace(taken.String()), true
-}
-
 func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }
 
 // each returns the texts in the form that f gives them, without the empty ones and without what

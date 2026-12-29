@@ -47,10 +47,10 @@ func (r *Runner) repoOnHost(folder string) (github.Repo, bool) {
 	return r.host.RepoOf(folder)
 }
 
-// askHost finds out what became of the pull request of a part, and stores it. One
+// askHost finds out what became of the pull request of a share, and stores it. One
 // that has ended is news for the person, unless it was merged with all of the
 // work: they accept the work again when they want another one.
-func (l *landing) askHost(ctx context.Context, p *part, way shipchoice.Land) error {
+func (l *landing) askHost(ctx context.Context, p *share, way shipchoice.Land) error {
 	repo, known := l.r.repoOnHost(p.folder)
 	// What brought the work here is an answer of the host, or it has to go there.
 	needed := way.ByPull() || l.onHost
@@ -77,7 +77,7 @@ func (l *landing) askHost(ctx context.Context, p *part, way shipchoice.Land) err
 }
 
 // notOnHost says that there can be no pull request, and who can change that: whoever wants one.
-func (l *landing) notOnHost(p *part) error {
+func (l *landing) notOnHost(p *share) error {
 	if !l.r.choicesOf(l.home).ShippingFor(p.folder).Land.ByPull() {
 		return forPerson(store.ProblemHost, nil, "%s requires pull requests, but %s is not on GitHub. An owner of %[1]s can exclude it from the rules.",
 			l.r.rules.From(p.folder).Organization, p.name())
@@ -85,9 +85,9 @@ func (l *landing) notOnHost(p *part) error {
 	return forPerson(store.ProblemHost, nil, "%s is not on GitHub, so it cannot have pull requests. Choose another way to merge in the workspace settings.", p.name())
 }
 
-// pullOf returns the pull request that a part is in, or nil. A closed one can be
+// pullOf returns the pull request that a share is in, or nil. A closed one can be
 // opened again on the host. When it was not, somebody may have opened another.
-func (l *landing) pullOf(ctx context.Context, repo github.Repo, p *part) (*github.Pull, error) {
+func (l *landing) pullOf(ctx context.Context, repo github.Repo, p *share) (*github.Pull, error) {
 	if p.pull.ID != "" && p.pull.Merged == "" {
 		pull, err := l.r.host.Pull(ctx, p.pull.ID)
 		if err != nil || !p.pull.Closed || pull.State != github.PullClosed {
@@ -97,8 +97,8 @@ func (l *landing) pullOf(ctx context.Context, repo github.Repo, p *part) (*githu
 	return l.r.host.PullOf(ctx, repo, p.branchThere())
 }
 
-// hear stores what the host says about the pull request of a part.
-func (l *landing) hear(ctx context.Context, p *part, pull github.Pull, way shipchoice.Land) error {
+// hear stores what the host says about the pull request of a share.
+func (l *landing) hear(ctx context.Context, p *share, pull github.Pull, way shipchoice.Land) error {
 	ref := p.pull
 	if ref.ID != pull.ID {
 		ref = p.refTo(pull)
@@ -130,10 +130,10 @@ func (l *landing) hear(ctx context.Context, p *part, pull github.Pull, way shipc
 	return nil
 }
 
-// nothingElse finds out whether the parts of a landing that nobody has accepted
+// nothingElse finds out whether the shares of a landing that nobody has accepted
 // have more than what was merged.
-func nothingElse(parts []*part) error {
-	for _, p := range parts {
+func nothingElse(shares []*share) error {
+	for _, p := range shares {
 		more := !p.empty && !p.merged
 		if p.plain {
 			changes, err := foldercopy.Compare(p.worktree, p.folder)
@@ -151,14 +151,14 @@ func nothingElse(parts []*part) error {
 
 // branchThere returns the name that the branch of the work has on the host. It is
 // another one for a task that goes on with the pull request of somebody else.
-func (p *part) branchThere() string { return cmp.Or(p.pull.Branch, p.branch) }
+func (p *share) branchThere() string { return cmp.Or(p.pull.Branch, p.branch) }
 
 // refTo returns what a task stores of a pull request for the same branch.
-func (p *part) refTo(pull github.Pull) store.PullRef {
+func (p *share) refTo(pull github.Pull) store.PullRef {
 	return store.PullRef{ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: p.pull.Branch, Wanted: p.wanted}
 }
 
-func (l *landing) keepPull(p *part, ref store.PullRef) error {
+func (l *landing) keepPull(p *share, ref store.PullRef) error {
 	if p.pull == ref {
 		return nil
 	}
@@ -181,9 +181,9 @@ func fetchMissing(ctx context.Context, folder, commit string, refs ...string) er
 	return gitremote.Fetch(ctx, folder, refs...)
 }
 
-// isMerged reports whether the pull request of a part was merged with all of its
-// work. The part is published then, as the commit that the host has made of it.
-func (l *landing) isMerged(ctx context.Context, p *part) (bool, error) {
+// isMerged reports whether the pull request of a share was merged with all of its
+// work. The share is published then, as the commit that the host has made of it.
+func (l *landing) isMerged(ctx context.Context, p *share) (bool, error) {
 	if p.pull.Merged == "" {
 		return false, nil
 	}
@@ -199,7 +199,7 @@ func (l *landing) isMerged(ctx context.Context, p *part) (bool, error) {
 }
 
 // hostRefuses decides who has to do something about an answer of the host.
-func (l *landing) hostRefuses(ctx context.Context, p *part, err error) error {
+func (l *landing) hostRefuses(ctx context.Context, p *share, err error) error {
 	switch {
 	case ctx.Err() != nil:
 		return err
@@ -214,10 +214,10 @@ func (l *landing) hostRefuses(ctx context.Context, p *part, err error) error {
 	}
 }
 
-// grow puts the work of a part on its base when others can have its branch
+// grow puts the work of a share on its base when others can have its branch
 // already. The branch keeps its commits then, so that no push overwrites one and
 // a review keeps its place. A conflict is told with the name of the other side.
-func (r *Runner) grow(ctx context.Context, p *part, published string) error {
+func (r *Runner) grow(ctx context.Context, p *share, published string) error {
 	if p.pull.Head != "" {
 		// An agent that has rewritten its commits means what it has now.
 		if err := gitbranch.Supersede(ctx, p.worktree, p.pull.Head, "Replace the earlier commits"); err != nil {
@@ -242,8 +242,8 @@ func (r *Runner) grow(ctx context.Context, p *part, published string) error {
 	return r.merge(ctx, p, p.target, p.base)
 }
 
-// merge brings a commit of the branch with this name into the work of a part.
-func (r *Runner) merge(ctx context.Context, p *part, branch, commit string) error {
+// merge brings a commit of the branch with this name into the work of a share.
+func (r *Runner) merge(ctx context.Context, p *share, branch, commit string) error {
 	err := gitbranch.Merge(ctx, p.worktree, commit, "Merge "+branch)
 	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
 		return r.conflictMessage(ctx, p, incoming{branch: branch, commit: commit, merges: true}, conflict.Files)
@@ -251,9 +251,9 @@ func (r *Runner) merge(ctx context.Context, p *part, branch, commit string) erro
 	return err
 }
 
-// goOn puts what was not merged with the pull request of a part on its base. It
-// does nothing for a part whose pull request was not merged.
-func (r *Runner) goOn(ctx context.Context, p *part) error {
+// goOn puts what was not merged with the pull request of a share on its base. It
+// does nothing for a share whose pull request was not merged.
+func (r *Runner) goOn(ctx context.Context, p *share) error {
 	if p.pull.Merged == "" {
 		return nil
 	}
@@ -272,9 +272,9 @@ func (r *Runner) goOn(ctx context.Context, p *part) error {
 	return err
 }
 
-// propose pushes the branch of a part and opens a pull request for it, unless it
+// propose pushes the branch of a share and opens a pull request for it, unless it
 // has one.
-func (l *landing) propose(ctx context.Context, p *part) error {
+func (l *landing) propose(ctx context.Context, p *share) error {
 	if err := l.send(ctx, p, p.branchThere()); err != nil {
 		return err
 	}

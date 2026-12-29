@@ -1984,7 +1984,7 @@ export interface Message {
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
-export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'verdict';
+export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'merge' | 'parts' | 'plan' | 'restart' | 'verdict';
 
 /**
  * ID is whose models an agent uses, and so whom the person pays for it. A person chooses
@@ -2397,6 +2397,50 @@ export interface PageList {
 }
 
 /**
+ * A Part is what a task of the kind TaskKindPart has besides. The agent of another task, the
+ * lead, has given it a piece of the work of that one. What it has to do is its prompt, what it
+ * has to show its criteria, and the parts that it comes after are its dependencies.
+ *
+ * Lists of tasks have no parts, because a person works with the task. [Store.PartsOf] and
+ * [Store.ListWork] have them, and by its ID a part is found like any task.
+ */
+export interface Part {
+  lead: string;
+  /** no other part of the lead has it */
+  name: string;
+  /** Reads is set when the part changes no files. Its answer is the result then. */
+  reads?: boolean;
+  /** Small has the model for titles and summaries do the part. */
+  small?: boolean;
+  /** Review is how its work is reviewed. It is empty for a part that reads. */
+  review?: ReviewMethod;
+  /** Returns is how many times in a row its work did not fit that of the lead. */
+  returns?: number;
+  /**
+   * Dropped is set when the lead has begun again without what was done before. Only what the
+   * part has used counts then.
+   */
+  dropped?: boolean;
+}
+
+/**
+ * PartsCount is how far the parts of a task are, and what all of them have used. The store counts
+ * them anew with each change of one, and when it is opened.
+ */
+export interface PartsCount {
+  /** without the cancelled ones */
+  all?: number;
+  done?: number;
+  /**
+   * Going are those that go on without a word from the lead: they are at work, are merged,
+   * or begin as soon as there is room.
+   */
+  going?: number;
+  usage?: TaskUsage;
+  worked_ms?: number;
+}
+
+/**
  * Paths name files in a repository in the way of a .gitignore file. A path with a
  * slash before its end begins at the top of the repository, and any other is found at
  * every depth. One that names a folder has all that is in it.
@@ -2418,6 +2462,17 @@ export interface PhaseStats {
 export interface PickedFolder {
   path?: string;
   cancelled?: boolean;
+}
+
+/** PlanChange is one time that the agent of a task has split its work or changed how it is split. */
+export interface PlanChange {
+  turn: number;
+  at: string;
+  why?: string;
+  /** the names of parts, as in the two below */
+  added?: string[];
+  changed?: string[];
+  cancelled?: string[];
 }
 
 /** A PlannedEvent is an event with what is planned for it. */
@@ -3143,6 +3198,11 @@ export interface Sender {
   /** Task is the task whose agent writes, and Name what it was called then. */
   task?: string;
   name?: string;
+  /**
+   * Part is set between a task and its parts: parts.NameOfLead for the task, and the name of the
+   * part for a part. The other one writes to it by this name.
+   */
+  part?: string;
 }
 
 /** SenderKind tells people from programs. */
@@ -4211,6 +4271,14 @@ export interface Task {
    * Empty is a standard implementation task.
    */
   kind?: TaskKind;
+  /** Part is set for the kind TaskKindPart. */
+  part?: Part;
+  /**
+   * Plan are the times that the agent of the task has split its work, the first one first, and
+   * Parts is how far that is.
+   */
+  plan?: PlanChange[];
+  parts?: PartsCount;
   /** FlowID is the flow the task runs; empty is flow.Usual. */
   flow_id?: string;
   /**
@@ -4442,7 +4510,7 @@ export interface TaskEventsPage {
  * TaskKind identifies the execution mode for a task.
  * The zero value means a standard implementation task.
  */
-export type TaskKind = '' | 'routine';
+export type TaskKind = '' | 'part' | 'routine';
 
 /**
  * TaskOversight holds the aggregated high-level summary of a task's agent execution trace.
