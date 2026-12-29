@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"reflect"
 
-	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -84,7 +83,7 @@ func (b *Board) state(r *http.Request) workspaceState {
 	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
 		state.ParallelLimit = limit
 	}
-	for _, name := range []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-review", "host", "issues", "errors"} {
+	for _, name := range []string{"auto-promote", "auto-retry", "auto-submit", "host", "issues", "errors"} {
 		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
 	}
 	return state
@@ -96,9 +95,7 @@ func (b *Board) state(r *http.Request) workspaceState {
 //ts:export AutomationSwitches
 type automationSwitches struct {
 	Autoimplement bool `json:"autoimplement"`
-	Autotest      bool `json:"autotest"`
 	Autosubmit    bool `json:"autosubmit"`
-	Review        bool `json:"review"`
 	// Repair sends the agent what the host says about its work: checks that fail, conflicts,
 	// and reviews of people who may write to the repository.
 	Repair bool `json:"repair"`
@@ -112,9 +109,7 @@ type automationSwitches struct {
 func (b *Board) automationSwitches() automationSwitches {
 	return automationSwitches{
 		Autoimplement: b.autoimplement.Load(),
-		Autotest:      b.autotest.Load(),
 		Autosubmit:    b.autosubmit.Load(),
-		Review:        b.reviewChosen(),
 		Repair:        b.repairs.Load(),
 		Errors:        b.errorsSince.Load() != nil,
 		Issues:        b.takesIssues.Load(),
@@ -127,19 +122,13 @@ func (b *Board) automationSwitches() automationSwitches {
 func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Autoimplement *bool   `json:"autoimplement"`
-		Autotest      *bool   `json:"autotest"`
 		Autosubmit    *bool   `json:"autosubmit"`
-		Review        *bool   `json:"review"`
 		Repair        *bool   `json:"repair"`
 		Errors        *bool   `json:"errors"`
 		Issues        *bool   `json:"issues"`
 		IssueLabel    *string `json:"issue_label"`
 	}](w, r)
 	if !ok {
-		return
-	}
-	if value(req.Review) && !wadversarial.Supported.Load() {
-		fail(w, r, failReviewUnsupported, nil)
 		return
 	}
 	takes, label, refused := b.checkIssues(r.Context(), req.Issues, req.IssueLabel)
@@ -150,8 +139,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	if label != nil {
 		b.issueLabel.Store(label)
 	}
-	// All switches are set before the first pass starts: a pass that submits must
-	// know that the same request asks for reviews.
+	// All switches are set before the first pass starts, which goes by all of them.
 	var passes []func(context.Context)
 	for _, sw := range []struct {
 		wanted *bool
@@ -159,9 +147,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		pass   func(context.Context)
 	}{
 		{req.Autoimplement, b.SetAutoimplement, b.tryAutoPromote},
-		{req.Autotest, b.SetAutotest, b.tryAutoTest},
 		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
-		{req.Review, b.SetReview, b.tryAutoReview},
 		{req.Repair, b.repairs.Store, b.lookAtHost},
 		{req.Errors, b.setErrors, b.lookAtProduction},
 		{takes, b.takesIssues.Store, b.tasksFromIssues},
@@ -176,9 +162,8 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	}
 	b.startPasses(passes...)
 	set := workspace.Switches{
-		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
-		Autosubmit: req.Autosubmit, Review: req.Review,
-		Repair: req.Repair, Issues: takes, IssueLabel: label,
+		Autoimplement: req.Autoimplement, Autosubmit: req.Autosubmit, Repair: req.Repair,
+		Issues: takes, IssueLabel: label,
 	}
 	if req.Errors != nil {
 		set.ErrorsSince = new(value(b.errorsSince.Load()))

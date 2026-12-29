@@ -123,6 +123,15 @@ test('the agent of a hook reports among its steps, and the answer to the person 
     .toEqual(['- Turn 1: a', 'Agent: Built it.', '- Look for leaks: b, It leaks.']);
 });
 
+test('a reviewer who is asked again in a debate has all of it in one turn', () => {
+  const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, { agent: 'hook-review', name: 'Review', turn: 2 }];
+  const debate = [...span(10, 60, 1), ...span(60, 70, 2), ...span(80, 90, 2)];
+  const review = turn(2, 'It leaks.', did('b', 61), did('c', 81));
+  const usage = [{ turn: 2, sub_agent: 'review', cost_usd: 0.4, timestamp: at(90) }] as TurnUsageRecord[];
+  expect(told(debate, [turn(1, 'Built it.', did('a', 11)), review], { over: { steps } })).toEqual(['- Turn 1: a', 'Agent: Built it.', '- Review: b, c, It leaks.']);
+  expect(story(debate, [review], { over: { steps }, usage }).flatMap((s) => (s.kind === 'section' && s.title === 'Review' ? [[s.ms, s.cost]] : []))).toEqual([[29_000, 0.4]]);
+});
+
 test('in a workflow a phase names the agent that worked on it', () => {
   const steps = [{ agent: 'writer', name: 'Writer', turn: 1 }, { agent: 'checker', name: 'Checker', turn: 2 }];
   const names = (over: Partial<TaskRecord>) => story([...span(10, 60, 1), ...span(60, 90, 2)], [turn(1, '', did('a', 11)), turn(2, '', did('b', 61))], { over, work: summary(99, phase(11, 'Build', 1)) })

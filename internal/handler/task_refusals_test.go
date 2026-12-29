@@ -52,13 +52,11 @@ func TestTaskAction_Refusals(t *testing.T) {
 		{done, "s", "/resume", "", http.StatusConflict, "task_not_stopped"},
 		{failed, "", "/resume", "", http.StatusConflict, "task_without_session"},
 
-		{"", "", "/test", "", http.StatusNotFound, "task_not_found"},
-		{waiting, "", "/test", `{`, http.StatusBadRequest, "invalid_body"},
-		{failed, "", "/test", "", http.StatusConflict, "task_not_waiting"},
-
-		{"", "", "/review", "", http.StatusNotFound, "task_not_found"},
-		{failed, "s", "/review", "", http.StatusConflict, "task_not_waiting"},
-		{waiting, "", "/review", "", http.StatusConflict, "task_review_needs_session"},
+		{"", "", "/hooks", `{"review":"one"}`, http.StatusNotFound, "task_not_found"},
+		{waiting, "s", "/hooks", `{`, http.StatusBadRequest, "invalid_body"},
+		{waiting, "s", "/hooks", `{}`, http.StatusUnprocessableEntity, "review_method_unknown"},
+		{waiting, "s", "/hooks", `{"review":"vote"}`, http.StatusUnprocessableEntity, "review_method_unknown"},
+		{failed, "s", "/hooks", `{"review":"one"}`, http.StatusConflict, "task_not_waiting"},
 
 		{"", "", "/sync", "", http.StatusNotFound, "task_not_found"},
 		{backlog, "", "/sync", "", http.StatusConflict, "task_not_stopped"},

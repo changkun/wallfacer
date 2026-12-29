@@ -27,7 +27,7 @@ const config = useConfigStore();
 const small = computed(() => modelName(config.server, config.server?.small_model ?? ''));
 const models = computed(() => [
   { id: 'model', label: 'Default', name: 'Default model', none: 'First connected account' },
-  { id: 'test_model', label: 'Tests', name: 'Model for tests', none: 'Same as the task' },
+  { id: 'review_model', label: 'Reviews', name: 'Model for reviews', none: 'Default' },
   { id: 'small_model', label: 'Titles', name: 'Model for titles and summaries', none: small.value ? `Default (${small.value})` : 'Default' },
 ] as const);
 const STORES = [

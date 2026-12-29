@@ -26,13 +26,11 @@ func (h held) start(ctx context.Context, id uuid.UUID, by store.Trigger, when fu
 	if task.Status != store.TaskStatusBacklog {
 		return &StatusError{task.Status}
 	}
-	if !task.IsTestRun { // a test does not take the place of a task
-		if err := h.room(by); err != nil {
-			if by == store.TriggerUser {
-				return h.queue(ctx, task)
-			}
-			return err
+	if err := h.room(by); err != nil {
+		if by == store.TriggerUser {
+			return h.queue(ctx, task)
 		}
+		return err
 	}
 	if when != nil && !when(task) {
 		return ErrChanged

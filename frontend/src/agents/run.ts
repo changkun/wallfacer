@@ -16,7 +16,7 @@ export interface AgentState {
 
 /** By the short name of the agent. One that has not begun is not there. */
 export function statesOf(task: TaskRecord, usage: readonly TurnUsageRecord[], now: number): Record<string, AgentState> {
-  const costs = costOfTurns(usage, attemptStart(task));
+  const costs = costOfTurns(usage, attemptStart(task), task.steps);
   const all: Record<string, AgentState> = {};
   for (const agent of new Set((task.steps ?? []).map((s) => s.agent))) {
     const turns = task.steps!.filter((s) => s.agent === agent);

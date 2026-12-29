@@ -142,7 +142,7 @@ func TestStart_AtOnceTakesOnePlaceOnce(t *testing.T) {
 			starts.Wait()
 			begun := -2 // were at work before
 			for _, b := range both {
-				begun += b.tasks.CountRegularInProgress()
+				begun += b.tasks.CountByStatus(store.TaskStatusInProgress)
 			}
 			if begun != tc.want {
 				t.Errorf("%d tasks have started, want %d", begun, tc.want)

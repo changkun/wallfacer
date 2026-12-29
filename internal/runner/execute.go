@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
@@ -27,19 +26,18 @@ import (
 // over, or goes back to the backlog.
 type taskRun struct {
 	taskRecord
-	r       *Runner
-	task    *store.Task // as it was at the start
-	flow    flow.Flow
-	testing bool   // the run verifies the work of an earlier one
-	hooks   bool   // the run is only for the hooks of work that an earlier one has done
-	again   string // the hook that runs whatever it has come to before, see [hooks.Hook.Of]
+	r      *Runner
+	task   *store.Task // as it was at the start
+	flow   flow.Flow
+	hooks  bool         // the run is only for the hooks of work that an earlier one has done
+	again  string       // the hook that runs whatever it has come to before, see [hooks.Hook.Of]
+	review hooks.Method // how the work is reviewed, in a run for that and no other hook
 
 	first, others briefing
-	testPrompt    string // of a test, which says all of what it is about
 
 	given  []store.Message // to the agents, at the start of the run
-	meter  *meter          // of the agents that work or test
-	mail   *mail           // nil for a test, which has nothing to say to other tasks
+	meter  *meter          // of the agents that work
+	mail   *mail           // nil for the hooks, which have nothing to say to other tasks
 	goesOn bool            // messages came during the run, and the task did not stop
 
 	worktrees map[string]string
@@ -54,7 +52,7 @@ type taskRun struct {
 	result  string // the last answer
 	stop    string // why the last turn ended
 	aside   bool   // the run is about something else than the work, until files change
-	judged  *trees // the files as they were when somebody judged the work; nil when nobody has
+	before  *trees // the files as they were when it became so
 	shows   shows  // what the agents show for the requirements
 	history error  // the commits could not be recorded
 	broken  error  // why the run broke off, see brokeOff
@@ -67,15 +65,7 @@ type taskRun struct {
 func (r *Runner) Run(taskID uuid.UUID) {
 	t := r.record(taskID)
 	for again := true; again; {
-		again = r.runOnce(t, "")
-	}
-}
-
-// Test has an agent of its own judge the work of a task. The task then waits
-// again, or goes on when its person wrote to it meanwhile.
-func (r *Runner) Test(taskID uuid.UUID, prompt string) {
-	if r.runOnce(r.record(taskID), prompt) {
-		r.Run(taskID)
+		again = r.runOnce(t)
 	}
 }
 
@@ -83,6 +73,16 @@ func (r *Runner) Test(taskID uuid.UUID, prompt string) {
 // have finished before. What follows from them is the same as after a turn. The hook again, by
 // its [hooks.Hook.Of], also runs when it is known what it comes to on these files.
 func (r *Runner) RunHooks(taskID uuid.UUID, again string) {
+	r.runHooks(taskID, func(x *taskRun) { x.again = again })
+}
+
+// RunReview has other agents review the work of a task in progress, whose agents have finished
+// before. What follows is the same as for its hooks.
+func (r *Runner) RunReview(taskID uuid.UUID, method hooks.Method) {
+	r.runHooks(taskID, func(x *taskRun) { x.review = method })
+}
+
+func (r *Runner) runHooks(taskID uuid.UUID, which func(*taskRun)) {
 	t := r.record(taskID)
 	task, err := t.read()
 	if err != nil {
@@ -90,7 +90,8 @@ func (r *Runner) RunHooks(taskID uuid.UUID, again string) {
 		return
 	}
 	x := r.emptyRun(t, task)
-	x.hooks, x.again = true, again
+	x.hooks = true
+	which(x)
 	x.work(r.shutdownCtx)
 	if x.goesOn || r.wake(t) {
 		r.Run(taskID)
@@ -98,10 +99,9 @@ func (r *Runner) RunHooks(taskID uuid.UUID, again string) {
 }
 
 // runOnce runs the agents of a task until their work is over, and reports
-// whether the task goes on with messages that came meanwhile. testPrompt is for
-// a test; other runs take their prompt from the task.
-func (r *Runner) runOnce(t taskRecord, testPrompt string) (goesOn bool) {
-	run, err := r.newTaskRun(t, testPrompt)
+// whether the task goes on with messages that came meanwhile.
+func (r *Runner) runOnce(t taskRecord) (goesOn bool) {
+	run, err := r.newTaskRun(t)
 	if err != nil {
 		r.failTask(t, failure{err: err})
 		return false
@@ -123,12 +123,8 @@ func (x *taskRun) work(ctx context.Context) {
 		return
 	}
 	defer finish()
-	if x.testing {
-		x.test(ctx)
-		return
-	}
 	if x.hooks {
-		x.end("", x.atDone(ctx, nil))
+		x.end("", x.byHooks(ctx))
 		return
 	}
 	answer, err := flow.Execute(ctx, x.flow, x.step)
@@ -152,16 +148,12 @@ func (r *Runner) emptyRun(t taskRecord, task *store.Task) *taskRun {
 
 // newTaskRun reads the task and what was said to it, and records what it runs
 // with.
-func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
+func (r *Runner) newTaskRun(t taskRecord) (*taskRun, error) {
 	task, err := t.read()
 	if err != nil {
 		return nil, err
 	}
 	run := r.emptyRun(t, task)
-	run.testing, run.testPrompt = task.IsTestRun, testPrompt
-	if run.testing {
-		return run, nil
-	}
 	run.flow = r.flows.get().For(task.FlowID)
 	if task.FlowID != "" && run.flow.Slug != task.FlowID {
 		run.note(fmt.Sprintf("The workflow %q no longer exists. A single agent does the work.", task.FlowID))
@@ -190,23 +182,19 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 // setUp prepares the task's worktrees. It reports false when the task has failed because of
 // that. finish cleans up after the run.
 func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
-	works := !x.testing && !x.hooks
 	if err := x.prepareWorktrees(); err != nil {
 		x.r.failTask(x.taskRecord, failure{
 			err: err, category: store.FailureCategoryWorktree, session: x.session,
-			keep: !works && x.task.Result != nil,
+			keep: x.hooks && x.task.Result != nil,
 		})
 		return nil, false
 	}
 	x.stepsStopped()
-	if !x.hooks && !x.makeReady(ctx) {
-		return nil, false
-	}
-	if x.testing {
-		x.testedOn(x.r.builtOn(ctx, x.id))
-	}
-	if !works {
+	if x.hooks {
 		return func() {}, true
+	}
+	if !x.makeReady(ctx) {
+		return nil, false
 	}
 	remove, err := x.makeScratch()
 	if err != nil {
@@ -216,7 +204,7 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 	closeMail := x.openMail(ctx)
 	x.openEvidence(ctx)
 	if x.aside {
-		x.judged = new(x.shows.begin)
+		x.before = new(x.shows.begin)
 	}
 	return func() {
 		closeMail()
@@ -270,18 +258,11 @@ func (x *taskRun) step(ctx context.Context, step flow.Step, in flow.Input) (flow
 	if err != nil {
 		return flow.Outcome{}, err
 	}
-	tests := w.role.Slug == agents.Testing.Slug
-	if tests {
-		x.testedOn(x.r.builtOn(ctx, x.id))
-	}
 	x.mail.handsTo(in.HandsTo)
 	prompt, fresh := x.tell(w, step, in)
 	out, err := x.untilAnswered(ctx, w, givenBy(in), prompt, fresh)
 	if err != nil {
 		return flow.Outcome{}, err
-	}
-	if tests {
-		x.keepVerdict(ctx, w)
 	}
 	text, _ := splitAnswer(out.Answer)
 	x.mu.Lock()
@@ -397,16 +378,10 @@ func (x *taskRun) brokeOff(err error) bool {
 func (x *taskRun) breakOff() {
 	if silent, ok := errors.AsType[*silentError](x.broken); ok {
 		x.note(silent.Error())
-		if !x.testing {
-			x.failsFor(store.FailureCategorySilent)
-		}
+		x.failsFor(store.FailureCategorySilent)
 	} else {
 		x.note("The turn was stopped before the agent answered.")
 	}
 	x.check("that the work does not land", x.store.GiveUpLanding(x.ctx, x.id))
-	if x.testing {
-		x.dropTest()
-		return
-	}
 	x.wait()
 }

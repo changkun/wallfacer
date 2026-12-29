@@ -92,7 +92,7 @@ func TestDone_StoppedWhileItsHookWaits(t *testing.T) {
 	// The agent that works before the command needs no place, and tells that the hooks have begun.
 	b := whenDone(t, []hooks.Hook{{Ask: "Make it shorter.", Name: "Simplify", Changes: true}, slow}, []reply{says("PASS"), says("PASS")},
 		[]reply{edits("done", "a.txt", "new"), edits("done", "b.txt", "new")}, repo)
-	b.set(func(w *workspace.Workspace) { w.MaxTestParallel = new(1) })
+	b.set(func(w *workspace.Workspace) { w.MaxChecks = new(1) })
 	first, second := b.begin(), b.begin()
 	b.RunBackground(first.ID)
 	runner.WaitUntil(t, "the first hook runs", func() bool { return begun() == 1 })

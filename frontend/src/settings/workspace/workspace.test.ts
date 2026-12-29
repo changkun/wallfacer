@@ -144,10 +144,10 @@ it('saves the name for the workspace that the page is about', async () => {
 
 it('saves a limit, and shows the one of the settings while there is none', async () => {
   const { server } = await settings('workspace', {
-    'GET /api/env': { max_parallel_tasks: 3, max_test_parallel_tasks: 2 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
+    'GET /api/env': { max_parallel_tasks: 3, max_checks: 2 }, 'PUT /api/workspaces/two': (body: Partial<Workspace>) => ({ ...two, ...body }),
   });
   const rows = () => [...document.querySelectorAll('main section:not([aria-label="General"]) label.row')].map((row) => `${textsIn(row)} (${row.querySelector('input')!.placeholder})`);
-  expect(rows()).toEqual(['Tasks (3)', 'Tests (2)', 'Unattended turns (5)']);
+  expect(rows()).toEqual(['Tasks (3)', 'Checks (2)', 'Unattended turns (5)']);
   await fill(field('Tasks'), '0');
   expect(rows()[0]).toBe('Tasks Saved No limit (3)');
   await fill(field('Tasks'), '');

@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -15,12 +14,9 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
 
-	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -60,12 +56,6 @@ var (
 		"This task has no agent session to resume. Send a message or retry the task.")
 	failTaskWithoutWorktrees = newFailure(http.StatusConflict, "task_without_worktrees",
 		"This task has no working copy yet.")
-	failReviewNeedsSession = newFailure(http.StatusConflict, "task_review_needs_session",
-		"This task has no agent session to review. Test the task instead.")
-	failReviewUnsupported = newFailure(http.StatusNotImplemented, "review_unsupported",
-		"Reviews are not supported on Windows yet. Test the task instead.")
-	failReviewRunning = newFailure(http.StatusConflict, "task_review_running",
-		"A review of this task is already running.")
 )
 
 // applyCancel cancels a task and what belongs to it: the live tasks of a routine or
@@ -250,121 +240,6 @@ func (b *Board) applyArchive(ctx context.Context, s *store.Store, task store.Tas
 	return nil
 }
 
-// TestTask runs a verification agent on the same task to check its acceptance criteria.
-// The task transitions from "waiting" back to "in_progress" with IsTestRun=true so the UI
-// can distinguish a test run from normal work. On end_turn the runner moves it back to
-// "waiting" (instead of "done") and records a pass/fail verdict.
-func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	// Body is optional — empty body is accepted; present body is decoded strictly.
-	req, ok := decodeOptionalBody[struct {
-		Criteria string `json:"criteria,omitzero"`
-	}](w, r)
-	if !ok {
-		return
-	}
-
-	s := b.store
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
-		return
-	}
-	if task.Status != store.TaskStatusWaiting {
-		fail(w, r, failTaskNotWaiting, nil)
-		return
-	}
-	prompt, err := b.testPrompt(r.Context(), task, cmp.Or(strings.TrimSpace(req.Criteria), task.Criteria))
-	if err != nil {
-		fail(w, r, failTaskDiff, err)
-		return
-	}
-	if refused := workRefusal(b.startTest(r.Context(), task, store.TriggerUser, prompt), failTaskNotWaiting); refused != nil {
-		refused.answer(w, r)
-		return
-	}
-	reply.JSON(w, http.StatusOK, statusAnswer{Status: "testing"})
-}
-
-// startTest has an agent of its own judge the work of a waiting task by a prompt about it.
-func (b *Board) startTest(ctx context.Context, t *store.Task, by store.Trigger, prompt string) error {
-	return b.work.Test(ctx, t, by, prompt, "Test started")
-}
-
-// reviewStarted names the folder that the review writes to.
-//
-//ts:export ReviewStarted
-type reviewStarted struct {
-	statusAnswer
-	StateDir string `json:"state_dir"`
-}
-
-// ReviewTask triggers adversarial review verification for a waiting task.
-// The task must be in waiting status and have a non-nil SessionID.
-// The run happens asynchronously; 202 Accepted is returned immediately with
-// the planned state directory path so callers can poll or watch .review/.
-func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if !wadversarial.Supported.Load() {
-		fail(w, r, failReviewUnsupported, nil)
-		return
-	}
-	s := b.store
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
-		return
-	}
-	if task.Status != store.TaskStatusWaiting {
-		fail(w, r, failTaskNotWaiting, nil)
-		return
-	}
-	if task.SessionID == nil || *task.SessionID == "" {
-		fail(w, r, failReviewNeedsSession, nil)
-		return
-	}
-
-	// Reserve the in-flight slot so a manual trigger neither double-fires on a
-	// double-click nor stacks on top of an auto-review run for the same task.
-	if !b.beginReview(id) {
-		fail(w, r, failReviewRunning, nil)
-		return
-	}
-
-	// Compute the planned state directory for the response. The engine will
-	// create a session subdirectory inside it; the exact path is set on the
-	// task after the run completes via UpdateTaskReview. It lives beside the
-	// worktree (not inside it) so it is never committed — see reviewStateDir.
-	stateDir := reviewStateDir(primaryWorktree(task.WorktreePaths))
-
-	//nolint:contextcheck // the verification outlives the request, and its events carry no caller
-	b.goBackground("review", func() {
-		defer b.endReview(id)
-		if err := b.runReview(context.Background(), s, *task); err != nil {
-			logger.Handler.Warn("review: manual verification run failed",
-				"task", id, "error", err)
-		}
-	})
-
-	reply.JSON(w, http.StatusAccepted, reviewStarted{
-		Status:   "running",
-		StateDir: stateDir,
-	})
-}
-
-// testPrompt asks an agent to judge the work of a task. It says what the first agent reported
-// and how its changes are seen, so that the second starts at the right files. Work that git
-// cannot read is not judged.
-func (b *Board) testPrompt(ctx context.Context, t *store.Task, criteria string) (string, error) {
-	if _, err := taskPatches(ctx, t); err != nil {
-		return "", err
-	}
-	return b.runner.Prompts().TestVerification(prompts.TestData{
-		OriginalPrompt: promptOf(b.store, t),
-		Criteria:       strings.TrimSpace(criteria),
-		ImplResult:     strings.TrimSpace(value(t.Result)),
-		Changes:        runner.SayChanges(ctx, t),
-	}), nil
-}
-
 var failTaskGitUnfinished = newFailure(http.StatusConflict, "task_git_operation_in_progress",
 	"A rebase, merge, cherry-pick or revert is unfinished in the working copy of this task. Finish or abort it first.")
 
@@ -398,7 +273,7 @@ func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	case task.WaitsForHost():
 		// The landing brings what is new on the target into the pull request.
-		answerSync(w, r, b.work.Accept(r.Context(), task, store.Acceptance{By: store.TriggerUser}, ""))
+		answerSync(w, r, b.work.Accept(r.Context(), task, store.Acceptance{By: store.TriggerUser}))
 		return
 	}
 	unfinished, err := unfinishedInWorktrees(r.Context(), task)

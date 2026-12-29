@@ -33,7 +33,7 @@ describe('the automation', () => {
 
   it('shows a switch that a rule holds back as off, with whose rule it is', async () => {
     openWorkspace('one', ['/srv/app'], { automation: on });
-    underRules({ alone: 'start' }, { idle: ['autosubmit', 'autotest', 'review'] });
+    underRules({ alone: 'start' }, { idle: ['autosubmit'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     const submit = control('Merge') as HTMLButtonElement;

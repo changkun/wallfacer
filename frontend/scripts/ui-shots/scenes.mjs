@@ -323,6 +323,8 @@ const hooked = (own) => workspacesAre((workspace) => {
   const [folder] = workspace.folders;
   return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
 });
+/** What the workspace runs before work is merged, with this review. */
+const reviewedBy = (...review) => workspacesAre((workspace) => ({ ...workspace, hooks: { landing: [{ run: 'make lint', name: 'Lint' }, ...review] } }));
 /** The only repository is deployed after each merge, and published with each release. */
 const DEPLOY = { run: './scripts/deploy.sh production', name: 'Deploy', variables: '~/.config/tally/deploy.env' };
 const deploys = workspacesAre((workspace) => ({
@@ -331,7 +333,7 @@ const deploys = workspacesAre((workspace) => ({
 }));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
-  ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
+  ...state, automation: { ...state.automation, autosubmit: true },
   watcher_health: [{ name: 'auto-submit', healthy: false, failures: 3, last_reason: 'write tasks.json: no space left on device' }],
 }));
 // Everything that can start a task by itself is connected, and issues with a label do.
@@ -411,12 +413,23 @@ const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'a
 // too often without a person.
 // The work of a task is done, and the second of its checks runs.
 const aRun = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'done', of: name, folder: '', trees: {}, started: now(), ended: outcome && now(), outcome });
+const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
+// The review of a task runs, or has passed it although one of its reviewers has something against it.
+const aReview = (more) => ({ ...aRun('Review'), kind: 'review', moment: 'landing', of: 'review', method: 'consensus', ...more });
+const underReview = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('make test', 'passed'), aReview({ answers: [{ turn: 3 }, { turn: 4 }, { turn: 5 }] })] }) });
+const VOTES = [
+  { model: 'claude-opus-5-6', outcome: 'passed' }, { model: 'gpt-5-codex', outcome: 'passed' },
+  { model: 'claude-sonnet-4-5', outcome: 'failed', faults: [{ file: 'internal/cli/export.go', line: 14, says: 'An error of the disk is not shown, so half a file looks like all of it.' }] },
+];
+const hasPassed = async (page) => {
+  await changed({ [TASK.csv]: () => ({ hooks: [aRun('make test', 'passed'), aReview({ id: 'passed', outcome: 'passed', ended: now(), since: 2, problems: 1, answers: VOTES.map(({ model, outcome }, i) => ({ turn: i + 3, model, outcome })) })] }) })(page);
+  await page.route('**/hooks/passed/verdict', (route) => route.fulfill({ json: { outcome: 'passed', votes: VOTES } }));
+};
 /** The work is merged, and has not come where it should. */
 const afterMerging = changed({
   [TASK.signIn]: () => ({ hooks: [{ ...aRun('Deploy', 'failed'), moment: 'landed' }] }),
   [TASK.links]: () => ({ held_hooks: { moment: 'landed', folder: '/tally' } }),
 });
-const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', is_test_run: false, updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
 const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
@@ -675,10 +688,13 @@ export const SCENES = {
   'task-check': { at: task(TASK.csv, 'overview'), open: steps(opened(/^make test/), opened(/^Every command/)) },
   'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByText('make test').first().waitFor() },
   'board-check-runs': { at: '/board', before: checking },
-  'task-review': { at: task(TASK.csv, 'overview'), open: steps(opened(/^Review/), opened(/^csv\.go:22/)) },
+  'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^Review/) },
+  'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => page.getByText('Reviewing').first().waitFor() },
+  'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(opened(/^2 passed/), opened(/^Review/)) },
+  'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
+  'task-review-ways': { at: task(TASK.csv), open: press('Review method') },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
-  'task-review-unfinished': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
   'task-starts-next': { at: task(TASK.signInPage), before: startsNext, open: (page) => page.getByText('Starts next').first().waitFor() },
@@ -903,6 +919,7 @@ export const SCENES = {
     at: '/board', before: inTwo, wide: true, refused: 409,
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally'), keys('Enter')),
   },
+  'board-review-runs': { at: '/board', before: underReview, open: steps(inColumn('In progress'), (page) => page.getByText('Reviewing').first().waitFor()) },
   'workspace-settings': { at: '/settings?tab=workspace' },
   'workspace-folder': { at: '/settings?tab=workspace', open: press('Add folder') },
   'workspace-delete': { at: '/settings?tab=workspace', open: press('Delete workspace…') },
@@ -920,6 +937,11 @@ export const SCENES = {
   'workspace-hooks-fault': { at: '/settings?tab=hooks', before: bringsHooks({ hooks: {}, fault: 'Line 12 of neutron.yaml has the unknown key “comand”.' }), open: press(/^neutron\.yaml/) },
   'workspace-hooks-after': { at: '/settings?tab=hooks', before: deploys, open: press('Deploy') },
   'workspace-hooks-after-task': { at: '/settings?tab=hooks', before: deploys, open: steps(press('Update the docs.'), press('More options')) },
+  'workspace-review': { at: '/settings?tab=hooks', before: reviewedBy(), open: choose('Review') },
+  'workspace-review-one': { at: '/settings?tab=hooks', before: reviewedBy({ review: 'one', reviewers: ['opus'] }), open: press('Options') },
+  'workspace-review-consensus': { at: '/settings?tab=hooks', before: reviewedBy({ review: 'consensus', reviewers: ['opus', '', ''] }), open: press('Options') },
+  'workspace-review-debate': { at: '/settings?tab=hooks', before: reviewedBy({ review: 'debate' }), open: press('Options') },
+  'workspace-review-file': { at: '/settings?tab=hooks', before: bringsHooks({ hooks: { landing: [{ run: 'make check' }, { review: 'consensus', reviewers: ['opus', ''], all: true }] } }), open: press(/^neutron\.yaml/) },
   'workspace-start-command': { at: '/settings?tab=hooks', open: press('Edit start command') },
   'workspace-shipping': { at: '/settings?tab=shipping' },
   'workspace-team': { at: '/settings?tab=team', before: steps(inTwo, opens((state) => ({ ...state, workspace: { ...state.workspace, organization: 'https://wallfacer.example.com/1' } }))) },

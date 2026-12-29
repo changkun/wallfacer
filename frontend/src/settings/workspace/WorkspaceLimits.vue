@@ -15,9 +15,9 @@ const workspaces = useWorkspacesStore();
 const settings = useResource((signal) => call('GET /api/env', { signal }));
 const limits = computed(() => [
   { id: 'max_parallel', label: 'Tasks', fallback: settings.data.value?.max_parallel_tasks?.toString() ?? 'Default' },
-  { id: 'max_test_parallel', label: 'Tests', fallback: settings.data.value?.max_test_parallel_tasks?.toString() ?? 'Default' },
+  { id: 'max_checks', label: 'Checks', fallback: settings.data.value?.max_checks?.toString() ?? 'Default' },
 ] as const);
-const save = (id: 'max_parallel' | 'max_test_parallel', n: number | null) => workspaces.update(props.workspace.id, { [id]: n });
+const save = (id: 'max_parallel' | 'max_checks', n: number | null) => workspaces.update(props.workspace.id, { [id]: n });
 </script>
 
 <template>

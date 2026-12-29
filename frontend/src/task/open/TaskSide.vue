@@ -111,10 +111,13 @@ const reporter = computed(() => {
           <AppIcon :name="first.icon" :size="13" /> {{ first.label }}
         </button>
       </AtFoot>
-      <button
-        v-for="{ id, label, icon, title, danger } in buttons.map(named)" :key="id" type="button" class="btn quiet" :class="{ danger }"
-        :title="title" :disabled="actions.busy(task)" @click="actions.run(task, id)"
-      ><AppIcon :name="icon" :size="13" /> {{ label }}</button>
+      <span v-for="{ id, label, icon, title, danger } in buttons.map(named)" :key="id" class="side__action">
+        <button type="button" class="btn quiet" :class="{ danger }" :title="title" :disabled="actions.busy(task)" @click="actions.run(task, id)"><AppIcon :name="icon" :size="13" /> {{ label }}</button>
+        <AppMenu
+          v-if="id === 'review'" :items="actions.otherReviews(task)" label="Review method" icon="chevron-down" align="start" button-class="icon-btn sm"
+          :disabled="actions.busy(task)" @select="actions.run(task, 'review', { review: $event })"
+        />
+      </span>
       <span v-if="menu.length" class="side__more"><AppMenu :items="menu" label="More actions" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" /></span>
     </section>
 
@@ -185,6 +188,10 @@ const reporter = computed(() => {
 }
 .side__more {
   margin-left: auto;
+}
+.side__action {
+  display: inline-flex;
+  align-items: center;
 }
 .side__facts > summary {
   display: flex;

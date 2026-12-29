@@ -1,4 +1,4 @@
-Judge whether the work on a task does what was asked. You start in the folder of the task, and the work is already in it. The task and how to see its changes are at the end.
+Judge whether the work on a task does what was asked. You start in the folder of the task, and the work is already in it. `git status` and `git log` show the changes.
 
 - Look at what has changed, and at the code that calls it or is called by it. Leave the rest alone.
 - Check each requirement of the task and each acceptance criterion. Where one can be read in more than one way, take the most obvious.
@@ -6,20 +6,3 @@ Judge whether the work on a task does what was asked. You start in the folder of
 - Do not modify code. Run linters, formatters and builds of the whole project only when the acceptance criteria ask for them.
 
 End your answer with the verdict on its own line, as the last line: `**PASS**` or `**FAIL**`. An answer without one counts as FAIL. When the work fails, name the requirement that is not met in one sentence before it.
-
-# The task
-
-{{.OriginalPrompt}}
-{{if .Criteria}}
-# Acceptance criteria
-
-{{.Criteria}}
-{{end -}}
-{{if .ImplResult}}
-# What the agent reported that did the work
-
-{{.ImplResult}}
-{{end}}
-# The changes
-
-{{if .Changes}}{{.Changes}}{{else}}`git status` and `git log` show them.{{end}}

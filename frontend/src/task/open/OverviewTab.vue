@@ -54,7 +54,7 @@ const earlier = computed(() => [...props.task.prompt_history ?? []].reverse());
         <AgentText class="overview__result" :text="result.text" />
       </OpenSection>
 
-      <TaskChecks v-else-if="part === 'checks'" :task="task" :events="events" />
+      <TaskChecks v-else-if="part === 'checks'" :task="task" />
 
       <OpenSection v-else-if="part === 'prompt'" title="Prompt">
         <template #tools>

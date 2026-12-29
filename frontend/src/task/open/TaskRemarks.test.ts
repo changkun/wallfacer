@@ -22,7 +22,7 @@ async function open<Call extends string>(over: Partial<TaskRecord>, answers?: An
   const store = useTaskStore();
   const put = async (more: Partial<TaskRecord>) => { store.put(aTask({ status: 'waiting', turns: 1, ...over, ...more })); await settle(); };
   await put({});
-  const server = serve({ 'POST /tasks/t1/remarks': null, 'POST /tasks/t1/remarks/read': null, 'GET /tasks/t1/evidence': { requirements: [] }, 'GET /tasks/t1/review/transcript': { forks: [] } }, answers);
+  const server = serve({ 'POST /tasks/t1/remarks': null, 'POST /tasks/t1/remarks/read': null, 'GET /tasks/t1/evidence': { requirements: [] } }, answers);
   await show(defineComponent(() => () => h(OverviewTab, { task: store.find('t1') as TaskRecord, events: [] })), { pinia });
   return { server, put };
 }

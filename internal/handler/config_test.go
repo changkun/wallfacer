@@ -70,8 +70,8 @@ func TestUpdateAutomation_RefusedBodies(t *testing.T) {
 	h := newTestHandler(t)
 	for name, body := range map[string]string{
 		"not JSON":         `{bad`,
-		"unknown field":    `{"autotest": true, "unknown_field": "surprise"}`,
-		"trailing content": `{"autotest": true} trailing`,
+		"unknown field":    `{"autosubmit": true, "unknown_field": "surprise"}`,
+		"trailing content": `{"autosubmit": true} trailing`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			wantResponse(t, callRoute(t, h.UpdateAutomation, http.MethodPut, "/automation", body), http.StatusBadRequest, "invalid_body")

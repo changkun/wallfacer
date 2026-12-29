@@ -31,7 +31,7 @@ The settings of a workspace are pages of **Settings**, in a group with its name.
 | **General** | **Name** | What the workspace is called. |
 | | **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
 | | **Parallel** › **Tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
-| | **Parallel** › **Tests** | The same for tests. |
+| | **Parallel** › **Checks** | The same for the commands of [hooks](#hooks). |
 | | **Agents** › **Unattended turns** | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | | **Agents** › **Read notes** | Whether agents in tasks and chats can read its [notes](notes.md). |
 | | **Folders** | **+** adds a folder, with the folder window or by its path. **×** removes one. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
@@ -48,7 +48,7 @@ A workspace marked **No folder** has tasks of an earlier version of Wallfacer, w
 
 ## Hooks
 
-A hook runs at a certain moment of every task, or after a release. It is a command, or an agent with instructions of yours.
+A hook runs at a certain moment of every task, or after a release. It is a command, or an agent with instructions of yours. Before the merge, other agents can also [review](#review) the work.
 
 | Moment | When it runs | Example |
 |---|---|---|
@@ -68,7 +68,7 @@ Press **+** to add one, and a hook to change or delete it. A hook in grey is a s
 | **Watched files** | Files, separated by commas. The hook runs again when one of them has changed. This is only for **After checkout**. |
 | **File access** | Whether the agent may change files. This is only for **Agent done**; at the other moments it can only read. |
 | **Model** | What the agent runs on. The default is the model of the task. |
-| **Environment file** | A file with [passwords and keys](#passwords-and-keys) for the command. This is only for **After merging** and **After release**. |
+| **Environment** | A file with [passwords and keys](#passwords-and-keys) for the command. This is only for **After merging** and **After release**. |
 | **Time limit** | After this time the hook is stopped. The default is 15 minutes after checkout and 30 minutes otherwise. |
 
 The hooks of a moment run one after the other. They run only in repositories that the task has changed, except after checkout. After a release they run in the released one.
@@ -82,13 +82,13 @@ A working copy has the files that git keeps, and nothing that git ignores, such 
 - when one of its files under **Watched files** has changed, for example because the agent added a package,
 - when the working copy had to be created again.
 
-A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. As many tasks run hooks at the same time as may run [tests](configuration.md#execution).
+A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. How many run at the same time is [set](configuration.md#execution) under **Parallel**.
 
 If one fails before the agent has started, the task fails with "Hook failed" and the output. Correct the hook and press **Retry**. Later in a task, the agent gets the end of the output and repairs it. If the program is missing, or its time is over, the task fails also later. Its work stays.
 
 What a hook changes in files that git keeps is undone, because it would be part of the work. The history of the task names these files. Only when a preview runs the hooks, the changes stay, because you or the agent may be working in the files at that time. New files stay, unless git ignores them, and become part of the work.
 
-### When the agent is done
+### Agent done
 
 Use this moment for your tests and for whatever the agent should put right before you look at its work. If a hook fails, the agent of the task gets the output and goes on working. When hooks have failed three times in a row, the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once. A message of yours lets the agent try three times again.
 
@@ -104,11 +104,34 @@ If a hook fails, the agent of the task gets the end of its output and goes on wo
 
 An agent looks at the work before the commands run. Meanwhile other tasks are merged.
 
-### After merging and after a release
+### Review
+
+Other agents can review the work before it is merged. Under **Review**, choose who does:
+
+| Review | What happens |
+|---|---|
+| **Off** | Nobody reviews the work. This is the setting at first. |
+| **One** | An agent that did not write the change looks at it. |
+| **Consensus** | Several reviewers look at it at the same time, and none knows of the others. More than half have to pass it, or all of them with **Unanimous**. |
+| **Debate** | A reviewer names problems, the agent that did the work answers, and the reviewer looks at them again. It is not available on Windows. |
+
+A reviewer gets the task, its requirements and the changes, and can read the project and run commands. What it changes is not kept. It passes the work when every requirement is met and it has found no problem.
+
+- **Options** has the model of each reviewer. Without a choice, one reviewer uses the [model for reviews](configuration.md#models). Of several, each uses another of your connected accounts, as far as there are enough, and the first one another than the agent that did the work.
+- A debate goes back and forth once. **Rounds** changes that.
+- In a workspace with several folders, a repository can have a choice of its own under **Repository**.
+
+If the work does not pass, its agent gets the problems, puts them right, and the work is reviewed again. After three attempts it waits for you. It also waits when a reviewer could not answer and its vote would have decided. **Merge** on work that did not pass a review merges it: the last word is yours.
+
+To have a waiting task reviewed before you merge it, choose **Review** in its menu. Before the merge, the same work is not reviewed a second time. What was found is in the [checks](board.md#checks) of the task.
+
+A review costs what its agents use, and that is a part of the cost of the task. More reviewers and rounds find more and cost more.
+
+### After merging and after release
 
 Use these moments to deploy, to publish, or to do what follows from a change. The commands run in a new copy of the merged commit, or of the release, and not in your folder. In each repository they run for one merge after the other, in the order of the merges. If a hook fails, those after it do not run.
 
-A failed hook does not undo the merge. The task stays done, its card has the name of the hook, and you get a [notification](configuration.md#notifications) if you have switched them on. Open the task, look at the output under **Checks** and press **Run again**. After a release, you find the output on the Shipping page: press the version under **Releases**.
+A failed hook does not undo the merge. The task stays done, its card has the name of the hook, and you get a [notification](configuration.md#notifications) if you have switched them on. Open the task, look at the output under **Checks** and press **Rerun**. After a release, you find the output on the Shipping page: press the version under **Releases**.
 
 If Wallfacer was closed while a hook ran, the hook is stopped and does not run again by itself, because a second deployment can do harm.
 
@@ -116,7 +139,7 @@ If Wallfacer was closed while a hook ran, the hook is stopped and does not run a
 
 #### Passwords and keys
 
-Write them into a file outside of the repository, with one `NAME=value` on each line, and enter its full path under **Environment file**. No agent reads what these commands print. In the output that you see, the values from the file and those of variables such as `NPM_TOKEN` are replaced by `•••`. Only exact copies are found, so do not print them on purpose.
+Write them into a file outside of the repository, with one `NAME=value` on each line, and enter its full path under **Environment**. No agent reads what these commands print. In the output that you see, the values from the file and those of variables such as `NPM_TOKEN` are replaced by `•••`. Only exact copies are found, so do not print them on purpose.
 
 ### What a hook gets
 
@@ -131,7 +154,7 @@ A command starts in the working copy of the task, or in the copy of what was mer
 | `WALLFACER_COMMIT` | Before and after merging, the last commit of the work. After a release, its commit |
 | `WALLFACER_VERSION` | After a release, its version |
 
-A hook does not get the **Environment file** of a [preview](preview.md), nor a port, because an agent reads what a hook prints before the merge. Put what needs them into the start command of the app, for example `npm run migrate && npm start`.
+A hook does not get the **Environment** of a [preview](preview.md), nor a port, because an agent reads what a hook prints before the merge. Put what needs them into the start command of the app, for example `npm run migrate && npm start`.
 
 ### Hooks in the repository
 
@@ -162,14 +185,16 @@ hooks:
 | `model` | **Model** |
 | `minutes` | **Time limit** |
 
-The file cannot name an **Environment file**, because that is different on each computer. A hook that needs one belongs into your own settings.
+A review is an entry `review: one`, `review: consensus` or `review: debate` under `landing`. It can have `reviewers`, a list of models, `all: true` for a consensus, and `rounds` for a debate. If the file has none, the review of the workspace stays, so nobody can switch it off with a change of the file.
 
-**You allow the file before anything in it runs.** The page **Hooks** has a line for it, with **Allow…**. It opens to every command and instruction in the file, and marks what has changed since the version that you allowed last.
+The file cannot name an **Environment**, because that is different on each computer. A hook that needs one belongs into your own settings.
+
+**You allow the file before anything in it runs.** The page **Hooks** has a line for it, with **Allow…**. Press it to see every command and instruction in the file, with what has changed since the version that you allowed last.
 
 - **Allow** is for this version of the file, in this folder, on this computer. When the file changes, you are asked again.
 - **Ignore** leaves the file out. The hooks of the workspace run instead. You can allow the file later.
 
-Until you have answered, the automation starts no task there, and tasks that need these hooks wait with "Hooks to allow" on their cards. They go on by themselves after your answer. Work is merged without waiting for the hooks after merging, which then run after your answer. A release is not made before. A file with a mistake cannot be allowed; its line has the reason.
+Until you have answered, the automation starts no task there, and tasks that need these hooks wait with "Hooks to allow" on their cards. They go on by themselves after your answer. Work is merged without waiting for the hooks after merging, which then run after your answer. A release is not made before. A file with a mistake is **Not valid** and cannot be allowed; its line opens to the reason.
 
 The hooks in the file replace those of the workspace for each moment that it names. An empty list, such as `made: []`, means that nothing runs then. To have different hooks on your computer, press **+** at that moment. **Reset** goes back to the file.
 

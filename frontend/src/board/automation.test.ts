@@ -7,13 +7,13 @@ import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, set
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => ({ automation: switched(...which) });
-const LOCAL = ['Start', 'Test', 'Review', 'Merge'];
+const LOCAL = ['Start', 'Merge'];
 const switches = () => [...document.querySelectorAll('[role=switch]')].map((s) => s.textContent!.trim());
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  openWorkspace('one', ['/srv/app'], on('autotest'));
+  openWorkspace('one', ['/srv/app'], on('autoimplement'));
 });
 
 describe('the automation', () => {
@@ -26,7 +26,7 @@ describe('the automation', () => {
   });
 
   it('changes one switch of the workspace', async () => {
-    const server = serve({ 'PUT /automation': switched('autotest', 'autosubmit') });
+    const server = serve({ 'PUT /automation': switched('autoimplement', 'autosubmit') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     await press('Merge');
@@ -38,27 +38,27 @@ describe('the automation', () => {
   it('keeps what the stream says while a switch is saved', async () => {
     const at = useOpenWorkspaceStore();
     serve({
-      // The server has switched Test off meanwhile, and says so before the answer is here.
+      // The server has switched the start of tasks off meanwhile, and says so before the answer is here.
       'PUT /automation': () => {
         at.tell({ ...at.state!, ...on('autosubmit') });
-        return switched('autotest', 'autosubmit');
+        return switched('autoimplement', 'autosubmit');
       },
     });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     await press('Merge');
     expect(control('Merge').getAttribute('aria-checked')).toBe('true');
-    expect(control('Test').getAttribute('aria-checked')).toBe('false');
+    expect(control('Start').getAttribute('aria-checked')).toBe('false');
   });
 
   it('says which step has stopped by an error, until it goes on', async () => {
     const rests = (name: string) => ({ name, healthy: false, failures: 2, retry_at: '2026-06-01T10:00:00Z', last_reason: 'disk full' });
     const now = (...watcher_health: WorkspaceState['watcher_health'] & object) => {
-      openWorkspace('one', ['/srv/app'], { ...on('autotest', 'autosubmit'), watcher_health });
+      openWorkspace('one', ['/srv/app'], { ...on('repair', 'autosubmit'), watcher_health });
       return settle();
     };
     await show(AutomationMenu, { pinia });
-    await now({ name: 'auto-test', healthy: true }, rests('auto-submit'), rests('auto-review'));
+    await now({ name: 'host', healthy: true }, rests('auto-submit'), rests('auto-promote'));
     await press('Automation: stopped by an error');
     const steps = () => [...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent).filter((t) => t!.includes('Stopped'));
     expect(steps()).toEqual([expect.stringMatching(/^Merge\s*Stopped by an error\. Retrying soon\./)]);
@@ -68,31 +68,31 @@ describe('the automation', () => {
     expect(why.open).toBe(true);
     expect(why.textContent).toMatch(/disk full$/);
     // One that is off does nothing, so it has not stopped either.
-    await now(rests('auto-review'));
+    await now(rests('auto-promote'));
     expect(steps()).toEqual([]);
     expect(control('Automation: on')).toBeTruthy();
   });
 
   it('has a switch for each step, in the order in which they follow each other', async () => {
-    const server = serve({ 'PUT /automation': switched('review') });
+    const server = serve({ 'PUT /automation': switched('autoimplement', 'autosubmit') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     expect(switches()).toEqual(LOCAL);
     expect([...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent!.trim()), 'a name and its switch, nothing else').toEqual(LOCAL);
-    await press('Review');
-    expect(server.sent('PUT /automation')).toEqual([{ review: true }]);
-    expect(control('Review').getAttribute('aria-checked')).toBe('true');
+    await press('Merge');
+    expect(server.sent('PUT /automation')).toEqual([{ autosubmit: true }]);
+    expect(control('Merge').getAttribute('aria-checked')).toBe('true');
   });
 
   it('has no switch for what is not possible here', async () => {
-    openWorkspace('one', ['/srv/app'], { automation_rows: ['autoimplement', 'autotest', 'autosubmit'] });
+    openWorkspace('one', ['/srv/app'], { automation_rows: ['autosubmit'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: off');
-    expect(switches()).toEqual(LOCAL.filter((name) => name !== 'Review'));
+    expect(switches()).toEqual(['Merge']);
   });
 
   it('has one switch for what GitHub says of the work', async () => {
-    openWorkspace('one', ['/srv/app'], { ...on('repair'), automation_rows: ['autoimplement', 'autotest', 'autosubmit', 'review', 'repair'] });
+    openWorkspace('one', ['/srv/app'], { ...on('repair'), automation_rows: ['autoimplement', 'autosubmit', 'repair'] });
     const server = serve({ 'PUT /automation': switched() });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');

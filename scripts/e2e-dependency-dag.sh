@@ -7,7 +7,7 @@
 #   b,c,d,e,f,g: update test.md to '0','1','2','3','4','5' (all depend on a)
 #   h: delete test.md (depends on b,c,d,e,f,g)
 #
-# Enables autoimplement, autotest, autosubmit (not push).
+# Enables autoimplement, autosubmit (not push).
 # Verifies each task produces one commit and test.md is deleted at the end.
 # Reports the commit order at the end.
 #
@@ -101,15 +101,14 @@ step "setting max parallel tasks to 3"
 api PUT "/api/env" -d '{"max_parallel_tasks": 3}' >/dev/null
 pass "max parallel tasks: 3"
 
-# Enable automation (autoimplement, autotest, autosubmit). Work lands on this
+# Enable automation (autoimplement, autosubmit). Work lands on this
 # computer, because the workspace does not say otherwise.
 step "enabling automation"
 api PUT "$WS/automation" -d '{
     "autoimplement": true,
-    "autotest": true,
     "autosubmit": true
 }' >/dev/null
-pass "autoimplement, autotest, autosubmit enabled"
+pass "autoimplement, autosubmit enabled"
 
 # --- Create task DAG ---
 section "create tasks"

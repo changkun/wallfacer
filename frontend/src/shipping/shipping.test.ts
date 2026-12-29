@@ -392,10 +392,10 @@ test('a version has what ran after it here, which can run again', async () => {
   await press(/^npm publish/, part('Hooks'));
   FakeStream.of('/shipping/hooks/1/output').print('no access');
   await expect.poll(() => textsIn(part('Hooks'))).toContain('no access');
-  await press('Run again');
+  await press('Rerun');
   expect(server.sent(AGAIN)).toHaveLength(1);
   expect(checks()).toEqual(['npm publish Running']);
-  expect(() => control('Run again')).toThrow();
+  expect(() => control('Rerun')).toThrow();
 });
 
 test('what runs after a release is followed until it has ended', async () => {

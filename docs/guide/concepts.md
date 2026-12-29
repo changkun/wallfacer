@@ -38,9 +38,9 @@ A note keeps what was said in a meeting or what you thought of. An agent can wri
 
 ## Agent, workflow and model
 
-- An **agent** is a role with instructions of its own. Wallfacer comes with five: one writes the change, one tests it, and three find the title, summarize the work and write the commit message. You can add your own.
+- An **agent** is a role with instructions of its own. Wallfacer comes with four: one writes the change, and three find the title, summarize the work and write the commit message. You can add your own.
 - A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs one. With **Implement**, one agent works and you look at the result; that is the default.
-- A **model** is what an agent thinks with, such as Claude Opus or GPT-5. It belongs to an **account** that you have with its provider. You choose a model for everything, and if you like another one for tests, for small things such as titles, for an agent or for a single task. Wallfacer finds the program on your computer that runs it.
+- A **model** is what an agent thinks with, such as Claude Opus or GPT-5. It belongs to an **account** that you have with its provider. You choose a model for everything, and if you like another one for reviews, for small things such as titles, for an agent or for a single task. Wallfacer finds the program on your computer that runs it.
 
 See [Agents and workflows](agent-graph.md), and [Configuration](configuration.md#models) for the models and accounts.
 
@@ -52,15 +52,14 @@ A **routine** is a task that starts again and again, for example an audit of the
 
 ## How much happens by itself
 
-At first, nothing does: you start each task and decide on each result. Seven switches hand over the steps one by one, in any combination.
+At first, nothing does: you start each task and decide on each result. Three switches hand over the steps one by one, in any combination.
 
 | With | Wallfacer | You |
 |---|---|---|
 | nothing on | waits for you | start, check, merge, push |
 | **Start** | starts tasks when there is room | check, merge, push |
-| and **Test** | also tests each result | look at what passed, merge, push |
-| and **Merge** | also merges what passed | push, and look at what failed |
-| all of them | does everything up to the pushed commit | write tasks and specs |
+| and **Merge** | also merges what is done, after the [hooks](workspaces.md#hooks) and the [review](workspaces.md#review) of the workspace | look at what did not pass |
+| and **Fix** | also repairs what fails on GitHub | write tasks and specs |
 
 Whatever is on, you can step in at any time: stop a task, answer the agent, change its files yourself, or merge a result yourself. [Automation](automation.md) explains each switch and what makes it stop. [Oversight](oversight.md) shows what was done and what it cost.
 
@@ -83,7 +82,7 @@ Put them on the board as tasks. Write a paragraph for each into one new task, an
 
 ### Changes that check themselves
 
-Say in the text, or in its [requirements](board.md#writing-a-task), how to see that the result is right. With **Test** on, an agent checks exactly that. With **Merge** on as well, only what passed is merged, and the rest waits for you with the report.
+Say in the text, or in its [requirements](board.md#writing-a-task), how to see that the result is right. The agent checks exactly that and shows what it saw. Choose a [review](workspaces.md#review) before merging, and other agents look at the same. With **Merge** on as well, only what passed is merged, and the rest waits for you.
 
 ### Everything by itself
 

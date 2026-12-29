@@ -59,7 +59,7 @@ it('shows all that the file has run, and allows it by one press', async () => {
     },
   }), { hooks: { landing: [{ run: 'mine' }] } });
   expect(texts(row())).toBe('neutron.yaml Allow…');
-  expect(at('Before merging')).toBe('Not allowed yet');
+  expect(at('Before merging')).toBe('Pending');
   expect(part()).toBeNull();
 
   await press(/^neutron\.yaml/);
@@ -128,7 +128,7 @@ it('keeps the part open with the reason and shows the new version when the file 
 it('says why a file cannot be used, and does not offer to allow it', async () => {
   await settings(fileOf({ hooks: {}, before: { made: [{ run: 'npm ci' }] }, fault: 'neutron.yaml is not valid YAML, see line 2.' }));
   expect(texts(row())).toBe('neutron.yaml Not valid');
-  expect(at('After checkout')).toBe('Not allowed yet');
+  expect(at('After checkout')).toBe('Pending');
   await press(/^neutron\.yaml/);
   expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Ignore'); // and not that all of it was removed
   expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Ignore']);

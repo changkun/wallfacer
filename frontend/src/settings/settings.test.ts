@@ -16,11 +16,10 @@ import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
-  model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
-  review_forks: 1, review_rounds: 3, review_cost_cap: 50000,
+  model: '', review_model: '', small_model: '', max_parallel_tasks: 7, max_checks: 2, max_agents: 0, agent_nice: 10,
   keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };
-const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, workspaces: [], models: [] };
+const CONFIG = { autoimplement: false, autosubmit: false, workspaces: [], models: [] };
 
 /** A server that keeps the settings it is sent. */
 async function open<Call extends string>(at = '/settings', answers?: Answers<Call>) {
@@ -70,9 +69,7 @@ it('saves a number by itself when the person leaves the field', async () => {
 it('has the name of a setting and its value in a row', async () => {
   await open('/settings', { 'GET /api/env': () => ENV });
   const row = (name: string) => textsIn(field(name).closest('.row')!);
-  expect(['Parallel tasks', 'Parallel tests', 'Critics', 'Maximum rounds', 'Maximum tokens'].map(row)).toEqual([
-    'Tasks', 'Tests', 'Critics', 'Rounds', 'Tokens',
-  ]);
+  expect(['Parallel tasks', 'Parallel checks'].map(row)).toEqual(['Tasks', 'Checks']);
 });
 
 it('keeps the computer awake or not, and says why it cannot', async () => {
@@ -94,7 +91,7 @@ it('leaves the switch off where the computer cannot be kept awake', async () => 
 });
 
 it.each([
-  ['Critics', '-1', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Parallel checks', '-1', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '0', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '', 'Not saved. Enter a whole number of 1 or more.'],
@@ -105,7 +102,7 @@ it.each([
   expect(field(label).value).toBe(typed);
   expect(saved()).toEqual([]);
   // The stored number takes the message away.
-  await fill(field(label), label.startsWith('Parallel') ? '7' : '1');
+  await fill(field(label), label === 'Parallel tasks' ? '7' : '2');
   expect(alerts()).toEqual([]);
 });
 
@@ -139,13 +136,13 @@ it('says how many titles and summaries are being written, and asks for as many a
 it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
   const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
   await open();
-  expect(cards()).toEqual(['Automation', 'Parallel', 'Agents', 'Review', 'Older tasks']);
+  expect(cards()).toEqual(['Automation', 'Parallel', 'Agents', 'Older tasks']);
   useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
   await nextTick();
-  expect(cards()).toEqual(['Automation Workspace app', 'Parallel', 'Agents', 'Review', 'Older tasks Workspace app']);
+  expect(cards()).toEqual(['Automation Workspace app', 'Parallel', 'Agents', 'Older tasks Workspace app']);
   openWorkspace('');
   await nextTick();
-  expect(cards()).toEqual(['Parallel', 'Agents', 'Review']);
+  expect(cards()).toEqual(['Parallel', 'Agents']);
 });
 
 it('opens the system prompts', async () => {
@@ -280,11 +277,11 @@ it('leaves out nothing silently when the state of the server cannot be read', as
 
 it('saves with the Enter key', async () => {
   const { saved } = await open();
-  const input = field('Parallel tests');
+  const input = field('Parallel checks');
   input.value = '4';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await key(input, 'Enter');
-  expect(saved()).toEqual([{ max_test_parallel_tasks: 4 }]);
+  expect(saved()).toEqual([{ max_checks: 4 }]);
 });
 
 it('counts the tasks of the open workspaces as of now', async () => {
