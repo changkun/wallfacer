@@ -83,22 +83,43 @@ func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *share) er
 		}
 		return dropChanges(ctx, p.worktree, "HEAD")
 	}
-	err := canBeCommitted(ctx, p.folder, p.worktree)
-	letter := &toAgent{From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict}
+	return l.sentBack(canBeCommitted(ctx, p.folder, p.worktree), p, "")
+}
+
+// sentBack has the agent of a landing put right what keeps a commit from having all of its work.
+// Any other error stays what it is.
+func (l *landing) sentBack(err error, p *share, branch string) error {
+	text, note := whatToFinish(err, p.worktree, p.name(), branch)
+	if text == "" {
+		return err
+	}
+	return &toAgent{
+		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+		Text: "Your work was accepted, but " + text, note: note,
+	}
+}
+
+// whatToFinish says to the agent of a task what in its working copy keeps a commit from having all
+// of its work, as the rest of a sentence, and to its person what the agent has left there. Both
+// are empty when it is not up to the agent.
+func whatToFinish(err error, worktree, name, branch string) (text, note string) {
 	if half, ok := errors.AsType[*Unfinished](err); ok {
-		letter.Text = fmt.Sprintf("Your work was accepted, but `git %[1]s` is not finished in %[2]s. Finish it, or take it back with `git %[1]s --abort`, "+
-			"so that your branch has all of your work.", half.Command, p.worktree)
-		letter.note = fmt.Sprintf("The agent has left an unfinished git %s in %s.", half.Command, p.name())
-		return letter
+		return fmt.Sprintf("`git %[1]s` is not finished in %[2]s. Finish it, or take it back with `git %[1]s --abort`, "+
+				"so that your branch has all of your work.", half.Command, worktree),
+			fmt.Sprintf("The agent has left an unfinished git %s in %s.", half.Command, name)
 	}
 	if own, ok := errors.AsType[*Nested](err); ok {
-		letter.Text = fmt.Sprintf("Your work was accepted, but there are git repositories inside %s that you have made: %s. "+
-			"The commit would not have the files in them. If they belong to your work, remove the `.git` of each. If not, delete them or have git ignore them.",
-			p.worktree, strings.Join(own.Inside, ", "))
-		letter.note = fmt.Sprintf("The agent has left repositories of their own in %s: %s.", p.name(), few(own.Inside))
-		return letter
+		return fmt.Sprintf("there are git repositories inside %s that you have made: %s. "+
+				"The commit would not have the files in them. If they belong to your work, remove the `.git` of each. If not, delete them or have git ignore them.",
+				worktree, strings.Join(own.Inside, ", ")),
+			fmt.Sprintf("The agent has left repositories of their own in %s: %s.", name, few(own.Inside))
 	}
-	return err
+	if errors.Is(err, errLeftBranch) {
+		return fmt.Sprintf("%s is not on the branch %s, and that branch has commits which your working copy does not have. "+
+				"Only this branch is merged. Bring all of your work onto it and check it out.", worktree, branch),
+			fmt.Sprintf("The agent has left the branch of the task in %s.", name)
+	}
+	return "", ""
 }
 
 // An Unfinished says that the agent of a task has left a command of git half way.

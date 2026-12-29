@@ -561,15 +561,8 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *share) err
 	if p.empty || p.published {
 		return nil
 	}
-	if err := returnToBranch(ctx, p.folder, p.worktree, task.BranchName); errors.Is(err, errLeftBranch) {
-		return &toAgent{
-			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
-			Text: fmt.Sprintf("Your work was accepted, but %s is not on the branch %s, and that branch has commits which your working copy does not have. "+
-				"Only this branch is merged. Bring all of your work onto it and check it out.", p.worktree, task.BranchName),
-			note: fmt.Sprintf("The agent has left the branch of the task in %s.", p.name()),
-		}
-	} else if err != nil {
-		return err
+	if err := returnToBranch(ctx, p.folder, p.worktree, task.BranchName); err != nil {
+		return l.sentBack(err, p, task.BranchName)
 	}
 	there := l.onto(ctx, task, p.folder, p.base)
 	if err := l.r.build(ctx, p, p.way); err != nil {
