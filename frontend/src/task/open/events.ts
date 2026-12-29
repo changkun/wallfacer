@@ -5,6 +5,7 @@ import type { Asked } from '../../api/types.gen';
 import { NOT_BEGUN, type Now } from '../../steps/events';
 import { instant } from '../../lib/format';
 import type { Tone } from '../../lib/labels';
+import { plainText } from '../../lib/plainText';
 import { senderName } from '../messages';
 
 export interface Entry {
@@ -171,7 +172,7 @@ const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
 function errorOf(d: Data): { sentence: string; output: string } {
   const [error, detail] = [text(d.error) || text(d.message), text(d.detail)];
   if (error.length > 200 || error.includes('\n')) return { sentence: 'Error', output: [error, detail].filter(Boolean).join('\n\n') };
-  return { sentence: error || 'Error', output: detail };
+  return { sentence: plainText(error) || 'Error', output: detail };
 }
 
 /** All that is known about the last error. */
@@ -227,7 +228,7 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
           if (entries.at(-1)?.text !== 'Test started by automation') add(e, 'Test started', 'run');
           break;
         }
-        const said = ROUTINE[text(d.kind)] ?? (text(d.result) || text(d.message));
+        const said = ROUTINE[text(d.kind)] ?? plainText(text(d.result) || text(d.message));
         if (said && !fromInside(e)) add(e, said);
         break;
       }

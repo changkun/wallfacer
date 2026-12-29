@@ -38,17 +38,18 @@ describe('the history of a task', () => {
 
   it('shows what the server says itself, a problem, and the runs of a routine', () => {
     expect(said([
-      event('system', { result: 'Test verification started', test_prompt: 'long' }), event('system', { message: 'The cost limit of $1.00 is reached: the task has cost $1.20.' }),
+      event('system', { result: 'Test verification started', test_prompt: 'long' }), event('system', { message: 'The cost limit of $1.00 is reached: the task has cost $1.20.' }), event('system', { result: '`make check` fails.' }),
       event('error', { error: 'exit status 1' }), event('system', { kind: 'routine:fired', instance: 'x' }), event('prompt_round', { new_prompt: 'x' }),
       event('system', { source: 'agentgraph', agent: 'lead', result: 'delegated' }), event('system', { kind: 'something:new' }),
     ])).toEqual([
-      'Test started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'exit status 1', 'Task started', 'Prompt changed in a chat',
+      'Test started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'make check fails.', 'exit status 1', 'Task started', 'Prompt changed in a chat',
     ]);
   });
 
   it('has an error as a sentence, apart from what a program has printed', () => {
     const shown = (error: object) => entriesOf([event('error', error)]).map(({ text, body, printed }) => ({ text, body, printed }));
     expect(shown({ error: 'The agent exited with code 3.', detail: 'segfault\n*at* 0x1' })).toEqual([{ text: 'The agent exited with code 3.', body: 'segfault\n*at* 0x1', printed: true }]);
+    expect(shown({ error: '`make check` fails with the work on main of tally.' })).toEqual([{ text: 'make check fails with the work on main of tally.', body: undefined, printed: undefined }]);
     // As earlier versions wrote it.
     expect(shown({ error: 'impl: exit code 1: stderr=a\nb' })).toEqual([{ text: 'Error', body: 'impl: exit code 1: stderr=a\nb', printed: true }]);
   });
