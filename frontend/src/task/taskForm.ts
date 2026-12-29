@@ -8,6 +8,7 @@ import { idsOf } from '../attachments/files';
 import { momentField, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
 import { call, type BodyOf } from '../stores/call';
+import { dependencies } from './dependencies';
 
 /** By a press on Start, not before a moment, or again and again as a routine. */
 export type Beginning = 'manual' | 'at' | 'repeat';
@@ -85,6 +86,18 @@ export function problemOf(form: TaskForm): string {
   return '';
 }
 
+/** What the buttons under the form are called. start is '' for what cannot begin now. */
+export interface Beginnings { add: string; start: string }
+
+/** It can begin when it has no time of its own and is blocked by no task that is open. */
+export function beginningsOf(form: TaskForm, find: Parameters<typeof dependencies>[1]): Beginnings {
+  if (form.begin === 'repeat') return { add: 'Add routine', start: '' };
+  const n = form.split ? paragraphs(form.prompt).length : 1;
+  const now = form.begin === 'manual' && dependencies({ depends_on: form.dependsOn }, find).every((d) => d.state === 'done');
+  const start = n > 1 ? `Start ${n} tasks` : 'Start';
+  return { add: n > 1 ? `Add ${n} to backlog` : 'Add to backlog', start: now ? start : '' };
+}
+
 const says = (value: unknown) => !(value === null || value === '' || value === 0 || (typeof value === 'object' && !Object.keys(value).length));
 const filtered = <T extends object>(all: T, stays: (key: keyof T) => boolean) =>
   Object.fromEntries(Object.entries(all).filter(([key]) => stays(key as keyof T))) as Partial<T>;
@@ -122,16 +135,16 @@ function taskOf(form: TaskForm): BodyOf<'POST /tasks'> & BatchTaskInput {
   return { prompt, ...given({ ...rest, project: form.project, about, title: about?.kind === 'issue' ? about.title : '' }) };
 }
 
-/** Makes what the form describes: a routine, a task, or one for each paragraph. */
-export async function create(form: TaskForm): Promise<void> {
+/** Makes what the form describes: a routine, a task, or one for each paragraph. With start, agents begin with the tasks, now or when there is room. */
+export async function create(form: TaskForm, start = false): Promise<void> {
   if (form.begin === 'repeat') {
     await call('POST /routines', { body: routineOf(form) });
     return;
   }
   const task = taskOf(form);
   const prompts = form.split ? paragraphs(form.prompt) : [];
-  if (prompts.length < 2) await call('POST /tasks', { body: task });
-  else await call('POST /tasks/batch', { body: { tasks: prompts.map((prompt) => ({ ...task, prompt })) } });
+  if (prompts.length < 2) await call('POST /tasks', { body: { ...task, ...(start && { start }) } });
+  else await call('POST /tasks/batch', { body: { tasks: prompts.map((prompt) => ({ ...task, prompt })), ...(start && { start }) } });
 }
 
 /** What the person has changed since the form was filled, for the server to change. */

@@ -11,7 +11,7 @@ import { nameScore } from '../lib/nameScore';
 import { nextRun, timesText } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
 import { useTaskStore } from '../stores/tasks';
-import { STEPS, TASK_ACTIONS, actionsFor, useTaskActions } from '../task/actions';
+import { STEPS, actionsFor, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import { excerpt, find, type PaletteAction, type PaletteRow, type PaletteSource } from './palette';
 import type { FoundTask } from './useServerSearch';
@@ -43,7 +43,10 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
 
   function more(task: Task): PaletteAction[] {
     const steps = actionsFor(task).filter((id) => STEPS.has(id) || id === 'sync')
-      .map((id) => ({ id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, hint: TASK_ACTIONS[id].title, run: () => actions.run(task, id) }));
+      .map((id) => {
+        const { label, icon, title } = actions.named(task, id);
+        return { id, label, icon, hint: title, run: () => actions.run(task, id) };
+      });
     if (task.status === 'backlog') return steps;
     const open = (tab: string) => () => router.push(taskLink(task.id, tab));
     return [

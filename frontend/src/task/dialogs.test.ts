@@ -7,8 +7,8 @@ import type { AttachedFile, Flow } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
-import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import { useToastStore } from '../ui/toast';
+import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import EditTaskDialog from './EditTaskDialog.vue';
 import NewTaskDialog from './NewTaskDialog.vue';
 import { useNewTaskStore } from './newTask';
@@ -49,7 +49,7 @@ describe('a new task', () => {
     await press('Older versions');
     await press('Opus 4.6');
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 2.5 }, model: 'claude-opus-4-6' }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 2.5 }, model: 'claude-opus-4-6', start: true }]);
     expect(closed).toBe(1);
     expect(useNewTaskStore().untouched).toBe(true);
   });
@@ -114,7 +114,7 @@ describe('a new task', () => {
     await press('Workflow');
     expect(document.querySelector('[role="listbox"]')!.textContent).not.toContain('Title');
     await press(/^Pathfinder/);
-    await press('Add task');
+    await press('Add to backlog');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'agent/scout' }]);
   });
 
@@ -136,7 +136,7 @@ describe('a new task', () => {
     server({ 'POST /tasks': new Refusal(400, 'The model is not known.') });
     await open();
     await fill(prompt(), 'Greet');
-    await press('Add task');
+    await press('Add to backlog');
     expect(alerts().join()).toContain('The task was not added. The model is not known.');
     expect(closed).toBe(0);
     await press('Close');
@@ -162,7 +162,7 @@ describe('a new task', () => {
     expect(listed(FILES)).toEqual([]);
     openWorkspace('one');
     await settle();
-    await press('Add task');
+    await press('Add to backlog');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'As in the picture', files: ['f1'] }]);
     expect(localStorage.getItem('wallfacer-new-task-files:one')).toBeNull();
   });
@@ -174,11 +174,34 @@ describe('a new task', () => {
     await fill(prompt(), 'Greet');
     await drop(prompt(), { files: [aFile('a.txt')] });
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(control('Add task').title).toBe('A file is still uploading.');
+    expect(control('Start').title).toBe('A file is still uploading.');
     give(aKept('f1', 'a.txt'));
     await settle();
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', files: ['f1'] }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', files: ['f1'], start: true }]);
+  });
+
+  it('starts at once, or is only added', async () => {
+    const s = server({ 'POST /tasks': (body: { start?: boolean }) => aTask({ id: 'n', status: body.start ? 'in_progress' : 'backlog' }) });
+    for (const name of ['Start', 'Add to backlog']) {
+      await open();
+      await fill(prompt(), 'Greet');
+      await press(name);
+      document.body.replaceChildren();
+    }
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', start: true }, { prompt: 'Greet' }]);
+    expect(closed).toBe(2);
+    expect(useToastStore().toasts).toEqual([]);
+  });
+
+  it('starts with the others of its text', async () => {
+    const s = server({ 'POST /tasks/batch': { tasks: [] } });
+    await open();
+    await fill(prompt(), 'One\n\nTwo');
+    useNewTaskStore().form.split = true;
+    await settle();
+    await press('Start 2 tasks');
+    expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }], start: true }]);
   });
 
   it('may be several, one for each paragraph', async () => {
@@ -189,7 +212,7 @@ describe('a new task', () => {
     split.click();
     await settle();
     expect(says()).toContain('Create 2 tasks, one per paragraph');
-    await press('Add 2 tasks');
+    await press('Add 2 to backlog');
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }] }]);
   });
 
@@ -217,11 +240,12 @@ describe('a new task', () => {
     const s = server();
     await open();
     await fill(prompt(), 'Greet');
-    await press('Start');
+    await press('Schedule');
     options().find((o) => o.textContent!.includes('At a set time'))!.click();
     await settle();
+    expect(() => control('Start')).toThrow();
     await fill(field('Date and time'), '2027-01-04T09:30');
-    await press('Add task');
+    await press('Add to backlog');
     expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Greet', scheduled_at: new Date('2027-01-04T09:30').toISOString() }]);
   });
 
@@ -231,7 +255,7 @@ describe('a new task', () => {
     const title = () => document.querySelector('[role="dialog"] h2')!.textContent;
     expect(title()).toBe('New task');
     await fill(prompt(), 'Check the links');
-    await press('Start');
+    await press('Schedule');
     await press(/^Repeatedly/);
     expect(title()).toBe('New routine');
     await press('Add routine');
@@ -248,11 +272,14 @@ describe('a new task', () => {
     useTaskStore().replace([aTask({ id: 'a', title: 'First' }), aTask({ id: 'r', title: 'Nightly', kind: 'routine' }), aTask({ id: 'b', title: 'Second', status: 'in_progress' })]);
     await open();
     await fill(prompt(), 'Greet');
+    expect(control('Start')).toBeTruthy();
     await press('Choose tasks');
-    expect(options().map((o) => o.textContent!.trim())).toEqual(['SecondIn progress', 'FirstBacklog']);
+    expect(options().map((o) => o.textContent!.trim())).toEqual(['In progressSecond', 'BacklogFirst']);
     options()[1].click();
     await settle();
-    await press('Add task');
+    // It would be blocked at once.
+    expect(() => control('Start')).toThrow();
+    await press('Add to backlog');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', depends_on: ['a'] }]);
   });
 });

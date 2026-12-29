@@ -15,7 +15,7 @@ import { filesHere } from '../../team/here';
 import TeamNews from '../../team/TeamNews.vue';
 import { useTeamStore } from '../../team/team';
 import { isCutOff } from '../notes';
-import { answersOf, entriesOf } from './events';
+import { problemOf, resultOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import TaskRemarks from './TaskRemarks.vue';
@@ -34,13 +34,13 @@ const talks = computed(() => (props.task.shared ? !!team.board && !props.task.sh
 const stopped = computed(() => props.task.status !== 'backlog' && !isWorking(props.task));
 const problem = computed(() => {
   const { task } = props;
+  if (task.failure_category === 'stopped') return null; // the person knows, for it was they
   const why = labelOf(FAILURE, task.failure_category, FAILURE.unknown) || FAILURE.unknown;
   if (isCutOff(task)) {
     return { title: why, text: 'Its changes so far are kept.', detail: '' };
   }
   if (task.status !== 'failed') return null;
-  const detail = entriesOf(props.events).find((e) => e.tone === 'err' && e.body)?.body ?? '';
-  return { title: why, text: '', detail };
+  return { title: why, text: '', detail: problemOf(props.events) };
 });
 
 // One agent alone needs no drawing.
@@ -48,7 +48,7 @@ const severalWork = computed(() => !!props.task.flow_id && !aloneIn(props.task.f
 
 // The answer of a test belongs to the verification, and one that is the error is shown above.
 const answer = computed(() => {
-  const last = answersOf(props.events).findLast((a) => !a.test);
+  const last = resultOf(props.events);
   if (last) return last.text === problem.value?.detail ? null : last;
   return props.task.result ? { text: props.task.result, at: '', cut: false } : null;
 });

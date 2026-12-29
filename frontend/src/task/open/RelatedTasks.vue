@@ -2,10 +2,11 @@
 // Other tasks that this one has to do with, and how far they are.
 import { RouterLink } from 'vue-router';
 import type { Question } from '../../api/types';
-import type { Tone } from '../../lib/labels';
+import { TASK_STATUS, type Glyph } from '../../lib/labels';
 import { taskLink } from '../../lib/links';
 import { useTaskStore } from '../../stores/tasks';
 import { teamTaskLink } from '../../team/team';
+import StateGlyph from '../../ui/StateGlyph.vue';
 import type { Dependency } from '../dependencies';
 import { senderName } from '../messages';
 
@@ -17,9 +18,15 @@ defineProps<{
 }>();
 const known = useTaskStore();
 
-const STATE: Record<Dependency['state'], [string, Tone]> = {
-  done: ['Done', 'ok'], open: ['Open', 'warn'], never: ['Cancelled', 'err'], unknown: ['Unknown', 'neutral'],
-};
+/** What became of the work decides, and the state of the task only while that is open. */
+function stateOf({ id, state }: Dependency): { glyph: Glyph; label: string } {
+  const task = known.find(id);
+  if (state === 'done') return { glyph: 'done', label: 'Done' };
+  if (state === 'never') return { glyph: 'cancelled', label: task && !task.deleted_at ? 'Cancelled' : 'Deleted' };
+  if (!task) return { glyph: 'todo', label: state === 'open' ? 'Not done' : 'Unknown' };
+  const { glyph, label } = TASK_STATUS[task.status];
+  return { glyph, label };
+}
 </script>
 
 <template>
@@ -27,13 +34,14 @@ const STATE: Record<Dependency['state'], [string, Tone]> = {
     <h3>{{ title }}</h3>
     <ul>
       <li v-for="d in tasks" :key="d.id">
-        <RouterLink v-if="d.state !== 'never' || known.find(d.id)" class="link" :to="d.team ? teamTaskLink(d.id) : taskLink(d.id)">{{ d.name }}</RouterLink>
-        <span v-else>{{ d.name }}</span>
-        <span class="state" :class="`state-${STATE[d.state][1]}`">{{ STATE[d.state][0] }}</span>
+        <StateGlyph class="mark" v-bind="stateOf(d)" :size="14" />
+        <RouterLink v-if="d.state !== 'never' || known.find(d.id)" class="link name" :to="d.team ? teamTaskLink(d.id) : taskLink(d.id)">{{ d.name }}</RouterLink>
+        <span v-else class="name">{{ d.name }}</span>
       </li>
       <li v-for="q in asked" :key="q.id">
-        <RouterLink class="link" :to="taskLink(q.task)">{{ senderName(q) }}</RouterLink>
-        <span class="state">No answer yet</span>
+        <StateGlyph class="mark" glyph="wait" label="" :size="14" />
+        <RouterLink class="link name" :to="taskLink(q.task)">{{ senderName(q) }}</RouterLink>
+        <span class="note">No answer yet</span>
       </li>
     </ul>
   </section>
@@ -53,16 +61,21 @@ ul {
 }
 li {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 8px;
   padding: 3px 0;
 }
-li > :first-child {
+li > .mark {
+  margin-top: 0.2em; /* in the middle of the first line */
+}
+.name {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.state {
+.note {
   flex: none;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 </style>

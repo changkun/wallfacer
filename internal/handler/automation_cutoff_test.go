@@ -27,7 +27,7 @@ func TestAutomation_LeavesWorkThatWasCutOff(t *testing.T) {
 		},
 		"finish": func(ctx context.Context, h *Board, task *store.Task) { h.submit(ctx, h.store, task.ID) },
 	} {
-		for _, category := range []store.FailureCategory{"", store.FailureCategorySilent} {
+		for _, category := range []store.FailureCategory{"", store.FailureCategorySilent, store.FailureCategoryStopped} {
 			t.Run(name+" "+string(category), func(t *testing.T) {
 				t.Parallel()
 				h, s := newTestHandlerWithMockRunner(t, &runnertest.MockRunner{})

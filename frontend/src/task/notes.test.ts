@@ -48,19 +48,26 @@ describe('the notes on a card', () => {
 
   it('say what an agent does apart from the work itself', () => {
     expect(notes({ status: 'in_progress', is_test_run: true })).toEqual(['run: Testing']);
-    expect(notes({ status: 'in_progress', landing: { accepted_at: '' } })).toEqual(['run: Accepted, merges after this turn']);
+    const lands = (around = {}) => notes({ status: 'in_progress', landing: { accepted_at: '' } }, around);
+    expect(lands()).toEqual(['run: Merges after this turn']);
+    expect(lands({ way: 'pull' })).toEqual(['run: Creates a pull request after this turn']);
   });
 
-  it('say how many messages the agent has not read', () => {
+  it('say that a conflict is resolved, and with which branch', () => {
+    const inbox = [toTask('m1', 'it does not fit', { from: { kind: 'wallfacer' }, about: 'conflict', turn: 4 })];
+    const resolves = (over: Partial<Task>) => notes({ status: 'in_progress', inbox, ...over });
+    expect(resolves({ targets: { '/srv/app': 'trunk' }, landing: { accepted_at: '' } })).toEqual(['run: Resolving a conflict with trunk']);
+    // As after a sync, when nothing is merged afterwards.
+    expect(resolves({ targets: { '/srv/app': 'main', '/srv/web': 'trunk' } })).toEqual(['run: Resolving a conflict']);
+    expect(resolves({ inbox: [{ ...inbox[0]!, about: 'check' }] })).toEqual([]);
+  });
+
+  it('tell what the person has written from what other tasks have, while the agent has not got it', () => {
     const inbox = [toTask('m1', 'a'), toTask('m2', 'b', { turn: 3 }), toTask('m3', 'c', { from: { kind: 'wallfacer' } }), toTask('m4', 'd')];
-    expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 unread messages']);
-    expect(notes({ status: 'in_progress', inbox: inbox.slice(0, 1) })).toEqual(['neutral: 1 unread message']);
+    const other = toTask('m5', 'e', { from: { kind: 'task', task: 't2' } });
+    expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 messages queued']);
+    expect(notes({ status: 'in_progress', inbox: [...inbox.slice(0, 1), other] })).toEqual(['neutral: Message queued', 'neutral: 1 unread message']);
     expect(notes({ status: 'cancelled', inbox })).toEqual(['pub: Cancelled']);
-  });
-
-  it('count what other tasks have written, too', () => {
-    const inbox = [toTask('m1', 'a', { from: { kind: 'task', task: 't2' } }), toTask('m2', 'b')];
-    expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 unread messages']);
   });
 
   it('say that the agent waits for an answer', () => {

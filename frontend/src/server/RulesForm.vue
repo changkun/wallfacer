@@ -28,8 +28,8 @@ const may = choices<RuleAlone>(MAY);
 const ALONE: Record<RuleAlone | '', string> = {
   '': 'Each workspace uses its own settings.',
   nothing: 'No task starts automatically, including scheduled tasks and routines.',
-  start: 'Starts tasks from the backlog, the schedule and routines, and fixes failures. People test, review and accept.',
-  judge: 'Starts, tests, reviews and syncs tasks. People accept.',
+  start: 'Starts tasks from the backlog, the schedule and routines, and fixes failures. People test, review and merge.',
+  judge: 'Starts, tests, reviews and syncs tasks. People merge.',
 };
 
 const ACCOUNTS = Object.keys(ACCOUNT) as ModelAccount[];
@@ -65,7 +65,7 @@ const excuse = (rule: RuleName, says: unknown) => (says ? {
     <RuleRow title="Only owners can release" v-bind="excuse('release', rules.owners_release)">
       <AppSwitch :on="rules.owners_release" label="Only owners can release" hide-label @change="change({ owners_release: $event })" />
     </RuleRow>
-    <RuleRow title="Record approval in commits" help="Who accepted the work, and how it was tested and reviewed. Visible to everyone who can read the repository.">
+    <RuleRow title="Record approval in commits" help="Who approved the work, and how it was tested and reviewed. Visible to everyone who can read the repository.">
       <AppSwitch :on="rules.recorded" label="Record approval in commits" hide-label @change="change({ recorded: $event })" />
     </RuleRow>
   </SettingsCard>

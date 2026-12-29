@@ -15,17 +15,21 @@ export interface Entry {
   task?: { id: string; name: string };
   /** What was said, in full: an answer, a message, the reason of a failure. */
   body?: string;
+  /** The body is what a program has printed, and no Markdown. */
+  printed?: boolean;
   /** What came with a message. */
   files?: AttachedFile[];
   tone: Tone;
 }
 
-/** An answer of an agent, and whether it was testing. */
+/** An answer of an agent, and what it was about. */
 export interface Answer {
   id: number;
   at: string;
   text: string;
   test: boolean;
+  /** It says how a merge was made possible or what another task was told, not what became of the work. */
+  aside: boolean;
   /** The agent stopped before it was finished. */
   cut: boolean;
 }
@@ -50,7 +54,7 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
     case 'waiting':
       if (from === 'committing') return trigger === 'user' ? { text: 'Removed from the queue', tone: 'neutral' } : { text: 'Not merged, waiting for you', tone: 'warn' };
       return { text: 'Waiting for you', tone: 'warn' };
-    case 'committing': return { text: `Accepted${by}`, tone: 'run' };
+    case 'committing': return { text: `Merge started${by}`, tone: 'run' };
     case 'done': return { text: 'Done', tone: 'ok' };
     case 'failed': return { text: 'Failed', tone: 'err' };
     case 'cancelled': return { text: 'Cancelled', tone: 'pub' };
@@ -76,18 +80,29 @@ const isTest = (label: unknown) => text(label).startsWith('test_');
 /** Tasks of the versions up to 0.8 have each word of the agents that ran inside the server on record. */
 const fromInside = (e: TaskEvent) => data(e).source === 'agentgraph';
 
+/** Messages that ask for no work: what keeps it from being merged, and what another task wants to know. */
+const startsAside = ({ about, aside }: Data) => about === 'conflict' || about === 'check' || !!aside;
+/** What goes with them and asks for nothing. */
+const isAside = (message: Data) => startsAside(message) || message.about === 'files';
+
 /** The answers in the order they were given. */
 export function answersOf(events: TaskEvent[]): Answer[] {
   const answers: Answer[] = [];
   let test = false;
+  let given: Data[] = [];
   for (const e of events) {
     const d = data(e);
     if (isTurn(e)) test = isTest(d.label);
+    if (e.event_type === 'message') given.push(d);
+    if (e.event_type === 'state_change' && d.from === 'in_progress') given = [];
     if (e.event_type !== 'output' || fromInside(e) || !text(d.result)) continue;
-    answers.push({ id: e.id, at: e.created_at, text: text(d.result), test, cut: d.stop_reason === 'max_tokens' || d.stop_reason === 'pause_turn' });
+    answers.push({ id: e.id, at: e.created_at, text: text(d.result), test, aside: given.some(startsAside) && given.every(isAside), cut: d.stop_reason === 'max_tokens' || d.stop_reason === 'pause_turn' });
   }
   return answers;
 }
+
+/** What the agent has said last about the work itself. */
+export const resultOf = (events: TaskEvent[]): Answer | undefined => answersOf(events).findLast((a) => !a.test && !a.aside);
 
 /** What Wallfacer itself has told the agent. */
 const TOLD: Record<MessageTopic, string> = {
@@ -115,6 +130,21 @@ export function received({ from, about, asks, answers }: Data): Pick<Entry, 'tex
 const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
   { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'Question to' : answers ? 'Answer to' : 'Message to' });
 
+/** An error as one sentence, and what a program has printed about it. */
+function errorOf(d: Data): { sentence: string; output: string } {
+  const [error, detail] = [text(d.error) || text(d.message), text(d.detail)];
+  if (error.length > 200 || error.includes('\n')) return { sentence: 'Error', output: [error, detail].filter(Boolean).join('\n\n') };
+  return { sentence: error || 'Error', output: detail };
+}
+
+/** All that is known about the last error. */
+export function problemOf(events: TaskEvent[]): string {
+  const last = events.findLast((e) => e.event_type === 'error');
+  if (!last) return '';
+  const { sentence, output } = errorOf(data(last));
+  return [sentence === 'Error' ? '' : sentence, output].filter(Boolean).join('\n\n');
+}
+
 /** All the words of a message, those of the comments that went with it too, as the agent was given them. */
 export const wordsIn = ({ text: said, comments }: Data) => [text(said), ...((comments ?? []) as Asked[]).map((c) => c.words ?? '')].filter(Boolean).join('\n\n');
 
@@ -122,11 +152,11 @@ export const wordsIn = ({ text: said, comments }: Data) => [text(said), ...((com
 export function entriesOf(events: TaskEvent[]): Entry[] {
   const tests = new Set(answersOf(events).filter((a) => a.test).map((a) => a.id));
   const entries: Entry[] = [];
-  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', { task, files }: Pick<Entry, 'task' | 'files'> = {}) => {
+  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', { task, files, printed }: Pick<Entry, 'task' | 'files' | 'printed'> = {}) => {
     const last = entries.at(-1);
     // A watcher may report the same thing again and again.
     if (last && !files && last.text === sentence && (last.body ?? '') === body && last.task?.id === task?.id) { last.at = e.created_at; return; }
-    entries.push({ id: e.id, at: e.created_at, text: sentence, task, tone, body: body || undefined, files });
+    entries.push({ id: e.id, at: e.created_at, text: sentence, task, tone, body: body || undefined, files, ...(printed && { printed }) });
   };
   const given = new Set<string>();
   for (const e of events) {
@@ -149,7 +179,11 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         if (!again) add(e, said.text, 'neutral', wordsIn(d), { task: said.task, files: d.files as AttachedFile[] | undefined });
         break;
       }
-      case 'error': add(e, 'Error', 'err', text(d.error) || text(d.message)); break;
+      case 'error': {
+        const { sentence, output } = errorOf(d);
+        add(e, sentence, 'err', output, { printed: !!output });
+        break;
+      }
       case 'system': {
         if (d.test_prompt) {
           // The server reports the change of the state first, and only here what it was for.

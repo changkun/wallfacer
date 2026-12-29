@@ -42,7 +42,7 @@ const projects = useProjectsStore();
 
 const beginnings = computed(() => {
   const all: { value: Beginning; label: string; hint?: string }[] = [
-    { value: 'manual', label: 'Manually' },
+    { value: 'manual', label: 'None' },
     { value: 'at', label: 'At a set time' },
   ];
   if (!props.taskId && !form.value.about) all.push({ value: 'repeat', label: 'Repeatedly', hint: 'Adds a routine' });
@@ -110,8 +110,8 @@ function onKeydown(e: KeyboardEvent) {
         <TagField v-model="form.tags" />
       </div>
       <div class="task-form__cell">
-        <span class="task-form__label">{{ routine ? 'Runs' : 'Starts' }}</span>
-        <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="Start" block />
+        <span class="task-form__label">{{ routine ? 'Runs' : 'Schedule' }}</span>
+        <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="Schedule" block />
         <input v-if="form.begin === 'at'" v-model="form.at" type="datetime-local" class="field" aria-label="Date and time">
         <RunTimes v-else-if="repeats" v-model:daily="form.daily" v-model:every="form.every" />
       </div>

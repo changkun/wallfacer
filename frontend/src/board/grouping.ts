@@ -50,7 +50,7 @@ export function useGrouping() {
     return person ? { id, name: id === view.you ? 'You' : titleOf(view, id), person } : { id, name: id ? 'Someone' : 'Nobody' };
   };
   function modelHead({ task }: Placed): Head {
-    if (!task || task.kind === 'routine') return { id: '', name: 'No model' };
+    if (!task) return { id: '', name: 'No model' };
     const model = modelOfTask(config.server, task);
     const name = modelName(config.server, model) || 'Default';
     return { id: name, name, logo: logoOf(config.server, model) };

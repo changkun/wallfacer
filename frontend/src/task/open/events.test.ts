@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventType, TaskEvent } from '../../api/types.gen';
 import { aTask } from '../../../tests/task';
-import { answersOf, attemptStart, entriesOf, runStart } from './events';
+import { answersOf, attemptStart, entriesOf, resultOf, runStart } from './events';
 
 let id = 0;
 const event = (event_type: EventType, data: unknown): TaskEvent => {
@@ -24,7 +24,7 @@ describe('the history of a task', () => {
     ])).toEqual([
       'Created', 'Started by automation', 'Agent answered: Which port?', 'Waiting for you', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
       'Resumed with a message', 'Agent answered: Built it.', 'Waiting for you', 'Test started by automation',
-      'Test agent answered: All good. PASS', 'Waiting for you', 'Accepted by automation', 'Done',
+      'Test agent answered: All good. PASS', 'Waiting for you', 'Merge started by automation', 'Done',
     ]);
   });
 
@@ -33,7 +33,7 @@ describe('the history of a task', () => {
       to('waiting', 'committing'), to('committing', 'in_progress', 'feedback'), to('in_progress', 'committing', 'system'), to('committing', 'waiting', 'system'),
       to('waiting', 'committing'), to('committing', 'waiting'),
     ])).toEqual([
-      'Accepted', 'Not merged yet, the agent continues', 'Accepted', 'Not merged, waiting for you', 'Accepted', 'Removed from the queue',
+      'Merge started', 'Not merged yet, the agent continues', 'Merge started', 'Not merged, waiting for you', 'Merge started', 'Removed from the queue',
     ]);
   });
 
@@ -43,8 +43,15 @@ describe('the history of a task', () => {
       event('error', { error: 'exit status 1' }), event('system', { kind: 'routine:fired', instance: 'x' }), event('prompt_round', { new_prompt: 'x' }),
       event('system', { source: 'agentgraph', agent: 'lead', result: 'delegated' }), event('system', { kind: 'something:new' }),
     ])).toEqual([
-      'Test started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'Error: exit status 1', 'Task started', 'Prompt changed in a chat',
+      'Test started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'exit status 1', 'Task started', 'Prompt changed in a chat',
     ]);
+  });
+
+  it('has an error as a sentence, apart from what a program has printed', () => {
+    const shown = (error: object) => entriesOf([event('error', error)]).map(({ text, body, printed }) => ({ text, body, printed }));
+    expect(shown({ error: 'The agent exited with code 3.', detail: 'segfault\n*at* 0x1' })).toEqual([{ text: 'The agent exited with code 3.', body: 'segfault\n*at* 0x1', printed: true }]);
+    // As earlier versions wrote it.
+    expect(shown({ error: 'impl: exit code 1: stderr=a\nb' })).toEqual([{ text: 'Error', body: 'impl: exit code 1: stderr=a\nb', printed: true }]);
   });
 
   it('shows each message to the agent once, also when it was given to it again', () => {
@@ -78,6 +85,18 @@ describe('the answers of a task', () => {
       turn('implementation_1'), event('output', { result: 'one' }), turn('test_2'), event('output', { result: 'tested' }),
       event('output', { source: 'agentgraph', result: 'inner' }), turn('implementation_3'), event('output', { result: 'two', stop_reason: 'max_tokens' }),
     ]).map((a) => [a.text, a.test, a.cut])).toEqual([['one', false, false], ['tested', true, false], ['two', false, true]]);
+  });
+
+  it('are the result of the work only where they are about it', () => {
+    const run = (result: string, ...given: object[]) => [to('waiting', 'in_progress'), ...given.map((m) => event('message', m)), turn('implementation_2'), event('output', { result }), to('in_progress', 'waiting')];
+    const wallfacer = { kind: 'wallfacer' };
+    const built = run('Built it.', { from: { kind: 'person' }, text: 'Port 80' });
+    const result = (...events: TaskEvent[][]) => resultOf(events.flat())?.text;
+    expect(result(built, run('Rebased onto trunk.', { from: wallfacer, about: 'conflict' }, { from: wallfacer, about: 'files' }))).toBe('Built it.');
+    expect(result(built, run('Removed an import.', { from: wallfacer, about: 'check' }), run('The store keeps its name.', { from: { kind: 'task' }, aside: true }))).toBe('Built it.');
+    // What was asked for besides, and what follows, counts.
+    expect(result(built, run('Rebased, on port 81.', { from: wallfacer, about: 'conflict' }, { from: { kind: 'person' }, text: 'Port 81' }))).toBe('Rebased, on port 81.');
+    expect(result(built, run('Rebased.', { from: wallfacer, about: 'conflict' }), run('Went on.'))).toBe('Went on.');
   });
 });
 

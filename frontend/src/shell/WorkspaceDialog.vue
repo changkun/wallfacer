@@ -14,10 +14,10 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceHooks from '../hooks/WorkspaceHooks.vue';
 import { plural } from '../lib/format';
 import WorkspaceSpecs from '../plan/WorkspaceSpecs.vue';
-import WorkspaceAccepting from './WorkspaceAccepting.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspaceLimits from './WorkspaceLimits.vue';
 import WorkspacePrograms from './WorkspacePrograms.vue';
+import WorkspaceReview from './WorkspaceReview.vue';
 import WorkspaceRules from './WorkspaceRules.vue';
 import WorkspaceTeams from './WorkspaceTeams.vue';
 import WorkspaceShipping from '../shipping/WorkspaceShipping.vue';
@@ -124,8 +124,8 @@ async function remove() {
         <WorkspaceHooks :workspace="workspace" :save="(patch) => workspaces.update(workspace!.id, patch)" />
         <h3 class="workspace-heading">Shipping</h3>
         <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
-        <h3 class="workspace-heading">Accepting work</h3>
-        <WorkspaceAccepting :workspace="workspace" :busy="saving.busy" @save="save" />
+        <h3 class="workspace-heading">Review</h3>
+        <WorkspaceReview :workspace="workspace" :busy="saving.busy" @save="save" />
         <template v-if="here.state?.linear">
           <h3 class="workspace-heading">Linear teams</h3>
           <WorkspaceTeams :workspace="workspace" :busy="saving.busy('linear_teams')" @save="save" />

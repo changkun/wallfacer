@@ -64,12 +64,12 @@ describe('a proposed task', () => {
   }
 
   it('is made and started by one press, and then shows how it is', async () => {
-    const { server } = await open({ 'POST /tasks': made(), 'PATCH /tasks/t1': made({ status: 'in_progress' }) });
+    const { server } = await open({ 'POST /tasks': made({ status: 'in_progress' }) });
     expect(row().textContent).toContain('Reject an empty title');
     expect(row().querySelector('details')!.open).toBe(false);
     await press('Start');
     expect(server.sent('POST /tasks')).toEqual([{
-      title: 'Reject an empty title', prompt: 'It is accepted in `spec.go:12`.', from_chat: { chat: 'a', proposal },
+      title: 'Reject an empty title', prompt: 'It is accepted in `spec.go:12`.', from_chat: { chat: 'a', proposal }, start: true,
     }]);
     expect(row().textContent).toContain('In progress');
     expect(row().querySelector('a')!.getAttribute('href')).toBe('/board?task=t1');
@@ -80,11 +80,18 @@ describe('a proposed task', () => {
     expect(row().textContent).toContain('Waiting');
   });
 
+  it('starts next when there is no room for it now', async () => {
+    await open({ 'POST /tasks': made({ queued_at: '2026-12-25T10:00:00Z' }) });
+    await press('Start');
+    expect(row().textContent).toContain('Starts next');
+    expect(useToastStore().toasts).toEqual([]);
+  });
+
   it('can wait on the board', async () => {
     const { server } = await open({ 'POST /tasks': made() });
     await press('Add to board');
     expect(row().textContent).toContain('Backlog');
-    expect(server.sent('PATCH /tasks/t1')).toEqual([]);
+    expect(server.sent('POST /tasks')).toEqual([expect.not.objectContaining({ start: true })]);
   });
 
   it('is offered again when it was not made, or was deleted', async () => {
