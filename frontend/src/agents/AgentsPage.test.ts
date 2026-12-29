@@ -200,7 +200,7 @@ test('a list that could not be loaded is not called empty', async () => {
 });
 
 test('that the files could not be checked is told only beside the list', async () => {
-  let list: unknown = new Refusal(500, 'The disk is full.');
+  let list: Agent[] | Refusal = new Refusal(500, 'The disk is full.');
   await open('/agents', { 'GET /api/definitions/problems': new Refusal(500, 'It broke.'), 'GET /api/agents': () => list });
   expect(alerts()).toEqual([expect.stringContaining('The disk is full.')]);
   list = AGENTS;

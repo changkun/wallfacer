@@ -550,6 +550,7 @@ export const SCENES = {
   'notes-nothing': { at: '/notes', open: (page) => page.getByRole('searchbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
   'notes-paste': { at: '/notes', open: press('Transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
+  'note-proposal': { at: '/notes', open: steps(openNote(/^Plan the week/), press(/^Entries that are there twice/)) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
   'note-brief': { at: '/notes', open: steps(openNote(/^Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
   'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
