@@ -35,8 +35,8 @@ const SEND_WITH = [
       </div>
     </fieldset>
     <div class="row">
-      <span class="row-main"><span class="row-title" title="Send chat messages with">Send with</span></span>
-      <AppSegments v-model="chat.sendWith" class="row-end" label="Send chat messages with" :options="SEND_WITH" />
+      <span class="row-main"><span class="row-title" title="Send messages with">Send with</span></span>
+      <AppSegments v-model="chat.sendWith" class="row-end" label="Send messages with" :options="SEND_WITH" />
     </div>
   </SettingsCard>
 </template>

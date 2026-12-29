@@ -9,11 +9,11 @@ import { plural } from '../../lib/format';
 import { basename } from '../../lib/paths';
 import { firstLine } from '../../lib/plainText';
 import { fileSource } from '../../chat/mentions';
+import { useChatPrefs } from '../../chat/prefs';
 import { useAction } from '../../ui/action';
 import AppMenu from '../../ui/AppMenu.vue';
 import UnderField from '../../ui/markdown/UnderField.vue';
 import SendButton from '../../ui/SendButton.vue';
-import { hint, matches } from '../../ui/shortcuts';
 import { takesMessages } from '../messages';
 import { answerTexts } from '../readyTexts';
 import { aboutTask, useReplyStore } from './reply';
@@ -23,6 +23,7 @@ const props = defineProps<{ task: Task; /** The comments are read beside it. */ 
 const emit = defineEmits<{ goto: [comment: string] }>();
 
 const replies = useReplyStore();
+const prefs = useChatPrefs();
 const reply = computed(() => replies.of(props.task.id));
 const threads = useThreadStore();
 const about = computed(() => aboutTask(props.task.id));
@@ -52,17 +53,17 @@ async function send() {
   if (!problem.value) await sending.run();
 }
 function onKeydown(e: KeyboardEvent) {
-  if (!matches('submit', e) || e.defaultPrevented) return;
+  if (!prefs.sends(e)) return;
   e.preventDefault();
   void send();
 }
 </script>
 
 <template>
-  <div class="reply" @keydown="onKeydown">
+  <div class="reply">
     <UnreadMessages :task="task" @edit="field?.focus()" />
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder">
-      <SendButton :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || `${verb} (${hint('submit')})`" @click="send" />
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder" @keydown="onKeydown">
+      <SendButton :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || `${verb} (${prefs.sendKey})`" @click="send" />
     </FilesField>
     <UnderField v-if="comments.length" class="reply__under">
       <template v-if="besideComments">With {{ counted }}</template>

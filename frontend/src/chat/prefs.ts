@@ -1,4 +1,5 @@
-// How the person likes to send: to which model, and with which key.
+// How the person likes to send: to which model, and with which key. The key is the same wherever
+// a message is written, to the agent of a chat or of a task.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { getStored, setStored } from '../lib/storage';
@@ -29,5 +30,8 @@ export const useChatPrefs = defineStore('chatPrefs', () => {
     get: () => mode.value,
     set(to: SendWith) { mode.value = to; setStored(SEND_WITH, to); },
   });
-  return { model, sendWith };
+  /** Whether the press of a key sends what is written. The other key begins a new line. */
+  const sends = (e: KeyboardEvent) => e.key === 'Enter' && (e.metaKey || e.ctrlKey || (mode.value === 'enter' && !e.shiftKey));
+  const sendKey = computed(() => (mode.value === 'enter' ? ENTER : MOD_ENTER));
+  return { model, sendWith, sends, sendKey };
 });

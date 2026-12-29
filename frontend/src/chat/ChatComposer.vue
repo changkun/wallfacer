@@ -21,7 +21,7 @@ import { useChatStore } from './chats';
 import type { Begun } from './chatWindow';
 import { isNewSpec, NEW_SPEC, useCommands, wordsOf } from './commands';
 import { fileSource } from './mentions';
-import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
+import { useChatPrefs } from './prefs';
 
 const props = defineProps<{
   chat: string;
@@ -131,14 +131,10 @@ function send() {
 const stopping = useAction((id: string) => chats.stop(id), { failed: 'The answer was not stopped.' });
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Enter') return;
-  const mod = e.metaKey || e.ctrlKey;
-  if (!mod && (prefs.sendWith === 'cmd-enter' || e.shiftKey)) return;
+  if (!prefs.sends(e)) return;
   e.preventDefault();
   send();
 }
-
-const sendKeys = computed(() => (prefs.sendWith === 'enter' ? ENTER : MOD_ENTER));
 
 defineExpose({
   focus: () => field.value?.focus(),
@@ -161,7 +157,7 @@ defineExpose({
         v-if="answering" type="button" class="icon-btn" :class="{ 'solid send-button': !something }" aria-label="Stop" title="Stop the answer"
         :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
       ><AppIcon name="stop" :size="14" /></button>
-      <SendButton v-if="!answering || something" label="Send" :title="`Send (${sendKeys})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
+      <SendButton v-if="!answering || something" label="Send" :title="`Send (${prefs.sendKey})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
     </FilesField>
     <UnderField class="composer__under">
       <ModelField v-if="!field?.resting" v-model="prefs.model" :rules="rules.here" label="Model" />

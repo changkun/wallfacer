@@ -91,7 +91,7 @@ To move the keys back into `.env`, choose **Settings file** while the keyring ca
 
 - **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
 - **Colors**: named palettes for the whole console, in both themes. `Graphite`, the default, has greys only. `Midnight` has a dark blue sidebar and `Wine` a dark red one. Stored at `wallfacer-palette`; the choice is per browser.
-- **Send with**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
+- **Send with**: the key that sends a message in a chat or to the agent of a task, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
 
 ### Notifications
 
@@ -697,6 +697,7 @@ While the focus is in the drawing, the other keys belong to it, see [Whiteboard]
 
 | Key | Action |
 |---|---|
+| `Enter` | Send a message in a chat or on a task, see **Send with** in the settings. `Shift+Enter` begins a new line |
 | `Cmd+Enter` / `Ctrl+Enter` | Save or send |
 | `Cmd+B` / `Ctrl+B` | Bold |
 | `Cmd+I` / `Ctrl+I` | Italic |

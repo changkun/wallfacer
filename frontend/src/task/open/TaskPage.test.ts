@@ -11,6 +11,7 @@ import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import type { CommentThread, EventType, HookRun, Remark } from '../../api/types.gen';
 import { useChatStore } from '../../chat/chats';
+import { useChatPrefs } from '../../chat/prefs';
 import { usePreviews } from '../../preview/previews';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
@@ -442,6 +443,21 @@ describe('messages to the agent', () => {
   const box = () => document.querySelector<HTMLElement>('[aria-label="Message to the agent"]')!;
   const unread = () => document.querySelector('[aria-label="Queued messages"]')?.textContent?.replace(/\s+/g, ' ') ?? '';
   const working = { status: 'in_progress', turns: 2 } as const;
+
+  it('are sent with the key that sends in a chat', async () => {
+    const { server } = await open({}, { 'POST /tasks/t1/feedback': { status: 'ok' } });
+    await fill(box(), 'Shorter');
+    await key(box(), 'Enter', { shiftKey: true });
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([]);
+    await key(box(), 'Enter');
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Shorter' }]);
+    useChatPrefs().sendWith = 'cmd-enter';
+    await fill(box(), 'Longer');
+    await key(box(), 'Enter');
+    expect(server.sent('POST /tasks/t1/feedback')).toHaveLength(1);
+    await key(box(), 'Enter', { metaKey: true });
+    expect(server.sent('POST /tasks/t1/feedback')).toHaveLength(2);
+  });
 
   it('are sent while it works, and shown until it reads them', async () => {
     const { server } = await open(working, { 'POST /tasks/t1/feedback': { status: 'waits' } }, 'overview');

@@ -1,7 +1,7 @@
 // What others say about a task, on the computer of the person whose task it is.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../../tests/page';
+import { alerts, control, field, fill, key, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import type { Remark, TaskRecord } from '../../api/types';
 import { useTaskStore } from '../../stores/tasks';
@@ -65,7 +65,7 @@ it('sends an answer to the others, and keeps one that was not sent', async () =>
   expect(alerts()).toEqual(['The message was not sent. The task could not be saved.']);
   expect(textIn(field('Reply to the team'))).toBe('Both.');
   refuses = false;
-  await press('Send', document.querySelector('.thread')!);
+  await key(field('Reply to the team'), 'Enter');
   expect(server.sent('POST /tasks/t1/remarks')).toEqual([{ text: 'Both.' }, { text: 'Both.' }]);
   expect(textIn(field('Reply to the team'))).toBe('');
   await put({ remarks: [remark('1', 'Does it read tabs?'), remark('2', 'Both.', { person: undefined, name: undefined })] });

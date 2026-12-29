@@ -8,6 +8,7 @@ import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import SendButton from '../ui/SendButton.vue';
 import { useChatWindowStore } from './chatWindow';
+import { useChatPrefs } from './prefs';
 import { useSubjectStore, withSubject, type Subject } from './subject';
 
 defineSlots<{ /** Beside the line while nobody writes. */ rest?: () => unknown }>();
@@ -15,6 +16,7 @@ const props = defineProps<{ label: string; /** What the message says besides the
 const phone = useMedia(PHONE);
 const chat = useChatWindowStore();
 const subject = useSubjectStore();
+const prefs = useChatPrefs();
 
 const text = ref('');
 const asking = useAction(async (words: string, about: Subject | null) => {
@@ -22,14 +24,20 @@ const asking = useAction(async (words: string, about: Subject | null) => {
   chat.ask(about ? await withSubject(message, about) : message);
   text.value = '';
 }, { failed: 'The message was not sent.', inline: true });
+const send = () => (text.value.trim() ? asking.run(text.value.trim(), subject.here) : undefined);
+function onKeydown(e: KeyboardEvent) {
+  if (!prefs.sends(e)) return;
+  e.preventDefault();
+  void send();
+}
 </script>
 
 <template>
   <AtFoot v-if="phone">
     <p v-if="asking.error.value" class="ask-field__error" role="alert">{{ asking.error.value }}</p>
-    <MarkdownField v-model="text" :label="label" :placeholder="label">
+    <MarkdownField v-model="text" :label="label" :placeholder="label" @keydown="onKeydown">
       <template v-if="$slots.rest" #rest><slot name="rest" /></template>
-      <SendButton label="Send" :disabled="!text.trim()" :busy="asking.busy()" @click="asking.run(text.trim(), subject.here)" />
+      <SendButton label="Send" :disabled="!text.trim()" :busy="asking.busy()" @click="send" />
     </MarkdownField>
   </AtFoot>
 </template>

@@ -2,6 +2,7 @@
 // What people said to each other about a task, and a field to say something. The slot
 // has what can be done with one of the messages.
 import { computed, nextTick, ref } from 'vue';
+import { useChatPrefs } from '../chat/prefs';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
@@ -11,7 +12,6 @@ import UnderField from '../ui/markdown/UnderField.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import SendButton from '../ui/SendButton.vue';
-import { hint, matches } from '../ui/shortcuts';
 import { useRemarkDraftStore, type Said } from './remarks';
 
 const props = defineProps<{
@@ -29,6 +29,7 @@ const props = defineProps<{
 defineSlots<{ default?: (props: { of: Said }) => unknown }>();
 
 const now = useNow();
+const prefs = useChatPrefs();
 
 /** What was said last is what matters. */
 const FEW = 5;
@@ -54,7 +55,7 @@ async function write() {
 }
 const problem = computed(() => (text.value.trim() ? '' : 'Enter a message.'));
 function onKeydown(e: KeyboardEvent) {
-  if (!matches('submit', e) || e.defaultPrevented) return;
+  if (!prefs.sends(e)) return;
   e.preventDefault();
   if (!problem.value) void sending.run();
 }
@@ -82,9 +83,9 @@ function onKeydown(e: KeyboardEvent) {
     </ol>
     <button v-if="!writes" type="button" class="btn quiet lead thread__write" :title="readers" @click="write">{{ opener }}</button>
     <AtFoot v-else v-slot="{ there }" :about="readers" :leave="opener && 'Cancel'" @leave="writes = false">
-      <div class="thread__field" @keydown="onKeydown">
-        <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder">
-          <SendButton label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || `Send (${hint('submit')})`" @click="sending.run()" />
+      <div class="thread__field">
+        <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" @keydown="onKeydown">
+          <SendButton label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || `Send (${prefs.sendKey})`" @click="sending.run()" />
         </MarkdownField>
         <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>
         <UnderField v-else-if="!there">{{ readers }}</UnderField>
