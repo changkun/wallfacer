@@ -1,10 +1,10 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="Id extends string">
 // The line under the text of a task: each control shows its value, and a menu adds those
 // that are not there.
 import AppMenu from '../ui/AppMenu.vue';
 import type { Options } from './options';
 
-defineProps<{ options: Options }>();
+defineProps<{ options: Options<Id> }>();
 </script>
 
 <template>
