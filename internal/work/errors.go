@@ -16,6 +16,9 @@ var (
 	ErrChanged = errors.New("the task has changed in the meantime")
 	// ErrNoAgents is returned while no agent can be started, for whoever is not a person.
 	ErrNoAgents = errors.New("agents cannot be started at present")
+	// ErrNotRepeatable is returned for a run of a hook that the task has not, or that was at a
+	// moment which does not come again.
+	ErrNotRepeatable = errors.New("the hook cannot run again on this task")
 )
 
 // NoRoomError is returned when as many agents are at work as may be.

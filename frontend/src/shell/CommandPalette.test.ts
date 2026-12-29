@@ -174,7 +174,7 @@ describe('what else can be done', () => {
   it('opens as a menu by a key, and Escape goes back to the field', async () => {
     await openSearch();
     await key(field(), 'Enter', { altKey: true });
-    expect(menu()).toEqual(['Merge', 'Test', 'Sync', 'Changes', 'History']);
+    expect(menu()).toEqual(['Merge', 'Test', 'Sync', 'Changes', 'Activity']);
     expect(focused().textContent).toContain('Merge');
     await key(focused(), 'Escape');
     expect(menu()).toEqual([]);
@@ -206,11 +206,11 @@ describe('what else can be done', () => {
     expect(isOpen()).toBe(false);
   });
 
-  it('leads to the changes and the history of a task', async () => {
+  it('leads to the changes and the activity of a task', async () => {
     const { router } = await openSearch();
     await key(field(), 'Enter', { altKey: true });
-    await press('History');
-    expect(router.currentRoute.value.query).toEqual({ task: 'bbbbbbbb', tab: 'events' });
+    await press('Activity');
+    expect(router.currentRoute.value.query).toEqual({ task: 'bbbbbbbb', tab: 'activity' });
   });
 
   it('keeps its row while the pointer crosses others', async () => {

@@ -120,3 +120,52 @@ func TestOf_DamagedIndex(t *testing.T) {
 		t.Errorf("tree = %q, error %v, want what git says about the index", tree, err)
 	}
 }
+
+// What a command has done to the files is found and taken back, whatever they are called.
+func TestRestore(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	of := func() string {
+		t.Helper()
+		tree, err := gittree.Of(t.Context(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tree
+	}
+	at := func(name string) string { return filepath.Join(dir, name) }
+	write(t, at("a.txt"), "a")
+	write(t, at("gone [1].txt"), "gone")
+	git(t, dir, "add", "a.txt")
+	write(t, at("same.txt"), "same") // git does not know it yet
+	before := of()
+	write(t, at("a.txt"), "other")
+	write(t, at("new file.txt"), "new")
+	if err := os.Remove(at("gone [1].txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	changed, added, err := gittree.Changes(t.Context(), dir, before, of())
+	if err != nil || strings.Join(changed, "|") != "a.txt|gone [1].txt" || strings.Join(added, "|") != "new file.txt" {
+		t.Fatalf("changed %q, added %q, %v", changed, added, err)
+	}
+	if err := gittree.Restore(t.Context(), dir, before, changed); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(at("new file.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if of() != before {
+		t.Error("the files are not as they were")
+	}
+	if staged := git(t, dir, "diff", "--cached", "--name-only"); staged != "a.txt\n" {
+		t.Errorf("%q is staged", staged)
+	}
+	if changed, added, err := gittree.Changes(t.Context(), dir, before, before); err != nil || changed != nil || added != nil {
+		t.Errorf("nothing has changed: %q, %q, %v", changed, added, err)
+	}
+	if err := gittree.Restore(t.Context(), dir, before, nil); err != nil {
+		t.Error(err)
+	}
+}

@@ -31,10 +31,9 @@ type turnRecord struct {
 
 // deed is one thing that an agent did: it said something, used a tool or failed.
 type deed struct {
+	at     int64  // when, in milliseconds since 1970; 0 when it is not known
 	kind   string // TEXT, TOOL or ERROR
 	about  string
-	tool   string   // its name
-	on     string   // what it was used on, such as a command
 	with   []string // what else a tool was given, each with its name
 	answer string
 	failed string
@@ -105,10 +104,10 @@ func deedsIn(events []byte) []deed {
 		switch e.Kind {
 		case harness.KindAssistantText:
 			if text := strings.TrimSpace(e.Text); text != "" {
-				did = append(did, deed{kind: "TEXT", about: text})
+				did = append(did, deed{at: e.At, kind: "TEXT", about: text})
 			}
 		case harness.KindError:
-			did = append(did, deed{kind: "ERROR", about: e.Text})
+			did = append(did, deed{at: e.At, kind: "ERROR", about: e.Text})
 		case harness.KindToolCallStart, harness.KindToolCallEnd:
 			if e.Tool == nil {
 				continue
@@ -118,7 +117,9 @@ func deedsIn(events []byte) []deed {
 				if e.Tool.Name == "" {
 					continue
 				}
-				at, did = len(did), append(did, useOf(*e.Tool))
+				use := useOf(*e.Tool)
+				use.at = e.At
+				at, did = len(did), append(did, use)
 				if e.Tool.ID != "" {
 					begun[e.Tool.ID] = at
 				}
@@ -135,7 +136,7 @@ func deedsIn(events []byte) []deed {
 // useOf returns the use of a tool: what it was used on, and what else it was given.
 func useOf(t harness.ToolCall) deed {
 	on := t.On()
-	d := deed{kind: "TOOL", about: t.Name, tool: t.Name, on: on}
+	d := deed{kind: "TOOL", about: t.Name}
 	if on != "" {
 		d.about += "(" + on + ")"
 	}

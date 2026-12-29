@@ -49,7 +49,7 @@ func (e *exitError) Unwrap() error { return e.reason }
 // printed is the end of what the program has written about its error. Its normal output is the
 // record of the agent, which says something about an error only where there is nothing else.
 func (e *exitError) printed() string {
-	return strings.TrimSpace(lastPart(cmp.Or(strings.TrimSpace(e.stderr), e.stdout), constants.LandingOutputLimit))
+	return strings.TrimSpace(lastPart(cmp.Or(strings.TrimSpace(e.stderr), e.stdout), constants.HookOutputLimit))
 }
 
 // agentError is a failure that the agent itself reported as its result.

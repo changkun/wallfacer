@@ -1,19 +1,24 @@
 <script setup lang="ts">
-// What a program of a preview prints. The last lines say what it does now, so they stay
-// in view until the person scrolls up.
+// What a program prints. The last lines say what it does now, so they stay in view until the
+// person scrolls up.
 import { ref, watch } from 'vue';
-import { inWorkspace } from '../stores/openWorkspace';
-import CopyButton from '../ui/CopyButton.vue';
-import { useFollowedEnd } from '../ui/followedEnd';
-import { useOutput } from './output';
+import CopyButton from './CopyButton.vue';
+import { useFollowedEnd } from './followedEnd';
+import { useFollowedText } from './followedText';
 
-const props = defineProps<{ of: string; program: string; startedAt: string }>();
+const props = defineProps<{
+  path: string;
+  /** Another one when the program begins anew at the same path. */
+  run: string;
+  /** What has printed it. */
+  of: string;
+  ended: boolean;
+}>();
 defineSlots<{ default(p: { text: string }): unknown }>();
 
-const { text, error } = useOutput(
-  () => inWorkspace(`/previews/${props.of}/output?${new URLSearchParams({ program: props.program })}`),
-  () => props.startedAt,
-);
+/** More than the server keeps of any program, so that only one that never ends loses its beginning. */
+const KEPT = 1_100_000;
+const { text, error } = useFollowedText(() => props.path, () => props.run, KEPT);
 const box = ref<HTMLElement | null>(null);
 const end = useFollowedEnd(() => box.value);
 watch(text, end.toEnd, { flush: 'post' });
@@ -22,7 +27,7 @@ watch(text, end.toEnd, { flush: 'post' });
 <template>
   <div class="output">
     <p v-if="error" class="output__error" role="alert">The output could not be loaded. {{ error }}</p>
-    <pre ref="box" tabindex="0" :aria-label="`Output of ${program}`">{{ text || 'No output yet.' }}</pre>
+    <pre ref="box" tabindex="0" :aria-label="`Output of ${of}`">{{ text || (ended ? 'No output.' : 'No output yet.') }}</pre>
     <div v-if="text" class="output__tools"><slot :text="text" /><CopyButton :text="text" label="Copy output" /></div>
   </div>
 </template>

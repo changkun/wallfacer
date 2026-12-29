@@ -52,7 +52,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
     return [
       ...steps,
       { id: 'changes', label: 'Changes', icon: 'branch', separated: true, run: open('changes') },
-      { id: 'history', label: 'History', icon: 'history', run: open('events') },
+      { id: 'activity', label: 'Activity', icon: 'history', run: open('activity') },
     ];
   }
 

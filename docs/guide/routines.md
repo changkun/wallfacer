@@ -19,7 +19,7 @@ The line under the prompt shows the rest. Press a value to change it:
 | Model | The model that the agents use. |
 | Schedule | **Time of day**, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
 
-**+** adds tags, [requirements](board.md#requirements) and a [budget](board.md#writing-a-task). Every task of the routine gets them.
+**+** adds tags, [requirements](board.md#writing-a-task) and a [budget](board.md#writing-a-task). Every task of the routine gets them.
 
 **Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 

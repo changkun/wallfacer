@@ -1,15 +1,16 @@
-// What a program of a preview prints, while it is on the page.
+// Text that the server sends as a program or an agent writes it, while it is on the page.
 import { onScopeDispose, ref, watch } from 'vue';
 import { followText } from '../lib/followText';
-import { reason } from '../ui/action';
+import { reason } from './action';
 
-/** As much as the server keeps; see internal/preview. */
-const KEPT = 256 * 1024;
 /** How often the page follows it. */
 const FOLLOW_MS = 100;
 
-/** Follows the output at path. key changes when the program begins anew at the same path. */
-export function useOutput(path: () => string, key: () => unknown) {
+/**
+ * Follows the text at path. key changes when it begins anew at the same path. What is before the
+ * last `most` characters goes.
+ */
+export function useFollowedText(path: () => string, key: () => unknown, most: number) {
   const text = ref('');
   const error = ref('');
   let unfollow = () => {};
@@ -26,7 +27,7 @@ export function useOutput(path: () => string, key: () => unknown) {
     const show = () => { follow = undefined; text.value = all; };
     unfollow = followText(path(), {
       onText: (more) => {
-        all = (all + more).slice(-KEPT);
+        all = (all + more).slice(-most);
         follow ??= setTimeout(show, FOLLOW_MS);
       },
       onEnd: () => { clearTimeout(follow); show(); error.value = ''; },

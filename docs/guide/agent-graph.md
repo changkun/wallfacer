@@ -73,7 +73,7 @@ They work one after the other, because they share one copy of the files. In one 
 
 **Runs** below a workflow lists the tasks that it has worked on. A press puts one on the drawing: whether each agent works, is done, has passed the work or failed, with its time and cost. The arrow in the row opens the task.
 
-The page of a task shows the same drawing when several agents work on it, and the timeline under **History** names the agent of each turn.
+When several agents work on a task, its **Activity** names the agent of each part of the work, and has the same drawing under *Timeline*.
 
 ## Making an agent
 

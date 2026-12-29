@@ -28,7 +28,9 @@ type taskRun struct {
 	r       *Runner
 	task    *store.Task // as it was at the start
 	flow    flow.Flow
-	testing bool // the run verifies the work of an earlier one
+	testing bool   // the run verifies the work of an earlier one
+	hooks   bool   // the run is only for the hooks of work that an earlier one has done
+	again   string // the hook that runs whatever it has come to before, see [hooks.Hook.Of]
 
 	first, others briefing
 	testPrompt    string // of a test, which says all of what it is about
@@ -75,6 +77,24 @@ func (r *Runner) Test(taskID uuid.UUID, prompt string) {
 	}
 }
 
+// RunHooks runs the hooks for the moment done on the work of a task in progress, whose agents
+// have finished before. What follows from them is the same as after a turn. The hook again, by
+// its [hooks.Hook.Of], also runs when it is known what it comes to on these files.
+func (r *Runner) RunHooks(taskID uuid.UUID, again string) {
+	t := r.record(taskID)
+	task, err := t.read()
+	if err != nil {
+		t.check("the hooks of a task", err)
+		return
+	}
+	x := r.emptyRun(t, task)
+	x.hooks, x.again = true, again
+	x.work(r.shutdownCtx)
+	if x.goesOn || r.wake(t) {
+		r.Run(taskID)
+	}
+}
+
 // runOnce runs the agents of a task until their work is over, and reports
 // whether the task goes on with messages that came meanwhile. testPrompt is for
 // a test; other runs take their prompt from the task.
@@ -105,11 +125,27 @@ func (x *taskRun) work(ctx context.Context) {
 		x.test(ctx)
 		return
 	}
+	if x.hooks {
+		x.end("", x.atDone(ctx, nil))
+		return
+	}
 	answer, err := flow.Execute(ctx, x.flow, x.step)
+	aside := x.aside // whoever is asked for evidence works aside as well
 	x.settle(answer, err)
-	err = x.askForEvidence(ctx, err)
+	if err = x.askForEvidence(ctx, err); !aside || !x.aside {
+		err = x.atDone(ctx, err)
+	}
 	x.sayUnchanged(ctx)
 	x.end(answer, err)
+}
+
+// emptyRun is a run that has no agent yet.
+func (r *Runner) emptyRun(t taskRecord, task *store.Task) *taskRun {
+	x := &taskRun{taskRecord: t, r: r, task: task, turns: task.Turns, meter: &meter{task: t}, workers: map[string]*worker{}}
+	if task.SessionID != nil {
+		x.session = *task.SessionID
+	}
+	return x
 }
 
 // newTaskRun reads the task and what was said to it, and records what it runs
@@ -119,13 +155,8 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	if err != nil {
 		return nil, err
 	}
-	run := &taskRun{
-		taskRecord: t, r: r, task: task, testing: task.IsTestRun, testPrompt: testPrompt,
-		turns: task.Turns, meter: &meter{task: t}, workers: map[string]*worker{},
-	}
-	if task.SessionID != nil {
-		run.session = *task.SessionID
-	}
+	run := r.emptyRun(t, task)
+	run.testing, run.testPrompt = task.IsTestRun, testPrompt
 	if run.testing {
 		return run, nil
 	}
@@ -158,8 +189,8 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 // on. It reports false when the task has failed because of that. finish cleans
 // up after the run.
 func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
-	stop := func() {}
-	if !x.testing {
+	stop, works := func() {}, !x.testing && !x.hooks
+	if works {
 		ctx, stop = context.WithCancel(ctx)
 		x.r.taskBackground("oversight watch", x.id, func() { x.r.periodicOversightWorker(ctx, x.id) })
 	}
@@ -167,13 +198,19 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 		stop()
 		x.r.failTask(x.taskRecord, failure{
 			err: err, category: store.FailureCategoryWorktree, session: x.session,
-			keep: x.testing && x.task.Result != nil,
+			keep: !works && x.task.Result != nil,
 		})
 		return nil, false
 	}
 	x.stepsStopped()
+	if !x.hooks && !x.makeReady(ctx) {
+		stop()
+		return nil, false
+	}
 	if x.testing {
 		x.testedOn(x.r.builtOn(ctx, x.id))
+	}
+	if !works {
 		return stop, true
 	}
 	remove, err := x.makeScratch()
@@ -306,6 +343,7 @@ func (x *taskRun) settle(answer string, err error) {
 // end ends the run, and stores what the task does next.
 func (x *taskRun) end(answer string, err error) {
 	notPassed, sentBack := errors.AsType[*flow.NotPassedError](err)
+	held, isHeld := errors.AsType[*verdict](err)
 	switch {
 	case x.history != nil:
 		x.r.failTask(x.taskRecord, commitHistoryFailure(x.history))
@@ -313,6 +351,8 @@ func (x *taskRun) end(answer string, err error) {
 		x.breakOff()
 	case sentBack:
 		x.notPassed(flow.Answer{Agent: notPassed.Agent, Text: answer})
+	case isHeld:
+		x.hooksFailed(held)
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns, stop: x.stop})
 	default:

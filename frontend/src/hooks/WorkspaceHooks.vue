@@ -3,16 +3,18 @@
 // one of its own for each that is different. A press on a hook opens it below its row.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
-import type { Hook, HookMoment } from '../api/types.gen';
+import type { FoundHook, Hook, HookMoment } from '../api/types.gen';
 import { HOOK_MOMENT } from '../lib/labels';
 import { folderNames } from '../lib/paths';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import { useResource } from '../ui/resource';
 import HookForm from './HookForm.vue';
-import { labelOf, ownList, withList, withoutList, type HooksPatch } from './hooks';
+import { isInstruction, labelOf, listOf, missingIn, ownList, withFound, withList, withoutList, type HooksPatch } from './hooks';
 
-const props = defineProps<{ workspace: Workspace; save: (patch: HooksPatch) => Promise<unknown> }>();
+const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ asks: boolean; save: (patch: HooksPatch) => Promise<unknown> }>();
 
 const MOMENTS = Object.keys(HOOK_MOMENT) as HookMoment[];
 /** The repository whose lists are shown, or empty for those of the workspace. */
@@ -26,9 +28,19 @@ const places = computed(() => [
   { value: '', label: 'All repositories' },
   ...[...folderNames(props.workspace.folders)].map(([value, label]) => ({ value, label, hint: props.workspace.hooks_of[value] && 'Own hooks' })),
 ]);
+// A failure is not shown: a suggestion is a help, and nothing is missing without it.
+const found = useResource(async (signal) => (props.asks ? (await call('GET /hooks/proposals', { signal })).hooks : []), {
+  reloadOn: [() => props.asks, () => props.workspace.folders.join('\n')],
+});
+/** The repository that the lists shown are for, if it is only one. */
+const only = computed(() => folder.value || (props.workspace.folders.length === 1 ? props.workspace.folders[0] : ''));
+const offers = computed(() => missingIn(props.workspace, found.data.value ?? []).filter((f) => f.folder === only.value));
 const rows = computed(() => MOMENTS.map((moment) => {
-  const own = folder.value ? ownList(props.workspace, folder.value, moment) : undefined;
-  return { moment, own, follows: !!folder.value && !own, list: own ?? props.workspace.hooks[moment] ?? [] };
+  const own = ownList(props.workspace, folder.value, moment);
+  return {
+    moment, own, follows: !!folder.value && !own, list: listOf(props.workspace, folder.value, moment),
+    offers: offers.value.filter((f) => f.moment === moment),
+  };
 }));
 type Row = typeof rows.value[number];
 
@@ -44,6 +56,7 @@ async function close() {
 }
 
 const saveList = (row: Row, list: Hook[]) => props.save(withList(props.workspace, folder.value, row.moment, list));
+const taking = useAction((offer: FoundHook) => props.save(withFound(props.workspace, [offer])), { failed: 'The hook was not saved.' });
 const replaced = (row: Row, at: number, ...by: Hook[]) => [...row.list.slice(0, at), ...by, ...row.list.slice(at + 1)];
 const resetting = useAction(async (moment: HookMoment) => {
   await props.save(withoutList(props.workspace, folder.value, moment));
@@ -60,17 +73,21 @@ const resetting = useAction(async (moment: HookMoment) => {
       </div>
       <div v-for="row in rows" :key="row.moment" class="row hooks-row" role="group" :aria-label="HOOK_MOMENT[row.moment]">
         <span class="row-title hooks-row__name">{{ HOOK_MOMENT[row.moment] }}</span>
-        <div class="hooks-row__list">
+        <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own }">
           <button
-            v-for="(hook, at) in row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name }" :title="hook.run"
+            v-for="(hook, at) in row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
             :aria-expanded="open?.moment === row.moment && open.at === at" @click="toggle($event, row.moment, at)"
-          >{{ labelOf(hook) }}</button>
+          >{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></button>
           <span v-if="row.own && !row.list.length" class="hooks-row__none">None</span>
+          <button
+            v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn dashed hook-offer" :title="`Suggested by ${offer.file}`"
+            :aria-label="`Add ${offer.hook.run}${offer.hook.within ? ` in ${offer.hook.within}` : ''}`" :disabled="taking.busy()" @click="taking.run(offer)"
+          ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">in {{ offer.hook.within }}</span></span></button>
           <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row.moment)">Reset</button>
         </div>
         <button type="button" class="icon-btn sm" aria-label="Add hook" title="Add hook" :aria-expanded="open?.moment === row.moment && open.at === row.list.length" @click="toggle($event, row.moment, row.list.length)"><AppIcon name="add" :size="14" /></button>
         <HookForm
-          v-if="open?.moment === row.moment" :key="open.at" class="hooks-row__form" :hook="row.list[open.at]"
+          v-if="open?.moment === row.moment" :key="open.at" class="hooks-row__form" :moment="row.moment" :hook="row.list[open.at]"
           :save="(hook) => saveList(row, replaced(row, open!.at, hook))" :remove="() => saveList(row, replaced(row, open!.at))" @close="close"
         />
       </div>
@@ -116,8 +133,23 @@ const resetting = useAction(async (moment: HookMoment) => {
   white-space: nowrap;
   transition: background-color var(--dur-hover);
 }
-.hook.mono {
+.hook.mono,
+.hook-offer {
   font-family: var(--font-mono);
+}
+.hook__place {
+  color: var(--ink-3);
+  font-family: var(--font-sans);
+}
+.hook-offer {
+  max-width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+}
+.hook-offer > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hook:hover,
 .hook[aria-expanded='true'] {
@@ -128,18 +160,19 @@ const resetting = useAction(async (moment: HookMoment) => {
 }
 @media (max-width: 480px) {
   .hooks-row__list {
+    max-width: calc(100% - 140px);
+  }
+  .hooks-row__list--set {
     flex: 1 1 100%;
     order: 1;
     justify-content: flex-start;
     max-width: 100%;
   }
-  .hooks-row__list:empty {
-    display: none;
-  }
   .hooks-row__form {
     order: 2;
   }
-  .hook {
+  .hook,
+  .hook-offer {
     height: 32px;
   }
 }

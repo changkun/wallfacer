@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 300,
+  "route_count": 302,
   "routes": [
     {
       "method": "GET",
@@ -1322,6 +1322,15 @@
     },
     {
       "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/hooks/proposals",
+      "name": "FindHooks",
+      "description": "The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace.",
+      "tags": [
+        "workspaces"
+      ]
+    },
+    {
+      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/previews/proposals",
       "name": "FindPrograms",
       "description": "The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started.",
@@ -1973,6 +1982,15 @@
     },
     {
       "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/again",
+      "name": "RunHookAgain",
+      "description": "Runs a hook of a waiting task again that ran when its agent was done.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/review",
       "name": "ReviewTask",
       "description": "Trigger adversarial review verification for a task.",
@@ -2051,7 +2069,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/output",
       "name": "ServeHookOutput",
-      "description": "What a run of a hook has printed, as text, once it has ended.",
+      "description": "What a run of a hook has printed, as text. While it runs, it is followed. With ?answer= it is what one of several agents has answered.",
       "tags": [
         "tasks"
       ]

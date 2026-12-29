@@ -5,7 +5,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { useThreadStore } from '../../comments/threads';
 import { useWay } from '../../landing/way';
-import { ago, dateTime, duration } from '../../lib/format';
+import { ago, dateTime, duration, instant } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import { usePreviews } from '../../preview/previews';
@@ -24,25 +24,23 @@ import { useResource } from '../../ui/resource';
 import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
 import { takesMessages, unreadOf } from '../messages';
-import { notesOf } from '../notes';
+import { besideState, notesOf } from '../notes';
 import { takenBackBy } from '../takeBack';
 import { agentOfTurn } from '../turns';
 import TaskNotes from '../TaskNotes.vue';
 import ActivityTab from './ActivityTab.vue';
 import ChangesTab from './ChangesTab.vue';
-import { attemptStart, presentOf, runStart } from './events';
+import { attemptStart, presentOf, stateStart } from './events';
 import { useHistory } from './history';
-import HistoryTab from './HistoryTab.vue';
 import { isWorking } from './live';
 import OverviewTab from './OverviewTab.vue';
 import PreviewTab from './PreviewTab.vue';
 import { aboutTask, useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import { timelineOf } from './spans';
-import OpenSection from './OpenSection.vue';
 import TaskSide from './TaskSide.vue';
-import TaskTimeline from './TaskTimeline.vue';
-import VerificationTab from './VerificationTab.vue';
+import { storyOf } from './story';
+import StoryView from './StoryView.vue';
 
 const props = defineProps<{
   task: TaskRecord;
@@ -62,17 +60,18 @@ const way = useWay();
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
-  { id: 'verification', label: 'Verification' }, { id: 'events', label: 'History' },
 ];
+/** Tabs of earlier versions, which old links name, and where their content is now. */
+const FORMER: Record<string, string> = { verification: 'overview', events: 'activity' };
 // A task that no agent has worked on has nothing to show on the others.
 const untouched = computed(() => props.task.kind === 'routine'
   || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));
 // The app runs from the working copy, which is gone once the work has landed.
 const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !['done', 'cancelled'].includes(props.task.status)));
-const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'events' : t.id !== 'preview' || runs.value)));
+const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'activity' : t.id !== 'preview' || runs.value)));
 // Fits the state in which the task is opened. The agent may begin or end while the person reads.
 const first = props.task.status === 'in_progress' ? 'activity' : 'overview';
-const current = computed(() => (tabs.value.find((t) => t.id === props.tab) ?? tabs.value.find((t) => t.id === first) ?? tabs.value[0]).id);
+const current = computed(() => (tabs.value.find((t) => t.id === (FORMER[props.tab ?? ''] ?? props.tab)) ?? tabs.value.find((t) => t.id === first) ?? tabs.value[0]).id);
 
 const strip = ref<HTMLElement | null>(null);
 const selected = () => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -138,18 +137,17 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
-const notes = computed(() => (props.task.deleted_at ? [] : [...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
+const notes = computed(() => (props.task.deleted_at ? [] : besideState([...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
   now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
   turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
-})]));
+})])));
 const age = computed(() => {
   const { task } = props;
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, permanently deleted ${dateTime(task.purge_at, now.value)}` : ''}`;
-  const began = task.status === 'in_progress' ? runStart(history.value) : NaN;
-  if (!Number.isNaN(began)) return `Running for ${duration(Math.max(1000, Math.floor((now.value - began) / 1000) * 1000))}`;
-  if (task.status === 'committing') return `Merge started ${ago(task.landing?.accepted_at, now.value)}`;
   if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
-  return `Updated ${ago(task.updated_at, now.value)}`;
+  const since = (task.status === 'committing' && instant(task.landing?.accepted_at)) || stateStart(history.value) || instant(task.updated_at);
+  if (['done', 'failed', 'cancelled'].includes(task.status)) return ago(since, now.value);
+  return `for ${duration(Math.max(1000, Math.floor((now.value - since) / 1000) * 1000))}`;
 });
 </script>
 
@@ -157,8 +155,9 @@ const age = computed(() => {
   <AppDialog open :title="taskName(task)" size="full" flush @close="emit('close')">
     <template #above-title>
       <div class="open-task__state">
-        <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? 'Deleted' : task.archived ? `${status.label}, archived` : status.label }}</span>
+        <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? 'Deleted' : status.label }}</span>
         <span class="open-task__age">{{ age }}</span>
+        <span v-if="task.archived" class="open-task__age">Archived</span>
         <TaskNotes v-if="notes.length" class="open-task__notes" :notes="notes" />
       </div>
     </template>
@@ -177,15 +176,11 @@ const age = computed(() => {
             <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
             <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
           </p>
-          <OverviewTab v-if="current === 'overview'" :task="task" :events="present" :usage="usage.data.value ?? []" @write="write" />
-          <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
+          <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @write="write" />
+          <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />
+          <ActivityTab v-else-if="current === 'activity'" :task="task" :events="events" :usage="usage.data.value ?? []" :spans="spans" :timeline="timeline" />
           <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
-          <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @write="write" />
-          <VerificationTab v-else-if="current === 'verification'" :task="task" :events="present" />
-          <template v-else>
-            <OpenSection v-if="!untouched" title="Timeline"><TaskTimeline :of="spans" :timeline="timeline" /></OpenSection>
-            <HistoryTab :task="task" :events="history" />
-          </template>
+          <PreviewTab v-else :task="task" :events="history" @write="write" />
         </div>
         <div v-if="writes" ref="foot" class="open-task__foot frost frost--foot"><ReplyForm ref="form" v-model:used="writing" :task="task" @goto="goto" /></div>
       </div>
@@ -254,6 +249,10 @@ const age = computed(() => {
   gap: 20px;
   min-width: 0;
   padding: 16px 20px 24px;
+}
+/* A line that is read is no longer than in a chat. Tables and code have the whole width. */
+.open-task__panel :deep(.markdown-text > :is(p, ul, ol, blockquote)) {
+  max-width: 760px;
 }
 /* What Tab reaches is not left beneath the field. */
 .open-task__panel :deep(:is(a, button, input, summary, [tabindex])) {

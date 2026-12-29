@@ -4,17 +4,22 @@
 import type { AgentEvent } from '../api/types';
 import { createEventReader, NOT_BEGUN, type ActivityRow, type EventReader, type Now } from './events';
 
+/** What an agent did in a turn, and what it said at the end of it. */
+export interface TurnDone {
+  number: number;
+  rows: ActivityRow[];
+  answer: string;
+}
+
 export interface TurnsReader {
   /** The output of the turns after whole() is asked for again. They stay until it arrives. */
   begin(): void;
   push(chunk: string): void;
   finalize(): void;
-  rows(): ActivityRow[];
-  answer(): string;
+  /** The turns in which something has happened. */
+  turns(): TurnDone[];
   /** What the agent of the turn that arrives is at. */
   now(): Now;
-  /** How long the last turn took. */
-  took(): number | undefined;
   /** The last turn of which everything has arrived. */
   whole(): number;
   /** Whether the server has cut off the output of a turn, which was too long to keep. */
@@ -58,9 +63,6 @@ export function createTurnsReader(): TurnsReader {
     current!.steps.push(`${line}\n`);
   }
 
-  /** The turns in which something has happened. */
-  const shown = () => turns.filter((t) => t.steps.rows().length || t.steps.answer());
-
   return {
     begin() {
       current = undefined;
@@ -77,17 +79,15 @@ export function createTurnsReader(): TurnsReader {
       if (current) end();
       else turns = turns.filter((t) => t.number > 0); // the present one is not there any more
     },
-    rows: () => shown().flatMap(({ number, steps }, i, all) => {
-      const rows = steps.rows().filter((r) => r.kind !== 'turn');
-      const turn = number || (all[i - 1]?.number ?? 0) + 1;
-      if (i > 0) rows.unshift({ kind: 'turn', label: `Turn ${turn}`, turn });
-      // What an agent said at the end of an earlier turn is a step of the task.
-      if (i < all.length - 1 && steps.answer()) rows.push({ kind: 'text', label: 'note', summary: steps.answer() });
-      return rows;
-    }),
-    answer: () => shown().at(-1)?.steps.answer() ?? '',
+    turns() {
+      const done: TurnDone[] = [];
+      for (const { number, steps } of turns) {
+        const rows = steps.rows().filter((r) => r.kind !== 'turn');
+        if (rows.length || steps.answer()) done.push({ number: number || (done.at(-1)?.number ?? 0) + 1, rows, answer: steps.answer() });
+      }
+      return done;
+    },
     now: () => current?.steps.now() ?? NOT_BEGUN,
-    took: () => shown().at(-1)?.steps.took(),
     whole: () => whole,
     cut: () => turns.some((t) => t.cut),
   };

@@ -34,7 +34,6 @@ func folder(t *testing.T, name string, files map[string]string) string {
 const devDependencies = `"devDependencies": {"vite": "7"}`
 
 func TestFindReadsWhatARepositorySays(t *testing.T) {
-	const install = "--frozen-lockfile"
 	type p = preview.Program
 	for name, c := range map[string]struct {
 		files map[string]string
@@ -52,27 +51,27 @@ func TestFindReadsWhatARepositorySays(t *testing.T) {
 		},
 		"npm": {
 			map[string]string{"package.json": `{"scripts": {"build": "x", "start": "next start", "dev": "next dev"}, "dependencies": {"next": "16"}}`, "package-lock.json": "{}"},
-			"package.json", []p{{Prepare: "npm ci", Start: "npm run dev"}},
+			"package.json", []p{{Start: "npm run dev"}},
 		},
 		"npm with a server that takes its port as an option": {
 			map[string]string{"package.json": `{"scripts": {"dev": "vite --host"}, ` + devDependencies + `}`, "package-lock.json": "{}"},
-			"package.json", []p{{Prepare: "npm ci", Start: "npm run dev -- --port {port}"}},
+			"package.json", []p{{Start: "npm run dev -- --port {port}"}},
 		},
 		"pnpm": {
 			map[string]string{"package.json": `{"scripts": {"dev": "vite"}, ` + devDependencies + `}`, "pnpm-lock.yaml": ""},
-			"package.json", []p{{Prepare: "pnpm install " + install, Start: "pnpm run dev --port {port}"}},
+			"package.json", []p{{Start: "pnpm run dev --port {port}"}},
 		},
 		"yarn": {
 			map[string]string{"package.json": `{"scripts": {"serve": "webpack serve"}, ` + devDependencies + `}`, "yarn.lock": ""},
-			"package.json", []p{{Prepare: "yarn install " + install, Start: "yarn run serve --port {port}"}},
+			"package.json", []p{{Start: "yarn run serve --port {port}"}},
 		},
 		"bun": {
 			map[string]string{"package.json": `{"scripts": {"start": "vite build --watch"}, ` + devDependencies + `}`, "bun.lock": ""},
-			"package.json", []p{{Prepare: "bun install " + install, Start: "bun run start"}},
+			"package.json", []p{{Start: "bun run start"}},
 		},
 		"no lock file": {
 			map[string]string{"package.json": `{"scripts": {"dev": "vite --port 4000"}, ` + devDependencies + `}`},
-			"package.json", []p{{Prepare: "npm install --no-package-lock", Start: "npm run dev"}},
+			"package.json", []p{{Start: "npm run dev"}},
 		},
 		"no packages": {
 			map[string]string{"package.json": `{"scripts": {"dev": "node server.js"}}`},
@@ -84,7 +83,7 @@ func TestFindReadsWhatARepositorySays(t *testing.T) {
 			"Makefile", []p{{Start: "make serve"}},
 		},
 		"django": {map[string]string{"manage.py": "from django.core import x"}, "manage.py", []p{{Start: "python3 manage.py runserver {port}"}}},
-		"rails":  {map[string]string{"bin/rails": ""}, "bin/rails", []p{{Prepare: "bundle install", Start: "bin/rails server -p {port}"}}},
+		"rails":  {map[string]string{"bin/rails": ""}, "bin/rails", []p{{Start: "bin/rails server -p {port}"}}},
 		"a page": {map[string]string{"index.html": ""}, "index.html", []p{{Start: "python3 -m http.server {port}"}}},
 	} {
 		t.Run(name, func(t *testing.T) {

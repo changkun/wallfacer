@@ -6,7 +6,7 @@ import type { SpanResult, Task, TurnUsageRecord } from '../../api/types';
 import type { LandingStep } from '../../api/types.gen';
 import { instant } from '../../lib/format';
 import { ACTIVITY, labelOf } from '../../lib/labels';
-import { costOfTurns } from '../turns';
+import { costOfTurns, turnName } from '../turns';
 
 export type StepKind = 'agent' | 'test' | 'git' | 'other';
 
@@ -43,13 +43,13 @@ function named({ phase, label }: SpanResult, agentOf: Around['agentOf']): { name
     case 'agent_turn': {
       const turn = Number(/_(\d+)$/.exec(label)?.[1]) || undefined;
       const test = label.startsWith('test_');
-      const agent = turn && agentOf(turn);
-      return { name: agent || `Turn ${turn ?? ''}${test ? ', test' : ''}`.replace('Turn ,', 'Turn,').trim(), kind: test ? 'test' : 'agent', turn };
+      return { name: turnName(turn, { test, agent: turn ? agentOf(turn) : '' }), kind: test ? 'test' : 'agent', turn };
     }
     // The process of an agent. That of a turn is inside the turn.
     case 'container_run':
-      return ['implementation', 'test', 'testing'].includes(label) ? null : { name: labelOf(ACTIVITY, label, 'Other agent'), kind: 'other' };
+      return ['implementation', 'hook', 'test', 'testing'].includes(label) ? null : { name: labelOf(ACTIVITY, label, 'Other agent'), kind: 'other' };
     case 'worktree_setup': return { name: 'Set up the working copy', kind: 'git' };
+    case 'hook': return { name: label, kind: 'other' };
     case 'worktree_cleanup': return { name: 'Remove the working copy', kind: 'git' };
     default: return null; // waiting is not work, and writing the board to a file takes no time
   }

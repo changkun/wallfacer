@@ -62,7 +62,7 @@ The line under the text shows how the task will run. What you have changed is da
 | **Requirements** | What has to be true when the task is done. |
 | **Budget** | How much time and money you think the task may take. |
 
-**Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Requirements](#requirements). Tests and reviews go by them too. You can leave the field empty: the agent then lists what your text asks for.
+**Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Checks](#checks). Tests and reviews go by them too. You can leave the field empty: the agent then lists what your text asks for.
 
 **Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The open task shows what is used, as in "31 of 45 min". Once it is all, the card shows it too, in the color of a warning. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
 
@@ -139,7 +139,7 @@ You can also write to the agent of a task, whether it works, waits, has failed o
 
 Press **Merge** on a task that waits, and its work goes into its branch: the one that was checked out in your folder when the task started. Tasks for the same repository are merged one after the other, in the order in which you pressed it. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
-How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which are commands that must pass first, such as `make check`. They run on the work together with everything that was merged before it.
+How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which must pass first, such as the command `make check`. They run on the work together with everything that was merged before it.
 
 Work that waits to be merged is not lost and does not fail. If it cannot be merged, the others go on, and:
 
@@ -154,7 +154,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **The pull request was closed** | Someone closed it without merging. **Create pull request** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
-| **Changed after it was accepted** | The [automation](automation.md#merging) accepted the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#requirements) again. Look at the changes and merge them, or have the agent check the rest. |
+| **Changed after it was accepted** | The [automation](automation.md#merging) accepted the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
 After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
@@ -209,18 +209,18 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 
 | Tab | What it shows |
 |---|---|
-| **Overview** | The text of the task and the last answer of the agent. |
-| **Activity** | What the agent did, step by step, with your messages between the steps and a summary for each phase of its work. The output can also be read as it came. |
+| **Overview** | The last answer of the agent, the [checks](#checks) of its work, and the text of the task. |
+| **Activity** | What has happened to the task from its beginning: your messages, what the agent did and said, tests, merges. See [One task](oversight.md#one-task). |
 | **Changes** | The commits of the task and all changes against the base branch, file by file. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
-| **Verification** | The [requirements](#requirements) and how the agent checked them, the result of the test and the rounds of the review. |
-| **History** | How long each part of the work took, every event with its time, what the work has cost, and earlier runs and texts. |
 
-A task in the backlog has only **Overview** and **History**.
+A task in the backlog has only **Overview** and **Activity**.
 
-### Requirements
+### Checks
 
-An agent that has changed files shows how it checked its work. **Verification** has a line for each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
+**Checks**, in the overview, has a line for everything that was checked: each requirement, each [hook](workspaces.md#hooks), the test and the review. What came of it is at the end of the line. Press a line to see what there is for it.
+
+An agent that has changed files shows how it checked each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
 
 | At the end of the line | What there is |
 |---|---|
@@ -230,11 +230,11 @@ An agent that has changed files shows how it checked its work. **Verification** 
 | **Not checked** | Nothing. The reason is below the line if the agent has given one |
 | **Before the last change** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
-Press a line to see the picture or the output.
-
-All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
+These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
+
+A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
 
 ### Writing to the agent
 
@@ -256,7 +256,7 @@ When a test has failed, what it found is there as a message **From Wallfacer**. 
 
 A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you press **Merge**, it is merged a second time. This can be repeated.
 
-The details beside the tabs list each merge. **Changes** has all commits of the task, and below them the files that have changed since the last one. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
+**Activity** shows each merge, and **More**, beside the tabs, lists them. **Changes** has all commits of the task, and below them the files that have changed since the last one. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
 
 ### Messages between tasks
 
@@ -267,7 +267,7 @@ Agents that work at the same time know of each other. Each one can read which ta
 - **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work is merged.
 - **The same file.** When two tasks at work change the same file, both agents are told. This is often enough to avoid a conflict later.
 
-Messages stand under **History** on both tasks, each with a link to the other one.
+Messages stand under **Activity** on both tasks, each with a link to the other one.
 
 So that two agents do not talk without end, a task goes on by itself at most five times in a row. Then its card says "Paused after 5 turns". Write to the agent, and it goes on and reads what has come in. The number is a setting of the [workspace](workspaces.md#changing-one).
 
@@ -279,9 +279,9 @@ The list of commits stays after the working copy is gone, and keeps commits that
 
 ### Test and review
 
-A **test** runs an agent in the working copy of the task. It ends with **passed** or **failed**, or without a verdict when it could not finish. A new test replaces the result of the last one.
+A **test** runs an agent in the working copy of the task. It ends with **passed** or **failed**, or without a verdict when it could not finish. A new test replaces the result of the last one. Its line in **Checks** opens to the report.
 
-A **review** is a debate: one agent defends the change, others attack it over several rounds. What nobody could answer stays open. It takes minutes and costs more than a test, and stops at a number of tokens of its own; [Automation](automation.md) names the settings.
+A **review** is a debate: one agent defends the change, others attack it over several rounds. What nobody could answer stays open. Its line in **Checks** opens to the problems that were found: where, in one sentence, and what became of each. Press a problem to read why it matters, how to see it, and what the reviewer and the agent said about it. A review takes minutes and costs more than a test, and stops at a number of tokens of its own; [Automation](automation.md) names the settings.
 
 ### Shipping
 

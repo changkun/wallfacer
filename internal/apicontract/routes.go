@@ -849,6 +849,11 @@ var Routes = []Route{
 		Tags:        []string{"production"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/hooks/proposals", Name: "FindHooks",
+		Description: "The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace.",
+		Tags:        []string{"workspaces"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/previews/proposals", Name: "FindPrograms",
 		Description: "The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started.",
 		Tags:        []string{"previews"},
@@ -1212,6 +1217,11 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/again", Name: "RunHookAgain",
+		Description: "Runs a hook of a waiting task again that ran when its agent was done.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/review", Name: "ReviewTask",
 		Description: "Trigger adversarial review verification for a task.",
 		Tags:        []string{"tasks"},
@@ -1256,7 +1266,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/output", Name: "ServeHookOutput",
-		Description: "What a run of a hook has printed, as text, once it has ended.",
+		Description: "What a run of a hook has printed, as text. While it runs, it is followed. With ?answer= it is what one of several agents has answered.",
 		Tags:        []string{"tasks"},
 	},
 	{

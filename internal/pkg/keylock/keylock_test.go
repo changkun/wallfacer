@@ -4,6 +4,8 @@
 package keylock_test
 
 import (
+	"context"
+	"errors"
 	"sync"
 	"testing"
 
@@ -35,4 +37,20 @@ func TestLocks_AnotherKeyDoesNotWait(*testing.T) {
 	locks.Lock("b")() // which would never come back
 	a()
 	locks.Lock("a")()
+}
+
+func TestLockWithin_StopsWaiting(t *testing.T) {
+	var locks keylock.Locks[string]
+	enough := errors.New("enough")
+	ctx, stop := context.WithCancelCause(t.Context())
+	unlock, err := locks.LockWithin(ctx, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop(enough)
+	if _, err := locks.LockWithin(ctx, "a"); !errors.Is(err, enough) {
+		t.Errorf("waited until %v", err)
+	}
+	unlock()
+	locks.Lock("a")() // who has stopped waiting does not get it
 }
