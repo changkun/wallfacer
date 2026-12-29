@@ -3,15 +3,18 @@
 // same one. Two folders can have a spec at the same path, so a spec is known by
 // both.
 import { defineStore } from 'pinia';
-import { computed, ref, watch } from 'vue';
-import type { SpecGroup, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecTree } from '../api/types';
+import { computed, ref, shallowRef, watch } from 'vue';
+import type { SpecGroup, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecStatus, SpecTree } from '../api/types';
 import { onReturn } from '../lib/connection';
 import { reason } from '../ui/action';
 import { call } from './call';
 import { useOpenWorkspaceStore } from './openWorkspace';
 
-/** A spec of the tree, which always names its folder. */
-export type Spec = SpecNode & { workspace: string };
+export type Spec = SpecNode & {
+  workspace: string;
+  /** Its status as it is shown. A complete one whose code has changed since is outdated, whether somebody has said so or not. */
+  state: SpecStatus;
+};
 
 /** The specs of one folder of the workspace. */
 export interface SpecFolder {
@@ -23,15 +26,13 @@ export interface SpecFolder {
   roadmap?: SpecIndex;
 }
 
-function folderOf(group: SpecGroup): SpecFolder {
-  const nodes = group.nodes.map((n) => ({ ...n, workspace: group.workspace }));
-  return { workspace: group.workspace, label: group.label, nodes, progress: group.progress, roadmap: group.index };
-}
-
 export const useSpecStore = defineStore('specs', () => {
-  const folders = ref<SpecFolder[]>([]);
+  const answered = shallowRef<SpecGroup[]>([]);
+  const folders = computed<SpecFolder[]>(() => answered.value.map(({ workspace, label, nodes, progress, index }) => ({
+    workspace, label, progress, roadmap: index, nodes: nodes.map((node) => ({ ...node, workspace, state: changesOf(node) ? 'stale' : node.spec.status })),
+  })));
   /** The specs of all folders. */
-  const tree = ref<Spec[]>([]);
+  const tree = computed(() => folders.value.flatMap((f) => f.nodes));
   /** Whether the server has answered for this workspace. */
   const loaded = ref(false);
   const loading = ref(false);
@@ -59,8 +60,7 @@ export const useSpecStore = defineStore('specs', () => {
   const focusedSpecFolder = computed(() => focusedNode.value?.workspace ?? focusedIndex.value?.workspace ?? askedFolder.value);
 
   function applyTree(answer: Partial<SpecTree>) {
-    folders.value = (answer.groups ?? []).map(folderOf);
-    tree.value = folders.value.flatMap((f) => f.nodes);
+    answered.value = answer.groups ?? [];
     loaded.value = true;
     error.value = '';
   }
@@ -87,8 +87,7 @@ export const useSpecStore = defineStore('specs', () => {
     asked++;
     askedStale++;
     loading.value = false;
-    folders.value = [];
-    tree.value = [];
+    answered.value = [];
     loaded.value = false;
     error.value = '';
     stale.value = [];
@@ -105,12 +104,10 @@ export const useSpecStore = defineStore('specs', () => {
    * What has changed since a complete spec was last updated. The server names
    * only the path, so nothing is said where two folders have the same one.
    */
-  function staleOf(spec: Spec): SpecStaleCandidate | undefined {
-    const candidate = stale.value.find((c) => c.path === spec.path);
-    return candidate && folders.value.filter((f) => f.nodes.some((n) => n.path === spec.path)).length === 1 ? candidate : undefined;
+  function changesOf({ path, spec }: SpecNode): SpecStaleCandidate | undefined {
+    const candidate = spec.status === 'complete' ? stale.value.find((c) => c.path === path) : undefined;
+    return candidate && answered.value.filter((g) => g.nodes.some((n) => n.path === path)).length === 1 ? candidate : undefined;
   }
-  /** Whether the code has changed since: somebody has said so of the spec, or the history of its files does. */
-  const isOutdated = (spec: Spec) => spec.spec.status === 'stale' || !!staleOf(spec);
   async function findStale() {
     const mine = ++askedStale;
     const { candidates } = await call('GET /specs/stale-candidates');
@@ -133,7 +130,7 @@ export const useSpecStore = defineStore('specs', () => {
 
   return {
     folders, tree, none, loaded, loading, error, find, progressOf, applyTree, fetchTree,
-    stale, staleOf, isOutdated, findStale,
+    stale, changesOf, findStale,
     focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusSpec, focusTask,
   };
 });

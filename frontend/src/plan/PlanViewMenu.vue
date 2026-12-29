@@ -54,7 +54,7 @@ const arrangements = computed<Arrangement<PlanView['layout']>[]>(() => [
   { value: 'map', label: LAYOUTS.map, picture: map.value },
 ]);
 
-const severalStates = computed(() => new Set(specs.tree.map((s) => s.spec.status)).size > 1);
+const severalStates = computed(() => new Set(specs.tree.map((s) => s.state)).size > 1);
 /** Those that divide the specs of this moment, and the one that is chosen. */
 const divides: Record<GroupBy, () => boolean> = { folder: () => true, status: () => severalStates.value, project: () => projects.together, none: () => true };
 const rows = computed<Row<keyof PlanView & string>[]>(() => {

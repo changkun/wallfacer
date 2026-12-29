@@ -62,8 +62,8 @@ export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   'take-back': { label: 'Revert', icon: 'back' },
   'hand-over': { label: 'Assign…', icon: 'team' },
   'run-now': { label: 'Run', icon: 'play', title: 'Run now' },
-  pause: { label: 'Pause', icon: 'pause', title: 'Pause the schedule' },
-  unpause: { label: 'Resume', icon: 'routines', title: 'Resume the schedule' },
+  pause: { label: 'Pause', icon: 'pause' },
+  unpause: { label: 'Resume', icon: 'routines' },
   cancel: { label: 'Cancel', icon: 'close', danger: true },
   delete: { label: 'Delete', icon: 'trash', danger: true },
 };

@@ -108,7 +108,7 @@ test('each agent of the workflow for new tasks has the task that it works on, an
     at('r4', 'Of another', { status: 'in_progress', flow_id: 'team', steps: [{ agent: 'scout', turn: 1 }] }),
   ]);
   const { router } = await open();
-  expect(relay()).toEqual(['Task', 'Pathfinder', 'Implementation In progress Mend the login', 'Careful critic', 'You Waiting Shorten the logs +1']);
+  expect(relay()).toEqual(['Task', 'Pathfinder', 'Implementation Running Mend the login', 'Careful critic', 'You Waiting Shorten the logs +1']);
   await press(/Mend the login$/, section('Workflows'));
   expect(router.currentRoute.value.query.task).toBe('r1');
 });

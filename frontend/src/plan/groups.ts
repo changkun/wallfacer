@@ -19,7 +19,7 @@ const STATUSES = ['vague', 'drafted', 'validated', 'testing', 'stale', 'complete
 const headFor = (id: string, { label, glyph, share }: Standing): Head => ({ id, name: label, glyph, share });
 const byStatus: Grouping = {
   by: 'status',
-  headOf: (spec) => (spec.spec.doc ? { id: '', name: 'Documents' } : headFor(spec.spec.status, statusOf(spec))),
+  headOf: (spec) => (spec.spec.doc ? { id: '', name: 'Documents' } : headFor(spec.state, statusOf(spec))),
   first: STATUSES.map((status) => headFor(status, SPEC_STATUS[status])),
 };
 

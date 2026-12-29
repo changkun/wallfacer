@@ -368,6 +368,21 @@ const OUTDATED = {
     { path: 'specs/api/http.md', title: 'The HTTP API', files: ['api/http.go'] }, { path: 'specs/core/entries-file.md', title: 'The file of the entries', files: ['store/file.go', 'store/lock.go'] },
   ],
 };
+const CHANGES = { patch: `diff --git a/api/http.go b/api/http.go
+--- a/api/http.go
++++ b/api/http.go
+@@ -41,7 +41,9 @@ func (s *Server) entries(w http.ResponseWriter, r *http.Request) {
+ 	entries, err := s.store.Between(from, to)
+ 	if err != nil {
+-		http.Error(w, err.Error(), http.StatusInternalServerError)
++		s.log.Error("read the entries", "error", err)
++		http.Error(w, "The entries could not be read.", http.StatusInternalServerError)
+ 		return
+ 	}
++	w.Header().Set("Cache-Control", "no-store")
+ 	json.NewEncoder(w).Encode(entries)
+ }
+` };
 const withSound = (sound) => answers('**/notes/*-plan-the-week', { sound });
 const LONG = { seconds: 2712, since: new Date(Date.now() - 4 * 60_000).toISOString() };
 // The sound of a test goes nowhere, so that the note is the same for the next one.
@@ -711,9 +726,9 @@ export const SCENES = {
   'shipping-several': { at: '/shipping', before: fourRepositories },
   'shipping-without-github': { at: '/shipping', before: withoutGitHub },
   'shipping-releases': { at: '/shipping?tab=releases', before: onItsWay, open: press('v0.4.0') },
-  'shipping-activity': { at: '/shipping?tab=activity', before: withoutGitHub },
+  'shipping-untested': { at: '/shipping', before: withoutGitHub, open: chooseIn('Commits', 'Untested') },
   'shipping-setup': { at: '/shipping?tab=setup', before: steps(withoutGitHub, releasesByTag), open: press(/^Merge/) },
-  'shipping-commit': { at: '/shipping?tab=activity', open: steps((page) => page.locator('.ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
+  'shipping-commit': { at: '/shipping', open: steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead, open: press(/^The choice has no effect/) },
@@ -733,6 +748,8 @@ export const SCENES = {
   'plan-next': { at: '/plan' },
   'plan-next-narrow': { at: '/plan?view=next', narrow: true },
   'plan-outdated': { at: '/plan', before: answers('**/specs/stale-candidates*', OUTDATED), open: press(/outdated specs/) },
+  'plan-changes': { at: '/plan?spec=specs/api/http.md', before: steps(answers('**/specs/stale-candidates*', OUTDATED), answers('**/specs/changes*', CHANGES)), open: press('Code changed') },
+  'plan-facts': { at: '/plan?spec=specs/reports/csv-export.md', open: press('More') },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
   'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed' }, 'plan') },
   'plan-columns': { at: '/plan?view=columns', wide: true },
