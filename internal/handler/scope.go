@@ -41,7 +41,8 @@ func orgOf(caller *workspace.Principal) string {
 // names, and opens the board when it is not open. A workspace that the caller may
 // not see is answered like one that does not exist, for every method, so that no
 // route about a workspace has to ask. The context of the request ends when the
-// workspace is deleted.
+// workspace is deleted, and names the caller to the store, whose events and messages
+// say who caused them.
 func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Request)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ws, visible := h.visibleWorkspace(r, r.PathValue("workspace"))
@@ -55,7 +56,7 @@ func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Requ
 			return
 		}
 		defer leave()
-		ctx, end := context.WithCancel(r.Context())
+		ctx, end := context.WithCancel(stampEventActor(r.Context()))
 		defer end()
 		defer context.AfterFunc(b.open, end)() //nolint:contextcheck // the board ends the request, not the other way round
 		serve(b, w, r.WithContext(ctx))

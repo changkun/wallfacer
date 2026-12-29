@@ -80,7 +80,7 @@ Whether an account is used decides what a request sees, on a person's own comput
 
 The rules stand in `internal/workspace/groups.go` for workspaces and in `internal/store/principal.go` for tasks. The limits of this filter are in [Data and Storage](data-and-storage.md#tenant-filtering). The address of a request names its workspace. `Handler.InWorkspace` (`internal/handler/scope.go`) resolves it, and answers 404 `workspace_not_found` for a workspace that is not there and for one that the person may not see, with the same words. After a switch of organization the console therefore opens the first workspace of the new one.
 
-New tasks and workspaces carry the person and the organization (`created_by`, `org_id`). Every event carries the person who caused it and whether it was a user or a service (`actor_sub`, `actor_type`); both are empty for the runner and for a caller who has only the server key.
+New tasks and workspaces carry the person and the organization (`created_by`, `org_id`). Every event carries the person who caused it and whether it was a user or a service (`actor_sub`, `actor_type`); both are empty for the runner and for a caller who has only the server key. `InWorkspace` puts the caller into the context of the request, and the store takes them from there, so what it records by itself names them as well.
 
 To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/edge/orgs.go`).
 

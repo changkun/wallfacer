@@ -1,81 +1,53 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package handler_test
 
 import (
 	"context"
+	"net/http"
+	"slices"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// TestInsertEventOrLog_StampsActorFromClaims confirms the
-// auth → store attribution bridge at the handler layer. A ctx with
-// auth.Identity produces an event stamped with the caller's sub and
-// "user" actor type.
-func TestInsertEventOrLog_StampsActorFromClaims(t *testing.T) {
+// The history of a task names who caused what is in it, and a message who wrote it. It is the
+// same for what the store records by itself.
+func TestHistory_NamesWhoCausedIt(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ctx := auth.WithIdentity(context.Background(), &auth.Identity{Sub: "user-xyz"})
-	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "claim-derived"})
-
-	events, err := h.store.GetEvents(context.Background(), task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := events[len(events)-1]
-	if last.ActorSub != "user-xyz" {
-		t.Errorf("ActorSub = %q, want user-xyz", last.ActorSub)
-	}
-	if last.ActorType != "user" {
-		t.Errorf("ActorType = %q, want user", last.ActorType)
-	}
-}
-
-// TestInsertEventOrLog_ServicePrincipalMapsToService covers the
-// branch where the claim set's principal_type is "service" (service
-// accounts calling the API). The helper picks ActorService, not
-// ActorUser.
-func TestInsertEventOrLog_ServicePrincipalMapsToService(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ctx := auth.WithIdentity(context.Background(), &auth.Identity{Sub: "svc-1", Service: true})
-	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "svc"})
-
-	events, _ := h.store.GetEvents(context.Background(), task.ID)
-	last := events[len(events)-1]
-	if last.ActorType != "service" {
-		t.Errorf("ActorType = %q, want service", last.ActorType)
-	}
-}
-
-// TestInsertEventOrLog_NoClaimsIsAnonymous covers local mode: no
-// claims in context, event stamps with empty attribution (matches
-// today's on-disk shape).
-func TestInsertEventOrLog_NoClaimsIsAnonymous(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.insertEventOrLog(context.Background(), h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "anon"})
-
-	events, _ := h.store.GetEvents(context.Background(), task.ID)
-	last := events[len(events)-1]
-	if last.ActorSub != "" || last.ActorType != "" {
-		t.Errorf("anon write leaked actor: (%q,%q)", last.ActorSub, last.ActorType)
+	for name, tc := range map[string]struct {
+		caller    *auth.Identity
+		who, kind string
+	}{
+		"a person":  {&auth.Identity{Sub: "ada"}, "ada", "user"},
+		"a service": {&auth.Identity{Sub: "nightly", Service: true}, "nightly", "service"},
+		"nobody":    {nil, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAPI(t)
+			if tc.caller != nil {
+				a.signIn(t, tc.caller.Sub, "")
+				a.user = tc.caller
+			}
+			told, over := a.seed(t, store.TaskStatusWaiting, "sess-1"), a.seed(t, store.TaskStatusWaiting, "sess-2")
+			wantReply(t, a.post(told, "/feedback", `{"message":"use a map"}`), http.StatusOK, "")
+			wantReply(t, a.patch(over, `{"status":"cancelled"}`), http.StatusOK, "")
+			for _, id := range []uuid.UUID{told, over} {
+				events, err := a.s.GetEvents(context.Background(), id)
+				must(t, err)
+				i := slices.IndexFunc(events, func(e store.TaskEvent) bool { return e.EventType == store.EventTypeStateChange })
+				if i < 0 || events[i].ActorSub != tc.who || events[i].ActorType != tc.kind {
+					t.Errorf("the change was not caused by the %s %q: %+v", tc.kind, tc.who, events)
+				}
+			}
+			if inbox := a.task(t, told).Inbox; len(inbox) != 1 || inbox[0].From.Person != tc.who {
+				t.Errorf("the message is %+v", inbox)
+			}
+		})
 	}
 }

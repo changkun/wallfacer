@@ -19,13 +19,11 @@ import (
 
 // insertEventOrLog writes to the history of a task of s. An event that cannot be
 // written, because the disk fails or the task was deleted meanwhile, is logged
-// and counted: what it tells of has happened all the same. The event names the
-// person or service that ctx was made for.
+// and counted: what it tells of has happened all the same.
 //
 // The caller passes the store that the task came from. The store of the open
 // workspace is another one after a switch, and work on a task goes on then.
 func (h *Handler) insertEventOrLog(ctx context.Context, s *store.Store, taskID uuid.UUID, eventType store.EventType, data any) {
-	ctx = stampEventActor(ctx)
 	if err := s.InsertEvent(ctx, taskID, eventType, data); err != nil {
 		logger.Handler.Error("InsertEvent failed",
 			"task", taskID, "event_type", eventType, "error", err)
@@ -33,17 +31,9 @@ func (h *Handler) insertEventOrLog(ctx context.Context, s *store.Store, taskID u
 	}
 }
 
-// stampEventActor decorates ctx with actor info for downstream event
-// writes. Priority:
-//  1. A user/service principal already validated by the auth
-//     middleware (OptionalAuth / CookieAuth).
-//  2. Local anonymous ("") fallback.
-//
-// The API-key branch is not detected here because the static-key
-// middleware does not currently propagate a principal; handler-layer
-// writes from that path stamp as anonymous, matching today's
-// attribution (the event records simply tell us "someone with the
-// key" did it).
+// stampEventActor has the store name the person or service that ctx was made for in what
+// it records. Without one, as for a caller who has only the key of the server, the record
+// names nobody.
 func stampEventActor(ctx context.Context) context.Context {
 	if c, ok := auth.PrincipalFromContext(ctx); ok && c != nil {
 		return store.WithActorPrincipal(ctx, c.Sub, actorTypeFor(c))
