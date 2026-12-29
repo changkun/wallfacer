@@ -8,7 +8,7 @@ import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { allReleased, fourRepositories, mainFails, onItsWay, undecided, withoutGitHub } from './shipping.mjs';
+import { allReleased, fourRepositories, mainFails, neverReleased, onItsWay, undecided, withoutGitHub } from './shipping.mjs';
 import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -523,6 +523,7 @@ export const SCENES = {
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release…') },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
+  'shipping-no-releases': { at: '/shipping', before: neverReleased },
   'shipping-first': { at: '/shipping', before: undecided },
   'shipping-released': { at: '/shipping', before: allReleased },
   'shipping-several': { at: '/shipping', before: fourRepositories },
@@ -614,6 +615,7 @@ export const SCENES = {
   'agent-built-in': { at: '/agents/agent/commit-msg' },
   'agent-own': { at: '/agents/agent/planner' },
   'agent-new': { at: '/agents/new/agent' },
+  'agent-no-files': { at: '/agents/new/agent', open: press('None') },
   'schedule-day': { at: '/schedule' },
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
