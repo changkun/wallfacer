@@ -89,7 +89,7 @@ export function logoOf(settings: Settings, choice: string): LogoName {
   return MAKERS.find(([name]) => name.test(wanted.toLowerCase()))?.[1] ?? 'several';
 }
 
-const ownDefault = (settings: Settings, a: Account): ModelRow => ({ key: a.account, label: 'Its default model', note: a.model ? modelName(settings, a.model) : undefined, group: a.label });
+const ownDefault = (settings: Settings, a: Account): ModelRow => ({ key: a.account, label: 'Default model', note: a.model ? modelName(settings, a.model) : undefined, group: a.label });
 
 /** The first list: a few models of each account, what is chosen now, and the ways to the others. */
 export function newestModels(settings: Settings, chosen: string, rules: BoardRules | null = null): ModelRow[] {
