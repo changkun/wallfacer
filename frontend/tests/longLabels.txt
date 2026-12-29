@@ -23,13 +23,8 @@ files/PageMenu.vue: Delete this page?
 files/PageMenu.vue: Open in a new tab
 hooks/HookForm.vue: Rerun if changed
 hooks/RepositoryHooks.vue: Never for this repository
-notes/NoteMenu.vue: Share with team
+# Two states of a summary, of which a row shows one.
 notes/NoteRow.vue: Summarizing Not summarized
-notes/NoteSide.vue: a separate note
-notes/ProposalItem.vue: Create spec instead
-notes/ProposalItem.vue: Create task instead
-notes/RecordDialog.vue: Microphone and call audio Next, share the tab with the call and turn on its audio.
-notes/SoundPlayer.vue: Delete the recording?
 preview/AppPage.vue: Open in new tab
 preview/ProgramForm.vue: Start command Must listen on the port in PORT or {port}
 preview/RunningApp.vue: Edit start command…

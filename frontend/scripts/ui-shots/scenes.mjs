@@ -728,7 +728,7 @@ export const SCENES = {
   'note-record': { at: '/notes', open: steps(openNote(/^Plan the week/), press('Record')) },
   'note-recording': {
     at: '/notes', before: takesSound,
-    open: steps(openNote(/^Plan the week/), press('Record'), press('Start recording'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
+    open: steps(openNote(/^Plan the week/), press('Record'), press('Start'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
   },
   'note-listening': { at: '/notes', before: withSound({ ...LONG, state: 'listening', done: 0.4 }), open: openNote(/^Plan the week/) },
   'note-not-heard': { at: '/notes', before: withSound({ ...LONG, state: 'failed', problem: 'refused' }), open: openNote(/^Plan the week/) },
