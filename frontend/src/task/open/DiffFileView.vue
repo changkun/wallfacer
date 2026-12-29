@@ -16,6 +16,8 @@ const props = defineProps<{
   file: DiffFile;
   /** Whether it is one of several. */
   several?: boolean;
+  /** Whether it begins closed at every width, so that the files of a change are a list first. */
+  folded?: boolean;
   /** The lines with something below them, as placeOf names them, and maybe some of other files. */
   below?: ReadonlySet<string>;
   /** Whether lines can be commented on. */
@@ -31,7 +33,7 @@ defineSlots<{ below(props: { line: DiffLine; at: string }): unknown }>();
 
 const LONG = 400;
 const phone = useMedia(PHONE);
-const open = ref(props.file.lines.length <= LONG && !(props.several && phone.value));
+const open = ref(props.file.lines.length <= LONG && !props.folded && !(props.several && phone.value));
 const root = ref<HTMLElement | null>(null);
 
 // Colours take time on a long file, and are not needed while it is closed.

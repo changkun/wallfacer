@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { show, stores } from '../../../tests/page';
+import { press, show, stores } from '../../../tests/page';
 import DiffFileView from './DiffFileView.vue';
 import { parseDiff } from './diff';
 
@@ -9,6 +9,14 @@ const colored = async (text: string) => {
   const { host } = await show(DiffFileView, { pinia: stores(), props: { file } });
   return !host.querySelector('.diff-lines')!.classList.contains('diff-lines--one-side');
 };
+
+it('begins closed where its page is a list of files first, and a press opens it', async () => {
+  const [file] = parseDiff(patch('--- a/x.ts\n+++ b/x.ts', '@@ -1,1 +1,1 @@\n-const b = 2;\n+const b = 3;'));
+  const { host } = await show(DiffFileView, { pinia: stores(), props: { file, several: true, folded: true } });
+  expect(host.textContent).not.toContain('const b = 3;');
+  await press('x.ts');
+  expect(host.textContent).toContain('const b = 3;');
+});
 
 // In a new file the color of an added line would lie behind the whole of it.
 it('colors the changed lines of a file, and not a file that is all new or all gone', async () => {
