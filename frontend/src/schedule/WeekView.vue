@@ -93,7 +93,7 @@ function begin(e: MouseEvent, day: number) {
           }"
           :title="`${time(p.entry.start)} ${p.entry.title}`" @click="press($event, p.entry)"
         >
-          <span class="week__title" :style="{ '--lines': Math.max(1, linesIn(p) - 1) }">{{ p.entry.title }}</span>
+          <span class="week__title" :class="{ 'week__title--one': linesIn(p) <= 2 }" :style="{ '--lines': linesIn(p) - 1 }">{{ p.entry.title }}</span>
           <span v-if="linesIn(p) >= 2" class="week__time">{{ time(p.entry.start) }}</span>
         </button>
         <WeekMark
@@ -265,6 +265,12 @@ function begin(e: MouseEvent, day: number) {
   overflow-wrap: break-word;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--lines);
+}
+/* A word that does not fit goes to the next line, which leaves nothing but the dots of the first. */
+.week__title--one {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .week__time {
   font-size: var(--fs-10);

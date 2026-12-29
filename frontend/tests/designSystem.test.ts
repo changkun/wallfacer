@@ -477,6 +477,10 @@ describe('what a component may set by itself', () => {
     expect(rules.filter(({ at }) => at === 'AppDialog.vue .is-sheet').map(({ does }) => does).join()).toContain('overflow: visible;');
   });
 
+  it('an entry of the week with one line keeps the beginning of its name, however narrow it is', () => {
+    expect(rules.find(({ at }) => at === 'WeekView.vue .week__title--one')!.does).toMatch(/text-overflow: ellipsis;\s+white-space: nowrap;/);
+  });
+
   it('two lines of the options of a task leave each other the room of a finger, and its schedule has rows for one', () => {
     const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
     expect(onPhone).toMatch(/\.option-line \{\s*row-gap: calc\(var\(--touch\) - var\(--h-control-sm\)\);/);
