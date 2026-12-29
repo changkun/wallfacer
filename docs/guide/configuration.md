@@ -30,12 +30,26 @@ The list of models has the usual ones of each account. The model of an account c
 
 #### Accounts
 
-Each account has a card. It says with what your agents get in to the account, or that they cannot use it yet. **Test** asks an agent a short question with what is in the card, before it is saved, and shows whether it answers. A test runs like a task and leaves no card on the board. **Save** and **Discard** appear once something is changed.
+Each account has a card. The word at the right of its name says whether your agents can use it:
+
+| Word | What it means |
+|---|---|
+| **Connected** | The last test worked, or you are signed in and no test has failed since |
+| **Not working** | The last test failed; the card shows the reason |
+| **Not tested** | There is a key or a sign-in of a program, and it has not been tested yet |
+| **Not connected** | Nobody is signed in and there is no key |
+| **Not installed** | The program that runs the models is not on this computer |
+
+While you sign in or a test runs, it says so there as well. Below it is what the agents use, such as who is signed in, and when that was last tested.
+
+**Test** asks an agent a short question and shows whether it answers. It runs like a task and leaves no card on the board. After you have signed in or saved a key, the test runs by itself. The result is kept until Wallfacer ends, or until the settings or the sign-in of the account change.
+
+Keys and the base URL are under **Use an API key instead**. **Save** and **Discard** appear once something is changed, and **Test** then uses what you have entered, before it is saved.
 
 | Account | Sign in | In place of that |
 |---|---|---|
-| **Claude** | **Sign in with Claude**, or `claude auth login` in a terminal | A token from `claude setup-token`, or an Anthropic API key; the address of the API |
-| **OpenAI** | **Sign in with OpenAI**, or `codex login` in a terminal | An API key; the address of the API |
+| **Claude** | **Sign in with Claude**, or `claude auth login` in a terminal | An API key, or a token from `claude setup-token`; the API base URL |
+| **OpenAI** | **Sign in with OpenAI**, or `codex login` in a terminal | An API key; the API base URL |
 | **Cursor** | `cursor-agent login` in a terminal | An API key |
 | **Other providers** | In a terminal; see [below](#other-providers) | |
 
@@ -48,11 +62,11 @@ If there is more than one way to get in, the first of these counts:
 3. the sign-in of the program, or a command that prints a key in its own settings (`apiKeyHelper` of Claude Code),
 4. a key in the environment of the terminal where Wallfacer was started, such as `ANTHROPIC_API_KEY`.
 
-At another address than that of the provider, only a key counts. Signing in to Claude takes the place of a saved token. A saved API key stays, and **Remove** beside it takes it away.
+With the base URL of another server, only a key counts. Signing in to Claude takes the place of a saved token. A saved API key stays, and **Remove** beside it takes it away.
 
-A saved key is shown only in part. An empty key field keeps it; an empty address goes back to that of the provider.
+A saved key is shown only in part. An empty key field keeps it; an empty base URL goes back to that of the provider.
 
-Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. It is found as soon as it is there, without a restart. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
+Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. Once it is there, press **Check again**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
 
 Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.
 
