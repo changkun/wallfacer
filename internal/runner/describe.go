@@ -100,9 +100,9 @@ func lacksTitle(t *store.Task) bool {
 }
 
 // lacksSummary reports whether agents have worked on the task, none does now, and no summary
-// tells what they did.
+// tells what they did. Work of which parts are open gets its summary at its end.
 func lacksSummary(s *store.Store, t *store.Task) bool {
-	if t.Undescribed || t.Turns == 0 {
+	if t.Undescribed || t.Turns == 0 || t.Parts.Open() > 0 {
 		return false
 	}
 	switch t.Status {

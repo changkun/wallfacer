@@ -145,6 +145,12 @@ func TestDescribe_WhatTasksLack(t *testing.T) {
 	if err := d.store.SaveOversight(known.ID, store.TaskOversight{Status: store.OversightStatusReady}); err != nil {
 		t.Fatal(err)
 	}
+	split := d.worked(store.TaskStatusWaiting, store.TaskCreateOptions{Prompt: "the reader", Title: "Reader"})
+	part := store.TaskCreateOptions{Prompt: "find who reads", Kind: store.TaskKindPart, Part: &store.Part{Lead: split.ID, Name: "readers", Reads: true}}
+	if err := d.store.SplitWork(t.Context(), split.ID, store.Split{Add: []store.TaskCreateOptions{part}}); err != nil {
+		t.Fatal(err)
+	}
+	split = d.task(split)
 	damaged := d.worked(store.TaskStatusDone, store.TaskCreateOptions{Prompt: "damaged", Title: "Damaged"})
 	unreadable := filepath.Join(d.store.DataDir(), damaged.ID.String(), "oversight.json")
 	writeFile(t, unreadable, "x")
@@ -163,6 +169,7 @@ func TestDescribe_WhatTasksLack(t *testing.T) {
 		{failed, "Login", "ready 1"},
 		{run, "", "ready 1"},
 		{known, "Known", "ready 0"},
+		{split, "Reader", "pending"},
 	} {
 		got := d.task(tc.task)
 		o, err := d.store.GetOversight(tc.task.ID)
