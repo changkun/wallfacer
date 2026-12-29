@@ -23,17 +23,17 @@ var (
 	failDrawingNotFound = newFailure(http.StatusNotFound, "drawing_not_found",
 		"This drawing does not exist or was deleted.")
 	failDrawingName = newFailure(http.StatusUnprocessableEntity, "drawing_name",
-		"A drawing needs a name of one line with at most 100 letters.")
+		"Enter a name with up to 100 characters.")
 	failDrawingChanged = newFailure(http.StatusConflict, "drawing_changed",
-		"The drawing was changed in another window since you opened it. Load it again before you save.")
+		"This drawing was changed in another window. Reload it before saving.")
 	failDrawingEmpty = newFailure(http.StatusBadRequest, "drawing_empty",
-		"The drawing arrived without content and was not saved. Reload the page and try again.")
+		"The drawing was empty and was not saved. Reload the page and try again.")
 	failDrawingsUnreadable = newFailure(http.StatusInternalServerError, "drawings_unreadable",
-		"The drawings could not be read. The server log has the reason.")
+		"The drawings could not be loaded. See the server log.")
 	failDrawingNotSaved = newFailure(http.StatusInternalServerError, "drawing_not_saved",
-		"The drawing could not be saved. Check the free space on the disk, then try again.")
+		"The drawing could not be saved. Check the free disk space and try again.")
 	failDrawingNotDeleted = newFailure(http.StatusInternalServerError, "drawing_not_deleted",
-		"The drawing could not be deleted. The server log has the reason.")
+		"The drawing could not be deleted. See the server log.")
 )
 
 // drawings returns the drawings of the workspace.

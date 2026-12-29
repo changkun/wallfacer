@@ -88,7 +88,7 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 		if ev.EventType == store.EventTypeSystem {
 			var data map[string]string
 			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
-				if strings.Contains(data["result"], "A test of the work was started.") {
+				if strings.Contains(data["result"], "Test started") {
 					foundSystem = true
 				}
 			}

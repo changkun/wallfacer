@@ -13,7 +13,7 @@ import (
 )
 
 var failTaskCommits = newFailure(http.StatusInternalServerError, "task_commits_unreadable",
-	"The commits of the task could not be read. The server log has the reason.")
+	"The commits of the task could not be loaded. See the server log.")
 
 // TaskCommits serves the selected workspace's task history, including live
 // commits that have not reached an execution checkpoint yet.

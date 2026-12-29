@@ -17,11 +17,11 @@ import (
 
 var (
 	failNoteWriting = newFailure(http.StatusConflict, "note_being_written_up",
-		"The note is being written up already.")
+		"This note is already being summarized.")
 	failNoteWritten = newFailure(http.StatusConflict, "note_written_up",
-		"The note was written up already.")
+		"This note is already summarized.")
 	failNoteEmpty = newFailure(http.StatusUnprocessableEntity, "note_empty",
-		"There is nothing to write up yet. Type something or add a transcript first.")
+		"The note is empty. Type something or add a transcript first.")
 )
 
 // WriteUpNote has an agent write up a note. The answer comes at once, and the note says

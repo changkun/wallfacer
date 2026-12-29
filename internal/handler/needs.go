@@ -210,36 +210,36 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{}
 	}
 	if who := b.whoChanged(t); who != "" {
-		return stop{why: who + " has changed the text, so it does not start by itself", do: "Read what is new"}
+		return stop{why: who + " edited the task. It does not start automatically", do: "Read the changes"}
 	}
 	if t.Status == store.TaskStatusFailed {
 		if retries, _ := b.retries(t); retries {
 			return stop{}
 		}
-		return stop{why: "The task failed", do: "See why and run it again"}
+		return stop{why: "The task failed", do: "See why, then retry it"}
 	}
 	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
 		return stop{}
 	}
 	switch ready, _ := b.readyToSubmit(t); {
 	case t.FailureCategory == store.FailureCategorySilent:
-		return stop{why: "The agent did not respond and was ended", do: "Write to it to go on"}
+		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
 	case ready && b.lacksReview(t, true):
 		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
 	case ready && !b.needsNoLook(ctx, t):
 		return stop{why: "Some of its files need your review"}
 	case ready && b.AutosubmitEnabled():
-		return stop{why: "The work is ready, but was not accepted by itself", do: "Look at it and accept it", after: endsByItself}
+		return stop{why: "The work is ready, but was not accepted automatically", do: "Review and accept it", after: endsByItself}
 	case t.Landing != nil && t.Landing.Stop != nil:
 		return stop{why: t.Landing.Stop.Text}
 	case t.ReviewOutcome == store.ReviewAttacks:
-		return stop{why: "The review found faults", do: "Have the agent fix them, or accept the work"}
+		return stop{why: "The review found problems", do: "Have the agent fix them, or accept the work"}
 	case t.ReviewOutcome == store.ReviewUnfinished:
-		return stop{why: "The review came to no result", do: "Review it again, or look at the work yourself"}
+		return stop{why: "The review did not finish", do: "Review it again, or review the work yourself"}
 	case t.LastTestResult == "fail":
 		return stop{why: "The test did not pass", do: "Have the agent fix it, or accept the work"}
 	}
-	return stop{why: "The task waits for you", do: "Read what its agent says"}
+	return stop{why: "Waiting for you", do: "Read the agent's answer"}
 }
 
 // isJudged reports whether the work of a waiting task is being tested or reviewed by

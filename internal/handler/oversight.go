@@ -20,7 +20,7 @@ type oversightResponse struct {
 }
 
 var failTaskOversight = newFailure(http.StatusInternalServerError, "task_oversight_unreadable",
-	"The summary of the task could not be read. The server log has the reason.")
+	"The summary of the task could not be loaded. See the server log.")
 
 // GetOversight returns the oversight summary for a task. The `?phase=` query
 // parameter selects between the implementation-phase summary (default `impl`,

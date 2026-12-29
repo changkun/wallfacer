@@ -20,15 +20,15 @@ import (
 
 var (
 	failGivenFilesTooMany = newFailure(http.StatusUnprocessableEntity, "attached_files_too_many",
-		fmt.Sprintf("At most %d files can go with one text. Remove some of them.", attachment.MostFiles))
+		fmt.Sprintf("You can attach up to %d files. Remove some of them.", attachment.MostFiles))
 	failGivenFileGone = newFailure(http.StatusUnprocessableEntity, "attached_file_gone",
-		"A file is not there any more, because it was added long ago and never sent. Remove it and add it again.")
+		"An attachment has expired. Remove it and attach it again.")
 	failGivenFileNotFound = newFailure(http.StatusNotFound, "attached_file_not_found",
 		"This file does not exist or was removed.")
 	failGivenFileNotKept = newFailure(http.StatusInternalServerError, "attached_file_not_kept",
-		"The file could not be stored. Check the free space on the disk, then try again.")
+		"The file could not be saved. Check the free disk space and try again.")
 	failGivenFileUnreadable = newFailure(http.StatusInternalServerError, "attached_file_unreadable",
-		"The file could not be read. The server log has the reason.")
+		"The file could not be read. See the server log.")
 )
 
 // waitingFiles are the files that people have chosen and not sent.

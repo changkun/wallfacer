@@ -137,7 +137,7 @@ func TestChatStep_NamesTheChat(t *testing.T) {
 	}
 	id, _ := f.thread(t)
 	f.command(t, "/status drafted")
-	f.untilNamed(t, id, "Change its status")
+	f.untilNamed(t, id, "Change status")
 }
 
 // TestChatStep_Status changes the status by the lifecycle, and says what is possible where
@@ -158,7 +158,7 @@ func TestChatStep_Status(t *testing.T) {
 		{spec.StatusArchived, "drafted", spec.StatusDrafted, "The spec is drafted now."},
 		{spec.StatusValidated, "complete", spec.StatusValidated, "The spec is validated and can become testing or stale."},
 		{spec.StatusArchived, "complete", spec.StatusArchived, "The spec is archived and can become drafted."},
-		{spec.StatusStale, "stale", spec.StatusStale, "The spec is stale already."},
+		{spec.StatusStale, "stale", spec.StatusStale, "The spec is already stale."},
 		{spec.StatusDrafted, "done", spec.StatusDrafted, "There is no status “done”. The spec is drafted and can become validated, stale or archived."},
 		{spec.StatusDrafted, "", spec.StatusDrafted, "Write the status after the command. The spec is drafted and can become validated, stale or archived."},
 	} {
@@ -184,7 +184,7 @@ func TestChatStep_Validate(t *testing.T) {
 	t.Parallel()
 	f, ws := chatAboutSpec(t, spec.StatusDrafted)
 	writeFanoutSpec(t, ws, "local/other.md", "nonsense", "Another.", nil, nil)
-	wantNote(t, f.command(t, "/validate"), "The form of the spec is right.")
+	wantNote(t, f.command(t, "/validate"), "The spec is valid.")
 
 	writeFanoutSpec(t, ws, "local/dark-mode.md", "drafted", "Offer a dark mode.", []string{"specs/local/gone.md"}, []string{"src/gone/"})
 	wantNote(t, f.command(t, "/validate"),
@@ -215,7 +215,7 @@ func TestChatStep_TheAgentIsTold(t *testing.T) {
 	f.command(t, "are you sure?")
 	for i, want := range []bool{true, false} {
 		prompt := f.agent.launches()[i].Prompt
-		for _, line := range []string{"- /validate: The form of the spec is right.\n", "- /status validated: The spec is validated now.\n"} {
+		for _, line := range []string{"- /validate: The spec is valid.\n", "- /status validated: The spec is validated now.\n"} {
 			if strings.Contains(prompt, line) != want {
 				t.Errorf("message %d tells the agent %q: %v, want %v:\n%s", i+1, line, !want, want, prompt)
 			}

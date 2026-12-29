@@ -248,7 +248,7 @@ func TestAtEvent_Task(t *testing.T) {
 	if run, _ := a.r.run(tasks[0].ID); run.prompt != "Update the numbers." {
 		t.Errorf("the agent is told %q", run.prompt)
 	}
-	wantReply(t, a.do(http.MethodGet, taskPath(tasks[0].ID)+"/events", ""), http.StatusOK, "for “Planning”")
+	wantReply(t, a.do(http.MethodGet, taskPath(tasks[0].ID)+"/events", ""), http.StatusOK, "from the event “Planning”")
 }
 
 // A person can ask for the brief too, and for a new one.

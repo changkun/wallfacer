@@ -26,19 +26,19 @@ var (
 	failRoutineNotFound = newFailure(http.StatusNotFound, "routine_not_found",
 		"This routine does not exist or was deleted.")
 	failRoutineExpected = newFailure(http.StatusUnprocessableEntity, "routine_expected",
-		"This is a task and not a routine, so it has no schedule.")
+		"This is a task, not a routine.")
 	failRoutineNotSaved = newFailure(http.StatusInternalServerError, "routine_not_saved",
-		"The routine could not be saved. Check that there is room on the disk, then try again.")
+		"The routine could not be saved. Check the free disk space and try again.")
 	failRoutinePromptMissing = newFailure(http.StatusBadRequest, "routine_prompt_missing",
-		"The routine has no prompt. Write what its tasks should do.")
+		"Enter a prompt for the routine.")
 	failRoutineInterval = newFailure(http.StatusUnprocessableEntity, "routine_interval_too_short",
-		"A routine can run once a minute at most. Choose a longer interval.")
+		"The shortest interval is one minute.")
 	failRoutineTimes = newFailure(http.StatusUnprocessableEntity, "routine_times",
-		"A routine has either an interval or a time of day.")
+		"Choose either an interval or a time of day.")
 	failRoutineDaily = newFailure(http.StatusUnprocessableEntity, "routine_time_of_day",
-		"This is no time of day. It needs a time like 09:00, days of the week and a time zone.")
+		"Enter a time such as 09:00, at least one weekday and a time zone.")
 	failRoutineFlowUnknown = newFailure(http.StatusUnprocessableEntity, "routine_flow_unknown",
-		"The routine names a workflow that does not exist. Choose one of those listed.")
+		"This workflow does not exist. Choose one from the list.")
 )
 
 // minRoutineIntervalMinutes guards against "fire every second" misuse.
@@ -185,7 +185,7 @@ type routineRuns struct {
 const longestRuns = 100 * 24 * time.Hour
 
 var failRoutineRunsRange = newFailure(http.StatusBadRequest, "routine_runs_range",
-	"The runs cannot be listed for this time. Reload the page and try again.")
+	"The runs for this period could not be loaded. Reload the page.")
 
 // ListRoutineRuns answers with the runs between ?from= and ?to=, both in RFC 3339. Of a
 // routine that runs several times a day there is the first of each day.

@@ -18,7 +18,7 @@ var (
 	failRecordQuestion = newFailure(http.StatusBadRequest, "record_question_invalid",
 		"The record has no such part. Open it again from the beginning.")
 	failRecordUnread = newFailure(http.StatusInternalServerError, "record_not_read",
-		"The history of this repository could not be read. The server log has the reason.")
+		"The history of this repository could not be read. See the server log.")
 	failCommitGone = newFailure(http.StatusNotFound, "commit_not_found",
 		"This repository does not have the commit.")
 )

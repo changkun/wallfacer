@@ -15,7 +15,7 @@ import (
 )
 
 var failNoteOfOther = newFailure(http.StatusForbidden, "note_shared_by_other",
-	"Somebody else has shared this note. You can write in it, and the rest is up to them.")
+	"This note belongs to someone else. You can only edit its text.")
 
 // ShareNote has everybody on the board of the team read a note and write in it.
 func (b *Board) ShareNote(w http.ResponseWriter, r *http.Request) {

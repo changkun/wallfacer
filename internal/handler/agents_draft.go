@@ -18,9 +18,9 @@ import (
 
 var (
 	failAgentPurpose = newFailure(http.StatusUnprocessableEntity, "agent_purpose_missing",
-		"Say what the agent should be good at.")
+		"Enter the purpose of the agent.")
 	failAgentNotDrafted = newFailure(http.StatusBadGateway, "agent_not_drafted",
-		"The agent could not be written for you. Try again, or fill in the form yourself.")
+		"The agent could not be generated. Try again, or start from scratch.")
 )
 
 // agentDraft is an agent that nobody has saved yet.

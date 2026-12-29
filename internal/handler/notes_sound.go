@@ -19,23 +19,23 @@ import (
 
 var (
 	failNoteRecording = newFailure(http.StatusConflict, "note_being_recorded",
-		"This note is being recorded already, here or in another window. Stop that first.")
+		"This note is already being recorded, possibly in another window. Stop that recording first.")
 	failNoteNotRecording = newFailure(http.StatusConflict, "note_not_recorded",
 		"This recording has ended.")
 	failNoteNoSound = newFailure(http.StatusNotFound, "note_no_sound",
-		"This note has no sound any more.")
+		"This note no longer has a recording.")
 	failNoteHeard = newFailure(http.StatusConflict, "note_heard",
-		"All that was recorded is in the transcript already.")
+		"The recording is already transcribed.")
 	failSoundPlace = newFailure(http.StatusBadRequest, "sound_place_invalid",
-		"The sound does not say where in the recording it belongs.")
+		"This part of the recording has no valid position.")
 	failSoundTooLong = newFailure(http.StatusUnprocessableEntity, "sound_too_long",
-		"A note can have 8 hours of sound. Go on in a new note.")
+		"A note can hold 8 hours of recording. Continue in a new note.")
 	failSoundNoSpace = newFailure(http.StatusInsufficientStorage, "sound_no_space",
-		"The disk is full, so nothing more can be recorded. What was recorded until now is kept.")
+		"The disk is full and the recording was stopped. The recording so far is kept.")
 	failSoundNotSaved = newFailure(http.StatusInternalServerError, "sound_not_saved",
-		"The recording could not be saved. The server log has the reason.")
+		"The recording could not be saved. See the server log.")
 	failSoundUnreadable = newFailure(http.StatusInternalServerError, "sound_unreadable",
-		"The recording could not be read. The server log has the reason.")
+		"The recording could not be read. See the server log.")
 )
 
 // SetSpeech gives the handler what the person chose to write down what is said. Without

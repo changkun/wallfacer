@@ -193,7 +193,7 @@ func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.
 			"stderr", sanitize.Truncate(string(reply.Stderr), agentStderrLogRunes))
 		if !reply.Failed {
 			reply.Fail("agent_exit_failed",
-				"The agent stopped before completing its reply. Check its account in Settings › Models, then try again.",
+				"The agent stopped before finishing its reply. Check its account in Settings › Models.",
 				fmt.Sprintf("exit code %d: %v", reply.ExitCode, err))
 		}
 	}

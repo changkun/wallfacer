@@ -262,7 +262,7 @@ func TestRunReview_EmitsTimelineEvents(t *testing.T) {
 			continue
 		}
 		d := string(e.Data)
-		if strings.Contains(d, "A review of the work was started with ") {
+		if strings.Contains(d, "Review started with ") {
 			started = true
 		}
 		if strings.Contains(d, "The review found 2 problems.") {

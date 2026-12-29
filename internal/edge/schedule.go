@@ -24,7 +24,7 @@ import (
 
 var (
 	failScheduleNotRead = failure.New(http.StatusInternalServerError, "schedule_not_read",
-		"The events could not be read. The server log has the reason.")
+		"The events could not be read. See the server log.")
 	failScheduleNotSaved = failure.New(http.StatusInternalServerError, "schedule_not_saved",
 		"The event could not be saved. Check that there is room on the disk, then try again.")
 	failScheduleRange = failure.New(http.StatusBadRequest, "schedule_range",
@@ -57,7 +57,7 @@ func (a agenda) follow(ctx context.Context) {
 		if err := a.core.AtWorkspace(s.Plan.Workspace, func(b *handler.Board) error { return b.AtEvent(ctx, s) }); err != nil {
 			logger.Main.Error("schedule: what was planned for an event did not happen", "event", s.Event.UID, "action", s.Action, "error", err)
 			n := reminder(s.Event, time.Now())
-			n.Text = undone[s.Action] + ". The server log has the reason."
+			n.Text = undone[s.Action] + ". See the server log."
 			a.crier.Say(ctx, n)
 		}
 	})

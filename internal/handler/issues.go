@@ -27,11 +27,11 @@ import (
 
 var (
 	failIssueAddress = newFailure(http.StatusBadRequest, "issue_address_invalid",
-		"This is no issue of the GitHub or the Linear workspace that you are connected to.")
+		"This is not an issue of a connected GitHub account or Linear workspace.")
 	failIssueNotFound = newFailure(http.StatusNotFound, "issue_not_found",
-		"GitHub has no such issue, or the connection does not reach its repository.")
+		"Issue not found, or the connection has no access to its repository.")
 	failIssuesForbidden = newFailure(http.StatusForbidden, "issues_forbidden",
-		"The connection to GitHub may not read issues. Allow “Issues: Read-only” in the settings of its app on GitHub.")
+		"The GitHub connection cannot read issues. Allow “Issues: Read-only” in the settings of its app on GitHub.")
 )
 
 const (

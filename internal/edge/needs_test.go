@@ -63,7 +63,7 @@ func TestNeedReachesAnOpenPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	id, folder := filepath.Base(task), filepath.Base(s.list[0].Folders[0])
-	if n.Title != "build it" || n.Text != "The task failed. See why and run it again · "+folder || n.Path != "/board?task="+id || n.Workspace != "parser" {
+	if n.Title != "build it" || n.Text != "The task failed. See why, then retry it · "+folder || n.Path != "/board?task="+id || n.Workspace != "parser" {
 		t.Errorf("the person is told %+v", n)
 	}
 }

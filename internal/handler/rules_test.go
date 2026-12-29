@@ -239,7 +239,7 @@ func TestRules_WhatNeedsThePerson(t *testing.T) {
 				_, err := s.Post(ctx, id, store.Message{From: store.Sender{Kind: store.FromTask, Task: uuid.New()}, Text: "Which port?", Asks: true})
 				return err
 			},
-			why: "The task waits for you. Read what its agent says",
+			why: "Waiting for you. Read the agent's answer",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
