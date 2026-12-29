@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { aDrawing, drawWith } from '../../../tests/diagrams';
 import { fill, key, press, settle, show, stores, textIn } from '../../../tests/page';
+import { useDictationStore } from '../dictation';
 import type { Source } from './useSuggestions';
 import MarkdownField from './MarkdownField.vue';
 
@@ -146,6 +147,36 @@ describe('the row of tools', () => {
     expect(localStorage.getItem('wallfacer-text-tools')).toBe('off');
     await press('Formatting');
     expect(names()).toContain('Bold');
+  });
+});
+
+describe('a field that is not in use', () => {
+  const field = defineComponent(() => {
+    const line = ref(true);
+    return () => [
+      h(MarkdownField, { label: 'Text', modelValue: '', line: line.value }, () => h('button', 'Send')),
+      h('button', { onClick: () => { line.value = !line.value; } }, 'Use'),
+    ];
+  });
+  const beside = () => [...document.querySelectorAll('.md-field button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+
+  it('is one line with what the screen puts beside it', async () => {
+    await show(field, { pinia: stores() });
+    expect(beside()).toEqual(['Send']);
+    await press('Use');
+    expect(beside()).toEqual(expect.arrayContaining(['Bold', 'Formatting', 'Send']));
+  });
+
+  it('shows that somebody speaks until the words are there', async () => {
+    const pinia = stores();
+    useDictationStore().listen = async () => ({ text: async () => 'Shorter', drop: () => {} });
+    await show(field, { pinia });
+    await press('Use');
+    await press('Speak');
+    await press('Use');
+    await press('Stop and write it down');
+    expect(textIn(text())).toBe('Shorter');
+    expect(beside()).toEqual(['Send']);
   });
 });
 

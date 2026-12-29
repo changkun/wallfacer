@@ -33,6 +33,8 @@ const props = withDefaults(defineProps<{
   sources?: Source[];
   /** One field of several, or a short text: smaller type and a plain frame. */
   small?: boolean;
+  /** One line with what is in the slot beside it, for a field that is not in use. */
+  line?: boolean;
 }>(), { placeholder: undefined, rows: 3, sources: () => [] });
 const emit = defineEmits<{
   'update:modelValue': [string];
@@ -131,7 +133,9 @@ function giveUpSpeaking(e: KeyboardEvent) {
   e.stopPropagation();
 }
 const asked = ref(false);
-const tools = computed(() => (props.small ? asked.value : wanted.value));
+// Whoever is speaking has to see it, and how to stop.
+const oneLine = computed(() => props.line && !speaker.value?.busy);
+const tools = computed(() => !oneLine.value && (props.small ? asked.value : wanted.value));
 function showTools() {
   if (props.small) {
     asked.value = !asked.value;
@@ -145,14 +149,16 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 </script>
 
 <template>
-  <div ref="box" class="prompt-box md-field" :class="{ 'md-field--small': small }" @keydown.esc.capture="giveUpSpeaking">
+  <div ref="box" class="prompt-box md-field" :class="{ 'md-field--small': small, 'md-field--line': oneLine }" @keydown.esc.capture="giveUpSpeaking">
     <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />
     <div ref="host" class="md-field__text" :style="{ '--rows': rows }" />
     <slot name="under" />
     <div class="prompt-box__bar">
-      <button type="button" class="icon-btn sm" :class="{ on: tools }" aria-label="Formatting" :aria-pressed="tools" :title="tools ? 'Hide formatting' : 'Show formatting'" @mousedown.prevent @click="showTools"><AppIcon name="text-style" :size="16" /></button>
-      <button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button>
-      <SpeakButton v-if="dictation.listen" ref="speaker" @text="say" />
+      <template v-if="!oneLine">
+        <button type="button" class="icon-btn sm" :class="{ on: tools }" aria-label="Formatting" :aria-pressed="tools" :title="tools ? 'Hide formatting' : 'Show formatting'" @mousedown.prevent @click="showTools"><AppIcon name="text-style" :size="16" /></button>
+        <button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button>
+        <SpeakButton v-if="dictation.listen" ref="speaker" @text="say" />
+      </template>
       <slot />
     </div>
     <Teleport to="body">
@@ -217,6 +223,20 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 }
 .md-field--small > .prompt-box__bar {
   padding: 0 5px 5px;
+}
+.md-field--line {
+  flex-direction: row;
+  align-items: center;
+}
+.md-field--line > .md-field__text {
+  flex: 1;
+}
+.md-field--line > .md-field__text :deep(.cm-editor .cm-content) {
+  min-height: 0;
+  padding: 9px 0;
+}
+.md-field--line > .prompt-box__bar {
+  padding: 0 6px 0 0;
 }
 /* A phone enlarges the page for smaller type when the field gets the focus. */
 @media (max-width: 720px) {

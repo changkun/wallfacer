@@ -14,6 +14,8 @@ const TITLE = { ...LABEL, off: 'Speak in place of typing', listening: 'Stop and 
 const label = computed(() => LABEL[state.value]);
 
 defineExpose({
+  /** From the press that begins until the words are there. */
+  busy: computed(() => state.value !== 'off'),
   /** Whether it was listening, and does not any more. */
   giveUp: () => {
     if (state.value !== 'listening') return false;

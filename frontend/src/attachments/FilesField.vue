@@ -18,6 +18,8 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   rows?: number;
   sources?: Source[];
+  /** One line with what is in the slot beside it, for a field that is not in use. Files can be dropped on it all the same. */
+  line?: boolean;
   /** What the text is for. A file that arrives after this has changed stays away from the new one. */
   of?: string;
   /** Where a file is that is not only waiting to be sent. */
@@ -118,11 +120,11 @@ defineExpose({
 
 <template>
   <div class="files-field" :class="{ 'files-field--over': over }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
-    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" @keydown="emit('keydown', $event)">
+    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" @keydown="emit('keydown', $event)">
       <template #under>
         <FileList class="files-field__list" label="Files that go with the text" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
       </template>
-      <button type="button" class="icon-btn sm" aria-label="Add files" title="Add files. They can be dropped or pasted here as well." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
+      <button v-if="!line" type="button" class="icon-btn sm" aria-label="Add files" title="Add files. They can be dropped or pasted here as well." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
       <input ref="chooser" type="file" multiple hidden aria-label="Files to add" @change="onChosen">
       <slot />
     </MarkdownField>
