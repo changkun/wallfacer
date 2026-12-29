@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GraphNode, SpecNode } from '../api/types';
+import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
@@ -261,6 +262,13 @@ describe('what comes next', () => {
     await open(one({ status: 'vague' }), at);
     expect(document.querySelector('.notice')!.textContent).toBe('Describe what to build and how to test it.');
     expect(() => control(/chat/i)).toThrow();
+  });
+
+  it('says nothing is missing from a vague one while an agent writes', async () => {
+    await open(one({ status: 'vague' }), at, { 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: 'c1' } });
+    await vi.waitFor(() => expect(useChatStore().busy).toBe('c1'));
+    await settle();
+    expect(document.querySelector('.notice')).toBeNull();
   });
 
   it('says why a spec was not validated', async () => {

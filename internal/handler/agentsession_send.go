@@ -376,6 +376,10 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		Comments:    t.comments,
 	}
 	t.specsBefore = agentsession.SnapshotSpecs(ctx, t.workspaces)
+	t.vagueBefore = make(map[string]spec.VagueTexts, len(t.workspaces))
+	for _, folder := range t.workspaces {
+		t.vagueBefore[folder] = spec.ReadVague(folder)
+	}
 	notice, refused := b.buildPrompt(ctx, t)
 	if refused != nil {
 		return refused

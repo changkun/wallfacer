@@ -46,7 +46,8 @@ type agentTurn struct {
 	focusedTask  string // task named by the message
 	pinnedTask   string // task the thread refines, empty when it plans specs
 	specsBefore  []agentsession.SpecsSnapshot
-	takeNewSpecs func() // gives the project the specs that the turn has written
+	vagueBefore  map[string]spec.VagueTexts // by folder
+	takeNewSpecs func()                     // gives the project the specs that the turn has written
 
 	// The workspace group the message was sent in. The user may switch to
 	// another one while the agent answers.
@@ -335,8 +336,9 @@ func (t agentTurn) append(m agentsession.Message) {
 }
 
 // applySpecRound creates the specs the reply asks for, completes the one that the message
-// finishes, and commits every spec the round wrote, one commit per workspace. It returns the
-// number of the round, or 0 when no spec changed, and what the chat says of the finished spec.
+// finishes, makes vague ones drafted that now have a text, and commits every spec the round
+// wrote, one commit per workspace. It returns the number of the round, or 0 when no spec
+// changed, and what the chat says of the finished spec.
 func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) (round int, finished string) {
 	if len(t.workspaces) > 0 {
 		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces, said, t.focusedSpec, time.Now().UTC()) {
@@ -348,6 +350,11 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 
 	written := t.writtenSpecs(ctx) // by the agent, so before Wallfacer changes one
 	finished, change := t.finishSpec()
+	changes := t.draftSpecs()
+	if t.finishes != nil {
+		folder := t.finishes.file.Folder
+		changes[folder] = changes[folder].And(change)
+	}
 	for _, specs := range written {
 		var generate agentsession.CommitMessageGenerator
 		if h.runner != nil {
@@ -355,10 +362,7 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 				return h.runner.GenerateCommitMessage(ctx, specs.Workspace, data)
 			}
 		}
-		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID}
-		if t.finishes != nil && t.finishes.file.Folder == specs.Workspace {
-			what.Change = change
-		}
+		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID, Change: changes[specs.Workspace]}
 		n, err := specs.Commit(ctx, what, generate)
 		if err != nil {
 			slog.Warn("planning commit failed", "workspace", specs.Workspace, "err", err)
@@ -370,6 +374,16 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 		}
 	}
 	return round, finished
+}
+
+// draftSpecs makes the vague specs drafted whose text the round has written, and returns the
+// change of each folder.
+func (t agentTurn) draftSpecs() map[string]spec.Change {
+	changes := make(map[string]spec.Change, len(t.workspaces))
+	for _, folder := range t.workspaces {
+		changes[folder] = spec.DraftWritten(folder, t.vagueBefore[folder])
+	}
+	return changes
 }
 
 // writtenSpecs returns what the agent has written in each folder that git can read.

@@ -87,7 +87,7 @@ The page offers the steps that fit the status:
 
 | Status | Steps |
 |---|---|
-| Vague | Archive. The page says what is missing |
+| Vague | Archive. The page says what is missing. When an agent has written the text in the chat, the spec becomes `drafted` |
 | Drafted | **Validate**, break down, archive |
 | Validated | **Dispatch**, break down |
 | Validated, with a task | **Open task**, undispatch, break down |
