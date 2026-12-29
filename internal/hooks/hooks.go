@@ -62,22 +62,55 @@ type Kind string
 const (
 	Command     Kind = "command"     // that runs in each repository which the task has changed
 	Instruction Kind = "instruction" // that an agent follows once, for all of the work
+	Review      Kind = "review"      // other agents judge all of the work, by a [Method]
 )
+
+// Method is how other agents review work.
+//
+//ts:export ReviewMethod
+type Method string
+
+// The methods of a review.
+const (
+	OneReviewer Method = "one"
+	// Consensus has several reviewers look at the same time, none of whom knows of the others.
+	Consensus Method = "consensus"
+	// Debate has reviewers name faults and the agent that did the work answer, in rounds.
+	Debate Method = "debate"
+)
+
+// usualReviewers is how many reviewers each method has when nothing is set.
+var usualReviewers = map[Method]int{OneReviewer: 1, Consensus: 3, Debate: 1}
 
 // The limits on what can be set.
 const (
 	MostHooks = 20 // at one moment
 
-	mostMinutes = 240
+	mostMinutes   = 240
+	mostReviewers = 7
+	mostRounds    = 20
 )
 
-// Hook is what happens at a moment: a command runs, or an agent follows an instruction.
+// Hook is what happens at a moment: a command runs, an agent follows an instruction, or other
+// agents review the work.
 //
 //ts:export
 type Hook struct {
 	Run string `json:"run,omitempty"`
 	// Ask is an instruction for an agent. Then there is no command.
 	Ask string `json:"ask,omitempty"`
+	// Review is how the work is reviewed. It is for [Landing] alone, once in a list.
+	Review Method `json:"review,omitempty"`
+	// Reviewers has the model of each reviewer. Without a model one runs on what the settings
+	// have for reviews, or on another provider when there are several. Without any reviewers
+	// there are as many as is usual for the method.
+	Reviewers []string `json:"reviewers,omitempty"`
+	// All has a consensus pass only when all reviewers pass the work, and not most of them.
+	All bool `json:"all,omitzero"`
+	// Rounds is how often a debate goes from a reviewer to the agent and back at most, and
+	// Tokens how many it may use, about. 0 is what is usual.
+	Rounds int `json:"rounds,omitzero"`
+	Tokens int `json:"tokens,omitzero"`
 	// Changes lets the agent change files. It is for an instruction, and not possible at
 	// [Landing]: nobody has seen what is about to be published then.
 	Changes bool `json:"changes,omitzero"`
@@ -112,10 +145,21 @@ func (h Hook) Line() string {
 
 // Kind is what the hook is.
 func (h Hook) Kind() Kind {
-	if h.Ask != "" {
+	switch {
+	case h.Review != "":
+		return Review
+	case h.Ask != "":
 		return Instruction
 	}
 	return Command
+}
+
+// Seats returns the model of each reviewer, which is empty where nobody has chosen one.
+func (h Hook) Seats() []string {
+	if len(h.Reviewers) == 0 {
+		return make([]string, usualReviewers[h.Review])
+	}
+	return h.Reviewers
 }
 
 // mostLabel is how long the beginning of an instruction is that names it, in characters.
@@ -123,6 +167,9 @@ const mostLabel = 60
 
 // Label is what the hook is called.
 func (h Hook) Label() string {
+	if h.Review != "" {
+		return "Review"
+	}
 	if h.Name != "" || h.Ask == "" {
 		return cmp.Or(h.Name, h.Line())
 	}
@@ -131,10 +178,13 @@ func (h Hook) Label() string {
 }
 
 // Of tells what runs from everything else that could: two hooks with the same Of do the same
-// in the same place.
+// in the same place. Work that was reviewed by one method is not reviewed again by another.
 func (h Hook) Of() string {
 	what := h.Within + "\n" + h.Line()
-	if h.Kind() == Instruction {
+	switch h.Kind() {
+	case Review:
+		return string(Review)
+	case Instruction:
 		what = fmt.Sprintf("%s\n%t\n%s", h.Model, h.Changes, h.Ask)
 	}
 	sum := sha256.Sum256([]byte(what))
@@ -171,6 +221,10 @@ var (
 	ErrAgain   = errors.New("a hook runs again for a file outside of its repository")
 	ErrMinutes = errors.New("a hook has a limit that cannot be kept")
 	ErrMany    = errors.New("a moment has too many hooks")
+	ErrMethod  = errors.New("a review has a method that there is not")
+	ErrReview  = errors.New("a review is not the only one before the merge")
+	ErrSeats   = errors.New("a review has reviewers that its method cannot have")
+	ErrRounds  = errors.New("a review has a limit that cannot be kept")
 )
 
 // Tidy returns the hooks without the space around what a person typed. It fails when one of
@@ -186,10 +240,16 @@ func (h Hooks) Tidy() (Hooks, error) {
 			return nil, fmt.Errorf("%s: %w", moment, ErrMany)
 		}
 		tidy[moment] = make([]Hook, 0, len(list))
+		reviews := 0
 		for at, hook := range list {
+			if hook.Kind() == Review {
+				reviews++
+			}
 			hook, err := hook.tidy()
 			switch {
 			case err != nil:
+			case hook.Kind() == Review && (moment != Landing || reviews > 1):
+				err = ErrReview
 			case hook.Kind() == Instruction && moment == Made:
 				err = ErrAsk
 			case hook.Changes && moment == Landing:
@@ -209,6 +269,10 @@ func (h Hook) tidy() (Hook, error) {
 	for _, text := range []*string{&h.Run, &h.Ask, &h.Name, &h.Windows, &h.Model} {
 		*text = strings.TrimSpace(*text)
 	}
+	if h.Kind() == Review {
+		return h.tidyReview()
+	}
+	h.Reviewers, h.All, h.Rounds, h.Tokens = nil, false, 0, 0
 	h.Within = path.Clean(filepath.ToSlash(strings.TrimSpace(h.Within)))
 	if h.Kind() == Instruction {
 		h.Within, h.Windows, h.Again = ".", "", nil
@@ -238,6 +302,36 @@ func (h Hook) tidy() (Hook, error) {
 	return h, nil
 }
 
+func (h Hook) tidyReview() (Hook, error) {
+	usual, known := usualReviewers[h.Review]
+	switch {
+	case !known:
+		return h, fmt.Errorf("%w: %q", ErrMethod, h.Review)
+	case h.Run != "" || h.Ask != "":
+		return h, ErrBoth
+	case len(h.Reviewers) > mostReviewers, h.Review == OneReviewer && len(h.Reviewers) > 1:
+		return h, ErrSeats
+	case h.Rounds < 0 || h.Rounds > mostRounds || h.Tokens < 0:
+		return h, ErrRounds
+	case h.Minutes < 0 || h.Minutes > mostMinutes:
+		return h, ErrMinutes
+	}
+	tidy := Hook{Review: h.Review, Minutes: h.Minutes}
+	for _, model := range h.Reviewers {
+		tidy.Reviewers = append(tidy.Reviewers, strings.TrimSpace(model))
+	}
+	if slices.Equal(tidy.Reviewers, make([]string, usual)) {
+		tidy.Reviewers = nil // what is usual, whatever that is later
+	}
+	switch h.Review {
+	case Consensus:
+		tidy.All = h.All
+	case Debate:
+		tidy.Rounds, tidy.Tokens = h.Rounds, h.Tokens
+	}
+	return tidy, nil
+}
+
 var (
 	failMoment = failure.New(http.StatusUnprocessableEntity, "hook_moment_unknown",
 		"Hooks cannot run at this moment.")
@@ -257,6 +351,14 @@ var (
 		fmt.Sprintf("Enter a time limit between 1 and %d minutes.", mostMinutes))
 	failMany = failure.New(http.StatusUnprocessableEntity, "hooks_too_many",
 		fmt.Sprintf("No more than %d hooks can run at the same moment.", MostHooks))
+	failMethod = failure.New(http.StatusUnprocessableEntity, "review_method_unknown",
+		"There is no such review.")
+	failReview = failure.New(http.StatusUnprocessableEntity, "review_misplaced",
+		"Only one review can run, before the merge.")
+	failSeats = failure.New(http.StatusUnprocessableEntity, "reviewers_invalid",
+		fmt.Sprintf("Choose between 1 and %d reviewers.", mostReviewers))
+	failRounds = failure.New(http.StatusUnprocessableEntity, "review_limit_invalid",
+		fmt.Sprintf("Enter between 1 and %d rounds, and a token limit of 0 or more.", mostRounds))
 )
 
 // Failure returns how to answer a request with hooks that were refused here, and false when
@@ -264,6 +366,7 @@ var (
 func Failure(err error) (failure.Failure, bool) {
 	for reason, answer := range map[error]failure.Failure{
 		ErrMoment: failMoment, ErrRun: failRun, ErrBoth: failBoth, ErrAsk: failAsk, ErrChanges: failChanges, ErrWithin: failWithin, ErrAgain: failAgain, ErrMinutes: failMinutes, ErrMany: failMany,
+		ErrMethod: failMethod, ErrReview: failReview, ErrSeats: failSeats, ErrRounds: failRounds,
 	} {
 		if errors.Is(err, reason) {
 			return answer, true

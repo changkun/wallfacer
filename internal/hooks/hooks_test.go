@@ -128,6 +128,17 @@ func TestTidy(t *testing.T) {
 	if want := []string{"web/package-lock.json"}; err != nil || !slices.Equal(got[hooks.Made][0].Again, want) {
 		t.Errorf("runs again for %q, %v, want %q", got[hooks.Made][0].Again, err, want)
 	}
+	// A review keeps what its method knows, and not a list of reviewers that is the usual one.
+	for _, c := range []struct{ typed, want hooks.Hook }{
+		{hooks.Hook{Review: hooks.OneReviewer, Reviewers: []string{" "}, All: true, Name: "a", Model: "opus", Rounds: 4}, hooks.Hook{Review: hooks.OneReviewer}},
+		{hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"", " opus "}, All: true, Tokens: 9}, hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"", "opus"}, All: true}},
+		{hooks.Hook{Review: hooks.Debate, Reviewers: []string{"", ""}, All: true, Rounds: 4, Tokens: 9}, hooks.Hook{Review: hooks.Debate, Reviewers: []string{"", ""}, Rounds: 4, Tokens: 9}},
+	} {
+		got, err := hooks.Hooks{hooks.Landing: {{Run: "a", Reviewers: []string{"opus"}, All: true, Rounds: 1}, c.typed}}.Tidy()
+		if want := (hooks.Hooks{hooks.Landing: {{Run: "a"}, c.want}}); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, %v, want %+v", got, err, want)
+		}
+	}
 	// Nothing is something that a person can choose for a moment.
 	if got, err := (hooks.Hooks{hooks.Landing: nil}).Tidy(); err != nil || got[hooks.Landing] == nil {
 		t.Errorf("an empty list became %+v, %v", got, err)
@@ -148,6 +159,14 @@ func TestTidy(t *testing.T) {
 		{hooks.Hooks{hooks.Made: {{Run: "a", Again: []string{"go.sum", "../go.sum"}}}}, hooks.ErrAgain, "hook_file_outside_repository"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Minutes: 241}}}, hooks.ErrMinutes, "hook_minutes_invalid"},
 		{hooks.Hooks{hooks.Landing: make([]hooks.Hook, hooks.MostHooks+1)}, hooks.ErrMany, "hooks_too_many"},
+		{hooks.Hooks{hooks.Landing: {{Review: "vote"}}}, hooks.ErrMethod, "review_method_unknown"},
+		{hooks.Hooks{hooks.Landing: {{Review: hooks.OneReviewer, Ask: "b"}}}, hooks.ErrBoth, "hook_command_and_instruction"},
+		{hooks.Hooks{hooks.Done: {{Review: hooks.OneReviewer}}}, hooks.ErrReview, "review_misplaced"},
+		{hooks.Hooks{hooks.Landing: {{Review: hooks.OneReviewer}, {Review: hooks.Debate}}}, hooks.ErrReview, "review_misplaced"},
+		{hooks.Hooks{hooks.Landing: {{Review: hooks.OneReviewer, Reviewers: []string{"", ""}}}}, hooks.ErrSeats, "reviewers_invalid"},
+		{hooks.Hooks{hooks.Landing: {{Review: hooks.Consensus, Reviewers: make([]string, 8)}}}, hooks.ErrSeats, "reviewers_invalid"},
+		{hooks.Hooks{hooks.Landing: {{Review: hooks.Debate, Rounds: 21}}}, hooks.ErrRounds, "review_limit_invalid"},
+		{hooks.Hooks{hooks.Landing: {{Review: hooks.Debate, Minutes: 241}}}, hooks.ErrMinutes, "hook_minutes_invalid"},
 	} {
 		_, err := c.hooks.Tidy()
 		answer, known := hooks.Failure(err)
@@ -174,6 +193,10 @@ func TestHook_IsKnownByWhatItDoes(t *testing.T) {
 			t.Errorf("%+v counts as the same", other)
 		}
 	}
+	// Work that a person has had reviewed in another way is not reviewed again when it lands.
+	if one, other := (hooks.Hook{Review: hooks.OneReviewer}), (hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"opus", ""}}); one.Of() != other.Of() || one.Of() == ask.Of() {
+		t.Error("a review is told from another one, or not from an instruction")
+	}
 	for at, want := range map[hooks.Moment]time.Duration{hooks.Made: 15 * time.Minute, hooks.Done: 30 * time.Minute, hooks.Landing: 30 * time.Minute} {
 		if got, own := check.Limit(at), (hooks.Hook{Minutes: 5}).Limit(at); got != want || own != 5*time.Minute {
 			t.Errorf("at %s the limits are %s and %s", at, got, own)
@@ -193,9 +216,27 @@ func TestHook_WhatItIsCalled(t *testing.T) {
 		{hooks.Hook{Ask: "Look for dead code.\nAnd for more."}, "Look for dead code.", hooks.Instruction},
 		{hooks.Hook{Ask: long, Name: "Look"}, "Look", hooks.Instruction},
 		{hooks.Hook{Ask: long}, long[:60] + "…", hooks.Instruction},
+		{hooks.Hook{Review: hooks.Consensus}, "Review", hooks.Review},
 	} {
 		if got, kind := c.hook.Label(), c.hook.Kind(); got != c.want || kind != c.kind {
 			t.Errorf("%+v is the %s %q, want the %s %q", c.hook, kind, got, c.kind, c.want)
+		}
+	}
+}
+
+func TestSeats_HowManyReviewersThereAre(t *testing.T) {
+	for _, c := range []struct {
+		hook hooks.Hook
+		want []string
+	}{
+		{hooks.Hook{Review: hooks.OneReviewer}, []string{""}},
+		{hooks.Hook{Review: hooks.OneReviewer, Reviewers: []string{"opus"}}, []string{"opus"}},
+		{hooks.Hook{Review: hooks.Consensus}, []string{"", "", ""}},
+		{hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"", "opus"}}, []string{"", "opus"}},
+		{hooks.Hook{Review: hooks.Debate}, []string{""}},
+	} {
+		if got := c.hook.Seats(); !slices.Equal(got, c.want) {
+			t.Errorf("%+v has the reviewers %q, want %q", c.hook, got, c.want)
 		}
 	}
 }
