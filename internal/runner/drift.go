@@ -11,34 +11,42 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/material"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
-// driftDiffMaxBytes caps the diff fed to the drift agent so a huge change does
-// not blow the prompt budget. The verdict is file-and-criteria level, so a
-// truncated tail rarely changes the classification.
-const driftDiffMaxBytes = 60000
+// driftDeadline is how long an agent has to compare a spec with a change of any length.
+const driftDeadline = 5 * time.Minute
 
-// AssessDrift asks an agent to compare a spec with the changes of a task in a folder. The
+// AssessDrift asks an agent to compare a spec with the changes of a task in a folder. It needs
+// the whole spec, to judge each criterion, and looks up in a long diff what it needs. The
 // drift_level in the verdict is the agent's opinion; the server computes the
 // level that counts with spec.ClassifyDrift.
 func (r *Runner) AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error) {
-	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, driftDeadline)
 	defer cancel()
 
+	files, remove := r.material()
+	defer remove()
+	changes, err := files.Tell(material.Piece{Name: "changes.diff", Text: diff})
+	if err != nil {
+		return spec.DriftVerdict{}, err
+	}
 	prompt := r.promptsMgr.DriftAssessment(prompts.DriftData{
 		SpecBody:     specBody,
 		Affects:      strings.Join(affects, "\n"),
 		ChangedFiles: strings.Join(changedFiles, "\n"),
-		Diff:         truncate(diff, driftDiffMaxBytes),
+		Diff:         changes,
 	})
-	out, err := r.ask(ctx, harness.Choice{}, agentRun{
+	run := agentRun{
 		role:   "drift",
 		prompt: prompt, folders: []string{folder},
 		labels: map[string]string{"wallfacer.task.activity": "drift_assessment"},
-	})
+	}
+	run.readFrom(files)
+	out, err := r.ask(ctx, harness.Choice{}, run)
 	if err != nil {
 		return spec.DriftVerdict{}, err
 	}

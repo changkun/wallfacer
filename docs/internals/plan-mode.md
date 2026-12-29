@@ -111,7 +111,7 @@ The store calls `SpecCompletionHook` after a task was saved as `done`. The hook 
 
 **By default** the spec becomes `complete`. Nothing compares the code with it.
 
-**With `WALLFACER_DRIFT_TESTER=1`** an agent compares the two first. The spec goes to `testing`, and an agent on the default model gets the spec and the diff and says for each criterion whether it is met, and which files changed that the spec did not name. It does not decide. `ClassifyDrift` turns these counts into a level, so that the same answer always has the same result:
+**With `WALLFACER_DRIFT_TESTER=1`** an agent compares the two first. The spec goes to `testing`, and an agent on the default model gets the spec, and the diff, as a [file](workspaces-and-config.md#long-material) when it is long, and says for each criterion whether it is met, and which files changed that the spec did not name. It does not decide. `ClassifyDrift` turns these counts into a level, so that the same answer always has the same result:
 
 | Level | When criteria are listed | The spec | Specs that depend on it |
 |---|---|---|---|

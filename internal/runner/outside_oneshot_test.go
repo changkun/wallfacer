@@ -159,6 +159,38 @@ func TestEdge_UnusableAnswers(t *testing.T) {
 	}
 }
 
+// TestEdge_DriftOfAnyLength checks that an agent that compares a spec with a change has all of
+// the change, and no more tools than it needs to read it.
+func TestEdge_DriftOfAnyLength(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		lines int
+		tools string
+	}{
+		"short": {10, ""},
+		"long":  {20_000, "Read,Grep,Glob"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t, nil, always(says(answer("drift", "it fits"))))
+			diff := strings.Repeat("+a line\n", tc.lines) + "+the last one"
+			if v, err := b.AssessDrift(context.Background(), "", request, nil, nil, diff); err != nil || v.Summary != "it fits" {
+				t.Fatalf("verdict = %+v, %v", v, err)
+			}
+			l := b.launches()[0]
+			if got := l.Args[slices.Index(l.Args, "--tools")+1]; got != tc.tools {
+				t.Errorf("tools = %q, want %q", got, tc.tools)
+			}
+			if inPrompt, inFile := strings.Contains(l.Input, diff), l.Material["changes.diff"] == diff; inPrompt == inFile || inFile != (tc.tools != "") {
+				t.Errorf("the change is in the prompt %v and in the file %v", inPrompt, inFile)
+			}
+			if !strings.Contains(l.Input, request) {
+				t.Error("the spec is not in the prompt")
+			}
+		})
+	}
+}
+
 // TestEdge_ReviewTurn checks where a critic and the author of the work are asked, that the
 // author is a copy of the session that did it and changes nothing, and that what they used
 // reaches the caller.

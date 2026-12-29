@@ -1,8 +1,6 @@
-You are assessing whether a code change matches the specification it was meant to implement.
+Compare a specification with the change that was made to implement it, and judge how far the change departs from what the specification intends. Both are at the end. When the diff is in a file, search it for the lines that begin with "diff --git" and read what you need.
 
-Compare the spec below against the actual changes (the git diff and the list of changed files). Judge how far the implementation drifted from the spec's intent.
-
-Output ONLY a single JSON object — no markdown, no code fences, no prose — with exactly this shape:
+Answer with one JSON object alone, without a code fence and without a word around it:
 {
   "expected_files": ["..."],
   "actual_files": ["..."],
@@ -17,26 +15,25 @@ Output ONLY a single JSON object — no markdown, no code fences, no prose — w
     "notes": "..."
   },
   "drift_level": "minimal",
-  "summary": "one or two sentences"
+  "summary": "..."
 }
 
-Field meanings:
-- expected_files: files the spec implies should change (derived from its affects list and body).
-- actual_files: files actually changed in the diff.
-- unexpected: changed files not implied by the spec.
-- missing: spec-implied files that were NOT changed.
-- criteria: how the spec's acceptance-criteria section fared. If the spec has NO explicit acceptance-criteria section, set every count (including total) to 0.
-- drift_level: your own minimal/moderate/significant opinion — advisory only; the server recomputes the authoritative level from the fields above.
-- summary: one or two sentences on what matched and what diverged.
+- expected_files: the files that the specification implies will change, from the paths that it affects and from its text.
+- actual_files: the files that have changed.
+- unexpected: the files that have changed and that the specification does not imply.
+- missing: the files that it implies and that have not changed.
+- criteria: how many of its acceptance criteria are in each state. When it has no section with acceptance criteria, every number is 0, the total too.
+- drift_level: your opinion, as minimal, moderate or significant.
+- summary: one or two sentences on what matches and what does not.
 
-Spec:
+The specification:
 {{.SpecBody}}
 
-Spec affects paths:
+The paths that it affects:
 {{.Affects}}
 
-Changed files:
+The files that have changed:
 {{.ChangedFiles}}
 
-Diff:
+The diff:
 {{.Diff}}
