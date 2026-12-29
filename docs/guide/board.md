@@ -140,6 +140,7 @@ Work that was accepted is not lost and does not fail. If it cannot be merged, th
 | **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
+| **Changed after it was accepted** | The [automation](automation.md#merging) accepted the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#requirements) again. Look at the changes and accept them, or have the agent check the rest. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
 After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.

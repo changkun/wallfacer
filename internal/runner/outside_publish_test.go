@@ -20,6 +20,7 @@ func (b *bench) addWork(name, content string) *store.Task {
 	b.t.Helper()
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(b.t, wt, name, content)
+	b.showChecked(task)
 	return task
 }
 

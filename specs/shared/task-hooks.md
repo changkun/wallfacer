@@ -423,6 +423,7 @@ Through a request or a command, with the stand-in for agents and real git.
 
 1. **Automation never accepts work that has something not checked.** The task waits for the person. This is built with
    step 4, for a given requirement also when no agent has handed in anything, and for work that nothing is shown for.
-   Work without a changed file has nothing to show, and goes on.
+   Work without a changed file has nothing to show, and goes on. When the agent changes accepted work because of a
+   conflict or a failed hook, the same is asked before it is merged.
 2. **There are several methods of review**, because each is right for some work: one reviewer, a consensus of several
    that look at the same time, and a debate. The three settings of the debate go to its method.

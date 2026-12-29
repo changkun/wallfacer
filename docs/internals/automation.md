@@ -102,6 +102,8 @@ Work that has something not checked, or not since the files have [changed](task-
 
 Only a task without a changed file has nothing to show and goes on (`Task.Unchanged`). The runner sets this at the end of a run, when no working copy differs from the commit that the work begins at, and takes it back when the next run begins. So it is not set after a run that has ended with the server, nor for a task that waits since a version without evidence.
 
+A landing asks the same again of work that automation has accepted (`wantChecked`), before its first step. The agent can have changed the work since, because of a conflict or a hook that failed. The task then waits for its person with the problem `changed`, and nothing is published. So the store counts also when a run ends in the line. What a person has accepted lands as it is. A pull request of such work is not merged either as long as something in it is not checked, since the board of a team can change what is asked for (`mergePulls`); a merge that somebody has asked the host for is theirs.
+
 ## Review
 
 A review lets agents argue about a change. One agent, the author, defends it, and one or more critics attack it in rounds. All of them use the harness that did the work. If its account is one that another takes over for at a limit, and that one is ready, every second critic uses the other: another model has other blind spots (`adversarial.Critics`).

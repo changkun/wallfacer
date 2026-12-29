@@ -48,6 +48,8 @@ A waiting task is accepted, so that it is [merged](board.md#merging), when it pa
 
 A task with a [requirement](board.md#requirements) that is **Not checked**, or was checked **Before the last change**, waits for you as well, also when its test passed. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Accept the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
 
+The same is asked again before the merge if the agent had to change accepted work, for example to solve a conflict.
+
 #### Files that a person always looks at
 
 Some changes should never be merged without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.

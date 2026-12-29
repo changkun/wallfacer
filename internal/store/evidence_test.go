@@ -55,6 +55,24 @@ func TestEvidence_IsCountedWhenATaskWaits(t *testing.T) {
 	}
 }
 
+// TestEvidence_IsCountedInTheLine has work that was accepted go there again after a run, where the
+// landing asks for it. Work that no agent has begun with has nobody who could have checked it.
+func TestEvidence_IsCountedInTheLine(t *testing.T) {
+	s, ctx := newTestStore(t), t.Context()
+	for from, want := range map[TaskStatus]evidence.Count{TaskStatusInProgress: {NotChecked: 1}, TaskStatusBacklog: {}} {
+		made, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "One", Criteria: "It is one"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(s.ForceUpdateTaskStatus(ctx, made.ID, from), s.ForceUpdateTaskStatus(ctx, made.ID, TaskStatusCommitting)); err != nil {
+			t.Fatal(err)
+		}
+		if got := mustTask(t, s, made.ID).Evidence; got != want {
+			t.Errorf("after it was %s it has %+v, want %+v", from, got, want)
+		}
+	}
+}
+
 // TestEvidence_OfAnEarlierVersion opens a task that waits since before there was evidence.
 func TestEvidence_OfAnEarlierVersion(t *testing.T) {
 	dir := t.TempDir()

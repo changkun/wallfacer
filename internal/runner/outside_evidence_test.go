@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -34,6 +35,14 @@ func showing(text, evidence string, files map[string]string) reply {
 		rep.Files[handedIn] = evidence
 	}
 	return rep
+}
+
+// showChecked has the agent of a task show that it has checked its work.
+func (b *bench) showChecked(task *store.Task) {
+	b.t.Helper()
+	if err := b.store.KeepEvidence(b.t.Context(), task.ID, []evidence.Entry{{Says: "It works", By: evidence.Output, Run: "true", After: "exit code 0"}}, nil); err != nil {
+		b.t.Fatal(err)
+	}
 }
 
 // evidenceOf returns what is stored for a task, a line each, without the names of pictures.
@@ -298,6 +307,60 @@ func TestEdge_NothingIsShown(t *testing.T) {
 		if n := len(b.taskLaunches()); task.Evidence != step.count || n != step.turns {
 			t.Errorf("%q: counted %+v after %d turns, want %+v after %d", step.say, task.Evidence, n, step.count, step.turns)
 		}
+	}
+}
+
+// TestLanding_AsksAgainWhatWasChecked has the agent change work that was accepted, because it
+// conflicts or because a hook fails. What automation has accepted lands only when all of it was
+// checked again. What a person has accepted lands as it is.
+func TestLanding_AsksAgainWhatWasChecked(t *testing.T) {
+	t.Parallel()
+	resolves := reply{Git: [][]string{{"rebase", "-X", "theirs", "main"}}, Stdout: says("resolved").Stdout}
+	repairs := reply{Files: map[string]string{"fixed.txt": "yes"}, Git: [][]string{{"add", "fixed.txt"}, {"commit", "-m", "fix it"}}, Stdout: says("fixed").Stdout}
+	for name, tt := range map[string]struct {
+		by      store.Trigger
+		does    reply
+		again   bool // it checks its work again
+		stopped bool
+	}{
+		"a conflict, checked again":            {store.TriggerAutoSubmit, resolves, true, false},
+		"a conflict, not checked again":        {store.TriggerAutoSubmit, resolves, false, true},
+		"a failed hook, checked again":         {store.TriggerAutoSubmit, repairs, true, false},
+		"a failed hook, not checked again":     {store.TriggerAutoSubmit, repairs, false, true},
+		"not checked again, and no automation": {store.TriggerUser, repairs, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			replies := []reply{tt.does}
+			if !tt.again {
+				replies[0].Mute = true
+				replies = append(replies, says("I do not know."))
+			}
+			b := ships(t, here, taskRules(replies...), repo)
+			if tt.does.Files != nil {
+				b.checked(testrepo.Command(t, repo, "test -e fixed.txt"))
+			}
+			task := b.addWork("README.md", "task side")
+			commit(t, repo, "other.txt", "came in")
+			if tt.does.Files == nil {
+				commit(t, repo, "README.md", "main side")
+			}
+			before := git(t, repo, "rev-parse", "main")
+			got := b.acceptAs(task, store.Acceptance{By: tt.by})
+			if n := len(b.taskLaunches()); n != len(replies) {
+				t.Errorf("%d turns, want %d", n, len(replies))
+			}
+			if !tt.stopped {
+				wantDone(t, got)
+				return
+			}
+			wantStop(t, got, store.ProblemChanged, "has not checked all of it again")
+			if on := git(t, repo, "rev-parse", "main"); on != before {
+				t.Errorf("main is at %s, want nothing of the work there", on)
+			}
+			wantDone(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser}))
+		})
 	}
 }
 

@@ -46,6 +46,15 @@ func (s *Store) Evidence(id uuid.UUID) ([]evidence.Entry, error) {
 	return entries, nil
 }
 
+// standsAnew reports whether a change of a task can have changed what is checked of it, where that
+// matters: it begins to wait, goes on into the line after a run, or has another text while it waits.
+func standsAnew(before, now *Task) bool {
+	if now.Status != before.Status {
+		return now.Status == TaskStatusWaiting || now.Status == TaskStatusCommitting && before.Status == TaskStatusInProgress
+	}
+	return now.Status == TaskStatusWaiting && (now.Criteria != before.Criteria || now.Prompt != before.Prompt)
+}
+
 // countEvidence has a task that waits say what is checked of its requirements, as they are now: a
 // run can end without evidence, and the board of a team can change the text of a task that waits.
 // Without a changed file there is nothing that could be shown.
