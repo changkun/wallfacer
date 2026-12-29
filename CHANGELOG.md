@@ -520,194 +520,71 @@ Before you update:
 - **Tasks begin and are merged faster**, and stopping one also ends the programs that its agent
   started.
 
+### Security
+
+- **Only a browser on this computer gets the key of the console.** Before, anyone who opened
+  the console through a proxy or a tunnel got it, and could start agents with it. If others
+  could do that, stop Wallfacer, delete `~/.wallfacer/server-api-key` and start it again, or
+  change `WALLFACER_SERVER_API_KEY` if you have set it.
+
+- **A proxy has to pass on the requested name** in `Host`, or add `X-Forwarded-For`, as most
+  do. Behind one that does neither, everybody still gets the key.
+
+- **Agents no longer get the secrets of Wallfacer itself**, such as the key of the console.
+  They still get your other variables, except a key for Claude or Codex that is not in use.
+
+- **A diagram in a chat, a message, a comment or a review loads no pictures from other
+  websites.** Their addresses could tell another server what an agent had read. Diagrams in
+  files still show them.
+
+- **The logs of a server no longer have the secret of an invitation** or the code of a computer
+  that joins.
+
+- **A link on a website can no longer sign you out**, and changing the organization asks for a
+  code at the sign-in service.
+
 ### Fixed
 
-- **A diagram that an agent draws loads nothing from other websites** when it is in a chat, a
-  message, a comment or a review. The address of a picture could have told another server what
-  the agent had read. Diagrams in files still show such pictures.
+- **The switches of the automation on the board can be pressed again.** In v0.8.0 a switch did
+  change, but the page showed an error and then an empty board.
 
-- A chat that is open in one tab shows what was said in it in another tab or on another device,
-  without a reload.
+- **A review, a test and a merge count only for the work that they looked at.** When the agent
+  went on meanwhile, its new work could be merged unseen.
 
-- An empty panel that an older version had left beside the board is gone.
+- **A task that began again shows only the steps of its new run.** Those of the run before
+  stood among them.
 
-- When the theme changes, a diagram changes its colors in place. Before, its source was seen for
-  a moment.
+- **A task goes on when the branch that it works for was deleted.** Each turn ended as failed
+  before.
 
-- **A task that begins again no longer shows the steps of its earlier run.** After a retry the
-  last turns of the run before stood among the new ones, and the summary told of both. How the
-  earlier run ended is still in the task.
+- **A task whose merge met a conflict waits for you.** Where pull requests merge themselves, it
+  could go back into the queue, and the reason was gone.
 
-- **A review counts only for the work that it looked at.** When you wrote to the agent while a
-  review ran, its result could count for the changed work, which could then be submitted
-  without a review.
+- **A loss of power no longer takes a new task** or the list of workspaces. The board also
+  names a task whose file it cannot read.
 
-- A loss of power no longer takes a task that was just created, the history of a task that has
-  just ended, or the list of workspaces.
+- **Long tasks and chats stay quick**, and a slow repository no longer holds up the other
+  workspaces.
 
-- The board says when it cannot read the file of a task, and names its folder. Such a task was
-  missing without a word.
+- **A message that you had not sent is kept** when you write one in another tab of the browser.
 
-- A very long entry no longer hides the history of its task or keeps the workspace from
-  opening. Of a program that printed very much, the history has the beginning and the end.
+- **All comments of a team arrive**, also those that were written at the same moment or while a
+  computer connected.
 
-- A repository with a slow disk or a large diff no longer holds up replies and starts in all
-  other workspaces while a task is tested or synced. When the task has changed meanwhile, a
-  request to test, sync or merge it is refused with a sentence; in the API this is the code
-  `task_changed`.
+- **Ctrl-C also ends the agents in `wallfacer run | tee wallfacer.log`.**
 
-- **Automation tests, merges and syncs a task only as it has seen it.** When the agent went on
-  meanwhile, its new work could be tested by the old changes or merged unseen, and a merge or
-  a rebase that it had just begun could be broken off.
+- **Your git settings no longer confuse Wallfacer.** Paths and lines were wrong with
+  `diff.mnemonicPrefix` or a `textconv` filter, and commits did not always have the name that
+  git has for the repository.
 
-- A task that you cancel, delete or start afresh begins again only when its working copy is gone.
-  Before, the new run could lose the copy in which it had just begun. This takes a moment while
-  an agent is still in it; the API then answers with `task_changed`.
+- **Wallfacer works in your folders when a git hook or an alias starts it**, and no longer in
+  the repository of that command.
 
-- A task whose merge met a conflict waits for you. In a workspace whose pull requests merge
-  themselves, it could go back into the line by itself, and the reason was gone.
+- **A commit that you took out of your branch does not come back** with the merge of a task
+  that began on it.
 
-- A repair that begins by itself keeps to `WALLFACER_MAX_AGENTS` and waits while agents cannot be
-  started. The history of its task says that automation has started it.
-
-- With **Start** on in the automation, a repair that you had asked for could be reported as
-  not started, although an agent worked on it.
-
-- Chats about a task go to the archive whenever it is cancelled, also by its spec, by an undo or
-  by its routine, and come back when it begins again.
-
-- A remote is asked once for all waiting tasks and not once for each. One that does not answer
-  no longer holds up the end of Wallfacer.
-
-- A task whose agent crashed while no agents could be started is tried again by itself once
-  they can.
-
-- In a team, two comments or answers that were written in one moment could take the place of each
-  other, and one that was written while a computer connected was missing there. Now all of them
-  arrive.
-
-- A computer on a slow line stays connected to the server of its team while it gets many comments.
-  It lost the connection in the middle, connected again, and got all of them from the beginning.
-
-- When a task has used up what its model can read at once, Wallfacer switches **Start**
-  off in the automation of the workspace. A restart no longer switches it on again.
-
-- A page that is open follows when somebody edits, adds or removes the file of an agent or a
-  workflow, as it did when that was changed in Wallfacer.
-
-- The error that has stopped a part of the automation opens with a press. It was only in a tooltip,
-  which a phone and the keyboard do not reach.
-
-- After a switch to another workspace, its comments no longer show the error of the one before.
-
-- A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the
-  page says that the file is no text, or shows the text.
-
-- When something other than Wallfacer answers a request, such as the page of a network to sign
-  in, the console says so.
-
-- A chat says that its reply was stopped when Wallfacer or the computer ended while the agent
-  answered.
-
-- A chat stays at its end while the agent answers, until you scroll up.
-
-- A file name such as `README.md` in an answer is no longer a link to a website.
-
-- The steps of a task show what you wrote to the agent, where it was written.
-
-- To summarize a note again replaces the earlier summary. It was added a second time.
-
-- While Wallfacer is away, a page says so once, and no longer has an error for each of its parts.
-
-- Commits have the name and address that git has for the repository, also when it has settings of
-  its own.
-
-- With several pages open and many tasks, Wallfacer uses less of the processor.
-
-- **Long tasks and long chats stay quick.** The page asks only for what is new, where it loaded
-  everything again after each turn and each message. The steps of an answer in a chat are drawn
-  when you open them. In a task, a button shows 200 earlier ones at a time, and the page stays
-  where you read; it added all at once.
-
-- **Agents no longer get the secrets of Wallfacer itself**: the key of the server, the secret of
-  the sign-in and the key of the session, when these are in the settings file or the
-  environment. They still get your other variables, except a key for Claude or Codex that is not
-  used, for example because you are signed in. Commands that the agent runs do not see it either.
-
-- Agents went on after Ctrl-C when the log of Wallfacer went to another program, as in
-  `wallfacer run | tee wallfacer.log`.
-
-- A link on a website can no longer sign you out of the console and of this computer.
-
-- To change the organization asks you to confirm a code at the sign-in service. It also works
-  when Wallfacer listens on another port than usual.
-
-- Connections that send nothing are closed after 10 seconds, and those without a new request
-  after 2 minutes. Invented HTTP methods no longer fill the metrics; they are counted under
-  `other`.
-
-- A switch of the **automation** on the board can be pressed again. In v0.8.0 the switch did
-  change, but the page said that it had not, and then showed an empty board until it was
-  loaded again.
-
-- **The key of the console is given only to a browser at this computer.** Whoever opened the
-  console through a proxy or a tunnel on your computer got it with the page, and so could a
-  website whose name was made to lead there. With the key, one can start agents. If you have
-  opened your console to others in this way, stop Wallfacer, delete
-  `~/.wallfacer/server-api-key` and start it again: it makes a new key. If you set
-  `WALLFACER_SERVER_API_KEY` yourself, change that instead. The proxy has to pass on the name
-  that was asked for in `Host`, or add `X-Forwarded-For`, as most do. Behind one that does
-  neither, everybody still gets the key.
-
-- With `diff.mnemonicPrefix` in your git settings, the changes of a task showed wrong paths,
-  such as `w/main.go`, and comments on lines named them too.
-
-- With a `textconv` filter in your git settings, comments were on the wrong lines of a file.
-
-- Started from a hook of git, and sometimes from an alias, Wallfacer and its agents worked in the
-  repository of that command, and not in the folders of the workspace.
-
-- A message to an agent that you had not sent yet was lost when you wrote one in another tab
-  of the browser.
-
-- A notice that your computer cannot show, for example that a task waits for you, now
-  also reaches a page that you open at that moment. Before, only the page after it got it.
-
-- Notices appear at the top of the window. At the bottom right they covered the field of the
-  chat window.
-
-- **A task goes on when the branch that it works for was deleted.** Each turn ended as failed then,
-  although the agent had done its work. The merge says which branch is missing.
-
-- The first line of a commit message is its subject, also when the agent leaves out the empty
-  line after it. The whole message was the subject then.
-
-- The list of commits of a task has each change once. After its work was synced with the branch, it
-  had two commits for one change.
-
-- **An answer to a comment on a file leads to its task until the work is merged.** The answer
-  named the new lines, and the file beside it still had the old ones.
-
-- A transcription service without a URL is called that. The settings showed "Transcription is
-  off." under the service that was on.
-
-- The connection to GitHub names one way to connect, and no longer two that contradict each
-  other.
-
-- Long lines of Markdown and plain text wrap in the editor of a file.
-
-- `wallfacer run` prints the address of the console, and no longer a line for each request.
-  `-log-level debug` shows them.
-
-### Installation
-
-- The installation script finds the newest release also when many people share one
-  address on the internet. GitHub answered it with the error 403 after 60 requests an hour.
-
-### Website
-
-- **The website has the colors of the console** and says in plain words what the app does. On a
-  phone the parts of the console open one by one.
+- **The installation script works where many people share one internet address.** GitHub
+  refused it there after 60 requests an hour.
 
 ### The first start after this update
 
