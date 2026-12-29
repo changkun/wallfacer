@@ -26,13 +26,14 @@ func TestHooksAt_AFolderFollowsTheWorkspaceUnlessItHasAListOfItsOwn(t *testing.T
 		})
 		return err
 	}
+	same := func(a, b hooks.Hook) bool { return a.Of() == b.Of() }
 	want := func(when string, wantAPI, wantWeb []hooks.Hook) {
 		t.Helper()
 		now := stored(t, m, ws.ID)
-		if got := now.HooksAt(api, hooks.Landing); !slices.Equal(got, wantAPI) {
+		if got := now.HooksAt(api, hooks.Landing); !slices.EqualFunc(got, wantAPI, same) {
 			t.Errorf("%s: api: got %+v, want %+v", when, got, wantAPI)
 		}
-		if got := now.HooksAt(web, hooks.Landing); !slices.Equal(got, wantWeb) {
+		if got := now.HooksAt(web, hooks.Landing); !slices.EqualFunc(got, wantWeb, same) {
 			t.Errorf("%s: web: got %+v, want %+v", when, got, wantWeb)
 		}
 	}

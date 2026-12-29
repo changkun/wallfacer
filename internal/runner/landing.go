@@ -376,7 +376,7 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 			continue
 		}
 		for _, hook := range l.hooks(p) {
-			if err := l.step(store.StepCheck, hook.Limit(), func(ctx context.Context) error { return l.runHook(ctx, p, hook) }); err != nil {
+			if err := l.step(store.StepCheck, hook.Limit(hooks.Landing), func(ctx context.Context) error { return l.runHook(ctx, p, hook) }); err != nil {
 				return err
 			}
 		}

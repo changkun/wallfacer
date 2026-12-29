@@ -12,10 +12,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
+	"os"
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,15 +30,26 @@ import (
 //ts:export HookMoment
 type Moment string
 
-// Landing is when accepted work has its turn: a hook sees exactly what is about to be
-// published, and nothing is published when it fails.
-const Landing Moment = "landing"
+// The moments, in the order of a task.
+const (
+	// Made is when a working copy has its files and no agent has begun in it. A hook makes the
+	// copy ready to work in, such as by installing packages.
+	Made Moment = "made"
+	// Landing is when accepted work has its turn: a hook sees exactly what is about to be
+	// published, and nothing is published when it fails.
+	Landing Moment = "landing"
+)
+
+// usualLimits has each moment, with how long a hook may take there when nothing is set.
+var usualLimits = map[Moment]time.Duration{
+	Made:    15 * time.Minute,
+	Landing: 30 * time.Minute,
+}
 
 // The limits on what can be set.
 const (
 	MostHooks = 20 // at one moment
 
-	usualLimit  = 30 * time.Minute
 	mostMinutes = 240
 )
 
@@ -51,6 +65,9 @@ type Hook struct {
 	Within string `json:"within,omitempty"`
 	// Windows is the command there, where it is another one.
 	Windows string `json:"windows,omitempty"`
+	// Again are files of the repository, with slashes. At Made, the hook runs again in a copy
+	// where one of them has changed, such as a lock file.
+	Again []string `json:"again,omitempty"`
 	// Minutes is how long the hook may take. 0 is the usual limit.
 	Minutes int `json:"minutes,omitzero"`
 }
@@ -77,9 +94,23 @@ func (h Hook) Of() string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// Limit is how long the hook may take.
-func (h Hook) Limit() time.Duration {
-	return cmp.Or(time.Duration(h.Minutes)*time.Minute, usualLimit)
+// Limit is how long the hook may take at a moment.
+func (h Hook) Limit(at Moment) time.Duration {
+	return cmp.Or(time.Duration(h.Minutes)*time.Minute, usualLimits[at])
+}
+
+// Seen returns what tells the files of Again as they are in dir from how they were at another
+// time.
+func (h Hook) Seen(dir string) (string, error) {
+	sum := sha256.New()
+	for _, name := range h.Again {
+		content, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", fmt.Errorf("read whether a file has changed: %w", err)
+		}
+		fmt.Fprintf(sum, "%s %t %d\n%s", name, err == nil, len(content), content)
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:8]), nil
 }
 
 // The reasons why hooks are not taken.
@@ -87,6 +118,7 @@ var (
 	ErrMoment  = errors.New("there is no such moment")
 	ErrRun     = errors.New("a hook has no command")
 	ErrWithin  = errors.New("a hook runs outside of its repository")
+	ErrAgain   = errors.New("a hook runs again for a file outside of its repository")
 	ErrMinutes = errors.New("a hook has a limit that cannot be kept")
 	ErrMany    = errors.New("a moment has too many hooks")
 )
@@ -96,8 +128,9 @@ var (
 func (h Hooks) Tidy() (Hooks, error) {
 	tidy := make(Hooks, len(h))
 	for moment, list := range h {
+		_, known := usualLimits[moment]
 		switch {
-		case moment != Landing:
+		case !known:
 			return nil, fmt.Errorf("%w: %q", ErrMoment, moment)
 		case len(list) > MostHooks:
 			return nil, fmt.Errorf("%s: %w", moment, ErrMany)
@@ -117,11 +150,18 @@ func (h Hooks) Tidy() (Hooks, error) {
 func (h Hook) tidy() (Hook, error) {
 	h.Run, h.Name, h.Windows = strings.TrimSpace(h.Run), strings.TrimSpace(h.Name), strings.TrimSpace(h.Windows)
 	h.Within = path.Clean(filepath.ToSlash(strings.TrimSpace(h.Within)))
+	h.Again = slices.Clone(h.Again)
+	for at, name := range h.Again {
+		h.Again[at] = path.Clean(filepath.ToSlash(strings.TrimSpace(name)))
+	}
+	h.Again = slices.DeleteFunc(h.Again, func(name string) bool { return name == "." }) // an empty one
 	switch {
 	case h.Run == "":
 		return h, ErrRun
 	case !filepath.IsLocal(filepath.FromSlash(h.Within)):
 		return h, ErrWithin
+	case slices.ContainsFunc(h.Again, func(name string) bool { return !filepath.IsLocal(filepath.FromSlash(name)) }):
+		return h, ErrAgain
 	case h.Minutes < 0 || h.Minutes > mostMinutes:
 		return h, ErrMinutes
 	}
@@ -138,6 +178,8 @@ var (
 		"Enter a command.")
 	failWithin = failure.New(http.StatusUnprocessableEntity, "hook_outside_repository",
 		"The folder must be inside the repository.")
+	failAgain = failure.New(http.StatusUnprocessableEntity, "hook_file_outside_repository",
+		"The files must be inside the repository.")
 	failMinutes = failure.New(http.StatusUnprocessableEntity, "hook_minutes_invalid",
 		fmt.Sprintf("Enter a time limit between 1 and %d minutes.", mostMinutes))
 	failMany = failure.New(http.StatusUnprocessableEntity, "hooks_too_many",
@@ -148,7 +190,7 @@ var (
 // err is about something else.
 func Failure(err error) (failure.Failure, bool) {
 	for reason, answer := range map[error]failure.Failure{
-		ErrMoment: failMoment, ErrRun: failRun, ErrWithin: failWithin, ErrMinutes: failMinutes, ErrMany: failMany,
+		ErrMoment: failMoment, ErrRun: failRun, ErrWithin: failWithin, ErrAgain: failAgain, ErrMinutes: failMinutes, ErrMany: failMany,
 	} {
 		if errors.Is(err, reason) {
 			return answer, true

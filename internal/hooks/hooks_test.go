@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +116,10 @@ func TestTidy(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, %v, want %+v", got, err, want)
 	}
+	got, err = hooks.Hooks{hooks.Made: {{Run: "npm ci", Again: []string{" ./web/package-lock.json ", " "}}}}.Tidy()
+	if want := []string{"web/package-lock.json"}; err != nil || !slices.Equal(got[hooks.Made][0].Again, want) {
+		t.Errorf("runs again for %q, %v, want %q", got[hooks.Made][0].Again, err, want)
+	}
 	// Nothing is something that a person can choose for a moment.
 	if got, err := (hooks.Hooks{hooks.Landing: nil}).Tidy(); err != nil || got[hooks.Landing] == nil {
 		t.Errorf("an empty list became %+v, %v", got, err)
@@ -129,6 +134,7 @@ func TestTidy(t *testing.T) {
 		{hooks.Hooks{hooks.Landing: {{Run: "a"}, {Run: "  ", Windows: "b"}}}, hooks.ErrRun, "hook_without_command"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Within: "../other"}}}, hooks.ErrWithin, "hook_outside_repository"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Within: filepath.ToSlash(t.TempDir())}}}, hooks.ErrWithin, "hook_outside_repository"},
+		{hooks.Hooks{hooks.Made: {{Run: "a", Again: []string{"go.sum", "../go.sum"}}}}, hooks.ErrAgain, "hook_file_outside_repository"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Minutes: 241}}}, hooks.ErrMinutes, "hook_minutes_invalid"},
 		{hooks.Hooks{hooks.Landing: make([]hooks.Hook, hooks.MostHooks+1)}, hooks.ErrMany, "hooks_too_many"},
 	} {
@@ -151,7 +157,45 @@ func TestHook_IsKnownByWhatItDoes(t *testing.T) {
 	if below := (hooks.Hook{Run: "make check", Within: "app"}); below.Of() == check.Of() {
 		t.Error("the same command in another folder counts as the same")
 	}
-	if check.Limit() != 30*time.Minute || (hooks.Hook{Minutes: 5}).Limit() != 5*time.Minute {
-		t.Errorf("limits %s, %s", check.Limit(), hooks.Hook{Minutes: 5}.Limit())
+	for at, want := range map[hooks.Moment]time.Duration{hooks.Made: 15 * time.Minute, hooks.Landing: 30 * time.Minute} {
+		if got, own := check.Limit(at), (hooks.Hook{Minutes: 5}).Limit(at); got != want || own != 5*time.Minute {
+			t.Errorf("at %s the limits are %s and %s", at, got, own)
+		}
+	}
+}
+
+func TestSeen_TellsWhetherAFileHasChanged(t *testing.T) {
+	dir := t.TempDir()
+	hook := hooks.Hook{Run: "npm ci", Again: []string{"app/lock", "other"}}
+	seen := map[string]string{}
+	now := func(when string) {
+		t.Helper()
+		is, err := hook.Seen(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if before, known := seen[is]; known {
+			t.Errorf("%s: the same as %s", when, before)
+		}
+		seen[is] = when
+	}
+	write := func(name, text string) {
+		t.Helper()
+		if err := errors.Join(os.MkdirAll(filepath.Join(dir, "app"), 0o755), os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now("without the files")
+	write("app/lock", "")
+	now("with an empty one")
+	write("app/lock", "1")
+	now("with another content")
+	first, err := hook.Seen(dir)
+	write("beside", "2")
+	if again, err2 := hook.Seen(dir); err != nil || err2 != nil || again != first {
+		t.Errorf("another file has changed it: %v, %v", err, err2)
+	}
+	if _, err := (hooks.Hook{Again: []string{"app"}}).Seen(dir); err == nil {
+		t.Error("a folder counts as a file")
 	}
 }
