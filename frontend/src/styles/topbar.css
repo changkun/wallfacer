@@ -2,7 +2,9 @@
    One row at the top of the page, over the page that scrolls beneath
    it: the name of the page, what is open in it, its tools, and what is at hand
    everywhere. It is never two rows: what is open gives way first, and in a tight
-   bar the controls are icons without their words. */
+   bar the controls are icons without their words. --side is where a list at the side of
+   the page ends (side-list.css): the name of the page stands above that, and what is open
+   and the ground of the bar begin beside it. */
 .topbar {
   height: var(--h-topbar);
   flex: none;
@@ -12,8 +14,12 @@
   padding: 0 14px 0 20px;
   position: relative;
 }
+.topbar.frost::before {
+  clip-path: inset(0 0 var(--reach) var(--side));
+}
 .topbar__name {
   flex: none;
+  min-width: calc(var(--side) - 12px);
   margin: 0;
   color: var(--ink);
   font-size: var(--fs-base);

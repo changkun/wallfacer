@@ -12,6 +12,7 @@ import { useOneThing } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import { usePaneWidth } from '../ui/paneWidth';
+import { vSideList } from '../ui/sideList';
 import ChatList from './ChatList.vue';
 import { useChatStore } from './chats';
 import ChatTitle from './ChatTitle.vue';
@@ -61,7 +62,7 @@ watch(() => chats.open, (_, before) => {
     <RouterLink class="icon-btn" aria-label="All chats" title="All chats" :to="ALL_CHATS"><AppIcon name="history" /></RouterLink>
   </InBar>
   <main class="chat-page under-bar">
-    <div v-if="listed" class="chat-page__list" :class="{ 'chat-page__list--alone': narrow }" :style="narrow ? undefined : { width: `${pane.width.value}px` }">
+    <div v-if="listed" v-side-list="!narrow" class="chat-page__list" :class="narrow ? 'chat-page__list--alone' : 'side-list'" :style="narrow ? undefined : { width: `${pane.width.value}px` }">
       <ChatList :alone="narrow" @close="pane.fold(true)" @chosen="chosen" />
     </div>
     <PaneEdge v-if="listed && !narrow" :edge="pane.edge" />
@@ -80,14 +81,11 @@ watch(() => chats.open, (_, before) => {
   overflow: hidden;
 }
 .chat-page__list {
-  flex: none;
   min-height: 0;
-  border-right: 1px solid var(--rule);
 }
 .chat-page__list--alone {
   flex: 1;
   min-width: 0;
-  border-right: none;
 }
 .chat-page__chat {
   --talk-top: var(--under-bar);

@@ -37,7 +37,7 @@ const puttingAside = useAction(async () => {
 
 <template>
   <ShippingRow v-model:open="open" :dot="fact.dot" :name="note.fault.title" :fact="line" :hint="dateTime(note.fault.last, now)" more="Details">
-    <button v-if="waits || old" type="button" class="btn quiet" :class="{ lead: !old }" title="Opens a new task for it" @click="repairing = true">Fix</button>
+    <button v-if="waits || old" type="button" class="btn quiet lead" title="Opens a new task for it" @click="repairing = true">Fix</button>
     <template #below>
       <p>{{ often }}</p>
       <p v-if="note.fault.at.length"><code v-for="place in note.fault.at" :key="place" class="place">{{ place }}</code></p>

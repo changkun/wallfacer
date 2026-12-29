@@ -89,7 +89,7 @@ const describe = (spec: Spec) => {
         :title="row.spec ? `${describe(row.spec)}\n${row.spec.path}` : row.label" @click="act(row)" @keydown="onKey($event, row)"
       >
         <span class="tree__lead">
-          <span v-if="row.open !== null" class="tree__fold" :class="{ 'is-open': row.open }" @click.stop="emit('toggle', row.key)"><AppIcon name="chevron-right" :size="12" /></span>
+          <span v-if="row.open !== null" class="tree__fold" :class="{ 'is-open': row.open }" @click.stop="emit('toggle', row.key)"><AppIcon name="chevron-right" :size="14" /></span>
           <span v-if="row.spec?.dispatchable" class="tree__box" @click.stop="emit('select', row, $event.shiftKey)">
             <input type="checkbox" tabindex="-1" :checked="selected.has(row.key)" :aria-label="`Select “${row.label}” to dispatch it`">
           </span>
@@ -113,8 +113,8 @@ const describe = (spec: Spec) => {
 .tree__row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: max(28px, var(--touch));
+  gap: 8px;
+  min-height: var(--h-control);
   padding: 0 8px 0 calc(8px + var(--level) * 14px);
   border: none;
   border-radius: var(--r-sm);
@@ -133,8 +133,8 @@ const describe = (spec: Spec) => {
 .tree__row.is-archived {
   color: var(--ink-3);
 }
-.tree__row--group {
-  margin-top: 4px;
+.tree__row:not(.tree__row--group) + .tree__row--group {
+  margin-top: 8px;
 }
 /* Before the name: the arrow of what has rows below it, and the box of what can be dispatched. */
 .tree__lead {
@@ -143,7 +143,7 @@ const describe = (spec: Spec) => {
   align-items: center;
   gap: 5px;
   align-self: stretch;
-  min-width: 12px;
+  min-width: 14px;
 }
 /* The arrow is easier to hit than it is wide. */
 .tree__fold {
@@ -151,7 +151,7 @@ const describe = (spec: Spec) => {
   align-items: center;
   justify-content: center;
   align-self: stretch;
-  width: 20px;
+  width: 22px;
   margin: 0 -4px;
   color: var(--ink-3);
 }
@@ -174,14 +174,9 @@ const describe = (spec: Spec) => {
   padding-left: 0;
 }
 .tree__box > input {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   margin: 0;
-}
-@media (pointer: coarse) {
-  .tree__row {
-    min-height: max(36px, var(--touch));
-  }
 }
 .tree__name {
   flex: 1;

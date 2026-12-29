@@ -88,7 +88,7 @@ it('looks for a file behind an icon in the bar', async () => {
   expect(() => field('Find a file')).toThrow();
   await press('Find a file');
   await fill(field('Find a file'), 'tax');
-  const found = () => [...document.querySelectorAll('[aria-label="Search results"] button')].map((b) => b.getAttribute('title'));
+  const found = () => [...document.querySelectorAll('[aria-label="Search results"] .entry-row__name')].map((name) => name.textContent);
   expect(found()).toEqual(['tax.ts']);
   await key(field('Find a file'), 'Enter');
   expect(title()).toBe('tax.ts');

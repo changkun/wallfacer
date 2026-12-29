@@ -135,7 +135,7 @@
   overscroll-behavior-x: contain;
   border-collapse: collapse;
   margin: 0 0 14px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   overflow-wrap: normal;
 }
 .prose-content table[data-goes-on] {
@@ -145,11 +145,12 @@
 .prose-content td code {
   white-space: nowrap;
 }
-.prose-content th,
-.prose-content td {
-  border-bottom: 1px solid var(--rule);
+.prose-content :is(th, td) {
   padding: 7px 24px 7px 0;
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.5;
   text-align: left;
+  vertical-align: top;
 }
 .prose-content :is(th, td):last-child {
   padding-right: 0;
@@ -159,7 +160,15 @@
 }
 .prose-content th {
   font-weight: var(--fw-medium);
-  color: var(--ink-3);
+  color: var(--ink);
+}
+@media (max-width: 860px) {
+  .prose-content :is(th, td) {
+    padding-right: 16px;
+  }
+  .prose-content :is(th, td code) {
+    white-space: normal;
+  }
 }
 
 .prose-content a {

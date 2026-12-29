@@ -45,17 +45,20 @@ const saving = useAction(async () => {
 </template>
 
 <style scoped>
-/* On the page and not in a card: its words stand at the edge of what is around it. */
+/* On the page and not in a card: its words stand at the edge of what is around it, and no line
+   parts it from the changes below. */
 .ship-setup {
-  margin: 0 -14px 18px;
-  border-block: 1px solid var(--rule);
+  margin: 0 -14px 6px;
+}
+.ship-setup.row,
+.ship-setup :deep(.row) {
+  border-top: 0;
 }
 .ship-setup__foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--rule);
+  padding: 6px 14px;
 }
 </style>

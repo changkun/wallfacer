@@ -47,6 +47,8 @@ export interface Canvas {
   paint: (color: string) => void;
   /** Opens the field that looks for a text in the drawing. */
   find: () => void;
+  /** Opens the list of its keys. */
+  showKeys: () => void;
   /** Opens the dialog that saves a picture. */
   savePicture: () => void;
   /** Takes everything off the canvas, which can be undone. */
@@ -219,6 +221,7 @@ export async function openCanvas(host: HTMLElement, saved: Scene, drafts: Draft[
     },
     paint: (color) => api.updateScene({ appState: { viewBackgroundColor: color }, captureUpdate: CaptureUpdateAction.IMMEDIATELY }),
     find: () => { api.toggleSidebar({ name: 'default', tab: 'search', force: true }); },
+    showKeys: () => api.updateScene({ appState: { openDialog: { name: 'help' } } }),
     savePicture: () => api.updateScene({ appState: { openDialog: { name: 'imageExport' } } }),
     clear: () => api.updateScene({
       elements: api.getSceneElementsIncludingDeleted().map((e) => excalidraw.newElementWith(e as ExcalidrawElement, { isDeleted: true })),

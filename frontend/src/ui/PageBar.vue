@@ -8,6 +8,7 @@ import { RouterLink } from 'vue-router';
 import AppIcon from './AppIcon.vue';
 import AppMenu from './AppMenu.vue';
 import { barCommands, barIsTight, barMenuButton, barWidth, nameInBar, pageHasHeading, places, wayBack, type BarCommand } from './bar';
+import { sideEnd } from './sideList';
 import { NARROW, useMedia, useSize } from '../lib/useSize';
 
 const props = withDefaults(defineProps<{
@@ -40,7 +41,7 @@ const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
 </script>
 
 <template>
-  <header ref="bar" class="topbar frost" :class="{ 'topbar--tight': barIsTight }">
+  <header ref="bar" class="topbar frost" :class="{ 'topbar--tight': barIsTight }" :style="{ '--side': `${sideEnd}px` }">
     <slot name="before" />
     <RouterLink v-if="back" :to="back.to" class="icon-btn topbar__back" :aria-label="back.label" :title="back.label"><AppIcon name="back" /></RouterLink>
     <component :is="pageHasHeading ? 'span' : 'h1'" v-if="name" class="topbar__name">

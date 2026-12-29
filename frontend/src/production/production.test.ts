@@ -32,7 +32,6 @@ function on(part: string): string {
   if (!found) throw new Error(`there is no ${part}`);
   return wordsOf(found);
 }
-const production = () => press('Errors');
 /** Goes to the page of the settings that the link Setup leads to. */
 async function settings() {
   document.body.innerHTML = '';
@@ -49,7 +48,7 @@ test('an error names the release and the task that it came with', async () => {
   expect(on('Waiting')).toContain('Since v0.8.0, probably caused by “Weekly report”');
   await press('Details of TypeError: total is undefined');
   // What is open says each thing once.
-  expect(on('Waiting')).toMatch(/^TypeError: total is undefined ?Fix ?12 times for 5 people, first 3h ago, last 4m ago ?report\.js:12 ?Since v0\.8\.0, probably caused by Weekly report ?Open ?Revert ?Ignore$/);
+  expect(on('Waiting')).toMatch(/^Waiting ?TypeError: total is undefined ?Fix ?12 times for 5 people, first 3h ago, last 4m ago ?report\.js:12 ?Since v0\.8\.0, probably caused by Weekly report ?Open ?Revert ?Ignore$/);
   expect(control('Weekly report').getAttribute('href')).toBe('/board?task=t1');
   expect(control('Open error').getAttribute('href')).toBe('https://acme.sentry.example/71');
 });
@@ -64,9 +63,8 @@ test('says what becomes of the repair', async () => {
   }));
   // Only the one that came back needs the person.
   expect(on('Waiting')).toContain('one');
-  await production();
-  expect(on('Errors')).toContain('1 new error above');
-  const facts = [...document.querySelectorAll('.ship-row__fact')].map(wordsOf);
+  expect(on('Errors')).not.toContain('Back after the fix');
+  const facts = [...document.querySelectorAll('[aria-label="Waiting"] .ship-row__fact, [aria-label="Errors"] .ship-row__fact')].map(wordsOf);
   expect(facts.map((fact) => fact.replace('12× · ', ''))).toEqual([
     'Back after the fix in v0.8.1', 'Being fixed in “Total can be missing”', 'Fixed, not released yet', 'Fixed in v0.8.1, released 3h ago', 'Not seen since v0.8.1',
   ]);
@@ -94,7 +92,6 @@ test('says once from which work an error is, when each landing is a release', as
 
 test('an error that somebody works on cannot be put aside', async () => {
   await open(at({ errors: [anError({ repair: { task: { id: 't2', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] }));
-  await production();
   await press('Details of TypeError: total is undefined');
   expect(on('Errors')).toContain('Being fixed in Total');
   expect(buttons()).not.toContain('Ignore');
@@ -102,7 +99,6 @@ test('an error that somebody works on cannot be put aside', async () => {
 
 test('an older error can become a task as well', async () => {
   await open(at({ older: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
-  await production();
   await press('1 older');
   expect(control('Fix').title).toBe('Opens a new task for it');
   await press('Fix');
@@ -122,7 +118,6 @@ test('a task that repairs an error is read before an agent gets it', async () =>
     prompt: 'The users of this project have an error.',
     about: { kind: 'error', source: 's1', id: '71', title: 'TypeError: total is undefined', url: 'https://acme.sentry.example/71' },
   }]);
-  await production();
   expect(on('Errors')).toContain('Being fixed in “Total”');
 });
 
@@ -162,7 +157,6 @@ test('an error can be put aside, and is among the older ones', async () => {
   await press('Ignore');
   expect(server.sent(`POST ${FAULT}/aside`)).toHaveLength(1);
   expect(document.body.textContent).not.toContain('TypeError');
-  await production();
   await press('1 older');
   expect(on('Errors')).toContain('TypeError: total is undefined');
   expect(on('Errors')).toContain('Ignored');
@@ -173,7 +167,7 @@ test('an address that is down comes before everything else', async () => {
     sources: [{ source: address, known_at: minutesAgo(1), said: '' }],
     errors: [anError({ source: 'a1', tasks: [report], fault: { id: 'down-1', title: 'Returned 502 Bad Gateway', first: minutesAgo(10), url: 'https://tally.example/' } })],
   }));
-  expect(on('Waiting')).toMatch(/^tally\.example is down ?Since .+, Returned 502 Bad Gateway/);
+  expect(on('Waiting')).toMatch(/^Waiting ?tally\.example is down ?Since .+, Returned 502 Bad Gateway/);
   await pressLine('tally.example is down');
   expect(on('Waiting')).toContain('possibly since v0.8.0');
   expect(control('Revert')).toBeTruthy();
@@ -182,14 +176,12 @@ test('an address that is down comes before everything else', async () => {
 
 test('says that all is well, and which source does not answer', async () => {
   await open(at({ sources: [{ source: address, known_at: minutesAgo(1), said: '' }, { source: sentry, known_at: minutesAgo(120), problem: 'refused', said: '' }] }));
-  await production();
   expect(on('Errors')).toContain('tally.example is up.');
   expect(on('Errors')).toContain('Sentry, acme: The auth token is no longer valid. Showing data from 2h ago.');
 });
 
 test('does not say that an address answers when nobody knows', async () => {
   await open(at({ sources: [{ source: address, known_at: minutesAgo(9), problem: 'no_answer', said: '' }] }));
-  await production();
   expect(on('Errors')).toContain('tally.example:');
   expect(on('Errors')).not.toContain('tally.example is up.');
 });
@@ -237,7 +229,6 @@ test('a command that fails says what it printed', async () => {
 
 test('a source is removed after a question', async () => {
   const server = await open(at({ sources: [{ source: command, known_at: null, problem: 'failed', said: 'no such host' }] }), { 'DELETE /production/sources/c1': null });
-  await production();
   await press('Sources…');
   expect(on('Connected sources')).toContain('The command failed.');
   expect(on('Connected sources')).toContain('no such host');

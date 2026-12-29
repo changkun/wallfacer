@@ -193,6 +193,20 @@ What may lie beneath is text, which a blur turns into a ground a quarter to a ha
 as dark as its letters, or a picture, which stays as dark as it is. On a bar `--ink`
 can be read over anything, `--ink-2` over dense text and `--ink-3` over text.
 
+## A list at the side
+
+The specs, the files, the chats and the settings have a list at the left of the page. Its hairline
+goes from the top of the window to its foot, and the ground of the bar begins beside it. Below the bar
+the line made a corner with it, and the bar cut the list from the name that stands over it.
+
+- The element of the list has the class `.side-list` (`styles/side-list.css`), which draws the line
+  and leaves room for the bar.
+- It has the directive `v-side-list` (`ui/sideList.ts`) as well, which tells the bar where the list
+  ends (`--side`), also while the edge is dragged.
+- While the list has the page alone, as on a phone, the directive is false and the class is not
+  there: no line, and the bar lies over the list.
+- No list draws a line of its own at its right, and none adds room for the bar.
+
 ## Movement
 
 `styles/motion.css` has every movement, and `ui/motion.ts` those that depend on

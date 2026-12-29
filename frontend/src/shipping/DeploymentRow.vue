@@ -11,21 +11,16 @@ import ShippingRow from './ShippingRow.vue';
 const props = defineProps<{ folder: string; deployment: ShippingDeployment }>();
 const now = useNow();
 const fact = computed(() => deployedFact(props.deployment));
+/** One that waits has its button at the end of the line, so the time is among the words. */
+const when = computed(() => ago(props.deployment.at, now.value));
 </script>
 
 <template>
   <ShippingRow
-    :dot="fact.dot" :name="deployment.environment" :href="deployment.url || undefined"
-    :fact="`${fact.text} · ${ago(deployment.at, now)}`" :hint="dateTime(deployment.at, now)"
+    :dot="fact.dot" :state="fact.text" :name="deployment.environment" :href="deployment.url || undefined"
+    :mark="deployment.waits ? undefined : when" :hint="dateTime(deployment.at, now)"
   >
-    <CommitHash class="deployment__commit" :folder="folder" :commit="deployment.commit" />
-    <a v-if="deployment.waits && deployment.url" class="btn quiet lead" :href="deployment.url" target="_blank" rel="noopener">Approve</a>
+    <template #fact><template v-if="fact.dot !== 'ok'">{{ fact.text }} · </template><CommitHash :folder="folder" :commit="deployment.commit" /><template v-if="deployment.waits"> · {{ when }}</template></template>
+    <template v-if="deployment.waits && deployment.url" #default><a class="btn quiet lead" :href="deployment.url" target="_blank" rel="noopener">Approve</a></template>
   </ShippingRow>
 </template>
-
-<style scoped>
-.deployment__commit {
-  margin-right: 10px;
-  color: var(--ink-3);
-}
-</style>

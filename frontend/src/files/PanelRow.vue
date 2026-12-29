@@ -15,7 +15,7 @@ defineProps<{ name: string; facts: string; /** Said when the pointer rests on th
   display: block;
   width: 100%;
   min-height: var(--touch);
-  padding: 5px 8px;
+  padding: 5px 8px 5px 30px;
   border: none;
   border-radius: var(--r-sm);
   background: none;
@@ -40,7 +40,7 @@ defineProps<{ name: string; facts: string; /** Said when the pointer rests on th
   white-space: nowrap;
 }
 .panel-row__facts {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 </style>

@@ -13,7 +13,7 @@ test('where names would cover each other, the one that matters more is written',
   const at = (id: string, x: number, y: number, always?: boolean) => ({ id, name: `A long name ${id}`, point: { x, y }, always });
   expect([...namesWithRoom([at('a', 0, 0), at('b', 30, 0), at('c', 300, 0)]).keys()]).toEqual(['a', 'c']);
   expect([...namesWithRoom([at('b', 30, 0, true), at('a', 0, 0)]).keys()]).toEqual(['b']);
-  expect(namesWithRoom([at('a', 0, 0), at('b', 0, 36)]).get('a')).toEqual(['A long name a']);
+  expect(namesWithRoom([at('a', 0, 0), at('b', 0, 40)]).get('a')).toEqual(['A long name a']);
   expect(namesWithRoom([at('a', 0, 0), at('b', 68, 0)]).get('b')).toEqual(['A long name', 'b']);
   // A name does not run over the mark of the node below.
   expect([...namesWithRoom([at('a', 0, 0), at('b', 0, 25)]).keys()]).toEqual(['b']);
