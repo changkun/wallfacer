@@ -85,7 +85,7 @@ test('on a phone a row of the agenda has the start and the name', async () => {
 test('a day of the agenda has no year, also when the next one begins', async () => {
   const newYear = new Date(2027, 0, 1).getTime();
   const entry = { key: 'e', title: 'Brunch', start: newYear, end: addDays(newYear, 1), allDay: true };
-  await show(AgendaView, { props: { entries: [entry], from: addDays(newYear, -1), to: addDays(newYear, 1), now: addDays(newYear, -1), chosen: '' } });
+  await show(AgendaView, { pinia: stores(), props: { entries: [entry], from: addDays(newYear, -1), to: addDays(newYear, 1), now: addDays(newYear, -1), chosen: '' } });
   expect(days()).toEqual([expect.stringMatching(/^Today ?Dec 31/), expect.stringMatching(/^Tomorrow ?Jan 1 ?All day/)]);
 });
 
