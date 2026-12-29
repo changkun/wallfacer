@@ -3,7 +3,7 @@
 // the checks (checks.mjs) use the same list. Controls are found by the names a
 // person sees.
 import { CHAT, TASK } from './ids.mjs';
-import { issuesOf } from './issues.mjs';
+import { issuesOf, noTracker } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
@@ -732,6 +732,7 @@ export const SCENES = {
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
+  'new-task-issues-none': { at: '/board', before: steps(onGitHub, noTracker), open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByText('Connect Linear').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: steps(inColumn('Done'), press('Trash')) },
   archive: { at: '/board', open: steps(inColumn('Done'), press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },

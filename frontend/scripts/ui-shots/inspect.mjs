@@ -150,14 +150,22 @@ export function inspect({ foreign }) {
     for (const el of around.querySelectorAll('*')) {
       if (button.contains(el) || el.contains(button) || !visible(el) || !shown(el)) continue;
       const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-      if (!own && !isDrawn(el)) continue;
+      const drawn = isDrawn(el) && !el.matches('.btn.quiet:not(.lead)'); // one of words has a ground only while it has the focus
+      if (!own && !drawn && !el.matches('svg')) continue;
       const range = document.createRange(); range.selectNodeContents(el);
-      const r = isDrawn(el) ? el.getBoundingClientRect() : range.getBoundingClientRect();
+      const r = own && !drawn ? range.getBoundingClientRect() : el.getBoundingClientRect();
       if (r.bottom <= box.top + 2 ? box.top - r.bottom < 60 : r.top >= box.bottom - 2 && r.top - box.bottom < 60) edges.push(r);
     }
+    const at = (side, x) => edges.some((r) => Math.abs(r[side] - x) <= 1);
+    // One that stands right at one side can end at the other where some word happens to end.
+    if (at('left', words.left) || at('right', words.right)) continue;
+    // What opens a group stands as the heads of the other groups do.
+    if (button.matches('[aria-expanded]') && all.some((e) => e.matches('header svg') && shown(e) && Math.abs(e.getBoundingClientRect().left - words.left) <= 1)) continue;
+    // One of several beside each other stands on no edge but at the end of their line.
+    const beside = [...button.parentElement.children].filter((e) => e !== button && visible(e)).map((e) => e.getBoundingClientRect()).filter((r) => r.top < box.bottom && r.bottom > box.top);
+    const isLast = { left: !beside.some((r) => r.right <= box.left + 1), right: !beside.some((r) => r.left >= box.right - 1) };
     for (const side of ['left', 'right']) {
-      const at = (x) => edges.some((r) => Math.abs(r[side] - x) <= 1);
-      if (at(box[side]) && !at(words[side])) say(`the words of a button do not stand on the ${side} edge of what is around them`, button, `(${Math.abs(box[side] - words[side]).toFixed(0)}px)`);
+      if (isLast[side] && at(side, box[side])) say(`the words of a button do not stand on the ${side} edge of what is around them`, button, `(${Math.abs(box[side] - words[side]).toFixed(0)}px)`);
     }
   }
 
@@ -272,13 +280,14 @@ export function inspect({ foreign }) {
   for (const icon of all.filter((el) => el.matches('svg.app-icon'))) {
     const around = icon.parentElement;
     if (/flex|grid/.test(style(around).display)) continue;
-    const words = [...around.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-    if (!words.length) continue;
+    if (!shown(icon) || ![...around.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) continue;
+    // It can follow the last word as well as stand before the first.
+    const words = document.createTreeWalker(around, NodeFilter.SHOW_TEXT, (n) => (/[^\s\u2060]/.test(n.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
     const range = document.createRange();
-    range.selectNodeContents(words[0]);
-    const line = range.getClientRects()[0];
+    const lines = [];
+    while (words.nextNode()) { range.selectNodeContents(words.currentNode); lines.push(...range.getClientRects()); }
     const box = icon.getBoundingClientRect();
-    if (line && (box.bottom <= line.top + 1 || box.top >= line.bottom - 1)) say('an icon is on another line than its words', around);
+    if (lines.every((line) => box.bottom <= line.top + 1 || box.top >= line.bottom - 1)) say('an icon is on another line than its words', around);
   }
 
   // 8. The bar names the page, and no heading below says it again; the small word over a group of a
@@ -308,7 +317,7 @@ export function inspect({ foreign }) {
     const row = el.closest(`li, .release__line, .pick, [data-task]${covers ? ', .row' : ''}`);
     return !!row && row.getBoundingClientRect().height >= 39.5 && (covers || style(row).cursor === 'pointer');
   };
-  const LIES_OVER = '.frost, .pane-edge, .chat-window, [role=menu], [role=listbox], [role=dialog]';
+  const LIES_OVER = '.frost, .pane-edge, .chat-window, .search-list, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
     for (const el of all.filter((e) => e.matches(CONTROL) && style(e).pointerEvents !== 'none' && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);
