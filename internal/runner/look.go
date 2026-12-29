@@ -23,7 +23,7 @@ import (
 // work was begun from when the target is gone.
 func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, error) {
 	if copied := task.WorktreePaths[folder]; foldercopy.Is(copied) {
-		return foldercopy.FirstCommit(copied)
+		return foldercopy.FirstCommit(ctx, copied)
 	}
 	if base, err := ForkPoint(ctx, task, folder); err == nil {
 		return base, nil
@@ -92,7 +92,7 @@ func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) erro
 	from := p.base
 	if p.plain {
 		var err error
-		if from, err = foldercopy.FirstCommit(p.worktree); err != nil {
+		if from, err = foldercopy.FirstCommit(ctx, p.worktree); err != nil {
 			return err
 		}
 	}

@@ -13,6 +13,7 @@
 package foldercopy
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
@@ -26,10 +27,11 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/dircp"
 	"latere.ai/x/pkg/gitutil"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitpast"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -95,12 +97,29 @@ func Is(dir string) bool {
 }
 
 // FirstCommit returns the commit of the copy that is the folder as it was.
-func FirstCommit(dir string) (string, error) {
-	out, err := cmdexec.Git(dir, "rev-list", "--max-parents=0", "HEAD").Output()
+func FirstCommit(ctx context.Context, dir string) (string, error) {
+	first, err := FirstCommits(ctx, dir)
 	if err != nil {
-		return "", fmt.Errorf("find the first commit of %s: %w", dir, err)
+		return "", err
 	}
-	return strings.Fields(out + " HEAD")[0], nil
+	return first[0], nil
+}
+
+// FirstCommits returns the commits of a copy that are built on none. There are several when an agent
+// has merged another history.
+func FirstCommits(ctx context.Context, dir string) ([]string, error) {
+	head, err := gitref.Tip(ctx, dir, "HEAD")
+	if err == nil && head == "" {
+		err = errors.New("there is no commit")
+	}
+	var out string
+	if err == nil {
+		out, err = gitpast.Ask(ctx, dir, "rev-list", "--max-parents=0", head)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find the first commit of %s: %w", dir, err)
+	}
+	return strings.Fields(out), nil
 }
 
 func recordFile(dir string) string { return filepath.Join(dir, ".git", "wallfacer-folder.json") }

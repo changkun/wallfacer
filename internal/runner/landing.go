@@ -704,7 +704,7 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 	base := p.base
 	if p.plain {
 		var err error
-		if base, err = foldercopy.FirstCommit(p.worktree); err != nil {
+		if base, err = foldercopy.FirstCommit(ctx, p.worktree); err != nil {
 			return err
 		}
 	}
@@ -940,7 +940,7 @@ func short(commit string) string { return commit[:min(8, len(commit))] }
 // copyDiff returns what the work has changed in the copy of a folder. The copy is
 // gone afterwards, and with it the way to ask.
 func copyDiff(ctx context.Context, copied string) (string, error) {
-	first, err := foldercopy.FirstCommit(copied)
+	first, err := foldercopy.FirstCommit(ctx, copied)
 	if err != nil {
 		return "", err
 	}

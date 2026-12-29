@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitpast"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -64,8 +65,12 @@ type unpublishedCommit struct {
 // unpublished returns the commits of the branch that none of others has, each after its
 // parents, so the last one is that of the branch.
 func unpublished(ctx context.Context, worktree string, others []string) ([]unpublishedCommit, error) {
-	args := []string{"log", "-z", "--reverse", "--topo-order", "--date=raw", "--format=%H%x00%P%x00%an%x00%ae%x00%ad%x00%B", "HEAD", "--not"}
-	out, err := cmdexec.Git(worktree, append(append(args, others...), "--")...).WithContext(ctx).Output()
+	at, err := hashes(ctx, worktree, append([]string{"HEAD"}, others...)...)
+	var out string
+	if err == nil {
+		args := []string{"log", "-z", "--reverse", "--topo-order", "--date=raw", "--format=%H%x00%P%x00%an%x00%ae%x00%ad%x00%B", at[0], "--not"}
+		out, err = gitpast.Ask(ctx, worktree, append(append(args, at[1:]...), "--")...)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read the messages of the branch in %s: %w", worktree, err)
 	}

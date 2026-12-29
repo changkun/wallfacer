@@ -21,6 +21,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitpast"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
@@ -110,7 +111,7 @@ func Apart(ctx context.Context, dir, a, b string) (onlyA, onlyB int, err error) 
 	if at[0] == at[1] {
 		return 0, 0, nil
 	}
-	out, err := ofHistory(ctx, dir, "rev-list", "--count", "--left-right", at[0]+"..."+at[1], "--")
+	out, err := gitpast.Ask(ctx, dir, "rev-list", "--count", "--left-right", at[0]+"..."+at[1], "--")
 	if err != nil {
 		return 0, 0, fmt.Errorf("compare %s with %s in %s: %w", a, b, dir, err)
 	}
@@ -148,13 +149,13 @@ func Missing(ctx context.Context, dir string, refs ...string) (int, error) {
 		head := at[0]
 		others := slices.DeleteFunc(at[1:], func(commit string) bool { return commit == head })
 		if len(others) > 0 {
-			count, err = ofHistory(ctx, dir, append(append([]string{"rev-list", "--count"}, others...), "--not", head, "--")...)
+			count, err = gitpast.Ask(ctx, dir, append(append([]string{"rev-list", "--count"}, others...), "--not", head, "--")...)
 		}
 	}
 	if err != nil {
 		return 0, fmt.Errorf("compare %s with %s: %w", dir, strings.Join(refs, " and "), err)
 	}
-	return strconv.Atoi(count)
+	return strconv.Atoi(strings.TrimSpace(count))
 }
 
 // Alone counts the commits up to one that no branch has, here or on a remote.

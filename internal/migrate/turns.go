@@ -5,6 +5,7 @@ package migrate
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -181,7 +182,7 @@ func recordCopy(dir string) {
 // recordFirst takes the first commit of a copy for its origin. It is checked out beside the
 // copy, so that its files have the form that the ones of the copy had.
 func recordFirst(dir string) error {
-	first, err := foldercopy.FirstCommit(dir)
+	first, err := foldercopy.FirstCommit(context.Background(), dir)
 	if err != nil {
 		return err
 	}
