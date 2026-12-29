@@ -166,7 +166,7 @@ test('a press has an agent repair the branch, and the page names the task', asyn
 test('what a pull request needs is sent to the agent of its task', async () => {
   const pull = aPull({ ready: true, merge: 'now', review: 'changes_requested', asked_by: ['anna'], tell: true });
   const server = await open(aPage({ coming: [work('Faster search', { pull })] }), { 'POST /shipping/tell': { task: { id: 'Faster search', title: 'Faster search' }, works: false } });
-  await press('Send to the agent');
+  await press('Send to agent');
   expect(server.sent('POST /shipping/tell')).toEqual([{ folder: '/code/tally', number: 8 }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Sent to the agent of “Faster search”']);
 });

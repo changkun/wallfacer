@@ -174,8 +174,8 @@ describe('what else can be done', () => {
   it('opens as a menu by a key, and Escape goes back to the field', async () => {
     await openSearch();
     await key(field(), 'Enter', { altKey: true });
-    expect(menu()).toEqual(['Done', 'Test', 'Sync', 'Changes', 'History']);
-    expect(focused().textContent).toContain('Done');
+    expect(menu()).toEqual(['Accept', 'Test', 'Sync', 'Changes', 'History']);
+    expect(focused().textContent).toContain('Accept');
     await key(focused(), 'Escape');
     expect(menu()).toEqual([]);
     expect(isOpen()).toBe(true);

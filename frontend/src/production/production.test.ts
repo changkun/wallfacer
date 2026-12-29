@@ -97,7 +97,7 @@ test('an older error can become a task as well', async () => {
   await production();
   await press('1 older');
   await press('Fix it');
-  expect(textIn(field('What the agent should do'))).toBe('Repair it.');
+  expect(textIn(field('Prompt'))).toBe('Repair it.');
 });
 
 test('a task that repairs an error is read before an agent gets it', async () => {
@@ -105,7 +105,7 @@ test('a task that repairs an error is read before an agent gets it', async () =>
     [`GET ${FAULT}`]: { ...anError(), prompt: 'The users of this project have an error.' }, 'POST /tasks': { id: 't9' },
   });
   await press('Fix it');
-  expect(textIn(field('What the agent should do'))).toBe('The users of this project have an error.');
+  expect(textIn(field('Prompt'))).toBe('The users of this project have an error.');
   expect(document.body.textContent).not.toContain('One task for each paragraph'); // it is one error
   server.says.state = at({ errors: [anError({ repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
   await press('Add task');
@@ -120,11 +120,11 @@ test('a task that repairs an error is read before an agent gets it', async () =>
 test('what was changed in the task is not lost without a question', async () => {
   await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
   await press('Fix it');
-  await fill(field('What the agent should do'), 'Repair it, and say why.');
+  await fill(field('Prompt'), 'Repair it, and say why.');
   await press('Close');
   expect(document.body.textContent).toContain('Discard this task?');
   await press('Keep editing');
-  expect(textIn(field('What the agent should do'))).toBe('Repair it, and say why.');
+  expect(textIn(field('Prompt'))).toBe('Repair it, and say why.');
 });
 
 test('an error can be put aside, and is among the older ones', async () => {

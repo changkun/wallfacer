@@ -136,7 +136,7 @@ it('keeps what it has while the connection is lost, and then shows what is there
   FakeSocket.held()[0].close();
   await settle();
   await connection('away');
-  expect(words()).toContain('No connection to Wallfacer. What you see may be out of date.');
+  expect(words()).toContain('No connection to Wallfacer. Reconnecting…');
   expect(titles('In progress')).toEqual(['a', 'b']);
 
   FakeSocket.there = true;
@@ -201,7 +201,7 @@ it('opens a task to write to its person', async () => {
   await begins([shows()], [person('ada'), person('bo'), person('chen')]);
   await press('parser');
   expect(at()).toBe('/o/acme?board=shown&task=parser');
-  expect(state()).toEqual(['Waiting', 'Needs Bo', 'Last changed 2h ago']);
+  expect(state()).toEqual(['Waiting', 'Needs Bo', 'Updated 2h ago']);
   expect([fact('Assignee'), fact('Workspace'), fact('Pull request')]).toEqual(['Bo', 'Bank', '#12']);
   expect(wordsOf(dialog())).toContain('Visible to everyone in Acme. The agent sees it only if Bo forwards it.');
 
