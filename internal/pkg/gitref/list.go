@@ -89,6 +89,9 @@ func addFiles(repo gitfolder.Place, folder string, found map[string]Ref) bool {
 		if err != nil {
 			return err
 		}
+		if d.Type()&fs.ModeSymlink != 0 { // which can be another name, or a folder that is elsewhere
+			return errOnlyGit
+		}
 		if name := d.Name(); path != top && (strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".lock")) { // which no ref is called
 			if d.IsDir() {
 				return fs.SkipDir

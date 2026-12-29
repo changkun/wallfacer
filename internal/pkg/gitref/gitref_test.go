@@ -85,6 +85,18 @@ func TestTheAnswersOfGit(t *testing.T) {
 			must(t, os.Mkdir(dir, 0o755))
 			return dir
 		}, false},
+		"a link as another name": {func(t *testing.T, repo string) string {
+			run(t, repo, "-c", "core.preferSymlinkRefs=true", "symbolic-ref", "HEAD", "refs/heads/main")
+			return repo
+		}, false},
+		"branches in another folder": {func(t *testing.T, repo string) string {
+			heads, elsewhere := filepath.Join(repo, ".git", "refs", "heads"), filepath.Join(t.TempDir(), "heads")
+			must(t, os.Rename(heads, elsewhere))
+			if err := os.Symlink(elsewhere, heads); err != nil {
+				t.Skip("this account can make no links")
+			}
+			return repo
+		}, false},
 		"another working copy": {func(t *testing.T, repo string) string {
 			dir := filepath.Join(t.TempDir(), "other")
 			run(t, repo, "worktree", "add", "-q", "-b", "other", dir, "main")

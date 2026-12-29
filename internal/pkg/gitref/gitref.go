@@ -104,7 +104,11 @@ func read(repo gitfolder.Place, name string) (place, bool) {
 		if !isKnown(name) {
 			return place{}, false
 		}
-		content, err := os.ReadFile(filepath.Join(home(repo, name), filepath.FromSlash(name)))
+		file := filepath.Join(home(repo, name), filepath.FromSlash(name))
+		if _, err := os.Readlink(file); err == nil { // the older way of git to give a ref another name
+			return place{}, false
+		}
+		content, err := os.ReadFile(file)
 		if errors.Is(err, fs.ErrNotExist) {
 			commit, ok := packed(repo, name)
 			return place{name, commit}, ok
