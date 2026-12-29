@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The tasks that need the person and those at work, as rows that open them.
-import { computed, onBeforeUnmount } from 'vue';
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
 import { ago, elapsed } from '../lib/format';
@@ -9,15 +9,14 @@ import { BOARD, taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { taskName } from './dependencies';
-import { reasonOf, useWorkNow, workIsListed } from './now';
+import { listsWork, reasonOf, useWorkNow } from './now';
 
 /** So many of each are there at once; the board has all of them. */
 const MOST = 4;
 
 const now = useNow();
 const { needs, atWork } = useWorkNow();
-workIsListed.value = true;
-onBeforeUnmount(() => { workIsListed.value = false; });
+listsWork();
 
 const row = (task: Task, glyph: Glyph, says: string, time: string) => ({ id: task.id, name: taskName(task), glyph, says, time });
 const groups = computed(() => [

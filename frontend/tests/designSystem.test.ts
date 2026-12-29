@@ -449,6 +449,23 @@ describe('what a component may set by itself', () => {
     expect(sizes, 'sizes that have a token').toEqual([]);
   });
 
+  // A date that is chosen makes the line longer than a phone is wide.
+  it('the options of a task stay in one line on a phone, and its schedule has rows for a finger', () => {
+    const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
+    expect(onPhone).toMatch(/\.option-line \{\s*flex-wrap: nowrap;\s*overflow-x: auto;/);
+    expect(rules.find(({ at }) => at === 'ScheduleField.vue .schedule-field__ways > button')!.does).toContain('var(--touch)');
+  });
+
+  // On a phone a button is twice as high as the line it stands in. A distance of its own from the
+  // top put each of them at another height.
+  it('the buttons in the head of a dialog are centered on its first line', () => {
+    const inHead = rules.filter(({ on }) => /dialog-(head|title)/.test(on));
+    const does = (selector: string) => inHead.filter(({ on }) => on.trim() === selector).map((r) => r.does).join(' ');
+    expect(does('.dialog-title')).toContain('line-height: var(--head-line)');
+    expect(does('.dialog-head__side')).toMatch(/align-items: center;[\s\S]*(?<!-)height: var\(--head-line\)/);
+    expect(inHead.filter(({ does: d }) => /margin(-top)?:\s*-/.test(d)).map(({ at }) => at), 'moved by hand').toEqual([]);
+  });
+
   // It is dark in most palettes, also in the light theme, so nothing on a page can lie on it.
   it('only the window has the ground of the window', () => {
     expect(where('--bg-deep').filter((at) => !/^(palettes\.css|AppearanceTab\.vue \.palette__swatch)/.test(at))).toEqual(['AppLayout.vue .app-shell']);

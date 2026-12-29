@@ -113,7 +113,7 @@ const phone = useMedia('(max-width: 720px)');
       <MarkdownField v-if="!task && !over && form.steps.task !== undefined" v-model="form.steps.task" :rows="3" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" />
       <input v-if="options.shows('place')" ref="place" v-model="form.place" type="text" class="field" aria-label="Location" placeholder="Place or link" autocomplete="off" @blur="options.open.place = false">
       <textarea v-if="options.shows('text')" ref="text" v-model="form.text" class="field" rows="3" aria-label="Description" placeholder="Description" @blur="options.open.text = false" />
-      <OptionLine :options="options.line">
+      <OptionLine :options="options">
         <AutomationField v-if="!task && !over" v-model="form.steps" />
         <AppSelect v-if="!task && !over" v-model="form.remind" :options="reminders(form.allDay)" :text="form.remind === NO_REMINDER ? 'Reminder' : undefined" aria-label="Reminder" title="Reminder" inline icon="bell" :usual="form.remind === NO_REMINDER" />
         <RepeatField v-if="!event?.occurrence && !event?.other_repeat" v-model:again="form.again" v-model:days="form.days" v-model:until="form.until" :from="task ? undefined : form.day" />
