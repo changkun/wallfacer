@@ -829,6 +829,8 @@ export interface ChatMessage {
   plan_round?: number;
   /** Tasks are those that a command of the person has made. */
   tasks?: string[];
+  /** NewSpecs are those that the message, or the agent with this reply, has made. */
+  new_specs?: NewSpec[];
 }
 
 /** chatMode is what a chat is about. */
@@ -1941,6 +1943,12 @@ export interface NewBoardTask extends BoardTaskText {
 /** NewLead says who leads a project from now on. */
 export interface NewProjectLead {
   person: string;
+}
+
+/** A NewSpec is a spec that was made in a chat. */
+export interface NewSpec {
+  path: string;
+  folder: string;
 }
 
 /** A Release is one that is newer than the program that runs. */

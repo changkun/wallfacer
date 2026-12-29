@@ -256,39 +256,48 @@ var (
 	ErrSpecWithoutPath  = errors.New("the command names no path")
 )
 
+// A NewSpec is a spec that was made in a chat.
+//
+//ts:export NewSpec
+type NewSpec struct {
+	Path   string `json:"path"`
+	Folder string `json:"folder"`
+}
+
 // CreateNamedSpec creates the spec that a message asks for in its first line,
 // /spec-new, as the command /create does, in the folder that [spec.HomeOf] names. It
 // returns the message without that line, so that the agent does not repeat it, and the
-// path of the spec. A message that asks for none comes back as it is.
+// spec. A message that asks for none comes back as it is.
 //
-// A path that is taken gets a number. An error next to a path is
+// A path that is taken gets a number. An error next to a spec is
 // ErrSpecNotListed: the spec was created.
-func CreateNamedSpec(message string, folders []string, now time.Time) (rest, path string, err error) {
+func CreateNamedSpec(message string, folders []string, now time.Time) (rest string, made NewSpec, err error) {
 	head, rest, _ := strings.Cut(strings.TrimLeft(message, " \t\r\n"), "\n")
 	if !strings.HasPrefix(head, "/spec-new") {
-		return message, "", nil
+		return message, NewSpec{}, nil
 	}
 	d := parseDirective(head)
 	if d == nil {
-		return message, "", ErrSpecWithoutPath
+		return message, NewSpec{}, ErrSpecWithoutPath
 	}
 	// A title without a letter or digit makes a path without a name.
 	if base := filepath.Base(d.Path); strings.TrimSuffix(base, filepath.Ext(base)) == "" {
-		return message, "", ErrSpecWithoutTitle
+		return message, NewSpec{}, ErrSpecWithoutTitle
 	}
 	d.Path = resolveUniqueSpecPath(folders, d.Path)
-	err = scaffoldDirective(spec.HomeOf(folders, spec.Track(d.Path)).Folder, *d, now)
+	made = NewSpec{Path: d.Path, Folder: spec.HomeOf(folders, spec.Track(d.Path)).Folder}
+	err = scaffoldDirective(made.Folder, *d, now)
 	if err != nil && !errors.Is(err, ErrSpecNotListed) {
-		return message, "", err
+		return message, NewSpec{}, err
 	}
-	return strings.TrimLeft(rest, "\n"), d.Path, err
+	return strings.TrimLeft(rest, "\n"), made, err
 }
 
 // CreateRequestedSpecs creates the specs that an agent asked for in what it said,
 // in the folder of the spec that the chat is about, or else in the one that has the track.
-// It returns a message for the chat about each that was not created, or not listed. One
-// that fails does not stop the others.
-func CreateRequestedSpecs(folders []string, said []string, focused string, now time.Time) []Message {
+// It returns those that it has created, and a message for the chat about each that was not
+// created, or not listed. One that fails does not stop the others.
+func CreateRequestedSpecs(folders []string, said []string, focused string, now time.Time) (made []NewSpec, problems []Message) {
 	if about, found := spec.Find(folders, focused); found {
 		folders = []string{about.Folder}
 	}
@@ -298,11 +307,15 @@ func CreateRequestedSpecs(folders []string, said []string, focused string, now t
 			scanner.scanLine(line)
 		}
 	}
-	var problems []Message
 	for _, d := range scanner.found() {
-		if err := scaffoldDirective(spec.HomeOf(folders, spec.Track(d.Path)).Folder, d, now); err != nil {
+		folder := spec.HomeOf(folders, spec.Track(d.Path)).Folder
+		err := scaffoldDirective(folder, d, now)
+		if err != nil {
 			problems = append(problems, Note(DirectiveProblem(d.Path, err), focused, ""))
 		}
+		if err == nil || errors.Is(err, ErrSpecNotListed) {
+			made = append(made, NewSpec{Path: d.Path, Folder: folder})
+		}
 	}
-	return problems
+	return made, problems
 }

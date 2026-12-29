@@ -43,8 +43,9 @@ type agentTurn struct {
 	instructions agentsession.Instructions
 	on           harness.Pick
 	focusedSpec  string
-	focusedTask  string // task named by the message
-	pinnedTask   string // task the thread refines, empty when it plans specs
+	newSpec      *agentsession.NewSpec // the one that the message made
+	focusedTask  string                // task named by the message
+	pinnedTask   string                // task the thread refines, empty when it plans specs
 	specsBefore  []agentsession.SpecsSnapshot
 	vagueBefore  map[string]spec.VagueTexts // by folder
 	takeNewSpecs func()                     // gives the project the specs that the turn has written
@@ -253,18 +254,17 @@ func (t agentTurn) saveSession(id string, told agentsession.Told) {
 func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agentsession.Reply) {
 	text := reply.Words()
 	t.answerComments(text)
-	var round int
+	var round specRound
 	var promptErr error
-	var finished string // what became of the spec that the message finishes
 	if t.pinnedTask != "" {
 		var prompt string
 		if text, prompt = agentsession.SplitTaskPrompt(text); prompt != "" {
-			if round, promptErr = t.changePrompt(ctx, prompt); promptErr == nil {
+			if round.number, promptErr = t.changePrompt(ctx, prompt); promptErr == nil {
 				t.knows(aboutTask(ctx, h.runner.Prompts(), t.store, t.pinnedTask))
 			}
 		}
 	} else {
-		round, finished = h.applySpecRound(ctx, t, reply.Said, text)
+		round = h.applySpecRound(ctx, t, reply.Said, text)
 	}
 	if text == "" {
 		return
@@ -276,14 +276,15 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 		FocusedSpec: t.focusedSpec,
 		FocusedTask: t.focusedTask,
 		Events:      reply.Events(),
-		PlanRound:   round,
+		PlanRound:   round.number,
+		NewSpecs:    round.made,
 	})
 	if promptErr != nil {
 		slog.Warn("agent turn: the reply did not become the task's prompt", "task", t.pinnedTask, "err", promptErr)
 		t.append(t.note(t.explainKeptPrompt(ctx)))
 	}
-	if finished != "" {
-		t.append(t.note(finished))
+	if round.finished != "" {
+		t.append(t.note(round.finished))
 	}
 	t.threads.Touch(t.threadID)
 }
@@ -335,13 +336,21 @@ func (t agentTurn) append(m agentsession.Message) {
 	}
 }
 
+// A specRound is what a reply did to the specs.
+type specRound struct {
+	number   int // of its commits, or 0 when no spec changed
+	made     []agentsession.NewSpec
+	finished string // what the chat says of the spec that the message finishes
+}
+
 // applySpecRound creates the specs the reply asks for, completes the one that the message
 // finishes, makes vague ones drafted that now have a text, and commits every spec the round
-// wrote, one commit per workspace. It returns the number of the round, or 0 when no spec
-// changed, and what the chat says of the finished spec.
-func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) (round int, finished string) {
+// wrote, one commit per workspace.
+func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) (round specRound) {
 	if len(t.workspaces) > 0 {
-		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces, said, t.focusedSpec, time.Now().UTC()) {
+		var problems []agentsession.Message
+		round.made, problems = agentsession.CreateRequestedSpecs(t.workspaces, said, t.focusedSpec, time.Now().UTC())
+		for _, m := range problems {
 			t.append(m)
 		}
 	}
@@ -349,7 +358,8 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 	t.takeNewSpecs()
 
 	written := t.writtenSpecs(ctx) // by the agent, so before Wallfacer changes one
-	finished, change := t.finishSpec()
+	var change spec.Change
+	round.finished, change = t.finishSpec()
 	changes := t.draftSpecs()
 	if t.finishes != nil {
 		folder := t.finishes.file.Folder
@@ -368,12 +378,12 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 			slog.Warn("planning commit failed", "workspace", specs.Workspace, "err", err)
 			continue
 		}
-		round = max(round, n)
+		round.number = max(round.number, n)
 		if n > 0 && t.lands(ctx, specs.Workspace) == shipchoice.LandPush {
 			pushBranch(ctx, specs.Workspace)
 		}
 	}
-	return round, finished
+	return round
 }
 
 // draftSpecs makes the vague specs drafted whose text the round has written, and returns the

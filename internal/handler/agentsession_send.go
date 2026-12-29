@@ -384,6 +384,9 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 	if refused != nil {
 		return refused
 	}
+	if t.newSpec != nil {
+		message.FocusedSpec, message.NewSpecs = t.newSpec.Path, []agentsession.NewSpec{*t.newSpec}
+	}
 
 	// The first message decides what the chat is about, also when the agent
 	// fails to answer it.
@@ -409,7 +412,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 }
 
 // buildPrompt turns the message into what the agent is asked. A command that
-// names a new spec creates it, and the turn is about that spec from then on. The
+// names a new spec creates it, and the chat is about that spec from then on. The
 // notice is for the chat, when the spec could not be listed.
 func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agentsession.Message, refused *refusal) {
 	t.prompt = t.message
@@ -462,10 +465,10 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 		return nil, &refusal{failure: failNoWorkspace}
 	}
 	now := time.Now().UTC()
-	rest, path, err := agentsession.CreateNamedSpec(t.prompt, t.workspaces, now)
+	rest, made, err := agentsession.CreateNamedSpec(t.prompt, t.workspaces, now)
 	switch {
-	case err != nil && path != "":
-		note := agentsession.Note(agentsession.DirectiveProblem(path, err), path, "")
+	case err != nil && made.Path != "":
+		note := agentsession.Note(agentsession.DirectiveProblem(made.Path, err), made.Path, "")
 		notice = &note
 	case errors.Is(err, agentsession.ErrSpecWithoutTitle):
 		return nil, &refusal{failure: failChatSpecWithoutTitle}
@@ -474,8 +477,8 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 	case err != nil:
 		return nil, &refusal{failure: failChatSpecCommand, cause: err}
 	}
-	t.prompt = specLine(t.whereIs(path)) + rest
-	t.focusedSpec = cmp.Or(t.focusedSpec, path)
+	t.prompt = specLine(t.whereIs(made.Path)) + rest
+	t.newSpec, t.focusedSpec = &made, made.Path
 	return notice, nil
 }
 

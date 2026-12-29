@@ -78,17 +78,17 @@ func TestCreate(t *testing.T) {
 		if !ok || !strings.HasSuffix(expanded, "\n\n"+asked+"\n") {
 			t.Errorf("/create %q does not end with what was asked: %q", asked, expanded)
 		}
-		rest, path, err := CreateNamedSpec(expanded, []string{folder}, time.Now())
-		if err != nil || path != "specs/default/"+want.file+".md" {
-			t.Errorf("/create %q makes %q, %v, want %s", asked, path, err, want.file)
+		rest, made, err := CreateNamedSpec(expanded, []string{folder}, time.Now())
+		if err != nil || made.Path != "specs/default/"+want.file+".md" {
+			t.Errorf("/create %q makes %q, %v, want %s", asked, made.Path, err, want.file)
 			continue
 		}
 		if !strings.HasPrefix(rest, "This spec is new.") {
 			t.Errorf("/create %q asks the agent %q", asked, rest)
 		}
-		made, err := spec.ParseFile(filepath.Join(folder, path))
-		if err != nil || made.Title != want.title {
-			t.Errorf("/create %q has the title %q, %v, want %q", asked, made.Title, err, want.title)
+		read, err := spec.ParseFile(filepath.Join(folder, made.Path))
+		if err != nil || read.Title != want.title {
+			t.Errorf("/create %q has the title %q, %v, want %q", asked, read.Title, err, want.title)
 		}
 	}
 }
