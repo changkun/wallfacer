@@ -53,7 +53,7 @@ After a task is stored, an agent writes a short title for it in the background, 
 
 `PATCH …/tasks/{id}` changes a task. Its tags and dependencies can change at any time, and everything else while it is in the backlog. While it is waiting or has failed, its `budget` can change too, always as a whole. `was` in the request has the `prompt` and the `criteria` that a new text was written for, as far as it changes them. The store compares both under its lock, and when the task has another text by now, the answer is 409 `task_text_changed` with the present text in `details`. Nothing is changed then, and the form of the console shows both texts. A request without `was` writes over what is there, and so does the prompt of a retry, because the one before it stays in the history of the task. The prompt can also be changed in a chat about the task while it is in the backlog or waiting, see [Task Prompts](plan-mode.md#chats-about-a-task).
 
-Of the statuses, a request can set three: `in_progress` starts a task from the backlog, `backlog` retries one that has run, and `cancelled` cancels it. Every other status is refused, because only an agent or a commit brings a task there. If a request changes a task and starts it, the agent gets the task as changed.
+Of the statuses, a request can set three: `in_progress` starts a task from the backlog, or runs one that is done, failed or cancelled again; `backlog` puts one that has run back there; and `cancelled` cancels it. Every other status is refused, because only an agent or a commit brings a task there. If a request changes a task and starts it, the agent gets the task as changed.
 
 ### Dependencies
 
@@ -177,15 +177,18 @@ A task that is `done` goes on when its person writes to it. `Merges` keeps each 
 | sync | `waiting`, `failed` | The newest changes of the main branch are brought into the working copy, see [Worktrees & Git](git-worktrees.md#sync). |
 | done | `waiting` | The task enters the line, see [Commit Pipeline](git-worktrees.md#commit-pipeline). |
 | take out | `committing` | The task waits again. Refused with `task_being_published` once others may have the work. |
-| retry | `done`, `failed`, `waiting`, `cancelled` | The task goes back to the backlog, see below. |
+| retry | `done`, `failed`, `cancelled` | The task goes back to the backlog and starts, see below. |
+| move to the backlog | `done`, `failed`, `waiting`, `cancelled` | The same without the start. |
 | cancel | `backlog`, `in_progress`, `waiting`, `failed` | See below. |
 | delete | all but `committing` | A running task is cancelled first. It can be restored for some days, see [Deleting and Restoring](data-and-storage.md#deleting-and-restoring). |
 
 A message of a person, resume and sync do not wait for a free place. They work on something that has already begun.
 
-**Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. That can wait for an agent that is still in one, and until it is done every other change of the task is refused with `task_changed`, or its agent would begin in a working copy that goes away. The same holds for a task that is deleted, and for a retry with `fresh_start`. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
+**Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. That can wait for an agent that is still in one, and until it is done every other change of the task is refused with `task_changed`, or its agent would begin in a working copy that goes away. The same holds for a task that is deleted, and for one that goes back with `fresh_start`. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
 
-**Retry** puts a record of the attempt into `RetryHistory`, clears the result and the test, and grants a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. A retry with `fresh_start` drops both, and the task begins again from the main branch.
+**A task that goes back** starts at once with a retry, under one lock, so that nothing else starts or changes it in between. When it cannot start, because as many tasks run as the workspace allows, it stays in the backlog and the answer says why.
+
+Both put a record of the attempt into `RetryHistory`, clear the result and the test, and grant a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. `backlog` with `fresh_start` drops both, and the task begins again from the main branch.
 
 ### Session Continuity
 
