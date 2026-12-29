@@ -1,7 +1,7 @@
 // A server with chats and an agent that answers when the test says so.
 import type { AttachedFile, ChatCommand, ChatMessage, ChatSession, NewSpec, SpecNode, WaitingChatMessage } from '../src/api/types';
 import { aKept } from './files';
-import { Refusal, serve, settle, type Answers } from './page';
+import { press, Refusal, serve, settle, type Answers } from './page';
 import { aTree } from './specs';
 
 const encoder = new TextEncoder();
@@ -23,10 +23,20 @@ export function message(role: string, content: string, over: Partial<ChatMessage
 export const specTree = (...nodes: SpecNode[]) => aTree({ '/w/app': nodes });
 
 const COMMANDS: ChatCommand[] = [
-  { name: 'create', label: 'Draft a spec', description: 'Write a new spec', usage: '/create <what>', on_spec: false, needs_text: true },
+  { name: 'create', label: 'New spec', description: 'Write a new spec', usage: '/create <what>', on_spec: false, needs_text: true },
   { name: 'break-down', label: 'Break it down', description: 'Divide the spec', usage: '/break-down', on_spec: true, needs_text: false },
   { name: 'explain', label: 'Explain this project', description: 'Explain how the project works', usage: '/explain', on_spec: false, needs_text: false },
 ];
+
+/** Attaches what the menu of the paper clip has: "This note", or a spec by its name. */
+export async function attach(what: string) {
+  await press('Attach');
+  if (what.startsWith('This ')) await press(what);
+  else {
+    await press('Spec…');
+    await press(what);
+  }
+}
 
 /** Answers can be replaced and added in `answers`, as for serve(). */
 export function serveChats<Call extends string>(chats: ChatSession[], answers?: Answers<Call>) {

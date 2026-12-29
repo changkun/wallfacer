@@ -7,6 +7,7 @@ import AccountLogo from '../models/AccountLogo.vue';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import { Dropped, useAction } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
 import CommandLine from '../ui/CommandLine.vue';
 import { useDialogStore } from '../ui/dialog';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -100,9 +101,9 @@ const removing = useAction(async (f: AccountField) => {
 
     <div v-if="install" class="row">
       <span class="row-main">
-        <span class="row-title">{{ install.command || install.page ? `${install.name} is not installed` : account!.missing }}</span>
+        <span v-if="install.command || !install.page" class="row-title">{{ install.command ? `To install ${install.name}, run` : account!.missing }}</span>
         <CommandLine v-if="install.command" :command="install.command" />
-        <a v-if="install.page" class="link account-page" :href="install.page" target="_blank" rel="noopener">Install {{ install.name }}</a>
+        <a v-if="install.page" class="row-title link account-page" :href="install.page" target="_blank" rel="noopener">Install {{ install.name }} <AppIcon name="external" :size="12" /></a>
         <span v-if="looking.error.value" class="row-help account-wrong" role="alert">{{ looking.error.value }}</span>
       </span>
       <span class="row-end"><button type="button" class="btn quiet at-end" :aria-label="`Check again for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check again</button></span>
@@ -111,9 +112,6 @@ const removing = useAction(async (f: AccountField) => {
       v-else :of="of" :name="name" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
     />
     <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" :missing="!!install" />
-    <div v-if="account?.reads" class="row">
-      <span class="row-help">These agents can always read files on this computer.</span>
-    </div>
 
     <template v-if="changed" #foot>
       <button type="button" class="btn quiet at-edge" :aria-label="`Test ${name}`" :disabled="trying.busy() || saving.busy() || wrong" @click="trying.run()">Test</button>
@@ -136,7 +134,6 @@ const removing = useAction(async (f: AccountField) => {
 }
 .account-page {
   align-self: flex-start;
-  font-size: var(--fs-sm);
 }
 .account-result {
   display: flex;

@@ -72,6 +72,7 @@ useShortcuts({
   <PageFrame :title="title" width="full" class="spec-page">
     <template v-if="spec" #actions>
       <button v-if="is('archived')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.unarchive(spec)">Unarchive</button>
+      <button v-if="is('complete') && !stale" type="button" class="btn ghost" title="Build it again" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
       <button v-if="canArchive" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.archive(spec)">Archive</button>
       <button v-if="canBreakDown" type="button" class="btn ghost" title="Split it into smaller specs (B)" @click="actions.breakDown(spec)">Break down</button>
       <button v-if="linked && task && is('validated')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.undispatch(spec, unfinished)">Undispatch</button>
@@ -80,7 +81,7 @@ useShortcuts({
 
     <div class="spec-page__top">
       <template v-if="spec">
-        <SpecFacts :spec="spec" :task="linked ? task : null" :stale="stale">
+        <SpecFacts :spec="spec" :task="linked ? task : null">
           <template #task>
             <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Remove link</button>
           </template>

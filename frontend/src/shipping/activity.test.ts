@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
-import { aWorkspace, control, press, Refusal, settle, together, wordsOf, type Answers } from '../../tests/page';
+import { getActivePinia, type Pinia } from 'pinia';
+import { control, press, Refusal, settle, show, together, wordsOf, type Answers } from '../../tests/page';
 import { aPage, aRepository, commit, minutesAgo, openShipping } from '../../tests/shipping';
-import { useToastStore } from '../ui/toast';
+import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useWorkspacesStore } from '../stores/workspaces';
 import type { Change, Entry } from './record';
 import type { RecordPage } from '../api/types.gen';
 
@@ -62,11 +65,14 @@ test('a person looks for what nobody has accepted, in one of the repositories, a
   expect(server.calls.filter((c) => c.call === RECORD)).toHaveLength(5);
 });
 
-test('commits name who accepted them from the press of a button on', async () => {
-  const server = await open({ [asks()]: answer([]) }, aPage(), { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace, 'GET /': aWorkspace('one', ['/srv/app']) });
+test('the switch that has commits name who accepted them is one press away', async () => {
+  await open({ [asks()]: answer([]) }, aPage());
+  useWorkspacesStore().workspaces = [useOpenWorkspaceStore().state!.workspace];
   expect(document.body.textContent).toContain('Nothing is on the branch yet.');
-  await press('Turn on');
+  await show(WorkspaceDialog, { pinia: getActivePinia() as Pinia });
+  await press('Record approval in commits');
   await settle();
-  expect(server.sent('PUT /api/workspaces/one')).toEqual([{ recorded: true }]);
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['New commits record who accepted the work']);
+  const wanted = document.querySelector('[role="dialog"] [role="switch"][aria-label="Record approval in commits"]');
+  expect(wanted?.getAttribute('aria-checked')).toBe('false');
+  expect(document.activeElement).toBe(wanted);
 });

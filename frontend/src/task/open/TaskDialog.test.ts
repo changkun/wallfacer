@@ -38,7 +38,7 @@ async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers
   const store = useTaskStore();
   store.put(task);
   const server = serve({
-    'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/comments': { threads: [] },
+    'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/comments': { threads: [] },
     'GET /tasks/{id}/diff': { diff: '', behind_counts: {} }, 'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
     'GET /tasks/{id}/events': historyOf([]),
   }, answers);
@@ -377,6 +377,33 @@ describe('the end of the steps', () => {
   it('says that the agent starts once its copy is there', async () => {
     await open(going, { 'GET /tasks/t1/events': historyOf([started, span('span_start'), span('span_end')]) }, 'activity');
     expect(line()).toContain('Starting the agent');
+  });
+
+  it('says that the agent starts again, and not how long ago it finished', async () => {
+    const at = (time: string) => `2026-12-29T${time}Z`;
+    const resumed = event('state_change', { from: 'waiting', to: 'in_progress', trigger: 'feedback' }, at('10:05:00'));
+    await open(going, { 'GET /tasks/t1/events': historyOf([event('state_change', { from: 'backlog', to: 'in_progress' }, at('10:00:00')), resumed]) }, 'activity');
+    await print({ kind: 'turn', turn: 1 }, { kind: 'tool_start', tool: { name: 'Bash' }, at: Date.parse(at('10:00:09')) }, { kind: 'result', text: 'Done.', at: Date.parse(at('10:01:00')) });
+    expect(line()).toContain('Starting the agent');
+    expect(line()).not.toContain('Finishing');
+    await print({ kind: 'turn' }, { kind: 'system_init', at: Date.parse(at('10:05:02')) });
+    expect(line()).toContain('Thinking');
+  });
+
+  it('has what began a turn at its place: the words of the person, and in a line what Wallfacer sent', async () => {
+    const message = (id: string, turn: number, over: object) => event('message', { id, turn, from: { kind: 'person' }, text: '', ...over });
+    await open(going, { 'GET /tasks/t1/events': historyOf([
+      started, message('m1', 2, { text: 'Shorter, **please**' }), message('m2', 3, { from: { kind: 'wallfacer' }, about: 'test', text: 'It does not start.' }),
+      message('m1', 4, { text: 'Shorter, **please**' }), message('m3', 5, { text: 'Merge it', files: [aKept('f1', 'wanted.png')] }),
+    ]) }, 'activity');
+    const does = (turn: number, command: string) => [{ kind: 'turn', turn }, { kind: 'tool_end', tool: { name: 'Bash', input: { command } } }];
+    await print(...does(1, 'one'), ...does(2, 'two'), ...does(3, 'three'), ...does(4, 'four'));
+    // The last one was given to the agent, which has done nothing about it yet.
+    expect([...document.querySelectorAll('.steps > li')].map(wordsOf)).toEqual([
+      expect.stringContaining('one'), 'Shorter, please', expect.stringContaining('two'), 'Test report sent to the agent', expect.stringContaining('three'), 'Turn 4', expect.stringContaining('four'),
+      expect.stringMatching(/^Merge it.*wanted\.png/),
+    ]);
+    expect(document.querySelector('.is-message strong')?.textContent).toBe('please');
   });
 
   it('leads to a page that the agent made, from the step and from its words', async () => {
@@ -758,6 +785,12 @@ describe('the changes', () => {
 });
 
 describe('the verification', () => {
+  it('begins with what its agent shows', async () => {
+    await open({}, { 'GET /tasks/{id}/evidence': { requirements: [{ says: 'It greets', by: 'none' }] } }, 'verification');
+    expect([...document.querySelectorAll('h3')].slice(0, 3).map(wordsOf)).toEqual(['Requirements', 'Test', 'Review']);
+    expect(says()).toContain('It greets');
+  });
+
   it('shows what the test found', async () => {
     await open({ last_test_result: 'fail', criteria: 'It greets' }, {
       'GET /tasks/t1/events': historyOf([

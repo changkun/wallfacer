@@ -89,6 +89,8 @@ type Config struct {
 	OnInbound func([]byte)
 	// OnConnect, if set, is called when a connection takes frames. It must not block.
 	OnConnect func()
+	// OnDisconnect, if set, is called when it takes none any more. It must not block.
+	OnDisconnect func()
 
 	PingInterval time.Duration
 	BaseBackoff  time.Duration
@@ -312,6 +314,9 @@ func (c *Connector) clearConn() {
 	c.mu.Lock()
 	c.conn, c.connCtx = nil, nil
 	c.mu.Unlock()
+	if c.cfg.OnDisconnect != nil {
+		c.cfg.OnDisconnect()
+	}
 }
 
 // Connected reports whether a live connection to the coordinator is currently

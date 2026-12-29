@@ -17,11 +17,13 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // killedDirVar holds the folder of a server that runs in another process, which
-// has it and everything that it starts found.
-const killedDirVar = "WALLFACER_TEST_KILLED_SERVER"
+// has it and everything that it starts found. A hook is not given the variables whose
+// names begin with WALLFACER_.
+const killedDirVar = "TEST_KILLED_SERVER"
 
 func landingRules() []rule {
 	return []rule{{Match: commitPrompt, Replies: []reply{says("work: add it")}}}
@@ -68,13 +70,12 @@ func TestLanding_AKillAfterEachStep(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			repo, dir := runner.NewRepo(t), t.TempDir()
-			origin := publish(t, repo)
+			origin := testrepo.Publish(t, repo)
 			waits := waitFor(dir)
-			ship := push
+			b := ships(t, push, landingRules(), repo)
 			if tc.check {
-				ship.Check = "echo half > README.md; " + waits
+				b.checked("echo half > README.md; " + waits)
 			}
-			b := ships(t, ship, landingRules(), repo)
 			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
 			other := clone(t, origin)
@@ -100,7 +101,7 @@ func TestLanding_AKillAfterEachStep(t *testing.T) {
 			got := next.task(task)
 			wantDone(t, got)
 			wantBoth(t, origin, repo, "change theirs.txt", "work: add it")
-			if tip := git(t, origin, "rev-parse", "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
+			if tip := testrepo.Tip(t, origin, "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
 				t.Errorf("on record are %q and %q, want %s and the one before", got.BaseCommitHashes[repo], got.CommitHashes[repo], tip)
 			}
 			if git(t, repo, "status", "--porcelain") != "?? mine.txt" || readFile(filepath.Join(repo, "mine.txt")) != "my side \r\n\x00" {

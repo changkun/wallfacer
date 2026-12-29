@@ -10,7 +10,7 @@ affects:
   - frontend/src/styles/prose.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -19,10 +19,13 @@ dispatched_task_id: null
 
 ## Overview
 
-`PlanPage.vue` has two views (`planView.ts`): this list with its page (`SpecsView.vue`), and the
+`PlanPage.vue` has two views (`view.ts`): this list with its page (`SpecsView.vue`), and the
 map of what depends on what ([Secondary Screens](secondary-screens.md#map-of-the-plan)). The
-address decides: `?view=map` is the map, a spec or a prompt is in the list, and an address
-without either shows the view that was chosen last. The switch stands at the same place in both.
+address decides: `?view=map` is the map, `?view=list` the list, and a spec or a prompt is in the
+list. An address without any of them, such as that of the navigation, gets the view that was
+chosen last in place of itself (`useWholeAddress`), so that Back leads from one view to the other. Both are the two layouts in the menu
+Display (`PlanDisplay.vue`), which is the one of the board (`ui/DisplayMenu.vue`) and stands at
+the same place in both.
 
 A list beside a page. The list has everything that can be read in the plan; the
 page shows one of it: a spec, the roadmap of a folder, or the prompt of a task.
@@ -51,17 +54,31 @@ that could not be loaded shows an error with **Try again**.
 
 ## What comes next
 
-While the address names nothing, the page beside the list is `NextSteps.vue`: the steps that the
+While the address names no spec and no prompt, the page beside the list is `NextSteps.vue`: the steps that the
 map marks as next (`nextSteps` in `map/graph.ts`), in three groups, with the button for each. A
 task that waits has no **Done** there, because whether work is good is seen in the task. In a
-workspace without specs the same page says what a spec is and begins one in the chat.
+workspace without specs the same page says what a spec is and begins one in the chat; it has no
+heading then, and while there are no tasks either, there is neither a list nor the menu Display.
 
 ## List
 
-`SpecList.vue`, from the top: the views, the search and the status, the finished specs whose
-code has changed, the offer to add missing headers, the task prompts, then the roadmap and the
-tree of each folder. `tree.ts` turns the specs into rows; a filter opens every
-branch with a match. `SpecTree.vue` is one stop for Tab. Arrow keys, Home and End
+`SpecList.vue`, from the top: the search, the finished specs whose code has changed, the offer
+to add missing headers, the task prompts, then the roadmaps and the specs. By folder, each
+folder of the workspace has its tree, closed at first. By status, by project or without groups,
+every spec stands by itself in one list over all folders, with the groups open at first: a spec
+and the one above it can belong to two groups, and a tree torn apart would show neither.
+A project is a group only while several are shown together; a view that has it kept falls back
+to the folders.
+
+`useSpecRows.ts` puts together the filter, the groups, the order and what is folded, and
+`tree.ts` makes the rows. While a filter narrows the list, everything in it is open, and what is
+folded then is forgotten with the next filter.
+
+A row is one line: the name, and at its end the marks (`SpecMarks.vue`), of which the state is
+the last. The day, the task and the state have a width of their own and keep it where a spec has
+none, so that nothing moves when the tasks load. What the head of a group says is not repeated
+in its rows. Before the name are only the controls: the arrow of what has specs below it, and the
+box of what can be dispatched. `SpecTree.vue` is one stop for Tab. Arrow keys, Home and End
 move, Enter opens, Space selects what can be dispatched, and Shift extends the
 selection.
 

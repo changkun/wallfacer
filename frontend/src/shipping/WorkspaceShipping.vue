@@ -8,12 +8,12 @@ import type { Shipping } from '../api/types.gen';
 import { shortPath } from '../lib/workspaceName';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
-import type { Offer, Patch } from './choices';
+import { changeOf, type Offer, type Patch } from './choices';
 import OfferCards from './OfferCards.vue';
 import ShipFlow from './ShipFlow.vue';
 
 const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ open: boolean; /** The suggestion that is on the page already. */ above?: Offer }>();
-const emit = defineEmits<{ save: [patch: Patch] }>();
+const emit = defineEmits<{ save: [change: ReturnType<typeof changeOf>] }>();
 /** A suggestion that is not saved yet. */
 const draft = defineModel<Patch | null>('draft', { default: null });
 
@@ -24,7 +24,7 @@ const others = computed(() => props.workspace.folders.filter((f) => !written.val
 
 function change(patch: Patch) {
   if (draft.value) draft.value = { ...draft.value, ...patch };
-  else emit('save', patch);
+  else emit('save', changeOf(patch, props.workspace));
 }
 const set = (folder: string, shipping: Shipping) => change({ shipping_of: { ...written.value.shipping_of, [folder]: shipping } });
 function follow(folder: string) {
@@ -32,14 +32,14 @@ function follow(folder: string) {
   change({ shipping_of: rest });
 }
 function save() {
-  if (draft.value) emit('save', draft.value);
+  if (draft.value) emit('save', changeOf(draft.value, props.workspace));
   draft.value = null;
 }
 </script>
 
 <template>
   <OfferCards v-if="open && !draft" :above="above" />
-  <ShipFlow :shipping="written.shipping" of="the workspace" @change="change({ shipping: $event })" />
+  <ShipFlow :shipping="written.shipping" :check="draft?.check" of="the workspace" @change="change({ shipping: $event })" @check="draft = { ...draft!, check: $event }" />
   <section v-for="folder in own" :key="folder" class="own-way" :aria-label="nameOf(folder)">
     <h4 :title="folder">{{ nameOf(folder) }}</h4>
     <button type="button" class="icon-btn sm" :aria-label="`Use the workspace setup for ${nameOf(folder)}`" title="Use the workspace setup" @click="follow(folder)">

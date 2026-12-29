@@ -5,9 +5,10 @@ import type { EnvConfig } from '../api/types.gen';
 import { useChatPrefs } from '../chat/prefs';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
+import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { useUiStore } from '../stores/ui';
-import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
 import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
@@ -46,7 +47,7 @@ it('shows an error and no values when the settings cannot be loaded', async () =
   expect(alerts()[0]).toContain('The settings could not be loaded. The settings file cannot be read.');
   expect(document.querySelector('input')).toBeNull();
   // The switches do not come from that file.
-  expect(control('Implement')).toBeTruthy();
+  expect(control('Start tasks from the backlog')).toBeTruthy();
   down = false;
   await press('Try again');
   expect(field('Parallel tasks').value).toBe('7');
@@ -60,6 +61,16 @@ it('saves a number by itself when the person leaves the field', async () => {
   // Leaving it again without a change sends nothing.
   await fill(field('Parallel tasks'), '9');
   expect(saved()).toHaveLength(1);
+});
+
+it('has the name of a setting and its value in a row, and what a 0 means while it is there', async () => {
+  await open('/settings', { 'GET /api/env': () => ({ ...ENV, oversight_interval: 5 }) });
+  const row = (name: string) => textsIn(field(name).closest('.row')!);
+  expect(['Parallel tasks', 'Parallel tests', 'Minutes between', 'Critics', 'Maximum rounds', 'Token limit'].map(row)).toEqual([
+    'Parallel tasks per workspace', 'Parallel tests per workspace', 'Minutes between summaries', 'Critics', 'Maximum rounds', 'Token limit',
+  ]);
+  await fill(field('Minutes between'), '0');
+  expect(row('Minutes between')).toBe('Minutes between summaries Saved Only at the end');
 });
 
 it('keeps the computer awake or not, and says why it cannot', async () => {
@@ -122,6 +133,18 @@ it('says how many titles and summaries are being written, and asks for as many a
   expect(useToastStore().toasts.map((t) => t.message)).toEqual([
     'Titles are being generated for 2 tasks.', 'Summaries are being generated for 5 of 12 tasks.',
   ]);
+});
+
+it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
+  const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
+  await open();
+  expect(cards()).toEqual(['Automation', 'Agents', 'Review', 'Older tasks']);
+  useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
+  await nextTick();
+  expect(cards()).toEqual(['Automation Workspace app', 'Agents', 'Review', 'Older tasks Workspace app']);
+  openWorkspace('');
+  await nextTick();
+  expect(cards()).toEqual(['Agents', 'Review']);
 });
 
 it('opens the system prompts', async () => {
@@ -189,7 +212,8 @@ it('sets the key that sends a chat message', async () => {
   await press('Ctrl+Enter');
   expect(control('Ctrl+Enter').getAttribute('aria-pressed')).toBe('true');
   expect(useChatPrefs().sendWith).toBe('cmd-enter');
-  expect(document.body.textContent).toContain('Enter starts a new line');
+  const rows = [...document.querySelectorAll('.row')].map(textsIn);
+  expect(rows.at(-1)).toBe('Send chat messages with Enter Ctrl+Enter');
 });
 
 it('says what runs and where, and that no agent is started while starting them fails', async () => {
@@ -219,10 +243,10 @@ it('plays the logo each time it is pressed', async () => {
   const logo = control('Play logo animation');
   for (let time = 0; time < 2; time++) {
     await press('Play logo animation');
-    expect(logo.className).toContain('mark--runs');
+    expect(logo.className).toContain('mark--rolls');
     logo.querySelector('circle')!.dispatchEvent(new Event('animationend', { bubbles: true }));
     await nextTick();
-    expect(logo.className).not.toContain('mark--runs');
+    expect(logo.className).not.toContain('mark--rolls');
   }
 });
 
@@ -273,14 +297,14 @@ describe('notifications', () => {
   it('asks the browser when the person first wants to be told of something', async () => {
     const asks = browser('granted');
     const { saved } = await open('/settings?tab=notifications');
-    expect(place('This browser')).toBe('This browser When Wallfacer is not in focus Not allowed yet Allow…');
-    await press('Task needs attention');
+    expect(place('This browser')).toBe('This browser Not allowed yet Allow…');
+    await press('Tasks that need you');
     expect(saved()).toEqual([{ notify_waiting: true }]);
-    expect(control('Task needs attention').getAttribute('aria-checked')).toBe('true');
-    expect(control('Failing checks').getAttribute('aria-checked')).toBe('false');
+    expect(control('Tasks that need you').getAttribute('aria-checked')).toBe('true');
+    expect(control('Failing checks on GitHub').getAttribute('aria-checked')).toBe('false');
     expect(asks).toHaveBeenCalledOnce();
-    expect(place('This browser')).toBe('This browser When Wallfacer is not in focus Allowed');
-    await press('Task needs attention');
+    expect(place('This browser')).toBe('This browser Allowed');
+    await press('Tasks that need you');
     expect(saved().at(-1)).toEqual({ notify_waiting: false });
   });
 
@@ -307,7 +331,7 @@ describe('notifications', () => {
     const { saved } = await open('/settings?tab=notifications');
     await press('Allow…');
     expect(place('This browser')).toBe('This browser Click the icon beside the address to allow notifications Blocked');
-    await press('Failing checks');
+    await press('Failing checks on GitHub');
     expect(saved()).toEqual([{ notify_failing: true }]);
     expect(asks).toHaveBeenCalledOnce();
   });
@@ -325,6 +349,6 @@ describe('notifications', () => {
     expect(document.body.textContent).toContain('Notify me about');
     expect(() => place('This computer')).toThrow();
     await open('/settings?tab=notifications', { 'GET /api/env': { ...ENV, shows_notices: true } });
-    expect(place('This computer')).toBe('This computer When no browser shows them On');
+    expect(place('This computer')).toBe('This computer On');
   });
 });

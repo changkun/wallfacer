@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The backups that the server makes: where, now or each day, and how the last ones went.
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { bytes, dateTime } from '../lib/format';
 import { BACKUP_FAULT } from '../lib/labels';
 import { shortPath } from '../lib/workspaceName';
@@ -30,11 +30,6 @@ async function choose(folder: string) {
   await save({ folder });
   changing.value = false;
 }
-
-const restore = computed(() => {
-  const file = settings.data.value?.last?.file ?? '<file>';
-  return `wallfacer restore ${/\s/.test(file) ? `"${file}"` : file}`;
-});
 </script>
 
 <template>
@@ -44,24 +39,19 @@ const restore = computed(() => {
         <template #state>
           <button type="button" class="btn quiet" :disabled="!now.folder || now.making || making.busy()" @click="making.run()">{{ now.making ? 'Backing up…' : 'Back up now' }}</button>
         </template>
-        <div class="row">
-          <span class="row-main">
-            <span class="row-title">Folder</span>
-            <span v-if="now.folder" class="row-help path-line" :title="now.folder">{{ shortPath(now.folder) }}</span>
-            <span class="row-help">Use another disk or a synced folder</span>
-          </span>
-          <span v-if="now.folder" class="row-end">
-            <button type="button" class="btn quiet" :aria-expanded="changing" @click="changing = !changing">{{ changing ? 'Cancel' : 'Change…' }}</button>
+        <div class="row row-stacks">
+          <span class="row-title backup-name">Folder</span>
+          <span v-if="!now.folder" class="row-end">Not set</span>
+          <span v-else class="row-end backup-value">
+            <span class="path-line" :title="now.folder">{{ shortPath(now.folder) }}</span>
+            <button type="button" class="btn quiet at-end" :aria-expanded="changing" @click="changing = !changing">{{ changing ? 'Cancel' : 'Change…' }}</button>
           </span>
         </div>
         <div v-if="!now.folder || changing" class="row backup-folder">
           <FolderChooser label="Choose folder…" verb="Use" example="/Volumes/Backup" failed="The folder was not saved." :use="choose" />
         </div>
         <div class="row">
-          <span class="row-main">
-            <span class="row-title">Daily backup</span>
-            <span class="row-help">Keeps the last 7. Manual backups are never deleted.</span>
-          </span>
+          <span class="row-main"><span class="row-title">Daily backup</span></span>
           <AppSwitch class="row-end" :on="now.daily" label="Daily backup" hide-label :disabled="!now.folder" :busy="switching.busy()" @change="switching.run($event)" />
         </div>
         <div v-if="now.fault" class="row">
@@ -72,32 +62,17 @@ const restore = computed(() => {
           <span class="row-end">{{ dateTime(now.failed_at) }}</span>
         </div>
         <div v-if="now.last" class="row">
-          <span class="row-main">
-            <span class="row-title">Last backup</span>
-            <span class="row-help path-line" :title="now.last.file">{{ shortPath(now.last.file) }}</span>
-          </span>
+          <span class="row-main"><span class="row-title">Last backup</span></span>
           <span class="row-end">{{ dateTime(now.last.at) }} · {{ bytes(now.last.bytes) }}</span>
         </div>
-      </SettingsCard>
-
-      <SettingsCard title="Contents">
-        <div class="row">
-          <span class="row-main">
-            <span class="row-title">Included</span>
-            <span class="row-help">Tasks, notes and recordings, chats, events, whiteboards, agents and settings</span>
-          </span>
+        <div class="row row-stacks">
+          <span class="row-title backup-name">Not included</span>
+          <span class="row-end backup-value">Keys, sign-ins, repositories and unmerged changes</span>
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Not included</span>
-            <span class="row-help">Keys and sign-ins, repositories, and task changes that are not merged</span>
-          </span>
-        </div>
-        <div class="row">
-          <span class="row-main">
-            <span class="row-title">Restore a backup</span>
-            <span class="row-help">Stop Wallfacer and run this command. Your current data is moved aside, not deleted.</span>
-            <CommandLine :command="restore" />
+            <span class="row-title">To restore, stop Wallfacer and run</span>
+            <CommandLine :command="now.restore" />
           </span>
         </div>
       </SettingsCard>
@@ -108,6 +83,14 @@ const restore = computed(() => {
 <style scoped>
 .row-end {
   font-size: var(--fs-base);
+}
+/* The value takes what the name leaves of the row. */
+.backup-name {
+  flex: none;
+}
+.backup-value {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .backup-folder > * {
   flex: 1;

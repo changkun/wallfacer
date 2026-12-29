@@ -84,9 +84,7 @@ async function choose(what: 'rename' | 'remove') {
     v-if="onlyRead" kind="google" title="Read-only" available failed="Access was not changed."
     :ask="() => call('POST /api/calendars/accounts/{id}/changes', { id: account.id })"
     button="Allow changes…" :label="`Allow changes: ${account.name}`" :connecting="connecting" :reload="reload"
-  >
-    Allow changes to add and edit events here. Google asks you to confirm.
-  </CalendarPermission>
+  />
 </template>
 
 <style scoped>

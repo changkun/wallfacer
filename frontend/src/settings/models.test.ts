@@ -49,7 +49,7 @@ it('has a card for every account and says what is not installed', async () => {
   await open({ 'GET /api/config': () => config }, {}, missing);
   for (const name of ['OpenAI', 'Cursor', 'Other providers']) expect(state(name)).toBe('Not installed');
   expect(state('Claude')).not.toBe('Not installed');
-  expect(text(card('OpenAI'))).toContain('Codex is not installed');
+  expect(text(card('OpenAI'))).toContain('To install Codex, run');
   expect(text(card('OpenAI'))).toContain('npm install -g @openai/codex');
   expect(control('Install OpenCode').getAttribute('href')).toBe('https://opencode.ai/docs/');
   expect(text(card('Cursor'))).toContain('Cursor CLI is not at /nowhere/agent.');
@@ -62,28 +62,22 @@ it('has a card for every account and says what is not installed', async () => {
   expect(state('OpenAI')).toBe('Connected');
 });
 
-it('says whose agents can read files while they write up a note', async () => {
-  await open();
-  const reading = ['Claude', 'OpenAI', 'Cursor', 'Other providers'].filter((name) => text(card(name)).includes('can always read files on this computer'));
-  expect(reading).toEqual(['OpenAI', 'Cursor', 'Other providers']);
-});
-
 it('has a model for each kind of work, which is saved at once', async () => {
   const { saved } = await open({}, { test_model: 'gpt-5' });
   expect(control(/^Default model/).title).toContain('First connected account');
-  expect(control(/^Test model/).title).toContain('GPT-5');
+  expect(control(/^Model for tests/).title).toContain('GPT-5');
   await press(/^Default model/);
   await press('Older versions');
   await press('Opus 4.6');
-  await press(/^Test model/);
+  await press(/^Model for tests/);
   await press('Same as the task');
-  await press(/^Small model/);
+  await press(/^Model for titles/);
   await press('Older versions');
   await fill(fieldNamed('Search or enter a model'), 'claude/a-model-of-mine');
   await key(fieldNamed('Search or enter a model'), 'Enter');
   expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { test_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
   expect(control(/^Default model/).title).toContain('Opus 4.6');
-  expect(control(/^Small model/).title).toContain('a-model-of-mine');
+  expect(control(/^Model for titles/).title).toContain('a-model-of-mine');
 });
 
 it.each([
@@ -91,7 +85,7 @@ it.each([
   [undefined, 'Default model'],
 ])('says what does small things when none is chosen: %s', async (small_model, says) => {
   await open({}, {}, settingsWith({ small_model }));
-  expect(control(/^Small model/).textContent).toContain(says);
+  expect(control(/^Model for titles/).textContent).toContain(says);
 });
 
 it('sends only what was changed', async () => {
@@ -195,7 +189,7 @@ it('saves the place of the keys at once, and keeps the stored one when that fail
   await press('System keyring');
   expect(saved()).toEqual([{ secret_store: 'keyring' }]);
   expect(alerts()).toEqual(['The setting was not saved. Unlock the keyring.']);
-  expect(text(card('Keys'))).toContain('Settings file');
+  expect(text(card('Key storage'))).toContain('Settings file');
 });
 
 it('asks before the page is left with something unsaved', async () => {
@@ -213,18 +207,19 @@ it('asks before the page is left with something unsaved', async () => {
   expect(router.currentRoute.value.path).toBe('/board');
 });
 
-it.each<[Partial<AccountSignIn>, string, string, string]>([
+it.each<[Partial<AccountSignIn>, string, string, string, string?]>([
   [{ by: 'sign_in', signed_in: true, email: 'mara@example.com', plan: 'max' }, 'Connected', 'Signed in as mara@example.com · Max', 'Sign in again'],
   [{ by: 'sign_in', signed_in: true, plan: 'a new one' }, 'Connected', 'Signed in', 'Sign in again'],
   [{ by: 'none' }, 'Not connected', 'Not signed in', 'Sign in with Claude'],
-  [{ by: 'token' }, 'Not tested', 'Uses the saved token', 'Sign in with Claude'],
-  [{ by: 'key', signed_in: true }, 'Not tested', 'Uses the saved API key', 'Sign in again'],
+  [{ by: 'token' }, 'Not tested', 'Uses the saved token', 'Sign in with Claude', 'Signing in replaces it'],
+  [{ by: 'key', signed_in: true }, 'Not tested', 'Uses the saved API key', 'Sign in again', 'Remove it to use your sign-in'],
   [{ by: 'shell' }, 'Not tested', 'Uses an API key from your environment', 'Sign in with Claude'],
-  [{ by: 'command' }, 'Not tested', 'Uses the key from your Claude Code settings', 'Sign in with Claude'],
-])('says in one word whether an account can be used, and with what, %o', async (is, word, uses, offers) => {
+  [{ by: 'command' }, 'Not tested', 'Uses the key from your Claude Code settings', 'Sign in with Claude', 'Takes precedence over a sign-in'],
+])('says in one word whether an account can be used, and with what, %o', async (is, word, uses, offers, and) => {
   await open({ 'GET /api/auth/claude/status': { state: 'none', command: 'claude auth login', ...is } });
   expect(state('Claude')).toBe(word);
   expect(text(card('Claude').querySelector('.row-title')!)).toBe(uses);
+  expect(card('Claude').querySelector('.row-help')?.textContent?.trim(), 'a second line only for what a sign-in changes').toBe(and);
   expect(control(offers, card('Claude'))).toBeTruthy();
   expect(card('Claude').textContent!.includes('Test')).toBe(is.by !== 'none');
 });
@@ -303,7 +298,8 @@ it('keeps the fields folded until they are needed', async () => {
   expect(card('Claude').querySelector('input')).toBeNull();
   expect(field('OpenAI', 'API base URL').value).toBe('https://models.example.com');
   await press('Use an API key instead', card('Claude'));
-  expect([...card('Claude').querySelectorAll('input')].map((i) => i.placeholder)).toEqual(['', '', 'https://api.anthropic.com']);
+  expect([...card('Claude').querySelectorAll('.row-stacks')].slice(1).map(text)).toEqual(['API key', 'Token from claude setup-token', 'API base URL']);
+  expect([...card('Claude').querySelectorAll('input')].map((i) => i.placeholder)).toEqual(['Not set', 'Not set', 'https://api.anthropic.com']);
 });
 
 it('tests a sign-in by itself once the program has it', async () => {

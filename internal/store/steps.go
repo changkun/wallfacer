@@ -44,6 +44,9 @@ type Conversation struct {
 	On harness.ID `json:"on,omitempty"` // the only one that knows it
 	// Chosen is what a person had chosen for the agent when the conversation began.
 	Chosen harness.Choice `json:"chosen,omitzero"`
+	// Told is a hash of what the agent was told about the evidence that it hands in. It is told
+	// again when that is something else by now.
+	Told string `json:"told,omitempty"`
 }
 
 // mostSteps is how many turns a task keeps in Steps, the last ones.

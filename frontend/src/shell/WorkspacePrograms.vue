@@ -15,7 +15,7 @@ watch(() => props.workspace.id, () => { changing.value = false; });
   <ProgramForm v-if="changing" :programs="workspace.programs" :folders="workspace.folders" verb="Save" :save="save" @close="changing = false" />
   <div v-else class="card app-programs">
     <ProgramCommands v-if="workspace.programs.length" :programs="workspace.programs" />
-    <p v-else>No start command set. Wallfacer suggests one the first time you preview a task.</p>
+    <p v-else>No start command set</p>
     <button type="button" class="btn quiet" @click="changing = true">{{ workspace.programs.length ? 'Edit' : 'Add command' }}</button>
   </div>
 </template>

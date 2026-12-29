@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,12 +17,13 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
-	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -221,6 +221,10 @@ type part struct {
 	target   string // the branch that the work belongs on; empty for a plain folder
 	recorded string // the last commit that an earlier landing has recorded here
 
+	// As it is when a try to bring the work begins.
+	way  shipchoice.Land // how the work gets to others
+	onto string          // the name of the target on the remote
+
 	base, tip string // what is published: the commit that the work is on, and its last one
 	empty     bool   // there is nothing to bring
 	changes   *foldercopy.Changes
@@ -286,10 +290,10 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 			folder: folder, worktree: task.WorktreePaths[folder], branch: task.BranchName, pull: task.Pulls[folder], wanted: task.WantsPull(folder),
 			landed: task.Landing.In[folder].Done, recorded: cmp.Or(task.CommitHashes[folder], task.BaseCommitHashes[folder]),
 		}
-		p.plain = foldercopy.Is(p.worktree) || !isRepository(folder)
+		p.plain = isPlain(p.copy())
 		if !p.plain && !p.landed {
 			var err error
-			if p.target, err = Target(task, folder); err != nil {
+			if p.target, err = Target(l.ctx, task, folder); err != nil {
 				return nil, forPerson(store.ProblemLost, err, "The branch of %s could not be found.", p.name())
 			}
 			at, err := readTips(l.ctx, folder, p.target)
@@ -373,10 +377,11 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		return err
 	}
 	for _, p := range parts {
-		if line := l.shipping(p).Check; line != "" && !p.empty && !p.published {
-			if err := l.step(store.StepCheck, constants.LandingCheckTimeout, func(ctx context.Context) error {
-				return l.runCheck(ctx, p, line)
-			}); err != nil {
+		if p.empty || p.published {
+			continue
+		}
+		for _, hook := range l.hooks(p) {
+			if err := l.step(store.StepCheck, hook.Limit(), func(ctx context.Context) error { return l.runHook(ctx, p, hook) }); err != nil {
 				return err
 			}
 		}
@@ -406,24 +411,32 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 
 func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor(l.home, p.folder) }
 
-// way returns how the work of a part gets to others.
-func (l *landing) way(p *part) shipchoice.Land {
-	if p.plain {
-		return shipchoice.LandHere
+// hooks returns what runs before the work of a part is published.
+func (l *landing) hooks(p *part) []hooks.Hook {
+	return l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)
+}
+
+// commands returns the commands of the hooks of a part. Nothing is published before they
+// have passed.
+func (l *landing) commands(p *part) []string {
+	var lines []string
+	for _, hook := range l.hooks(p) {
+		lines = append(lines, hook.Line())
 	}
-	return l.r.wayOf(l.ctx, l.home, l.task, p.folder)
+	return lines
 }
 
 // findBase finds the commit that the work of a part is put on, and whether an
 // earlier try has published it.
 func (l *landing) findBase(ctx context.Context, p *part) error {
+	p.way = shipchoice.LandHere
 	if p.plain {
 		return nil
 	}
 	p.base, p.published, p.empty, p.merged = "", false, false, false
-	way := l.way(p)
-	if way != shipchoice.LandHere || p.pull.IsOpen() {
-		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || way != shipchoice.LandHere) {
+	p.way, p.onto = l.r.wayOf(ctx, l.home, l.task, p.folder), gitbranch.Upstream(ctx, p.folder, p.target)
+	if p.way != shipchoice.LandHere || p.pull.IsOpen() {
+		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || p.way != shipchoice.LandHere) {
 			if ctx.Err() != nil {
 				return err
 			}
@@ -437,14 +450,14 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 	if _, err := l.isMerged(ctx, p); err != nil || p.merged {
 		return err
 	}
-	if err := l.askHost(ctx, p, way); err != nil || p.published {
+	if err := l.askHost(ctx, p, p.way); err != nil || p.published {
 		return err
 	}
-	at, err := readTips(ctx, p.folder, p.target)
+	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
 	if err != nil {
 		return err
 	}
-	if p.base, err = baseOf(ctx, p.folder, p.target, at, way); err != nil {
+	if p.base, err = baseOf(ctx, p.folder, p.target, at, p.way); err != nil {
 		return err
 	}
 	if p.base == "" {
@@ -511,13 +524,16 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	} else if err != nil {
 		return err
 	}
-	if err := l.r.build(ctx, p, l.way(p)); err != nil {
+	if err := l.r.build(ctx, p, p.way); err != nil {
 		return err
 	}
 	if err := l.finishMessages(ctx, task, p); err != nil {
 		return err
 	}
 	l.putOn(ctx, task.Tested[p.folder], p.folder, p.base)
+	if head, err := p.copy().Head(ctx); err != nil || head == p.tip { // the folder has it already
+		return err
+	}
 	var err error
 	p.tip, err = p.copy().Deliver(ctx)
 	return err
@@ -530,7 +546,7 @@ func (r *Runner) build(ctx context.Context, p *part, way shipchoice.Land) error 
 		return err
 	}
 	if way.ByPull() {
-		published, err := gitbranch.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
+		published, err := gitref.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
 		if err != nil {
 			return err
 		}
@@ -554,7 +570,7 @@ func (r *Runner) rebase(ctx context.Context, p *part) error {
 	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
 		return r.conflictMessage(ctx, p, incoming{branch: p.target, commit: p.base, from: from}, conflict.Files)
 	}
-	if err != nil {
+	if err != nil || start == p.base {
 		return err
 	}
 	return p.copy().Rebased(ctx, p.base)
@@ -605,7 +621,7 @@ func few(files []string) string {
 // and they see the result before it is written over their files.
 func (l *landing) compareCopy(ctx context.Context, p *part) error {
 	var err error
-	if p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD"); err != nil {
+	if p.tip, err = gitref.Tip(ctx, p.worktree, "HEAD"); err != nil {
 		return err
 	}
 	if p.changes, err = foldercopy.Compare(p.worktree, p.folder); err != nil {
@@ -635,39 +651,42 @@ func (l *landing) compareCopy(ctx context.Context, p *part) error {
 	}
 }
 
-// runCheck runs the command of the workspace on exactly what will be published.
-func (l *landing) runCheck(ctx context.Context, p *part, line string) error {
-	output, err := shell.Run(ctx, p.worktree, line)
-	// All of the work is committed, so what the command has left is not part of it.
-	if dropErr := dropChanges(context.WithoutCancel(ctx), p.worktree, p.tip); dropErr != nil {
-		return errors.Join(err, dropErr)
+// runHook runs a hook on exactly what will be published.
+func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
+	base := p.base
+	if p.plain {
+		var err error
+		if base, err = foldercopy.FirstCommit(p.worktree); err != nil {
+			return err
+		}
 	}
-	if err == nil || l.ctx.Err() != nil {
+	end, err := l.taskRecord.runHook(ctx, hook, hooks.Work{
+		Task: l.id.String(), Moment: hooks.Landing, Folder: p.folder, Copy: p.worktree, Base: base, Commit: p.tip,
+	})
+	// All of the work is committed, so what the command has left is not part of it.
+	if err := errors.Join(err, dropChanges(context.WithoutCancel(ctx), p.worktree, p.tip)); err != nil {
 		return err
 	}
-	if ctx.Err() != nil || cannotRun(err) {
-		return forPerson(store.ProblemCheck, err, "The check `%s` did not finish in %s.", line, p.name())
+	line := hook.Line()
+	switch end.how {
+	case hooks.Passed:
+		return nil
+	case hooks.Stopped:
+		return end.err
+	case hooks.Impossible:
+		return forPerson(store.ProblemCheck, end.err, "The check `%s` could not run in %s.", line, p.name())
 	}
 	onto := p.name()
 	if !p.plain {
 		onto = p.target + " of " + p.name()
 	}
-	said := lastPart(output, constants.LandingOutputLimit)
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
-		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. "+
-			"You can run the command yourself. It ended with:\n\n```\n%s\n```", onto, line, err, said),
+		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. %s",
+			onto, line, end.err, l.r.folderOf(l.id).howToRepeat(hook, end.output)),
 		note:   fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
-		detail: said,
+		detail: lastPart(end.output, constants.LandingOutputLimit),
 	}
-}
-
-// cannotRun reports whether a command line failed without having run, because
-// there is no such program. On Windows cmd ends the same way as a check that fails, so
-// there the agent is told what it said.
-func cannotRun(err error) bool {
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	return !ok || exit.ExitCode() == 126 || exit.ExitCode() == 127
 }
 
 // lastPart returns the end of a text, from the beginning of a line.
@@ -687,7 +706,7 @@ func lastPart(text string, limit int) string {
 // from the beginning. It then stores what is about to be published.
 func (l *landing) canPublish(parts []*part) error {
 	for _, p := range parts {
-		if p.plain || p.empty || p.merged || l.way(p) != shipchoice.LandHere {
+		if p.plain || p.empty || p.merged || p.way != shipchoice.LandHere {
 			continue
 		}
 		if err := l.inTheWay(p, gitbranch.CanForward(l.ctx, p.folder, p.target, p.tip)); err != nil {
@@ -718,15 +737,14 @@ func (l *landing) publish(ctx context.Context, p *part) error {
 	if p.empty || p.published {
 		return nil
 	}
-	return publishers[l.way(p)](l, ctx, p)
+	return publishers[p.way](l, ctx, p)
 }
 
 func (l *landing) push(ctx context.Context, p *part) error {
-	onto := gitbranch.Upstream(ctx, p.folder, p.target)
-	if err := l.send(ctx, p, onto); err != nil {
+	if err := l.send(ctx, p, p.onto); err != nil {
 		return err
 	}
-	l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", onto, p.name(), short(p.tip)))
+	l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", p.onto, p.name(), short(p.tip)))
 	return nil
 }
 
@@ -777,7 +795,7 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 			l.note(fmt.Sprintf("The pull request #%d of %s was merged as commit %s.", p.pull.Number, p.name(), short(p.tip)))
 		}
 		return errors.Join(l.followMerge(ctx, p), l.landedIn(p.folder, got))
-	case l.way(p) == shipchoice.LandHere:
+	case p.way == shipchoice.LandHere:
 		if err := l.inTheWay(p, gitbranch.Forward(ctx, p.folder, p.target, p.tip)); err != nil {
 			return err
 		}
@@ -801,7 +819,7 @@ func (l *landing) leavePull(p *part) {
 // followMerge is follow for a pull request, which somebody can have merged into
 // another branch.
 func (l *landing) followMerge(ctx context.Context, p *part) error {
-	at, err := readTips(ctx, p.folder, p.target)
+	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
 	if err != nil || at.remote == "" {
 		return err
 	}
@@ -815,7 +833,7 @@ func (l *landing) followMerge(ctx context.Context, p *part) error {
 // follow moves the branch of this computer to what was published. The work is
 // safe by now, so what keeps the branch where it is does not hold up the task.
 func (l *landing) follow(ctx context.Context, p *part) {
-	if here, err := gitbranch.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
+	if here, err := gitref.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
 		return // the person has no such branch
 	}
 	err := gitbranch.Forward(ctx, p.folder, p.target, p.tip)

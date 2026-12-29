@@ -16,6 +16,8 @@ export const useChatWindowStore = defineStore('chatWindow', () => {
   // Messages other screens want sent; the window takes them.
   const outbox = ref<string[]>([]);
   const begun = ref<Begun | null>(null);
+  /** The person has just opened it. The window shows the chat about what is on the page then. */
+  const opened = ref(false);
   // The page on screen has a chat of its own, and a second one beside it would
   // write into the same session.
   const pageHasChat = ref(false);
@@ -27,6 +29,7 @@ export const useChatWindowStore = defineStore('chatWindow', () => {
   /** For the chat button, its key and its command: opens the window with what the page shows attached, or closes it. */
   function toggle() {
     if (!open.value) useSubjectStore().attach();
+    opened.value = !open.value;
     show(!open.value);
   }
   function say(text: string) {
@@ -39,7 +42,7 @@ export const useChatWindowStore = defineStore('chatWindow', () => {
     show();
   }
 
-  return { open, outbox, begun, pageHasChat, show, toggle, say, begin };
+  return { open, outbox, begun, opened, pageHasChat, show, toggle, say, begin };
 });
 
 /** Tells the console that the page on screen shows the chat itself while has() is true. */

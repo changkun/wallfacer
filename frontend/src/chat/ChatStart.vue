@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Below the field of an empty chat: ways to begin that fit what is there. A press asks the
-// agent, or begins the message when it needs words of the person. Without a model that is
-// ready there is nobody to ask.
+// agent, or begins the message when it needs words of the person. Once there is a message
+// they are gone, and leave their room. Without a model that is ready there is nobody to ask.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { ChatStart } from '../api/types';
@@ -15,7 +15,7 @@ import type { IconName } from '../ui/icons';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 
-const props = defineProps<{ /** The spec that the chat is about, or ''. */ spec: string }>();
+const props = defineProps<{ /** The spec that the chat is about, or ''. */ spec: string; /** Somebody writes already. */ writing: boolean }>();
 const emit = defineEmits<{ begin: [text: string]; send: [text: string] }>();
 
 const ICON: Record<string, IconName> = {
@@ -41,7 +41,7 @@ function press({ command }: ChatStart) {
       No model connected.
       <RouterLink class="btn sm" :to="{ path: '/settings', query: { tab: 'models' } }">Connect model</RouterLink>
     </p>
-    <LoadState v-else :of="starts" :lines="3" failed="The suggestions could not be loaded." #="{ value }">
+    <LoadState v-else-if="!writing" :of="starts" :lines="3" failed="The suggestions could not be loaded." #="{ value }">
       <button v-for="start in value" :key="start.command.name" type="button" class="btn quiet block" @click="press(start)">
         <AppIcon :name="ICON[start.command.name] ?? 'chat'" :size="14" /> {{ start.command.label }}
         <span v-if="start.files" class="start__files">{{ plural(start.files, 'file') }}</span>

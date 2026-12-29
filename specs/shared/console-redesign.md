@@ -132,27 +132,19 @@ size that a finger can hit.
 - **No logo on a working screen.** The person knows which program is open; the
   first line of the navigation is for what changes, the workspace. The mark is in
   the browser tab and under Settings › About.
-- **The mark is a person at a wall that is being built**: four bricks on a tile
-  and a deep blue circle, two courses high, where the next bricks would go. Nothing in
-  it is mirrored, because a mirrored one looks like a pattern and not like a wall. The
-  bricks are as far from each other as from the circle, and none is cut. One gradient
-  goes through the whole wall, from a dull blue to a dull red. The bricks are duller
-  than the circle, which is the largest and the brightest thing in the tile and can be
-  seen at 16px. White bricks stood out more than it did, and a flat color for each
-  course looked like a flag. The tile is white in the light theme and nearly black in
-  the dark one; bricks and circle are the same on both. The colors are its own, and no
-  palette changes them.
-  Pressed under Settings › About, the wall goes, and as it is laid again its first
-  course lifts the person back up.
-- **The mark is drawn once**, in `ui/brand.svg`, whose tile follows the theme of the
-  page. The console and the website show that file, and `ui-shots/regen.sh` makes a
-  light and a dark icon from it. The tab takes the one that fits the theme of the
-  browser, and the home screen of a phone the dark one.
+- **The mark is a letter n with a ball in its door**: two flat shapes in two colors, the
+  letter in ink and the ball in gold. On a dark ground the letter is light. The colors are
+  its own (`--brand` and `--brand-ball`), and no palette changes them. Pressed, the ball
+  rolls out of the door and back, once, and nothing else moves.
+- **The mark is drawn once**, in `ui/brand.svg`. The console and the website show that
+  file, and `ui-shots/icon.mjs` makes the icons from it: for the app, which a notification
+  and the home screen of a phone show, the light mark on a square of ink, and for the tab
+  the mark alone, dark or light by the theme of the browser.
 - **The accent is not the color of the main button.** The button that starts work
   is ink in every palette, and so is a switch that is on. The accent marks links,
   the focus and what is new. With five colors for states beside it, a colored button
   would read as a state.
-- **The accent is the blue of the person in the logo, in Graphite ink, and no palette is orange like the earlier one.**
+- **The accent of Graphite is ink, and no palette is orange like the earlier one.**
   That orange is the color of the maker of one of the harnesses, and the console
   belongs to none of them. Since a link has no color of its own then, a link in a
   text is underlined in every palette. The other palettes keep a hue for the accent.

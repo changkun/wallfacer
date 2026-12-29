@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -13,6 +13,11 @@ export type Glyph = 'todo' | 'ready' | 'part' | 'run' | 'wait' | 'done' | 'faile
 
 export const GLYPH: Record<Glyph, string> = {
   todo: 'Not started', ready: 'Ready', part: 'Partly done', run: 'Running', wait: 'Waiting for you', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
+};
+
+/** The color of a state, wherever it is drawn: as its mark, or as a part of a map. */
+export const GLYPH_COLOR: Record<Glyph, string> = {
+  todo: 'var(--ink-4)', ready: 'var(--ink-3)', part: 'var(--run)', run: 'var(--run)', wait: 'var(--warn)', done: 'var(--ok)', failed: 'var(--err)', cancelled: 'var(--ink-4)',
 };
 
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph: Glyph }> = {
@@ -34,6 +39,9 @@ export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone; glyp
   stopped: { label: 'Stopped', tone: 'neutral', glyph: 'cancelled' },
 };
 
+/** What an agent shows for a requirement. */
+export const EVIDENCE: Record<EvidenceKind, string> = { picture: 'Screenshot', test: 'Test', output: 'Output', none: 'Not checked' };
+
 export const FAILURE: Record<FailureCategory, string> = {
   timeout: 'Timed out',
   budget_exceeded: 'Budget used up',
@@ -46,6 +54,9 @@ export const FAILURE: Record<FailureCategory, string> = {
   model_credential_missing: 'No access to the model',
   unknown: 'Unknown reason',
 };
+
+/** When a hook runs, in the order of a task. */
+export const HOOK_MOMENT: Record<HookMoment, string> = { landing: 'Before merging' };
 
 /** What is done with accepted work until it is on its branch. */
 export const LANDING_STEP: Record<LandingStep, string> = {
@@ -148,7 +159,7 @@ export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
   no_command: 'The command could not be started.',
 };
 
-export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'URL', mac: 'Apple Calendar', google: 'Google' };
+export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'iCal URL', mac: 'Apple Calendar', google: 'Google' };
 
 /** Why an event of a calendar that can be written to is not changed here. */
 export const EVENT_FIXED: Record<EventFixed, string> = {

@@ -134,7 +134,7 @@ const REST = {
   runs: { runs: [{ name: 'release', state: 'passed', url: `${HOST}/actions/runs/9`, at: ago(14 * DAY) }] },
   record: { changes: record, next: '' },
   changes: { changes: waiting.slice(5).map((c, i) => ({ ...c, checks: undefined, at: ago((14 + i) * DAY + 60) })), next: 0 },
-  proposals: { proposals: [{ folder: '', name: '', shipping: { land: 'pull', check: 'make check', release: 'tag', command: '' }, reasons: ['pull_only', 'tags'] }] },
+  proposals: { proposals: [{ folder: '', name: '', shipping: { land: 'pull', release: 'tag', command: '' }, reasons: ['pull_only', 'tags'] }] },
 };
 
 /** Has the server answer with a repository on GitHub. */
@@ -144,6 +144,11 @@ const ships = (said, rest) => async (browserPage) => {
 };
 const { proposals, ...asked } = REST;
 export const onItsWay = ships(page, { ...asked, proposals: { proposals: [] } });
+/** What it has on its way, for a repository that has never made a release. */
+export const neverReleased = ships(
+  { ...page, repositories: [{ ...repository, by_tag: false, releases: [], deployed: [], next: [] }] },
+  { ...asked, record: { changes: record.map((c) => ({ ...c, release: '' })), next: '' }, proposals: { proposals: [] } },
+);
 /** Nobody has said how the workspace ships, and the repository says what fits. */
 export const undecided = ships(page, { ...asked, proposals: { ...proposals, undecided: true } });
 export const mainFails = ships(failing, { ...asked, proposals: { proposals: [] } });

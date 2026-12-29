@@ -215,8 +215,3 @@ func (b *Board) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	reply.JSON(w, http.StatusOK, chatOutcomeResponse{Status: chatInterrupted})
 }
-
-// GetAgentCommands lists the slash commands.
-func (h *Handler) GetAgentCommands(w http.ResponseWriter, _ *http.Request) {
-	reply.JSON(w, http.StatusOK, h.commandRegistry.Commands())
-}

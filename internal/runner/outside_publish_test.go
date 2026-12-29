@@ -30,7 +30,7 @@ func wantBoth(t *testing.T, origin, repo string, subjects ...string) {
 	if got := strings.Join(history(t, origin, "main"), ","); got != want {
 		t.Errorf("the remote has %s, want %s", got, want)
 	}
-	if here, there := git(t, repo, "rev-parse", "main"), git(t, origin, "rev-parse", "main"); here != there {
+	if here, there := testrepo.Tip(t, repo, "main"), testrepo.Tip(t, origin, "main"); here != there {
 		t.Errorf("this computer has %v", history(t, repo, "main"))
 	}
 }
@@ -41,7 +41,7 @@ func wantBoth(t *testing.T, origin, repo string, subjects ...string) {
 func TestPublish_Pushes(t *testing.T) {
 	t.Parallel()
 	repo, alone := runner.NewRepo(t), runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo, alone)
 	task := b.addWork("work.txt", "edit")
 	commit(t, task.WorktreePaths[alone], "alone.txt", "edit")
@@ -51,7 +51,7 @@ func TestPublish_Pushes(t *testing.T) {
 	got := b.land(task)
 	wantDone(t, got)
 	wantBoth(t, origin, repo, "change theirs.txt", "change work.txt")
-	if tip := git(t, origin, "rev-parse", "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
+	if tip := testrepo.Tip(t, origin, "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
 		t.Errorf("on record are %s and %s, want %s and the one before", got.BaseCommitHashes[repo], got.CommitHashes[repo], tip)
 	}
 	if on := strings.Join(history(t, alone, "main"), ","); on != "start,change alone.txt" {
@@ -71,16 +71,16 @@ func TestPublish_Pushes(t *testing.T) {
 func TestPublish_ThePersonsFolder(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo)
 	task := b.addWork("README.md", "task side\n")
 	writeFile(t, filepath.Join(repo, "README.md"), "my side \r\n\x00")
-	before := git(t, repo, "rev-parse", "main")
+	before := testrepo.Tip(t, repo, "main")
 	wantDone(t, b.land(task))
 	if got := strings.Join(history(t, origin, "main"), ","); got != "start,change README.md" {
 		t.Errorf("the remote has %s", got)
 	}
-	if readFile(filepath.Join(repo, "README.md")) != "my side \r\n\x00" || git(t, repo, "rev-parse", "main") != before || git(t, repo, "stash", "list") != "" {
+	if readFile(filepath.Join(repo, "README.md")) != "my side \r\n\x00" || testrepo.Tip(t, repo, "main") != before || git(t, repo, "stash", "list") != "" {
 		t.Error("the folder of the person is not as it was")
 	}
 	if notes := b.events(task, store.EventTypeSystem); !strings.Contains(notes, "was not updated because of your uncommitted changes in README.md") {
@@ -96,11 +96,11 @@ func TestPublish_TheRemoteMoves(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
-			origin := publish(t, repo)
+			origin := testrepo.Publish(t, repo)
 			other := filepath.ToSlash(clone(t, origin))
-			// The check runs in between.
-			check := testrepo.Command(t, repo, `cd '`+other+`' && [ $(git rev-list --count HEAD) -gt `+times+` ] || { git commit -q --allow-empty -m theirs && git push -q; }`)
-			b := ships(t, shipchoice.Shipping{Land: shipchoice.LandPush, Check: check}, nil, repo)
+			// The check runs in between, and again because there are other files each time.
+			check := testrepo.Command(t, repo, `cd '`+other+`' && [ $(git rev-list --count HEAD) -gt `+times+` ] || { git rev-list --count HEAD > theirs.txt && git add theirs.txt && git commit -q -m theirs && git push -q; }`)
+			b := ships(t, push, nil, repo).checked(check)
 			got := b.land(b.addWork("work.txt", "edit"))
 			if name == "once" {
 				wantDone(t, got)
@@ -120,7 +120,7 @@ func TestPublish_TheRemoteMoves(t *testing.T) {
 func TestPublish_TwoServers(t *testing.T) {
 	t.Parallel()
 	first := runner.NewRepo(t)
-	origin := publish(t, first)
+	origin := testrepo.Publish(t, first)
 	second := clone(t, origin)
 	servers := []*bench{ships(t, push, nil, first), ships(t, push, nil, second)}
 	const each = 2 // no server can be faster than the other more often than it may try
@@ -171,7 +171,7 @@ func TestPublish_BothSidesHaveCommits(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo, free := runner.NewRepo(t), runner.NewRepo(t)
-			origin := publish(t, repo)
+			origin := testrepo.Publish(t, repo)
 			b := ships(t, push, nil, repo, free)
 			other := clone(t, origin)
 			commit(t, other, "theirs.txt", "theirs")
@@ -211,7 +211,7 @@ func TestPublish_BothSidesHaveCommits(t *testing.T) {
 func TestPublish_TheirCommitsDoNotFit(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo)
 	other := clone(t, origin)
 	commit(t, other, "README.md", "theirs\n")
@@ -219,11 +219,11 @@ func TestPublish_TheirCommitsDoNotFit(t *testing.T) {
 	commit(t, repo, "README.md", "mine\n")
 	b.accept(b.addWork("work.txt", "edit"))
 	runner.WaitUntil(t, "the line stands still", func() bool { return b.Question(t.Context(), repo) != nil })
-	before := git(t, repo, "rev-parse", "main")
+	before := testrepo.Tip(t, repo, "main")
 	if err := b.Settle(t.Context(), repo); err == nil || !strings.Contains(err.Error(), "README.md") {
 		t.Errorf("err = %v, want the file", err)
 	}
-	if git(t, repo, "rev-parse", "main") != before || git(t, repo, "status", "--porcelain") != "" || b.Question(t.Context(), repo) == nil {
+	if testrepo.Tip(t, repo, "main") != before || git(t, repo, "status", "--porcelain") != "" || b.Question(t.Context(), repo) == nil {
 		t.Error("the branch is not as it was, or nobody asks any more")
 	}
 }
@@ -233,7 +233,7 @@ func TestPublish_TheirCommitsDoNotFit(t *testing.T) {
 func TestPublish_TheRemoteDoesNotAnswer(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo)
 	task := b.addWork("work.txt", "edit")
 	move(t, origin, origin+".away")
@@ -261,7 +261,7 @@ func TestPublish_ARuleOfTheRemote(t *testing.T) {
 	if open > closed { // the parts land in this order
 		open, closed = closed, open
 	}
-	repos[open], repos[closed] = publish(t, open), publish(t, closed)
+	repos[open], repos[closed] = testrepo.Publish(t, open), testrepo.Publish(t, closed)
 	allow := inHook(t, repos[closed], "pre-receive", "echo 'main is protected' >&2; exit 1")
 	b := ships(t, push, nil, open, closed)
 	task := b.addWork("work.txt", "edit")
@@ -280,7 +280,7 @@ func TestPublish_ARuleOfTheRemote(t *testing.T) {
 	wantDone(t, got)
 	for repo, origin := range repos {
 		wantBoth(t, origin, repo, "change work.txt")
-		if tip := git(t, origin, "rev-parse", "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
+		if tip := testrepo.Tip(t, origin, "main"); got.CommitHashes[repo] != tip || got.BaseCommitHashes[repo] != git(t, origin, "rev-parse", "main~1") {
 			t.Errorf("on record are %q and %q, want %s and the one before", got.BaseCommitHashes[repo], got.CommitHashes[repo], tip)
 		}
 	}
@@ -291,7 +291,7 @@ func TestPublish_ARuleOfTheRemote(t *testing.T) {
 func TestPublish_OnThisComputerOnly(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	other := clone(t, origin)
 	commit(t, other, "theirs.txt", "theirs")
 	git(t, other, "push", "-q")
@@ -309,7 +309,7 @@ func TestPublish_OnThisComputerOnly(t *testing.T) {
 func TestSync_BringsTheRemote(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	origin := publish(t, repo)
+	origin := testrepo.Publish(t, repo)
 	b := ships(t, push, nil, repo)
 	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	other := clone(t, origin)

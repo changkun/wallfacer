@@ -14,9 +14,9 @@ With several repositories, press one to see it. The page opens with one that fai
 
 | Tab | What it has |
 |---|---|
-| **Unreleased** | When the commits came, colored by their kind if your messages begin with one, such as `fix:`. Below it are the tasks and pull requests on their way, those of others, and the commits. Without releases the tab is called **Commits**. |
+| **Unreleased** | When the commits came, colored by their kind if your messages begin with one, such as `fix:`. Below it are the tasks and pull requests on their way, those of others, and the commits. |
 | **Releases** | The last deployment to each environment and the versions. Press a version to see its commits and the workflows that it started. |
-| **Activity** | [Who accepted](#who-accepted-a-change) each change, by release |
+| **Activity** | [Who accepted](#who-accepted-a-change) each change, by release. If your project makes no releases, what **Unreleased** has above its commits is here. |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
 | **Setup** | [How your project merges and releases](#setup), and the connections to GitHub and to the sources of errors |
 
@@ -38,9 +38,7 @@ The open task shows the same for its own work under **Shipping**, from its pull 
 
 ## Setup
 
-The tab **Setup** shows the three steps from a finished task to a release. Press one to change it. The settings of the [workspace](workspaces.md#changing-one) have the same steps under **Shipping**.
-
-**Check** takes a command that has to pass before a merge, for example `make check`.
+The tab **Setup** shows the two steps from a finished task to a release. Press one to change it. The settings of the [workspace](workspaces.md#changing-one) have the same steps under **Shipping**. A command that has to pass before a merge, such as `make check`, is a [hook](workspaces.md#hooks).
 
 **Merge** is how finished work gets into your branch:
 
@@ -73,15 +71,15 @@ When a repository takes pull requests only, has a merge queue, starts a workflow
 
 ### A setup for an organization
 
-On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with the same three steps and **Suggest to members**.
+On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with **Suggest to members**. It has the same two steps, and before them **Check**, a command that has to pass before a merge.
 
-A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use this**. Read the commands before: they run on your computer. Where the organization names no command, yours stays. When the owner suggests something else later, you are asked again.
+A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use this**. Read the commands before: they run on your computer. The check becomes one more [hook](workspaces.md#hooks) of the workspace, beside those that are there. If the organization suggests no release command, yours stays. When the owner suggests something else later, you are asked again.
 
 ## Pull requests
 
 The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. When you accept the task again after a change, the new commits are added to it.
 
-- **Send to agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switches **Fix checks** and **Address reviews** of the [automation](automation.md#the-switches) send it by themselves.
+- **Send to agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. Two switches of the [automation](automation.md#the-switches) send it by themselves.
 - **Merge** merges it. If the repository has a merge queue, the button is **Add to queue**. If checks or reviews are missing and the repository allows it, it is **Merge when ready**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.
 - **Reply** answers a review or a comment on a line, and **Run again** starts failed checks once more.

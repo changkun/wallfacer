@@ -4,6 +4,7 @@
 import { computed, reactive } from 'vue';
 import type { GraphNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { NEW_SPEC } from '../chat/commands';
 import { plural } from '../lib/format';
 import { CHAT, taskLink } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
@@ -17,8 +18,7 @@ import { SPEC_ACTIONS, specActionsOf, useSpecSteps } from './map/specActions';
 import { useGraph } from './map/useGraph';
 import { useSpecLink } from './useSpecLink';
 
-defineProps<{ withoutSpecs: boolean }>();
-usePageHeading(() => true);
+const props = defineProps<{ withoutSpecs: boolean }>();
 
 const FEW = 6;
 const chat = useChatWindowStore();
@@ -53,11 +53,14 @@ const groups = computed(() => {
   ].filter((g) => g.steps.length);
 });
 const all = reactive(new Set<string>());
+/** With nothing to go on with, a workspace without specs has only how to begin. */
+const headed = computed(() => !props.withoutSpecs || groups.value.length > 0);
+usePageHeading(() => headed.value);
 </script>
 
 <template>
   <main class="next">
-    <h1>Next steps</h1>
+    <h1 v-if="headed">Next steps</h1>
     <LoadState :of="answer" failed="The next steps could not be loaded." :is-empty="() => !groups.length && !withoutSpecs">
       <template #empty>
         <p class="next__none">Nothing to do. <RouterLink class="link" :to="CHAT">Plan in the chat</RouterLink></p>
@@ -66,17 +69,16 @@ const all = reactive(new Set<string>());
         <h2>{{ name }}</h2>
         <ul>
           <li v-for="{ node, to, label, run } in all.has(name) ? steps : steps.slice(0, FEW)" :key="node.id" class="next__row">
-            <StateGlyph :glyph="stateOf(node.status).glyph" :share="stateOf(node.status).share" label="" />
+            <StateGlyph :glyph="stateOf(node.status).glyph" :share="stateOf(node.status).share" :label="stateOf(node.status).label" />
             <RouterLink class="next__name" :to="to">{{ node.label }}</RouterLink>
-            <span class="next__state">{{ stateOf(node.status).label }}</span>
             <span class="next__step"><button v-if="label" type="button" class="btn quiet" :disabled="taskActions.busy({ id: node.ref }) || specSteps.busy()" @click="run?.()">{{ label }}</button></span>
           </li>
         </ul>
         <button v-if="steps.length > FEW && !all.has(name)" type="button" class="btn quiet next__more" @click="all.add(name)">Show {{ plural(steps.length - FEW, 'more', 'more') }}</button>
       </section>
       <div v-if="withoutSpecs" class="next__first">
-        <p>A spec describes a feature. Agents turn it into tasks.</p>
-        <button type="button" class="btn" @click="chat.begin({ text: '/create ' })">New spec</button>
+        <p>A spec describes a feature for agents to build.</p>
+        <button type="button" class="btn" @click="chat.begin({ text: NEW_SPEC })">New spec</button>
       </div>
     </LoadState>
   </main>
@@ -138,10 +140,6 @@ ul {
 }
 .next__name:focus-visible::after {
   outline: 2px solid var(--focus-ring);
-}
-.next__state {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
 }
 .next__step {
   position: relative;

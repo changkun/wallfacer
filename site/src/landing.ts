@@ -74,7 +74,7 @@ function autonomy(text: Text): string {
   return `<section class="autonomy wide" aria-labelledby="autonomy-title" data-autonomy>
 <div class="heading"><h2 id="autonomy-title">${a.title}</h2><p>${a.text}</p></div>
 <div class="autonomy-row">
-<ul class="switches">${a.switches.map((s) => `<li><label><input type="checkbox" role="switch" name="${s.id}"${ON.includes(s.id) ? ' checked' : ''}><span class="switch" aria-hidden="true"></span><span class="switch-text"><b>${s.name}</b><small>${s.text}</small></span></label></li>`).join('')}</ul>
+<ul class="switches">${a.switches.map((s) => `<li><label><input type="checkbox" role="switch" name="${s.id}"${ON.includes(s.id) ? ' checked' : ''}><span class="switch" aria-hidden="true"></span><span class="switch-text"><b>${s.name}</b>${s.text ? `<small>${s.text}</small>` : ''}</span></label></li>`).join('')}</ul>
 <div class="doers" aria-live="polite">${(['you', 'wallfacer', 'nobody'] as const).map((doer) => group(doer, a.by[doer])).join('')}</div>
 </div>
 </section>`;

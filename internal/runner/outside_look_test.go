@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -60,7 +61,7 @@ func TestLook_WorkWaitsUntilAPersonHasLooked(t *testing.T) {
 	task := b.addWork("work.txt", "work")
 	wt := task.WorktreePaths[repo]
 	commit(t, wt, "db/a.sql", "create table a;")
-	first := git(t, repo, "rev-parse", "main")
+	first := testrepo.Tip(t, repo, "main")
 
 	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerAutoSubmit}), "db/a.sql must be reviewed by a person before the merge.")
 	seen := b.toLookAt(task)
@@ -69,7 +70,7 @@ func TestLook_WorkWaitsUntilAPersonHasLooked(t *testing.T) {
 	}
 	commit(t, wt, "db/a.sql", "drop table a;")
 	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: seen}), "db/a.sql has changed since your review. Review it again, then accept the work.")
-	if git(t, repo, "rev-parse", "main") != first {
+	if testrepo.Tip(t, repo, "main") != first {
 		t.Fatal("work has landed that nobody has looked at")
 	}
 
@@ -113,7 +114,7 @@ func TestLook_InAFolderWithoutGit(t *testing.T) {
 func TestLook_StaysInAPullRequest(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
+	h := &host{t: t, origins: map[string]string{repo: testrepo.Publish(t, repo)}}
 	b := looksAt(t, pull, repo, h.serve)
 	task := b.addWork("work.txt", "work")
 	wt := task.WorktreePaths[repo]

@@ -1,0 +1,298 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner_test
+
+import (
+	"errors"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/preview"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+const (
+	handedIn = "$WALLFACER_TASK_DIR/evidence/evidence.json"
+	aPicture = "GIF89a of the dark theme" // the script of an agent has only text
+	// asksForEvidence is what an agent is told that has not handed in all of it.
+	asksForEvidence = "You have changed files, and this is missing"
+)
+
+// showing is a run that ends with text, writes files, and hands in evidence, or nothing for "".
+func showing(text, evidence string, files map[string]string) reply {
+	rep := says(text)
+	rep.Mute, rep.Files = true, map[string]string{}
+	maps.Copy(rep.Files, files)
+	if evidence != "" {
+		rep.Files[handedIn] = evidence
+	}
+	return rep
+}
+
+// evidenceOf returns what is stored for a task, a line each, without the names of pictures.
+func (b *bench) evidenceOf(task *store.Task) string {
+	b.t.Helper()
+	entries, err := b.store.Evidence(task.ID)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	var said strings.Builder
+	for _, e := range entries {
+		said.WriteString(string(e.By) + ": " + e.Says)
+		if e.Old {
+			said.WriteString(" (old)")
+		}
+		if e.File != "" && readFile(filepath.Join(string(b.store.EvidencePictures(task.ID)), e.File)) != aPicture {
+			said.WriteString(" (no picture)")
+		}
+		said.WriteString("\n")
+	}
+	return said.String()
+}
+
+// TestEdge_Evidence has an agent show a part of what it was given, and asks it once for the rest.
+func TestEdge_Evidence(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
+		showing("It is dark.", `{"requirements": [{"given": 1, "by": "picture", "file": "dark.gif"}, {"says": "It is fast", "by": "output", "run": "time it", "after": "1 s"}]}`,
+			map[string]string{"theme.css": "dark", "$WALLFACER_TASK_DIR/evidence/dark.gif": aPicture}),
+		says("I have nothing more to show."),
+		says("Because it is easier to read."),
+	}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "add a dark theme", Criteria: "It is dark\nIt stays after a reload"}))
+
+	first := b.told(0)
+	for _, want := range []string{filepath.Join(b.taskDir(task), "evidence", "evidence.json"), "1. It is dark\n2. It stays after a reload"} {
+		if !strings.Contains(first, want) {
+			t.Errorf("the agent is told %q, want %q in it", first, want)
+		}
+	}
+	if asked := b.told(1); !strings.Contains(asked, asksForEvidence) || !strings.Contains(asked, "- 2. It stays after a reload: It has no entry.") || strings.Contains(asked, "It is dark") {
+		t.Errorf("the agent is asked %q, want what is missing alone", asked)
+	}
+	if got, want := b.evidenceOf(task), "picture: It is dark\nnone: It stays after a reload\noutput: It is fast\n"; got != want {
+		t.Errorf("stored is %q, want %q", got, want)
+	}
+	if want := (evidence.Count{Shown: 2, NotChecked: 1}); task.Evidence != want {
+		t.Errorf("counted %+v, want %+v", task.Evidence, want)
+	}
+	if task.Status != store.TaskStatusWaiting || text(task.Result) != "It is dark." || strings.Contains(b.events(task, store.EventTypeOutput), "nothing more") {
+		t.Errorf("status %s with the result %q, want that of the work", task.Status, text(task.Result))
+	}
+
+	if b.tell(task, "Why dark?"); len(b.taskLaunches()) != 3 {
+		t.Errorf("%d turns, want that an agent which has changed nothing is not asked", len(b.taskLaunches()))
+	}
+	if again := b.told(2); !strings.Contains(again, "Why dark?\n\nWhen you change files, test your work again and bring") || strings.Contains(again, "These requirements are given") {
+		t.Errorf("the agent is told %q, want a reminder alone", again)
+	}
+}
+
+// TestEdge_EvidenceInAnAnswer has an agent hand in evidence that can write only where it works,
+// and that makes a commit of everything there.
+func TestEdge_EvidenceInAnAnswer(t *testing.T) {
+	t.Parallel()
+	const shown = "\n--- evidence\n```json\n" + `{"requirements": [{"says": "It is dark", "by": "picture", "file": "dark.gif"}]}` + "\n```\n"
+	files := map[string]string{"theme.css": "dark", ".wallfacer-evidence/dark.gif": aPicture}
+
+	t.Run("in a repository", func(t *testing.T) {
+		t.Parallel()
+		repo := runner.NewRepo(t)
+		b := newBench(t, []string{repo}, nil)
+		other := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: "call it"})
+		rep := says("It is dark." + shown + "--- message\nto: " + shortID(other) + "\n\nThe theme is there.")
+		rep.Files, rep.Mute, rep.Git = files, true, [][]string{{"add", "-A"}, {"commit", "-m", "theme"}}
+		b.follow(among(rule{Match: "", Replies: []reply{rep}}))
+		task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+		if got := b.evidenceOf(task); got != "picture: It is dark\n" {
+			t.Errorf("stored is %q", got)
+		}
+		if got := text(task.Result); strings.Contains(got, "evidence") || !strings.HasPrefix(got, "It is dark.") {
+			t.Errorf("the result is %q, want it without the evidence", got)
+		}
+		if inbox := b.task(other).Inbox; len(inbox) != 1 || inbox[0].Text != "The theme is there." {
+			t.Errorf("the other task has %+v, want the message", inbox)
+		}
+		wantDone(t, b.land(task))
+		if got := git(t, repo, "show", "--name-only", "--format=", "HEAD"); got != "theme.css" {
+			t.Errorf("the commit has %q, want the work alone", got)
+		}
+	})
+	t.Run("in a folder without git", func(t *testing.T) {
+		t.Parallel()
+		folder := t.TempDir()
+		writeFile(t, filepath.Join(folder, "a.txt"), "start")
+		rep := says("It is dark." + shown)
+		rep.Files, rep.Mute = files, true
+		b := newBench(t, []string{folder}, among(rule{Match: "", Replies: []reply{rep}}))
+		task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+		wantDone(t, b.land(task))
+		if got := b.evidenceOf(task); got != "picture: It is dark\n" || exists(filepath.Join(folder, ".wallfacer-evidence")) || !exists(filepath.Join(folder, "theme.css")) {
+			t.Errorf("stored is %q, and the folder has the pictures: %v", got, exists(filepath.Join(folder, ".wallfacer-evidence")))
+		}
+	})
+}
+
+// TestEdge_EvidenceGetsOld has an agent change files after it has shown something.
+func TestEdge_EvidenceGetsOld(t *testing.T) {
+	t.Parallel()
+	const both = `{"requirements": [{"says": "It is dark", "by": "test", "run": "check", "after": "ok"}, {"says": "It is fast", "by": "output", "run": "time it", "after": "1 s"}]}`
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
+		showing("dark", both, map[string]string{"theme.css": "dark"}),
+		says("I only looked."),
+		showing("darker", strings.Replace(both, "1 s", "2 s", 1), map[string]string{"theme.css": "darker"}),
+		held(showing("", "", map[string]string{"theme.css": "darkest"})),
+	}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	task = b.tell(task, "is it dark?")
+	if got, want := b.evidenceOf(task), "test: It is dark\noutput: It is fast\n"; got != want {
+		t.Errorf("after a turn that changed nothing, %q is stored, want %q", got, want)
+	}
+	task = b.tell(task, "darker")
+	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast\n"; got != want {
+		t.Errorf("after a change %q is stored, want %q", got, want)
+	}
+
+	b.say(task, "darkest")
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 4 })
+	writeFile(t, filepath.Join(task.WorktreePaths[b.cfg.Workspaces[0]], "theme.css"), "half")
+	b.StopAgents(task.ID)
+	b.settle()
+	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast (old)\n"; got != want {
+		t.Errorf("after a turn that was stopped %q is stored, want %q", got, want)
+	}
+}
+
+// TestEdge_EvidenceAfterACrash starts the server again after it has ended while an agent worked.
+func TestEdge_EvidenceAfterACrash(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{showing("dark", someEvidence, map[string]string{"theme.css": "dark"})}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	picture := filepath.Join(task.WorktreePaths[b.cfg.Workspaces[0]], ".wallfacer-evidence", "dark.gif")
+	writeFile(t, picture, aPicture)
+	if err := b.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	b.RecoverOrphanedTasks(t.Context(), b.store)
+	if got := b.evidenceOf(task); got != "output: It works (old)\n" || exists(filepath.Dir(picture)) {
+		t.Errorf("stored is %q, and the picture is in the work: %v", got, exists(picture))
+	}
+}
+
+// TestEdge_AQuestionInPlaceOfEvidence has an agent change files and then ask its person.
+func TestEdge_AQuestionInPlaceOfEvidence(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
+		showing("dark", `{"requirements": [{"given": 1, "by": "test", "run": "check", "after": "ok"}]}`, map[string]string{"theme.css": "dark"}),
+		showing("How dark?", `{"question": "How dark?"}`, map[string]string{"theme.css": "darker"}),
+		says("Then it stays."),
+	}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Criteria: "It is dark"}))
+	task = b.tell(task, "darker")
+	if got, n := b.evidenceOf(task), len(b.taskLaunches()); got != "test: It is dark (old)\n" || n != 2 {
+		t.Errorf("stored is %q after %d turns, want what was shown before and that nothing is asked for", got, n)
+	}
+	b.tell(task, "leave it")
+	if file := readFile(filepath.Join(b.taskDir(task), "evidence", "evidence.json")); !strings.Contains(file, "It is dark") || strings.Contains(file, "question") {
+		t.Errorf("the agent finds %q, want what was shown before", file)
+	}
+}
+
+// TestEdge_NothingToShow has agents that have nothing to show: one that changes no files, and one
+// that asks another task.
+func TestEdge_NothingToShow(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	other := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: "call it"})
+	asks := writes("I wait.", "to: "+shortID(other)+"\nasks: yes\n\nDo you call it?")
+	asks.Mute, asks.Files["theme.css"] = true, "dark"
+	b.follow(among(rule{Match: "", Replies: []reply{says("It is a theme."), asks}}))
+	for range 2 {
+		task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "what is it?", Criteria: "It is dark"}))
+		if task.Status != store.TaskStatusWaiting || len(b.launchedWith(asksForEvidence)) != 0 {
+			t.Errorf("status %s, asked %q", task.Status, b.launchedWith(asksForEvidence))
+		}
+	}
+}
+
+// TestEdge_AFaultThatEvidenceFinds has an agent find a fault while it checks what was missing.
+func TestEdge_AFaultThatEvidenceFinds(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
+		showing("dark", "", map[string]string{"theme.css": "dark"}),
+		showing("It was not dark. Now it is.", someEvidence, map[string]string{"theme.css": "darker"}),
+	}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	if text(task.Result) != "It was not dark. Now it is." || b.evidenceOf(task) != "output: It works\n" || !strings.Contains(b.told(1), "The file is missing.") {
+		t.Errorf("the result is %q with %q after %q", text(task.Result), b.evidenceOf(task), b.told(1))
+	}
+}
+
+// TestEdge_TheAskCannotFail has the agent fail when it is asked for what is missing: the work is
+// done all the same.
+func TestEdge_TheAskCannotFail(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
+		showing("dark", "", map[string]string{"theme.css": "dark"}), {Exit: 1, Stderr: "broken"},
+	}}))
+	if task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})); task.Status != store.TaskStatusWaiting || text(task.Result) != "dark" {
+		t.Errorf("status %s with the result %q, want the work", task.Status, text(task.Result))
+	}
+}
+
+// TestEdge_WhatIsToldOfEvidence checks what an agent is told anew that goes on: the whole of it
+// when its requirements have changed or an earlier version has told it nothing, and where long
+// ones are.
+func TestEdge_WhatIsToldOfEvidence(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: slices.Repeat([]reply{says("ok")}, 3)}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Criteria: "It is dark"}))
+	long := strings.Repeat("It is dark, and darker. ", 200)
+	if err := errors.Join(b.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusBacklog),
+		b.store.EditTask(t.Context(), task.ID, store.TaskEdit{Criteria: &long}),
+		b.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusWaiting)); err != nil {
+		t.Fatal(err)
+	}
+	b.tell(task, "go on")
+	file := filepath.Join(b.taskDir(task), "evidence", "requirements.md")
+	if told := b.told(1); !strings.Contains(told, "These requirements are given") || !strings.Contains(told, file) || strings.Contains(told, "and darker") || !strings.Contains(readFile(file), "1. It is dark, and darker.") {
+		t.Errorf("the agent is told %q, want all of it with the file of the requirements", told)
+	}
+	for agent, talk := range b.task(task).Conversations {
+		talk.Told = ""
+		if err := b.store.KeepConversation(t.Context(), task.ID, agent, talk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.tell(task, "go on again")
+	if told := b.told(2); !strings.Contains(told, "These requirements are given") {
+		t.Errorf("the agent of an earlier version is told %q, want all of it", told)
+	}
+}
+
+// TestEdge_ThePrograms tells an agent how it starts the app of its workspace in its own copy.
+func TestEdge_ThePrograms(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, mgr, _ := newManagedBench(t, repo, among(rule{Match: "", Replies: []reply{says("ok")}}))
+	for _, ws := range mgr.Opened() {
+		if _, err := mgr.Update(ws.WorkspaceID, func(w *workspace.Workspace) error {
+			w.Programs = []preview.Program{{Name: "web", Folder: repo, Within: "site", Prepare: "npm ci", Start: "npm run dev -- --port {port}"}}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	want := "- web, in " + filepath.Join(task.WorktreePaths[repo], "site") + ": `npm ci` once, then `npm run dev -- --port {port}`"
+	if told := b.told(0); !strings.Contains(told, want) {
+		t.Errorf("the agent is told %q, want %q in it", told, want)
+	}
+}

@@ -53,10 +53,10 @@ export function usedBy({ of, access, elsewhere, is, works }: {
     case 'sign_in': return { title: [is?.email ? `Signed in as ${is.email}` : 'Signed in', PLAN[is?.plan ?? '']].filter(Boolean).join(' · ') };
     case 'token': return { title: 'Uses the saved token', help: 'Signing in replaces it' };
     case 'key': return { title: 'Uses the saved API key', help: is?.signed_in ? 'Remove it to use your sign-in' : '' };
-    case 'shell': return { title: 'Uses an API key from your environment', help: 'Signing in replaces it' };
-    case 'command': return { title: `Uses the key from your ${of.signIn?.program} settings`, help: 'Set by apiKeyHelper. Takes precedence over a sign-in.' };
+    case 'shell': return { title: 'Uses an API key from your environment' };
+    case 'command': return { title: `Uses the key from your ${of.signIn?.program} settings`, help: 'Takes precedence over a sign-in' };
     case 'none': return { title: elsewhere ? 'No API key for this base URL' : 'Not signed in' };
-    case 'program': return { title: of.program!.title, help: [of.program!.help, !works && of.program!.begin].filter(Boolean).join(' ') };
+    case 'program': return { title: of.program!.title, help: works ? '' : of.program!.begin };
     default: return { title: '' };
   }
 }

@@ -43,17 +43,17 @@ const rows = () => [...document.querySelectorAll('[aria-label="Organizations"] .
 it('joins one with a code, which somebody confirms on its server', async () => {
   const server = await open(joined([]));
   expect(rows()).toEqual([]);
-  expect(text()).toContain('This computer appears there as laptop.');
   await fill(address(), ' https://team.example.com ');
   await press('Join');
   expect(server.sent('POST /api/organizations')).toEqual([{ server: 'https://team.example.com' }]);
   expect(text()).toContain('BCDF-GHJK');
+  expect(text(), 'the server names the computer beside the code').toContain('confirm this code for laptop.');
   expect(text()).not.toContain('others on the network');
   expect(control(/^Open page/).getAttribute('href')).toBe(JOINING.page);
 
   now = joined();
   await after(2000);
-  expect(rows()).toEqual(['Acme', 'Sync']);
+  expect(rows()).toEqual(['Acme', 'Sync boards, rules and comments']);
   expect(text()).toContain('team.example.com · Ada · 2 workspaces');
   expect(text()).toContain('Join another organization');
   // What was there is now of the first one.
@@ -95,7 +95,7 @@ it('leaves one, after it has said what that means', async () => {
   await press('Leave Acme');
   await press('Leave', document.querySelector('[role="alertdialog"]')!);
   expect(server.sent(`DELETE /api/organizations/${encodeURIComponent(anOrganization().id)}`)).toHaveLength(1);
-  expect(rows()).toEqual(['Chess club', 'Sync']);
+  expect(rows()).toEqual(['Chess club', 'Sync boards, rules and comments']);
   expect(text()).toContain('the server could not be reached');
 });
 
@@ -113,9 +113,9 @@ it('says what is wrong with a connection, and is up to date by itself', async ()
 
 it('is connected to all of them or to none', async () => {
   const server = await open(joined(), { 'PUT /api/organizations': (body: { on: boolean }) => (now = joined([anOrganization({ state: body.on ? 'connected' : 'off' })], body)) });
-  await press('Sync');
+  await press('Sync boards, rules and comments');
   expect(server.sent('PUT /api/organizations')).toEqual([{ on: false }]);
-  expect(control('Sync').getAttribute('aria-checked')).toBe('false');
+  expect(control('Sync boards, rules and comments').getAttribute('aria-checked')).toBe('false');
 });
 
 it('shares comments over the server that Wallfacer was started with, or does not', async () => {

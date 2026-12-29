@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Whether the result holds: what a test agent found, and what a review found.
+// Whether the result holds: what its agent shows, what a test agent found, and what a review found.
 import { computed } from 'vue';
 import type { Task, TaskEvent } from '../../api/types';
 import { ago, dateTime, plural } from '../../lib/format';
@@ -10,6 +10,7 @@ import { sinceTest } from '../notes';
 import { answersOf } from './events';
 import OpenSection from './OpenSection.vue';
 import ReviewDebate from './ReviewDebate.vue';
+import TaskRequirements from './TaskRequirements.vue';
 
 const props = defineProps<{ task: Task; events: TaskEvent[] }>();
 const now = useNow();
@@ -28,6 +29,7 @@ const verdict = computed(() => {
 </script>
 
 <template>
+  <TaskRequirements :task="task" />
   <OpenSection title="Test">
     <template v-if="verdict" #tools><span class="state" :class="`state-${verdict.tone}`">{{ verdict.state }}</span></template>
     <p v-if="verdict?.text" class="verification__quiet">{{ verdict.text }}</p>

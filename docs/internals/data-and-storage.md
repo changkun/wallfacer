@@ -29,6 +29,7 @@ data/<data-key>/
     ├── oversight.json         # summary of what the agent did
     ├── oversight-test.json    # the same for the test agent
     ├── comments.json          # what was said about lines of its changes
+    ├── hooks/                 # what each hook has printed, one file for each run
     ├── files/                 # what a person gave with the task and with messages to it
     ├── summary.json           # written when the task is done
     └── tombstone.json         # present only when the task is deleted
@@ -63,15 +64,17 @@ A person can give files with a task, a routine, a message to an agent and a mess
 |---|---|---|
 | Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath`, `NoteID` | `Kind` is empty for a task and `routine` for a routine. `FlowID` names the workflow, or one agent as `agent/<slug>`; an empty or unknown one means `implement`. |
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
-| Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the acceptance criteria. The test agent and the reviewers read them. |
+| Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the requirements that the person has written, one per line or as any other text. Every agent that changes files, the test agent and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Steps`, `Conversations`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Steps` are the turns of the agents in this attempt, and `Conversations` where each agent goes on; `SessionID` is that of the agent that has changed the files last. See [Workflows](agents.md#workflows). |
 | Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
+| Evidence | `Evidence` | How many requirements have something to show and how many have not, right while the task waits. [Automation](automation.md#submitting) accepts nothing that was not checked. The entries are [next to the task](#records-next-to-the-task). A retry that starts afresh drops both. |
 | Budget | `Budget`, `WorkedMS` | Nothing is stopped by a budget. A part of it that is zero is not set. Its tokens are all input tokens, also those that were read from the cache or written to it. `WorkedMS` is counted with or without a budget, see [The Budget](task-lifecycle.md#the-budget). |
 | Messages | `Inbox`, `Told`, `Asked`, `Alone` | `Inbox` is what was said to the agent and is not answered yet, see [Messages](task-lifecycle.md#messages). `Told` names the news that it was given, so that none is said twice. `Asked` has the questions to other tasks that are open, and `Alone` counts the turns in a row that no person started, see [Messages Between Tasks](task-lifecycle.md#messages-between-tasks). |
 | Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |
 | Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
 | Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees`, `LastFetchError`, `LastFetchErrorAt` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
 | Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done. |
+| Hooks | `Hooks` | The last run of each hook in each folder, with the files that it ran on, see [The Runs](hooks.md#the-runs). |
 | Outside | `About`, `IssueOutcome` | `About` names the issue or the error that the task is for. `IssueOutcome` is what became of an issue that Wallfacer has to close itself, see [A Task for an Issue](shipping.md#closing-it). It belongs to the last landing and goes when the task goes on. |
 | Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
 | Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
@@ -102,6 +105,7 @@ These types are in `internal/store/models.go` too, except where noted.
 | `TaskOversight` | `oversight.json`, `oversight-test.json` | when a summary is requested, ready or failed (its `Status` says which) |
 | `TaskCommit` (`commit_history.go`) | `commit-history.json` | when a commit is first seen, so that its patch survives a rebase or the removal of the working copy |
 | `TaskSummary` | `summary.json` | when the task becomes done, before anybody hears of it |
+| `evidence.Entry` (`internal/evidence`) | `evidence/evidence.json`, with the pictures beside it under names made of their content | after a turn in which the agent has handed in [evidence](task-lifecycle.md#evidence), in place of the last |
 | `Tombstone` | `tombstone.json` | when the task is deleted |
 
 Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the status, the cost and up to 2,000 characters of the result of an attempt that was started over. `ExecutionEnvironment` notes the harness, the model, the address of the model service and what the person had chosen when a run starts. A later run stays on that harness while the choice is the same. Its `ContainerImage` and `ContainerDigest` stay empty, because an agent runs as a plain process.
@@ -185,6 +189,7 @@ The addresses at which a browser shows a page are in [API & Transport](api-and-t
 | Earlier prompts in a task | 20 | `WALLFACER_PROMPT_HISTORY_LIMIT` |
 | Output of one turn, stdout and stderr each | 8 MB | `WALLFACER_MAX_TURN_OUTPUT_BYTES` |
 | Days until a deleted task is removed | 7 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` |
+| Evidence of a task | 40 requirements beside those that were given (an agent is told 12), 2 KB of each output, 5 MB for each picture | |
 
 The first two are applied when a task is saved and when it is loaded, and the oldest entries go first. Zero turns such a limit off. The full list stays in memory until the store is opened again.
 

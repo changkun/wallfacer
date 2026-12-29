@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 293,
+  "route_count": 299,
   "routes": [
     {
       "method": "GET",
@@ -752,7 +752,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/commands",
       "name": "GetAgentCommands",
-      "description": "List available slash commands.",
+      "description": "List the slash commands, or those that fit the spec that ?spec= names.",
       "tags": [
         "agent"
       ]
@@ -1816,6 +1816,26 @@
     },
     {
       "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/evidence",
+      "name": "GetEvidence",
+      "description": "The requirements of a task and what its agents have shown for each: the name of a picture, or a command with what it has printed. One that was not checked has by=none. old is set when files have changed since.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/evidence/{file}",
+      "name": "ServeEvidence",
+      "description": "A picture that an agent has shown for a requirement.",
+      "tags": [
+        "tasks",
+        "files"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments",
       "name": "ListTaskComments",
       "description": "The comments on what a task has changed, with where their lines are now.",
@@ -2019,6 +2039,15 @@
     },
     {
       "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/output",
+      "name": "ServeHookOutput",
+      "description": "What a run of a hook has printed, as text, once it has ended.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/turn-usage",
       "name": "GetTurnUsage",
       "description": "Per-turn token usage breakdown for a task.",
@@ -2086,6 +2115,33 @@
       "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerWriteFile",
       "description": "Write file contents to a workspace.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerCreate",
+      "description": "Make an empty file or folder in a folder of the workspace. Answers 409 when the name is taken.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerRename",
+      "description": "Give a file or folder another name in the same folder. Answers 409 when the name is taken.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerDelete",
+      "description": "Delete the file or folder at ?path= for good. A folder that is not empty needs ?contents=true.",
       "tags": [
         "explorer"
       ]

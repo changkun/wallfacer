@@ -3,7 +3,7 @@ import { alerts, control, field, fill, press, Refusal, serve, settle, show, stor
 import type { BackupSettings } from '../api/types';
 import SettingsPage from './SettingsPage.vue';
 
-const NOTHING: BackupSettings = { folder: '', daily: false, making: false };
+const NOTHING: BackupSettings = { folder: '', daily: false, making: false, restore: 'wallfacer restore <file>' };
 const MADE = { file: '/Volumes/Safe/wallfacer-mine-2026-12-26-090300.zip', at: '2026-12-26T09:03:00Z', bytes: 13_000_000, files: 812 };
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
@@ -61,17 +61,17 @@ it('makes a backup and shows it when it is there', async () => {
   expect(says()).toContain('wallfacer restore <file>');
   await press('Back up now');
   expect(isOff('Backing up…')).toBe(true);
-  Object.assign(now, { making: false, last: MADE });
+  const restore = `wallfacer restore -home '/srv/it is a try' ${MADE.file}`;
+  Object.assign(now, { making: false, last: MADE, restore });
   await later();
-  expect(says()).toMatch(/Last backup.*wallfacer-mine-2026-12-26-090300\.zip.*12\.4 MB/);
-  expect(says()).toContain(`wallfacer restore ${MADE.file}`);
+  expect(says()).toMatch(/Last backup.*12\.4 MB/);
+  expect(says(), 'the server knows where its things are').toContain(restore);
   expect(isOff('Back up now')).toBe(false);
 });
 
 it('says why the last try failed, and when the last good one was', async () => {
-  await open({ folder: '/Volumes/Safe', daily: true, fault: 'gone', failed_at: '2026-12-26T09:03:00Z', last: { ...MADE, file: '/Volumes/My disk/a.zip' } });
+  await open({ folder: '/Volumes/Safe', daily: true, fault: 'gone', failed_at: '2026-12-26T09:03:00Z', last: MADE });
   expect(says()).toMatch(/Last backup failedThe folder is missing\. Connect its disk.*Last backup/);
-  expect(says()).toContain('wallfacer restore "/Volumes/My disk/a.zip"');
 });
 
 it('switches the daily backup, and shows it off when that failed', async () => {

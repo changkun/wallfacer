@@ -226,6 +226,8 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
 	case ready && b.lacksReview(t, true):
 		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
+	case ready && t.Evidence.NotChecked > 0:
+		return stop{why: "Some requirements were not checked", do: "Have the agent check them, or accept the work"}
 	case ready && !b.needsNoLook(ctx, t):
 		return stop{why: "Some of its files need your review"}
 	case ready && b.AutosubmitEnabled():

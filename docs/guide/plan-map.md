@@ -1,19 +1,19 @@
 # The map of the plan
 
-**Map**, at the top left of [Plan](plan.md), draws every spec and every task of the workspace in one graph, each after what it depends on. Use it to see what holds up what, and what you can do next. **List** goes back. Plan opens with the one that you chose last.
+**Map**, in the menu **Display** of [Plan](plan.md), draws every spec and every task of the workspace in one graph, each after what it depends on. Use it to see what holds up what, and what you can do next. **List** in the same menu goes back. Plan opens with the one that you chose last.
 
 ![The specs and tasks of a workspace as a map](images/plan-map.png)
 
 ## Reading the graph
 
-Work goes from left to right. A square is a spec, a circle is a task, and the color is its state. The box **Show** beside the graph names the colors.
+Work goes from left to right. A square is a spec, a circle is a task, and the color is that of its state in the list. The box **Show** beside the graph has the mark of each state, and names the lines that the graph has.
 
 | Line | Meaning |
 |---|---|
 | Solid | The left one comes before the right one: a spec builds on another, or a task waits for another. |
 | Dotted | The left spec contains the right one. |
-| Blue green | The task was made from the spec. |
-| Dark, or white in the dark theme | The critical path: the longest chain in which each has to wait for the one before. |
+| Blue | The task was made from the spec. |
+| Dark, or white in the dark theme | The critical path: the longest chain of open work in which each has to wait for the one before. What is complete, done, cancelled or archived is not on it. |
 
 What nothing depends on, and what depends on nothing, stands apart from the rest. A task that waits for something open is faint. A ring that spreads marks a task that an agent works on or that waits for you. A dark edge marks what you can move on.
 
@@ -33,9 +33,9 @@ Drag a node to put it somewhere else. **Reset layout** puts all of them back.
 
 ## Choosing what is shown
 
-- **Show** has a box for every state. Done and cancelled are hidden at first. The choice is kept in this browser, and a line in the graph says what is hidden.
+- **Show** has a box for every state. Done and cancelled are hidden at first. The choice is kept in this browser, and a line in the graph says how many are hidden.
 - **Find** keeps the specs and tasks with that text in their name.
-- **Show archived** adds archived specs and tasks. They are drawn as outlines without a filling.
+- **Archived**, in **Display**, adds archived specs and tasks. They are drawn as outlines without a filling.
 
 ## Acting
 

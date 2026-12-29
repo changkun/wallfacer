@@ -21,7 +21,7 @@ export interface Text {
   autonomy: {
     title: string;
     text: string;
-    switches: { id: SwitchId; name: string; text: string }[];
+    switches: { id: SwitchId; name: string; text?: string }[];
     steps: { id: StepId; name: string }[];
     by: Record<Doer, string>;
   };
@@ -89,13 +89,13 @@ export const en: Text = {
     title: 'Choose what runs automatically',
     text: 'Each switch hands one step to Wallfacer. In a new workspace all of them are off. Try them here:',
     switches: [
-      { id: 'implement', name: 'Implement', text: 'Starts tasks from the backlog when there is room' },
-      { id: 'test', name: 'Test', text: 'Lets an agent test each result' },
-      { id: 'review', name: 'Review', text: 'One agent defends the change, others look for faults. Takes the place of Test; not on Windows yet' },
-      { id: 'catchup', name: 'Catch up', text: 'Rebases waiting tasks when your branch has new commits' },
-      { id: 'submit', name: 'Submit', text: 'Accepts finished tasks. With Test or Review on, only those that passed' },
-      { id: 'repair', name: 'Repair', text: 'Sends an agent the checks that failed on GitHub, and conflicts of a pull request' },
-      { id: 'revise', name: 'Revise', text: 'Sends an agent what the reviews on GitHub ask for' },
+      { id: 'implement', name: 'Start tasks from the backlog' },
+      { id: 'test', name: 'Test each result' },
+      { id: 'review', name: 'Review each result', text: 'Agents argue about it, in place of the test. Not on Windows yet' },
+      { id: 'catchup', name: 'Sync waiting tasks with the base branch' },
+      { id: 'submit', name: 'Merge finished work', text: 'When results are tested or reviewed, only those that passed' },
+      { id: 'repair', name: 'Send failed GitHub checks to the agent' },
+      { id: 'revise', name: 'Send GitHub reviews to the agent' },
     ],
     steps: [
       { id: 'write', name: 'Write the tasks' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' }, { id: 'sync', name: 'Rebase waiting tasks' },
@@ -190,13 +190,13 @@ export const zh: Text = {
     title: '选择哪些步骤自动进行',
     text: '每个开关把一个步骤交给 Wallfacer。新的工作区里全部关闭。可以在这里试一试：',
     switches: [
-      { id: 'implement', name: 'Implement', text: '有空位时，自动开始待办任务' },
-      { id: 'test', name: 'Test', text: '由 agent 测试每个结果' },
-      { id: 'review', name: 'Review', text: '一个 agent 为改动辩护，其他 agent 挑错。代替 Test，暂不支持 Windows' },
-      { id: 'catchup', name: 'Catch up', text: '你的分支有新提交时，对等待中的任务执行 rebase' },
-      { id: 'submit', name: 'Submit', text: '自动验收已完成的任务。打开 Test 或 Review 后，只验收通过的任务' },
-      { id: 'repair', name: 'Repair', text: '把 GitHub 上未通过的检查和 pull request 的冲突交给 agent' },
-      { id: 'revise', name: 'Revise', text: '把 GitHub 上评审提出的要求交给 agent' },
+      { id: 'implement', name: 'Start tasks from the backlog', text: '自动开始待办任务' },
+      { id: 'test', name: 'Test each result', text: '由 agent 测试每个结果' },
+      { id: 'review', name: 'Review each result', text: '多个 agent 讨论每个结果，代替测试。暂不支持 Windows' },
+      { id: 'catchup', name: 'Sync waiting tasks with the base branch', text: '让等待中的任务跟上基础分支' },
+      { id: 'submit', name: 'Merge finished work', text: '打开测试或评审后，只合并通过的任务' },
+      { id: 'repair', name: 'Send failed GitHub checks to the agent', text: '把 GitHub 上未通过的检查交给 agent' },
+      { id: 'revise', name: 'Send GitHub reviews to the agent', text: '把 GitHub 上的评审意见交给 agent' },
     ],
     steps: [
       { id: 'write', name: '编写任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' }, { id: 'sync', name: '对等待中的任务执行 rebase' },

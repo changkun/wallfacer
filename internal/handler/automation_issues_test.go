@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // inLinear is an issue of Linear that is closed when the work lands.
@@ -73,10 +74,10 @@ func TestCloseIssues(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo, _ := newClone(t)
-			sent := git(t, repo, "rev-parse", "HEAD")
+			sent := testrepo.Tip(t, repo, "HEAD")
 			setIdentity(t, repo)
 			commitFile(t, repo, "later.txt", "later")
-			kept := git(t, repo, "rev-parse", "HEAD")
+			kept := testrepo.Tip(t, repo, "HEAD")
 
 			a, there := newManagedAPI(t, repo), lineartest.New(t, "ENG", "LAST")
 			repo = a.folders(t)[0]
@@ -120,7 +121,7 @@ func TestCloseIssues_AfterLinearWasAway(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo, _ := newClone(t)
-			sent := git(t, repo, "rev-parse", "HEAD")
+			sent := testrepo.Tip(t, repo, "HEAD")
 			a, there := newManagedAPI(t, repo), lineartest.New(t, "ENG", "LAST")
 			repo = a.folders(t)[0]
 			a.connectLinear(t, there)
@@ -182,7 +183,7 @@ func TestCloseIssues_RefusedForGood(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo, _ := newClone(t)
-			sent := git(t, repo, "rev-parse", "HEAD")
+			sent := testrepo.Tip(t, repo, "HEAD")
 			a, there := newManagedAPI(t, repo), lineartest.New(t, "ENG")
 			repo = a.folders(t)[0]
 			if c.alone {

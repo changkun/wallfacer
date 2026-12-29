@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pullreview"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // proposed has somebody else open the pull request 8, from a branch that is only on the host. It
@@ -34,7 +35,7 @@ func (f *shippingFixture) proposed(t *testing.T) string {
 	setIdentity(t, theirs)
 	commitFile(t, theirs, "a.go", "a.go\nretry()\n")
 	git(t, theirs, "push", "-q", "origin", "HEAD:refs/pull/8/head")
-	head := git(t, theirs, "rev-parse", "HEAD")
+	head := testrepo.Tip(t, theirs, "HEAD")
 	f.pullIs(target, head, "OPEN")
 	return head
 }
@@ -94,7 +95,7 @@ func TestPullToReview_WithoutACommonCommit(t *testing.T) {
 	f := newShippingFixture(t, byTag)
 	f.proposed(t)
 	alone := git(t, f.repo, "commit-tree", "HEAD^{tree}", "-m", "alone")
-	f.pullIs(git(t, f.repo, "rev-parse", "HEAD"), alone, "OPEN")
+	f.pullIs(testrepo.Tip(t, f.repo, "HEAD"), alone, "OPEN")
 	wantReply(t, f.do(http.MethodGet, "/shipping/review?number=8&folder="+queryEscape(f.repo), ""), http.StatusConflict, "pull_request_not_readable")
 }
 

@@ -50,7 +50,7 @@ const actions = computed<MenuItem<Act>[]>(() => [
   ...(props.selected ? REQUESTS.map(({ id, label, icon }) => ({ id: `${id} selection` as const, label: `${label} from selection`, icon })) : []),
   { id: 'rename', label: 'Rename', icon: 'edit', separated: true },
   { id: 'save', label: 'Download', icon: 'download', disabled: props.empty, hint: 'Excalidraw file' },
-  { id: 'file', label: 'Open file…', icon: 'file', hint: 'As a new drawing' },
+  { id: 'file', label: 'Open file…', icon: 'file' },
   { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
 ]);
 function act(what: Act) {

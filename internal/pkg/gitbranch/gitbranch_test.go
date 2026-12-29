@@ -576,17 +576,6 @@ func TestCreate(t *testing.T) {
 	}
 }
 
-func TestTipOfNoBranch(t *testing.T) {
-	t.Parallel()
-	repo := testrepo.New(t, "a.txt", "a")
-	if tip, err := gitbranch.Tip(t.Context(), repo, gitbranch.Local("none")); tip != "" || err != nil {
-		t.Errorf("tip = %q, %v", tip, err)
-	}
-	if _, err := gitbranch.Tip(t.Context(), t.TempDir(), "HEAD"); err == nil {
-		t.Error("a folder that is no repository has a tip")
-	}
-}
-
 func TestUpstream(t *testing.T) {
 	t.Parallel()
 	repo := testrepo.New(t, "a.txt", "a")
@@ -613,16 +602,33 @@ func TestUpstream(t *testing.T) {
 	}
 }
 
-func TestTips(t *testing.T) {
+// TestIsMain has a remote whose first branch is known, one from which only branches were fetched,
+// and none.
+func TestIsMain(t *testing.T) {
 	t.Parallel()
-	repo := testrepo.New(t, "a.txt", "a")
-	head := git(t, repo, "rev-parse", "HEAD")
-	git(t, repo, "branch", "main-2")
-	git(t, repo, "update-ref", gitbranch.Remote("main"), head)
-	at, err := gitbranch.Tips(t.Context(), repo, gitbranch.Local("main"), gitbranch.Remote("main"), gitbranch.Local("none"))
-	want := map[string]string{gitbranch.Local("main"): head, gitbranch.Remote("main"): head}
-	if err != nil || !maps.Equal(at, want) {
-		t.Errorf("they are at %v, %v, want %v", at, err, want)
+	for name, tc := range map[string]struct {
+		refs [][]string
+		want string
+	}{
+		"no remote":      {want: "main"},
+		"main fetched":   {refs: [][]string{{"update-ref", "refs/remotes/origin/main", "main"}, {"update-ref", "refs/remotes/origin/master", "main"}}, want: "main"},
+		"master fetched": {refs: [][]string{{"update-ref", "refs/remotes/origin/master", "main"}}, want: "master"},
+		"its first one":  {refs: [][]string{{"update-ref", "refs/remotes/origin/main", "main"}, {"symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/team/trunk"}}, want: "team/trunk"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := testrepo.New(t, "a.txt", "a")
+			for _, args := range tc.refs {
+				git(t, repo, args...)
+			}
+			git(t, repo, "config", "branch.mine.remote", "origin")
+			git(t, repo, "config", "branch.mine.merge", "refs/heads/"+tc.want)
+			for branch, want := range map[string]bool{tc.want: true, "mine": true, "other": false} {
+				if got := gitbranch.IsMain(t.Context(), repo, branch); got != want {
+					t.Errorf("%s is the main branch: %t, want %t", branch, got, want)
+				}
+			}
+		})
 	}
 }
 
@@ -632,8 +638,6 @@ func TestNoRepository(t *testing.T) {
 	t.Parallel()
 	dir, ctx := t.TempDir(), t.Context()
 	for what, ask := range map[string]func() error{
-		"Tip":        func() error { _, err := gitbranch.Tip(ctx, dir, "HEAD"); return err },
-		"Tips":       func() error { _, err := gitbranch.Tips(ctx, dir, "refs/heads/main"); return err },
 		"Has":        func() error { _, err := gitbranch.Has(ctx, dir, "main", "HEAD"); return err },
 		"Apart":      func() error { _, _, err := gitbranch.Apart(ctx, dir, "main", "HEAD"); return err },
 		"Fork":       func() error { _, err := gitbranch.Fork(ctx, dir, "HEAD", "main"); return err },
