@@ -25,7 +25,7 @@ import { useDialogStore } from '../ui/dialog';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
-import { isCutOff, isStopping } from './notes';
+import { isCutOff, isRefused, isStopping } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
@@ -68,7 +68,7 @@ export const ACCEPT: Record<Way, Named> = {
   update: { label: 'Update pull request', icon: 'pull', title: 'Commit the changes and push them to the pull request' },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'hooks' | 'asked'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -105,9 +105,10 @@ export function actionsFor(task: State): TaskAction[] {
     done: [!!task.held_hooks && 'hooks', 'archive', undo, 'retry', 'to-backlog', 'delete'],
     cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
   };
-  const main = mainActionFor(task);
+  // Work that was refused is worked on again rather than merged.
+  const first = mainActionFor(task) ?? (isRefused(task) && resume);
   const all = offered[task.status].filter((a) => a !== false);
-  return main ? [main, ...all.filter((a) => a !== main)] : all;
+  return first ? [first, ...all.filter((a) => a !== first)] : all;
 }
 
 /** The steps of a task that is under way, which the search offers. */
@@ -123,13 +124,13 @@ export function menuOf<A extends TaskAction>(ids: readonly A[], named: (id: A) =
   });
 }
 
-/** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
+/** The one that moves the task forward, which a card offers as a button. A task that is over needs none, and work that was refused has none that is right in most cases. */
 export function mainActionFor(task: State): TaskAction | null {
   if (task.deleted_at) return 'restore';
   if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return task.queued_at ? null : 'start';
-    case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
+    case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) || isRefused(task) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
     case 'done': return task.held_hooks ? 'hooks' : null; // those for after the merge
     default: return null;

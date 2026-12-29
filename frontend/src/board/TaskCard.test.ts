@@ -196,10 +196,13 @@ describe('a card', () => {
 describe('the buttons of a card', () => {
   const menu = () => [...document.querySelectorAll('[role^="menuitem"]')].map((el) => el.textContent!.trim());
 
+  const REFUSED: HookRun = { id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed', problems: 1 };
+
   it('are the next step of a task, and a menu with the others', async () => {
     for (const [task, next, others] of [
       [{}, 'Start', ['Plan']],
       [{ status: 'waiting', session_id: 's' }, 'Merge', ['Resume', 'Cancel']],
+      [{ status: 'waiting', session_id: 's', hooks: [REFUSED] }, '', ['Resume', 'Merge']],
       [{ status: 'failed', session_id: 's' }, 'Resume', ['Retry']],
       [{ status: 'done' }, '', ['Archive', 'Retry', 'Delete']],
     ] as const) {

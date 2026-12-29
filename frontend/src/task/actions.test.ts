@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { ServerConfig, Task } from '../api/types';
+import type { HookRun } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -52,6 +53,22 @@ describe('what a task offers', () => {
     // The work was there before the review that was stopped.
     const steps = [{ agent: 'impl', turn: 1, started: '' }, { agent: 'hook-review', turn: 2, started: '' }];
     expect(mainActionFor(aTask({ ...waits, failure_category: 'stopped', steps }))).toBe('done');
+  });
+
+  it('has no step before the others for work that was refused, until the agent has gone on with it', () => {
+    const run = (over: Partial<HookRun>) => ({ id: 'r', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '', ended: '2026-12-29T10:00:00Z', outcome: 'failed', ...over }) as HookRun;
+    const waits = (hook: Partial<HookRun>, over: Partial<Task> = {}): Partial<Task> => ({ status: 'waiting', session_id: 's', hooks: [run({ outcome: 'passed' }), run(hook)], ...over });
+    const main = (over: Partial<Task>) => mainActionFor(aTask(over));
+    const LANDING = { moment: 'landing' } as const;
+    for (const hook of [{}, LANDING, { ...LANDING, kind: 'review' } as const]) {
+      expect(main(waits(hook))).toBeNull();
+      expect(offered(waits(hook))).toBe('resume done land cancel delete');
+    }
+    expect(offered(waits({}, { session_id: null }))).toBe('done land cancel delete');
+    for (const hook of [{ outcome: 'passed' }, { outcome: 'impossible' }, { outcome: 'stopped' }, { moment: 'made' }] as const) expect(main(waits(hook))).toBe('done');
+    const steps = [{ agent: 'impl', turn: 2, started: '2026-12-29T11:00:00Z', outcome: 'done' as const }];
+    for (const hook of [LANDING, { ...LANDING, kind: 'review' } as const]) expect(main(waits(hook, { steps }))).toBe('done');
+    expect(main(waits({}, { held_hooks: { moment: 'landing', folder: '/srv/app' } }))).toBe('hooks');
   });
 
   it('has one step that moves it forward, and none once it is over', () => {

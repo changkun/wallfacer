@@ -3,7 +3,8 @@
 import type { Graph as Answer, GraphEdge, GraphNode, Task } from '../../api/types';
 import { TASK_STATUS, type Glyph } from '../../lib/labels';
 import { SPEC_STATUS } from '../specStatus';
-import { mainActionFor, type TaskAction } from '../../task/actions';
+import { actionsFor, mainActionFor, type TaskAction } from '../../task/actions';
+import { isRefused } from '../../task/notes';
 import { SPEC_ACTIONS } from './specActions';
 
 export interface Graph {
@@ -87,7 +88,7 @@ export function nextStep(node: GraphNode, graph: Graph, find: Find, named: Named
   }
   const task = find(node.ref);
   if (!task || (task.status === 'backlog' && graph.blocked.has(node.id))) return null;
-  const action = mainActionFor(task);
+  const action = isRefused(task) ? actionsFor(task)[0] : mainActionFor(task);
   return action && named(task, action).label;
 }
 

@@ -281,6 +281,16 @@ describe('the open task', () => {
     expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
   });
 
+  it('has no dark button while a check has failed', async () => {
+    const run: HookRun = { id: 'r1', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed' };
+    await open({ session_id: 's', hooks: [run] });
+    expect(document.querySelector('.side__main')).toBeNull();
+    expect(actions().slice(0, 2)).toEqual(['Resume', 'Merge']);
+    useTaskStore().put(aTask({ status: 'waiting', session_id: 's', turns: 1, hooks: [{ ...run, outcome: 'passed' }] }));
+    await settle();
+    expect(document.querySelector('.side__main')!.textContent).toContain('Merge');
+  });
+
   it('starts a review, or one of another kind, and says that it runs', async () => {
     openWorkspace('one', ['/srv/app']);
     const over = { worktree_paths: { '/srv/app': '/copy' } };

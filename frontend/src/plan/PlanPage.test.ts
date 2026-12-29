@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import type { GraphNode, Project, SpecNode } from '../api/types';
+import type { HookRun } from '../api/types.gen';
 import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useProjectsStore } from '../projects/projects';
@@ -768,6 +769,14 @@ describe('what comes next', () => {
     expect(group('Waiting for you')).toEqual(['WaitingSum the hours']);
     expect(group('Ready to start')).toEqual(['BacklogExport as a fileStart']);
     expect(group('Specs in progress')).toEqual(['DraftedAlphaValidate']);
+  });
+
+  it('has work that was refused among what waits, which only its page can go on with', async () => {
+    await start();
+    const refused: HookRun = { id: 'r1', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed' };
+    useTaskStore().put({ ...TASKS[0], session_id: 's', hooks: [refused] });
+    await settle();
+    expect(group('Waiting for you')).toEqual(['WaitingSum the hours']);
   });
 
   it('takes the place of the list on a narrow screen', async () => {

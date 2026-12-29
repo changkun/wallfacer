@@ -85,18 +85,24 @@ export const isCutOff = (task: Pick<Task, 'status' | 'failure_category' | 'steps
   return task.status === 'waiting' && !!task.failure_category && !(task.failure_category === 'stopped' && last && isOfHook(last));
 };
 
+type Judged = Pick<Task, 'status' | 'failure_category' | 'steps' | 'asked'>;
+
 /**
  * Whether an agent has gone on with the work since a hook has judged it. Once its turn is over the
- * hooks have looked again, unless it was stopped or asks something. A review looks again only when
- * the work is accepted, or when a person wants it.
+ * hooks have looked again, unless it was stopped or asks something. A review and the hooks before
+ * the merge look again only when the work is accepted, a review also when a person wants it.
  */
-export function isOutdated(task: Task, run: HookRun): boolean {
+export function isOutdated(task: Judged, run: HookRun): boolean {
   const last = task.steps?.findLast((s) => !isOfHook(s));
   const since = instant(last?.started) > instant(run.ended);
-  if (run.kind === 'review') return since;
+  if (run.kind === 'review' || run.moment === 'landing') return since;
   const works = task.status === 'in_progress' && !last?.outcome;
   return run.moment === 'done' && since && (works || !!task.asked?.length || isCutOff(task));
 }
+
+/** Whether a hook or a review has refused the work that waits for the person, as it is now. */
+export const isRefused = (task: Judged & Pick<Task, 'hooks' | 'landing'>): boolean => task.status === 'waiting' && !waitsForHost(task)
+  && !!task.hooks?.some((r) => r.outcome === 'failed' && (r.moment === 'done' || r.moment === 'landing') && !isOutdated(task, r));
 
 /**
  * The commands and agents of the workspace that have not passed the work, with what a review has

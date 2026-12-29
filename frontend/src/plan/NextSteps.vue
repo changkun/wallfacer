@@ -38,9 +38,9 @@ function stepOf(node: GraphNode): Step {
     return { node, to: link(node.ref, node.workspace), ...(spec && { label: SPEC_ACTIONS[what].label, run: () => { void specSteps.run(spec, what); } }) };
   }
   const task = tasks.find(node.ref)!;
-  const what = mainActionFor(task)!;
+  const what = mainActionFor(task);
   // Whether work is good is seen in the task, and is not decided from a list.
-  return { node, to: taskLink(task.id), ...(what !== 'done' && { label: taskActions.named(task, what).label, run: () => { void taskActions.run(task, what); } }) };
+  return { node, to: taskLink(task.id), ...(what && what !== 'done' && { label: taskActions.named(task, what).label, run: () => { void taskActions.run(task, what); } }) };
 }
 
 const groups = computed(() => {

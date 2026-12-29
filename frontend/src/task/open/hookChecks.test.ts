@@ -66,6 +66,8 @@ test('what an agent has worked on since is not called passed', async () => {
   expect(await now({ status: 'waiting', steps: [done], failure_category: 'stopped' })).toBe('Outdated');
   expect(await now({ status: 'waiting', steps: [done, step(at('10:06'), { agent: 'hook-look' })], failure_category: 'stopped' })).toBe('Passed'); // only the look was stopped
   expect(await now({ status: 'in_progress', steps: [step(at('09:50'), { outcome: 'done' }), step(at('10:02'), { agent: 'hook-look' })] })).toBe('Passed');
+  // Those before the merge look again only then.
+  expect(await now({ status: 'waiting', steps: [done], hooks: [run('make test', { moment: 'landing', outcome: 'failed' })] })).toBe('Outdated');
 });
 
 test('a press on a line opens what the command prints, while it runs too', async () => {
