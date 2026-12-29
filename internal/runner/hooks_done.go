@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -28,16 +29,19 @@ type due struct {
 
 // hooksOf returns what runs at a moment on the work of a task, for the folders that it has
 // changed. Agents that change files come first and those that read come last, so that commands
-// and readers see the files as they stay.
+// and readers see the files as they stay. A review is the last of them. It also runs when a rule
+// asks for one, and not when the person has made an exception for the task.
 func (r *Runner) hooksOf(ctx context.Context, task *store.Task, at hooks.Moment) []due {
 	set := r.choicesOf(r.homeOf(task.ID))
-	var change, run, read []due
-	asked := map[string]bool{} // several folders can have the same instruction
+	var change, run, read, review []due
+	asked := map[string]bool{string(hooks.Review): task.HasException(rules.RuleReview)} // several folders can have the same instruction
+	changed := false
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
 		of := set.HooksAt(folder, at)
-		if len(of) == 0 || !r.hasWork(ctx, task, folder) {
+		if len(of) == 0 && at != hooks.Landing || !r.hasWork(ctx, task, folder) {
 			continue
 		}
+		changed = true
 		for _, hook := range of {
 			switch {
 			case hook.Kind() == hooks.Command:
@@ -45,13 +49,28 @@ func (r *Runner) hooksOf(ctx context.Context, task *store.Task, at hooks.Moment)
 			case asked[hook.Of()]:
 			case hook.Changes:
 				change = append(change, due{Hook: hook})
+			case hook.Kind() == hooks.Review:
+				review = append(review, due{Hook: hook})
 			default:
 				read = append(read, due{Hook: hook})
 			}
 			asked[hook.Of()] = true
 		}
 	}
-	return slices.Concat(change, run, read)
+	if at == hooks.Landing && changed && len(review) == 0 && task.WantsReview(r.rulesOf(task)) {
+		review = append(review, due{Hook: reviewIn(set.Hooks[at])})
+	}
+	return slices.Concat(change, run, read, review)
+}
+
+// reviewIn returns the review among the hooks of a workspace, or the usual one when it has none.
+func reviewIn(all []hooks.Hook) hooks.Hook {
+	for _, hook := range all {
+		if hook.Kind() == hooks.Review {
+			return hook
+		}
+	}
+	return hooks.Hook{Review: hooks.OneReviewer}
 }
 
 // hasWork reports whether a task has changed something in a folder. Where git cannot tell, it
@@ -301,7 +320,7 @@ func (x *taskRun) hookChanged(hook hooks.Hook, before trees) trees {
 func (x *taskRun) sayFailure(d due, end hookEnd) string {
 	folder := x.r.folderOf(x.id)
 	if d.Kind() == hooks.Instruction {
-		return folder.howToPutRight(d.Hook, end.output())
+		return folder.howToPutRight(d.Hook, end)
 	}
 	in := ""
 	if len(x.worktrees) > 1 {

@@ -46,16 +46,6 @@ func (r *Runner) foldersOf(t taskRecord) []string {
 	return folders
 }
 
-// wantReview hands work to its person that agents have to look at before it lands. What is
-// in a pull request already is looked at there.
-func (l *landing) wantReview(task *store.Task) error {
-	if l.onHost || !task.LacksReview(l.r.rulesOf(task), !task.Landing.ByAutomation) {
-		return nil
-	}
-	return forPerson(store.ProblemReview, nil, "%s requires a review by an agent before the merge. Start a review, then accept the work again.",
-		l.r.rules.From(task.Folders(l.home.folders)...).Organization)
-}
-
 // tellInstead says that an account does the work of a task in the place of the one that was
 // chosen for it, when that is new.
 func (r *Runner) tellInstead(t taskRecord, task *store.Task, on harness.Pick) {

@@ -206,9 +206,6 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 		stop()
 		return nil, false
 	}
-	if x.testing {
-		x.testedOn(x.r.builtOn(ctx, x.id))
-	}
 	if !works {
 		return stop, true
 	}
@@ -277,9 +274,6 @@ func (x *taskRun) step(ctx context.Context, step flow.Step, in flow.Input) (flow
 		return flow.Outcome{}, err
 	}
 	tests := w.role.Slug == agents.Testing.Slug
-	if tests {
-		x.testedOn(x.r.builtOn(ctx, x.id))
-	}
 	x.mail.handsTo(in.HandsTo)
 	prompt, fresh := x.tell(w, step, in)
 	out, err := x.untilAnswered(ctx, w, givenBy(in), prompt, fresh)

@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
@@ -82,18 +83,51 @@ var (
 
 // work has the agent do its turn, which is on the record of the task like any other.
 func (i *instruction) work(ctx context.Context) (*agentOutput, error) {
-	role := roleOf(i.hook)
-	i.stepBegins(store.StepRun{Agent: role.Slug, Name: role.Title, Turn: i.turn})
-	end := i.span("agent_turn", "agent_turn_"+strconv.Itoa(i.turn))
-	res, err := i.r.runTaskAgent(ctx, role, i.task, i.prompt(ctx), runAgentOpts{
-		Activity: store.SandboxActivityHook, Name: "wallfacer-hook-" + i.id.String()[:8],
-		Turn: i.turn, Worktrees: i.task.WorktreePaths, Meter: i.meter,
+	turn := &agentTurn{taskRecord: i.taskRecord, r: i.r, task: i.task, role: roleOf(i.hook), activity: store.SandboxActivityHook, number: i.turn, meter: i.meter}
+	defer i.setTurns(i.turn)
+	return turn.ask(ctx, i.prompt(ctx))
+}
+
+// agentTurn is a turn of a task in which an agent works that only a hook has, on the record of the
+// task like any other.
+type agentTurn struct {
+	taskRecord
+	r        *Runner
+	task     *store.Task
+	role     AgentRole
+	activity store.SandboxActivity
+	on       harness.Pick // see [runAgentOpts]
+	number   int
+	meter    *meter
+
+	begun   bool
+	printed agentResult // in all that it was asked before
+}
+
+// ask has the agent work once. Asked again it remembers nothing, and the turn has all of it.
+func (t *agentTurn) ask(ctx context.Context, prompt string) (*agentOutput, error) {
+	if !t.begun {
+		t.begun = true
+		t.stepBegins(store.StepRun{Agent: t.role.Slug, Name: t.role.Title, Turn: t.number})
+	}
+	end := t.span("agent_turn", "agent_turn_"+strconv.Itoa(t.number))
+	res, err := t.r.runTaskAgent(ctx, t.role, t.task, prompt, runAgentOpts{
+		Activity: t.activity, Name: fmt.Sprintf("wallfacer-%s-%s-%d", t.activity, t.id.String()[:8], t.number), On: t.on,
+		Turn: t.number, Worktrees: t.task.WorktreePaths, Meter: t.meter,
 	})
 	end()
 	var out *agentOutput
 	if res != nil { // a process ran
-		i.saveTurn(i.turn, res, nil)
 		out = res.Output
+		for _, part := range []struct{ all, new *[]byte }{
+			{&t.printed.RawStdout, &res.RawStdout}, {&t.printed.RawStderr, &res.RawStderr}, {&t.printed.Events, &res.Events},
+		} {
+			if n := len(*part.all); n > 0 && (*part.all)[n-1] != '\n' {
+				*part.all = append(*part.all, '\n')
+			}
+			*part.all = append(*part.all, *part.new...)
+		}
+		t.saveTurn(t.number, &t.printed, nil)
 	}
 	if err == nil && cut(out) {
 		err = errCut
@@ -105,8 +139,7 @@ func (i *instruction) work(ctx context.Context) (*agentOutput, error) {
 	case err == nil:
 		how = store.StepDone
 	}
-	i.stepEnds(i.turn, how)
-	i.setTurns(i.turn)
+	t.stepEnds(t.number, how)
 	return out, err
 }
 
@@ -125,9 +158,13 @@ func (i *instruction) prompt(ctx context.Context) string {
 	return prompts.Default.Hook(d)
 }
 
-// howToPutRight is what an agent hears of an instruction whose agent has judged that its work
-// does not pass.
-func (f taskFolder) howToPutRight(hook hooks.Hook, answer string) string {
+// howToPutRight is what an agent hears of an instruction or a review by which its work does not
+// pass.
+func (f taskFolder) howToPutRight(hook hooks.Hook, end hookEnd) string {
+	if end.Verdict != nil {
+		return "Another agent has reviewed your work, and it does not pass:\n\n" + end.Verdict.Against()
+	}
+	answer := end.output()
 	said, all := lastPart(answer, constants.HookOutputLimit), ""
 	if said != answer {
 		all = f.whereAllIs(hook, answer)

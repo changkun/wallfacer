@@ -255,15 +255,15 @@ func (l *landing) land(task *store.Task) error {
 	if err != nil {
 		return err
 	}
-	if err := l.wantReview(task); err != nil {
-		return err
-	}
 	if err := l.step(store.StepCommit, constants.LandingStepTimeout, func(ctx context.Context) error {
 		return l.commit(ctx, task, parts)
 	}); err != nil {
 		return err
 	}
-	if err := l.followInstructions(); err != nil {
+	if err := l.askAgents(); err != nil {
+		return err
+	}
+	if task, err = l.read(); err != nil { // with what they have come to
 		return err
 	}
 	for {
@@ -420,7 +420,7 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor(l.home, p.folder) }
 
 // hooks returns the commands that run before the work of a part is published. For the
-// instructions see [landing.followInstructions].
+// instructions see [landing.askAgents].
 func (l *landing) hooks(p *part) []hooks.Hook {
 	return slices.DeleteFunc(slices.Clone(l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)), func(h hooks.Hook) bool {
 		return h.Kind() != hooks.Command
@@ -535,13 +535,14 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	} else if err != nil {
 		return err
 	}
+	there := l.onto(ctx, task, p.folder, p.base)
 	if err := l.r.build(ctx, p, p.way); err != nil {
 		return err
 	}
+	there()
 	if err := l.finishMessages(ctx, task, p); err != nil {
 		return err
 	}
-	l.putOn(ctx, task.Tested[p.folder], p.folder, p.base)
 	if head, err := p.copy().Head(ctx); err != nil || head == p.tip { // the folder has it already
 		return err
 	}

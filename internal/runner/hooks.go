@@ -79,6 +79,9 @@ func (r *Runner) keepHook(t taskRecord, run store.HookRun, do func(live io.Write
 // notPossible says why a hook could not run on accepted work, which says nothing about the work.
 // in names the repository, for a hook that is about one.
 func notPossible(hook hooks.Hook, in string, err error) string {
+	if hook.Kind() == hooks.Review {
+		return "The work could not be reviewed."
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return fmt.Sprintf("The check `%s` took too long%s and was stopped.", hook.Label(), in)
 	}

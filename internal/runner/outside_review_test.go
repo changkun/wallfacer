@@ -1,0 +1,295 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner_test
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/review"
+	"latere.ai/x/wallfacer/internal/rules"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+const (
+	reviewPrompt = "Review the work on a task."
+	passes       = `{"requirements": [], "faults": [], "verdict": "PASS"}`
+	fails        = `{"faults": [{"file": "work.txt", "line": 1, "says": "the name is cut at a comma"}], "verdict": "FAIL"}`
+)
+
+// one is the review by a single agent.
+var one = hooks.Hook{Review: hooks.OneReviewer}
+
+func reviewers(replies ...reply) rule { return rule{Match: reviewPrompt, Replies: replies} }
+
+// votes are what the reviewers of the last review have come to.
+func votes(t *testing.T, task *store.Task) (all []hooks.Outcome) {
+	t.Helper()
+	last, ran := task.Reviewed()
+	if !ran {
+		t.Fatal("nobody has reviewed the work")
+	}
+	for _, a := range last.Answers {
+		all = append(all, a.Outcome)
+	}
+	return all
+}
+
+func (b *bench) verdict(task *store.Task) review.Verdict {
+	b.t.Helper()
+	last, _ := task.Reviewed()
+	v, err := b.store.Verdict(b.t.Context(), task.ID, last.ID)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return v
+}
+
+// Another agent reviews accepted work before it has its turn. Others land meanwhile, the agent
+// of the task puts right what was found, and that is reviewed again.
+func TestLandingReview_BeforeTheMerge(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	looks := says("I have read all of it.\n" + fails)
+	looks.Hold, looks.Files = true, map[string]string{"mine.txt": "of the reviewer"}
+	b := ships(t, here, among(reviewers(looks, says(passes)), rule{Replies: []reply{edits("quoted", "quoted.txt", "yes")}}), repo)
+	first := b.addWork("work.txt", "edit")
+	b.atLanding(one)
+	b.accept(first)
+	runner.WaitUntil(t, "the reviewer looks", func() bool { return len(b.taskLaunches()) == 1 })
+	b.atLanding()
+	second := b.addWork("second.txt", "edit")
+	b.accept(second)
+	runner.WaitUntil(t, "the second has landed", func() bool { return b.task(second).Status == store.TaskStatusDone })
+	if exists(filepath.Join(repo, "work.txt")) {
+		t.Error("the first has landed before the review is over")
+	}
+	b.atLanding(one)
+	b.release()
+	b.settle()
+
+	got := b.task(first)
+	wantDone(t, got)
+	if outcomes(got) != "Review: passed" || !slices.Equal(votes(t, got), []hooks.Outcome{hooks.Passed}) {
+		t.Errorf("the runs are %s: %+v", outcomes(got), got.Hooks)
+	}
+	if told := b.told(1); !strings.Contains(told, "Another agent has reviewed your work, and it does not pass:\n\n- work.txt:1: The name is cut at a comma.") {
+		t.Errorf("the agent is told %q", told)
+	}
+	if !exists(filepath.Join(repo, "quoted.txt")) || exists(filepath.Join(repo, "mine.txt")) {
+		t.Error("the repository has not the work alone")
+	}
+	if got.UsageBreakdown[store.SandboxActivityReview].CostUSD != 1 {
+		t.Errorf("the two reviews cost %+v", got.UsageBreakdown)
+	}
+}
+
+// Each reviewer has a turn of its own and works at the same time as the others. The vote that was
+// lost is there with what it had against the work.
+func TestLandingReview_ALostVoteIsKept(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	against := says(fails)
+	against.Hold = true
+	b := ships(t, here, among(rule{Match: "--model opus", Replies: []reply{held(says(passes))}}, rule{Match: "--model sonnet", Replies: []reply{against}},
+		rule{Match: "--model haiku", Replies: []reply{held(says(passes))}}), repo)
+	b.atLanding(hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"opus", "sonnet", "haiku"}})
+	task := b.addWork("work.txt", "edit")
+	b.accept(task)
+	runner.WaitUntil(t, "all of them look", func() bool { return len(b.taskLaunches()) == 3 })
+	b.release()
+	b.settle()
+
+	got := b.task(task)
+	wantDone(t, got)
+	if want := []hooks.Outcome{hooks.Passed, hooks.Failed, hooks.Passed}; !slices.Equal(votes(t, got), want) {
+		t.Errorf("the votes are %v, want %v", votes(t, got), want)
+	}
+	v := b.verdict(got)
+	want := []review.Fault{{File: "work.txt", Line: 1, Says: "The name is cut at a comma."}}
+	if v.Outcome != hooks.Passed || len(v.Votes) != 3 || !slices.Equal(v.Votes[1].Faults, want) || v.Votes[0].Faults != nil {
+		t.Errorf("the review has found %+v", v)
+	}
+	run, _ := got.Reviewed()
+	for n, answer := range run.Answers {
+		printed, err := b.store.TurnPrinted(t.Context(), got.ID, answer.Turn)
+		if err != nil || !strings.Contains(string(printed), "verdict") {
+			t.Errorf("turn %d of reviewer %d has %q (%v)", answer.Turn, n+1, printed, err)
+		}
+	}
+	if got.Turns != run.Answers[2].Turn {
+		t.Errorf("the task has had %d turns, and the last reviewer works in turn %d", got.Turns, run.Answers[2].Turn)
+	}
+}
+
+// Without an answer nobody knows whether the work passes, so it waits for its person. Accepted
+// again, it is reviewed again.
+func TestLandingReview_NoAnswer(t *testing.T) {
+	t.Parallel()
+	b := ships(t, here, among(reviewers(reply{Stderr: "the account is gone", Exit: 1}, says(passes))), runner.NewRepo(t))
+	b.atLanding(one)
+	task := b.addWork("work.txt", "edit")
+	got := b.land(task)
+	wantStop(t, got, store.ProblemCheck, "The work could not be reviewed.")
+	if outcomes(got) != "Review: impossible" || !strings.Contains(got.Landing.Stop.Detail, "The agent exited with code 1.") {
+		t.Errorf("%s, %q", outcomes(got), got.Landing.Stop.Detail)
+	}
+	wantDone(t, b.land(task))
+}
+
+// A review counts as long as the work is the same. A person who accepts it although it has not
+// passed has the last word.
+func TestLandingReview_IsNotRepeated(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	disagrees := slices.Repeat([]reply{says("It is right as it is.")}, 3)
+	b := ships(t, here, among(reviewers(slices.Repeat([]reply{says(fails)}, 4)...), rule{Replies: disagrees}), repo)
+	b.atLanding(one)
+	task := b.addWork("README.md", "edit")
+	wantStop(t, b.land(task), store.ProblemCheck, "The work does not pass the review. The agent tried 3 times.")
+	reviews := len(b.launches())
+	wantDone(t, b.land(task))
+	if n := len(b.launches()); n != reviews {
+		t.Errorf("%d agents worked after the person had accepted the work", n-reviews)
+	}
+
+	b.follow(among(reviewers(says(passes))))
+	task = b.addWork("README.md", "another")
+	writeFile(t, filepath.Join(repo, "README.md"), "mine")
+	wantStop(t, b.land(task), store.ProblemInTheWay, "README.md")
+	git(t, repo, "checkout", "README.md")
+	wantDone(t, b.land(task))
+}
+
+// Work that is put on commits of others is not reviewed again. The run says how many of them its
+// reviewers have not seen, once the work is there: by a sync, by the landing, or by both.
+func TestLandingReview_IsOlderThanWhatCameIn(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := ships(t, here, among(reviewers(says(passes))), repo)
+	b.atLanding(one)
+	task := b.addWork("README.md", "edit")
+	since := func() int {
+		t.Helper()
+		run, ran := b.task(task).Reviewed()
+		if !ran {
+			t.Fatal("nobody has reviewed the work")
+		}
+		return run.Since
+	}
+	writeFile(t, filepath.Join(repo, "README.md"), "mine")
+	wantStop(t, b.land(task), store.ProblemInTheWay, "README.md")
+	if since() != 0 {
+		t.Errorf("%d commits since the review, before any was made", since())
+	}
+
+	git(t, repo, "checkout", "README.md")
+	commit(t, repo, "b.txt", "of others")
+	commit(t, repo, "c.txt", "of others")
+	if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	b.SyncWorktrees(task.ID, store.TaskStatusWaiting)
+	if since() != 2 {
+		t.Errorf("after the sync: %d commits since the review, want 2", since())
+	}
+	commit(t, repo, "d.txt", "of others")
+	wantDone(t, b.land(task))
+	if since() != 3 {
+		t.Errorf("after the landing: %d commits since the review, want 3", since())
+	}
+}
+
+// A reviewer gets the task, each thing that has to be true and how the change is seen, and
+// cannot change files.
+func TestLandingReview_WhatAReviewerKnows(t *testing.T) {
+	t.Parallel()
+	b := ships(t, here, among(reviewers(says(passes))), runner.NewRepo(t))
+	b.atLanding(one)
+	task := b.addWork("work.txt", "edit")
+	if err := b.store.KeepEvidence(t.Context(), task.ID, []evidence.Entry{{Says: "Names keep their commas", By: evidence.None}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	wantDone(t, b.land(task))
+	told := b.told(0)
+	for _, want := range []string{task.Prompt, "1. Names keep their commas", "diff --stat"} {
+		if !strings.Contains(told, want) {
+			t.Errorf("the reviewer is not told %q:\n%s", want, told)
+		}
+	}
+	if args := b.taskLaunches()[0].Args; !slices.Contains(args, "--disallowedTools") {
+		t.Errorf("the reviewer may change files: %q", args[:len(args)-1])
+	}
+}
+
+// Of several reviewers without a model each is on another account than the one before, as far as
+// there are some, and the first on one that has not done the work.
+func TestLandingReview_WhoReviews(t *testing.T) {
+	t.Parallel()
+	three := hooks.Hook{Review: hooks.Consensus}
+	for name, tc := range map[string]struct {
+		set      hooks.Hook
+		settings []string
+		want     string
+	}{
+		"one":                     {set: one, want: "claude"},
+		"one with a model":        {set: hooks.Hook{Review: hooks.OneReviewer, Reviewers: []string{"opus"}}, settings: []string{"WALLFACER_REVIEW_MODEL=openai"}, want: "claude opus"},
+		"a model for reviews":     {set: one, settings: []string{"WALLFACER_REVIEW_MODEL=openai"}, want: "codex"},
+		"three":                   {set: three, want: "claude, codex, codex"},
+		"three on a model of one": {set: three, settings: []string{"WALLFACER_REVIEW_MODEL=gpt-5"}, want: "claude, codex, codex gpt-5"},
+		"two of them are chosen":  {set: hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"openai", "", "openai"}}, want: "claude, codex, codex"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := serverIn(t, shipsFrom(t, here, runner.NewRepo(t)), among(rule{Match: "--output-last-message", Replies: slices.Repeat([]reply{codexSays(passes)}, 3)}, reviewers(says(passes), says(passes))), withEnv(t, tc.settings...))
+			b.atLanding(tc.set)
+			wantDone(t, b.land(b.addWork("work.txt", "edit")))
+			on := strings.Split(b.ranOn(), ", ")
+			slices.Sort(on)
+			if got := strings.Join(on, ", "); got != tc.want {
+				t.Errorf("the reviewers ran on %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// A rule of the organization has work reviewed, also where the workspace does not or the
+// repository has an exception. The person can land one task without.
+func TestLandingReview_ByARule(t *testing.T) {
+	t.Parallel()
+	team := joins(t)
+	team.says(rules.Rules{Review: rules.ByAgent})
+	repo, _ := ofAcme(t, "tally")
+	b := serverIn(t, shipsFrom(t, push, repo), among(reviewers(says(passes), says(passes))), team.serve)
+	got := b.land(b.addWork("work.txt", "edit"))
+	wantDone(t, got)
+	if outcomes(got) != "Review: passed" {
+		t.Errorf("without a hook the runs are %q", outcomes(got))
+	}
+	b.set(func(w *workspace.Workspace) {
+		w.Hooks = hooks.Hooks{hooks.Landing: {{Review: hooks.Consensus, Reviewers: []string{"opus"}}}}
+		w.HooksOf = map[string]hooks.Hooks{repo: {hooks.Landing: {}}}
+	})
+	got = b.land(b.addWork("more.txt", "edit"))
+	wantDone(t, got)
+	if run, ran := got.Reviewed(); !ran || run.Method != hooks.Consensus {
+		t.Errorf("with an exception for the repository the runs are %+v", got.Hooks)
+	}
+
+	b.atLanding(one)
+	task := b.addWork("urgent.txt", "edit")
+	if err := b.store.AddException(t.Context(), task.ID, rules.Exception{Rule: rules.RuleReview, What: "not reviewed by agents", Reason: "the site is down"}); err != nil {
+		t.Fatal(err)
+	}
+	if got = b.land(task); len(got.Hooks) != 0 {
+		t.Errorf("with an exception for the task the runs are %+v", got.Hooks)
+	}
+	wantDone(t, got)
+}

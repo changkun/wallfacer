@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/record"
@@ -75,37 +76,44 @@ func (l *landing) keeps(ctx context.Context, task *store.Task, p *part) *record.
 	if !task.Landing.ByAutomation {
 		kept.By = cmp.Or(gitbranch.Person(ctx, p.worktree), "a person")
 	}
-	kept.Tested, kept.Reviewed, kept.LookedAt = testedBy(task, l.commands(p)), reviewedBy(task), lookedAt(task, p.folder)
+	kept.Tested, kept.Reviewed, kept.LookedAt = testedBy(l.commands(p)), reviewedBy(task), lookedAt(task, p.folder)
 	for _, e := range task.Exceptions {
 		kept.Except = append(kept.Except, e.String())
 	}
 	return &kept
 }
 
-// testedBy says who has tested the work that lands. The commands run on the commits that this
-// is written into, and nothing lands before they have passed.
-func testedBy(task *store.Task, commands []string) string {
+// testedBy names the commands that have tested the work that lands. They run on the commits that
+// this is written into, and nothing lands before they have passed.
+func testedBy(commands []string) string {
 	var by []string
-	if task.LastTestResult == "pass" {
-		by = append(by, "by an agent")
-	}
 	for _, command := range commands {
 		by = append(by, "`"+command+"`")
 	}
 	return strings.Join(by, ", ")
 }
 
-// reviewedBy says what the review of the work has come to.
+// reviewedBy says what the last review of the work has come to.
 func reviewedBy(task *store.Task) string {
-	switch task.ReviewOutcome {
-	case store.ReviewClean:
-		return "by agents, no findings"
-	case store.ReviewAttacks:
-		if n := *task.ReviewUnresolved; n > 1 {
-			return fmt.Sprintf("by agents, %d findings", n)
-		}
-		return "by agents, 1 finding"
-	default:
-		return "" // one that has not come to its end has said nothing
+	last, ran := task.Reviewed()
+	if !ran || last.Outcome != hooks.Passed && last.Outcome != hooks.Failed {
+		return "" // one that has not come to its end has found nothing
 	}
+	passed := 0
+	for _, a := range last.Answers {
+		if a.Outcome == hooks.Passed {
+			passed++
+		}
+	}
+	by := "by an agent"
+	if n := len(last.Answers); n > 1 {
+		by = fmt.Sprintf("by %d agents", n)
+		if passed < n {
+			return fmt.Sprintf("%s, %d of %d passed", by, passed, n)
+		}
+	}
+	if last.Outcome == hooks.Failed {
+		return by + ", not passed"
+	}
+	return by + ", passed"
 }

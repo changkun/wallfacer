@@ -8,7 +8,8 @@
 //
 //	Task: 5b1c9a52 Report of the month
 //	Accepted-by: Anna Berg
-//	Tested: by an agent, `make check`
+//	Tested: `make check`
+//	Reviewed: by 3 agents, 2 of 3 passed
 //
 // Only what follows such a line is one, so a message that a person wrote can have a line
 // that begins with "Tested:" as well.

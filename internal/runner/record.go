@@ -117,12 +117,6 @@ func (t taskRecord) landedIn(folder string, got store.LandedCommits) error {
 	return t.store.LandedIn(t.ctx, t.id, folder, got)
 }
 
-// testedOn stores what the work is built on that a test is about to see, by
-// repository.
-func (t taskRecord) testedOn(on map[string]string) {
-	t.check("what the test sees", t.store.SetTestedOn(t.ctx, t.id, on))
-}
-
 // endTest forgets a test and its verdict.
 func (t taskRecord) endTest() {
 	t.check("the end of a test", t.store.UpdateTaskTestRun(t.ctx, t.id, false, ""))

@@ -8,12 +8,11 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/google/uuid"
-
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -135,45 +134,39 @@ func beginningOf(ctx context.Context, worktree, start string, on []string) (stri
 	return start, nil
 }
 
-// builtOn returns, by repository, the fork points of the work of a task. One that
-// git cannot tell is left out: a test is worth the same without it.
-func (r *Runner) builtOn(ctx context.Context, id uuid.UUID) map[string]string {
-	on := map[string]string{}
-	task, err := r.record(id).read()
-	if err != nil {
-		return on
+// onto is called before the work of a task in a repository is put on the commit base, and what it
+// returns once it is there: a review of the work counts for it there too, and has not seen what
+// came in. That a review counts no more is no reason to stop.
+func (t taskRecord) onto(ctx context.Context, task *store.Task, repo, base string) (there func()) {
+	reviewed := func(tree string) bool {
+		return slices.ContainsFunc(task.Hooks, func(r store.HookRun) bool { return r.Kind == hooks.Review && r.Trees[repo] == tree })
 	}
-	for repo, worktree := range task.WorktreePaths {
-		if foldercopy.Is(worktree) {
-			continue
-		}
-		commit, err := ForkPoint(ctx, task, repo)
+	worktree := task.WorktreePaths[repo]
+	lost := func(err error) {
 		if err != nil {
-			logger.Runner.Warn("find what the tested work is built on", "task", id, "repo", repo, "error", err)
-			continue
+			logger.Runner.Warn("a review counts no more", "task", t.id, "repo", repo, "error", err)
 		}
-		on[repo] = commit
 	}
-	return on
-}
-
-// putOn records that the work of a task in repo was put on the commit base, for
-// its test: there may be commits in it that the test has not seen.
-func (t taskRecord) putOn(ctx context.Context, tested store.Tested, repo, base string) {
-	if tested.On == "" {
-		return
+	from, err := gittree.Of(ctx, worktree)
+	if err != nil || !reviewed(from) {
+		lost(err)
+		return func() {}
 	}
-	_, since, err := gitbranch.Apart(ctx, repo, tested.On, base)
-	t.cameIn(repo, since, err)
-}
-
-// cameIn stores how many commits a test has not seen, or logs why they could not
-// be counted.
-func (t taskRecord) cameIn(repo string, since int, err error) {
-	if err == nil {
-		err = t.store.SetSinceTest(t.ctx, t.id, repo, since)
+	fork, err := ForkPoint(ctx, task, repo)
+	if err != nil {
+		lost(err)
+		return func() {}
 	}
-	t.check("what came in since the test", err)
+	return func() {
+		_, came, err := gitbranch.Apart(ctx, repo, fork, base)
+		if err == nil && came > 0 {
+			var to string
+			if to, err = gittree.Of(ctx, worktree); err == nil {
+				err = t.store.ReviewMoved(t.ctx, t.id, repo, from, to, came)
+			}
+		}
+		lost(err)
+	}
 }
 
 // Behind counts the commits that the target of a task has in repo and its work
