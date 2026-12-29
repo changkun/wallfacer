@@ -662,7 +662,7 @@ export const SCENES = {
   'board-check-runs': { at: '/board', before: checking },
   'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^Review/) },
   'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => page.getByText('Reviewing').first().waitFor() },
-  'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: opened(/^Review/) },
+  'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(opened(/^2 passed/), opened(/^Review/)) },
   'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
   'task-review-ways': { at: task(TASK.csv), open: press('Review method') },
   'task-workflow': { at: task(TASK.running, 'overview') },
