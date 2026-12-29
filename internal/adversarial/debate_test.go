@@ -10,8 +10,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/review"
@@ -89,6 +91,10 @@ func TestDebate_WhatAFaultComesTo(t *testing.T) {
 		"the reviewer takes it back": {
 			reviewer: []string{first, withdraws}, author: []string{"rebut c1-1: main.go:7 adds it"}, want: hooks.Passed,
 			fault: review.Fault{Says: "The sum ignores its second operand.", Answer: "main.go:7 adds it.", State: review.Withdrawn},
+		},
+		"how it is seen is long": { // the engine keeps the texts in a file of their own
+			reviewer: []string{strings.Replace(first, "go test", strings.Repeat("go build ./...\n", 5000)+"go test", 1), nothing}, author: []string{"agree c1-1: yes"}, want: hooks.Failed,
+			fault: review.Fault{Says: "The sum ignores its second operand.", Answer: "Yes.", State: review.Agreed},
 		},
 		"the agent leaves it out": {
 			reviewer: []string{first, insists}, author: []string{"I do not know."}, want: hooks.Failed,
@@ -190,5 +196,25 @@ func TestDebate_NoResult(t *testing.T) {
 	}
 	if _, err := debate(t, &sides{reviewers: [][]string{{"It looks fine to me."}}}, hooks.Hook{Review: hooks.Debate}); err == nil || err.Error() != "A reviewer did not answer in the expected form." {
 		t.Errorf("in another form: %v", err)
+	}
+}
+
+// Of a change that is longer than an agent can read the reviewer gets the beginning, and hears that
+// there is more.
+func TestDebate_ALongChange(t *testing.T) {
+	t.Parallel()
+	if !adversarial.Supported {
+		t.Skip("the engine does not run on this system")
+	}
+	s := &sides{reviewers: [][]string{{nothing}}}
+	long := func(context.Context) (string, error) {
+		return "+the first line\n" + strings.Repeat("ü", constants.MaxDiffBytes/2) + "the last line", nil
+	}
+	v, err := adversarial.Debate(t.Context(), hooks.Hook{Review: hooks.Debate}, review.Work{Task: "add a line", Dir: t.TempDir(), Patch: long}, s)
+	if err != nil || v.Outcome != hooks.Passed {
+		t.Fatalf("the work %s (%v)", v.Outcome, err)
+	}
+	if told := s.told[0]; !strings.Contains(told, "+the first line") || !strings.Contains(told, "(diff truncated)") || strings.Contains(told, "the last line") || !utf8.ValidString(told) {
+		t.Errorf("the reviewer is told %d bytes", len(told))
 	}
 }
