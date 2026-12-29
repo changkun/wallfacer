@@ -21,8 +21,7 @@ func (w *Work) Cancel(ctx context.Context, id uuid.UUID) (before *store.Task, er
 	if err != nil {
 		return nil, err
 	}
-	w.cleanUp(before)
-	return before, nil
+	return before, w.empty(before, nil)
 }
 
 func (h held) cancel(ctx context.Context, id uuid.UUID) (*store.Task, error) {
@@ -42,6 +41,7 @@ func (h held) cancel(ctx context.Context, id uuid.UUID) (*store.Task, error) {
 	}
 	h.w.server.agents.StopAgents(id)
 	h.left(ctx, task, store.TaskStatusCancelled, store.TriggerUser)
+	h.empties(task)
 	return task, nil
 }
 
@@ -56,8 +56,7 @@ func (w *Work) Discard(ctx context.Context, id uuid.UUID, reason string) error {
 	if err != nil {
 		return err
 	}
-	w.cleanUp(task)
-	return nil
+	return w.empty(task, nil)
 }
 
 func (h held) discard(ctx context.Context, id uuid.UUID, reason string) (*store.Task, error) {
@@ -80,13 +79,25 @@ func (h held) discard(ctx context.Context, id uuid.UUID, reason string) (*store.
 		return nil, err
 	}
 	h.w.ws.Moved(task, Nowhere, store.TriggerUser)
+	h.empties(task)
 	return task, nil
 }
 
-// cleanUp removes the working copies of a task that is over. It can wait for an agent, so
-// nothing else waits for it.
-func (w *Work) cleanUp(task *store.Task) {
+// empties announces that a task loses its working copies. Nobody changes it until [Work.empty]
+// has removed them: its agent would begin in one that goes away.
+func (h held) empties(task *store.Task) { h.w.server.emptied[task.ID] = true }
+
+// empty removes the working copies of a task and does then, unless it is nil, before anybody
+// else can change the task. It can wait for an agent, and only this task waits with it.
+func (w *Work) empty(task *store.Task, then func(held) error) error {
 	if len(task.WorktreePaths) > 0 {
 		w.server.agents.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
 	}
+	return w.alone(func(h held) error {
+		delete(h.w.server.emptied, task.ID)
+		if then == nil {
+			return nil
+		}
+		return then(h)
+	})
 }

@@ -52,7 +52,7 @@ type Server struct {
 	agents Agents
 	open   func() []*store.Store
 	mu     sync.Mutex // held for the look at a task and its change
-	// emptied are the tasks that lose their working copies at this moment to begin afresh.
+	// emptied are the tasks that lose their working copies at this moment.
 	emptied map[uuid.UUID]bool
 }
 

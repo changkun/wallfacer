@@ -101,9 +101,11 @@ What the code of the callers asked for beyond the first draft of this design:
 - **`Sync` is told whom to call when it has ended**, because the cached diffs are wrong once more then.
 - **`Cancel` returns the task as it was**, for the routine that it belongs to. `Discard` does not,
   as nobody asks.
-- **`BeginAgain` was missing.** A retry changes the status too, and tells the chats. For a fresh start
-  the working copies go first, and that can wait for an agent. It is the one change that takes the
-  lock twice, so the task is reserved in between: every other method answers `ErrChanged`.
+- **`BeginAgain` was missing.** A retry changes the status too, and tells the chats.
+- **A task is reserved while its working copies are removed**, by `Cancel`, by `Discard` and by
+  `BeginAgain` for a fresh start. That can wait for an agent, so it is done without the lock, and every
+  other method answers `ErrChanged` until it is done. Otherwise an agent begins in a working copy that
+  goes away.
 - **`HostHasDecided` was missing.** What a pull request has come to puts work into the line without
   anybody who has seen the task.
 

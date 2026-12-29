@@ -131,3 +131,14 @@ func TestRetry_AfreshIsNotDisturbed(t *testing.T) {
 		t.Error("an agent works on a task of the backlog")
 	}
 }
+
+// A task that was cancelled can begin again, but not in the working copy that is removed.
+func TestRetry_WaitsUntilACancelledTaskHasLeft(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seedWith(t, store.TaskStatusInProgress, "sess-1", "/repo", "/copy")
+	again := func(status int, want string) { wantReply(t, a.patch(id, `{"status":"backlog"}`), status, want) }
+	a.r.onCleanup = func(uuid.UUID) { again(http.StatusConflict, "task_changed") }
+	wantReply(t, a.patch(id, `{"status":"cancelled"}`), http.StatusOK, `"status":"cancelled"`)
+	again(http.StatusOK, `"status":"backlog"`)
+}

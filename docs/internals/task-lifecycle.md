@@ -182,9 +182,9 @@ A task that is `done` goes on when its person writes to it. `Merges` keeps each 
 
 A message of a person, resume and sync do not wait for a free place. They work on something that has already begun.
 
-**Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
+**Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. That can wait for an agent that is still in one, and until it is done every other change of the task is refused with `task_changed`, or its agent would begin in a working copy that goes away. The same holds for a task that is deleted, and for a retry with `fresh_start`. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
 
-**Retry** puts a record of the attempt into `RetryHistory`, clears the result and the test, and grants a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. A retry with `fresh_start` drops both, and the task begins again from the main branch. Removing the working copy can wait for an agent that is still in it. Until then the task stays as it is, and every other change of it is refused with `task_changed`.
+**Retry** puts a record of the attempt into `RetryHistory`, clears the result and the test, and grants a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. A retry with `fresh_start` drops both, and the task begins again from the main branch.
 
 ### Session Continuity
 

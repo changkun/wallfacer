@@ -61,6 +61,30 @@ func TestCancel_WaitsForNoAgentWhileOthersWait(t *testing.T) {
 	must(t, <-cancelled)
 }
 
+// A task that was cancelled or deleted can begin again. It does not before its working copies are
+// gone, or its agent would lose them.
+func TestCancel_AndDiscardAreNotUndoneHalfway(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	for name, end := range map[string]func(uuid.UUID) error{
+		"cancel":  func(id uuid.UUID) error { _, err := b.Cancel(t.Context(), id); return err },
+		"discard": func(id uuid.UUID) error { return b.Discard(t.Context(), id, "") },
+	} {
+		id := b.task(store.TaskStatusWaiting)
+		b.agents.cleanUp = func() {
+			b.agents.heard()
+			if name == "discard" {
+				must(t, b.tasks.RestoreTask(t.Context(), id))
+			}
+			b.refused(b.BeginAgain(t.Context(), id, "", false), work.ErrChanged)
+		}
+		must(t, end(id))
+		b.heard("cleans up")
+		must(t, b.BeginAgain(t.Context(), id, "", false))
+		b.agents.heard()
+	}
+}
+
 func TestDiscard_PutsATaskIntoTheTrash(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
