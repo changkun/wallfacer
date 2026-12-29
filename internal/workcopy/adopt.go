@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // Adopt makes a copy of a worktree of the person's repository, whose branch has work that
@@ -72,16 +73,59 @@ func (c Copy) entry(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	entries, err := filepath.Glob(filepath.Join(place.Common, "worktrees", "*", "gitdir"))
+	worktrees := filepath.Join(place.Common, "worktrees")
+	entries, err := filepath.Glob(filepath.Join(worktrees, "*", "gitdir"))
 	if err != nil {
 		return "", err
 	}
+	link := filepath.Join(c.Dir, ".git")
 	for _, entry := range entries {
-		if at, err := os.ReadFile(entry); err == nil && samePlace(strings.TrimSpace(string(at)), filepath.Join(c.Dir, ".git")) {
+		if at := named(entry, ""); at != "" && (samePlace(at, link) || samePlace(product.Moved(at), link)) {
 			return filepath.Dir(entry), nil
 		}
 	}
-	return "", nil
+	// A worktree whose folder has moved still names its entry, which has the path of before. An
+	// entry whose path leads to something is the one of another worktree, whatever is in the
+	// file: an agent can write it.
+	entry := named(link, "gitdir: ")
+	if entry == "" || !samePlace(filepath.Dir(entry), worktrees) {
+		return "", nil
+	}
+	if at := named(filepath.Join(entry, "gitdir"), ""); at == "" || there(at) {
+		return "", nil
+	}
+	return entry, nil
+}
+
+// named returns the path that a file of git holds after a word, or "". Git can be set to write
+// it from the folder of the file on.
+func named(file, word string) string {
+	content, err := os.ReadFile(file)
+	path, found := strings.CutPrefix(strings.TrimSpace(string(content)), word)
+	if err != nil || !found || path == "" {
+		return ""
+	}
+	if path = filepath.FromSlash(path); !filepath.IsAbs(path) {
+		path = filepath.Join(filepath.Dir(file), path)
+	}
+	return path
+}
+
+// MovedFrom has git find a copy that was at another path until now, or the worktree of an
+// earlier Neutron. Without it, no command works in the files of a copy, and git forgets what is
+// staged in a worktree when it tidies up.
+func (c Copy) MovedFrom(ctx context.Context, was string) error {
+	if linked(c.Dir, repositoryOf(was)) {
+		return c.link()
+	}
+	if there(c.repository()) {
+		return nil // it is done, or the files are away and get their link with the next ones
+	}
+	entry, err := Copy{Folder: c.Folder, Dir: was}.entry(ctx)
+	if err != nil || entry == "" {
+		return err
+	}
+	return replace(filepath.Join(entry, "gitdir"), []byte(filepath.ToSlash(filepath.Join(c.Dir, ".git"))+"\n"))
 }
 
 // samePlace compares two paths of which git has written one, with all links resolved.

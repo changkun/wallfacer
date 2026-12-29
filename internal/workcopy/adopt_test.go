@@ -76,6 +76,98 @@ func TestAdopt_InTheMiddleOfARebase(t *testing.T) {
 	same(t, "the commits of the work", git(t, c.Dir, "rev-list", "--count", "main..HEAD"), "2")
 }
 
+// moved puts what is around a copy into another folder.
+func moved(t *testing.T, c workcopy.Copy) workcopy.Copy {
+	t.Helper()
+	around := filepath.Dir(filepath.Dir(c.Dir))
+	now := filepath.Join(t.TempDir(), "elsewhere")
+	must(t, os.Rename(around, now))
+	c.Dir = filepath.Join(now, filepath.Base(filepath.Dir(c.Dir)), filepath.Base(c.Dir))
+	return c
+}
+
+// What git keeps for a worktree is found by the worktree, so what is staged and a rebase that
+// is unfinished are still there.
+func TestAdopt_AWorktreeThatHasMoved(t *testing.T) {
+	folder := aFolder(t)
+	c := aWorktree(t, folder)
+	commit(t, c.Dir, "a.txt", "of the task\n")
+	commit(t, folder, "a.txt", "of the person\n")
+	gitFails(t, c.Dir, "rebase", "main")
+	write(t, c.Dir, "added.txt", "added\n")
+	git(t, c.Dir, "add", "added.txt")
+	before := git(t, c.Dir, "status")
+
+	c = moved(t, c)
+	must(t, c.Adopt(t.Context(), "task/one", git(t, folder, "rev-parse", "HEAD~1")))
+	same(t, "the status", git(t, c.Dir, "status"), before)
+	same(t, "what was added", git(t, c.Dir, "show", ":added.txt"), "added")
+	if left, _ := filepath.Glob(filepath.Join(folder, ".git", "worktrees", "*")); len(left) > 0 {
+		t.Errorf("the repository still has %v", left)
+	}
+}
+
+// The person has worktrees too, and what is in the files of a task is written by an agent.
+func TestAdopt_LeavesTheWorktreeOfAnother(t *testing.T) {
+	folder := aFolder(t)
+	start := git(t, folder, "rev-parse", "HEAD")
+	theirs := filepath.Join(t.TempDir(), "theirs")
+	git(t, folder, "worktree", "add", "-q", "-b", "mine", theirs)
+	c := aWorktree(t, folder)
+	write(t, c.Dir, ".git", read(t, theirs, ".git"))
+	must(t, os.RemoveAll(filepath.Join(folder, ".git", "worktrees", "app")))
+	must(t, c.Adopt(t.Context(), "task/one", start))
+	same(t, "the branch of the other", git(t, theirs, "symbolic-ref", "HEAD"), "refs/heads/mine")
+}
+
+func TestMovedFrom(t *testing.T) {
+	t.Run("a copy", func(t *testing.T) {
+		folder := aFolder(t)
+		c := workcopy.Copy{Folder: folder, Dir: filepath.Join(t.TempDir(), "one", "app")}
+		must(t, c.Make(t.Context(), "task/one", git(t, folder, "rev-parse", "HEAD")))
+		write(t, c.Dir, "added.txt", "added\n")
+		git(t, c.Dir, "add", "added.txt")
+		was := c.Dir
+		c = moved(t, c)
+		for range 2 {
+			must(t, c.MovedFrom(t.Context(), was))
+			same(t, "the changes", git(t, c.Dir, "status", "--porcelain"), "A  added.txt")
+		}
+	})
+	t.Run("a copy whose files are away", func(t *testing.T) {
+		folder := aFolder(t)
+		c := workcopy.Copy{Folder: folder, Dir: filepath.Join(t.TempDir(), "one", "app")}
+		must(t, c.Make(t.Context(), "task/one", git(t, folder, "rev-parse", "HEAD")))
+		must(t, os.RemoveAll(c.Dir))
+		was := c.Dir
+		c = moved(t, c)
+		must(t, c.MovedFrom(t.Context(), was))
+		must(t, c.Open(t.Context()))
+		same(t, "the changes", git(t, c.Dir, "status", "--porcelain"), "")
+	})
+	// Git forgets a worktree that is not where it was, sooner or later.
+	for name, files := range map[string]bool{"a worktree": true, "a worktree whose files are gone": false} {
+		t.Run(name, func(t *testing.T) {
+			folder := aFolder(t)
+			start := git(t, folder, "rev-parse", "HEAD")
+			c := aWorktree(t, folder)
+			write(t, c.Dir, "added.txt", "added\n")
+			git(t, c.Dir, "add", "added.txt")
+			if !files {
+				must(t, os.RemoveAll(c.Dir))
+			}
+			was := c.Dir
+			c = moved(t, c)
+			must(t, c.MovedFrom(t.Context(), was))
+			if files {
+				git(t, folder, "worktree", "prune")
+			}
+			must(t, c.Adopt(t.Context(), "task/one", start))
+			same(t, "what was added", git(t, filepath.Join(filepath.Dir(c.Dir), ".repositories", "app.git"), "show", ":added.txt"), "added")
+		})
+	}
+}
+
 func TestAdopt_WhatIsLeftOfAWorktree(t *testing.T) {
 	for name, test := range map[string]struct {
 		cut   func(t *testing.T, folder string, c workcopy.Copy)
