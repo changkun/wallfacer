@@ -410,6 +410,11 @@ type Task struct {
 	// while the workspace starts tasks. It is nil once the task has started.
 	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
 
+	// QueuedAt is when a person has started the task while as many ran as may at once. It
+	// starts as soon as there is room, before the ones that nobody has started, whether or not
+	// the workspace starts tasks. It is nil once the task has started or left the backlog.
+	QueuedAt *time.Time `json:"queued_at,omitempty"`
+
 	// FailureCategory is why the task failed last. It is set before the task
 	// becomes TaskStatusFailed, because a retry is decided by it at that moment.
 	// Empty when the task has not failed.

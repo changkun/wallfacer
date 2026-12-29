@@ -4,6 +4,8 @@ import { computed } from 'vue';
 import { plural } from '../lib/format';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useBoardStore } from './board';
 import type { Group } from './grouping';
@@ -11,6 +13,8 @@ import type { Group } from './grouping';
 const props = defineProps<{ of: Group }>();
 const board = useBoardStore();
 const workspace = useOpenWorkspaceStore();
+const workspaces = useWorkspacesStore();
+const ui = useUiStore();
 
 const limit = computed(() => (props.of.id === 'progress' ? workspace.state?.parallel_limit ?? 0 : 0));
 // What others have finished is theirs to put away.
@@ -26,14 +30,6 @@ const archiving = useAction(
 </script>
 
 <template>
-  <span v-if="limit" class="group-limit" title="Tasks that can run at the same time in this workspace">max {{ limit }}</span>
+  <button v-if="limit" type="button" class="btn quiet" title="Change how many tasks can run at the same time" @click="ui.editWorkspaceId = workspaces.activeId">max {{ limit }}</button>
   <button v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()" title="Move these tasks to the archive" @click="archiving.run()">{{ board.filtered ? 'Archive shown' : 'Archive all' }}</button>
 </template>
-
-<style scoped>
-.group-limit {
-  padding-right: 8px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-</style>
