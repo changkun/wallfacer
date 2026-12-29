@@ -21,21 +21,33 @@ import (
 
 // written is the file as the lead has written it.
 type written struct {
-	Why    string   `json:"why"`
-	Parts  []entry  `json:"parts"`
-	Cancel []string `json:"cancel"`
+	Why     string                    `json:"why"`
+	Parts   []entry                   `json:"parts"`
+	Cancel  []string                  `json:"cancel"`
+	Unknown map[string]jsontext.Value `json:",embed"`
 }
 
 // entry is a part as the lead has written it. A field that it has left out is nil.
 type entry struct {
-	Name   string   `json:"name"`
-	Do     *string  `json:"do"`
-	Done   []string `json:"done"`
-	After  []string `json:"after"`
-	Reads  *bool    `json:"reads"`
-	Size   *string  `json:"size"`
-	Review *string  `json:"review"`
-	Agent  *string  `json:"agent"`
+	Name    string                    `json:"name"`
+	Do      *string                   `json:"do"`
+	Done    []string                  `json:"done"`
+	After   []string                  `json:"after"`
+	Reads   *bool                     `json:"reads"`
+	Size    *string                   `json:"size"`
+	Review  *string                   `json:"review"`
+	Agent   *string                   `json:"agent"`
+	Unknown map[string]jsontext.Value `json:",embed"`
+}
+
+// fieldsOf returns what the fields of written or of entry are called in the file.
+func fieldsOf(is any) (names []string) {
+	for field := range reflect.TypeOf(is).Fields() {
+		if name, _, _ := strings.Cut(field.Tag.Get("json"), ","); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // over returns the part that p becomes with this entry. What the entry leaves out stays.
