@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
@@ -40,16 +39,12 @@ func Fetch(ctx context.Context, dir string, refs ...string) error {
 	return err
 }
 
-// FetchFollowed brings the remote of the branch that is checked out up to date, whatever it is
-// called. Nothing is fetched for a branch that follows none. It is for a look that nobody has
-// asked for: FETCH_HEAD stays that of the person's own last fetch, and nothing asks for a password.
-func FetchFollowed(ctx context.Context, dir string) error {
+// FetchUnseen brings the remote of the branch that is checked out up to date, whatever it is
+// called. It is for a look that nobody has asked for: FETCH_HEAD stays that of the person's own
+// last fetch, and nothing asks for a password. For a branch that follows none, git takes origin.
+func FetchUnseen(ctx context.Context, dir string) error {
 	ctx, cancel := context.WithTimeoutCause(ctx, Limit, errLimit)
 	defer cancel()
-	if follows, err := gitbranch.Followed(ctx, dir); err != nil || follows == "" {
-		return err
-	}
-	// Without a name, git takes the remote of the branch.
 	_, _, err := gitrun.RunUnseen(ctx, dir, "fetch", "--quiet", "--no-write-fetch-head", "--no-recurse-submodules")
 	return err
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 )
 
@@ -67,7 +68,7 @@ func (u *upstreams) fetch(ctx context.Context, folder string) {
 	if time.Now().Before(last.at) {
 		return
 	}
-	err := gitremote.FetchFollowed(ctx, folder)
+	err := fetchFollowed(ctx, folder)
 	if ctx.Err() != nil {
 		return // the page was closed, and the next one begins again
 	}
@@ -77,4 +78,12 @@ func (u *upstreams) fetch(ctx context.Context, folder string) {
 		after = min(max(2*last.after, fetchEvery), longestAlone)
 	}
 	u.next[folder] = fetchTime{at: time.Now().Add(after), after: after}
+}
+
+// fetchFollowed asks no remote for a branch that follows none.
+func fetchFollowed(ctx context.Context, folder string) error {
+	if follows, err := gitbranch.Followed(ctx, folder); err != nil || follows == "" {
+		return err
+	}
+	return gitremote.FetchUnseen(ctx, folder)
 }

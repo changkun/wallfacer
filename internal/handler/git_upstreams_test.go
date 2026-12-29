@@ -21,13 +21,13 @@ func TestGitStatus_WithoutAStartOfGit(t *testing.T) {
 	gitRun(t, repo, "fetch", "-q")
 	gitRun(t, repo, "checkout", "-q", "-b", "work", "--track", "origin/main")
 	gitRun(t, repo, "commit", "-q", "--allow-empty", "-m", "mine")
-	status := func(t *testing.T) string {
+	status := func() string {
 		w := httptest.NewRecorder()
 		h.GitStatus(w, httptest.NewRequest(http.MethodGet, "/api/git/status", nil))
 		return w.Body.String()
 	}
 	const want = `"branch":"work"`
-	first := status(t)
+	first := status()
 	for _, part := range []string{`"is_git_repo":true`, want, `"origin.git"`, `"has_remote":true`, `"ahead_count":1`, `"behind_count":0`, `"main_branch":"main"`, `"behind_main_count":0`} {
 		if !strings.Contains(strings.ReplaceAll(first, filepath.ToSlash(filepath.Dir(repo))+"/", ""), part) {
 			t.Errorf("the answer is %s, without %s", first, part)
@@ -35,12 +35,12 @@ func TestGitStatus_WithoutAStartOfGit(t *testing.T) {
 	}
 	t.Run("again", func(t *testing.T) {
 		t.Setenv("PATH", "")
-		if again := status(t); again != first {
+		if again := status(); again != first {
 			t.Errorf("the answer is %s, was %s", again, first)
 		}
 	})
 	gitRun(t, repo, "reset", "-q", "--hard", "HEAD~2")
-	if now := status(t); !strings.Contains(now, `"ahead_count":0,"behind_count":1`) || !strings.Contains(now, `"behind_main_count":1`) {
+	if now := status(); !strings.Contains(now, `"ahead_count":0,"behind_count":1`) || !strings.Contains(now, `"behind_main_count":1`) {
 		t.Errorf("after the commits are gone, the answer is %s", now)
 	}
 }
@@ -82,6 +82,13 @@ func TestGitStatusStream_FetchesWhileSomebodyLooks(t *testing.T) {
 		gitRun(t, repo, "remote", "set-url", "origin", origin)
 		time.Sleep(4 * fetchEvery)
 		wantLast("when the remote is back", "3")
+
+		gitRun(t, repo, "branch", "--unset-upstream")
+		push()
+		time.Sleep(2 * fetchEvery)
+		if got := gitRun(t, repo, "rev-list", "--count", "HEAD..origin/main"); got != "3" {
+			t.Errorf("a branch that follows none has fetched: %s commits, want 3", got)
+		}
 
 		leave()
 		<-ended // and with it what fetches: nobody looks any more
