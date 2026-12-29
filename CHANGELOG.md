@@ -561,7 +561,7 @@ Before you update:
   task. Afterwards the row says whether the repair is released, and whether the error is
   gone.
 
-- **Create tasks from errors**, in the automation of the board, puts each new error into the
+- **Errors**, in the automation of the board, puts each new error into the
   backlog as a task, at most ten in 24 hours. It is off at first.
 
 - You can be told of new errors and when an address is down. This is off until you switch it on
@@ -582,7 +582,7 @@ Before you update:
   when Linear cannot be reached. An open task links to its issue and says when one in Linear
   stays open, and why.
 
-- **Create tasks from issues**, in the automation of the board, puts each open issue with a label
+- **Issues**, in the automation of the board, puts each open issue with a label
   that you choose into the backlog as a task, once. On GitHub the label counts when somebody who
   belongs to the repository has set it. It is off at first.
 
@@ -813,9 +813,8 @@ Before you update:
 
 - **A setting is a name and its value**, without a line that explains it.
 
-- **The automation has fewer switches, named after what they do.** **Implement** is **Start tasks**
-  and **Submit** is **Merge finished work**. **Fix failed checks** takes the place of **Repair** and
-  **Revise**, and is there once GitHub is connected; an agent that cannot repair the checks waits
+- **The automation has fewer switches.** **Implement** is **Start** and **Submit** is **Merge**.
+  **Fix** takes the place of **Repair** and **Revise**, and is there once GitHub is connected; an agent that cannot repair the checks waits
   for you after the turns that your workspace allows without you. **Catch up** is gone, because a
   merge brings the work up to date by itself; **Sync** at a task does it at any time.
 

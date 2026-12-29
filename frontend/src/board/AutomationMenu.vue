@@ -29,8 +29,11 @@ const { open, button, anchor } = useBarPanel(() => ({
   ><AppIcon name="automation" /></button>
   <AppPanel v-model:open="open" :anchor="anchor" label="Automation" align="end" to-look-at>
     <div class="automation-panel">
+      <div class="automation-panel__head">
+        <span>Automation</span>
+        <RouterLink class="icon-btn" to="/settings?tab=execution" aria-label="Automation settings" title="Settings" @click="open = false"><AppIcon name="settings" /></RouterLink>
+      </div>
       <AutomationSwitches />
-      <RouterLink to="/settings?tab=execution" @click="open = false">Automation settings</RouterLink>
     </div>
   </AppPanel>
 </template>
@@ -53,13 +56,14 @@ const { open, button, anchor } = useBarPanel(() => ({
   background: var(--warn);
 }
 .automation-panel {
-  width: 318px;
-  max-width: calc(100vw - 18px); /* the panel has a border */
+  width: 240px;
 }
-.automation-panel > a {
-  display: block;
-  padding: 10px 14px;
-  border-top: 1px solid var(--rule);
-  color: var(--accent-ink);
+.automation-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 0 14px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 </style>
