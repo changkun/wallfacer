@@ -4,16 +4,15 @@
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
+import AgentText from '../files/AgentText.vue';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
-import type { Inside } from '../lib/paths';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import MarkdownText from '../ui/MarkdownText.vue';
 import type { ProposedTask } from './proposals';
 
 const props = defineProps<{
@@ -26,7 +25,6 @@ const props = defineProps<{
   /** The folders whose files it names. */
   folders: string[];
 }>();
-const emit = defineEmits<{ open: [file: Inside, line: number] }>();
 const tasks = useTaskStore();
 const { run } = useTaskActions();
 
@@ -59,7 +57,7 @@ const status = computed(() => props.made && TASK_STATUS[props.made.status]);
           <button type="button" class="btn sm" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
         </span>
       </summary>
-      <MarkdownText class="proposed__text" :text="task.text" :folders="folders" @open="(file, line) => emit('open', file, line)" />
+      <AgentText class="proposed__text" :text="task.text" :folders="folders" />
     </details>
   </div>
 </template>

@@ -49,11 +49,14 @@ export interface Inside {
 
 const HOST = /^[^/\\]*\.(com|org|net|io|dev|local)$/i;
 
+/** What a text names: a file, and the line that it says. */
+export type Place = Inside & { line?: number };
+
 /**
  * Reads a place in a file as an agent names it, "lib/a.ts:12" or "lib/a.ts:12-20", or null.
  * An agent works in the first folder, so that is where a path begins that is not absolute.
  */
-export function placeIn(text: string, folders: string[]): (Inside & { line: number }) | null {
+export function placeIn(text: string, folders: string[]): Place | null {
   const [, path, line] = /^((?:[A-Za-z]:)?[^\s:*?"<>|]+):(\d+)(?:[-:]\d+)*$/.exec(text.trim()) ?? [];
   if (!path || !folders.length || !/\.[A-Za-z][\w+-]*$/.test(path) || HOST.test(path)) return null;
   const file = within(path, isPath(path) ? folders : folders.slice(0, 1));

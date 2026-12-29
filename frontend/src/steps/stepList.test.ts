@@ -41,6 +41,9 @@ describe('the steps of an agent', () => {
     const { host } = await draw(used('Read', { file_path: '/work/app/cmd/a.go' }));
     expect(host.textContent).toContain('cmd/a.go');
     expect(host.querySelector('button')).toBeNull();
+    await draw([{ kind: 'text', label: 'note', summary: 'It is in `cmd/a.go:12`.' }]);
+    expect(textsIn(document.body)).toContain('cmd/a.go:12');
+    expect(document.querySelector('a')).toBeNull();
   });
 
   it('show a file outside the workspace by its name', async () => {

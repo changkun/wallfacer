@@ -3,6 +3,7 @@
 // went wrong. While it is being written, the last line says what the agent does now.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import AgentText from '../files/AgentText.vue';
 import { shortModelName } from '../models/models';
 import { linesOf, onlySteps } from '../steps/lines';
 import StepList from '../steps/StepList.vue';
@@ -12,7 +13,6 @@ import { cost, count } from '../lib/format';
 import { fileLink } from '../lib/links';
 import type { Inside } from '../lib/paths';
 import AppIcon from '../ui/AppIcon.vue';
-import MarkdownText from '../ui/MarkdownText.vue';
 import ProposedTask from './ProposedTask.vue';
 import { partsOf, type Proposed } from './proposals';
 import type { Answer } from './talks';
@@ -68,9 +68,7 @@ const used = computed(() => {
     `${count(u.output)} output tokens${u.thought ? `, ${count(u.thought)} of them for thinking` : ', thinking included'}`, cost(u.cost)].join('\n') : undefined;
 });
 
-function openFile(file: Inside, line?: number) {
-  void router.push(fileLink(file.path, line));
-}
+const openFile = (file: Inside) => router.push(fileLink(file.path));
 </script>
 
 <template>
@@ -82,8 +80,8 @@ function openFile(file: Inside, line?: number) {
     </details>
 
     <template v-for="(part, i) in parts" :key="i">
-      <MarkdownText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :folders="workspace.folders" @open="openFile" />
-      <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" :folders="workspace.folders" @open="openFile" />
+      <AgentText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :folders="workspace.folders" />
+      <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" :folders="workspace.folders" />
       <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
     </template>
     <WorkLine v-if="live" :now="now" :folders="workspace.folders" />

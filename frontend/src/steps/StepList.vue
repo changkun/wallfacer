@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // What an agent did: its words, and between them its steps, which take little room.
+import AgentText from '../files/AgentText.vue';
 import type { Inside } from '../lib/paths';
 import AppIcon from '../ui/AppIcon.vue';
-import MarkdownText from '../ui/MarkdownText.vue';
 import type { Line } from './lines';
 import StepChain from './StepChain.vue';
 import StepRow from './StepRow.vue';
@@ -14,7 +14,7 @@ defineProps<{
   /** Whether a press on such a file opens it. */
   opens?: boolean;
 }>();
-const emit = defineEmits<{ open: [file: Inside, line?: number] }>();
+const emit = defineEmits<{ open: [file: Inside] }>();
 </script>
 
 <template>
@@ -22,7 +22,7 @@ const emit = defineEmits<{ open: [file: Inside, line?: number] }>();
     <li v-for="{ at, rows } in lines" :key="at" :class="`is-${rows.length > 1 ? 'chain' : rows[0].kind}`">
       <StepChain v-if="rows.length > 1" :rows="rows" :folders="folders" :opens="opens" @open="emit('open', $event)" />
       <template v-else-if="rows[0].kind === 'turn'">{{ rows[0].label }}</template>
-      <MarkdownText v-else-if="rows[0].kind === 'text'" class="steps__said" :text="rows[0].summary ?? ''" :folders="folders" @open="(file, line) => emit('open', file, line)" />
+      <AgentText v-else-if="rows[0].kind === 'text'" class="steps__said" :text="rows[0].summary ?? ''" :folders="opens ? folders : []" />
       <template v-else-if="rows[0].kind === 'problem'"><AppIcon name="alert" :size="14" /><span>{{ rows[0].error }}</span></template>
       <StepRow v-else :row="rows[0]" :folders="folders" :opens="opens" @open="emit('open', $event)" />
     </li>

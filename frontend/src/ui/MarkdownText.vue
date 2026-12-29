@@ -4,25 +4,25 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from './diagram/diagrams';
-import { placeIn, type Inside } from '../lib/paths';
+import type { Place } from '../lib/paths';
 
 const props = defineProps<{
   text: string;
   /** A person typed it here: each line stays a line, as it was in the field. */
   typed?: boolean;
-  /** The folders whose files are named in it. A place such as "main.go:12" is a link then. */
-  folders?: string[];
+  /** Finds the file that a name in it means. The name is a link then. */
+  find?: (named: string) => Place | null;
 }>();
-const emit = defineEmits<{ open: [file: Inside, line: number] }>();
+const emit = defineEmits<{ open: [place: Place] }>();
 const host = ref<HTMLElement | null>(null);
-const html = computed(() => renderMarkdown(props.text, { lines: props.typed, isPlace: (text) => !!placeIn(text, props.folders ?? []) }));
+const html = computed(() => renderMarkdown(props.text, { lines: props.typed, isPlace: (text) => !!props.find?.(text) }));
 
 function onClick(e: MouseEvent) {
   const named = (e.target as Element).closest<HTMLElement>('[data-place]')?.dataset.place;
-  const place = named && placeIn(named, props.folders ?? []);
+  const place = named && props.find?.(named);
   if (!place) return;
   e.preventDefault();
-  emit('open', place, place.line);
+  emit('open', place);
 }
 watch(html, async () => {
   await nextTick();
