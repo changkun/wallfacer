@@ -10,6 +10,7 @@ depends_on:
   - specs/local/stored-format.md
 affects:
   - internal/hooks/
+  - internal/evidence/
   - internal/runner/
   - internal/store/
   - internal/handler/
@@ -173,8 +174,9 @@ Whether the [evidence](#evidence) is complete is looked at before. That is alway
 
 **Asked for** by a new template, `evidence.tmpl`, for every agent that changes files: test your work yourself,
 list what the task asks for, show each one, say openly what you did not check. It names the start commands of
-the workspace's programs, so that the agent can make a picture. A later turn has one line: bring it up to date.
-It is no setting, and a task that changes no files needs none.
+the workspace's programs, so that the agent can make a picture. A conversation has it once, and again when the
+requirements or the programs have changed. A later turn has one line: bring it up to date. It is no setting, and
+a task that changes no files needs none.
 
 **Handed in** as `$WALLFACER_TASK_DIR/evidence/evidence.json`, with the pictures beside it. That folder lies
 beside the copies, so nothing in it can be committed.
@@ -189,21 +191,23 @@ beside the copies, so nothing in it can be committed.
 
 `{"question": "…"}` in its place says that the agent waits for an answer. Then no hook runs. Claude, OpenCode,
 Pi and Topos can write to the folder; Codex gets it with `--add-dir`, as for messages. The sandbox of Cursor
-writes only in the copy: there the answer ends with the line `--- evidence` and the same JSON, and Wallfacer
-takes the pictures out of the copy before anything is committed.
+writes only in the copy: there the answer ends with the line `--- evidence` and the same JSON, the pictures are
+in `.wallfacer-evidence` of the copy, which its git ignores, and Wallfacer takes them out after each turn, before
+anything is committed. Every agent is told both ways, so no code knows the programs apart.
 
-**What a requirement is.** The lines of *What has to be true* in the form of the task (`Task.Criteria`, today
+**What a requirement is.** The lines of *Requirements* in the form of the task (`Task.Criteria`, before
 "What a test should check") and the acceptance list of its spec are given, with numbers, and none may be
 missing. The rest the agent lists from the prompt and the messages, at the end, when it knows what was asked. No
 other agent splits the task before: that costs a call for each task, and guesses. Whether the list leaves
 something out is a question for Review.
 
 **Complete** means that each given requirement has an entry and each entry what its kind needs. If not, the
-agent is asked once. What is still missing is shown as not checked.
+agent is asked once in a run, at its end. The answer to that is not the result of the task, unless the agent has
+changed files again. What is still missing is shown as not checked.
 
 **Kept short**: at most 12 requirements of 200 characters and 2 KB for each output. Only the last evidence is
-kept, in the data of the task, with the tree that it is about; an entry that was not renewed says "before the
-last change". The task has the numbers only (`Evidence{Shown, NotChecked}`). It stays on this computer, because
+kept, in the data of the task. An entry that a turn has left as it was although it has changed files says "before
+the last change". The task has the numbers only (`Evidence{Shown, NotChecked}`). It stays on this computer, because
 a picture can show anything.
 
 It is the word of the agent, and the screen does not call it more. Wallfacer vouches for its hook runs.
@@ -370,7 +374,7 @@ request.
 | 1. The base | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
 | 2. `made` | In place of `Prepare`; `Again`; copies that were put away; proposals | 1 |
 | 3. `done` | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card | 1 |
-| 4. Evidence | Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
+| 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |
 | 6. Repositories | The file, confirmation, waiting in automation and in the line, the proposal of an organization | 1 |
 | 7. Afterwards | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |
