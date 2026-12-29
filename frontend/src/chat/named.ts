@@ -3,7 +3,7 @@ import { computed, ref, watch, type ComputedRef } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { Task } from '../api/types';
 import { dateTime, instant } from '../lib/format';
-import { TASK_STATUS, type Glyph } from '../lib/labels';
+import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import type { Named } from '../lib/named';
 import { useNow } from '../lib/useNow';
@@ -12,14 +12,14 @@ import { useSpecLink } from '../plan/useSpecLink';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
-import type { IconName } from '../ui/icons';
-
-/** What is drawn in front of a name: a state, or the icon of what has none. */
-export interface Mark { glyph?: Glyph; share?: number; icon?: IconName; label: string }
+import type { Mark } from '../ui/ThingMark.vue';
 
 /** As a card of the board has it, where a routine has no state of its own. */
 export const markOfTask = (task: Task): Mark => (task.kind === 'routine' ? { icon: 'routines', label: 'Routine' } : TASK_STATUS[task.status]);
-export const markOfSpec = (spec: Spec): Mark => statusOf(spec);
+export function markOfSpec(spec: Spec): Mark {
+  const { glyph, share, label } = statusOf(spec);
+  return { glyph, share, label };
+}
 
 /** When a planned task begins by itself, or a routine runs next, and '' for any other. */
 export function beginsAt(task: Task, now: number): string {
@@ -27,7 +27,7 @@ export function beginsAt(task: Task, now: number): string {
   return at && instant(at) > now ? dateTime(at, now) : '';
 }
 
-export interface Known extends Mark { name: string; time?: string; to: RouteLocationRaw }
+export interface Known { mark: Mark; name: string; time?: string; to: RouteLocationRaw }
 
 /** What the text names, as it is now; null when nobody knows it, and undefined until that is certain. */
 export function useNamed({ kind, of }: Named): ComputedRef<Known | null | undefined> {
@@ -46,7 +46,7 @@ function useTask(id: string): ComputedRef<Known | null | undefined> {
   return computed(() => {
     const task = tasks.find(id);
     if (!task) return failed.value || tasks.error ? null : task;
-    return task.deleted_at ? null : { ...markOfTask(task), name: taskName(task), time: beginsAt(task, now.value), to: taskLink(task.id) };
+    return task.deleted_at ? null : { mark: markOfTask(task), name: taskName(task), time: beginsAt(task, now.value), to: taskLink(task.id) };
   });
 }
 
@@ -57,6 +57,6 @@ function useSpec(path: string): ComputedRef<Known | null | undefined> {
   return computed(() => {
     const spec = specs.find(path);
     if (!spec) return specs.loaded || specs.error ? null : undefined;
-    return { ...markOfSpec(spec), name: nameOf(spec), to: link(spec.path, spec.workspace) };
+    return { mark: markOfSpec(spec), name: nameOf(spec), to: link(spec.path, spec.workspace) };
   });
 }

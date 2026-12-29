@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // What a word can become while it is typed. The focus stays in the text.
 import { nextTick, ref, watch } from 'vue';
+import ThingMark from '../ThingMark.vue';
 import type { Suggestion } from './useSuggestions';
 
 defineProps<{ items: Suggestion[]; error: string }>();
@@ -10,7 +11,9 @@ const at = defineModel<number>('at', { required: true });
 const list = ref<HTMLElement | null>(null);
 watch(at, async (i) => {
   await nextTick();
-  list.value?.children[i]?.scrollIntoView({ block: 'nearest' });
+  // The heading above the first one comes into view with it.
+  const row = i ? list.value?.querySelector('[aria-selected="true"]') : list.value?.firstElementChild;
+  row?.scrollIntoView({ block: 'nearest' });
 });
 </script>
 
@@ -18,10 +21,13 @@ watch(at, async (i) => {
   <ul ref="list" class="suggestions" role="listbox" aria-label="Suggestions">
     <li v-if="error" class="suggestions__error" role="alert">{{ error }}</li>
     <template v-else>
-      <li
-        v-for="(item, i) in items" :key="item.insert" role="option" :class="{ at: i === at }"
-        :aria-selected="i === at" @mousedown.prevent="$emit('choose', item)" @pointermove="at = i"
-      ><b>{{ item.label }}</b> <span>{{ item.hint }}</span></li>
+      <template v-for="(item, i) in items" :key="item.insert">
+        <li v-if="item.group && item.group !== items[i - 1]?.group" class="eyebrow suggestions__group" role="presentation">{{ item.group }}</li>
+        <li
+          role="option" class="suggestions__row" :class="{ at: i === at, 'suggestions__row--named': item.mark }"
+          :aria-selected="i === at" @mousedown.prevent="$emit('choose', item)" @pointermove="at = i"
+        ><ThingMark v-if="item.mark" :mark="item.mark" /><b>{{ item.label }}</b> <span>{{ item.hint }}</span></li>
+      </template>
     </template>
   </ul>
 </template>
@@ -39,7 +45,11 @@ watch(at, async (i) => {
   border-radius: var(--r-lg);
   box-shadow: var(--sh-pop);
 }
-.suggestions > li {
+.suggestions__group {
+  padding: 8px 10px 2px;
+}
+.suggestions__row,
+.suggestions__error {
   min-height: var(--touch);
   display: flex;
   gap: 10px;
@@ -48,7 +58,7 @@ watch(at, async (i) => {
   font-size: var(--fs-base);
   cursor: pointer;
 }
-.suggestions > li.at {
+.suggestions__row.at {
   background: var(--bg-active);
 }
 .suggestions b {
@@ -59,6 +69,13 @@ watch(at, async (i) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The mark tells what it is, and the name more than where that is. */
+.suggestions__row--named {
+  align-items: center;
+}
+.suggestions__row--named > b {
+  max-width: calc(100% - 9em);
+}
 .suggestions span {
   min-width: 0;
   overflow: hidden;
@@ -66,7 +83,7 @@ watch(at, async (i) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.suggestions > .suggestions__error {
+.suggestions__error {
   color: var(--err-ink);
   cursor: default;
 }

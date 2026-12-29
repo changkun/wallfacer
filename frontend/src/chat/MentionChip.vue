@@ -7,9 +7,8 @@
 // has the title alone, on the same line: for that nothing in it is a block or a flex item.
 import { onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import AppIcon from '../ui/AppIcon.vue';
 import type { ChipProps } from '../ui/named';
-import StateGlyph from '../ui/StateGlyph.vue';
+import ThingMark from '../ui/ThingMark.vue';
 import { useNamed } from './named';
 
 const props = defineProps<ChipProps>();
@@ -29,8 +28,7 @@ onMounted(() => {
     :is="still || !known ? 'span' : RouterLink" v-if="known !== null" ref="root" class="mention" :class="{ 'mention--timed': known?.time }"
     :to="still ? undefined : known?.to" :title="known?.name"
   >
-    <AppIcon v-if="known?.icon" class="mention__mark" :name="known.icon" />
-    <StateGlyph v-else class="mention__mark" :class="{ 'mention__mark--unknown': !known }" :glyph="known?.glyph ?? 'todo'" :share="known?.share" :label="known?.label ?? ''" />
+    <ThingMark class="mention__mark" :class="{ 'mention__mark--unknown': !known }" :mark="known?.mark ?? { glyph: 'todo', label: '' }" />
     <span class="mention__name">{{ known?.name ?? words }}</span>
     <span v-if="known?.time" class="mention__time">{{ known.time }}</span>
   </component>

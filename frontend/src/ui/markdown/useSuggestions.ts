@@ -5,6 +5,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { reason } from '../action';
 import { isComposing } from '../composing';
 import type { IconName } from '../icons';
+import type { Mark } from '../ThingMark.vue';
 
 export interface Suggestion {
   /** What takes the place of the word. */
@@ -13,6 +14,9 @@ export interface Suggestion {
   hint: string;
   /** The part of it that is selected afterwards, for the person to fill in. */
   select?: string;
+  mark?: Mark;
+  /** The heading that it stands under. Those of a group come one after another. */
+  group?: string;
 }
 
 export interface Source {
