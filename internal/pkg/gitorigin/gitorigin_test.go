@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package gitremote_test
+package gitorigin_test
 
 import (
 	"os"
@@ -9,9 +9,16 @@ import (
 	"path/filepath"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
+
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
 
 // TestIsSet compares the answers with those of git. For settings as git writes them it is not
 // started.
@@ -89,14 +96,14 @@ func TestIsSet(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := c.change(t, testrepo.New(t, "a.txt", "a\n"))
 			want := exec.CommandContext(t.Context(), "git", "-C", dir, "remote", "get-url", "origin").Run() == nil
-			if got := gitremote.IsSet(t.Context(), dir); got != want {
+			if got := gitorigin.IsSet(t.Context(), dir); got != want {
 				t.Errorf("it has a remote: %t, want %t", got, want)
 			}
 			if !c.reads {
 				return
 			}
 			t.Setenv("PATH", "")
-			if got := gitremote.IsSet(t.Context(), dir); got != want {
+			if got := gitorigin.IsSet(t.Context(), dir); got != want {
 				t.Errorf("without git it has a remote: %t, want %t", got, want)
 			}
 		})

@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package gitremote
+// Package gitorigin tells whether a repository has a remote, which is always origin, and where it
+// is. It does not reach it.
+package gitorigin
 
 import (
 	"bytes"

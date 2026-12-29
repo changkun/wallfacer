@@ -15,7 +15,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -76,7 +76,7 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 func worktreesWithRemote(ctx context.Context, t *store.Task) map[string]string {
 	found := map[string]string{}
 	for repo, worktree := range t.WorktreePaths {
-		if gitremote.IsSet(ctx, repo) && !worktreeMissing(worktree) {
+		if gitorigin.IsSet(ctx, repo) && !worktreeMissing(worktree) {
 			found[repo] = worktree
 		}
 	}
