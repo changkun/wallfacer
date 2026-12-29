@@ -70,7 +70,7 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
     <template v-if="facts.size" #size><ChangeSize :added="facts.size.added" :removed="facts.size.removed" :files="facts.size.files" :short="!row" /></template>
     <template v-if="main" #steps>
       <button
-        type="button" class="btn reach task-card__step" :class="main.id === 'start' ? 'quiet task-card__step--icon' : 'ghost'"
+        type="button" class="reach task-card__step" :class="main.id === 'start' ? 'icon-btn sm task-card__step--icon' : 'btn quiet lead'"
         :title="main.id === 'start' ? main.label : main.title" :aria-label="main.label" :disabled="actions.busy(task)" @click="actions.run(task, main.id)"
       ><AppIcon v-if="main.id === 'start'" :name="main.icon" :size="14" /><template v-else>{{ main.label }}</template></button>
     </template>
