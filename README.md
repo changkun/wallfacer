@@ -45,7 +45,7 @@ Larger work starts as a [spec](docs/guide/plan.md), which an agent can improve, 
 
 ## Documentation
 
-- [User guide](docs/guide/usage.md): the reading order, and common ways to work. The [website](https://changkun.de/tools/wallfacer/docs/) and the console, under Docs, have it too.
+- [User guide](docs/guide/usage.md): all pages in the order in which to read them, from [Getting started](docs/guide/getting-started.md) on. The [website](https://changkun.de/tools/wallfacer/docs/) and the console, under Docs, have it too.
 - [Configuration](docs/guide/configuration.md): settings, commands, variables and shortcuts.
 - [Internals](docs/internals/internals.md): the architecture, the [HTTP API](docs/internals/api-and-transport.md), and how the parts work.
 - [Contributing](CONTRIBUTING.md): build, test and send a change. [Known problems](BUGS.md) and the [design documents](specs/README.md) say what is open and what is planned.

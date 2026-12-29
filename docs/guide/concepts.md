@@ -64,6 +64,31 @@ At first, nothing does: you start each task and decide on each result. Seven swi
 
 Whatever is on, you can step in at any time: stop a task, answer the agent, change its files yourself, or merge a result yourself. [Automation](automation.md) explains each switch and what makes it stop. [Oversight](oversight.md) shows what was done and what it cost.
 
+## Common ways to work
+
+### One change
+
+Write a task, start it, look at **Changes**, write to the agent until it is right, and press **Merge**.
+
+### Many changes at once
+
+Put them on the board as tasks. Write a paragraph for each into one new task, and choose to make a task of every paragraph. Say which has to wait for which. Switch **Start** on, and Wallfacer starts as many as may run at the same time. Each works in its own copy, and a conflict is settled when it is merged.
+
+### A large change
+
+1. Talk it over in the [chat](chat.md), and let the agent write a spec with `/create`.
+2. Read it under [Plan](plan.md), and select what you want to [comment](comments.md) on. The agent changes the spec and answers each comment. `/validate` checks its form.
+3. Split it with `/break-down` until each part is one task.
+4. **Dispatch** it. The tasks appear on the board, in the order in which they depend on each other.
+
+### Changes that check themselves
+
+Say in the text, or in its [requirements](board.md#writing-a-task), how to see that the result is right. With **Test** on, an agent checks exactly that. With **Merge** on as well, only what passed is merged, and the rest waits for you with the report.
+
+### Everything by itself
+
+Switch on all of the [automation](automation.md), and give each task a [budget](board.md#writing-a-task), so that its agent knows how much work you expect. Nothing stops when it is used up, so look at [the map of the plan](plan-map.md) and [Analytics](oversight.md) from time to time.
+
 ## Where to go on
 
 - [Getting Started](getting-started.md): install Wallfacer and finish a first task

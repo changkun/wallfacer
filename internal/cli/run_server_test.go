@@ -375,7 +375,6 @@ func TestCommand_RunDocs(t *testing.T) {
 	var pages []page
 	s.getJSON(t, "/api/docs", &pages)
 	want := []page{
-		{"guide/usage", "Manual", "guide", "1. First steps", 0},
 		{"guide/two", "Two needles", "guide", "1. First steps", 1},
 		{"guide/one", "One", "guide", "2. More", 2},
 		{"guide/zebra", "zebra", "guide", "", 0},
@@ -421,6 +420,7 @@ func TestCommand_RunDocs(t *testing.T) {
 			{"guide/one", "One", "… " + strings.Repeat("word ", 13) + "the needle here " + strings.Repeat("word ", 12) + "…"},
 		},
 		"no heading": {{"guide/zebra", "zebra", "No heading here."}},
+		"Zebra":      {{"guide/zebra", "zebra", "No heading here."}}, // and not the list of the pages
 		"n":          {},
 		"nowhere":    {},
 	} {
