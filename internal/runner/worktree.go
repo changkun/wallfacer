@@ -186,11 +186,16 @@ func topOf(folder string) string {
 	if !isRepository(folder) {
 		return folder
 	}
+	if _, ok := gitfolder.Top(folder); ok {
+		if top, err := filepath.EvalSymlinks(folder); err == nil { // as git gives it
+			return top
+		}
+	}
 	top, err := cmdexec.Git(folder, "rev-parse", "--show-toplevel").Output()
 	if err != nil || top == "" {
 		return folder
 	}
-	return top
+	return filepath.FromSlash(top)
 }
 
 // CopyOf returns which of the working copies of a task has the files of a folder, or "".
