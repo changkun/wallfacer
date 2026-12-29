@@ -261,7 +261,6 @@ const hooked = (own) => workspacesAre((workspace) => {
   const [folder] = workspace.folders;
   return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
 });
-const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
   ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
@@ -774,16 +773,18 @@ export const SCENES = {
     at: '/board', before: inTwo, wide: true, refused: 409,
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally'), keys('Enter')),
   },
-  'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
-  'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
-  'workspace-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press('In the app')) },
-  'workspace-specs-move': { at: '/board', before: specsInApp, open: steps(settingsOf, press('In the app'), item('Move to repository…')) },
-  'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
-  'workspace-hooks-own': { at: '/board', before: hooked(true), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
-  'workspace-teams': {
-    at: '/board', before: onGitHub, wide: true,
-    open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),
-  },
+  'workspace-settings': { at: '/settings?tab=workspace' },
+  'workspace-list': { at: '/settings?tab=workspace', open: choose('Page of the settings'), narrow: true },
+  'workspace-folder': { at: '/settings?tab=workspace', open: press('Add folder') },
+  'workspace-delete': { at: '/settings?tab=workspace', open: press('Delete workspace…') },
+  'workspace-specs': { at: '/settings?tab=workspace', before: specsApart, open: press('In the app') },
+  'workspace-specs-move': { at: '/settings?tab=workspace', before: specsInApp, open: steps(press('In the app'), item('Move to repository…')) },
+  'workspace-hooks': { at: '/settings?tab=hooks', before: hooked(false), open: press('Lint') },
+  'workspace-hooks-own': { at: '/settings?tab=hooks', before: hooked(true), open: steps(chooseIn('Repository', /Own hooks/), press('Add hook')) },
+  'workspace-hooks-none': { at: '/settings?tab=hooks', before: workspacesAre((w) => ({ ...w, programs: [] })) },
+  'workspace-shipping': { at: '/settings?tab=shipping' },
+  'workspace-team': { at: '/settings?tab=team', before: inTwo },
+  'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),
