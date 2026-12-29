@@ -24,7 +24,7 @@ import { beginning, giveDrawing, REQUESTS, toDraw, type Request } from './reques
 import ShapesPanel from './ShapesPanel.vue';
 
 const props = defineProps<{ drawing: Drawing; drawings: Drawing[] }>();
-const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; deleted: [] }>();
+const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; deleted: []; beside: [Drawing]; answered: [] }>();
 
 const connection = useConnection();
 const host = ref<HTMLElement | null>(null);
@@ -45,7 +45,7 @@ useSubject(() => {
   };
 });
 watch(() => subject.attached, (now) => { if (!now) only.value = undefined; });
-const { phase, problem, state, savedAt, canvas, open, save, forget, takeAnswer } = useDrawing(host, addressOf(props.drawing.id));
+const { phase, problem, state, savedAt, canvas, open, save, forget, takeAnswer } = useDrawing(host, addressOf(props.drawing.id), (made) => { emit('beside', made); });
 let opening: Promise<void> | undefined;
 onMounted(() => { opening = open(); });
 onReturn(() => { if (phase.value === 'failed') void open(); });
@@ -69,7 +69,11 @@ function showShapes(on: boolean) {
 
 // An agent may have changed the drawing.
 const chats = useChatStore();
-watch(() => chats.running, (_, before) => { if (before) takeAnswer(); });
+watch(() => chats.running, (_, before) => {
+  if (!before) return;
+  takeAnswer();
+  emit('answered');
+});
 
 const chat = useChatWindowStore();
 function ask(what: Request, selection: boolean) {

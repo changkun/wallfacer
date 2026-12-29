@@ -173,7 +173,8 @@ folder. On a phone each folder is a page.
   its keys.
 - **An agent changes a drawing** when the person asks for it. Every chat is told where
   the drawings are. The page reads the drawing again when an answer ends, and the
-  person can undo what came.
+  person can undo what came. What a person draws is never lost: when both have
+  changed a drawing, the agent's version keeps the name and the person's is beside it.
 - **On a phone** the drawing is there to look at, as a whole. A line below it asks an
   agent for a change, with **Spec** and **Tasks** beside it. The tools come after
   **Edit**.

@@ -4,6 +4,7 @@ import { defineComponent, h, ref } from 'vue';
 import { Board, shape } from '../../tests/excalidraw';
 import { alerts, connection, control, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders } from '../../tests/page';
 import { hasOther, ofBoth, versionsOf, type Shape } from './merge';
+import Toaster from '../ui/Toaster.vue';
 import WhiteboardPage from './WhiteboardPage.vue';
 
 vi.mock('react', async () => (await import('../../tests/excalidraw')).react);
@@ -15,6 +16,8 @@ let pinia: ReturnType<typeof stores>;
 let boards: Record<string, string>;
 let open: string;
 let refusal: Refusal | Error | null;
+/** What was saved beside the drawing, as "Drawing 1 2" and so on. */
+let besides: { elements: Shape[] }[];
 let server: ReturnType<typeof serve>;
 const version = (text: string) => `"${text.length}:${text}"`;
 const workspace = (id: string) => {
@@ -24,10 +27,17 @@ const workspace = (id: string) => {
 const stored = (id = open) => (JSON.parse(boards[id] || '{"elements":[]}') as { elements: Shape[] }).elements.map((s) => s.id).sort();
 const elsewhere = (...shapes: Shape[]) => { boards[open] = JSON.stringify({ elements: shapes, appState: { viewBackgroundColor: 'white' } }); };
 
+const other = (i: number) => ({ id: `other-${i}`, name: `Drawing 1 ${i + 2}`, beside: 'first' });
 const DRAWINGS = '/api/o/local/w/{workspace}/whiteboards';
 /** The drawing of each workspace, whichever is open. */
 const board = {
-  [`GET ${DRAWINGS}`]: { drawings: [{ id: 'first', name: 'Drawing 1' }] },
+  [`GET ${DRAWINGS}`]: () => ({ drawings: [{ id: 'first', name: 'Drawing 1' }, ...besides.map((_, i) => other(i))] }),
+  [`POST ${DRAWINGS}/first/beside`]: (body: { elements: Shape[] }) => {
+    if (refusal instanceof Error) throw refusal;
+    if (refusal) return refusal;
+    besides.push(body);
+    return other(besides.length - 1);
+  },
   [`GET ${DRAWINGS}/first`]: (_: unknown, url: URL) => {
     const text = boards[url.pathname.split('/')[5]] ?? '';
     return new Response(text, { headers: { ETag: version(text) } });
@@ -47,6 +57,7 @@ beforeEach(() => {
   pinia = stores();
   localStorage.clear();
   boards = {};
+  besides = [];
   refusal = null;
   workspace('one');
   elsewhere(shape('a'), shape('b'));
@@ -60,7 +71,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const Page = defineComponent(() => () => (shown.value ? h(WhiteboardPage) : null));
+const Page = defineComponent(() => () => [shown.value ? h(WhiteboardPage) : null, h(Toaster)]);
 // The page loads the canvas in several steps, each a promise of its own.
 const quiet = async () => { for (let i = 0; i < 6; i++) await settle(); };
 async function start() {
@@ -138,6 +149,75 @@ describe('a drawing', () => {
     expect(stored()).toEqual(['mine', 'theirs']);
     expect(board.ids()).toEqual(['mine', 'theirs']);
     expect(alerts()).toEqual([]);
+  });
+
+  it('keeps a shape that was changed elsewhere and erased here', async () => {
+    const board = await start();
+    elsewhere(shape('a', 2), shape('b'));
+    board.erase('a');
+    await wait(1000);
+    expect([stored(), besides]).toEqual([['a', 'b'], []]);
+  });
+
+  describe('of which two windows have changed the same shape', () => {
+    const notice = 'Your changes to “Drawing 1” are in “Drawing 1 2”.';
+    const placeOf = (shapes: Shape[], id: string) => (shapes.find((s) => s.id === id) as Shape & { x?: number }).x;
+
+    it('is there twice: theirs under its name, and that of this window beside it', async () => {
+      const board = await start();
+      elsewhere(shape('a', 4, { x: 50 }), shape('b'));
+      board.draw('a', { x: 10 });
+      board.draw('mine');
+      await wait(1000);
+      expect(placeOf(besides[0].elements, 'a')).toBe(10);
+      expect(besides[0].elements.map((s) => s.id).sort()).toEqual(['a', 'b', 'mine']);
+      expect([board.ids(), placeOf(board.shapes, 'a')]).toEqual([['a', 'b'], 50]);
+      expect(placeOf(JSON.parse(boards.one).elements, 'a')).toBe(50);
+      expect([besides.length, says(), document.body.textContent!.includes(notice)]).toEqual([1, 'Saved just now', true]);
+
+      // What is drawn next is in the one that is on the screen.
+      board.draw('next');
+      await wait(1000);
+      expect([stored(), besides.length]).toEqual([['a', 'b', 'next'], 1]);
+    });
+
+    it('is there once when both have changed it alike', async () => {
+      const board = await start();
+      elsewhere(shape('a', 4, { x: 10 }), shape('b'));
+      board.draw('a', { x: 10 });
+      await wait(1000);
+      expect([stored(), besides]).toEqual([['a', 'b'], []]);
+    });
+
+    it('keeps what this window has while the server does not take it', async () => {
+      const board = await start();
+      elsewhere(shape('a', 4, { x: 50 }), shape('b'));
+      board.draw('a', { x: 10 });
+      refusal = new Refusal(500, 'The disk is full.');
+      await wait(1000);
+      expect([says(), placeOf(board.shapes, 'a')]).toEqual(['Not saved', 10]);
+      refusal = null;
+      await press('Retry');
+      await quiet();
+      expect([besides.length, placeOf(board.shapes, 'a'), says()]).toEqual([1, 50, 'Saved just now']);
+    });
+
+    it('is there twice when the changes of one were still in the browser', async () => {
+      const board = await start();
+      refusal = new TypeError('Failed to fetch');
+      board.draw('a', { x: 10 });
+      await wait(1000);
+      shown.value = false;
+      await quiet();
+      refusal = null;
+      elsewhere(shape('a', 4, { x: 50 }), shape('b'));
+      const again = await start();
+      expect([placeOf(besides[0].elements, 'a'), placeOf(again.shapes, 'a'), document.body.textContent!.includes(notice)]).toEqual([10, 50, true]);
+      shown.value = false;
+      await quiet();
+      await start();
+      expect(besides.length).toBe(1);
+    });
   });
 
   it('shows what another window has saved when it is looked at again', async () => {
