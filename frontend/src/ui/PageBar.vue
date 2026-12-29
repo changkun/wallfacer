@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The one bar over a page: the name of the page, what the page puts beside that and at the
 // right (InBar), and in the default slot what is at hand on every page. In a narrow window it
-// begins with the way back from the one thing that the page shows. A tight bar has a menu with
-// the commands of the page, and after them those of the frame.
+// begins with the way back from the one thing that the page shows, and in every window with the
+// one from what lies over the page. A tight bar has a menu with the commands of the page, and
+// after them those of the frame.
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import AppIcon from './AppIcon.vue';
@@ -29,7 +30,13 @@ const size = useSize(bar);
 watch(() => size.width, (width) => { barWidth.value = width; }, { flush: 'sync' });
 
 const narrow = useMedia(NARROW);
-const back = computed(() => (narrow.value ? wayBack.value : undefined));
+const back = computed(() => (narrow.value || wayBack.value?.over ? wayBack.value : undefined));
+/** A press with a key opens the link in another tab, as any link. */
+function goBack(e: MouseEvent, follow: (e: MouseEvent) => unknown) {
+  if (!back.value?.leave || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return void follow(e);
+  e.preventDefault();
+  back.value.leave();
+}
 
 const groups = computed(() => [barCommands.value, props.commands].filter((g) => g.length));
 const menu = computed(() => groups.value.flatMap((g, n) => g.map((c, i) => ({ ...c, id: `${n} ${i}`, separated: i ? c.separated : n > 0 }))));
@@ -42,8 +49,11 @@ const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
 <template>
   <header ref="bar" class="topbar frost" :class="{ 'topbar--tight': barIsTight }">
     <slot name="before" />
-    <RouterLink v-if="back" :to="back.to" class="icon-btn topbar__back" :aria-label="back.label" :title="back.label"><AppIcon name="back" /></RouterLink>
-    <component :is="pageHasHeading ? 'span' : 'h1'" v-if="name" class="topbar__name">
+    <RouterLink v-if="back" v-slot="{ href, navigate }" :to="back.to" custom>
+      <a v-if="back.over" :href="href" class="btn quiet at-edge topbar__over" @click="goBack($event, navigate)"><AppIcon name="chevron-left" :size="14" /> <span>{{ back.label }}</span></a>
+      <a v-else :href="href" class="icon-btn topbar__back" :aria-label="back.label" :title="back.label" @click="goBack($event, navigate)"><AppIcon name="back" /></a>
+    </RouterLink>
+    <component :is="pageHasHeading ? 'span' : 'h1'" v-if="name && !back?.over" class="topbar__name">
       <RouterLink v-if="to" :to="to">{{ name }}</RouterLink>
       <template v-else>{{ name }}</template>
     </component>

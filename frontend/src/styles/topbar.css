@@ -33,6 +33,16 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* The name of what lies over the page, once its own heading is out of sight. */
+.topbar__open {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: fade var(--dur-in);
+}
 .topbar__beside,
 .topbar__tools {
   display: flex;
@@ -158,6 +168,7 @@
   display: none;
 }
 /* What is open names the page as well, and needs the room. */
+.topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__over > span,
 .topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__name:not(:focus-within) {
   position: absolute;
   width: 1px;
