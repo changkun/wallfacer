@@ -124,6 +124,8 @@ func TestATrackerListsWhatIsOpen(t *testing.T) {
 	})
 }
 
+func sameWords(a, b issues.Post) bool { return a.Author == b.Author && a.Text == b.Text }
+
 func TestATrackerReadsAnIssue(t *testing.T) {
 	eachPlace(t, true, func(t *testing.T, p place) {
 		text, err := p.tracker.Read(t.Context(), p.first)
@@ -131,7 +133,7 @@ func TestATrackerReadsAnIssue(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := []issues.Post{{Author: "bob", Text: "It has the wrong week."}, {Author: "anna", Text: "Only west of UTC."}, {Author: "carl", Text: "Same here."}}
-		if text.Ref != p.first || text.Title != "The wrong week" || text.URL == "" || text.Earlier != 0 || !slices.Equal(text.Posts, want) {
+		if text.Ref != p.first || text.Title != "The wrong week" || text.URL == "" || text.Earlier != 0 || !slices.EqualFunc(text.Posts, want, sameWords) {
 			t.Errorf("the issue is %+v", text)
 		}
 	})

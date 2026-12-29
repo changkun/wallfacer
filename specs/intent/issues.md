@@ -120,8 +120,8 @@ it, and the list says so when GitHub refuses. The form that registers an app ask
 
 ## Left out
 
-- **Tasks that make themselves from issues**, by a label for example. The text of a stranger would start an
-  agent. A repository whose issues only members write could allow it later.
+- **Tasks that make themselves from issues** are in [What Runs by Itself](../shared/automation.md#tasks-from-issues):
+  by a label that somebody has set who may decide it.
 - **Writing to an issue**: comments, labels, who works on it. The pull request shows up on the issue by itself.
 - **Following an issue** that changes while the task is at work.
 - **Other trackers** are in [a spec of their own](issue-trackers.md).

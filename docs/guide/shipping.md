@@ -184,7 +184,7 @@ Errors that began before you connected the source are counted under **older**. Y
 
 When an address is down, that stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
 
-The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix it**, or by themselves with [Create tasks from errors](automation.md#creating-tasks-from-errors).
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix it**, or by themselves with [**Errors**](automation.md#creating-tasks-from-errors).
 
 ### A command as a source
 

@@ -340,6 +340,11 @@ const rests = opens((state) => ({
   ...state, automation: { ...state.automation, autotest: true, autosubmit: true },
   watcher_health: [{ name: 'auto-submit', healthy: false, failures: 3, last_reason: 'write tasks.json: no space left on device' }],
 }));
+// Everything that can start a task by itself is connected, and issues with a label do.
+const everySwitch = opens((state) => ({
+  ...state, automation: { ...state.automation, issues: true, issue_label: 'ready for agent' },
+  automation_rows: ['issues', 'errors', ...state.automation_rows.filter((id) => !['issues', 'errors'].includes(id)), 'repair'],
+}));
 const onGitHub = issuesOf(opens);
 // The server says that the app of the task has ended, with what it printed.
 const ended = (page) => page.routeWebSocket('**/api/live*', (socket) => {
@@ -609,6 +614,7 @@ export const SCENES = {
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
   'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: tool(/^Automation/) },
+  'automation-issues': { at: '/board', before: everySwitch, open: tool(/^Automation/) },
   'automation-stopped': { at: '/board', before: rests, open: steps(tool(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
@@ -793,6 +799,7 @@ export const SCENES = {
   'docs-list': { at: '/docs', open: choose('Page of the docs'), narrow: true },
   settings: { at: '/settings' },
   'settings-list': { at: '/settings', open: choose('Page of the settings'), narrow: true },
+  'settings-execution': { at: '/settings?tab=execution', before: everySwitch },
   'settings-models': { at: '/settings?tab=models' },
   'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
   'settings-models-failed': {

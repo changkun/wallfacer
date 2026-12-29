@@ -33,7 +33,7 @@ Press **New event**, enter a title, choose the type and say when:
 | **Event** | Something that takes place. It can have [automations](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
 | **Task** | A task on the [board](board.md) that an agent starts at that time. With **Repeats** it is a [routine](routines.md), which makes a new task each time, from now on. |
 
-A task starts at its time without the switch **Start tasks** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
+A task starts at its time without the switch **Start** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
 What you add is shown on its day: the agenda goes on as far as that, and for a day that it does not reach the week opens.
 

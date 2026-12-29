@@ -17,13 +17,15 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/linear"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 // A task can begin with an issue of a tracker. The person chooses one, reads its text as the
-// prompt of a new task, and starts it. No issue starts a task by itself.
+// prompt of a new task, and starts it. How issues become tasks without that is in
+// automation_labels.go.
 
 var (
 	failIssueAddress = newFailure(http.StatusBadRequest, "issue_address_invalid",
@@ -63,6 +65,26 @@ func (b *Board) issuePlaces() []issuePlace {
 		all = append(all, issuePlace{b.linear, store.TrackerLinear, b.issueTeams, linearFailure})
 	}
 	return all
+}
+
+// hasIssues reports whether there is a tracker with issues for the workspace.
+func (b *Board) hasIssues(ctx context.Context) bool {
+	if b.isOnGitHub(ctx) {
+		return true
+	}
+	if b.linear == nil {
+		return false
+	}
+	status, err := b.linear.Status()
+	if err != nil {
+		logger.Handler.WarnContext(ctx, "it is not known whether Linear is connected", "error", err)
+	}
+	return status.Connected
+}
+
+// about returns what a task for an issue is about.
+func (p issuePlace) about(text issues.Text) store.About {
+	return store.About{Kind: store.AboutIssue, Tracker: p.name, Source: text.Source, ID: text.ID, Title: text.Title, URL: text.URL}
 }
 
 // issueRepositories returns the repositories of the workspace on GitHub.
@@ -149,7 +171,7 @@ func (b *Board) ListIssues(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
-	list, refused := listed(askForIssues(r.Context(), places))
+	list, refused := listed(askForIssues(r.Context(), places, everyOpen))
 	if refused != nil {
 		fail(w, r, refused.failure, refused.cause)
 		return
@@ -191,8 +213,12 @@ type openIssues struct {
 	err    error
 }
 
-// askForIssues asks each place for the issues of its sources, several at once.
-func askForIssues(ctx context.Context, places []issuePlace) []openIssues {
+func everyOpen(ctx context.Context, place issuePlace, source string) ([]issues.Issue, error) {
+	return place.Open(ctx, source)
+}
+
+// askForIssues asks each place for the issues of its sources that list returns, several at once.
+func askForIssues(ctx context.Context, places []issuePlace, list func(ctx context.Context, place issuePlace, source string) ([]issues.Issue, error)) []openIssues {
 	of := make([][]openIssues, len(places))
 	free := make(chan struct{}, atOnce)
 	ask := func(question func(ctx context.Context)) {
@@ -216,7 +242,7 @@ func askForIssues(ctx context.Context, places []issuePlace) []openIssues {
 			for j, source := range sources {
 				asking.Go(func() {
 					ask(func(ctx context.Context) {
-						found, err := place.Open(ctx, source)
+						found, err := list(ctx, place, source)
 						of[i][j] = openIssues{place, source, found, err}
 					})
 				})
@@ -328,10 +354,7 @@ func (b *Board) GetIssueText(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, place.failure(err), err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, issueText{
-		About:  store.About{Kind: store.AboutIssue, Tracker: place.name, Source: text.Source, ID: text.ID, Title: text.Title, URL: text.URL},
-		Prompt: issues.Prompt(text),
-	})
+	reply.JSON(w, http.StatusOK, issueText{About: place.about(text), Prompt: issues.Prompt(text)})
 }
 
 // issueNamed returns the issue that a request is about, and the tracker that has it.

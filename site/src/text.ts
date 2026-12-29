@@ -89,11 +89,11 @@ export const en: Text = {
     title: 'Choose what runs automatically',
     text: 'Each switch hands one step to Wallfacer. In a new workspace all of them are off. Try them here:',
     switches: [
-      { id: 'implement', name: 'Start tasks' },
-      { id: 'test', name: 'Test each result' },
-      { id: 'review', name: 'Review each result', text: 'Agents argue about it, in place of the test. Not on Windows yet' },
-      { id: 'submit', name: 'Merge finished work', text: 'When results are tested or reviewed, only those that passed' },
-      { id: 'repair', name: 'Fix failed checks', text: 'And answer the reviews of its pull request on GitHub' },
+      { id: 'implement', name: 'Start', text: 'Tasks of the backlog, as many as may run at the same time' },
+      { id: 'test', name: 'Test', text: 'An agent checks what another one did' },
+      { id: 'review', name: 'Review', text: 'Agents argue about the result, in place of the test. Not on Windows yet' },
+      { id: 'submit', name: 'Merge', text: 'Finished tasks. When results are tested or reviewed, only those that passed' },
+      { id: 'repair', name: 'Fix', text: 'Failed checks on GitHub, and answer the reviews of the pull request' },
     ],
     steps: [
       { id: 'write', name: 'Write the tasks' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' },
@@ -188,11 +188,11 @@ export const zh: Text = {
     title: '选择哪些步骤自动进行',
     text: '每个开关把一个步骤交给 Wallfacer。新的工作区里全部关闭。可以在这里试一试：',
     switches: [
-      { id: 'implement', name: 'Start tasks', text: '自动开始待办任务' },
-      { id: 'test', name: 'Test each result', text: '由 agent 测试每个结果' },
-      { id: 'review', name: 'Review each result', text: '多个 agent 讨论每个结果，代替测试。暂不支持 Windows' },
-      { id: 'submit', name: 'Merge finished work', text: '打开测试或评审后，只合并通过的任务' },
-      { id: 'repair', name: 'Fix failed checks', text: '修复 GitHub 上未通过的检查，并回应评审意见' },
+      { id: 'implement', name: 'Start', text: '自动开始待办任务' },
+      { id: 'test', name: 'Test', text: '由 agent 测试每个结果' },
+      { id: 'review', name: 'Review', text: '多个 agent 讨论每个结果，代替测试。暂不支持 Windows' },
+      { id: 'submit', name: 'Merge', text: '打开测试或评审后，只合并通过的任务' },
+      { id: 'repair', name: 'Fix', text: '修复 GitHub 上未通过的检查，并回应评审意见' },
     ],
     steps: [
       { id: 'write', name: '编写任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' },

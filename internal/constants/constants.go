@@ -53,6 +53,9 @@ const HostInterval = 2 * time.Minute
 // closed, also after its tracker could not be asked.
 const IssueInterval = time.Minute
 
+// LabelInterval is how often the trackers are asked for issues that are to become tasks.
+const LabelInterval = 2 * time.Minute
+
 // ProductionInterval is how often it is looked whether a source of errors in production has
 // to be asked again. How old an answer may be depends on what has happened.
 const ProductionInterval = time.Minute

@@ -7,6 +7,7 @@ import { createApp, h, nextTick, type App, type Component } from 'vue';
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia';
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router';
 import type { WorkspaceState } from '../src/api/types';
+import type { AutomationSwitches } from '../src/api/types.gen';
 import { useConnection } from '../src/lib/connection';
 import { inWorkspace, useOpenWorkspaceStore } from '../src/stores/openWorkspace';
 import { addressOf, Refusal, together, WithHeaders, type Answers, type Asked } from './answers';
@@ -31,9 +32,15 @@ export function openWorkspace(id = 'one', folders = ['/srv/app'], over: Partial<
 const specsOf = (folders: string[]) => Object.fromEntries(folders.map((f) => [f, { folder: 'specs', dir: `${f}/specs`, kept: 0 }]));
 
 /** What the server says about a workspace. */
+/** The switches of the automation, of which these are on. */
+export const switched = (...on: (keyof AutomationSwitches)[]): AutomationSwitches => {
+  const all = { issues: false, issue_label: '', errors: false, autoimplement: false, autotest: false, review: false, autosubmit: false, repair: false };
+  return { ...all, ...Object.fromEntries(on.map((name) => [name, true])) };
+};
+
 export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
   workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, programs: [], turns_alone: 5, workflow: 'implement', shipping: { land: 'here', release: 'none', command: '' }, shipping_of: {}, hooks: {}, hooks_of: {}, specs: { folder: '' }, specs_of: {}, specs_at: specsOf(folders), recorded: false, look_at: [], linear_teams: [], notes_hidden: false, organization: '', shown: false, team_board: '' },
-  automation: { autoimplement: false, autotest: false, autosubmit: false, review: false, repair: false, errors: false },
+  automation: switched(),
   automation_rows: ['autoimplement', 'autotest', 'review', 'autosubmit'], github: [], local: [], linear: false, parallel_limit: 5, watcher_health: [], unread_tasks: [], pages: `/kept/${id}/pages`, ...over,
 });
 

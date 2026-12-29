@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settingsWith } from '../../tests/models';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answer } from '../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, switched, wordsOf, type Answer } from '../../tests/page';
 import { underRules } from '../../tests/rules';
 import { showSettings } from '../../tests/settings';
 import { aTask } from '../../tests/task';
-import type { Task, WorkspaceState } from '../api/types';
+import type { Task } from '../api/types';
 import AutomationMenu from '../board/AutomationMenu.vue';
 import TaskCard from '../board/TaskCard.vue';
 import ChatComposer from '../chat/ChatComposer.vue';
@@ -29,23 +29,23 @@ beforeEach(() => {
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString();
 
 describe('the automation', () => {
-  const on: WorkspaceState['automation'] = { autoimplement: true, autotest: false, review: false, autosubmit: true, repair: false, errors: false };
+  const on = switched('autoimplement', 'autosubmit');
 
   it('shows a switch that a rule holds back as off, with whose rule it is', async () => {
     openWorkspace('one', ['/srv/app'], { automation: on });
     underRules({ alone: 'start' }, { idle: ['autosubmit', 'autotest', 'review'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    const submit = control('Merge finished work') as HTMLButtonElement;
+    const submit = control('Merge') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
     expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
-    const implement = control('Start tasks') as HTMLButtonElement;
+    const implement = control('Start') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 
     // It is what the person has chosen that comes back.
     useRulesStore().here = null;
     await settle();
-    expect(control('Merge finished work').getAttribute('aria-checked')).toBe('true');
+    expect(control('Merge').getAttribute('aria-checked')).toBe('true');
   });
 
   it('is off on its button when rules hold all of it back', async () => {

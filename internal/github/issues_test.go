@@ -76,7 +76,7 @@ func TestWhatIsWrittenInAnIssue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []issues.Post{{Author: "bob", Text: "It has the wrong week."}, {Author: "anna", Text: "Only west of UTC.", Known: true}, {Author: "carl", Text: "Same here."}}
+	want := []issues.Post{{Author: "bob", Text: "It has the wrong week.", Outsider: true}, {Author: "anna", Text: "Only west of UTC.", Known: true}, {Author: "carl", Text: "Same here.", Outsider: true}}
 	if issue.Ref != twelve || issue.Title != "The wrong week" || issue.URL != "u12" || issue.Earlier != 5 || !slices.Equal(issue.Posts, want) {
 		t.Errorf("the issue is %+v", issue)
 	}

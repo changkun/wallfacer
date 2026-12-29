@@ -54,7 +54,7 @@ Write a task, start it, look at **Changes**, write to the agent until it is righ
 
 ### Many changes at once
 
-Put them on the board as tasks. Write a paragraph for each into one new task, and choose to make a task of every paragraph. Say which has to wait for which. Switch **Start tasks** on, and Wallfacer starts as many as may run at the same time. Each works in its own copy, and a conflict is settled when it is merged.
+Put them on the board as tasks. Write a paragraph for each into one new task, and choose to make a task of every paragraph. Say which has to wait for which. Switch **Start** on, and Wallfacer starts as many as may run at the same time. Each works in its own copy, and a conflict is settled when it is merged.
 
 ### A large change
 
@@ -65,7 +65,7 @@ Put them on the board as tasks. Write a paragraph for each into one new task, an
 
 ### Changes that check themselves
 
-Say in the text, or in its [requirements](board.md#writing-a-task), how to see that the result is right. With **Test each result** on, an agent checks exactly that. With **Merge finished work** on as well, only what passed is merged, and the rest waits for you with the report.
+Say in the text, or in its [requirements](board.md#writing-a-task), how to see that the result is right. With **Test** on, an agent checks exactly that. With **Merge** on as well, only what passed is merged, and the rest waits for you with the report.
 
 ### Everything by itself
 
