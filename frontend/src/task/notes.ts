@@ -100,6 +100,14 @@ export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boole
 /** Whether a person has stopped its agent, which takes a moment to end. */
 export const isStopping = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'in_progress' && task.failure_category === 'stopped';
 
+/** Whether its agent works because its changes did not fit what others have merged. */
+const resolvesConflict = (task: Pick<Task, 'inbox'>): boolean => !!task.inbox?.some((m) => m.about === 'conflict');
+
+function conflict({ targets }: Task): Note {
+  const branches = [...new Set(Object.values(targets ?? {}))];
+  return { text: `Resolving a conflict${branches.length === 1 ? ` with ${branches[0]}` : ''}`, tone: 'run' };
+}
+
 /** The messages of people and of other tasks; Wallfacer's own are about what the card says already. */
 function unread(task: Task): Note | null {
   const messages = unreadOf(task).filter((m) => m.from.kind !== 'wallfacer').length;
@@ -137,6 +145,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'neutral' });
       else if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
+      else if (resolvesConflict(task)) notes.push(conflict(task));
       else if (task.landing) notes.push({ text: `${AFTERWARDS[way]} after this turn`, tone: 'run' });
       break;
     case 'failed':
