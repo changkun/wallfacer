@@ -382,7 +382,7 @@ describe('what the agent said', () => {
   it('stands above the field for the next message, which goes to the agent', async () => {
     const { server } = await open({}, { 'GET /tasks/t1/events': historyOf(answered), 'POST /tasks/t1/feedback': { status: 'ok' } });
     expect(document.querySelector('.overview__result strong')?.textContent).toBe('you');
-    expect(() => control('Send')).toThrow(); // there is nothing to send
+    expect((control('Send') as HTMLButtonElement).disabled).toBe(true); // there is nothing to send
     await fill(document.querySelector('[aria-label="Message to the agent"]')!, 'Shorter, please');
     await press('Send');
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Shorter, please' }]);
@@ -437,25 +437,15 @@ describe('messages to the agent', () => {
     }
   });
 
-  it('have a field of one line until somebody uses it', async () => {
+  it('have a field that stays as it is when somebody uses it, and leaves it', async () => {
     await open({}, { 'GET /tasks/t1/events': historyOf([event('output', { result: 'It greets.' })]) });
-    const tools = () => !!document.querySelector('.reply [aria-label="Formatting"]');
-    const use = async () => { box().focus(); await settle(); };
-    expect(tools()).toBe(false);
-    await use();
-    expect(tools()).toBe(true);
-    box().blur(); // that alone moves nothing under the pointer
+    const parts = () => [...document.querySelectorAll('.reply button')].map((b) => b.getAttribute('aria-label'));
+    expect(parts()).toEqual(['Insert', 'Send']);
+    box().focus();
     await settle();
-    expect(tools()).toBe(true);
+    expect(parts()).toEqual(['Insert', 'Send']);
     await press('Details');
-    expect(tools()).toBe(false);
-    await use();
-    expect(tools()).toBe(true);
-    await press('Changes');
-    expect(tools()).toBe(false);
-    await fill(box(), 'Shorter');
-    await press('Overview');
-    expect(tools()).toBe(true);
+    expect(parts()).toEqual(['Insert', 'Send']);
   });
 
   it('take what others say, beside what is written already', async () => {

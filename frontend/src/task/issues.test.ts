@@ -87,7 +87,7 @@ describe('a task for an issue', () => {
     windowIs(390);
     server();
     await open();
-    await press('Add');
+    await press('Insert');
     await press('Issue…', document.querySelector('[role="menu"]')!);
     await key(search(), 'Enter');
     expect(textIn(prompt())).toBe('Resolve the issue #3 of acme/app.');
