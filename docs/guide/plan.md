@@ -12,7 +12,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 - **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New spec** in the top bar begins one in the chat. Find a spec by its title or path. Which specs are listed, and how, is chosen in [Display](#showing-the-list-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and what can be done with it. The filled button is the next step; point at it to read why. Below are its status, its task and pull request, the specs it depends on and the files it affects, and what speaks against the next step, if anything does. Then comes the text.
-- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, both are behind a button above the text.
+- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, each is behind a button above the text. The one for comments is there once there are some.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
 In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).

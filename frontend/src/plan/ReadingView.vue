@@ -60,6 +60,8 @@ useKeptScroll(body);
 const at = computed(() => (props.path && props.above !== undefined ? { path: props.path, folder: props.folder ?? '', above: props.above } : null));
 const resolvedToo = ref(false);
 const threads = computed(() => (at.value ? besideText(comments.of(''), at.value, resolvedToo.value) : []));
+/** Whether the text has any, resolved ones included. The first one begins with a selection. */
+const commented = computed(() => !!at.value && besideText(comments.of(''), at.value, true).length > 0);
 const open = computed(() => threads.value.filter((t) => !t.resolved).length);
 const toSend = computed(() => (at.value ? ownUnsent(comments.of('').filter((t) => isOn(t, at.value!))) : []));
 const note = (t: Beside) => (sharing.on && !t.thread.shared ? 'Only on this computer' : undefined);
@@ -151,13 +153,13 @@ function send(text: string) {
 
 <template>
   <div ref="host" class="reading" :class="{ 'has-side': wide && side }">
-    <div v-if="!(wide && side) && (hasContents || at)" class="reading__bar">
+    <div v-if="!(wide && side) && (hasContents || commented)" class="reading__bar">
       <button v-if="hasContents && wide" type="button" class="btn quiet at-edge" @click="beside('contents')">Contents</button>
       <AppMenu
         v-else-if="hasContents" label="Contents" align="start" button-class="btn quiet at-edge"
         :items="headings.map((h) => ({ id: h.id, label: h.text, checked: h.id === current }))" @select="go"
       >Contents</AppMenu>
-      <button v-if="at" type="button" class="btn quiet" @click="showComments">Comments{{ open ? ` ${open}` : '' }}</button>
+      <button v-if="commented" type="button" class="btn quiet" :class="{ 'at-edge': !hasContents }" @click="showComments">Comments{{ open ? ` ${open}` : '' }}</button>
     </div>
 
     <!-- eslint-disable-next-line vue/no-v-html -->
