@@ -36,12 +36,12 @@ const others = computed(() => props.workspace.folders.filter((f) => !rows.value.
 
 function itemsOf(row: Row): MenuItem[] {
   const app = { id: 'app', label: APP, checked: !row.folder };
-  if (row.kept) return [app, { id: 'ask', label: 'Move to repository…', separated: true }];
+  if (row.kept) return [app, { id: 'ask', label: 'Move…', separated: true }];
   return [
     app,
     ...[...new Set(['specs', row.folder])].filter(Boolean).map((folder) => ({ id: `in ${folder}`, label: folder, checked: row.folder === folder })),
-    { id: 'ask', label: 'Other folder…', checked: false },
-    ...(row.own && !alone.value ? [{ id: 'follow', label: 'Use the workspace setting', separated: true }] : []),
+    { id: 'ask', label: 'Other…', checked: false },
+    ...(row.own && !alone.value ? [{ id: 'follow', label: 'Reset', separated: true }] : []),
     ...(row.repository ? [] : others.value.map((f, i) => ({ id: `own ${f}`, label: `Override for ${names.value.get(f)}`, separated: !i }))),
   ];
 }

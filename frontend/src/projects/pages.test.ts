@@ -105,7 +105,7 @@ describe('the specs', () => {
     await showProject('p1');
     expect(rows()).toEqual(['local 1']);
     expect(() => control(/^Sort it/)).toThrow();
-    await press(/^Task prompts/);
+    await press(/^Prompts/);
     control(/^Print it/);
     document.querySelector<HTMLElement>('[role="treeitem"]')!.click();
     await settle();

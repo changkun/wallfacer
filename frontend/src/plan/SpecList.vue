@@ -92,7 +92,7 @@ async function dispatchSelected() {
     </div>
 
     <div v-if="selected.length" class="list__foot">
-      <button type="button" class="btn sm" :disabled="busy()" @click="dispatchSelected">{{ busy() ? 'Dispatching…' : `Dispatch ${plural(selected.length, 'spec')}` }}</button>
+      <button type="button" class="btn sm" :disabled="busy()" @click="dispatchSelected">{{ busy() ? 'Dispatching…' : `Dispatch ${selected.length}` }}</button>
       <button type="button" class="btn quiet" @click="keys = new Set()">Clear</button>
     </div>
   </aside>

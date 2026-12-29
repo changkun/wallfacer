@@ -25,7 +25,7 @@ const task = computed(() => {
   const id = props.spec.spec.dispatched_task_id;
   if (!id) return undefined;
   const known = tasks.find(id);
-  if (!known) return { title: 'Has a task', tone: 'neutral' };
+  if (!known) return { title: 'Task', tone: 'neutral' };
   const { label, tone } = TASK_STATUS[known.status];
   return { title: `Task: ${taskName(known)}, ${label.toLowerCase()}`, tone };
 });
