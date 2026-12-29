@@ -1,9 +1,14 @@
 // The drawings of a workspace, the shapes to put into them, and what an agent gets.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
+import { serveChats } from '../../tests/chat';
 import { Board, Drag, shape, Transfer, type Drawn } from '../../tests/excalidraw';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders, wordsOf } from '../../tests/page';
+import { settingsWith } from '../../tests/models';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, windowIs, WithHeaders, wordsOf } from '../../tests/page';
+import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
+import Topbar from '../shell/Topbar.vue';
+import { useConfigStore } from '../stores/config';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import WhiteboardPage from './WhiteboardPage.vue';
@@ -17,7 +22,7 @@ interface Kept { id: string; name: string; changed?: string; text: string }
 let pinia: ReturnType<typeof stores>;
 let router: Awaited<ReturnType<typeof show>>['router'];
 let kept: Kept[];
-let server: ReturnType<typeof serve>;
+let server: Pick<ReturnType<typeof serve>, 'sent' | 'answers'>;
 
 /** A drawing, as the server holds it. */
 const has = (id: string, name: string, ...elements: Drawn[]): Kept => ({ id, name, changed: '2026-01-05T09:00:00Z', text: elements.length ? JSON.stringify({ type: 'excalidraw', elements }) : '' });
@@ -26,6 +31,32 @@ const missing = new Refusal(404, 'This drawing is not there any more.', 'drawing
 const named = ({ id, name, changed }: Kept) => ({ id, name, changed });
 const asked = (url: URL) => kept.find((d) => d.id === url.pathname.split('/').at(-1));
 
+const answers = {
+  'GET /whiteboards': () => ({ drawings: kept.map(named) }),
+  'POST /whiteboards': ({ name }: { name: string }) => {
+    const made = has(`new-${kept.length}`, name || 'Drawing 1');
+    kept.unshift(made);
+    return named(made);
+  },
+  'GET /whiteboards/{id}': (_: unknown, url: URL) => {
+    const drawing = asked(url);
+    return drawing ? new Response(drawing.text, { headers: { ETag: '"1"' } }) : missing;
+  },
+  'PUT /whiteboards/{id}': (body: unknown, url: URL) => {
+    asked(url)!.text = JSON.stringify(body);
+    return new WithHeaders({ status: 'ok' }, { ETag: '"2"' });
+  },
+  'PATCH /whiteboards/{id}': ({ name }: { name: string }, url: URL) => named(Object.assign(asked(url)!, { name })),
+  'DELETE /whiteboards/{id}': (_: unknown, url: URL) => {
+    kept = kept.filter((d) => d !== asked(url));
+    if (!kept.length) kept = [has('first', 'Drawing 1')];
+  },
+  'POST /attachments': (file: File, url: URL) => {
+    const name = url.searchParams.get('name')!;
+    return { id: name, name, size: file.size, type: file.type };
+  },
+};
+
 beforeEach(() => {
   vi.stubGlobal('DataTransfer', Transfer);
   vi.stubGlobal('DragEvent', Drag);
@@ -33,31 +64,7 @@ beforeEach(() => {
   pinia = stores();
   openWorkspace('one', ['/w/one']);
   kept = [has('b', 'Sign-in', shape('box', 1, { type: 'rectangle', width: 100, height: 50 }), shape('word', 1, { type: 'text', text: 'Browser', containerId: 'box' })), has('a', 'Billing')];
-  server = serve({
-    'GET /whiteboards': () => ({ drawings: kept.map(named) }),
-    'POST /whiteboards': ({ name }: { name: string }) => {
-      const made = has(`new-${kept.length}`, name || 'Drawing 1');
-      kept.unshift(made);
-      return named(made);
-    },
-    'GET /whiteboards/{id}': (_: unknown, url: URL) => {
-      const drawing = asked(url);
-      return drawing ? new Response(drawing.text, { headers: { ETag: '"1"' } }) : missing;
-    },
-    'PUT /whiteboards/{id}': (body: unknown, url: URL) => {
-      asked(url)!.text = JSON.stringify(body);
-      return new WithHeaders({ status: 'ok' }, { ETag: '"2"' });
-    },
-    'PATCH /whiteboards/{id}': ({ name }: { name: string }, url: URL) => named(Object.assign(asked(url)!, { name })),
-    'DELETE /whiteboards/{id}': (_: unknown, url: URL) => {
-      kept = kept.filter((d) => d !== asked(url));
-      if (!kept.length) kept = [has('first', 'Drawing 1')];
-    },
-    'POST /attachments': (file: File, url: URL) => {
-      const name = url.searchParams.get('name')!;
-      return { id: name, name, size: file.size, type: file.type };
-    },
-  });
+  server = serve(answers);
 });
 
 const shown = ref(true);
@@ -69,9 +76,9 @@ afterEach(async () => {
 const quiet = async () => { for (let i = 0; i < 8; i++) await settle(); };
 async function start(at = '/whiteboard') {
   shown.value = true;
-  ({ router } = await show({ render: () => [shown.value ? h(WhiteboardPage) : null, h(ConfirmDialog), h(Toaster)] }, { pinia, at }));
+  ({ router } = await show({ render: () => [h(Topbar), shown.value ? h(WhiteboardPage) : null, useChatWindowStore().open ? h(ChatWindow) : null, h(ConfirmDialog), h(Toaster)] }, { pinia, at }));
   await quiet();
-  await vi.waitFor(() => { if ((control('Shapes') as HTMLButtonElement).disabled) throw new Error('not ready'); });
+  await vi.waitFor(() => { if (!Board.last || document.querySelector('.whiteboard__loading')) throw new Error('not ready'); });
   return Board.last;
 }
 const opened = () => router.currentRoute.value.query.drawing;
@@ -217,7 +224,7 @@ describe('the shapes', () => {
   });
 
   it('leave the page after one was put, where they cover the drawing', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 720px)', addEventListener: () => {}, removeEventListener: () => {} }));
+    windowIs(700);
     const board = await openPanel();
     const search = field('Find a shape');
     await fill(search, 'server');
@@ -277,21 +284,83 @@ describe('the shapes', () => {
   });
 });
 
-describe('an agent', () => {
-  const sent = async () => Promise.all((server.sent('POST /attachments') as File[]).map(async (f) => [f.name, await f.text()]));
+it('has the shapes in the menu of the drawing on a phone', async () => {
+  windowIs(390);
+  await start();
+  await more('Sign-in');
+  await press('Shapes', document.querySelector('[role="menu"]')!);
+  expect(document.querySelector('[aria-label="Shapes"]')).not.toBeNull();
+});
 
-  it('gets the drawing as a picture and in words, with a message that the person sends', async () => {
+describe('an agent', () => {
+  let chat: ReturnType<typeof serveChats>;
+  beforeEach(() => {
+    chat = serveChats([], answers);
+    server = chat;
+    useConfigStore().server = settingsWith();
+  });
+  const sent = async () => Promise.all((server.sent('POST /attachments') as File[]).map(async (f) => [f.name, await f.text()]));
+  const attached = () => document.querySelector('[aria-label="Attached"]');
+  const more = () => press(/^More for “/, document.querySelector('header')!);
+  async function send() {
+    await press('Send');
+    await quiet();
+  }
+
+  it('gets the drawing with the message that the person writes, when the chat is opened over it', async () => {
     await start();
-    await press('Ask an agent');
+    await press('Chat');
+    expect(wordsOf(attached()!)).toBe('Sign-in');
+    expect(server.sent('POST /attachments')).toHaveLength(0);
+    await fill(field('Message'), 'What is missing?');
+    await send();
+    const [picture, words] = await sent();
+    expect(picture).toEqual(['Sign-in.png', 'box,word']);
+    expect([words[0], words[1]]).toEqual(['Sign-in.md', expect.stringContaining('Browser')]);
+    expect(chat.posted()).toMatchObject([{ message: 'What is missing?', files: ['Sign-in.png', 'Sign-in.md'] }]);
+    // The next message goes without it, unless the person says so.
+    expect(attached()).toBeNull();
+    await press('Attach drawing');
+    expect(attached()).not.toBeNull();
+  });
+
+  it('gets the drawing also when the chat was opened before it was there', async () => {
+    let arrive = () => {};
+    const there = new Promise<void>((r) => { arrive = r; });
+    chat.answers({ 'GET /whiteboards/{id}': async (_: unknown, url: URL) => { await there; return answers['GET /whiteboards/{id}'](_, url); } });
+    const opening = start();
+    await vi.waitFor(() => control('Chat'));
+    await quiet();
+    await press('Chat');
+    expect(wordsOf(attached()!)).toBe('Sign-in');
+    await fill(field('Message'), 'What is missing?');
+    await press('Send');
+    arrive();
+    await opening;
+    await quiet();
+    expect(chat.posted()).toMatchObject([{ message: 'What is missing?', files: ['Sign-in.png', 'Sign-in.md'] }]);
+  });
+
+  it('is asked a plain question once the drawing is removed', async () => {
+    await start();
+    await press('Chat');
+    await press('Remove Sign-in');
+    await fill(field('Message'), 'What is a rebase?');
+    await send();
+    expect(server.sent('POST /attachments')).toHaveLength(0);
+    expect(chat.posted()[0].files ?? []).toEqual([]);
+  });
+
+  it('writes a spec of it, with a message that the person sends', async () => {
+    await start();
+    await more();
     expect(items()[0]).toBe('Write a spec About the whole drawing');
     await press(/^Write a spec/);
     await quiet();
-    const chat = useChatWindowStore();
-    expect(chat.open).toBe(true);
-    expect(chat.begun).toMatchObject({ text: 'Write a spec for what is in the drawing “Sign-in”. ', files: [{ name: 'Sign-in.png' }, { name: 'Sign-in.md' }] });
-    const [picture, words] = await sent();
-    expect(picture).toEqual(['Sign-in.png', 'box,word']);
-    expect(words[1]).toContain('Browser');
+    expect(useChatWindowStore().open).toBe(true);
+    expect(textIn(field('Message'))).toBe('Write a spec for what is in the drawing “Sign-in”. ');
+    expect(wordsOf(attached()!)).toBe('Sign-in');
+    expect(chat.posted()).toEqual([]);
   });
 
   it('gets only what is selected, with the words in it', async () => {
@@ -299,10 +368,12 @@ describe('an agent', () => {
     board.draw('other', { type: 'text', text: 'Not this' });
     board.select('box');
     await nextTick();
-    await press('Ask an agent');
+    await more();
     expect(items()[0]).toBe('Write a spec About what is selected');
     await press(/^Propose tasks/);
     await quiet();
+    expect(wordsOf(attached()!)).toBe('Sign-in1 shape of it');
+    await send();
     const [picture, words] = await sent();
     expect(picture[1]).toBe('box,word');
     expect(words[1]).not.toContain('Not this');
@@ -310,20 +381,36 @@ describe('an agent', () => {
 
   it('is not asked about an empty drawing', async () => {
     await start('/whiteboard?drawing=a');
-    await press('Ask an agent');
+    await more();
     expect(items()[0]).toBe('Write a spec Draw something first');
     await press(/^Write a spec/);
-    await quiet();
-    expect(server.sent('POST /attachments')).toHaveLength(0);
+    expect(useChatWindowStore().open).toBe(false);
+    await press('Chat');
+    expect(attached()).toBeNull();
+    expect(() => control('Attach drawing')).toThrow();
   });
 
-  it('is not asked when the picture could not be kept, and the person is told', async () => {
+  it('is not asked when the picture could not be kept, and the message is there again', async () => {
     server.answers({ 'POST /attachments': new Refusal(500, 'The disk is full.') });
     await start();
-    await press('Ask an agent');
-    await press(/^Write a spec/);
+    await press('Chat');
+    await fill(field('Message'), 'What is missing?');
+    await send();
+    expect(alerts()).toEqual(['The message was not sent. The disk is full.']);
+    expect(chat.posted()).toEqual([]);
+    expect(textIn(field('Message'))).toBe('What is missing?');
+    expect(attached()).not.toBeNull();
+  });
+
+  it('has the drawing with a message that was begun, also when the page shows something else', async () => {
+    await start();
+    await press('Chat');
+    await fill(field('Message'), 'What is missing?');
+    shown.value = false;
     await quiet();
-    expect(useChatWindowStore().begun).toBeNull();
-    expect(document.body.textContent).toContain('The disk is full.');
+    expect((await sent())[0]).toEqual(['Sign-in.png', 'box,word']);
+    expect(attached()).toBeNull();
+    await send();
+    expect(chat.posted()).toMatchObject([{ message: 'What is missing?', files: ['Sign-in.png', 'Sign-in.md'] }]);
   });
 });

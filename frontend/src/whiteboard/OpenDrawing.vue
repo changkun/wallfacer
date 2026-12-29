@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// An open drawing: its bar, the canvas, and the shapes to put into it. A failed
+// An open drawing: what the bar has for it, the canvas, and the shapes to put into it. A failed
 // save has its reason above the canvas.
 import { computed, onMounted, ref } from 'vue';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { useSubject, useSubjectStore } from '../chat/subject';
 import { onReturn, useConnection } from '../lib/connection';
-import { instant } from '../lib/format';
+import { instant, plural } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -14,7 +15,7 @@ import { useShortcuts } from '../ui/shortcuts';
 import { useDrawing } from './drawing';
 import DrawingBar from './DrawingBar.vue';
 import { addressOf, deleteDrawing, type Drawing } from './drawings';
-import { begin, type Request } from './requests';
+import { beginning, giveDrawing, type Request } from './requests';
 import ShapesPanel from './ShapesPanel.vue';
 
 const props = defineProps<{ drawing: Drawing; drawings: Drawing[] }>();
@@ -22,8 +23,19 @@ const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed
 
 const connection = useConnection();
 const host = ref<HTMLElement | null>(null);
+const subject = useSubjectStore();
+useSubject(() => (phase.value === 'loading' || counts.value.all ? {
+  kind: 'drawing', id: props.drawing.id, name: props.drawing.name, part: counts.value.selected ? `${plural(counts.value.selected, 'shape')} of it` : undefined,
+  async give() {
+    // Without a wait once it is there, as the page may be about to go.
+    if (phase.value === 'loading') await opening;
+    if (!canvas.value) throw new Error('The drawing could not be loaded.');
+    return { files: counts.value.all ? await giveDrawing(props.drawing.name, canvas.value) : [] };
+  },
+} : null));
 const { phase, problem, state, savedAt, canvas, open, save, forget } = useDrawing(host, addressOf(props.drawing.id));
-onMounted(open);
+let opening: Promise<void> | undefined;
+onMounted(() => { opening = open(); });
 onReturn(() => { if (phase.value === 'failed') void open(); });
 useShortcuts({ saveDrawing: () => { void save(); } });
 
@@ -38,7 +50,10 @@ function showShapes(on: boolean) {
 }
 
 const chat = useChatWindowStore();
-const asking = useAction(async (what: Request) => { chat.begin(await begin(what, props.drawing.name, canvas.value!)); }, { failed: 'The drawing was not given to the chat.' });
+function ask(what: Request) {
+  subject.attach();
+  chat.begin({ text: beginning(what, props.drawing.name) });
+}
 
 function download() {
   const address = URL.createObjectURL(new Blob([canvas.value!.text()], { type: 'application/json' }));
@@ -65,8 +80,8 @@ async function remove() {
   <div class="whiteboard">
     <DrawingBar
       :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :empty="!counts.all" :selected="counts.selected"
-      :shapes="shapes" :asking="asking.busy()" @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
-      @save="download" @delete="remove" @shapes="showShapes(!shapes)" @ask="asking.run"
+      :shapes="shapes" @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
+      @save="download" @delete="remove" @shapes="showShapes(!shapes)" @ask="ask"
     />
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />
