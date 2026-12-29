@@ -52,7 +52,7 @@ A **routine** is a task that starts again and again, for example an audit of the
 
 ## How much happens by itself
 
-At first, nothing does: you start each task and decide on each result. Six switches hand over the steps one by one, in any combination.
+At first, nothing does: you start each task and decide on each result. Seven switches hand over the steps one by one, in any combination.
 
 | With | Wallfacer | You |
 |---|---|---|
