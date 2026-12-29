@@ -137,7 +137,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 @media (pointer: coarse) {
   .prompts__head,
   .prompts__item {
-    min-height: 36px;
+    min-height: max(36px, var(--touch));
   }
 }
 .prompts__none {

@@ -105,7 +105,7 @@ const resetting = useAction(async (moment: HookMoment) => {
 }
 .hook {
   max-width: 100%;
-  height: 24px;
+  height: max(24px, var(--touch));
   padding: 0 8px;
   overflow: hidden;
   border: 1px solid var(--rule-2);
@@ -138,9 +138,6 @@ const resetting = useAction(async (moment: HookMoment) => {
   }
   .hooks-row__form {
     order: 2;
-  }
-  .hook {
-    height: 32px;
   }
 }
 </style>

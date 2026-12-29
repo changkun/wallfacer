@@ -180,7 +180,7 @@ const describe = (spec: Spec) => {
 }
 @media (pointer: coarse) {
   .tree__row {
-    min-height: 36px;
+    min-height: max(36px, var(--touch));
   }
 }
 .tree__name {

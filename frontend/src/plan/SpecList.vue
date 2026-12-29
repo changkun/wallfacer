@@ -189,7 +189,7 @@ async function dispatchSelected() {
 }
 @media (pointer: coarse) {
   .list__roadmap {
-    min-height: 36px;
+    min-height: max(36px, var(--touch));
   }
 }
 /* One pane at a time: the list is the page then, and is not hidden. */
