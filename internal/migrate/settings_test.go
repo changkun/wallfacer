@@ -37,6 +37,7 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 		"a model for titles":            {signedIn + "CLAUDE_TITLE_MODEL=claude-haiku-4-5\nCODEX_TITLE_MODEL=gpt-5-mini\n", "", "", "claude-haiku-4-5"},
 		"one of another account":        {signedIn + "CODEX_TITLE_MODEL=gpt-5-mini\n", "", "", ""},
 		"a program that is gone":        {"WALLFACER_DEFAULT_SANDBOX=gemini\n", "", "", ""},
+		"summaries while a task runs":   {"WALLFACER_OVERSIGHT_INTERVAL=5\n", "", "", ""},
 		"a choice of today": {
 			"WALLFACER_MODEL=opus\nWALLFACER_REVIEW_MODEL=sonnet\nWALLFACER_SMALL_MODEL=haiku\nWALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_TESTING=codex\nWALLFACER_SANDBOX_TITLE=codex\n",
 			"opus", "sonnet", "haiku",
@@ -53,7 +54,7 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 			if !strings.HasPrefix(file, "# mine\n") || strings.Contains(c.was, signedIn) != strings.Contains(file, signedIn) {
 				t.Errorf("the rest of the file has changed:\n%s", file)
 			}
-			for _, old := range []string{"SANDBOX", "TITLE_MODEL", "AUTO_PUSH", "TEST_MODEL", "MAX_TEST", "REVIEW_FORKS"} {
+			for _, old := range []string{"SANDBOX", "TITLE_MODEL", "AUTO_PUSH", "OVERSIGHT_INTERVAL", "TEST_MODEL", "MAX_TEST", "REVIEW_FORKS"} {
 				if strings.Contains(file, old) {
 					t.Errorf("%s is still in the file:\n%s", old, file)
 				}

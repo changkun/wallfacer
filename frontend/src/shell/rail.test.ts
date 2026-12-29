@@ -51,6 +51,9 @@ describe('the rail', () => {
     const count = host.querySelector('[data-nav="board"] .nav-count')!;
     expect(count.textContent).toBe('3');
     expect(count.getAttribute('aria-label')).toBe('1 running, 1 waiting, 1 failed');
+    useUiStore().railOpen = true;
+    await settle();
+    expect([count.textContent, count.getAttribute('aria-label')], 'as in the bar at the foot of a phone').toEqual(['2', '1 waiting, 1 failed']);
   });
 
   it('opens the task of an agent at work, also when it is folded', async () => {

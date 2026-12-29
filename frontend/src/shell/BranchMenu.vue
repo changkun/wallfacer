@@ -112,7 +112,7 @@ function onEnter(e: Event) {
   gap: 8px;
   flex: 1;
   min-width: 0;
-  height: 24px;
+  height: max(24px, var(--touch));
   padding: 0 6px;
   border: none;
   border-radius: var(--r-sm);

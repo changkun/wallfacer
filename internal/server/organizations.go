@@ -61,8 +61,6 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, who directo
 }
 
 // A RolePatch gives a member another role.
-//
-//ts:export
 type RolePatch struct {
 	Role directory.Role `json:"role"`
 }

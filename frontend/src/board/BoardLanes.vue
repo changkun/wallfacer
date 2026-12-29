@@ -45,7 +45,7 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
 .lanes {
   flex: 1;
   min-height: 0;
-  padding: 0 var(--sp-4) var(--sp-5);
+  padding: 0 var(--sp-4) calc(var(--sp-5) + var(--foot-room));
   overflow: auto;
 }
 .lanes__heads,
@@ -84,7 +84,7 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: max(32px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);

@@ -291,7 +291,7 @@ func TestGitRequest_UnfinishedOperationIsLeftAlone(t *testing.T) {
 	}
 }
 
-// The same holds for the worktree of a task, whoever asks for the sync.
+// The same holds for the worktree of a task.
 func TestGitRequest_UnfinishedOperationInAWorktreeIsLeftAlone(t *testing.T) {
 	t.Parallel()
 	repo := conflicted(t)
@@ -302,10 +302,6 @@ func TestGitRequest_UnfinishedOperationInAWorktreeIsLeftAlone(t *testing.T) {
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
 
 	wantReply(t, a.post(id, "/sync", ""), http.StatusConflict, `"code":"task_git_operation_in_progress"`)
-	a.switchOn(t, "autosync")
-	if got := a.status(t, id); got != store.TaskStatusWaiting {
-		t.Errorf("status = %s, want the task still waiting", got)
-	}
 	if got := git(t, wt, "status"); got != state {
 		t.Errorf("git says\n%s\nwant\n%s", got, state)
 	}

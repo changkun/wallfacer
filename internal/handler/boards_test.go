@@ -236,7 +236,7 @@ func TestBoards_IdleOnesClose(t *testing.T) {
 		a.automate(t)
 		id := idle.createTask(t, "later")
 		tab := looked.connect(t, "", "")
-		wantReply(t, switched.do(http.MethodPut, "/automation", `{"autosync":true}`), http.StatusOK, "")
+		wantReply(t, switched.do(http.MethodPut, "/automation", `{"autosubmit":true}`), http.StatusOK, "")
 		wantReply(t, scheduled.do(http.MethodPost, "/routines", `{"prompt":"check links","interval_minutes":6000}`), http.StatusCreated, "")
 		wantReply(t, working.patch(working.createTask(t, "now"), `{"status":"in_progress"}`), http.StatusOK, "")
 

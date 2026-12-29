@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -28,7 +27,6 @@ type runtimeStatusResponse struct {
 	TaskStates       map[store.TaskStatus]int `json:"task_states"`
 	ActiveAgents     int                      `json:"active_containers"`
 	LaunchBreaker    launchBreakerStatus      `json:"container_circuit"`
-	WorkerStats      executor.WorkerStatsInfo `json:"worker_stats"`
 	Timestamp        time.Time                `json:"timestamp"`
 }
 
@@ -74,7 +72,6 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 			State:    h.runner.LaunchBreakerState(),
 			Failures: h.runner.LaunchBreakerFailures(),
 		},
-		WorkerStats: executor.WorkerStatsInfo{},
-		Timestamp:   time.Now().UTC(),
+		Timestamp: time.Now().UTC(),
 	})
 }

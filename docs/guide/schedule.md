@@ -16,7 +16,7 @@ Your events are the same in every workspace. The tasks and routines are those of
 
 Beside the agenda is what you should look at besides your events. It covers all your workspaces, and each line opens in its own:
 
-- **Waiting for you**: a task that waits for you or has failed, and accepted work that cannot be merged, and a task that others have [written about](team.md#writing-about-a-task) or ask you to take. What usually goes on by itself appears after ten minutes.
+- **Waiting for you**: a task that waits for you or has failed, work that cannot be merged, and a task that others have [written about](team.md#writing-about-a-task) or ask you to take. What usually goes on by itself appears after ten minutes.
 - **Proposals**: [notes](notes.md) with a proposal that you have not decided on.
 - **Merged since yesterday**: the tasks that were merged today or yesterday.
 
@@ -33,7 +33,7 @@ Press **New event**, enter a title, choose the type and say when:
 | **Event** | Something that takes place. It can have [automations](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
 | **Task** | A task on the [board](board.md) that an agent starts at that time. With **Repeats** it is a [routine](routines.md), which makes a new task each time, from now on. |
 
-A task starts at its time without the switch **Start tasks from the backlog** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
+A task starts at its time without the switch **Start tasks** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
 What you add is shown on its day: the agenda goes on as far as that, and for a day that it does not reach the week opens.
 

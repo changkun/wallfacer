@@ -552,30 +552,6 @@ func TestApartAndSubjects(t *testing.T) {
 	}
 }
 
-// A branch of a task follows none of the remote, so that nobody who pushes from it
-// changes the branch it began at.
-func TestCreate(t *testing.T) {
-	t.Parallel()
-	repo, _ := withWork(t)
-	origin := t.TempDir()
-	git(t, origin, "init", "-q", "--bare")
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "push", "-q", "origin", "main")
-	git(t, repo, "config", "branch.autoSetupMerge", "always")
-	if err := gitbranch.Create(t.Context(), repo, "task/new", gitbranch.Remote("main")); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := git(t, repo, "rev-parse", "task/new"), git(t, repo, "rev-parse", "main"); got != want {
-		t.Errorf("the branch is at %s, want %s", got, want)
-	}
-	if got := git(t, repo, "for-each-ref", "--format=%(upstream)", "refs/heads/task/new"); got != "" {
-		t.Errorf("the branch follows %s", got)
-	}
-	if err := gitbranch.Create(t.Context(), repo, "task/new", "main"); err == nil {
-		t.Error("a branch that is there was made again")
-	}
-}
-
 func TestUpstream(t *testing.T) {
 	t.Parallel()
 	repo := testrepo.New(t, "a.txt", "a")
@@ -653,7 +629,6 @@ func TestNoRepository(t *testing.T) {
 		"Abandon":    func() error { return gitbranch.Abandon(ctx, dir) },
 		"Park":       func() error { return gitbranch.Park(ctx, dir) },
 		"Unpark":     func() error { return gitbranch.Unpark(ctx, dir) },
-		"Create":     func() error { return gitbranch.Create(ctx, dir, "new", "HEAD") },
 		"Blocking":   func() error { _, err := gitbranch.Blocking(ctx, dir, "main", "HEAD"); return err },
 		"Merge":      func() error { return gitbranch.Merge(ctx, dir, "main", "Merge main") },
 		"Continue":   func() error { return gitbranch.Continue(ctx, dir, "main", "HEAD") },

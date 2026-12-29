@@ -6,9 +6,11 @@ import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PersonMark from '../ui/PersonMark.vue';
+import SendButton from '../ui/SendButton.vue';
 import { hint, matches } from '../ui/shortcuts';
 import { useRemarkDraftStore, type Said } from './remarks';
 
@@ -59,7 +61,7 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="thread" @keydown="onKeydown">
+  <div class="thread">
     <button v-if="hidden" type="button" class="btn quiet thread__earlier" @click="all = true">Show {{ hidden }} earlier</button>
     <ol v-if="said.length" class="thread__list">
       <li v-for="s in shown" :key="s.id" :class="{ thread__event: s.event }">
@@ -79,15 +81,17 @@ function onKeydown(e: KeyboardEvent) {
       </li>
     </ol>
     <button v-if="!writes" type="button" class="btn quiet lead thread__write" :title="readers" @click="write">{{ opener }}</button>
-    <template v-else>
-      <MarkdownField ref="field" v-model="text" :rows="2" :label="label" :placeholder="placeholder">
-        <button type="button" class="btn sm thread__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="sending.run()">
-          <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : 'Send' }}
-        </button>
-      </MarkdownField>
-      <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>
-      <p v-else class="thread__readers">{{ readers }}</p>
-    </template>
+    <AtFoot v-else v-slot="{ there }" :about="readers" :leave="opener && 'Cancel'" @leave="writes = false">
+      <div class="thread__field" @keydown="onKeydown">
+        <MarkdownField ref="field" v-model="text" :rows="2" :label="label" :placeholder="placeholder">
+          <SendButton class="thread__send" label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || hint('submit')" @click="sending.run()">
+            <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : 'Send' }}
+          </SendButton>
+        </MarkdownField>
+        <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>
+        <p v-else-if="!there" class="thread__readers">{{ readers }}</p>
+      </div>
+    </AtFoot>
   </div>
 </template>
 
@@ -103,6 +107,11 @@ function onKeydown(e: KeyboardEvent) {
 }
 .thread__write {
   align-self: flex-start;
+}
+.thread__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .thread__list {
   display: flex;

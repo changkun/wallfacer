@@ -87,7 +87,7 @@ func newToposPinnedTask(t *testing.T, s *store.Store, prompt string) *store.Task
 func saveTurn(t *testing.T, s *store.Store, task *store.Task) {
 	t.Helper()
 	did := store.TurnOutput{Events: []byte(`{"kind":"assistant","text":"Starting work"}` + "\n")}
-	if err := s.SaveTurnOutput(t.Context(), task.ID, 1, did); err != nil {
+	if err := s.SaveTurnOutput(task.ID, 1, did); err != nil {
 		t.Fatal(err)
 	}
 }

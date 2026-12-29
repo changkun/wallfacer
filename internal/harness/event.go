@@ -285,14 +285,6 @@ func (l *Listener) Tell(e Event) {
 	}
 }
 
-// Read returns what is known of a run from the whole output of a program.
-func Read(program ID, output string) Output {
-	l := Listen(program, io.Discard)
-	_, _ = io.WriteString(l, output) // a Listener takes everything
-	l.End()
-	return l.Output
-}
-
 // ReadEvents returns the events in lines that a Listener has written. A line that is none is
 // passed over.
 func ReadEvents(lines []byte) iter.Seq[Event] {

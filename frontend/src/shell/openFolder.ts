@@ -1,6 +1,6 @@
 import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
-import { CHAT } from '../lib/links';
+import { OPEN_CHAT } from '../lib/links';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 
@@ -21,6 +21,6 @@ export function useOpenFolder(): (path: string, organization?: string) => Promis
       ui.folderToGive = path;
       return;
     }
-    if (!known.has(workspaces.activeId)) await router.push(CHAT);
+    if (!known.has(workspaces.activeId)) await router.push(OPEN_CHAT);
   };
 }

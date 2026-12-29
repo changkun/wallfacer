@@ -62,7 +62,7 @@ h2 {
   align-items: center;
   gap: 7px;
   width: 100%;
-  height: 26px;
+  height: max(26px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
@@ -115,7 +115,7 @@ time {
 }
 @media (pointer: coarse) {
   .pages__row {
-    height: 36px;
+    height: max(36px, var(--touch));
   }
 }
 </style>

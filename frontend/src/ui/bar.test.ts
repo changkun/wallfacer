@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { press, show, stores, windowIs, wordsOf } from '../../tests/page';
-import { barIsTight } from './bar';
+import { control, press, show, stores, windowIs, wordsOf } from '../../tests/page';
+import AppPanel from './AppPanel.vue';
+import { barIsTight, useBarPanel, useOneThing, type WayBack } from './bar';
+import BarMenu from './BarMenu.vue';
 import InBar from './InBar.vue';
 import PageBar from './PageBar.vue';
 import PageFrame from './PageFrame.vue';
@@ -52,6 +54,90 @@ describe('the bar over a page', () => {
     windowIs(1200);
     await show({ components: parts, template: '<PageBar name="Plan" />' }, { pinia });
     expect(barIsTight.value).toBe(false);
+  });
+});
+
+describe('the way back from the one thing that a page shows', () => {
+  const NOTES: WayBack = { label: 'All notes', to: '/notes' };
+  const withThing = (of: () => WayBack | boolean | undefined) => ({ components: parts, setup() { useOneThing(of); }, template: '<PageBar name="Notes" />' });
+
+  it('is at the left of the bar in a narrow window', async () => {
+    windowIs(390);
+    const { router } = await show(withThing(() => NOTES), { pinia, at: '/notes/a' });
+    await press('All notes', bar());
+    expect(router.currentRoute.value.path).toBe('/notes');
+  });
+
+  it('is not needed where the list is beside it, nor for what is in none', async () => {
+    windowIs(1200);
+    await show(withThing(() => NOTES), { pinia });
+    expect(() => control('All notes')).toThrow();
+    windowIs(390);
+    await show(withThing(() => true), { pinia });
+    expect(() => control('All notes')).toThrow();
+  });
+
+  it('is that of the page and not of what is around it, and goes with it', async () => {
+    windowIs(390);
+    const open = ref(true);
+    const Note = { setup() { useOneThing(() => NOTES); }, template: '<p />' };
+    await show({ components: { ...parts, Note }, setup() { useOneThing(() => true); return { open }; }, template: '<PageBar name="Notes" /><Note v-if="open" />' }, { pinia });
+    expect(control('All notes')).toBeTruthy();
+    open.value = false;
+    await nextTick();
+    expect(() => control('All notes')).toThrow();
+  });
+});
+
+describe('the menu of a tight bar', () => {
+  const did: string[] = [];
+  const Panel = {
+    components: { AppPanel },
+    setup: () => useBarPanel(() => ({ id: 'display', label: 'Display' })),
+    template: '<AppPanel v-model:open="open" :anchor="anchor" label="Display"><button>Order</button></AppPanel>',
+  };
+  const Page = {
+    components: { ...parts, BarMenu, Panel },
+    setup: () => ({ items: [{ id: 'rename', label: 'Rename' }], commands: [{ id: 'terminal', label: 'Terminal', run: () => { did.push('terminal'); } }], did }),
+    template: `<PageBar name="Chat" :commands="commands" /><InBar place="tools"><BarMenu :items="items" label="More for “Rail”" @select="did.push($event)" /></InBar><Panel />`,
+  };
+  const inMenu = () => [...document.querySelectorAll('[role="menu"] > li')].map((e) => wordsOf(e as HTMLElement) || '-');
+
+  it('has the commands of the page, and after a line those of the frame', async () => {
+    windowIs(390);
+    did.length = 0;
+    await show(Page, { pinia });
+    expect(() => control('More for “Rail”')).toThrow();
+    await press('More actions');
+    expect(inMenu()).toEqual(['Rename', 'Display', '-', 'Terminal']);
+    await press('Rename');
+    await press('More actions');
+    await press('Terminal');
+    expect(did).toEqual(['rename', 'terminal']);
+  });
+
+  it('opens a panel, which closes with Escape and gives the focus back to the menu', async () => {
+    windowIs(390);
+    await show(Page, { pinia });
+    control('More actions').focus();
+    await press('More actions');
+    await press('Display');
+    expect(document.activeElement).toBe(control('Order'));
+    expect(document.querySelector<HTMLElement>('[role="dialog"]')!.style.visibility, 'it has its place at the menu').toBe('');
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await nextTick();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(control('More actions'));
+  });
+
+  it('is not there in a wide one, where the page has its own menu', async () => {
+    windowIs(1200);
+    did.length = 0;
+    await show(Page, { pinia });
+    expect(() => control('More actions')).toThrow();
+    await press('More for “Rail”');
+    await press('Rename');
+    expect(did).toEqual(['rename']);
   });
 });
 

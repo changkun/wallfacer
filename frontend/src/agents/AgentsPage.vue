@@ -4,9 +4,11 @@ import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { AGENTS, agentLink, agentsIn, newLink, workflowLink } from '../lib/links';
 import { useConnection } from '../lib/connection';
+import { NARROW, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import LoadState from '../ui/LoadState.vue';
+import { useOneThing } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
@@ -37,6 +39,8 @@ const taken = { agent: computed(() => new Set(agents.value.map((a) => a.slug))),
 
 /** What the address names, and nothing for the page itself. */
 const asked = computed(() => agentsIn(route.path));
+useOneThing(() => (asked.value.what ? { label: 'All agents and workflows', to: AGENTS } : undefined));
+const narrow = useMedia(NARROW);
 const template = computed(() => templateOf(route.query.template));
 const from = computed(() => asked.value.from);
 const named = computed(() => asked.value.slug ?? from.value);
@@ -58,7 +62,7 @@ async function deleted() {
 
 <template>
   <div class="agents">
-    <InBar v-if="asked.what" place="beside"><RouterLink class="btn quiet" :to="AGENTS" aria-label="All agents and workflows"><AppIcon name="chevron-left" :size="14" /> All</RouterLink></InBar>
+    <InBar v-if="asked.what && !narrow" place="beside"><RouterLink class="btn quiet" :to="AGENTS" aria-label="All agents and workflows"><AppIcon name="chevron-left" :size="14" /> All</RouterLink></InBar>
     <!-- A check that failed is worth a word only beside the list that it is about. -->
     <div v-if="problems.error.value && all.data.value && !connection.offline" class="agents__problems"><LoadState :of="problems" failed="The agent files could not be checked." /></div>
     <DefinitionProblems v-else-if="problems.data.value?.length" class="agents__problems" :problems="problems.data.value" :busy="all.loading.value || problems.loading.value" @again="reload" />
@@ -83,6 +87,8 @@ async function deleted() {
 .agents {
   flex: 1;
   min-height: 0;
+  margin-bottom: calc(-1 * var(--foot-room));
+  padding-bottom: var(--foot-room);
   overflow-y: auto;
 }
 .agents__problems {

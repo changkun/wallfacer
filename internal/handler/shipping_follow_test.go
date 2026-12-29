@@ -177,7 +177,7 @@ func TestPulls_AreFollowedWhileNobodyIsTold(t *testing.T) {
 func TestPulls_AutomationLeavesTheirWorkAlone(t *testing.T) {
 	t.Parallel()
 	for toggle, first := range map[string]func(*testing.T, *shippingFixture, uuid.UUID){
-		"autosync": func(t *testing.T, f *shippingFixture, _ uuid.UUID) { f.commit(t, "new.txt") },
+		"autosubmit": func(*testing.T, *shippingFixture, uuid.UUID) {},
 	} {
 		for _, accepted := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, accepted %v", toggle, accepted), func(t *testing.T) {
@@ -191,9 +191,9 @@ func TestPulls_AutomationLeavesTheirWorkAlone(t *testing.T) {
 				before := f.taskNow(t, id)
 				f.switchOn(t, toggle)
 				task := f.taskNow(t, id)
-				changed := task.Status != before.Status || f.r.wasSynced(id) || f.r.started() != 0
+				changed := task.Status != before.Status || f.r.started() != 0
 				if changed == accepted {
-					t.Errorf("the task is %s, synced %v, with %d runs", task.Status, f.r.wasSynced(id), f.r.started())
+					t.Errorf("the task is %s, with %d runs", task.Status, f.r.started())
 				}
 			})
 		}

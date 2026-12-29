@@ -262,6 +262,7 @@ func (m *migration) convertFolder() error {
 		{1, m.deleteBorrowedTokens}, {1, m.convertChats}, {1, m.convertWorkspaces},
 		{2, m.convertChecks},
 		{3, m.convertSetups},
+		{4, m.convertSwitches},
 		{reviewsForm, m.convertReviews},
 	} {
 		if step.to <= was {

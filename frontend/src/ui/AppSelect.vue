@@ -172,6 +172,11 @@ watch([open, at], async () => {
   font-size: var(--fs-base);
   color: var(--ink);
 }
+@media (max-width: 860px) {
+  .app-select__opt {
+    padding-block: 11px;
+  }
+}
 .app-select__group {
   padding: 8px 8px 3px;
 }

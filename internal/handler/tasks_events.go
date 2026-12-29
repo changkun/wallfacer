@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"bytes"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -25,10 +24,6 @@ var (
 		"The history of the task could not be loaded. See the server log.")
 	failTaskHistoryQuery = newFailure(http.StatusBadRequest, "task_history_query_invalid",
 		"Invalid query: after and limit must be whole numbers, and types a list of event types.")
-	failTaskOutputName = newFailure(http.StatusBadRequest, "task_output_name_invalid",
-		"The name of an output cannot contain a slash or two dots.")
-	failTaskOutputNotFound = newFailure(http.StatusNotFound, "task_output_not_found",
-		"This output does not exist.")
 	failHookOutput = newFailure(http.StatusNotFound, "hook_output_not_found",
 		"This output does not exist. A later run may have replaced it.")
 	failHookOutputUnread = newFailure(http.StatusInternalServerError, "hook_output_unreadable",
@@ -157,41 +152,6 @@ func (b *Board) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 		HasMore:       page.HasMore,
 		TotalFiltered: page.TotalFiltered,
 	})
-}
-
-// ServeOutput serves a raw turn output file for a task.
-func (b *Board) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID, filename string) {
-	// Validate filename to prevent path traversal.
-	if strings.Contains(filename, "/") || strings.Contains(filename, "..") {
-		fail(w, r, failTaskOutputName, nil)
-		return
-	}
-
-	s := b.store
-
-	data, err := s.ReadBlob(id, "outputs/"+filename)
-	if err != nil {
-		fail(w, r, failTaskOutputNotFound, nil)
-		return
-	}
-
-	// Detect server-side truncation by checking the tail of the data.
-	// A truncation_notice sentinel is appended by SaveTurnOutput when the output
-	// exceeds the WALLFACER_MAX_TURN_OUTPUT_BYTES budget.
-	if len(data) > 0 {
-		tailSize := min(len(data), 256)
-		if bytes.Contains(data[len(data)-tailSize:], []byte(`"truncation_notice"`)) {
-			w.Header().Set("X-Wallfacer-Truncated", "true")
-		}
-	}
-
-	switch {
-	case strings.HasSuffix(filename, ".json"):
-		w.Header().Set("Content-Type", "application/json")
-	default:
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	}
-	_, _ = w.Write(data)
 }
 
 // GetVerdict answers with what a review has found.

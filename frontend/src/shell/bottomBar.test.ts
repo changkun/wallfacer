@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
+import type { Task } from '../api/types';
+import { useWaitingErrors } from '../production/waiting';
+import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
+import { useDockStore } from '../terminal/dock';
+import { useOneThing } from '../ui/bar';
+import { control, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
+import AppLayout from './AppLayout.vue';
+import BottomBar from './BottomBar.vue';
+
+const task = (id: string, status: string) => ({ id, status, title: id, updated_at: '', created_at: '' }) as Task;
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => {
+  pinia = stores();
+  serve({});
+  windowIs(390);
+});
+const bar = () => document.querySelector<HTMLElement>('nav[aria-label="Main pages"]');
+const entries = () => [...bar()!.querySelectorAll('a, button')].map((e) => e.getAttribute('aria-label') ?? wordsOf(e as HTMLElement));
+const current = () => [...bar()!.querySelectorAll('[aria-current]')].map((e) => wordsOf(e as HTMLElement));
+
+describe('the bar at the foot of a phone', () => {
+  it('leads to the main pages with one press, and marks the one on screen', async () => {
+    const { router } = await show(BottomBar, { pinia, at: '/board' });
+    expect(entries()).toEqual(['Chat', 'Board', 'Plan', 'Shipping', 'More']);
+    expect(current()).toEqual(['Board']);
+    await press('Plan');
+    expect(router.currentRoute.value.path).toBe('/plan');
+    expect(current()).toEqual(['Plan']);
+  });
+
+  it('has everything else behind More, which is marked on those pages', async () => {
+    await show(BottomBar, { pinia, at: '/notes' });
+    expect(current()).toEqual(['More']);
+    await press('More');
+    expect(useUiStore().railOpen).toBe(true);
+    expect(control('More').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('counts the tasks that need the person, and none that run', async () => {
+    await show(BottomBar, { pinia, at: '/plan' });
+    const tasks = useTaskStore();
+    tasks.replace([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'waiting'), task('d', 'failed')]);
+    await nextTick();
+    expect(control('Board, 2 waiting, 1 failed').textContent).toBe('Board3');
+    tasks.replace([task('a', 'in_progress')]);
+    await nextTick();
+    expect(control('Board').textContent).toBe('Board');
+  });
+
+  it('marks new tasks and errors in production with a dot', async () => {
+    await show(BottomBar, { pinia, at: '/plan' });
+    const tasks = useTaskStore();
+    tasks.replace([task('a', 'backlog')]);
+    await nextTick();
+    tasks.replace([task('a', 'backlog'), task('b', 'backlog')]);
+    useWaitingErrors().count = 2;
+    await nextTick();
+    expect(entries()).toEqual(['Chat', 'Board, New tasks', 'Plan', 'Shipping, 2 new errors in production', 'More']);
+  });
+
+  it('is not there in a wide window', async () => {
+    windowIs(1200);
+    await show(BottomBar, { pinia });
+    expect(bar()).toBeNull();
+  });
+
+  it('is away while the page shows one thing', async () => {
+    const open = ref(true);
+    await show({ components: { BottomBar }, setup() { useOneThing(() => open.value); }, template: '<BottomBar />' }, { pinia });
+    expect(bar()).toBeNull();
+    open.value = false;
+    await nextTick();
+    expect(bar()).not.toBeNull();
+  });
+
+  it('is away while the keyboard is up, and keeps its place', async () => {
+    const seen = Object.assign(new EventTarget(), { height: 844, scale: 1 });
+    vi.stubGlobal('visualViewport', seen);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(844);
+    await show(BottomBar, { pinia });
+    const goesTo = async (height: number, scale = 1) => {
+      Object.assign(seen, { height, scale });
+      seen.dispatchEvent(new Event('resize'));
+      await nextTick();
+      return bar()!.classList.contains('bottom-bar--away');
+    };
+    expect(await goesTo(500)).toBe(true);
+    expect(await goesTo(844)).toBe(false);
+    expect(await goesTo(780), 'the browser shows its own bars').toBe(false);
+    expect(await goesTo(422, 2), 'the page is enlarged').toBe(false);
+  });
+
+  it('makes room for the terminal, and the navigation is at the top then', async () => {
+    await show(AppLayout, { pinia, at: '/board' });
+    expect(bar()).not.toBeNull();
+    expect(() => control('Navigation')).toThrow();
+    useDockStore().openTerminal();
+    await settle();
+    expect(bar()).toBeNull();
+    await press('Navigation');
+    expect(useUiStore().railOpen).toBe(true);
+  });
+});

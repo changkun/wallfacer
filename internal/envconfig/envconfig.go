@@ -31,7 +31,6 @@ type Config struct {
 	MaxChecks              int    // WALLFACER_MAX_CHECKS (0 means use default)
 	MaxAgents              int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited, unset the default)
 	AgentNice              int    // WALLFACER_AGENT_NICE niceness for agent processes (0 means default, negative disables)
-	OversightInterval      int    // WALLFACER_OVERSIGHT_INTERVAL in minutes (0 = disabled)
 	AgentSessionWindowDays int    // WALLFACER_AGENT_SESSION_WINDOW_DAYS — default agent-session cost window (days); 0 = all time
 
 	// OpenAI Codex sandbox fields.
@@ -93,7 +92,6 @@ var knownKeys = []string{
 	"WALLFACER_MAX_CHECKS",
 	"WALLFACER_MAX_AGENTS",
 	"WALLFACER_AGENT_NICE",
-	"WALLFACER_OVERSIGHT_INTERVAL",
 	"WALLFACER_AGENT_SESSION_WINDOW_DAYS",
 	"WALLFACER_HOST_CLAUDE_BINARY",
 	"WALLFACER_HOST_CODEX_BINARY",
@@ -180,10 +178,6 @@ func Parse(path string) (Config, error) {
 			// throttling, positive sets the niceness.
 			if n, err := strconv.Atoi(v); err == nil {
 				cfg.AgentNice = n
-			}
-		case "WALLFACER_OVERSIGHT_INTERVAL":
-			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-				cfg.OversightInterval = n
 			}
 		case "WALLFACER_AGENT_SESSION_WINDOW_DAYS":
 			// 0 means "all time"; negative values are rejected silently (keeps
@@ -294,21 +288,20 @@ type Updates struct {
 	ReviewModel   *string
 	SmallModel    *string
 
-	MaxParallel       *string
-	MaxChecks         *string
-	MaxAgents         *string
-	AgentNice         *string
-	OversightInterval *string
-	TerminalEnabled   *string
-	KeepAwake         *string
-	LookForUpdates    *string
-	NotifyWaiting     *string
-	NotifyFailing     *string
-	NotifyProduction  *string
-	NotifyDay         *string
-	GitHubURL         *string
-	GitHubClientID    *string
-	GitHubApp         *string
+	MaxParallel      *string
+	MaxChecks        *string
+	MaxAgents        *string
+	AgentNice        *string
+	TerminalEnabled  *string
+	KeepAwake        *string
+	LookForUpdates   *string
+	NotifyWaiting    *string
+	NotifyFailing    *string
+	NotifyProduction *string
+	NotifyDay        *string
+	GitHubURL        *string
+	GitHubClientID   *string
+	GitHubApp        *string
 }
 
 // Update merges changes into the env file at path.
@@ -316,32 +309,31 @@ type Updates struct {
 // Comments and unrecognized keys are preserved verbatim.
 func Update(path string, u Updates) error {
 	updates := map[string]*string{
-		secretModeKey:                  u.SecretStore,
-		"CLAUDE_CODE_OAUTH_TOKEN":      u.OAuthToken,
-		"ANTHROPIC_API_KEY":            u.APIKey,
-		"ANTHROPIC_BASE_URL":           u.BaseURL,
-		"WALLFACER_SERVER_API_KEY":     u.ServerAPIKey,
-		"OPENAI_API_KEY":               u.OpenAIAPIKey,
-		"OPENAI_BASE_URL":              u.OpenAIBaseURL,
-		"CURSOR_API_KEY":               u.CursorAPIKey,
-		"WALLFACER_MODEL":              u.Model,
-		"WALLFACER_REVIEW_MODEL":       u.ReviewModel,
-		"WALLFACER_SMALL_MODEL":        u.SmallModel,
-		"WALLFACER_MAX_PARALLEL":       u.MaxParallel,
-		"WALLFACER_MAX_CHECKS":         u.MaxChecks,
-		"WALLFACER_MAX_AGENTS":         u.MaxAgents,
-		"WALLFACER_AGENT_NICE":         u.AgentNice,
-		"WALLFACER_OVERSIGHT_INTERVAL": u.OversightInterval,
-		"WALLFACER_TERMINAL_ENABLED":   u.TerminalEnabled,
-		"WALLFACER_KEEP_AWAKE":         u.KeepAwake,
-		"WALLFACER_LOOK_FOR_UPDATES":   u.LookForUpdates,
-		"WALLFACER_NOTIFY_WAITING":     u.NotifyWaiting,
-		"WALLFACER_NOTIFY_FAILING":     u.NotifyFailing,
-		"WALLFACER_NOTIFY_PRODUCTION":  u.NotifyProduction,
-		"WALLFACER_NOTIFY_DAY":         u.NotifyDay,
-		"WALLFACER_GITHUB_URL":         u.GitHubURL,
-		"WALLFACER_GITHUB_CLIENT_ID":   u.GitHubClientID,
-		"WALLFACER_GITHUB_APP":         u.GitHubApp,
+		secretModeKey:                 u.SecretStore,
+		"CLAUDE_CODE_OAUTH_TOKEN":     u.OAuthToken,
+		"ANTHROPIC_API_KEY":           u.APIKey,
+		"ANTHROPIC_BASE_URL":          u.BaseURL,
+		"WALLFACER_SERVER_API_KEY":    u.ServerAPIKey,
+		"OPENAI_API_KEY":              u.OpenAIAPIKey,
+		"OPENAI_BASE_URL":             u.OpenAIBaseURL,
+		"CURSOR_API_KEY":              u.CursorAPIKey,
+		"WALLFACER_MODEL":             u.Model,
+		"WALLFACER_REVIEW_MODEL":      u.ReviewModel,
+		"WALLFACER_SMALL_MODEL":       u.SmallModel,
+		"WALLFACER_MAX_PARALLEL":      u.MaxParallel,
+		"WALLFACER_MAX_CHECKS":        u.MaxChecks,
+		"WALLFACER_MAX_AGENTS":        u.MaxAgents,
+		"WALLFACER_AGENT_NICE":        u.AgentNice,
+		"WALLFACER_TERMINAL_ENABLED":  u.TerminalEnabled,
+		"WALLFACER_KEEP_AWAKE":        u.KeepAwake,
+		"WALLFACER_LOOK_FOR_UPDATES":  u.LookForUpdates,
+		"WALLFACER_NOTIFY_WAITING":    u.NotifyWaiting,
+		"WALLFACER_NOTIFY_FAILING":    u.NotifyFailing,
+		"WALLFACER_NOTIFY_PRODUCTION": u.NotifyProduction,
+		"WALLFACER_NOTIFY_DAY":        u.NotifyDay,
+		"WALLFACER_GITHUB_URL":        u.GitHubURL,
+		"WALLFACER_GITHUB_CLIENT_ID":  u.GitHubClientID,
+		"WALLFACER_GITHUB_APP":        u.GitHubApp,
 	}
 	return updateFile(path, updates)
 }

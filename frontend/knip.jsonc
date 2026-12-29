@@ -1,0 +1,15 @@
+// What `make lint-dead` does not hold against the console. Every entry says why. The marks
+// (!) name what the page itself consists of: the second run looks at that alone, so what
+// only a test uses is found as well.
+{
+  "entry": [
+    // Run by scripts/ui-test.sh and `make film`, not by the page.
+    "scripts/**/*.mjs"
+  ],
+  "project": ["src/**/*.{ts,vue}!", "!src/**/*.test.ts!", "tests/**/*.ts", "scripts/**/*.mjs"],
+  // Installed by scripts/ui-test.sh from scripts/ui-shots/package.json, because it is large
+  // and only that test needs it.
+  "ignoreDependencies": ["playwright"],
+  // What only its own file uses is not dead, its export is only a word too many.
+  "ignoreExportsUsedInFile": true
+}

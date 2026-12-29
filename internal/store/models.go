@@ -245,14 +245,6 @@ var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusCancelled:  {TaskStatusBacklog},
 })
 
-// PayloadLimits holds the effective pruning limits for the two
-// unboundedly-growing task slice fields. Values are exposed via GET /api/config
-// so the UI can display "showing last N entries" contextual messages.
-type PayloadLimits struct {
-	RetryHistory  int `json:"retry_history"`
-	PromptHistory int `json:"prompt_history"`
-}
-
 //go:generate go run ../../scripts/gen-clone.go
 
 // Task is the core domain model: a unit of work executed by an agent.
@@ -434,11 +426,6 @@ type Task struct {
 	// Empty when the task has not failed.
 	FailureCategory FailureCategory `json:"failure_category,omitempty"`
 
-	// TruncatedTurns records turn numbers whose stdout or stderr was truncated
-	// by the server-side WALLFACER_MAX_TURN_OUTPUT_BYTES budget. Set
-	// automatically by SaveTurnOutput when truncation occurs.
-	TruncatedTurns []int `json:"truncated_turns,omitempty"`
-
 	// AutoRetryBudget maps each FailureCategory to the number of automatic
 	// retries remaining for that category. Spent by AutoRetryTask.
 	// Nil or missing key means zero budget (no auto-retry for that category).
@@ -447,11 +434,6 @@ type Task struct {
 	// AutoRetryCount is the total number of auto-retries consumed across all
 	// categories. Capped at MaxAutoRetries.
 	AutoRetryCount int `json:"auto_retry_count,omitzero"`
-
-	// LastFetchError is the most recent git fetch error message, cleared on success.
-	LastFetchError string `json:"last_fetch_error,omitempty"`
-	// LastFetchErrorAt is when the last fetch failure was recorded.
-	LastFetchErrorAt *time.Time `json:"last_fetch_error_at,omitempty"`
 
 	// Routine fields — only set when Kind == TaskKindRoutine. A routine card is
 	// a schedule template, not an executable task; the scheduler engine in

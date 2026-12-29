@@ -8,8 +8,6 @@ import (
 	"maps"
 	"net/http"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -160,7 +158,6 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"Logout":       {serve: e.account.Logout},
 		"LogoutNotify": {serve: e.account.LogoutNotify},
 		"AuthMe":       {serve: e.account.AuthMe},
-		"AuthOrgs":     {serve: e.account.AuthOrgs},
 		"SwitchOrg":    {serve: e.account.SwitchOrg},
 
 		// Sign-in with a device code (RFC 8628). Where the token has no place to be
@@ -222,29 +219,27 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetProductionError": {board: (*handler.Board).GetProductionError},
 		"PutErrorAside":      {board: (*handler.Board).PutErrorAside},
 
-		"MakeRelease":         {board: (*handler.Board).MakeRelease},
-		"ReleaseRuns":         {board: (*handler.Board).ReleaseRuns},
-		"ShippingChecks":      {board: (*handler.Board).ShippingChecks},
-		"ShippingCheckLog":    {board: (*handler.Board).ShippingCheckLog},
-		"ShippingReviews":     {board: (*handler.Board).ShippingReviews},
-		"PullToReview":        {board: (*handler.Board).PullToReview},
-		"PullReading":         {board: (*handler.Board).PullReading},
-		"ReadPull":            {board: (*handler.Board).ReadPull},
-		"PostReview":          {board: (*handler.Board).PostReview},
-		"AnswerReview":        {board: (*handler.Board).AnswerReview},
-		"RunCheckAgain":       {board: (*handler.Board).RunCheckAgain},
-		"MergePull":           {board: (*handler.Board).MergePull},
-		"TellOfPull":          {board: (*handler.Board).TellOfPull},
-		"ContinuePull":        {board: (*handler.Board).ContinuePull, needsFolder: true},
-		"RepairBranch":        {board: (*handler.Board).RepairBranch},
-		"TaskShipping":        {board: handler.WithTask((*handler.Board).TaskShipping)},
-		"TaskPRStatus":        {board: handler.WithTask((*handler.Board).TaskPRStatus)},
-		"GitHubConnection":    {serve: h.GitHubConnection},
-		"GitHubConnect":       {serve: h.GitHubConnect},
-		"GitHubDisconnect":    {serve: h.GitHubDisconnect},
-		"SetGitHubApp":        {serve: h.SetGitHubApp},
-		"GitHubCreatePull":    {serve: h.GitHubCreatePull},
-		"GitHubCreateComment": {serve: h.GitHubCreateComment},
+		"MakeRelease":      {board: (*handler.Board).MakeRelease},
+		"ReleaseRuns":      {board: (*handler.Board).ReleaseRuns},
+		"ShippingChecks":   {board: (*handler.Board).ShippingChecks},
+		"ShippingCheckLog": {board: (*handler.Board).ShippingCheckLog},
+		"ShippingReviews":  {board: (*handler.Board).ShippingReviews},
+		"PullToReview":     {board: (*handler.Board).PullToReview},
+		"PullReading":      {board: (*handler.Board).PullReading},
+		"ReadPull":         {board: (*handler.Board).ReadPull},
+		"PostReview":       {board: (*handler.Board).PostReview},
+		"AnswerReview":     {board: (*handler.Board).AnswerReview},
+		"RunCheckAgain":    {board: (*handler.Board).RunCheckAgain},
+		"MergePull":        {board: (*handler.Board).MergePull},
+		"TellOfPull":       {board: (*handler.Board).TellOfPull},
+		"ContinuePull":     {board: (*handler.Board).ContinuePull, needsFolder: true},
+		"RepairBranch":     {board: (*handler.Board).RepairBranch},
+		"TaskShipping":     {board: handler.WithTask((*handler.Board).TaskShipping)},
+		"TaskPRStatus":     {board: handler.WithTask((*handler.Board).TaskPRStatus)},
+		"GitHubConnection": {serve: h.GitHubConnection},
+		"GitHubConnect":    {serve: h.GitHubConnect},
+		"GitHubDisconnect": {serve: h.GitHubDisconnect},
+		"SetGitHubApp":     {serve: h.SetGitHubApp},
 
 		// Linear, with the key of the person, which is on this computer as well.
 		"LinearConnection": {serve: h.LinearConnection},
@@ -258,13 +253,11 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[string]endpoint {
 	return map[string]endpoint{
 		// Debug & monitoring.
-		"Health":            {serve: h.Health},
-		"GetSpanStats":      {board: (*handler.Board).GetSpanStats},
-		"GetRuntimeStatus":  {serve: h.GetRuntimeStatus},
-		"GetStorage":        {serve: h.GetStorage},
-		"FreeStorage":       {serve: h.FreeStorage},
-		"BoardManifest":     {board: (*handler.Board).BoardManifest},
-		"TaskBoardManifest": {board: handler.WithTask((*handler.Board).TaskBoardManifest)},
+		"Health":           {serve: h.Health},
+		"GetSpanStats":     {board: (*handler.Board).GetSpanStats},
+		"GetRuntimeStatus": {serve: h.GetRuntimeStatus},
+		"GetStorage":       {serve: h.GetStorage},
+		"FreeStorage":      {serve: h.FreeStorage},
 
 		// File listing.
 		"GetFiles": {board: (*handler.Board).GetFiles},
@@ -337,9 +330,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"OpenLive": {serve: live.Over(all, fromOwnPage)},
 
 		// The agent session and its messages.
-		"GetAgentSessionStatus": {board: (*handler.Board).GetAgentSessionStatus},
-		"StartAgentSession":     {board: (*handler.Board).StartAgentSession},
-		"StopAgentSession":      {board: (*handler.Board).StopAgentSession},
 		"GetAgentMessages":      {board: (*handler.Board).GetAgentMessages},
 		"SendAgentMessage":      {board: (*handler.Board).SendAgentMessage},
 		"ClearAgentMessages":    {board: (*handler.Board).ClearAgentMessages},
@@ -348,7 +338,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"UndoPlanningRound":     {board: (*handler.Board).UndoPlanningRound},
 		"GetAgentCommands":      {board: (*handler.Board).GetAgentCommands},
 		"GetChatStarts":         {board: (*handler.Board).GetChatStarts},
-		"UpdateTaskPromptTool":  {board: (*handler.Board).UpdateTaskPromptTool},
 
 		// The list of agent sessions.
 		"ListAgentSessions":   {board: (*handler.Board).ListAgentSessions},
@@ -406,8 +395,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"GitCreateBranch":    {board: (*handler.Board).GitCreateBranch},
 
 		// Usage & statistics.
-		"GetUsageStats": {board: (*handler.Board).GetUsageStats},
-		"GetStats":      {board: (*handler.Board).GetStats},
+		"GetStats": {board: (*handler.Board).GetStats},
 
 		// All tasks.
 		"ListTasks":                {board: (*handler.Board).ListTasks},
@@ -456,10 +444,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"TaskDiff":     {board: handler.WithTask((*handler.Board).TaskDiff)},
 		"StreamLogs":   {board: handler.WithTask((*handler.Board).StreamLogs)},
 		"GetTurnUsage": {board: handler.WithTask((*handler.Board).GetTurnUsage)},
-
-		"ServeOutput": {board: handler.WithTask(func(b *handler.Board, w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-			b.ServeOutput(w, r, id, r.PathValue("filename"))
-		})},
 
 		"ServeHookOutput": {board: handler.WithTask((*handler.Board).ServeHookOutput)},
 

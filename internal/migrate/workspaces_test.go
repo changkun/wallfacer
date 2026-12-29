@@ -259,6 +259,29 @@ func TestASetupCommandBecomesAHook(t *testing.T) {
 }
 
 // What has the first form already is not converted into it again.
+// Until the fourth form there was a switch for checks that fail and one for reviews.
+func TestTwoSwitchesBecomeOne(t *testing.T) {
+	list := []map[string]any{{"id": "none"}}
+	want := map[string]bool{"none": false}
+	for _, repair := range []bool{true, false} {
+		for _, revise := range []bool{true, false} {
+			id := fmt.Sprint(repair, revise)
+			list = append(list, map[string]any{"id": id, "folders": []string{"/a"}, "data_key": "k", "repair": repair, "revise": revise, "autosync": true, "autosubmit": true})
+			want[id] = repair || revise
+		}
+	}
+	h := homeWith(t, map[string]string{"format.json": `{"format":3}`, "workspaces.json": inJSON(t, list)}).migrated()
+	for _, ws := range h.workspaces() {
+		if is := ws.Switches(); (is.Repair != nil && *is.Repair) != want[ws.ID] || ws.ID != "none" && !*is.Autosubmit {
+			t.Errorf("%s has %+v", ws.ID, is)
+		}
+	}
+	if file := h.read("workspaces.json"); strings.Contains(file, "revise") || strings.Contains(file, "autosync") {
+		t.Errorf("switches that are gone are still there:\n%s", file)
+	}
+	homeWith(t, map[string]string{"format.json": `{"format":3}`}).migrated() // without any workspace
+}
+
 func TestOnlyWhatChangedSinceTheFirstForm(t *testing.T) {
 	const task, workspaces = `{"id":"` + aTask + `","prompt":"As it is","sandbox":"claude"}`, `[{"id":"w1","folders":["/a"],"shown_to":"o1"}]`
 	h := homeWith(t, map[string]string{

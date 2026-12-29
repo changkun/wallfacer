@@ -1,11 +1,10 @@
 // The notes of the open workspace, as the server has them.
 import { withAuthToken } from '../api/client';
-import type { Note, NoteEntry, NoteProposal, NoteTranscript, PlannedEvent } from '../api/types.gen';
+import type { Note, NoteEntry, NoteProposal, PlannedEvent } from '../api/types.gen';
 import { call, type BodyOf } from '../stores/call';
 import { inWorkspace } from '../stores/openWorkspace';
 
 export type { Note, NoteEntry as Entry, NoteProposal as Proposal };
-export type Line = NoteTranscript['lines'][number];
 export type NewNote = BodyOf<'POST /notes'>;
 
 export const listNotes = async (search: string, signal: AbortSignal) => (await call('GET /notes', { query: { q: search || undefined }, signal })).notes;

@@ -5,7 +5,8 @@ import { useRouter } from 'vue-router';
 import { NOTES } from '../lib/links';
 import { useTeamStore } from '../team/team';
 import { useAction } from '../ui/action';
-import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import type { MenuItem } from '../ui/AppMenu.vue';
+import BarMenu from '../ui/BarMenu.vue';
 import { useDialogStore } from '../ui/dialog';
 import { deleteNote, readNote, shareNote, takeNoteBack, type Note } from './server';
 import { canTakeBack, isCopy } from './shared';
@@ -54,5 +55,5 @@ const does = { share: () => sharing.run(), takeBack: () => takingBack.run(), del
 </script>
 
 <template>
-  <AppMenu v-if="items.length" :items="items" label="More actions" button-class="icon-btn" :disabled="busy" @select="does[$event]()" />
+  <BarMenu v-if="items.length" :items="items" label="More actions" button-class="icon-btn" :disabled="busy" @select="does[$event]()" />
 </template>

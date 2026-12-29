@@ -31,12 +31,6 @@ func TestAutomation_LeavesTasksOfOthers(t *testing.T) {
 		goes func(a *api, id uuid.UUID) bool // whether it went on, if that is not its status
 	}{
 		"autosubmit": {seed: waits},
-		"autosync": {seed: func(t *testing.T, a *api, repo string) uuid.UUID {
-			id := waits(t, a, repo)
-			commitFile(t, repo, id.String(), "new\n")
-			git(t, repo, "push", "-q", "origin", "main")
-			return id
-		}, goes: func(a *api, id uuid.UUID) bool { return a.r.wasSynced(id) }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -97,7 +91,7 @@ func TestAutomation_TellsNoTaskOfOthers(t *testing.T) {
 	f := newShippingFixture(t, byTag)
 	id := f.pullOfTask(t, map[string]any{"authorCanPushToRepository": true})
 	f.leaves(t, id)
-	f.switchOn(t, "repair", "revise")
+	f.switchOn(t, "repair")
 	if task := f.taskNow(t, id); len(task.Inbox) != 0 || task.Status != store.TaskStatusWaiting {
 		t.Errorf("the task is %s and told %+v", task.Status, task.Inbox)
 	}

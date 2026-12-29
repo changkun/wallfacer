@@ -8,7 +8,9 @@ import { plural } from '../../lib/format';
 import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppSegments from '../../ui/AppSegments.vue';
+import AtFoot from '../../ui/AtFoot.vue';
 import MarkdownField from '../../ui/markdown/MarkdownField.vue';
+import SendButton from '../../ui/SendButton.vue';
 import { hint, matches } from '../../ui/shortcuts';
 import type { DiffFile } from '../../task/open/diff';
 import { idOf, isShown, reviewOf, useReviewStore, type Pull, type PullPlace } from './draft';
@@ -30,6 +32,7 @@ const comments = computed(() => [...draft.value.comments].sort((a, b) => (order.
 const review = computed(() => reviewOf(props.place, props.pull, props.files, draft.value));
 const problem = computed(() => (review.value.verdict === 'approve' || review.value.text || review.value.comments.length ? '' : 'Write a review or a comment first.'));
 
+const verb = computed(() => (review.value.comments.length ? `Post with ${plural(review.value.comments.length, 'comment')}` : 'Post'));
 const posting = useAction(() => reviews.post(props.place, props.pull, props.files), { failed: 'The review was not posted.', done: 'Review posted on GitHub', inline: true });
 async function post() {
   if (!problem.value && await posting.run()) emit('posted');
@@ -42,23 +45,25 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <form class="review" aria-label="Your review" @submit.prevent="post" @keydown="onKeydown">
-    <ul v-if="comments.length" class="review__comments" aria-label="Comments">
-      <li v-for="c in comments" :key="c.at">
-        <button type="button" class="review__comment" :disabled="!isShown(files, c)" :title="isShown(files, c) ? `Show ${c.path}, line ${c.line}` : 'This line is no longer in the changes. The comment is posted with your text.'" @click="emit('show', c.at)">
-          <span class="review__says">{{ c.text.trim().split('\n')[0] || 'Empty comment' }}</span>
-          <span class="review__place">{{ c.path.split('/').at(-1) }}:{{ c.line }}</span>
-        </button>
-        <button type="button" class="icon-btn sm" :aria-label="`Remove the comment on ${c.path}, line ${c.line}`" title="Remove" @click="reviews.remove(id, c.at)"><AppIcon name="close" :size="12" /></button>
-      </li>
-    </ul>
-    <MarkdownField v-model="text" :rows="3" :sources="[fileSource]" label="Review text" placeholder="Write a review" />
-    <AppSegments v-if="!pull.mine" v-model="verdict" label="Review decision" :options="VERDICTS" />
-    <button type="submit" class="btn" :disabled="!!problem || posting.busy()" :title="problem || hint('submit')">
-      {{ posting.busy() ? 'Posting…' : review.comments.length ? `Post with ${plural(review.comments.length, 'comment')}` : 'Post' }}
-    </button>
-    <p v-if="posting.error.value" class="review__error" role="alert">{{ posting.error.value }}</p>
-  </form>
+  <AtFoot v-slot="{ there }">
+    <form class="review" :class="{ 'review--there': there, 'review--undecided': verdict === 'comment' }" aria-label="Your review" @submit.prevent="post" @keydown="onKeydown">
+      <ul v-if="comments.length" class="review__comments" aria-label="Comments">
+        <li v-for="c in comments" :key="c.at">
+          <button type="button" class="review__comment" :disabled="!isShown(files, c)" :title="isShown(files, c) ? `Show ${c.path}, line ${c.line}` : 'This line is no longer in the changes. The comment is posted with your text.'" @click="emit('show', c.at)">
+            <span class="review__says">{{ c.text.trim().split('\n')[0] || 'Empty comment' }}</span>
+            <span class="review__place">{{ c.path.split('/').at(-1) }}:{{ c.line }}</span>
+          </button>
+          <button type="button" class="icon-btn sm" :aria-label="`Remove the comment on ${c.path}, line ${c.line}`" title="Remove" @click="reviews.remove(id, c.at)"><AppIcon name="close" :size="12" /></button>
+        </li>
+      </ul>
+      <MarkdownField v-model="text" :rows="3" :sources="[fileSource]" label="Review text" placeholder="Write a review">
+        <SendButton v-if="there" type="submit" :label="verb" :disabled="!!problem" :busy="posting.busy()" />
+      </MarkdownField>
+      <AppSegments v-if="!pull.mine" v-model="verdict" label="Review decision" :options="VERDICTS" @mousedown="there && $event.preventDefault()" />
+      <button v-if="!there" type="submit" class="btn" :disabled="!!problem || posting.busy()" :title="problem || hint('submit')">{{ posting.busy() ? 'Posting…' : verb }}</button>
+      <p v-if="posting.error.value" class="review__error" role="alert">{{ posting.error.value }}</p>
+    </form>
+  </AtFoot>
 </template>
 
 <style scoped>
@@ -70,6 +75,21 @@ function onKeydown(e: KeyboardEvent) {
 }
 .review > .md-field {
   align-self: stretch;
+}
+/* At the foot of a phone, what it decides stands over the text. */
+.review--there {
+  align-items: stretch;
+  gap: 8px;
+}
+.review--there > .seg {
+  order: -1;
+}
+.review--there.review--undecided:has(.md-field--resting) > .seg {
+  display: none;
+}
+.review--there > .review__comments {
+  max-height: 88px;
+  overflow-y: auto;
 }
 .review__comments {
   align-self: stretch;

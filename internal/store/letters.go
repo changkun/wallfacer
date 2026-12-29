@@ -29,8 +29,6 @@ type Question struct {
 }
 
 // A Letter is a message on the timeline of the task that has written it.
-//
-//ts:export
 type Letter struct {
 	Message
 	To Sender `json:"to"`

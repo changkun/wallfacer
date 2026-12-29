@@ -339,9 +339,6 @@ func (m *MockRunner) CleanupWorktrees(taskID uuid.UUID, _ map[string]string, _ s
 	m.mu.Unlock()
 }
 
-// CollectWorktrees is a no-op mock.
-func (m *MockRunner) CollectWorktrees() {}
-
 // ListProcesses returns an empty list.
 func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, nil }
 
@@ -399,11 +396,6 @@ func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
 // GenerateOversightBackground is a no-op in the mock.
 func (m *MockRunner) GenerateOversightBackground(_ uuid.UUID) {}
 
-// GenerateBoardManifest returns an empty manifest in the mock.
-func (m *MockRunner) GenerateBoardManifest(_ string, _ uuid.UUID, _ bool) (*runner.BoardManifest, error) {
-	return &runner.BoardManifest{}, nil
-}
-
 // Programs are the places of programs that are on this computer and that no test starts:
 // those of the harnesses, and of all of them when none is named.
 func Programs(ids ...harness.ID) harness.Binaries {
@@ -451,9 +443,6 @@ func (m *MockRunner) Reading() [][]string {
 	defer m.mu.Unlock()
 	return slices.Clone(m.ReadBy)
 }
-
-// ShutdownCtx returns a background context in the mock.
-func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }
 
 // EnvFile returns the configured env file path.
 func (m *MockRunner) EnvFile() string { return m.EnvFilePath }

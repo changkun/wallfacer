@@ -32,7 +32,6 @@ func deepCloneTask(t *Task) Task {
 	cp.Merges = slices.Clone(t.Merges)
 	cp.Tags = slices.Clone(t.Tags)
 	cp.DependsOn = slices.Clone(t.DependsOn)
-	cp.TruncatedTurns = slices.Clone(t.TruncatedTurns)
 	cp.Conversations = maps.Clone(t.Conversations)
 	cp.SandboxByActivity = maps.Clone(t.SandboxByActivity)
 	cp.UsageBreakdown = maps.Clone(t.UsageBreakdown)
@@ -101,10 +100,6 @@ func deepCloneTask(t *Task) Task {
 	if t.QueuedAt != nil {
 		queuedAt := *t.QueuedAt
 		cp.QueuedAt = &queuedAt
-	}
-	if t.LastFetchErrorAt != nil {
-		lastFetchErrorAt := *t.LastFetchErrorAt
-		cp.LastFetchErrorAt = &lastFetchErrorAt
 	}
 	if t.RoutineDaily != nil {
 		routineDaily := *t.RoutineDaily

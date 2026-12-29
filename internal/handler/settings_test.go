@@ -12,13 +12,12 @@ import (
 )
 
 type settings struct {
-	APIKey           string `json:"api_key"`
-	OAuthToken       string `json:"oauth_token"`
-	OpenAIAPIKey     string `json:"openai_api_key"`
-	Model            string `json:"model"`
-	MaxAgents        int    `json:"max_agents"`
-	AgentNice        int    `json:"agent_nice"`
-	OversightMinutes int    `json:"oversight_interval"`
+	APIKey       string `json:"api_key"`
+	OAuthToken   string `json:"oauth_token"`
+	OpenAIAPIKey string `json:"openai_api_key"`
+	Model        string `json:"model"`
+	MaxAgents    int    `json:"max_agents"`
+	AgentNice    int    `json:"agent_nice"`
 }
 
 // A number that a setting cannot hold is refused with its range, and nothing of
@@ -33,7 +32,6 @@ func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
 		"max_checks":         {[]string{"1", "3"}, []string{"0", "1.5"}, `"min":1`},
 		"max_agents":         {[]string{"0", "7"}, []string{"-3"}, `"min":0`},
 		"agent_nice":         {[]string{"-1", "5", "19"}, []string{"-9", "40"}, `"max":19`},
-		"oversight_interval": {[]string{"0", "60", "120"}, []string{"-5", "500"}, `"max":120`},
 	} {
 		t.Run(field, func(t *testing.T) {
 			a := newAPI(t)

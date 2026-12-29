@@ -64,11 +64,11 @@ func TestStats_ChatsOfTheWorkspacesOfTheCaller(t *testing.T) {
 	if len(chats) != 2 {
 		t.Fatalf("the chats of %d workspaces are counted, want 2: %s", len(chats), rec.Body)
 	}
-	if got := chats[unnamed]; got.Label != filepath.Base(folder) || !slices.Equal(got.Paths, []string{folder}) || got.RoundCount != 1 || got.Usage.CostUSD != 0.5 {
+	if got := chats[unnamed]; got.Label != filepath.Base(folder) || !slices.Equal(got.Paths, []string{folder}) || got.Usage.CostUSD != 0.5 {
 		t.Errorf("the workspace without a name has %+v", got)
 	}
 	got := chats[named]
-	if want := (handler.UsageStat{CostUSD: 0.03, InputTokens: 30, OutputTokens: 13, CacheReadTokens: 3, CacheCreationTokens: 2, Count: 2}); got.Usage != want || got.RoundCount != 2 || got.Label != "Parser" {
+	if want := (handler.UsageStat{CostUSD: 0.03, InputTokens: 30, OutputTokens: 13, CacheReadTokens: 3, CacheCreationTokens: 2, Count: 2}); got.Usage != want || got.Label != "Parser" {
 		t.Errorf("the workspace has %+v, want %+v", got, want)
 	}
 	if len(got.Timeline) != 2 || !got.Timeline[0].Timestamp.Equal(base) || got.Timeline[0].Tokens != 15 {

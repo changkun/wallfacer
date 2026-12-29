@@ -185,26 +185,6 @@ func TestRules_ARoutineGoesOn(t *testing.T) {
 	})
 }
 
-// TestRules_WhatIsJudgedWithoutAPerson brings work up to date only when the automation may do more
-// than start.
-func TestRules_WhatIsJudgedWithoutAPerson(t *testing.T) {
-	t.Parallel()
-	repo := atHost(t)
-	behind := addWorktree(t, repo, "task/behind")
-	commitFile(t, repo, "new.txt", "new\n")
-	git(t, repo, "push", "-q", "origin", "main")
-	a := newAPI(t, repo).follows(t, repo)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, behind)
-
-	for alone, synced := range map[rules.Alone]bool{rules.AloneStart: false, rules.AloneJudge: true} {
-		a.says(t, rules.Rules{Alone: alone})
-		a.switchOn(t, "autosync")
-		if a.r.wasSynced(id) != synced {
-			t.Errorf("with %q the work was brought up to date: %v", alone, !synced)
-		}
-	}
-}
-
 // TestRules_WhatNeedsThePerson tells them when it is a rule that keeps a task from going on.
 func TestRules_WhatNeedsThePerson(t *testing.T) {
 	t.Parallel()
@@ -374,9 +354,9 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	team.saysTo(t, true, rules.Rules{Land: rules.ByMerger})
 	next(`"lands":{` + toJSON(t, f.repo) + `:"pull"},"idle":[]`)
 	team.says(t, rules.Rules{Alone: rules.AloneStart})
-	next(`"idle":["autosubmit","autosync"]`)
+	next(`"idle":["autosubmit"]`)
 	team.says(t, rules.Rules{Alone: rules.AloneNothing})
-	next(`"idle":["autoimplement","autosubmit","autosync","repair","revise"]`)
+	next(`"idle":["autoimplement","autosubmit","repair"]`)
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")

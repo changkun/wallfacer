@@ -1,24 +1,17 @@
 <script setup lang="ts">
 // What Wallfacer does by itself in the open workspace, each with its switch.
-import { computed } from 'vue';
 import { call } from '../stores/call';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useRulesStore } from '../rules/rules';
-import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { AUTOMATION, useAutomation, useStopped, type Automation } from './automation';
+import { useAutomation, useRows, useStopped, type Automation } from './automation';
 
-const config = useConfigStore();
 const workspace = useOpenWorkspaceStore();
 const automation = useAutomation();
 const stopped = useStopped();
 const rules = useRulesStore();
-const possible = computed(() => AUTOMATION.filter(({ id }) => {
-  if (id === 'review') return config.server?.review_supported !== false; // not on every system
-  if (id === 'repair' || id === 'revise') return !!workspace.state?.github?.length;
-  return true;
-}));
+const rows = useRows();
 const saving = useAction(async (id: Automation, on: boolean) => {
   const before = workspace.state;
   const now = await call('PUT /automation', { body: { [id]: on } });
@@ -29,7 +22,7 @@ const saving = useAction(async (id: Automation, on: boolean) => {
 
 <template>
   <ul class="automation-switches">
-    <li v-for="a in possible" :key="a.id" class="row">
+    <li v-for="a in rows" :key="a.id" class="row">
       <span class="row-main">
         <span class="row-title">{{ a.label }}</span>
         <details v-if="stopped.has(a.id)">

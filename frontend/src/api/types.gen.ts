@@ -95,12 +95,6 @@ export interface AccountTestResponse {
   at: string;
 }
 
-/** ActivityCounter holds per-activity create/exec counts. */
-export interface ActivityCounter {
-  creates: number;
-  execs: number;
-}
-
 /** Choice is what was chosen for an agent. The zero value leaves it to the settings. */
 export interface AgentChoice {
   /** see [AccountOf] */
@@ -194,16 +188,7 @@ export interface AgentSessionGroupStat {
   label: string;
   paths: string[];
   usage: UsageStat;
-  round_count: number;
   timeline: RoundPoint[];
-}
-
-export interface AgentSessionStatus {
-  running: boolean;
-}
-
-export interface AgentSessionStopped {
-  stopped: boolean;
 }
 
 /** ToolCall is the use of a tool. */
@@ -285,13 +270,11 @@ export interface AttachedFile {
 export interface AutomationSwitches {
   autoimplement: boolean;
   autosubmit: boolean;
-  autosync: boolean;
   /**
-   * Repair and Revise send the agent what the host says about its work: checks
-   * that fail, and reviews.
+   * Repair sends the agent what the host says about its work: checks that fail, conflicts,
+   * and reviews of people who may write to the repository.
    */
   repair: boolean;
-  revise: boolean;
 }
 
 /** A Fault is why there is no backup. */
@@ -383,45 +366,6 @@ export type BoardEntryKind = 'asked' | 'called_off' | 'changed' | 'declined' | '
 export interface BoardFile extends AttachedFile {
   /** Missing is set by the server for a file that it does not have. */
   missing?: boolean;
-}
-
-/**
- * BoardManifest is the JSON structure written to board.json for each agent
- * that works on a task. It shows the agent the other tasks of its project.
- */
-export interface BoardManifest {
-  generated_at: string;
-  self_task_id: string;
-  tasks: BoardTaskForAgent[];
-  /** Elsewhere are the open tasks of the other projects. */
-  other_projects?: ElsewhereTask[];
-}
-
-/** boardManifestResponse is the JSON envelope returned by the board manifest endpoints. */
-export interface BoardManifestResponse {
-  manifest: BoardManifest | null;
-  size_bytes: number;
-  /** true when indented JSON exceeds 64 KB */
-  size_warn: boolean;
-}
-
-/** A Message is what somebody says about a task. */
-export interface BoardMessage {
-  text: string;
-}
-
-/** An OwnerChange is about who carries a task. */
-export interface BoardOwnerChange {
-  do: BoardOwnerStep;
-  /** To is who is asked to take it, with Ask and, if anybody is, with GiveBack. */
-  to?: string;
-  /**
-   * From is the owner from whom it is taken, with Take, and empty for a task without one.
-   * When it has another owner by now, nothing is taken.
-   */
-  from?: string;
-  /** what is given back with the task */
-  work?: BoardWork[];
 }
 
 /** OwnerStep is what a person does about the owner of a task. */
@@ -560,55 +504,6 @@ export interface BoardTaskDetail extends BoardTask {
   work: BoardWork[];
 }
 
-/**
- * BoardTask is a sanitized view of a single task exposed in board.json.
- * SessionID is deliberately absent to prevent session hijacking.
- */
-export interface BoardTaskForAgent {
-  id: string;
-  short_id: string;
-  title?: string;
-  prompt: string;
-  status: TaskStatus;
-  is_self: boolean;
-  turns: number;
-  result: string | null;
-  stop_reason: string | null;
-  usage: TaskUsage;
-  branch_name?: string;
-  /**
-   * WorktreeMount is the folder of the sibling's first repository. All of them
-   * are in the list of sibling worktrees that the agent gets as well.
-   */
-  worktree_mount: string | null;
-  /**
-   * WaitsFor are the short ids of the tasks that have to be done first, or that
-   * this one has asked something.
-   */
-  waits_for?: string[];
-  /**
-   * Files are those that the task has changed and that are not merged, up to
-   * maxBoardFiles of them. MoreFiles is the number of the others.
-   */
-  files?: string[];
-  more_files?: number;
-  /**
-   * Merged is, by the name of the folder, the last commit of the work that has
-   * landed.
-   */
-  merged?: Record<string, string>;
-  created_at: string;
-  updated_at: string;
-}
-
-/**
- * A Place is that of a task in the backlog: behind another one, or the first when After is
- * empty.
- */
-export interface BoardTaskPlace {
-  after: string;
-}
-
 /** A Status is the state of a task that a computer can say it is in. */
 export type BoardTaskStatus = 'backlog' | 'cancelled' | 'committing' | 'done' | 'failed' | 'in_progress' | 'waiting';
 
@@ -624,15 +519,6 @@ export interface BoardTaskText {
   needs: string[];
   /** those that go with the text */
   files: BoardFile[];
-}
-
-/** A TextChange replaces what a person wrote. */
-export interface BoardTextChange extends BoardTaskText {
-  /**
-   * Version is the one that was changed. When somebody else has changed it since, this
-   * change is refused.
-   */
-  version: number;
 }
 
 /** Work is what an owner before has done in a repository, as the host has it. */
@@ -1137,16 +1023,6 @@ export interface DeviceSignInProgress {
   error?: string;
 }
 
-/**
- * startRequest says for whom the person signs in. Without both, the sign-in
- * service decides.
- */
-export interface DeviceSignInRequest {
-  org_id?: string;
-  /** the personal account, and no organization */
-  personal?: boolean;
-}
-
 export type DeviceStatus = 'denied' | 'done' | 'expired' | 'failed' | 'idle' | 'pending';
 
 /** A Way is an address under which a device may find this computer. */
@@ -1237,13 +1113,6 @@ export interface EditableEvent {
   other_repeat?: boolean;
 }
 
-/** ElsewhereTask is all that an agent sees of a task in another project: to whom it can write. */
-export interface ElsewhereTask {
-  short_id: string;
-  title: string;
-  project: string;
-}
-
 /**
  * envConfigResponse is the JSON representation of the env config sent to the UI.
  * Sensitive tokens are masked so they are never exposed in full over HTTP.
@@ -1270,7 +1139,6 @@ export interface EnvConfig {
   max_checks: number;
   max_agents: number;
   agent_nice: number;
-  oversight_interval: number;
   /** whether the computer is kept awake now */
   keep_awake: boolean;
   /** whether wallfacer looks for a newer release of itself */
@@ -1384,10 +1252,6 @@ export interface ExecutionEnvironment {
 
 /** FailureCategory identifies the root cause of a task failure. */
 export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'hook' | 'model_credential_missing' | 'silent' | 'stopped' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
-
-export interface FileChanged {
-  path: string;
-}
 
 export interface FileEntry {
   name: string;
@@ -1946,11 +1810,6 @@ export interface LaunchBreakerStatus {
   failures: number;
 }
 
-/** A Letter is a message on the timeline of the task that has written it. */
-export interface Letter extends Message {
-  to: Sender;
-}
-
 /**
  * A LineComment is written on a line that the pull request shows. GitHub refuses a review
  * with one on any other line.
@@ -2121,34 +1980,6 @@ export interface Morning {
   at: string;
   /** 0 is Sunday; empty for every day */
   days?: number[];
-}
-
-/** A NamePatch gives a person or an organization another name. */
-export interface NamePatch {
-  name: string;
-}
-
-/** A NewTask is one that somebody writes. */
-export interface NewBoardTask extends BoardTaskText {
-  /** Mine makes whoever writes it the owner. Otherwise Ask is who should take it, or empty. */
-  mine?: boolean;
-  ask?: string;
-  /**
-   * ID and Standing are those of a task that is on a computer already, and ID is empty for
-   * any other one. To write it a second time changes nothing.
-   */
-  id?: string;
-  status: BoardTaskStatus;
-  /** when it was written, its agent started, or it came to rest */
-  since: string;
-  needs_person: boolean;
-  /** the addresses of its pull requests */
-  pulls: string[];
-}
-
-/** NewLead says who leads a project from now on. */
-export interface NewProjectLead {
-  person: string;
 }
 
 /** A NewSpec is a spec that was made in a chat. */
@@ -2388,13 +2219,6 @@ export interface Notice {
   at: string;
 }
 
-/** orgEntry is an organization of the signed-in user. */
-export interface Organization {
-  id: string;
-  name: string;
-  slug?: string;
-}
-
 /** An OrganizationChoice names an organization by its slug. */
 export interface OrganizationChoice {
   organization: string;
@@ -2417,12 +2241,6 @@ export interface OrganizationHere {
 export interface OrganizationLeft {
   /** the server knows it */
   told: boolean;
-}
-
-/** orgsResponse lists the organizations and names the one in use. */
-export interface OrganizationList {
-  orgs: Organization[];
-  current_id: string;
 }
 
 /** An OrganizationMember is a person as the others in an organization see them. */
@@ -2562,16 +2380,6 @@ export interface PageList {
  * every depth. One that names a folder has all that is in it.
  */
 export type Paths = string[];
-
-/**
- * PayloadLimits holds the effective pruning limits for the two
- * unboundedly-growing task slice fields. Values are exposed via GET /api/config
- * so the UI can display "showing last N entries" contextual messages.
- */
-export interface PayloadLimits {
-  retry_history: number;
-  prompt_history: number;
-}
 
 /** phaseStats holds aggregate latency statistics for a single execution phase. */
 export interface PhaseStats {
@@ -2810,11 +2618,6 @@ export interface ProjectSpec {
   folder: string;
   /** in the folder, as "specs/…" */
   path: string;
-}
-
-/** pullComment is a comment that was written. */
-export interface PullComment {
-  html_url: string;
 }
 
 /** A Reading is what agents have found in a pull request, or how far they are. */
@@ -3122,11 +2925,6 @@ export interface ReviewedRequirement {
 /** A Role is what a member may do. */
 export type Role = 'member' | 'owner';
 
-/** A RolePatch gives a member another role. */
-export interface RolePatch {
-  role: Role;
-}
-
 /** RoundPoint is a single point on the chat cost sparkline of a workspace. */
 export interface RoundPoint {
   timestamp: string;
@@ -3261,7 +3059,6 @@ export interface RulesChange {
 export interface RunningAgent {
   task_id: string;
   name: string;
-  state: string;
 }
 
 /**
@@ -3281,7 +3078,6 @@ export interface RuntimeStatusResponse {
   task_states: Record<string, number>;
   active_containers: number;
   container_circuit: LaunchBreakerStatus;
-  worker_stats: WorkerStatsInfo;
   timestamp: string;
 }
 
@@ -3408,12 +3204,6 @@ export interface SharedBoard {
   repositories: string[];
   /** KeysDue is set for its owner when the keys in the repositories are to be new ones. */
   keys_due?: boolean;
-}
-
-/** A BoardChange gives a board another name or another owner. What is empty stays. */
-export interface SharedBoardChange {
-  name?: string;
-  owner?: string;
 }
 
 /** A View is a board as the person who asks sees it. */
@@ -3787,15 +3577,6 @@ export interface SignInAddress {
 }
 
 /**
- * A SignInChoice names a sign-in service by its id, and the page to come back
- * to.
- */
-export interface SignInChoice {
-  service: string;
-  return: string;
-}
-
-/**
  * A SignInFailure is why the browser came back from a service without being
  * signed in. The page it comes back to has it as ?failed=.
  */
@@ -3848,26 +3629,6 @@ export interface SpanStatsResponse {
   tasks_scanned: number;
   spans_total: number;
   throughput: TaskThroughput;
-}
-
-/**
- * Anchor pins a thread to a line or section of a spec. It is computed against
- * the canonical source markdown (never the rendered DOM) so the coordinator and
- * a future git-export path resolve a thread to the same line without a
- * server-side authority on position. LineHash is the primary exact key;
- * SectionPath plus Prefix/Suffix are the fuzzy reposition windows; LineHint and
- * the git SHAs are advisory and never trusted.
- */
-export interface SpecAnchor {
-  section_path: string[];
-  line_hash: string;
-  prefix: string;
-  suffix: string;
-  /** snapshot of the anchored text (triage display) */
-  exact_text: string;
-  line_hint: number;
-  commit_sha?: string;
-  blob_sha?: string;
 }
 
 /** Person is who wrote a comment, as the server that keeps the comments knows them. */
@@ -4482,12 +4243,6 @@ export interface Task {
    */
   failure_category?: FailureCategory;
   /**
-   * TruncatedTurns records turn numbers whose stdout or stderr was truncated
-   * by the server-side WALLFACER_MAX_TURN_OUTPUT_BYTES budget. Set
-   * automatically by SaveTurnOutput when truncation occurs.
-   */
-  truncated_turns?: number[];
-  /**
    * AutoRetryBudget maps each FailureCategory to the number of automatic
    * retries remaining for that category. Spent by AutoRetryTask.
    * Nil or missing key means zero budget (no auto-retry for that category).
@@ -4498,10 +4253,6 @@ export interface Task {
    * categories. Capped at MaxAutoRetries.
    */
   auto_retry_count?: number;
-  /** LastFetchError is the most recent git fetch error message, cleared on success. */
-  last_fetch_error?: string;
-  /** LastFetchErrorAt is when the last fetch failure was recorded. */
-  last_fetch_error_at?: string;
   /**
    * RoutineIntervalSeconds is the fixed interval between scheduled fires.
    * Zero means the routine is paused. Must be >= 60 when set via the API.
@@ -4677,13 +4428,6 @@ export interface TaskPage {
   next: string;
   /** number of archived tasks that match, on all pages */
   total: number;
-}
-
-/** A promptChange is one round of work on the prompt of a task. */
-export interface TaskPromptChange {
-  prev_prompt: string;
-  /** counted over all chats about the task */
-  round: number;
 }
 
 /** taskPromptEntry is the prompt of a task, listed like a file. */
@@ -5003,19 +4747,6 @@ export interface UnreadIssues {
   message: string;
 }
 
-/**
- * usageResponse is the JSON body returned by GET …/usage. The rows of
- * ByStatus and of BySubAgent add up to Total; "unattributed" is the row for what
- * no status or no sub-agent accounts for.
- */
-export interface UsageResponse {
-  total: TaskUsage;
-  by_status: Record<string, TaskUsage>;
-  by_sub_agent: Record<string, TaskUsage>;
-  task_count: number;
-  period_days: number;
-}
-
 /** UsageStat holds aggregated token/cost data for a single bucket. */
 export interface UsageStat {
   cost_usd: number;
@@ -5059,19 +4790,6 @@ export interface WorkVerdict {
   outcome: HookOutcome;
   /** one for each reviewer */
   votes: ReviewVote[];
-}
-
-/**
- * WorkerStatsInfo is a part of the answer of the runtime endpoint. Agents have
- * no workers, so it is always zero.
- */
-export interface WorkerStatsInfo {
-  enabled: boolean;
-  active_workers: number;
-  creates: number;
-  execs: number;
-  fallbacks: number;
-  by_activity?: Record<string, ActivityCounter>;
 }
 
 /** A Run is one run of a workflow in Actions. */
@@ -5172,6 +4890,8 @@ export interface WorkspaceState {
   /** how many of its tasks run at once, 0 for any number */
   parallel_limit: number;
   automation: AutomationSwitches;
+  /** AutomationRows has the switches of these that can do something here, by their names. */
+  automation_rows: string[];
   /** GitHub has the pages of its repositories there. */
   github: string[];
   /**
@@ -5182,7 +4902,6 @@ export interface WorkspaceState {
   /** Linear is whether the person has connected it, also when Linear no longer accepts that. */
   linear: boolean;
   watcher_health: WatcherHealth[];
-  payload_limits: PayloadLimits;
   /**
    * UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
    * list has them.

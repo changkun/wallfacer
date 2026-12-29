@@ -58,6 +58,7 @@ require (
 	go.opentelemetry.io/otel/sdk/log v1.47.0 // indirect
 	go.opentelemetry.io/otel/sdk/metric v1.47.0 // indirect
 	go.opentelemetry.io/proto/otlp v1.11.0 // indirect
+	golang.org/x/telemetry v0.0.0-20261009151841-97e8ea77aa2a // indirect
 	golang.org/x/time v0.15.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
@@ -65,4 +66,7 @@ require (
 	latere.ai/x/ci-gate v0.73.0 // indirect
 )
 
-tool latere.ai/x/ci-gate/cmd/lateregate
+tool (
+	golang.org/x/tools/cmd/deadcode
+	latere.ai/x/ci-gate/cmd/lateregate
+)

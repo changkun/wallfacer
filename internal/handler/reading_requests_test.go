@@ -16,7 +16,7 @@ import (
 func TestReadRequest_UnknownTask(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for _, suffix := range []string{"/diff", "/spans", "/commits", "/oversight", "/hooks/x/verdict", "/board"} {
+	for _, suffix := range []string{"/diff", "/spans", "/commits", "/oversight", "/hooks/x/verdict"} {
 		wantReply(t, a.get(uuid.New(), suffix), http.StatusNotFound, `"code":"task_not_found"`)
 	}
 }
@@ -55,9 +55,6 @@ func TestReadRequest_WhatTheHistoryDoesNotKnow(t *testing.T) {
 		wantReply(t, a.get(id, "/events?"+query), http.StatusBadRequest, `"code":"task_history_query_invalid"`)
 		wantReply(t, a.get(id, "/events?"+query), http.StatusBadRequest, `"field":"`+field+`"`)
 	}
-	wantReply(t, a.get(id, "/outputs/turn-0009.json"), http.StatusNotFound, `"code":"task_output_not_found"`)
-	wantReply(t, a.get(id, "/outputs/..%2f..%2ftask.json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
-	wantReply(t, a.get(id, "/outputs/a..json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
 }
 
 // Session usage outside the asked days is left out.
@@ -70,13 +67,15 @@ func TestReadRequest_StatsForTheLastDays(t *testing.T) {
 	}
 	type stats struct {
 		Sessions map[string]struct {
-			Rounds int `json:"round_count"`
+			Usage struct {
+				Count int `json:"count"`
+			} `json:"usage"`
 		} `json:"agent_sessions"`
 	}
 	for query, want := range map[string]int{"": 2, "?days=7": 1} {
 		rec := a.do(http.MethodGet, "/stats"+query, "")
 		wantReply(t, rec, http.StatusOK, "")
-		if got := decode[stats](t, rec).Sessions[key].Rounds; got != want {
+		if got := decode[stats](t, rec).Sessions[key].Usage.Count; got != want {
 			t.Errorf("stats%s count %d rounds, want %d", query, got, want)
 		}
 	}

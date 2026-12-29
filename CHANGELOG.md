@@ -13,7 +13,7 @@ committed: the commit log already holds that.
 Wallfacer now works for a team. Several people share **one board**, each with agents on a
 computer of their own, and an organization can say what it requires of the work. You choose
 a **model** and no longer a program, and one account is enough, whichever it is. You can try
-a change in a **preview** before you accept it, write **comments** that an agent answers,
+a change in a **preview** before you merge it, write **comments** that an agent answers,
 review pull requests of others, begin a task with an issue on GitHub or in Linear, and see
 what is wrong **in production**. A workspace can have **projects**, and every screen says less.
 
@@ -30,7 +30,7 @@ Before you update:
   version, sign in once more under **Settings › Models**. A sign-in from the terminal, an API key
   and a token of `claude setup-token` go on working; see "Signing in to Claude and OpenAI".
 - **The first start converts the working copies of all tasks**, and v0.8.0 cannot go on with them
-  afterwards. If you may want to go back, first accept the tasks that have begun, also those that
+  afterwards. If you may want to go back, first finish the tasks that have begun, also those that
   failed, or cancel the ones whose changes you do not need.
 - **The first start also deletes the files of tasks that have not changed for 7 days.** Their
   changes stay, but what git ignores is lost. If a `.env` file or a local database is only there,
@@ -39,7 +39,7 @@ Before you update:
   the task** in each. One that only reads is now started so that it changes no files; see "Agents
   and workflows".
 - If you open the console through a proxy or a tunnel, it now asks for a code. Get one under
-  **Settings › Other devices** at the computer where Wallfacer runs. If others could open it in
+  **Settings › Devices** at the computer where Wallfacer runs. If others could open it in
   this way, make a new key as well; see "Fixed".
 - **In a team**, update the server first and then the computers of all members. Save the
   database with `pg_dump` and stop the old server before you start the new one: v0.8.0 does
@@ -192,7 +192,7 @@ Before you update:
 - An icon beside words stands on their line. Some stood above it.
 
 - **A commit opens on one press**, on the Shipping page and in its record: what it does to the
-  files, who accepted it, its task and its checks.
+  files, who merged it, its task and its checks.
 
 - The search and the chat window have the text size of the rest of the console.
 
@@ -308,6 +308,10 @@ Before you update:
   option is documented". A workspace can have several, and a repository can have others. They are
   in the settings of the workspace. The one command under **Shipping** and the one that prepared
   an app for its preview are kept as hooks.
+
+- **A repository can bring its hooks in a file `neutron.yaml`**, so that everybody who works on it
+  has the same ones. Nothing of it runs before you have read and allowed it on your computer, and
+  a file that has changed asks again. A change of this file is never merged without you.
 
 - **Everything that was checked is one list at the task**: the requirements, the hooks, the test and
   the review. A line opens to the output or to what was found.
@@ -507,7 +511,7 @@ Before you update:
 ### Preview
 
 - A task has the tab **Preview**. It starts your app from the working copy of the task and
-  shows its page, so that you can try a change before you accept it. **Without it** shows
+  shows its page, so that you can try a change before you merge it. **Without it** shows
   the app as it is in your own folder.
 
 - Wallfacer proposes how the app starts, from `package.json`, `Makefile`, `Procfile`,
@@ -597,16 +601,16 @@ Before you update:
 
 ### The record
 
-- Commits can say who accepted the work, and what had tested and reviewed it. Switch on
-  **Commits say who accepted the work** in the settings of a workspace. This needs no server.
+- Commits can say who approved the work, and what had tested and reviewed it. Press **Record
+  approval in commits** on the Shipping page, under **Activity**. This needs no server.
 
-- **Record**, at the end of the Shipping page, lists each change on the branch, who accepted it,
-  what had checked it, and the release that has it. It can be narrowed to what was accepted
-  without a person, not tested, landed with an exception, or has no record.
+- **Activity**, on the Shipping page, lists each change on the branch, who approved it, what had
+  checked it, and the release that has it. It can be narrowed to what no person approved, was not
+  tested, has an exception, or is not recorded.
 
 - **A person always looks at changes in** takes files and folders, such as `migrations/`.
-  The automation does not accept work that changes one of them, and you see these changes
-  before you accept it.
+  The automation does not merge work that changes one of them, and you see these changes
+  before you merge it.
 
 - API: `…/shipping/record` has the record, `…/tasks/to-look-at` the tasks that wait for a look,
   and `…/rules/holders` who else holds the rules. `POST …/tasks/{id}/done` takes `looked_at` and
@@ -727,7 +731,7 @@ Before you update:
 ### Rules for a team
 
 - **An owner can say what the organization requires** of the work in its repositories: how
-  it lands, who looks at it before, what agents may do without a person, whose models may
+  it is merged, who looks at it before, what agents may do without a person, whose models may
   read the code, and who makes releases. The rules are on the page of the organization on
   your server, and hold on the computers of all members, also without a connection. The new
   page [Rules](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md) of the
@@ -736,7 +740,7 @@ Before you update:
 - The rules are about repositories. They hold on every board with one of them, shared or
   not, and on no other.
 
-- When the rule on how work lands, on the review by an agent or on releases is in the way, a
+- When the rule on how work is merged, on the review by an agent or on releases is in the way, a
   person can **do it anyway** and say why. The reason goes into the commit, or into the tag of
   a release. An owner can switch this off for each of the three.
 
@@ -794,10 +798,16 @@ Before you update:
   Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
   and what to do.
 
-- **A setting is a name and its value**, without a line that explains it. The switches of the
-  automation are named after what they do: **Implement** is **Start tasks from the backlog**,
-  **Submit** is **Merge finished work**, and **Catch up** is **Sync waiting tasks with the base
-  branch**.
+- **A setting is a name and its value**, without a line that explains it.
+
+- **The automation has fewer switches, named after what they do.** **Implement** is **Start tasks**
+  and **Submit** is **Merge finished work**. **Fix failed checks** takes the place of **Repair** and
+  **Revise**, and is there once GitHub is connected; an agent that cannot repair the checks waits
+  for you after the turns that your workspace allows without you. **Catch up** is gone, because a
+  merge brings the work up to date by itself; **Sync** at a task does it at any time.
+
+- **A task is summarized when it stops**, and no longer every few minutes while it works. The setting
+  for that and `WALLFACER_OVERSIGHT_INTERVAL` are gone; **Activity** shows the work as it happens.
 
 - What a chat has cost stands in its heading, and no longer below each answer.
 
@@ -962,7 +972,7 @@ Before you update:
 - **Settings** has the page **Backup**: choose a folder, press **Back up now**, or have a
   backup made each day. The last seven daily ones stay, and you are told when one fails.
 
-- Keys, repositories and the changes of tasks that have not landed are not in a backup.
+- Keys, repositories and the changes of tasks that are not merged are not in a backup.
   `wallfacer backup --with-secrets` adds the keys. The guide has a page about it.
 
 - API: `/api/backup` has the folder, how the last backups went, and makes one.
@@ -996,6 +1006,9 @@ Before you update:
 
 ### Windows
 
+- **Tasks begin, are merged and are shown faster**, because Wallfacer starts about half as many git
+  processes. Each takes much longer on Windows than elsewhere.
+
 - The terminal works on Windows, from Windows 10 1809. It opens PowerShell, or the
   shell that the environment variable `SHELL` names.
 
@@ -1020,10 +1033,10 @@ Before you update:
   one with commits that are nowhere else.
 
 - **You can pull, rebase, switch and create branches while tasks are at work.** This was refused
-  as long as a task was in progress or waited. Now it is refused only while work lands in the
+  as long as a task was in progress or waited. Now it is refused only while work is merged in the
   same repository.
 
-- **Open a pull request** in a task does all of it: it accepts the work, pushes its branch and
+- **Open a pull request** in a task does all of it: it commits the work, pushes its branch and
   opens the pull request, also in a workspace that uses none. Later changes go into the same one,
   and the task is done when it is merged. Until now you had to push the branch yourself from the
   folder of the project, where it is no more.
@@ -1037,26 +1050,41 @@ Before you update:
 
 - Two folders of a workspace in one repository share one copy. Each had its own, and the
   commit of the second undid the work of the first. A task that began before the update still
-  has two, so accept it before, and look at the result.
+  has two, so merge it before, and look at the result.
 
 - When you have taken a commit out of your branch, a task that began on it no longer brings it
-  back when it lands.
+  back when it is merged.
 
-- A repository that an agent makes inside the copy no longer lands as an empty entry. Its files
+- A repository that an agent makes inside the copy is no longer merged as an empty entry. Its files
   were lost. The agent is asked to put it right.
 
 - An agent sees the branches of your repository as they were when the task started or last went
   on. What you pull meanwhile, it finds the next time.
 
 - **Continue in a task** puts what it adds into the pull request of somebody else also when the
-  workspace uses no pull requests. There the work landed past it.
+  workspace uses no pull requests. There the work was merged past it.
 
 - API: `POST …/tasks/{id}/done` takes `pull_request`, in place of `POST …/tasks/{id}/pr`, which is
   gone. `GET …/tasks/{id}/pr` says with `offered` whether that is possible, and `branch_on_github`
   is gone. `POST /api/github/pulls` still opens a pull request for any branch that was pushed.
 
 - API: `GET /api/storage` and `DELETE /api/storage/{id}`. The code `git_tasks_depend` is gone;
-  `git_work_lands` says that work lands in the repository now.
+  `git_work_lands` says that work is being merged in the repository.
+
+### On a phone
+
+- **Open your board on a phone.** **Settings › Devices** shows a code for the camera of the phone,
+  in your own network or over Tailscale. You can shut each device out again. The guide says
+  [how](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
+
+- **Chat, Board, Plan and Shipping are one press away**, in a bar at the bottom. **More** has the
+  other pages.
+
+- **What you write in is at the bottom, above the keyboard**: the field of a chat, of a note, of a
+  comment and of a task, and beside it the main button of what is open.
+
+- What you open fills the screen, and the arrow at its top left leads back. Nothing has to be moved
+  sideways, and everything that you press is large enough for a finger.
 
 ### Settings
 
@@ -1066,10 +1094,6 @@ Before you update:
 
 - **Analytics is a page of Settings.** The menu at the bottom of the navigation leads to it and
   shows what the workspace has spent, usually in the last 30 days. Old links to it go on working.
-
-- **Open your board on a phone.** **Settings › Other devices** shows a code for the camera of
-  the phone, in your own network or over Tailscale. You can shut each device out again. The
-  guide says [how](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
 
 - **Notifications reach you in Slack while you are away.** Connect it under **Settings ›
   Notifications**. When nobody has used Wallfacer for two minutes, a notification goes to
@@ -1128,6 +1152,11 @@ Before you update:
   `GET …/tasks/{id}/events` answers in one form: an object with `events`, also without a query,
   where it was a plain list.
 
+- API: these addresses are gone, because nothing used them: `…/agent` (`GET`, `POST` and `DELETE`),
+  `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`,
+  `…/tasks/{id}/outputs/{filename}`, `/api/auth/orgs`, `/api/github/pulls` and
+  `/api/github/comments`. `…/usage` is gone too, use `…/stats`. A task has no `truncated_turns` and `last_fetch_error` any more.
+
 - API: on the server of a team, what an account shows is at `/api/me/profile`, in place of
   `/api/me`.
 
@@ -1168,18 +1197,18 @@ Before you update:
 
 - A repository with a slow disk or a large diff no longer holds up replies and starts in all
   other workspaces while a task is tested or synced. When the task has changed meanwhile, a
-  request to test, sync or accept it is refused with a sentence; in the API this is the code
+  request to test, sync or merge it is refused with a sentence; in the API this is the code
   `task_changed`.
 
-- **Automation tests, accepts and syncs a task only as it has seen it.** When the agent went on
-  meanwhile, its new work could be tested by the old changes or accepted unseen, and a merge or
+- **Automation tests, merges and syncs a task only as it has seen it.** When the agent went on
+  meanwhile, its new work could be tested by the old changes or merged unseen, and a merge or
   a rebase that it had just begun could be broken off.
 
 - A task that you cancel, delete or start afresh begins again only when its working copy is gone.
   Before, the new run could lose the copy in which it had just begun. This takes a moment while
   an agent is still in it; the API then answers with `task_changed`.
 
-- A task whose landing met a conflict waits for you. In a workspace whose pull requests merge
+- A task whose merge met a conflict waits for you. In a workspace whose pull requests merge
   themselves, it could go back into the line by itself, and the reason was gone.
 
 - A repair that begins by itself keeps to `WALLFACER_MAX_AGENTS` and waits while agents cannot be

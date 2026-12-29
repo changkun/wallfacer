@@ -21,6 +21,11 @@ import (
 // ErrMoved reports that a branch got commits which the new ones do not build on.
 var ErrMoved = errors.New("the branch has moved")
 
+// A Gone is a branch that was deleted or renamed since somebody chose it.
+type Gone struct{ Repo, Branch string }
+
+func (e *Gone) Error() string { return fmt.Sprintf("%s has no branch %s any more", e.Repo, e.Branch) }
+
 // An InTheWay is what the person has in a folder that keeps its branch from being
 // moved. Nothing was changed.
 type InTheWay struct {
@@ -80,7 +85,7 @@ func behind(ctx context.Context, repo, branch, commit string) (old string, there
 		return "", false, err
 	}
 	if old == "" {
-		return "", false, fmt.Errorf("%s has no branch %s any more", repo, branch)
+		return "", false, &Gone{repo, branch}
 	}
 	if old == commit {
 		return old, true, nil

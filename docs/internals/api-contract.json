@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 303,
+  "route_count": 292,
   "routes": [
     {
       "method": "GET",
@@ -26,25 +26,6 @@
       "name": "GetRuntimeStatus",
       "description": "Live server internals: pending goroutines, memory, task states, containers.",
       "tags": [
-        "debug"
-      ]
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/debug/board",
-      "name": "BoardManifest",
-      "description": "Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts).",
-      "tags": [
-        "debug"
-      ]
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/board",
-      "name": "TaskBoardManifest",
-      "description": "Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied).",
-      "tags": [
-        "tasks",
         "debug"
       ]
     },
@@ -152,7 +133,7 @@
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/automation",
       "name": "UpdateAutomation",
-      "description": "Set the automation switches of a workspace that the body has (autoimplement, autosubmit, autosync, repair, revise).",
+      "description": "Set the automation switches of a workspace that the body has (autoimplement, autosubmit, repair).",
       "tags": [
         "workspaces"
       ]
@@ -679,33 +660,6 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/agent",
-      "name": "GetAgentSessionStatus",
-      "description": "Get agent session status.",
-      "tags": [
-        "agent"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/agent",
-      "name": "StartAgentSession",
-      "description": "Start the agent session.",
-      "tags": [
-        "agent"
-      ]
-    },
-    {
-      "method": "DELETE",
-      "pattern": "/api/o/{org}/w/{workspace}/agent",
-      "name": "StopAgentSession",
-      "description": "Stop the agent session.",
-      "tags": [
-        "agent"
-      ]
-    },
-    {
-      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/messages",
       "name": "GetAgentMessages",
       "description": "Retrieve conversation history.",
@@ -772,15 +726,6 @@
       "pattern": "/api/o/{org}/w/{workspace}/agent/starts",
       "name": "GetChatStarts",
       "description": "List the ways to begin a chat that fit the folders of the workspace, or the spec that ?spec= names.",
-      "tags": [
-        "agent"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/agent/tool/update_task_prompt",
-      "name": "UpdateTaskPromptTool",
-      "description": "Change a task's prompt in the name of a task-mode agent session, for scripts.",
       "tags": [
         "agent"
       ]
@@ -1635,15 +1580,6 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/usage",
-      "name": "GetUsageStats",
-      "description": "Aggregated token and cost usage statistics.",
-      "tags": [
-        "stats"
-      ]
-    },
-    {
-      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/stats",
       "name": "GetStats",
       "description": "Task status and workspace cost statistics. Optional ?workspace=\u003crepo-root-path\u003e restricts aggregation to tasks for that workspace (400 if no tasks match).",
@@ -2066,16 +2002,6 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/outputs/{filename}",
-      "name": "ServeOutput",
-      "description": "Raw Claude Code output file for a single agent turn.",
-      "tags": [
-        "tasks"
-      ],
-      "key_in_url": true
-    },
-    {
-      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/output",
       "name": "ServeHookOutput",
       "description": "What a run of a hook has printed, as text. While it runs, it is followed. With ?answer= it is what one of several agents has answered.",
@@ -2270,15 +2196,6 @@
       "pattern": "/api/me",
       "name": "AuthMe",
       "description": "Return the current signed-in user, or 204 when unauthenticated.",
-      "tags": [
-        "login"
-      ]
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/auth/orgs",
-      "name": "AuthOrgs",
-      "description": "List the signed-in user's organizations; 204 when single-org or unauthenticated.",
       "tags": [
         "login"
       ]
@@ -2715,24 +2632,6 @@
       "pattern": "/api/github/app",
       "name": "SetGitHubApp",
       "description": "Set the GitHub App to connect through, and the address of a GitHub Enterprise Server. Without a client ID the public app is used.",
-      "tags": [
-        "github"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/github/pulls",
-      "name": "GitHubCreatePull",
-      "description": "Create a pull request from head into base; returns the open PR if one already exists for the branch.",
-      "tags": [
-        "github"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/github/comments",
-      "name": "GitHubCreateComment",
-      "description": "Post a conversation comment to a pull request or issue.",
       "tags": [
         "github"
       ]
