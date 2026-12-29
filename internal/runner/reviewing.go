@@ -67,7 +67,7 @@ func (r *Runner) review(ctx context.Context, t taskRecord, task *store.Task, hoo
 		_, _ = io.WriteString(live, end.output()) // a reader that misses it finds it with the run
 		return end
 	})
-	return end, errors.Join(err, was.putBack(t.ctx))
+	return end, errors.Join(err, was.putBack(t.ctx)) //nolint:contextcheck // what the reviewers have changed is undone also when their time is over
 }
 
 // reviewBy returns the review of a task by a method, as its repositories or its workspace have it
@@ -182,7 +182,7 @@ func (v *reviewers) judge(ctx context.Context, hook hooks.Hook, run store.HookRu
 			found.Votes = append(found.Votes, review.Vote{Model: a.Model, Outcome: hooks.Impossible, Says: review.Sentence(v.why(ctx, err))})
 		}
 	}
-	end := hookEnd{HookEnd: store.HookEnd{Outcome: found.Outcome, Verdict: &found}}
+	end := hookEnd{Outcome: found.Outcome, Verdict: &found}
 	for seat, vote := range found.Votes {
 		end.Outputs = append(end.Outputs, vote.String())
 		end.Answers = append(end.Answers, store.HookAnswer{Turn: v.turns[seat].number, Model: vote.Model, Outcome: vote.Outcome})

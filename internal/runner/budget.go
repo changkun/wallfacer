@@ -81,7 +81,7 @@ func (u used) sentence() string {
 // the task. What is used stands last, because it is different each time: what comes before it can
 // then be read from the cache of the model, and a message keeps its first word, which can be a
 // command. Without a budget the prompt stays as it is.
-func (x *taskRun) tellOfBudget(w *worker, prompt string, isNew bool, turn int) string {
+func (x *taskRun) tellOfBudget(prompt string, isNew bool, turn int) string {
 	task, err := x.read()
 	if err != nil {
 		x.check("the budget of a task", err)

@@ -100,7 +100,7 @@ func (x *taskRun) takePlan(ctx context.Context) (wrong string, err error) {
 	}
 	content, found, err := x.readPlan()
 	if err != nil {
-		return x.refuse("The file cannot be read: " + err.Error()), nil
+		return x.refuse("The file cannot be read: " + err.Error()), nil //nolint:nilerr // the agent that wrote it is told
 	}
 	if !found && task.Parts.Open() == 0 {
 		return "", nil
@@ -117,7 +117,7 @@ func (x *taskRun) takePlan(ctx context.Context) (wrong string, err error) {
 		return wrong, err
 	}
 	split, cancelled := x.changeOf(task, plan)
-	if err := x.store.SplitWork(x.ctx, x.id, split); err != nil {
+	if err := x.store.SplitWork(x.ctx, x.id, split); err != nil { //nolint:contextcheck // see [taskRecord]
 		return "", fmt.Errorf("split the work: %w", err)
 	}
 	x.removePlan() // read again after a crash, it changes nothing

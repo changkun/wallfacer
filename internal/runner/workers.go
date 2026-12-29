@@ -156,7 +156,7 @@ func (x *taskRun) begin(w *worker, from, prompt, fresh string) (turn int, _ runA
 	}
 	opts := runAgentOpts{
 		Name:    "wallfacer-" + w.role.Slug + "-" + x.id.String()[:8],
-		Session: talk.ID, Fresh: x.tellOfBudget(w, fresh, true, turn),
+		Session: talk.ID, Fresh: x.tellOfBudget(fresh, true, turn),
 		On: on, Turn: turn, Worktrees: x.worktrees, Meter: x.meter, Scratch: x.scratch,
 	}
 	if bindingFor(w.role).Workspace {
@@ -165,7 +165,7 @@ func (x *taskRun) begin(w *worker, from, prompt, fresh string) (turn int, _ runA
 	logger.Runner.Info("turn", "task", x.id, "turn", turn, "agent", w.role.Slug, "session", talk.ID)
 	x.stepBegins(store.StepRun{Agent: w.role.Slug, Name: w.role.Title, Turn: turn, From: from})
 	// The summary of a task finds the time of a turn by the number in the label.
-	return turn, opts, x.tellOfBudget(w, prompt, talk.ID == "", turn), x.span("agent_turn", "agent_turn_"+strconv.Itoa(turn))
+	return turn, opts, x.tellOfBudget(prompt, talk.ID == "", turn), x.span("agent_turn", "agent_turn_"+strconv.Itoa(turn))
 }
 
 // keep stores what a turn has come to, and returns what the agent has said when it has not

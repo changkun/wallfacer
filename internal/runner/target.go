@@ -180,7 +180,7 @@ func (t taskRecord) onto(ctx context.Context, task *store.Task, repo, base strin
 		if err == nil && came > 0 {
 			var to string
 			if to, err = gittree.Of(ctx, worktree); err == nil {
-				err = t.store.ReviewMoved(t.ctx, t.id, repo, from, to, came)
+				err = t.store.ReviewMoved(t.ctx, t.id, repo, from, to, came) //nolint:contextcheck // see [taskRecord]
 			}
 		}
 		lost(err)

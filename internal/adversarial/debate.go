@@ -112,18 +112,19 @@ func (c critic) Round(ctx context.Context, in toposadv.CriticInput) (*toposadv.C
 	if in.Round > 1 && !c.named {
 		return &toposadv.CriticResult{Markdown: c.criticism}, nil // it had nothing to say about the same work
 	}
-	prompt := in.SystemPrompt + "\n\n" + howToReview + "\n\n# The task\n\n" + c.task + "\n\n# The changes\n\n" + c.changes + "\n"
+	var prompt strings.Builder
+	prompt.WriteString(in.SystemPrompt + "\n\n" + howToReview + "\n\n# The task\n\n" + c.task + "\n\n# The changes\n\n" + c.changes + "\n")
 	for _, before := range in.PriorRoundFiles {
 		text, err := os.ReadFile(before.Path)
 		if err != nil {
 			_, err = c.ask(review.Answer{}, fmt.Errorf("read an earlier round of the debate: %w", err))
 			return nil, err
 		}
-		prompt += fmt.Sprintf("\n## Round %d, %s\n\n%s\n", before.Round, before.Role, text)
+		fmt.Fprintf(&prompt, "\n## Round %d, %s\n\n%s\n", before.Round, before.Role, text)
 	}
 	// The engine gives each answer five minutes, which is meant for a change that is in the
 	// prompt. Here the time of the hook is for all of them together.
-	answer, err := c.ask(c.by.Review(ctx, c.seat, prompt))
+	answer, err := c.ask(c.by.Review(ctx, c.seat, prompt.String()))
 	if err != nil {
 		return nil, err
 	}
