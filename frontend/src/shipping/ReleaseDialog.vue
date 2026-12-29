@@ -12,12 +12,13 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import LoadState from '../ui/LoadState.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import { useResource } from '../ui/resource';
 import { useToastStore } from '../ui/toast';
 import { amountOf } from './answer';
 import type { Repository } from './facts';
-import { titleOf } from './record';
-import { included, isTag, notesOf, releasable, versionOf } from './release';
+import { included, isTag, releasable } from './release';
 
 const props = defineProps<{ repository: Repository }>();
 const emit = defineEmits<{ close: []; released: [] }>();
@@ -28,18 +29,19 @@ const router = useRouter();
 const OTHER = '';
 const now = useNow();
 const commit = ref(props.repository.releasable);
-const commits = releasable(props.repository).map((c) => ({ value: c.came_with, label: `${c.came_with.slice(0, 8)}  ${titleOf(c)}`, hint: ago(c.at, now.value) }));
+const commits = releasable(props.repository).map((c) => ({ value: c.came_with, label: `${c.came_with.slice(0, 8)}  ${c.title}`, hint: ago(c.at, now.value) }));
 const choices = [...props.repository.next.map((v) => ({ value: v, label: v })), { value: OTHER, label: 'Another' }];
-/** What the person has pressed. Before the first release nothing says what a version looks like here. */
+/** What the release begins with. A version that was chosen and notes that were written stay when the commit is another one. */
+const draft = useResource((signal) => call('GET /shipping/release', { query: { folder: props.repository.folder, commit: commit.value }, signal }), { reloadOn: [commit] });
 const picked = ref<string | null>(null);
-const chosen = computed({ get: () => picked.value ?? (versionOf(props.repository, commit.value) || OTHER), set: (is) => { picked.value = is; } });
+const chosen = computed({ get: () => picked.value ?? (draft.data.value?.version || OTHER), set: (is) => { picked.value = is; } });
 const typed = ref('');
 const version = computed(() => chosen.value || typed.value.trim());
 
 const reason = ref('');
 
 const written = ref<string | null>(null);
-const notes = computed({ get: () => written.value ?? notesOf(props.repository, commit.value), set: (text) => { written.value = text; } });
+const notes = computed({ get: () => written.value ?? draft.data.value?.notes ?? '', set: (text) => { written.value = text; } });
 const work = computed(() => included(props.repository, commit.value));
 
 /** What git or the command said when it failed. */
@@ -71,42 +73,44 @@ async function release() {
 
 <template>
   <AppDialog open :title="`Release ${repository.name}`" :before-close="() => !releasing.busy()" @close="emit('close')">
-    <div class="release">
-      <div class="release__field">
-        <span class="release__label">Version</span>
-        <AppSegments v-if="repository.next.length" v-model="chosen" label="Version" :options="choices" />
-        <input v-if="!chosen" v-model="typed" type="text" class="field" :aria-label="repository.next.length ? 'Another version' : 'Version'" placeholder="v1.0.0" autocomplete="off" spellcheck="false">
+    <LoadState :of="draft" failed="The version and the notes could not be loaded." :lines="10">
+      <div class="release">
+        <div class="release__field">
+          <span class="release__label">Version</span>
+          <AppSegments v-if="repository.next.length" v-model="chosen" label="Version" :options="choices" />
+          <input v-if="!chosen" v-model="typed" type="text" class="field" :aria-label="repository.next.length ? 'Another version' : 'Version'" placeholder="v1.0.0" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="release__field">
+          <span class="release__label">Commit</span>
+          <AppSelect v-if="commits.length > 1" v-model="commit" aria-label="Commit" block :options="commits" />
+          <p v-else class="release__text"><code>{{ commit.slice(0, 8) }}</code> {{ work[0]?.title }}</p>
+        </div>
+        <div v-if="repository.command" class="release__field">
+          <span class="release__label">Command</span>
+          <p class="release__text">
+            <code>{{ repository.command.replaceAll('{version}', version || '{version}') }}</code> runs in <code>{{ repository.folder }}</code>
+            and releases {{ amountOf(work) }}.
+          </p>
+        </div>
+        <div v-else class="release__field">
+          <span class="release__label">Notes</span>
+          <MarkdownField v-model="notes" label="Notes" :rows="6" small />
+          <span v-if="repository.waiting_next" class="row-help">Older changes are not listed.</span>
+        </div>
+        <div v-if="repository.by_owners" class="release__field">
+          <span class="release__label">Reason</span>
+          <input v-model="reason" type="text" class="field" aria-label="Reason" maxlength="300" placeholder="No owner answers, and the fix is urgent" aria-describedby="release-reason-why">
+          <span id="release-reason-why" class="row-help">Only owners can release. Your reason is recorded in the tag.</span>
+        </div>
       </div>
-      <div class="release__field">
-        <span class="release__label">Commit</span>
-        <AppSelect v-if="commits.length > 1" v-model="commit" aria-label="Commit" block :options="commits" />
-        <p v-else class="release__text"><code>{{ commit.slice(0, 8) }}</code> {{ work[0] && titleOf(work[0]) }}</p>
-      </div>
-      <div v-if="repository.command" class="release__field">
-        <span class="release__label">Command</span>
-        <p class="release__text">
-          <code>{{ repository.command.replaceAll('{version}', version || '{version}') }}</code> runs in <code>{{ repository.folder }}</code>
-          and releases {{ amountOf(work) }}.
-        </p>
-      </div>
-      <div v-else class="release__field">
-        <span class="release__label">Notes</span>
-        <MarkdownField v-model="notes" label="Notes" :rows="6" small />
-        <span v-if="repository.waiting_next" class="row-help">Older changes are not listed.</span>
-      </div>
-      <div v-if="repository.by_owners" class="release__field">
-        <span class="release__label">Reason</span>
-        <input v-model="reason" type="text" class="field" aria-label="Reason" maxlength="300" placeholder="No owner answers, and the fix is urgent" aria-describedby="release-reason-why">
-        <span id="release-reason-why" class="row-help">Only owners can release. Your reason is recorded in the tag.</span>
-      </div>
-    </div>
+    </LoadState>
     <template #foot>
       <div v-if="releasing.error.value" class="release__error" role="alert">
         <p>{{ releasing.error.value }}</p>
         <pre v-if="said" tabindex="0">{{ said }}</pre>
         <button v-if="held" type="button" class="btn quiet at-edge" @click="allow">Allow…</button>
       </div>
-      <button type="button" class="btn" :disabled="!isTag(version) || (!!repository.by_owners && !reason.trim()) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
+      <button type="button" class="btn" :disabled="draft.loading.value || !!draft.error.value || !isTag(version) || (!!repository.by_owners && !reason.trim()) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
     </template>
   </AppDialog>
 </template>

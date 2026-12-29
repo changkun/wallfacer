@@ -11,11 +11,6 @@ const NAMES: Record<string, string> = {
 /** What a kind is called: the word of the commits, where it has no usual name. */
 export const kindName = (name: string) => (name ? NAMES[name] ?? name : 'Other');
 
-export const isFeature = (name: string) => kindName(name) === 'Features';
-const FOR_USERS = ['Features', 'Fixes', 'Performance', 'Reverts'];
-/** Whether commits of that kind change nothing for who uses the software. */
-export const housekeeping = (name: string) => name in NAMES && !FOR_USERS.includes(NAMES[name]!);
-
 // Neighbours in a bar can be told apart by people who do not see red and green as well.
 const HUES = ['var(--hue-1)', 'var(--hue-4)', 'var(--hue-2)', 'var(--hue-5)'];
 const REST = 'color-mix(in srgb, var(--ink) 22%, transparent)';

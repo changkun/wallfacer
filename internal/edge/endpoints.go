@@ -193,6 +193,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetShippingProposals": {board: (*handler.Board).GetShippingProposals},
 		"GetShippingChanges":   {board: (*handler.Board).GetShippingChanges},
 		"GetShippingReleases":  {board: (*handler.Board).GetShippingReleases},
+		"GetReleaseDraft":      {board: (*handler.Board).GetReleaseDraft},
 		"GetCommit":            {board: (*handler.Board).GetCommit},
 		"GetRuleHolders":       {board: (*handler.Board).GetRuleHolders},
 		"FindHooks":            {board: (*handler.Board).FindHooks, needsFolder: true},

@@ -2801,6 +2801,16 @@ export interface RecordEntry {
 /** Only is what the changes on a page have in common. */
 export type RecordOnly = 'automation' | 'except' | 'unsaid' | 'untested';
 
+/**
+ * A ReleaseDraft is what a release of a commit begins with. A person can change it, and a
+ * release without one is made with it.
+ */
+export interface ReleaseDraft {
+  /** Version is empty before the first release, because nothing says yet how one looks here. */
+  version: string;
+  notes: string;
+}
+
 /** A ReleaseResult is a release that was made. */
 export interface ReleaseResult {
   tag: string;

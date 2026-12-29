@@ -30,6 +30,20 @@ func TestTheKindOfACommitIsTheWordBeforeTheColon(t *testing.T) {
 	}
 }
 
+func TestASentenceIsWithoutTheWordForItsKind(t *testing.T) {
+	for subject, want := range map[string]string{
+		"fix(cli): count the empty lines": "Count the empty lines",
+		"Feat!:  über alles":              "Über alles",
+		"ui: the frame lies inside":       "ui: the frame lies inside",
+		"docs/guide: a table":             "docs/guide: a table",
+		"Count the empty lines":           "Count the empty lines",
+	} {
+		if got := release.Sentence(subject); got != want {
+			t.Errorf("%q says %q, want %q", subject, got, want)
+		}
+	}
+}
+
 // some makes n commits of each kind that were made at a time.
 func some(at time.Time, n map[string]int) (list []release.Commit) {
 	for kind, times := range n {

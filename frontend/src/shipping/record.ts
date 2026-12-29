@@ -1,7 +1,6 @@
 // What is known about a change on the branch, in words.
 import type { RecordEntry, RecordOnly, ShippingChange } from '../api/types.gen';
 import { people } from './facts';
-import { kindName } from './kinds';
 
 export type Entry = RecordEntry;
 
@@ -14,12 +13,6 @@ export const ONLY: { value: RecordOnly | ''; label: string }[] = [
   { value: 'except', label: 'Exceptions' },
   { value: 'unsaid', label: 'Unrecorded' },
 ];
-
-/** "fix(cli): count the empty lines" is a sentence of its own where the kind is no matter. */
-export function titleOf({ title, task }: ShippingChange): string {
-  const [, kind, rest] = task ? [] : /^(\w+)(?:\([^)]*\))?!?: +(.+)$/.exec(title) ?? [];
-  return kind && rest && kindName(kind) !== kind ? rest[0]!.toUpperCase() + rest.slice(1) : title;
-}
 
 /** Who stands behind a change: whoever approved it, or its author where that is not recorded. */
 export function whoOf({ entries, author }: ShippingChange): { person: string; text: string } {

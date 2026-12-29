@@ -8,7 +8,7 @@ import { commitLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { CHECK, GLYPH_OF } from './facts';
-import { gapsOf, titleOf, whoOf } from './record';
+import { gapsOf, whoOf } from './record';
 import ShippingRow from './ShippingRow.vue';
 
 const props = defineProps<{ changes: ShippingChange[]; folder: string; /** The page of the repository on the host, or ''. */ url: string }>();
@@ -21,7 +21,7 @@ const checks = (c: ShippingChange) => (c.checks === 'failed' || c.checks === 'ru
 
 <template>
   <ShippingRow
-    v-for="change in changes" :key="change.commit" :name="titleOf(change)" :to="commitLink(folder, change.commit)"
+    v-for="change in changes" :key="change.commit" :name="change.title" :to="commitLink(folder, change.commit)"
     :fact="gaps(change).text" :lacks="gaps(change).apart" :person="several ? whoOf(change).person : undefined" :who="whoOf(change).text"
     :mark="ago(change.at, now)" :hint="dateTime(change.at, now)"
   >
