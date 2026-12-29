@@ -116,10 +116,16 @@ Each error has one task, ever. Before it makes one, the watcher looks
 
 The task has the text that Fix it writes, is about the error, and goes into the backlog.
 
+### What it came from
+
+A task that was made by itself says by what: its card and its facts have the number of the issue, or the error,
+as a link to where it is. "Automation" is no answer to where a task comes from.
+
 What varies:
 
-- **Many errors at once**, as in an outage. Each gets its task. How many are worked on at a time is Parallel
-  tasks, and none is worked on while Start tasks is off.
+- **Many errors at once**, as in an outage. A workspace gets no more than 10 tasks from errors in 24 hours. Then
+  one notice says how many new errors wait on the page Production, and nothing more is made until there is room
+  again. The oldest error comes first.
 - **A source that does not answer** has no new errors, and none is taken as gone.
 
 ## Tasks from issues
@@ -210,6 +216,7 @@ Afterwards the release is in the list Releases with "Released automatically". Su
 ```go
 type Book struct {
 	Taken    map[string]time.Time // by what the task is about: an issue or an error
+	Waited   time.Time            // when the person was told that errors wait
 	Releases map[string]Attempt   // the last one of each folder
 	Made     []Release            // folder and tag of those that were made
 }
@@ -268,6 +275,8 @@ already.
 | Fix ends | GitHub with a new failure for each push; the message after the last turn waits, and the need is there |
 | Strangers' reviews | stay with the person |
 | An error becomes one task | twice the same answer, a restart, a deleted task, a cancelled one, an error from before |
+| No more than 10 tasks from errors a day | the eleventh waits, one notice, and it becomes a task a day later |
+| What a task came from | the link on the card and in the facts |
 | An issue becomes one task | the same, and two workspaces with one repository |
 | Whose label and whose words | label by a stranger, by an app, by a person who may write; text and comments changed before and after |
 | Release | due by tag for each value, one after a week, none while the branch fails or GitHub is away, not again after a failure and a restart, a tag that another computer made, a command that waits for a merge |
