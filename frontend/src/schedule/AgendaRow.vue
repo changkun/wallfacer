@@ -55,7 +55,7 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
         <span v-for="{ icon, says } in planned" :key="icon" role="img" :aria-label="says" :title="says"><AppIcon :name="icon" :size="13" /></span>
       </span>
     </button>
-    <a v-if="callIsOn(entry, now)" class="btn quiet" :href="entry.event!.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="13" /> Join</a>
+    <a v-if="callIsOn(entry, now)" class="btn quiet lead" :href="entry.event!.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="13" /> Join</a>
   </li>
 </template>
 
