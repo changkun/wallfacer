@@ -147,7 +147,7 @@ export const useTaskStore = defineStore('tasks', () => {
   }
 
   async function ask(id: string): Promise<TaskRecord | null> {
-    const [asked, here] = [change, workspace];
+    const here = workspace;
     let task: TaskRecord | null = null;
     try {
       task = await call('GET /tasks/{id}', { id });
@@ -155,7 +155,9 @@ export const useTaskStore = defineStore('tasks', () => {
       if (!(e instanceof ApiError && e.status === 404)) throw e;
     }
     if (here !== workspace) return task;
-    if ((changedAt.get(id) ?? 0) > asked) return find(id) ?? null;
+    // It was not known then, so that what is known of it now has come meanwhile.
+    const newer = find(id);
+    if (newer !== undefined) return newer;
     if (task) keep(task);
     else others.value.set(id, null);
     return task;

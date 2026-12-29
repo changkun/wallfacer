@@ -85,11 +85,14 @@ describe('a task that is asked for', () => {
     expect(tasks.find('y')).toBeUndefined();
   });
 
-  it('keeps a newer state that the stream brought meanwhile', async () => {
+  it.each([
+    ['as a change', (task: Task) => tasks.put(task)],
+    ['with the whole list', (task: Task) => tasks.replace([task])],
+  ])('keeps a newer state that the stream brought meanwhile %s', async (_, bring) => {
     const { answer, give } = later<Task>();
     serve({ 'GET /tasks/a': () => answer });
     const asked = tasks.load('a');
-    tasks.put(aTask({ id: 'a', status: 'waiting' }));
+    bring(aTask({ id: 'a', status: 'waiting' }));
     give(aTask({ id: 'a', status: 'in_progress' }));
     expect((await asked)?.status).toBe('waiting');
     expect(tasks.find('a')?.status).toBe('waiting');
