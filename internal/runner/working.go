@@ -62,7 +62,7 @@ func (w turnWriter) Write(line []byte) (int, error) {
 		}
 		w.log.last = w.turn
 	}
-	return w.log.Log.Write(line)
+	return w.log.Write(line)
 }
 
 // workingAgent is one of them, and how it is stopped at the moment.
