@@ -103,7 +103,7 @@ func (s *Source) readGit(ctx context.Context) error {
 }
 
 func (s *Source) askGit(ctx context.Context) error {
-	at, err := Newest(ctx, s.Folder)
+	at, err := newest(ctx, s.Folder, s.Branch)
 	if err != nil {
 		return err
 	}
@@ -120,7 +120,10 @@ func (s *Source) askGit(ctx context.Context) error {
 // of both. After the two went apart, what is on the remote counts, because only that can be
 // released.
 func Newest(ctx context.Context, folder string) (commit string, err error) {
-	branch := BranchOf(ctx, folder)
+	return newest(ctx, folder, BranchOf(ctx, folder))
+}
+
+func newest(ctx context.Context, folder, branch string) (commit string, err error) {
 	here, there := tip(ctx, folder, "refs/heads/"+branch), tip(ctx, folder, "refs/remotes/origin/"+branch)
 	commit = there
 	if here != "" && (there == "" || isAncestor(ctx, folder, there, here)) {
