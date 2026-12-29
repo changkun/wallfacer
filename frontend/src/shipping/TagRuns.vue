@@ -14,7 +14,7 @@ const now = useNow();
   <ul class="runs">
     <li v-for="run in runs" :key="run.url">
       <StateGlyph :size="14" :glyph="GLYPH_OF[CHECK[run.state].dot]" :label="CHECK[run.state].text" />
-      <a :href="run.url" target="_blank" rel="noopener">{{ run.name }}</a>
+      <a class="reach" :href="run.url" target="_blank" rel="noopener">{{ run.name }}</a>
       <span>{{ CHECK[run.state].text }} · started {{ ago(run.at, now) }}</span>
     </li>
   </ul>
@@ -30,7 +30,7 @@ const now = useNow();
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   font-size: var(--fs-base);
 }
 .runs a {

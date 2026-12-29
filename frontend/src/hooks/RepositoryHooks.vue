@@ -137,8 +137,14 @@ li {
 }
 .repo-hooks__sign {
   position: absolute;
-  top: 7px;
+  top: 6px;
   left: 9px;
+}
+.repo-hooks__sign,
+.repo-hooks__ask > span {
+  display: flex;
+  align-items: center;
+  height: calc(var(--fs-sm) * 1.5);
 }
 code {
   font: var(--fs-sm) / 1.5 var(--font-mono);
@@ -146,12 +152,12 @@ code {
   overflow-wrap: anywhere;
 }
 .repo-hooks__ask {
+  display: flex;
+  gap: 6px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.repo-hooks__ask > span {
-  margin-right: 6px;
 }
 .repo-hooks__facts {
   display: flex;

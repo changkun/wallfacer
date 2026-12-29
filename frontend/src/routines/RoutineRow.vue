@@ -125,6 +125,12 @@ const menu = computed(() => actions.menu(props.routine, ['run-now', 'delete']));
   .routine > .routine__last {
     flex: none;
   }
+  /* The name is right above, so the link takes a press from its own line to the end of the row. */
+  .routine__last > a::after {
+    top: 0;
+    height: calc(100% + 7px);
+    transform: translateX(-50%);
+  }
   .routine > .routine__when {
     flex: 0 1 auto;
   }

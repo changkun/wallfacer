@@ -113,9 +113,9 @@ const resetting = useAction(async ({ place, moment }: Row) => {
               <span v-for="(hook, at) in row.list" :key="at" class="hook hook--brought" :class="{ mono: !hook.name && !isInstruction(hook) }" :title="`${HOOK_FILE}: ${hook.run || hook.ask}`"><AppIcon name="file" :size="12" />{{ labelOf(hook) }}</span>
             </template>
             <button
-              v-for="(hook, at) in row.brought ? [] : row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
+              v-for="(hook, at) in row.brought ? [] : row.list" :key="at" type="button" class="hook reach" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
               :aria-expanded="open?.moment === row.moment && open.at === at" @click="toggle($event, row.moment, at)"
-            >{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></button>
+            ><span>{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></span></button>
             <span v-if="(row.own || row.brought) && row.brought !== 'asks' && !row.list.length" class="hooks-row__none">None</span>
             <button
               v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn dashed hook-offer" :title="`Suggested by ${offer.file}`"
@@ -156,7 +156,7 @@ const resetting = useAction(async ({ place, moment }: Row) => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: calc(max(var(--touch), var(--h-control-sm) + 6px) - var(--h-control-sm)) 6px;
   min-width: 0;
   max-width: calc(100% - 180px);
 }
@@ -168,15 +168,16 @@ const resetting = useAction(async ({ place, moment }: Row) => {
   padding-top: 6px;
 }
 .hook {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   max-width: 100%;
-  height: max(24px, var(--touch));
-  padding: 0 8px;
-  overflow: hidden;
+  height: var(--h-control-sm);
+  padding: 0 calc(var(--beside) - 1px);
   border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
   background: var(--bg-card);
   font-size: var(--fs-sm);
-  text-overflow: ellipsis;
   white-space: nowrap;
   transition: background-color var(--dur-hover);
 }
@@ -185,9 +186,6 @@ const resetting = useAction(async ({ place, moment }: Row) => {
   font-family: var(--font-mono);
 }
 .hook--brought {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   background: none;
 }
 .hook__place {
@@ -196,11 +194,11 @@ const resetting = useAction(async ({ place, moment }: Row) => {
 }
 .hook-offer {
   max-width: 100%;
-  height: max(24px, var(--touch));
-  padding: 0 8px;
+  height: var(--h-control-sm);
+  padding: 0 calc(var(--beside) - 1px);
   font-size: var(--fs-sm);
 }
-.hook-offer > span {
+:is(.hook, .hook-offer) > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
