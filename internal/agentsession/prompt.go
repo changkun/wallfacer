@@ -63,7 +63,23 @@ func AboutSpecs(templates *prompts.Manager, places []spec.Place) Instructions {
 	return Instructions{
 		{About: "chat", Text: chatInstructions},
 		{About: "specs", Text: strings.TrimSpace(selectSpecSystemPrompt(templates, places) + "\n\n" + whereSpecsAre(places))},
+		{About: "ideas", Text: whereIdeasAre(places)},
 	}
+}
+
+// whereIdeasAre names the files with the ideas of condensed specs. It is empty when there are none.
+func whereIdeasAre(places []spec.Place) string {
+	var files []string
+	for _, place := range places {
+		if file, found := place.Ideas(); found {
+			files = append(files, "`"+file+"`")
+		}
+	}
+	if len(files) == 0 {
+		return ""
+	}
+	return "Ideas that were left, and decisions that still hold, are in " + strings.Join(files, " and ") + ". " +
+		"Look there before you design something new, and say so when the idea is there."
 }
 
 // whereSpecsAre names the directories of specs that an agent does not find where every

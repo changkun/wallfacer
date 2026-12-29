@@ -5,10 +5,12 @@ package agentsession
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
@@ -55,6 +57,30 @@ func TestInstructions_AreToldOnce(t *testing.T) {
 	}
 	if left := then.Without(then.After(told)); len(left) != 0 {
 		t.Errorf("it is told %+v again", left)
+	}
+}
+
+// TestAboutSpecs_NamesTheIdeasThatAreThere sends an agent only to a file that exists, at its place
+// in the folder that this repository keeps its specs in.
+func TestAboutSpecs_NamesTheIdeasThatAreThere(t *testing.T) {
+	ws, other := t.TempDir(), t.TempDir()
+	spectest.Write(t, ws, "specs/local/live.md", spectest.Validated)
+	places := []spec.Place{spec.In(ws, spec.Usual), spec.In(other, "design/plans")}
+	before := AboutSpecs(prompts.Default, places)
+	if begins := before.Before("hello"); strings.Contains(begins, "ideas.md") {
+		t.Errorf("without any ideas an agent is told %q", begins)
+	}
+
+	at := filepath.Join(other, "design", "plans", "ideas.md")
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(at, []byte("# Ideas\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	news := AboutSpecs(prompts.Default, places).Without(before.After(nil)).Before("hello")
+	if !strings.Contains(news, "are in `"+at+"`.") || strings.Contains(news, filepath.Join(ws, "specs", "ideas.md")) {
+		t.Errorf("after the first idea an agent is told %q, want it to name %s alone", news, at)
 	}
 }
 

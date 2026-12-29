@@ -4,11 +4,21 @@
 package spec
 
 import (
+	"os"
+
 	"latere.ai/x/wallfacer/internal/pkg/headline"
 )
 
 // ideas is a list of what archived specs leave behind. It has no design and stays vague.
 const ideas = specsPrefix + "ideas.md"
+
+// Ideas returns where the ideas are that condensed specs left behind, and false when nothing was
+// condensed so far.
+func (p Place) Ideas() (file string, found bool) {
+	file = p.File(ideas)
+	info, err := os.Stat(file)
+	return file, err == nil && info.Mode().IsRegular()
+}
 
 // VagueTexts are the texts of the vague specs of a place at one moment, by their paths.
 type VagueTexts map[string]string
