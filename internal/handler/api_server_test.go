@@ -162,6 +162,7 @@ type stubRunner struct {
 	// task are stopped and its worktrees are removed.
 	onStop, onCleanup func(uuid.UUID)
 	onTakeOut         func(uuid.UUID) // when a task leaves the line of what lands
+	onRun             func(uuid.UUID) // when an agent begins
 	onLook            func()          // when git is asked what a person has to look at
 
 	handedOver []store.TaskStatus // how the tasks stood whose work was handed over
@@ -211,6 +212,9 @@ func (r *stubRunner) RunBackground(id uuid.UUID) {
 	}
 	r.record(id, run)
 	r.MockRunner.RunBackground(id)
+	if r.onRun != nil {
+		r.onRun(id)
+	}
 }
 
 func (r *stubRunner) TestBackground(id uuid.UUID, prompt string) {

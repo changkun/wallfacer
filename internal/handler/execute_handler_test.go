@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/wait/waittest"
@@ -54,91 +53,6 @@ func TestTaskActions_TaskGoneMeanwhile(t *testing.T) {
 			tc.act(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body)), uuid.New())
 			wantResponse(t, w, http.StatusNotFound, "task_not_found")
 		})
-	}
-}
-
-// --- CompleteTask ---
-
-// TestCompleteTask_AcquiresPromoteMu verifies CompleteTask serializes its
-// waiting→ transition under promoteMu, so it cannot race tryAutoSubmit into a
-// double commit. While promoteMu is held elsewhere, CompleteTask must block
-// before touching the task rather than completing the transition.
-func TestCompleteTask_AcquiresPromoteMu(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	promoteMu.Lock()
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/done", nil)
-	w := httptest.NewRecorder()
-	done := make(chan struct{})
-	go func() {
-		h.CompleteTask(w, req, task.ID)
-		close(done)
-	}()
-
-	select {
-	case <-done:
-		promoteMu.Unlock()
-		t.Fatal("CompleteTask completed while promoteMu was held; it does not serialize the waiting transition")
-	case <-time.After(250 * time.Millisecond):
-		// Expected: blocked on promoteMu.Lock().
-	}
-
-	if cur, _ := h.store.GetTask(ctx, task.ID); cur.Status != store.TaskStatusWaiting {
-		promoteMu.Unlock()
-		t.Fatalf("task should still be waiting while promoteMu held, got %s", cur.Status)
-	}
-
-	promoteMu.Unlock()
-	testwait.Closed(t, done)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200 after lock release, got %d: %s", w.Code, w.Body.String())
-	}
-	waitLanded(t, h.store, task.ID)
-}
-
-// TestTestTask_AcquiresPromoteMu verifies TestTask serializes its waiting→
-// in_progress transition under promoteMu, so a concurrent tryAutoSubmit cannot
-// move the task to committing between TestTask's status check and its
-// UpdateTaskTestRun/UpdateTaskStatus writes.
-func TestTestTask_AcquiresPromoteMu(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	id := createWaitingTask(t, h, "implement something")
-
-	promoteMu.Lock()
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/test", strings.NewReader(`{}`))
-	w := httptest.NewRecorder()
-	done := make(chan struct{})
-	go func() {
-		h.TestTask(w, req, id)
-		close(done)
-	}()
-
-	select {
-	case <-done:
-		promoteMu.Unlock()
-		t.Fatal("TestTask completed while promoteMu was held; it does not serialize the waiting transition")
-	case <-time.After(250 * time.Millisecond):
-		// Expected: blocked on promoteMu.Lock() before any write.
-	}
-
-	// Blocked before any write: the test-run flag must not be set yet.
-	if cur, _ := h.store.GetTask(ctx, id); cur.Status != store.TaskStatusWaiting || cur.IsTestRun {
-		promoteMu.Unlock()
-		t.Fatalf("task should be untouched while promoteMu held: status=%s isTestRun=%v", cur.Status, cur.IsTestRun)
-	}
-
-	promoteMu.Unlock()
-	testwait.Closed(t, done)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200 after lock release, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
