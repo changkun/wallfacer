@@ -35,7 +35,9 @@ export class Assets {
       for (const [version, film] of Object.entries(recorded)) assets.films[version] = { ...film, parts: Object.values(film.parts).sort((a, b) => a - b) };
     }
 
-    const css = await Bun.file(join(site, 'src/style.css')).text();
+    const look = ['frontend/src/styles/tokens.css', 'frontend/src/styles/syntax.css', 'site/src/style.css'];
+    // The console imports its fonts from another place than the site.
+    const css = (await Promise.all(look.map((file) => Bun.file(join(repo, file)).text()))).join('\n').replace(/^@import .*$/gm, '');
     await assets.addText('style.css', css.replace(/url\("([^"]+)"\)/g, (_, name) => `url("${basename(assets.url(name, ''))}")`));
     await assets.bundle(resolve(site, 'src/client/main.ts'), resolve(site, 'src/client/diagrams.ts'));
     return assets;

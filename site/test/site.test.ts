@@ -11,10 +11,13 @@ import { en, zh } from '../src/text.ts';
 const repo = resolve(import.meta.dir, '../..');
 let out: string;
 let pages: Map<string, string>;
+let css: string; // as it is published, with the colors of the console before that of the site
+const own = await Bun.file(resolve(import.meta.dir, '../src/style.css')).text();
 
 beforeAll(async () => {
   out = await mkdtemp(join(tmpdir(), 'wallfacer-site-'));
   pages = await build(out);
+  css = await Bun.file(join(out, 'a', (await readdir(join(out, 'a'))).find((f) => f.startsWith('style.'))!)).text();
 }, 60_000); // the limit of a test is too short for it on a computer with much to do
 afterAll(() => rm(out, { recursive: true, force: true }));
 
@@ -38,17 +41,32 @@ describe('the built site', () => {
     expect(files.filter((f) => !/\.[a-z0-9]{8,}\.[a-z0-9]+$/.test(f))).toEqual([]);
   });
 
-  // Fitted into the frame, the dark film leaves a line at its side that shows the light still.
   test('shows the mark in the theme of the page, and on a tab in that of the browser', () => {
     const start = pages.get('')!;
     expect(start).toMatch(/class="brand-mark"[^>]*><svg[^]*light-dark\(/);
     expect(start).toMatch(/rel="icon"[^>]*icon-light\.[^>]*media="\(prefers-color-scheme: light\)"/);
     expect(start).toMatch(/rel="icon"[^>]*icon\.[^>]*media="\(prefers-color-scheme: dark\)"/);
   });
-  test('fills the frame of the film with the still and the film', async () => {
-    const style = (await readdir(join(out, 'a'))).find((f) => f.startsWith('style.'))!;
-    const css = await Bun.file(join(out, 'a', style)).text();
+  // Fitted into the frame, the dark film leaves a line at its side that shows the light still.
+  test('fills the frame of the film with the still and the film', () => {
     expect(css.match(/\.film-frame > :is\(img, video\) \{[^}]*\}/)?.[0]).toContain('object-fit: cover');
+  });
+
+  // The console owns the colors. A name that it gives up would leave a part of the site without one.
+  test('takes its colors from the console, in both themes', async () => {
+    const tokens = await Bun.file(join(repo, 'frontend/src/styles/tokens.css')).text();
+    for (const ground of tokens.matchAll(/^  --bg: [^;]+;/gm)) expect(css).toContain(ground[0]);
+    const named = new Set([...css.matchAll(/(--[\w-]+):/g), ...[...pages.values()].join().matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
+    const set = new Set([...named, '--done']); // film.ts sets how much of a part has been shown
+    expect([...css.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]).filter((name) => !set.has(name))).toEqual([]);
+  });
+  // Mermaid measures the words of a diagram in the page and they are drawn in a button. With other
+  // spaces between the letters there, the last words did not fit and were cut off.
+  test('sets the letters of a button like those around it', () => {
+    expect(css.match(/^button \{[^}]*\}/m)?.[0]).toContain('letter-spacing: inherit');
+  });
+  test('has flat areas: no gradient and no shadow', () => {
+    expect(own.match(/[\w-]*gradient\(|box-shadow|text-shadow|drop-shadow/g)).toBeNull();
   });
 
   test('keeps the English pages in English, but for the way to the other edition', () => {

@@ -10,7 +10,7 @@ const build = () => Bun.spawnSync(['bun', join(here, 'build.ts')], { stdout: 'in
 build();
 
 let waiting: Timer | undefined;
-for (const folder of ['src', 'public', '../docs', '../CHANGELOG.md']) {
+for (const folder of ['src', 'public', '../docs', '../CHANGELOG.md', '../frontend/src/styles']) {
   watch(resolve(here, folder), { recursive: true }, () => {
     clearTimeout(waiting);
     waiting = setTimeout(build, 100);
