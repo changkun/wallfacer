@@ -33,15 +33,15 @@ const leaving = useAction(async () => {
 </script>
 
 <template>
-  <PageFrame v-if="profile.me" title="Account">
+  <PageFrame v-if="profile.me" class="account" title="Account">
     <div class="cards">
       <SettingsCard title="Profile">
         <div class="row">
-          <div class="row-main">
-            <span class="row-title">{{ me.name }}</span>
-            <span class="row-help">Display name</span>
+          <div class="row-main in-line">
+            <span class="row-title">Name</span>
+            <span class="row-help">{{ me.name }}</span>
           </div>
-          <button type="button" class="btn quiet" :disabled="renaming.busy()" @click="rename">Change</button>
+          <button type="button" class="btn quiet" aria-label="Change name" :disabled="renaming.busy()" @click="rename">Change</button>
         </div>
         <div class="row">
           <span class="row-main row-title">Theme</span>
@@ -59,8 +59,12 @@ const leaving = useAction(async () => {
 </template>
 
 <style scoped>
+/* As wide as the settings of an organization, with the heading over them. */
+.account.account {
+  max-width: calc(720px + 2 * var(--page-side));
+}
 .cards {
   display: grid;
-  gap: 16px;
+  gap: 24px;
 }
 </style>

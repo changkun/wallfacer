@@ -8,6 +8,6 @@ defineProps<{ about?: string }>();
 <template>
   <NarrowPage title="Not found">
     <p v-if="about">{{ about }}</p>
-    <RouterLink to="/" class="btn">Home</RouterLink>
+    <RouterLink to="/" class="btn lg">Home</RouterLink>
   </NarrowPage>
 </template>

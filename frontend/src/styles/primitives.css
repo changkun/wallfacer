@@ -362,6 +362,12 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   flex-direction: column;
   gap: 3px;
 }
+/* What is known of a thing stands behind its name, and below it only where there is no room. */
+.row-main.in-line {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 0 var(--gap-inline);
+}
 .row-title {
   font-size: var(--fs-base);
   color: var(--ink);

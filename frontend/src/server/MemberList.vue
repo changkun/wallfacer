@@ -56,8 +56,8 @@ async function run(m: OrganizationMember, command: Command) {
   <SettingsCard title="Members">
     <LoadState v-slot="{ value }" :of="members" failed="The members could not be loaded.">
       <div v-for="m in value" :key="m.id" class="row">
-        <PersonMark :name="m.name" :picture="m.picture" :size="26" />
-        <div class="row-main">
+        <PersonMark :name="m.name" :picture="m.picture" :size="20" />
+        <div class="row-main in-line">
           <span class="row-title">{{ m.name }}<span v-if="isMe(m)" class="row-help"> · you</span></span>
           <span v-if="m.email" class="row-help">{{ m.email }}</span>
         </div>
