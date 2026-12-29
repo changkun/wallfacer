@@ -232,8 +232,15 @@ function saved(at: number, event?: EditableEvent) {
   margin: 0 0 12px;
   color: var(--ink-3);
 }
+/* It has two lines on a phone, and its mark is on the first. */
+.schedule__problem {
+  align-items: flex-start;
+  padding-block: calc((var(--h-control) - 1.5em) / 2);
+  line-height: 1.5;
+}
 .schedule__problem > svg {
   flex: none;
+  height: 1.5em;
   color: var(--warn-ink);
 }
 </style>

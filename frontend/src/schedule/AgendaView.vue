@@ -43,7 +43,7 @@ const before = (entries: Entry[]) => entries.filter((e) => e.allDay || e.start <
 
 <style scoped>
 .agenda-day {
-  --agenda-time: 122px;
+  --agenda-time: 144px; /* 11:00 AM – 12:00 PM */
   margin-bottom: 20px;
 }
 .agenda-day__name {

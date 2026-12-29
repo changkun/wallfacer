@@ -93,7 +93,7 @@ function begin(e: MouseEvent, day: number) {
           }"
           :title="`${time(p.entry.start)} ${p.entry.title}`" @click="press($event, p.entry)"
         >
-          <span class="week__title" :class="{ 'week__title--one': linesIn(p) <= 2 }" :style="{ '--lines': linesIn(p) - 1 }">{{ p.entry.title }}</span>
+          <span class="week__title" :class="{ 'week__title--one': linesIn(p) <= 2 || (span > 1 && p.columns > 1) }" :style="{ '--lines': linesIn(p) - 1 }">{{ p.entry.title }}</span>
           <span v-if="linesIn(p) >= 2" class="week__time">{{ time(p.entry.start) }}</span>
         </button>
         <WeekMark
@@ -117,9 +117,6 @@ function begin(e: MouseEvent, day: number) {
 .week__hours {
   display: grid;
   grid-template-columns: 52px repeat(var(--days), minmax(0, 1fr));
-}
-.week__head {
-  border-bottom: 1px solid var(--rule);
 }
 .week__day {
   display: flex;
@@ -200,9 +197,10 @@ function begin(e: MouseEvent, day: number) {
   flex: 1 0 auto;
   position: relative;
   min-height: calc(var(--hours) * 15px);
+  margin-top: 10px; /* for the upper half of the first hour */
+  border-bottom: 1px solid var(--rule);
   background-image: linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
   background-size: 100% calc(100% / var(--hours));
-  background-position-y: -1px;
 }
 .week__clock {
   position: relative;
@@ -217,9 +215,6 @@ function begin(e: MouseEvent, day: number) {
   line-height: 18px;
   white-space: nowrap;
   color: var(--ink-3);
-}
-.week__clock > span:first-child {
-  transform: none;
 }
 .week__column {
   position: relative;
