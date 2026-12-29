@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/whiteboard"
 )
 
 // agentStderrLogRunes bounds the stderr excerpt logged when an agent exits
@@ -58,6 +59,7 @@ type agentTurn struct {
 	workspaces []string
 	places     []spec.Place // of the specs of the workspace
 	pages      page.Folder
+	drawings   whiteboard.Folder
 	usageKey   string // storage key of the group, which outlives a change of its folders
 	// lands says how the branch of a folder gets to others, as it is chosen now.
 	lands   func(ctx context.Context, folder string) shipchoice.Land
@@ -239,11 +241,17 @@ func (t agentTurn) writable() []string {
 			folders = append(folders, place.Dir)
 		}
 	}
-	if err := t.pages.Make(); err != nil {
-		slog.Warn("agent turn: the agent may be unable to write a page", "thread", t.threadID, "err", err)
-		return folders
+	for _, own := range []interface {
+		Make() error
+		Dir() string
+	}{t.pages, t.drawings} {
+		if err := own.Make(); err != nil {
+			slog.Warn("agent turn: the agent may be unable to write a page or a drawing", "thread", t.threadID, "err", err)
+			continue
+		}
+		folders = append(folders, own.Dir())
 	}
-	return append(folders, t.pages.Dir())
+	return folders
 }
 
 // toldBy returns what the session has been told after a reply. One that failed may not have the
