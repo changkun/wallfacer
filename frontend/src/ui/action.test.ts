@@ -47,7 +47,7 @@ describe('useAction', () => {
     const [toast] = useToastStore().toasts;
     expect(toast.message).toBe('4 tasks archived.');
     toast.action!.run();
-    await vi.waitFor(() => expect(messages()).toEqual(['error: This could not be undone. It was deleted.']));
+    await vi.waitFor(() => expect(messages()).toEqual(['error: Undo failed. It was deleted.']));
     expect(undo).toHaveBeenCalledWith(4, 2);
   });
 });

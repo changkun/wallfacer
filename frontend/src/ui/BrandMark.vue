@@ -19,7 +19,7 @@ function ended(event: AnimationEvent): void {
   <!-- eslint-disable vue/no-v-html -- the markup is the drawing beside this file -->
   <button
     type="button" class="mark" :class="{ 'mark--runs': runs }" :style="{ width: `${size}px`, height: `${size}px` }"
-    aria-label="Play the animation of the logo" @click="runs = true" @animationend="ended" v-html="drawing"
+    aria-label="Play logo animation" @click="runs = true" @animationend="ended" v-html="drawing"
   />
   <!-- eslint-enable vue/no-v-html -->
 </template>

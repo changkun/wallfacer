@@ -74,7 +74,7 @@ export const useSpecStore = defineStore('specs', () => {
     announced = true;
     const [spec] = [...tree.value].sort((a, b) => a.path.localeCompare(b.path));
     focusSpec(spec.path, spec.workspace);
-    useToastStore().push(`Your first spec was created at ${spec.path}. You can rename or move the file.`, { kind: 'success' });
+    useToastStore().push(`Your first spec was created: ${spec.path}`, { kind: 'success' });
   }
 
   // An answer that a later request, or another workspace, has overtaken is dropped.

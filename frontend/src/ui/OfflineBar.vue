@@ -9,7 +9,7 @@ const connection = useConnection();
 
 <template>
   <p v-if="connection.offline" class="offline frost" role="status">
-    <AppIcon name="warning" /> No connection to Wallfacer. What you see may be out of date. Trying again…
+    <AppIcon name="warning" /> No connection to Wallfacer. Reconnecting…
   </p>
 </template>
 

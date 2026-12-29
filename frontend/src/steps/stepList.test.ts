@@ -119,7 +119,7 @@ describe('many steps in a row', () => {
       text('I look first.'), step('Bash', { from: 1000, to: 2000 }), step('Bash', { error: 'exit 1' }), { kind: 'thinking', label: 'Thinking', tokens: 249 }, step('Read', { from: 60_000, to: 65_000 }),
       text('It is in one file.'), step('Edit'),
     ]);
-    expect(folded(host)).toEqual(['I look first.', '4 steps Bash ×2, Read 1 failed 249 tokens of thought 1m 4s', 'It is in one file.', 'Edit Edit it']);
+    expect(folded(host)).toEqual(['I look first.', '4 steps Bash ×2, Read 1 failed 249 thinking tokens 1m 4s', 'It is in one file.', 'Edit Edit it']);
   });
 
   it('are drawn when somebody opens them', async () => {

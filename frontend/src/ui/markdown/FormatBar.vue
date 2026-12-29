@@ -74,7 +74,7 @@ function onKeydown(e: KeyboardEvent) {
       v-for="tool in WORDS" :key="tool.id" type="button" class="icon-btn sm" :class="{ on: isOn(tool.id) }"
       :aria-label="tool.label" :aria-pressed="isOn(tool.id)" :title="title(tool)" @click="emit('use', tool.id)"
     ><AppIcon :name="tool.icon" :size="14" /></button>
-    <AppMenu :items="styles" label="Text or heading" icon="heading" align="start" :button-class="isHeading ? 'icon-btn sm on' : 'icon-btn sm'" @select="emit('use', $event)" />
+    <AppMenu :items="styles" label="Text style" icon="heading" align="start" :button-class="isHeading ? 'icon-btn sm on' : 'icon-btn sm'" @select="emit('use', $event)" />
     <span class="format-bar__line" />
     <button
       v-for="tool in LINES" :key="tool.id" type="button" class="icon-btn sm" :class="{ on: isOn(tool.id) }"

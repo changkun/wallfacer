@@ -35,10 +35,10 @@ it('changes the view at once, and brings the standard back', async () => {
   await press('Empty columns');
   await press('cost', document.querySelector('[role="group"][aria-label="Show"]')!);
   expect(display.view.value).toEqual({ ...STANDARD, group: 'project', order: 'cost', finished: 'week', empty: true, shown: ['tags', 'cost'] });
-  expect(document.querySelector('[title="Not the usual view"]')).toBeTruthy();
+  expect(document.querySelector('[title="View changed"]')).toBeTruthy();
   await press('Reset');
   expect(display.view.value).toEqual(STANDARD);
-  expect(document.querySelector('[title="Not the usual view"]')).toBeNull();
+  expect(document.querySelector('[title="View changed"]')).toBeNull();
 });
 
 it('has rows only for a board, and never the same as its columns', async () => {

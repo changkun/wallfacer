@@ -34,7 +34,7 @@ const earlier = computed(() => props.rows.length - shown.value.length);
       <span class="chain__tools">{{ toolsOf(rows) }}</span>
       <span class="chain__end">
         <span v-if="failed" class="chain__failed">{{ failed }} failed</span>
-        <span v-if="thought">{{ tokens(thought) }} tokens of thought</span>
+        <span v-if="thought">{{ tokens(thought) }} thinking tokens</span>
         <span v-if="took">{{ took }}</span>
       </span>
     </summary>

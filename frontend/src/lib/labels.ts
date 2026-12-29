@@ -173,7 +173,7 @@ export const CALENDAR_PROBLEM: Record<CalendarProblemCode, string> = {
   bad_app: 'Google does not recognize this app. Check the client ID and secret.',
   api_off: 'The Google Calendar API is off for this app. Turn it on in the Google Cloud console.',
   not_kept: 'The sign-in is missing on this computer. Remove the calendar and connect it again.',
-  failed: 'Something went wrong. See the server log for details.',
+  failed: 'Something went wrong. See the server log.',
 };
 
 /** Why a recording was not transcribed, or cannot be. */
@@ -188,7 +188,7 @@ export const SPEECH_PROBLEM: Record<SpeechProblem, string> = {
   unfit: 'The service rejected the audio. Check the model.',
   too_long: 'The transcription took too long.',
   silent: 'No speech was detected.',
-  failed: 'The transcription failed. See the server log for details.',
+  failed: 'The transcription failed. See the server log.',
 };
 
 /** What transcribes recordings. */
@@ -199,7 +199,7 @@ export const BACKUP_FAULT: Record<BackupFault, string> = {
   gone: 'The folder is missing. Connect its disk or choose another folder.',
   denied: 'Wallfacer has no permission to write to the folder.',
   full: 'The disk is full.',
-  failed: 'See the server log for details.',
+  failed: 'See the server log.',
 };
 
 /** How long the sound of a note stays. */

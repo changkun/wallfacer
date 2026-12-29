@@ -45,7 +45,7 @@ export function useDictation(put: (text: string) => void, longest = LONGEST) {
       seconds.value++;
       if (seconds.value >= longest) void ending.run();
     }, 1000);
-  }, { failed: 'You are not heard.' });
+  }, { failed: 'The microphone could not be used.' });
 
   const ending = useAction(async () => {
     clearInterval(timer);
@@ -57,7 +57,7 @@ export function useDictation(put: (text: string) => void, longest = LONGEST) {
       speaking = null;
       state.value = 'off';
     }
-  }, { failed: 'What you said was not written down.' });
+  }, { failed: 'The dictation could not be transcribed.' });
 
   /** Gives up, without a text. */
   function drop() {
