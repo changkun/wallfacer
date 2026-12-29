@@ -34,6 +34,18 @@ const tool = (name, inMenu = name) => async (page) => {
   await press('More actions')(page);
   await page.locator('[role^="menuitem"]').filter({ hasText: inMenu }).first().click();
 };
+/** Looks for something in the bar, where a tight one has the field behind an icon. */
+const look = (name, words) => async (page) => {
+  const field = page.getByRole('textbox', { name });
+  if (!await field.isVisible()) await press(name)(page);
+  await field.fill(words);
+};
+/** Adds something to a field, which has one button for all of it at the foot of a phone. */
+const adds = (name, inMenu) => async (page) => {
+  const phone = page.viewportSize().width <= 600;
+  await press(phone ? 'Add' : name)(page);
+  if (phone && inMenu) await item(inMenu)(page);
+};
 /** Opens what else can be done with what the page shows. */
 const more = (name) => (page) => press(page.viewportSize().width > 600 ? name : 'More actions')(page);
 
@@ -426,7 +438,7 @@ const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 async function comment(page) {
   const file = page.locator('.diff-file', { hasText: 'internal/cli/cli.go' });
   await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
-  await file.getByRole('textbox').fill('`tally help` has to name this command too.');
+  await page.getByRole('textbox', { name: 'Comment on line 28' }).fill('`tally help` has to name this command too.');
 }
 const showSource = tool('Source');
 const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
@@ -574,8 +586,8 @@ export const SCENES = {
   'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a cent. Round each line first.')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
-  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option').first().waitFor()) },
-  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
+  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
+  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: tool('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
@@ -671,15 +683,15 @@ export const SCENES = {
   'chat-waiting': { at: '/chat?view=chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat?view=chat', before: answering, open: steps(write('And this one?'), attach) },
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
-  'chat-attach': { at: '/chat?view=chat', open: press('Attach') },
-  'chat-attach-spec': { at: '/chat?view=chat', open: steps(press('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
+  'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
+  'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
   'chat-model': { at: '/chat?view=chat', open: press(/^Model:/) },
   'chat-list': { at: '/chat', narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
-  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
-  'notes-paste': { at: '/notes', open: press('Transcript') },
+  'notes-nothing': { at: '/notes', open: look('Search notes', 'zebra'), settle: 900 },
+  'notes-paste': { at: '/notes', open: adds('Transcript', 'Transcript…') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
   'note-proposal': { at: '/notes', open: steps(openNote(/^Plan the week/), press(/^Entries that are there twice/)) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
