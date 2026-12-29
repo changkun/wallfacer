@@ -23,7 +23,7 @@ You write at the foot of the window, right above the bar: a new note, a message 
 
 A search or a filter is behind its icon in the bar at the top.
 
-The board shows one column at a time. Press the name of another one above it, or swipe.
+The board is one page that begins with the tasks that wait for you; see [Columns](board.md#columns).
 
 ## Connection
 
