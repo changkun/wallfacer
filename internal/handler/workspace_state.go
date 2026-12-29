@@ -10,8 +10,8 @@ import (
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -23,12 +23,16 @@ type workspaceState struct {
 	Workspace     workspaceDTO       `json:"workspace"`
 	ParallelLimit int                `json:"parallel_limit"` // how many of its tasks run at once, 0 for any number
 	Automation    automationSwitches `json:"automation"`
+	// AutomationRows has the switches of these that can do something here, by their names.
+	AutomationRows []string `json:"automation_rows"`
 	// GitHub has the pages of its repositories there.
 	GitHub []string `json:"github"`
+	// Local are the folders without a remote: their work is merged on this computer, whatever is
+	// chosen for the workspace.
+	Local []string `json:"local"`
 	// Linear is whether the person has connected it, also when Linear no longer accepts that.
 	Linear        bool                 `json:"linear"`
 	WatcherHealth []watcherHealthEntry `json:"watcher_health"`
-	PayloadLimits store.PayloadLimits  `json:"payload_limits"`
 	// UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
 	// list has them.
 	UnreadTasks []string `json:"unread_tasks"`
@@ -56,13 +60,19 @@ func (s *boardStream) sendWorkspace(r *http.Request) error {
 // state returns the workspace as the person who asks sees it.
 func (b *Board) state(r *http.Request) workspaceState {
 	state := workspaceState{
-		Workspace:     b.workspaceDTO(r, b.record()),
-		Automation:    b.automationSwitches(),
-		GitHub:        b.pagesOnGitHub(),
-		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
-		PayloadLimits: b.store.GetPayloadLimits(),
-		UnreadTasks:   b.store.UnreadTasks(),
-		Pages:         b.pages().Dir(),
+		Workspace:      b.workspaceDTO(r, b.record()),
+		Automation:     b.automationSwitches(),
+		AutomationRows: b.automationRows(r.Context()),
+		GitHub:         b.pagesOnGitHub(),
+		Local:          []string{},
+		WatcherHealth:  make([]watcherHealthEntry, 0, len(b.breakers)),
+		UnreadTasks:    b.store.UnreadTasks(),
+		Pages:          b.pages().Dir(),
+	}
+	for _, folder := range b.Folders() {
+		if !gitorigin.IsSet(r.Context(), folder) {
+			state.Local = append(state.Local, folder)
+		}
 	}
 	if b.linear != nil {
 		status, err := b.linear.Status()
@@ -74,7 +84,7 @@ func (b *Board) state(r *http.Request) workspaceState {
 	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
 		state.ParallelLimit = limit
 	}
-	for _, name := range []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review", "host"} {
+	for _, name := range []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-review", "host"} {
 		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
 	}
 	return state
@@ -88,12 +98,10 @@ type automationSwitches struct {
 	Autoimplement bool `json:"autoimplement"`
 	Autotest      bool `json:"autotest"`
 	Autosubmit    bool `json:"autosubmit"`
-	Autosync      bool `json:"autosync"`
 	Review        bool `json:"review"`
-	// Repair and Revise send the agent what the host says about its work: checks
-	// that fail, and reviews.
+	// Repair sends the agent what the host says about its work: checks that fail, conflicts,
+	// and reviews of people who may write to the repository.
 	Repair bool `json:"repair"`
-	Revise bool `json:"revise"`
 }
 
 func (b *Board) automationSwitches() automationSwitches {
@@ -101,10 +109,8 @@ func (b *Board) automationSwitches() automationSwitches {
 		Autoimplement: b.autoimplement.Load(),
 		Autotest:      b.autotest.Load(),
 		Autosubmit:    b.autosubmit.Load(),
-		Autosync:      b.autosync.Load(),
 		Review:        b.reviewChosen(),
 		Repair:        b.repairs.Load(),
-		Revise:        b.revises.Load(),
 	}
 }
 
@@ -115,10 +121,8 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		Autoimplement *bool `json:"autoimplement"`
 		Autotest      *bool `json:"autotest"`
 		Autosubmit    *bool `json:"autosubmit"`
-		Autosync      *bool `json:"autosync"`
 		Review        *bool `json:"review"`
 		Repair        *bool `json:"repair"`
-		Revise        *bool `json:"revise"`
 	}](w, r)
 	if !ok {
 		return
@@ -138,10 +142,8 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		{req.Autoimplement, b.SetAutoimplement, b.tryAutoPromote},
 		{req.Autotest, b.SetAutotest, b.tryAutoTest},
 		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
-		{req.Autosync, b.SetAutosync, b.checkAndSyncWaitingTasks},
 		{req.Review, b.SetReview, b.tryAutoReview},
 		{req.Repair, b.repairs.Store, b.lookAtHost},
-		{req.Revise, b.revises.Store, b.lookAtHost},
 	} {
 		if sw.wanted == nil {
 			continue
@@ -154,8 +156,8 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	b.startPasses(passes...)
 	b.keepSwitches(r.Context(), workspace.Switches{
 		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
-		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
-		Repair: req.Repair, Revise: req.Revise,
+		Autosubmit: req.Autosubmit, Review: req.Review,
+		Repair: req.Repair,
 	})
 	reply.JSON(w, http.StatusOK, b.automationSwitches())
 }

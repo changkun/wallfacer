@@ -17,7 +17,7 @@ beforeEach(() => {
   pinia = stores();
   sessionStorage.clear();
   serve({});
-  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false } });
+  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, review: false, repair: false } });
   useTaskStore().replace([{ id: 'a' }, { id: 'b' }, { id: 'c', status: 'waiting' }].map((t) => aTask({ title: t.id, ...t } as Partial<Task>)));
   windowIs(390);
 });

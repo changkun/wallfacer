@@ -3,7 +3,6 @@
 // routine at a time.
 import { computed, ref } from 'vue';
 import type { Task } from '../api/types';
-import { firstLine } from '../lib/plainText';
 import { PHONE, useMedia } from '../lib/useSize';
 import { useProjectsStore } from '../projects/projects';
 import { useUnsaved } from '../settings/unsaved';
@@ -40,8 +39,6 @@ const before = ref(start());
 const form = ref(start());
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
 
-/** Without a name of its own it has the first line of what it does. */
-const usualName = computed(() => firstLine(form.value.task.prompt));
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before.value));
 const problem = computed(() => problemOf(form.value.task) || fields.value?.problem || '');
 
@@ -85,7 +82,7 @@ function useExample() {
     @close="emit('close')"
   >
     <div class="routine-dialog">
-      <TitleField v-model="form.title" label="Name" :placeholder="usualName" @keydown.enter="save" />
+      <TitleField v-model="form.title" label="Name" @keydown.enter="save" />
       <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" :at-foot="!routine" @submit="save">
         <template #error><p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p></template>
         <template #send><SendButton label="Add routine" :busy="busy" :disabled="!!problem" :title="problem" @click="save" /></template>

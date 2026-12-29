@@ -1,9 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
+import { alerts, control, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { LookFile } from '../api/types.gen';
 import { useBranchFacts } from '../board/facts';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
@@ -103,15 +102,11 @@ test('of two repositories only the files of the one that is named are shown', as
   expect(document.body.textContent).toContain('of web');
 });
 
-test('the card says that there is something to look at, where the workspace asks for it', async () => {
-  const server = serve({ 'GET /tasks/to-look-at': { files: { a: [file('db/1.sql'), file('db/2.sql')] } }, 'GET /tasks/behind': { behind: {} }, 'GET /shipping': { repositories: [], coming: [], others: [], others_total: 0 } });
+test('the card says that there is something to look at', async () => {
+  serve({ 'GET /tasks/to-look-at': { files: { a: [file('db/1.sql'), file('db/2.sql')] } }, 'GET /tasks/behind': { behind: {} }, 'GET /shipping': { repositories: [], coming: [], others: [], others_total: 0 } });
   let facts!: ReturnType<typeof useBranchFacts>;
   await show({ setup() { facts = useBranchFacts(); }, template: '<i />' }, { pinia });
   useTaskStore().replace([task]);
-  await settle();
-  expect(server.sent('GET /tasks/to-look-at')).toHaveLength(0);
-  openWorkspace('one', ['/code/tally']);
-  useOpenWorkspaceStore().state!.workspace.look_at = ['db/'];
   await settle();
   const note = (look?: LookFile[]) => notesOf(task, { now: 0, dependencies: [], look }).map((n) => `${n.tone}: ${n.text} (${n.title})`);
   expect(note(facts('a').look)).toEqual(['warn: 2 files to review (Need your review before the merge: db/1.sql, db/2.sql)']);

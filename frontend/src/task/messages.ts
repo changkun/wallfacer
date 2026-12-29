@@ -15,8 +15,11 @@ export const senderName = ({ task = '', name }: { task?: string; name?: string }
 /** Whether the agent goes on by itself, because another task has asked something or answered. It does not once its person has stopped it. */
 export const isAsked = (task: Pick<Task, 'inbox' | 'failure_category'>) => task.failure_category !== 'stopped' && unreadOf(task).some((m) => m.asks || m.answers);
 
-/** Why the agent does not read what other tasks ask, or nothing. `most` is the limit of the workspace; 0 is none. */
+/** Whether it was told of its pull request, such as a check that failed. */
+const hasNews = (task: Pick<Task, 'inbox'>) => unreadOf(task).some((m) => m.news?.length);
+
+/** Why the agent does not read what other tasks ask or what GitHub says, or nothing. `most` is the limit of the workspace; 0 is none. */
 export function pause(task: Pick<Task, 'inbox' | 'status' | 'alone' | 'failure_category'>, most: number): string {
-  if (!most || task.status !== 'waiting' || (task.alone ?? 0) < most || !isAsked(task)) return '';
+  if (!most || task.status !== 'waiting' || (task.alone ?? 0) < most || !(isAsked(task) || hasNews(task))) return '';
   return `Paused after ${plural(task.alone!, 'turn')}`;
 }

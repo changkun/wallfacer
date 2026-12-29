@@ -429,7 +429,7 @@ func TestEdge_SummaryThatFails(t *testing.T) {
 		}
 	}
 	check("no agent activity")
-	if err := b.store.SaveTurnOutput(context.Background(), task.ID, 1, store.TurnOutput{Events: []byte(`{"kind":"assistant","text":"done"}`)}); err != nil {
+	if err := b.store.SaveTurnOutput(task.ID, 1, store.TurnOutput{Events: []byte(`{"kind":"assistant","text":"done"}`)}); err != nil {
 		t.Fatal(err)
 	}
 	check("oversight agent")
@@ -453,8 +453,8 @@ func TestEdge_ShutdownStopsAgents(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the shutdown waits for the agent")
 	}
-	if b.ShutdownCtx().Err() == nil || len(b.running()) != 0 {
-		t.Errorf("after the shutdown: context %v, running %v", b.ShutdownCtx().Err(), b.running())
+	if running := b.running(); len(running) != 0 {
+		t.Errorf("after the shutdown %v runs", running)
 	}
 	// The next start hands the task to its user; the agent did not fail.
 	if got := b.task(task); got.Status != store.TaskStatusInProgress || got.FailureCategory != "" {

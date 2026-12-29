@@ -147,7 +147,6 @@ func TestRoutes_RoutesServeKnownPaths(t *testing.T) {
 		{http.MethodGet, workspacetest.Address + "/tasks", http.StatusOK},
 		{http.MethodGet, workspacetest.Address + "/tasks/stream", http.StatusOK},
 		{http.MethodGet, workspacetest.Address + "/tasks/" + task.ID.String() + "/events", http.StatusOK},
-		{http.MethodGet, workspacetest.Address + "/tasks/" + task.ID.String() + "/outputs/missing.txt", http.StatusNotFound},
 	}
 
 	for _, tc := range paths {

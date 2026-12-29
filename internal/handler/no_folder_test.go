@@ -50,7 +50,7 @@ func TestNoFolder_NothingIsMadeToWork(t *testing.T) {
 func TestNoFolder_AutomationStaysHealthy(t *testing.T) {
 	t.Parallel()
 	a := newAPIWithoutFolder(t)
-	rec := a.do(http.MethodPut, "/automation", `{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)
+	rec := a.do(http.MethodPut, "/automation", `{"autoimplement":true,"autotest":true,"autosubmit":true,"review":true}`)
 	wantReply(t, rec, http.StatusOK, `"autoimplement":true`)
 	health := decode[struct {
 		Watchers []struct {

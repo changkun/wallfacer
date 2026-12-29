@@ -159,6 +159,71 @@ func TestKeeper_RepositoryMoves(t *testing.T) {
 	}
 }
 
+// TestKeeper_AnotherAtTheOldPlace holds that a repository which comes to where another one was has
+// specs of its own, and that both keep theirs.
+func TestKeeper_AnotherAtTheOldPlace(t *testing.T) {
+	first, configDir := spectest.Repo(t), t.TempDir()
+	write(t, configDir, first, "specs/local/first.md", "# First\n")
+	moved := filepath.Join(t.TempDir(), "elsewhere")
+	if err := os.Rename(first, moved); err != nil {
+		t.Fatal(err)
+	}
+	if !specplace.New(configDir).Of(moved, specplace.Choices{}).HasFiles() {
+		t.Fatal("the specs did not follow the repository")
+	}
+	if err := os.MkdirAll(first, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	spectest.Git(t, first, "init", "--quiet") // which has no commit yet
+	write(t, configDir, first, "specs/local/second.md", "# Second\n")
+
+	keeper := specplace.New(configDir)
+	for folder, want := range map[string]string{moved: "first.md", first: "second.md"} {
+		files, err := os.ReadDir(filepath.Dir(keeper.InApp(folder).File("specs/local/" + want)))
+		if err != nil || len(files) != 1 || files[0].Name() != want {
+			t.Errorf("%s has %v, %v; want only %s", folder, files, err, want)
+		}
+	}
+}
+
+// TestKeeper_UnreadableRecord holds that the specs of the others are found when nobody can say
+// whose those in one directory are.
+func TestKeeper_UnreadableRecord(t *testing.T) {
+	folder, broken, configDir := spectest.Repo(t), spectest.Repo(t), t.TempDir()
+	write(t, configDir, folder, "specs/local/a.md", "# A\n")
+	record := filepath.Join(filepath.Dir(write(t, configDir, broken, "specs/local/b.md", "# B\n").Dir), "folder.json")
+	if err := os.WriteFile(record, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	keeper := specplace.New(configDir)
+	for _, of := range []string{folder, broken} { // which is still where its name says
+		if !keeper.InApp(of).HasFiles() {
+			t.Errorf("the specs of %s are not found", of)
+		}
+	}
+}
+
+// TestKeeper_NotReady holds that specs which cannot be kept are an error before anybody writes.
+func TestKeeper_NotReady(t *testing.T) {
+	for name, block := range map[string]func(root string) error{
+		"no place for the directory": func(root string) error { return os.WriteFile(filepath.Dir(root), nil, 0o644) },
+		"no versions": func(root string) error {
+			return errors.Join(os.MkdirAll(root, 0o755), os.WriteFile(filepath.Join(root, ".git"), []byte("no repository"), 0o644))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			keeper := specplace.New(t.TempDir())
+			place := keeper.InApp(spectest.Repo(t))
+			if err := block(filepath.Dir(place.Dir)); err != nil {
+				t.Fatal(err)
+			}
+			if err := keeper.Ready(t.Context(), place); err == nil {
+				t.Error("it is ready")
+			}
+		})
+	}
+}
+
 // TestKeeper_Restored holds that a backup has the specs with their versions, also for a computer
 // where the repository is elsewhere.
 func TestKeeper_Restored(t *testing.T) {

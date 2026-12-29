@@ -32,7 +32,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
 | **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
 | **Parallel tests** | The same for tests. |
-| **Turns without you before a pause** | How many times in a row tasks can message each other without you. Then the task waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
+| **Turns without you before a pause** | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
 | **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
@@ -110,6 +110,50 @@ A command starts in the working copy of the task and gets no input. These variab
 | `WALLFACER_FOLDER` | Your folder of the repository, which the command should not change |
 | `WALLFACER_BASE` | The commit that the work begins at, so `git diff $WALLFACER_BASE` shows it |
 | `WALLFACER_COMMIT` | Before merging, the last commit of the work |
+
+A hook does not get the **Environment file** of a [preview](preview.md), nor a port, because an agent reads what a hook prints. Put what needs them into the start command of the app, for example `npm run migrate && npm start`.
+
+### Hooks in the repository
+
+A repository can have its hooks in a file `neutron.yaml` at its root, so that everybody who works on it has the same ones:
+
+```yaml
+hooks:
+  made:
+    - run: npm ci
+      again: [package-lock.json]
+  done:
+    - run: make test
+      windows: go test ./...
+    - ask: Check that every new option is in the README.
+  landing:
+    - run: make check
+```
+
+`made` is after checkout, `done` when the agent is done, and `landing` before merging. Each hook has a command (`run`) or instructions for an agent (`ask`), and may have these keys:
+
+| Key | Field in the settings |
+|---|---|
+| `name` | **Name** |
+| `within` | **Working directory** |
+| `windows` | **Windows command** |
+| `again` | **Rerun if changed**, a list |
+| `changes` | **File access**: `true` lets the agent change files |
+| `model` | **Model** |
+| `minutes` | **Time limit** |
+
+**You allow the file before anything in it runs.** The settings of the workspace have a line for it, with **Read and allow**. It opens to every command and instruction in the file, and marks what has changed since the version that you allowed last.
+
+- **Allow** is for this version of the file, in this folder, on this computer. When the file changes, you are asked again.
+- **Never for this repository** leaves the file out. The hooks of the workspace run instead. You can allow the file later.
+
+Until you have answered, the automation starts no task there, and tasks that need these hooks wait with "Hooks to allow" on their cards. They go on by themselves after your answer. A file with a mistake cannot be allowed; its line has the reason.
+
+The hooks in the file replace those of the workspace for each moment that it names. An empty list, such as `made: []`, means that nothing runs then. To have different hooks on your computer, press **+** at that moment. **Reset** goes back to the file.
+
+The file counts as it is on the branch that the work is merged into, not as a task has changed it. When a task changes the file, you see this change before the work is merged, and accepting it allows the new version. In a folder without git the file counts as it is in your folder.
+
+You allow the commands, not what they start: `make check` runs the `Makefile` of the task, which its agent can change. If you want to see such changes before they are merged, add the file to [those that a person always looks at](automation.md#files-that-a-person-always-looks-at).
 
 ## Branches
 

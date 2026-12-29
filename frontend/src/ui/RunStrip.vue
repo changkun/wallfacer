@@ -5,8 +5,9 @@ import { plural } from '../lib/format';
 import { GLYPH, type Glyph } from '../lib/labels';
 import StateGlyph from './StateGlyph.vue';
 
-const props = withDefaults(defineProps<{ runs: Glyph[]; most?: number }>(), { most: 6 });
-const shown = computed(() => props.runs.slice(-props.most));
+const props = defineProps<{ runs: Glyph[] }>();
+const MOST = 6;
+const shown = computed(() => props.runs.slice(-MOST));
 const says = computed(() => {
   const times = new Map<Glyph, number>();
   for (const run of shown.value) times.set(run, (times.get(run) ?? 0) + 1);

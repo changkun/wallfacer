@@ -5,8 +5,6 @@ import type {
   AccountTestResponse,
   AgentDefinition,
   AgentDraft,
-  AgentSessionStatus,
-  AgentSessionStopped,
   AppProgram,
   AttachedFile,
   AutomationSwitches,
@@ -15,7 +13,6 @@ import type {
   BatchTaskInput,
   BinaryFile,
   BoardFile,
-  BoardManifestResponse,
   BoardOwnerStep,
   BoardTask,
   BoardTaskDetail,
@@ -67,6 +64,8 @@ import type {
   Graph,
   HarnessID,
   HealthResponse,
+  HookFileState,
+  HookFiles,
   Hooks,
   Invitation,
   IssueList,
@@ -85,7 +84,6 @@ import type {
   NoteTranscript,
   OrganizationChoice,
   OrganizationLeft,
-  OrganizationList,
   OrganizationMember,
   OrganizationPlace,
   OrganizationRules,
@@ -105,7 +103,6 @@ import type {
   Project,
   ProjectList,
   ProjectSpec,
-  PullComment,
   PullReadingAnswer,
   PullReviews,
   PullToReview,
@@ -162,9 +159,7 @@ import type {
   TaskEventsPage,
   TaskKind,
   TaskPage,
-  TaskPromptChange,
   TaskPromptEntry,
-  TaskPull,
   TaskPullRequests,
   TaskRecord,
   TaskSearchResult,
@@ -183,7 +178,6 @@ import type {
   TitlesStarted,
   ToldTask,
   TurnUsageRecord,
-  UsageResponse,
   WaitingComputer,
   WorkflowRuns,
   Workspace,
@@ -204,14 +198,6 @@ export interface Routes {
   /** Live server internals: pending goroutines, memory, task states, containers. */
   'GET /api/debug/runtime': {
     answer: RuntimeStatusResponse;
-  };
-  /** Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts). */
-  'GET /debug/board': {
-    answer: BoardManifestResponse;
-  };
-  /** Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied). */
-  'GET /tasks/{id}/board': {
-    answer: BoardManifestResponse;
   };
   /** File listing for @ mention autocomplete. */
   'GET /files': {
@@ -309,16 +295,14 @@ export interface Routes {
   'GET ': {
     answer: WorkspaceState;
   };
-  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review, repair, revise). */
+  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair). */
   'PUT /automation': {
     body: {
       autoimplement?: boolean | null;
       autotest?: boolean | null;
       autosubmit?: boolean | null;
-      autosync?: boolean | null;
       review?: boolean | null;
       repair?: boolean | null;
-      revise?: boolean | null;
     };
     answer: AutomationSwitches;
   };
@@ -722,18 +706,6 @@ export interface Routes {
   'GET /api/docs-search': {
     answer: DocSearchHit[];
   };
-  /** Get agent session status. */
-  'GET /agent': {
-    answer: AgentSessionStatus;
-  };
-  /** Start the agent session. */
-  'POST /agent': {
-    answer: AgentSessionStatus;
-  };
-  /** Stop the agent session. */
-  'DELETE /agent': {
-    answer: AgentSessionStopped;
-  };
   /** Retrieve conversation history. */
   'GET /agent/messages': {
     answer: ChatMessage[];
@@ -774,15 +746,6 @@ export interface Routes {
   /** List the ways to begin a chat that fit the folders of the workspace, or the spec that ?spec= names. */
   'GET /agent/starts': {
     answer: ChatStart[];
-  };
-  /** Change a task's prompt in the name of a task-mode agent session, for scripts. */
-  'POST /agent/tool/update_task_prompt': {
-    body: {
-      task_id: string;
-      prompt: string;
-      thread_id: string;
-    };
-    answer: TaskPromptChange;
   };
   /** List agent sessions of the workspace. */
   'GET /agent/sessions': {
@@ -839,7 +802,6 @@ export interface Routes {
       review_forks?: number | null;
       review_rounds?: number | null;
       review_cost_cap?: number | null;
-      oversight_interval?: number | null;
       terminal_enabled?: boolean | null;
       keep_awake?: boolean | null;
       look_for_updates?: boolean | null;
@@ -1115,6 +1077,21 @@ export interface Routes {
   'POST /production/sources/{source}/errors/{error}/aside': {
     answer: null;
   };
+  /** The hooks that the repositories of the workspace bring in neutron.yaml, whether the person has allowed them, and those of the version that they allowed last. */
+  'GET /hooks': {
+    answer: HookFiles;
+  };
+  /** Allow a version of the hooks that a repository brings, or never any of them. 409 when the file has changed since it was read. */
+  'PUT /hooks/trust': {
+    body: {
+      folder: string;
+      /** of the version that the person has read */
+      hash: string;
+      /** allowed or never */
+      answer: HookFileState;
+    };
+    answer: StatusAnswer;
+  };
   /** The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace. */
   'GET /hooks/proposals': {
     answer: FoundHooks;
@@ -1308,10 +1285,6 @@ export interface Routes {
       workspace: string;
     };
     answer: Record<string, string>;
-  };
-  /** Aggregated token and cost usage statistics. */
-  'GET /usage': {
-    answer: UsageResponse;
   };
   /** Task status and workspace cost statistics. Optional ?workspace=<repo-root-path> restricts aggregation to tasks for that workspace (400 if no tasks match). */
   'GET /stats': {
@@ -1709,10 +1682,6 @@ export interface Routes {
   'GET /api/me': {
     answer: Account | null;
   };
-  /** List the signed-in user's organizations; 204 when single-org or unauthenticated. */
-  'GET /api/auth/orgs': {
-    answer: OrganizationList | null;
-  };
   /** Switch the active organization. Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>. */
   'POST /api/me/switch-org': {
     body: {
@@ -2067,27 +2036,6 @@ export interface Routes {
     };
     answer: GitHubConnection;
   };
-  /** Create a pull request from head into base; returns the open PR if one already exists for the branch. */
-  'POST /api/github/pulls': {
-    body: {
-      repo: string;
-      base: string;
-      head: string;
-      title: string;
-      body: string;
-      draft?: boolean;
-    };
-    answer: TaskPull;
-  };
-  /** Post a conversation comment to a pull request or issue. */
-  'POST /api/github/comments': {
-    body: {
-      repo: string;
-      number: number;
-      body: string;
-    };
-    answer: PullComment;
-  };
   /** The connection to Linear: whether there is a key, and whose it is. */
   'GET /api/linear': {
     answer: LinearConnection;
@@ -2352,7 +2300,6 @@ export type OtherRoute = never
   | 'GET /tasks/stream'
   | 'GET /tasks/{id}/evidence/{file}'
   | 'GET /tasks/{id}/logs'
-  | 'GET /tasks/{id}/outputs/{filename}'
   | 'GET /tasks/{id}/hooks/{run}/output'
   | 'GET /explorer/stream'
   | 'GET /explorer/file/stream'

@@ -61,9 +61,11 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 
     <div class="task-card__foot">
       <div class="task-card__facts"><slot name="facts" /></div>
-      <span class="task-card__size"><slot name="size" /></span>
-      <time v-if="age || row" class="task-card__age" :title="age?.title">{{ age?.text }}</time>
-      <span class="task-card__steps"><slot name="steps" /></span>
+      <div class="task-card__end">
+        <span class="task-card__size"><slot name="size" /></span>
+        <time v-if="age || row" class="task-card__age" :title="age?.title">{{ age?.text }}</time>
+        <span class="task-card__steps"><slot name="steps" /></span>
+      </div>
     </div>
   </article>
 </template>
@@ -160,10 +162,12 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* The change, the time and the next step go to a second line together when there is no room. */
 .task-card__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 2px 10px;
   min-height: 24px;
   font-size: var(--fs-10);
   line-height: 1.4;
@@ -171,15 +175,18 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* One line: what has no room in it is on a second one, which is not seen. */
 .task-card__facts {
   flex: 0 1 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
   min-width: 0;
-  height: 1.4em;
-  overflow: hidden;
+}
+.task-card__end {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .task-card__facts:empty,
 .task-card__size:empty {
@@ -233,11 +240,14 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 }
 .task-card--row .task-card__foot {
   flex: 1 0 auto;
+  flex-wrap: nowrap;
   justify-content: flex-end;
 }
 .task-card--row .task-card__facts {
-  justify-content: flex-end;
-  max-width: 220px;
+  flex-wrap: nowrap;
+}
+.task-card--row .task-card__end {
+  flex: none;
 }
 .task-card--row .task-card__size {
   display: inline-flex;
@@ -265,7 +275,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
     flex: 1;
   }
   /* Of how it stands only the mark is left. That of a routine is its switch. */
-  .task-card--row :is(.task-card__state > :not(svg.glyph), .task-card__foot > :not(.task-card__steps)) {
+  .task-card--row :is(.task-card__state > :not(svg.glyph), .task-card__facts, .task-card__end > :not(.task-card__steps)) {
     display: none;
   }
   .task-card--row :is(.task-card__foot, .task-card__state) {

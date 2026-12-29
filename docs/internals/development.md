@@ -56,6 +56,7 @@ A test fails when one of the first two is out of date.
 | `make test-frontend` | the tests of the console |
 | `make lint-js` | the type check of the console |
 | `make lint-truncate` | a search for text cut at a byte, which can split a character |
+| `make lint-dead` | a search for code that nothing uses, or only a test: functions of the server, and files, exports and packages of the console. What may stay is allowed with its reason, in `scripts/lint-dead.sh` and `frontend/knip.jsonc` |
 | `make test-all` | all of the above; run it before you push |
 | `make ui-test` | every screen on demo data in a real browser |
 | `make build` | formats the code, runs all but the tests of the console, and builds |

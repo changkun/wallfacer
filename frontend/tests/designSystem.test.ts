@@ -289,6 +289,7 @@ describe('what a component may set by itself', () => {
       'ProgramForm.vue .field.mono',
       'ProgramOffer.vue .offer__row code',
       'ReleaseDialog.vue .release__error pre',
+      'RepositoryHooks.vue code',
       'RequirementShown.vue .shown > pre',
       'ShipFlow.vue .flow__command',
       'StepDetail.vue .detail pre',

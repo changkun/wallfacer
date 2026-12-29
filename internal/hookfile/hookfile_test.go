@@ -1,0 +1,189 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package hookfile_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/hookfile"
+	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+)
+
+func write(t *testing.T, folder, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(folder, hookfile.Name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func read(t *testing.T, folder, commit string) *hookfile.File {
+	t.Helper()
+	f, err := hookfile.Read(t.Context(), folder, commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// of returns the file with a content, in a folder of its own.
+func of(t *testing.T, content string) *hookfile.File {
+	t.Helper()
+	folder := t.TempDir()
+	write(t, folder, content)
+	return read(t, folder, "")
+}
+
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := cmdexec.Git(dir, args...).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestRead_TheHooksOfAFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		content string
+		want    hooks.Hooks
+	}{
+		"each of its keys": {`
+# What runs for a task.
+hooks:
+  made:
+    - {run: npm ci, within: ./frontend/, again: [frontend/package-lock.json], minutes: 5}
+  done:
+    - run: "make lint"
+      windows: 'build.cmd lint'
+      name: Lint
+    - ask: |
+        Look at the names.
+
+        Are they plain?
+      changes: true
+      model: haiku
+`, hooks.Hooks{
+			hooks.Made: {{Run: "npm ci", Within: "frontend", Again: []string{"frontend/package-lock.json"}, Minutes: 5}},
+			hooks.Done: {{Run: "make lint", Windows: "build.cmd lint", Name: "Lint"}, {Ask: "Look at the names.\n\nAre they plain?", Changes: true, Model: "haiku"}},
+		}},
+		"a moment at which nothing runs": {"hooks: {landing: []}", hooks.Hooks{hooks.Landing: {}}},
+		"a moment without a value":       {"hooks:\n  landing:\n", hooks.Hooks{}},
+		"nothing":                        {"", hooks.Hooks{}},
+		"only a remark":                  {"# later\n", hooks.Hooks{}},
+		"as Windows writes it":           {"\uFEFFhooks:\r\n  done:\r\n    - run: make\r\n", hooks.Hooks{hooks.Done: {{Run: "make"}}}},
+		"with an anchor":                 {"hooks:\n  done: &all [{run: make}]\n  landing: *all\n", hooks.Hooks{hooks.Done: {{Run: "make"}}, hooks.Landing: {{Run: "make"}}}},
+	} {
+		if got := of(t, c.content); got.Fault != "" || !reflect.DeepEqual(got.Hooks, c.want) {
+			t.Errorf("%s: got %#v, %q", name, got.Hooks, got.Fault)
+		}
+	}
+}
+
+// A person reads one sentence that says what to change, and nothing of the file is taken.
+func TestRead_WhyAFileCannotBeUsed(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ content, want string }{
+		"an unknown key":                  {"hooks: {}\npreview: {}\n", "Line 2 of neutron.yaml has the unknown key “preview”."},
+		"an unknown key of a hook":        {"hooks:\n  done:\n    - run: make\n      runs: make\n", "Line 4 of neutron.yaml has the unknown key “runs”."},
+		"an unknown moment":               {"hooks: {maed: [{run: make}]}", "neutron.yaml has the unknown key “maed” in its hooks."},
+		"no YAML":                         {"hooks:\n  done: [\n", "neutron.yaml is not valid YAML, see line 2."},
+		"a key twice":                     {"hooks:\n  done: []\n  done: [{run: make}]\n", "Line 3 of neutron.yaml has the key “done” a second time."},
+		"a text for a list":               {"hooks:\n  done: make\n", "Line 2 of neutron.yaml has a value that does not belong there."},
+		"a list for a text":               {"hooks:\n  done:\n    - run: [make]\n", "Line 3 of neutron.yaml has a value that does not belong there."},
+		"only a text":                     {"make check", "Line 1 of neutron.yaml has a value that does not belong there."},
+		"another document":                {"hooks: {}\n---\nhooks: {done: [{run: make}]}\n", "neutron.yaml has more than one document."},
+		"what cannot be seen":             {"# a\nhooks: {done: [{run: \"ma\u200bke\"}]}", "Line 2 of neutron.yaml has an invisible character (U+200B)."},
+		"in a remark":                     {"# a\u202eb\nhooks: {}", "Line 1 of neutron.yaml has an invisible character (U+202E)."},
+		"written with an escape":          {"hooks:\n  done:\n    - run: \"make\\u202e\"", "The value in line 3 of neutron.yaml has an invisible character (U+202E)."},
+		"written as bytes":                {"hooks: {done: [{run: !!binary bWFrZQ==}]}", "Line 1 of neutron.yaml has a value that does not belong there."},
+		"no UTF-8":                        {"hooks: {}\n# \xff", "neutron.yaml is not a text in UTF-8."},
+		"too large":                       {"#" + strings.Repeat(" ", 64<<10), "neutron.yaml is larger than 64 KB."},
+		"a hook without a command":        {"hooks: {done: [{run: make}, {name: Lint}]}", "neutron.yaml, done, hook 2: Enter a command or an instruction."},
+		"a hook outside":                  {"hooks: {made: [{run: make, within: ../other}]}", "neutron.yaml, made, hook 1: The folder must be inside the repository."},
+		"an agent before there is a copy": {"hooks: {made: [{ask: Look around}]}", "neutron.yaml, made, hook 1: An agent cannot work at this moment. Enter a command."},
+		"two commands in one":             {"hooks:\n  done:\n    - run: |\n        make lint\n        make test\n", "neutron.yaml, done, hook 1: A command has to be on one line."},
+		"too many":                        {"hooks: {done: [" + strings.Repeat("{run: make},", 21) + "]}", "neutron.yaml, done: No more than 20 hooks can run at the same moment."},
+	} {
+		if got := of(t, c.content); got.Fault != c.want || len(got.Hooks) != 0 {
+			t.Errorf("%s: got %q with %d moments", name, got.Fault, len(got.Hooks))
+		}
+	}
+}
+
+// The version of a commit counts, whatever is in the folder of the person, and also for a folder
+// inside of the repository.
+func TestRead_OfACommit(t *testing.T) {
+	t.Parallel()
+	repo := testrepo.New(t, "app/a.txt", "a")
+	if f := read(t, repo, "HEAD"); f != nil {
+		t.Fatalf("a repository without the file has %+v", f)
+	}
+	write(t, repo, "hooks: {done: [{run: first}]}")
+	git(t, repo, "add", ".")
+	git(t, repo, "commit", "-q", "-m", "hooks")
+	first := git(t, repo, "rev-parse", "HEAD")
+	write(t, repo, "hooks: {done: [{run: second}]}")
+	git(t, repo, "commit", "-q", "-a", "-m", "other hooks")
+	write(t, repo, "hooks: {done: [{run: third}]}")
+
+	inside := filepath.Join(repo, "app")
+	for _, c := range []struct{ folder, commit, want string }{{repo, first, "first"}, {repo, "main", "second"}, {inside, first, "first"}, {repo, "", "third"}} {
+		if f := read(t, c.folder, c.commit); f == nil || f.Hooks[hooks.Done][0].Run != c.want {
+			t.Errorf("%s at %q has %+v, want %s", c.folder, c.commit, f, c.want)
+		}
+	}
+	if f := read(t, inside, ""); f != nil {
+		t.Errorf("the folder has %+v", f)
+	}
+	if f, err := hookfile.Read(t.Context(), repo, "no-such-branch"); err == nil {
+		t.Errorf("a commit that is not there has %+v", f)
+	}
+}
+
+func TestRead_WhatIsNoFile(t *testing.T) {
+	t.Parallel()
+	const want = "neutron.yaml has to be a file, not a folder or a link."
+	repo := testrepo.New(t, hookfile.Name+"/a.txt", "a")
+	if f := read(t, repo, "HEAD"); f == nil || f.Fault != want {
+		t.Errorf("a folder in a commit is read as %+v", f)
+	}
+	if f := read(t, repo, ""); f == nil || f.Fault != want {
+		t.Errorf("a folder is read as %+v", f)
+	}
+	link := testrepo.New(t, "a.txt", "hooks: {done: [{run: make}]}")
+	object := git(t, link, "rev-parse", "HEAD:a.txt")
+	git(t, link, "update-index", "--add", "--cacheinfo", "120000,"+object+","+hookfile.Name)
+	git(t, link, "commit", "-q", "-m", "a link")
+	if f := read(t, link, "HEAD"); f == nil || f.Fault != want {
+		t.Errorf("a link is read as %+v", f)
+	}
+	large := testrepo.New(t, hookfile.Name, "#"+strings.Repeat("a", 64<<10))
+	if f := read(t, large, "HEAD"); f == nil || f.Fault != "neutron.yaml is larger than 64 KB." {
+		t.Errorf("a large file is read as %+v", f)
+	}
+}
+
+// The same file means something else in another folder.
+func TestFile_SumIsOfTheFolderAndTheContent(t *testing.T) {
+	t.Parallel()
+	const content = "hooks: {done: [{run: make}]}\n"
+	f := of(t, content)
+	want := sha256.Sum256([]byte(f.Folder + "\n" + content))
+	if f.Sum != hex.EncodeToString(want[:]) {
+		t.Errorf("got %s", f.Sum)
+	}
+	if other := of(t, content); other.Sum == f.Sum {
+		t.Error("the same file in two folders has one sum")
+	}
+}

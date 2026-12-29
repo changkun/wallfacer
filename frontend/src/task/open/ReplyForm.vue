@@ -8,6 +8,7 @@ import FilesField from '../../attachments/FilesField.vue';
 import { unsent, useThreadStore } from '../../comments/threads';
 import { plural } from '../../lib/format';
 import { basename } from '../../lib/paths';
+import { firstLine } from '../../lib/plainText';
 import { fileSource } from '../../chat/mentions';
 import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
@@ -76,7 +77,7 @@ function onKeydown(e: KeyboardEvent) {
       <li v-for="c in comments" :key="c.id">
         <button type="button" class="reply__comment" @click="emit('goto', c.id)">
           <span class="reply__place" :title="c.path">{{ basename(c.path) }}{{ c.line ? `:${c.line}` : '' }}</span>
-          <span class="reply__says">{{ c.text.trim().split('\n')[0] }}</span>
+          <span class="reply__says">{{ firstLine(c.text) }}</span>
         </button>
       </li>
     </ul>

@@ -19,7 +19,7 @@ async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<s
   if (found.length) openWorkspace('two', folders, { workspace: two });
   let now = two;
   const server = serve({
-    'GET /api/organizations': joined([]), 'GET /hooks/proposals': { hooks: found }, 'GET ': () => ({ ...aWorkspace('two', folders), workspace: now }),
+    'GET /api/organizations': joined([]), 'GET /hooks/proposals': { hooks: found }, 'GET /hooks': { files: [] }, 'GET ': () => ({ ...aWorkspace('two', folders), workspace: now }),
     [PUT]: (body: object) => answer ?? (now = { ...now, ...body }),
   });
   await show(WorkspaceDialog, { pinia });

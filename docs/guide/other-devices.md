@@ -1,6 +1,6 @@
 # Devices
 
-Open your board on a phone or on another computer: look at what the agents do, answer them, accept work, and write new tasks. Wallfacer runs on your computer as before, and nothing goes through a server of anybody else.
+Open your board on a phone or on another computer: look at what the agents do, answer them, merge their work, and write new tasks. Wallfacer runs on your computer as before, and nothing goes through a server of anybody else.
 
 ## Connect one
 

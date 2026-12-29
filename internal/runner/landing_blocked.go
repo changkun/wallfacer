@@ -64,19 +64,16 @@ func whatIsInTheWay(b *gitbranch.InTheWay) string {
 // when the work can be merged after they are committed.
 func allBlocked(blocked []error) error {
 	var all store.LandingStop
-	var texts, details []string
+	var texts []string
 	enough := true
 	for _, err := range blocked {
 		one, _ := errors.AsType[*toPerson](err)
 		all.Problem = one.Problem
 		texts = append(texts, one.Text)
-		if one.Detail != "" {
-			details = append(details, one.Detail)
-		}
 		all.Uncommitted = append(all.Uncommitted, one.Uncommitted...)
 		enough = enough && len(one.Uncommitted) > 0
 	}
-	all.Text, all.Detail = strings.Join(texts, "\n\n"), strings.Join(details, "\n")
+	all.Text = strings.Join(texts, "\n\n")
 	if !enough {
 		all.Uncommitted = nil
 	}

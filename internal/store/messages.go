@@ -118,7 +118,7 @@ func (m *Message) starts(status TaskStatus) bool {
 func (t *Task) HasNews() bool { return t.hasNewsIn(t.Status) }
 
 func (t *Task) hasNewsIn(status TaskStatus) bool {
-	return !t.IsStopped() && slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
+	return !t.IsStopped() && t.HeldHooks == nil && slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
 }
 
 // IsAsked reports whether the task stands still while a question or an answer of
@@ -126,12 +126,20 @@ func (t *Task) hasNewsIn(status TaskStatus) bool {
 // unless its person has stopped it, or it has had mostAlone turns in a row without them; 0 is
 // no limit.
 func (t *Task) IsAsked(mostAlone int) bool {
-	return t.Status == TaskStatusWaiting && !t.HasLeft() && !t.IsStopped() && t.mayGoOnAlone(mostAlone) &&
+	return t.Status == TaskStatusWaiting && !t.HasLeft() && !t.IsStopped() && t.MayGoOnAlone(mostAlone) &&
 		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && (m.Asks || m.Answers != uuid.Nil) })
 }
 
-func (t *Task) mayGoOnAlone(mostAlone int) bool {
+// MayGoOnAlone reports whether the task has a turn left that its person has not asked for.
+func (t *Task) MayGoOnAlone(mostAlone int) bool {
 	return mostAlone == 0 || t.Alone < mostAlone
+}
+
+// IsPaused reports whether something waits that the task would go on with by itself, if it had
+// not had mostAlone turns in a row without its person.
+func (t *Task) IsPaused(mostAlone int) bool {
+	return t.Status == TaskStatusWaiting && !t.HasLeft() && !t.IsStopped() && !t.MayGoOnAlone(mostAlone) &&
+		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && (m.Asks || m.Answers != uuid.Nil || len(m.News) > 0) })
 }
 
 func (t *Task) hasWord() bool {
@@ -169,6 +177,7 @@ func (t *Task) dropWaiting(about MessageTopic) {
 // turns without a person begin again.
 func (t *Task) goOn() {
 	t.enter(TaskStatusInProgress)
+	t.HeldHooks = nil
 	if slices.ContainsFunc(t.WaitingMessages(), func(m Message) bool { return !m.Aside }) {
 		t.dropTest()
 		t.clearReview()
@@ -281,7 +290,7 @@ func (s *Store) StopTurn(_ context.Context, id uuid.UUID) error {
 // person.
 func (s *Store) EndTurn(ctx context.Context, id uuid.UUID, mostAlone int) (next TaskStatus, err error) {
 	return s.endWork(ctx, id, func(t *Task) bool {
-		return t.hasNewsIn(TaskStatusWaiting) || len(t.WaitingMessages()) > 0 && t.mayGoOnAlone(mostAlone)
+		return t.hasNewsIn(TaskStatusWaiting) || len(t.WaitingMessages()) > 0 && t.MayGoOnAlone(mostAlone)
 	})
 }
 

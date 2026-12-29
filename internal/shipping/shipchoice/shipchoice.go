@@ -12,9 +12,9 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode"
 
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/pkg/unseen"
 )
 
 // Land is the way in which accepted work gets onto its branch.
@@ -112,7 +112,7 @@ func (s Suggested) Proposal() (Suggested, error) {
 	var err error
 	s.Check = strings.TrimSpace(s.Check)
 	s.Shipping, err = s.Tidy()
-	if err == nil && strings.ContainsFunc(s.Check+s.Command, func(r rune) bool { return !unicode.IsPrint(r) }) {
+	if _, hidden := unseen.In(s.Check + s.Command); err == nil && hidden {
 		err = ErrHidden
 	}
 	return s, err

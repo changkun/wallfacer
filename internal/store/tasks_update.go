@@ -51,6 +51,9 @@ func (t *Task) enter(status TaskStatus) {
 	t.Status = status
 	t.QueuedAt = nil
 	t.followLanding()
+	if status != TaskStatusWaiting && status != TaskStatusInProgress { // work can be put on another commit meanwhile
+		t.HeldHooks = nil
+	}
 	if status == TaskStatusInProgress {
 		t.ScheduledAt = nil
 		t.FailureCategory = ""
@@ -530,7 +533,6 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.StopReason = nil
 	t.Steps, t.Hooks = nil, nil
 	t.Turns = 0
-	t.TruncatedTurns = nil
 	t.CommitHashes = nil
 	t.BaseCommitHashes = nil
 	t.dropTest()

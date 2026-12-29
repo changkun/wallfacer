@@ -50,7 +50,7 @@ func newRunningTask(t *testing.T, agent harness.ID, storedTurn string) runningTa
 	listener := harness.Listen(agent, &did)
 	_, _ = listener.Write([]byte(storedTurn))
 	listener.End()
-	if err := f.store.SaveTurnOutput(t.Context(), task.ID, 1, store.TurnOutput{Stdout: []byte(storedTurn), Stderr: []byte("warning from turn 1"), Events: did.Bytes()}); err != nil {
+	if err := f.store.SaveTurnOutput(task.ID, 1, store.TurnOutput{Stdout: []byte(storedTurn), Stderr: []byte("warning from turn 1"), Events: did.Bytes()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {

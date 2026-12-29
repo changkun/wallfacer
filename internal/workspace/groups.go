@@ -56,10 +56,8 @@ type Workspace struct {
 	Autoimplement *bool `json:"autoimplement,omitzero"`
 	Autotest      *bool `json:"autotest,omitzero"`
 	Autosubmit    *bool `json:"autosubmit,omitzero"`
-	Autosync      *bool `json:"autosync,omitzero"`
 	Review        *bool `json:"review,omitzero"`
 	Repair        *bool `json:"repair,omitzero"`
-	Revise        *bool `json:"revise,omitzero"`
 
 	// Shipping is how the work of all repositories gets to its users, and
 	// ShippingOf has the choices of those that differ, by folder. ShippingFor says
@@ -68,7 +66,8 @@ type Workspace struct {
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of,omitempty"`
 
 	// Hooks are what runs at the moments of a task in all repositories, and HooksOf has the
-	// lists of those that differ, by folder. HooksAt says which count.
+	// lists of those that differ, by folder. What counts is decided by [hookfile.Book.At],
+	// because a repository can bring its own.
 	Hooks   hooks.Hooks            `json:"hooks,omitempty"`
 	HooksOf map[string]hooks.Hooks `json:"hooks_of,omitempty"`
 

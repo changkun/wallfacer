@@ -176,6 +176,15 @@ func (c *Connection) Status(ctx context.Context) (Status, error) {
 	return c.show(), nil
 }
 
+// IsConnected reports whether the person has connected an account, also when GitHub no longer
+// accepts that. It asks nobody.
+func (c *Connection) IsConnected() (bool, error) {
+	if err := c.load(); err != nil {
+		return false, err
+	}
+	return c.show().Login != "", nil
+}
+
 // due returns the code that GitHub may be asked about now, and puts off the next
 // question.
 func (c *Connection) due() *code {

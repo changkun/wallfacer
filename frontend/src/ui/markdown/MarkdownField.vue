@@ -311,8 +311,11 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 }
 .md-field--foot > .md-field__text {
   flex: 1 1 0;
-  --md-side: 4px;
+  --md-side: 12px;
   order: 2;
+}
+.md-field--foot:not(.md-field--writing) > :deep(.md-field__add) + .md-field__text {
+  --md-side: 0px;
 }
 .md-field--foot > :deep(.md-field__add) {
   order: 1;
@@ -340,9 +343,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 }
 .md-field--writing > .md-field__text {
   flex-basis: 100%;
-  --md-side: 12px; /* where the icon below begins */
   order: 1;
-  padding: 0;
 }
 .md-field--writing > :deep(.md-field__add) {
   order: 3;
@@ -396,6 +397,10 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 @media (max-width: 720px) {
   .md-field {
     --md-size: 16px;
+  }
+  /* The window scrolls: a text that scrolls inside it would leave room unused below. */
+  .md-field--bare {
+    --md-max: none;
   }
 }
 .suggestions {

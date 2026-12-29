@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -79,6 +80,7 @@ type RunnerConfig struct {
 	WorkspaceManager *workspace.Manager
 	Host             Host              // where work gets pull requests; nil when nowhere
 	Rules            *rules.Book       // of the organization that this computer has joined, if any
+	HookFiles        *hookfile.Book    // what the person has answered to the hooks of repositories; nil when nothing
 	Reg              *metrics.Registry // optional metrics registry; nil disables metric collection
 	// AgentsDir and FlowsDir have the agents and the workflows that a person has written, one in
 	// each *.yaml. Without a folder there are only those that come with the program.
@@ -96,6 +98,7 @@ type Runner struct {
 	workspaceManager *workspace.Manager
 	host             Host                             // nil when work can have no pull request
 	rules            *rules.Book                      // nil when no rules can hold here
+	hookFiles        *hookfile.Book                   // see RunnerConfig.HookFiles
 	binaries         harness.Binaries                 // see RunnerConfig.Binaries
 	promptsMgr       *prompts.Manager                 // prompt template manager
 	copies           keylock.Locks[uuid.UUID]         // for the working copies of each task
@@ -132,13 +135,6 @@ type Runner struct {
 
 // Previews returns the apps that run in the working copies and in the folders.
 func (r *Runner) Previews() *preview.Previews { return r.previews }
-
-// ShutdownCtx returns the runner's shutdown context. It is cancelled when
-// Shutdown() is called, allowing background goroutines and store operations
-// to be cancelled on graceful shutdown.
-func (r *Runner) ShutdownCtx() context.Context {
-	return r.shutdownCtx
-}
 
 // LaunchBreakerAllow reports whether an agent could be started now. After
 // launches failed again and again it is false for some time, and then true for
@@ -294,6 +290,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		workspaceManager: cfg.WorkspaceManager,
 		host:             cfg.Host,
 		rules:            cfg.Rules,
+		hookFiles:        cfg.HookFiles,
 		silence:          cfg.Silence,
 		previews:         preview.New(),
 	}

@@ -12,7 +12,6 @@ const props = defineProps<{
   /** Absent while the person has set none. */
   value?: number;
   min: number;
-  max?: number;
   /** What the number 0 means here, shown beside it. */
   zero?: string;
   /** What holds while there is no number, shown in the empty field. */
@@ -32,7 +31,7 @@ const range = (min: unknown, max: unknown) =>
 
 const saving = useAction(async (n: number | null) => {
   if (n === null) return props.clear!();
-  if (!(n >= props.min && n <= (props.max ?? Infinity))) throw new Error(range(props.min, props.max));
+  if (!(n >= props.min)) throw new Error(range(props.min, undefined));
   try {
     await props.save(n);
   } catch (e) {

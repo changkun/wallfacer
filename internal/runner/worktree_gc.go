@@ -98,13 +98,9 @@ func (r *Runner) every(ctx context.Context, label string, interval time.Duration
 	}
 }
 
-// CollectWorktrees collects the worktrees of the tasks that are over, in
+// collectAllWorktrees collects the worktrees of the tasks that are over, in
 // every open workspace. A folder of a task that no open workspace knows stays:
 // its workspace may be closed.
-func (r *Runner) CollectWorktrees() {
-	r.collectAllWorktrees(r.shutdownCtx)
-}
-
 func (r *Runner) collectAllWorktrees(ctx context.Context) {
 	for _, h := range r.homes() {
 		r.collectWorktrees(ctx, h.store)

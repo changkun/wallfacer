@@ -23,7 +23,6 @@ Attempts that failed before are folded at the beginning.
 
 The phases come from a summary. When an agent stops and the task waits for you, another agent reads its output and writes in a sentence or two what was done in each phase of the work. A test gets a summary of its own.
 
-- A task that runs for long can be summarized while it works. **Minutes between summaries** under Settings › Execution says how often; 0 means only at the end.
 - A failed task gets no summary by itself. **Generate missing summaries** under Settings › Execution writes them for all finished, waiting and failed tasks that have none.
 - What the summarizing agent is told can be changed under Settings › Execution › **System prompts**, *Summarize a task*.
 
@@ -43,7 +42,7 @@ The filter finds steps wherever they stand. **Raw output** shows what the progra
 
 ### The timeline
 
-In **Timeline**, each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work. What follows when you accept the work is one bar, such as **Commit and merge**, or **Check for changes** when the task has changed nothing.
+In **Timeline**, each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work. What follows when you merge the work is one bar, such as **Commit and merge**, or **Check for changes** when the task has changed nothing.
 
 Below the bars is a table of what the work was spent on: writing the change, testing, reviewing, summarizing, finding a title, and so on.
 

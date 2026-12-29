@@ -19,7 +19,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   sessionStorage.clear();
-  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false } });
+  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, review: false, repair: false } });
 });
 const board = (tasks: Partial<Task>[], at?: string) => {
   useTaskStore().replace(tasks.map((t) => aTask({ title: `Task ${t.id}`, ...t })));
@@ -30,6 +30,14 @@ const cards = (name: string) => [...column(name).querySelectorAll('[data-task]')
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 describe('the board', () => {
+  it('opens the hooks of a repository that a notice leads to, once', async () => {
+    serve({});
+    const { router } = await board([], '/board?hooks=%2Frepo&tab=x');
+    const ui = useUiStore();
+    expect([ui.editWorkspaceId, ui.hooksToRead]).toEqual(['one', '/repo']);
+    expect(router.currentRoute.value.query).toEqual({ tab: 'x' });
+  });
+
   it('waits for the list, and says when it cannot be loaded', async () => {
     serve({});
     await show(Page, { pinia });

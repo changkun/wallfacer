@@ -57,10 +57,14 @@ func (h *Handler) GitHubConnection(w http.ResponseWriter, r *http.Request) {
 		reply.JSON(w, http.StatusOK, github.Status{})
 		return
 	}
+	was, _ := h.github.IsConnected() // Status has the same error
 	status, err := h.github.Status(r.Context())
 	if err != nil {
 		failGitHub(w, r, err)
 		return
+	}
+	if is := status.Login != ""; is != was {
+		h.boards.settings.Publish(struct{}{}) // which say what is possible with it
 	}
 	reply.JSON(w, http.StatusOK, status)
 }
@@ -91,6 +95,7 @@ func (h *Handler) GitHubDisconnect(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitHubNotDisconnected, err)
 		return
 	}
+	h.boards.settings.Publish(struct{}{})
 	w.WriteHeader(http.StatusNoContent)
 }
 
