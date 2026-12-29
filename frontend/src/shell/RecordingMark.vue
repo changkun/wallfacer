@@ -1,0 +1,59 @@
+<script setup lang="ts">
+// Says in the bar of every page that this window records, and ends it.
+import { computed } from 'vue';
+import { playTime } from '../lib/format';
+import { noteLink } from '../lib/links';
+import { useRecorder } from '../recording/recorder';
+import { useOpenPage } from '../stores/openPage';
+import { useWorkspacesStore } from '../stores/workspaces';
+import { useAction } from '../ui/action';
+
+const recorder = useRecorder();
+const workspaces = useWorkspacesStore();
+const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
+const name = computed(() => {
+  const { note } = recorder;
+  if (!note) return '';
+  return workspaces.isActive(note.workspace) ? note.title : `${note.title}, ${workspaces.nameOf(note.workspace)}`;
+});
+</script>
+
+<template>
+  <section v-if="recorder.note" class="recording" aria-label="Recording">
+    <button type="button" class="btn quiet recording__note" :aria-label="name" :title="`Open “${name}”`" @click="opening.run(noteLink(recorder.note.id).path, recorder.note.workspace)">
+      <span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span><span class="recording__name topbar__word">{{ name }}</span>
+    </button>
+    <button type="button" class="btn" :disabled="recorder.state === 'ending'" @click="recorder.stop()">{{ recorder.state === 'ending' ? 'Saving…' : 'Stop' }}</button>
+  </section>
+</template>
+
+<style scoped>
+.recording {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-right: 4px;
+}
+.recording__note {
+  min-width: 0;
+  color: var(--ink);
+}
+.recording__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--err);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.recording__time {
+  font-variant-numeric: tabular-nums;
+}
+.recording__name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

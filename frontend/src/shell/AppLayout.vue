@@ -26,7 +26,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppRail from './AppRail.vue';
 import CommandPalette from './CommandPalette.vue';
-import RecordingLine from './RecordingLine.vue';
+import RecordingWarning from './RecordingWarning.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
 import Topbar from './Topbar.vue';
 import WhoseWorkspace from './WhoseWorkspace.vue';
@@ -88,7 +88,7 @@ useShortcuts({
     <div class="app-main" :aria-busy="ui.switchingWorkspace || !ready || undefined">
       <Topbar />
       <OfflineBar />
-      <RecordingLine />
+      <RecordingWarning />
       <DockWorkspace><slot v-if="ready" /></DockWorkspace>
       <div v-if="ui.switchingWorkspace" class="app-switching" role="status">
         <AppIcon name="spinner" :size="24" /> Opening the workspace…

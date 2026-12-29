@@ -6,13 +6,14 @@ import { alerts, aWorkspace, control, field, fill, gone, openWorkspace, press, R
 import { aBrowserWithoutSound, aBrowserWithSound, type Devices } from '../../tests/sound';
 import type { Note } from '../notes/server';
 import NotesPage from '../notes/NotesPage.vue';
-import RecordingLine from '../shell/RecordingLine.vue';
+import RecordingMark from '../shell/RecordingMark.vue';
+import RecordingWarning from '../shell/RecordingWarning.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useToastStore } from '../ui/toast';
 import { useRecorder } from './recorder';
 
 const HERE = '/notes/2026-12-21-planning';
-const Console = { components: { NotesPage, RecordingLine }, template: '<RecordingLine /><NotesPage />' };
+const Console = { components: { NotesPage, RecordingMark, RecordingWarning }, template: '<header><RecordingMark /></header><RecordingWarning /><NotesPage />' };
 
 // The clock runs as always, and can be put forward.
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true, advanceTimeDelta: 2 }));
@@ -77,6 +78,7 @@ async function begin(what: 'microphone' | 'call' = 'microphone') {
   await press('All agree, record');
 }
 const line = () => document.querySelector('[aria-label="Recording"]');
+const warned = () => wordsOf(document.querySelector('.recording-warning')!);
 
 describe('from the list of the notes', () => {
   it('makes a note with what is written there once the recording begins, and opens it', async () => {
@@ -258,14 +260,14 @@ describe('while it is recorded', () => {
     await browser.hears(6);
     server.refuses = gone;
     await browser.hears(20);
-    expect(wordsOf(line()!)).toContain('Wallfacer does not answer. The recording goes on in this window');
+    expect(warned()).toContain('Wallfacer does not answer. The recording goes on in this window');
     const tries = server.all.calls.length;
     await browser.hears(10);
     expect(server.all.calls.length).toBe(tries); // not with each new part
     server.refuses = undefined;
     await later(3000);
     await browser.hears(1);
-    expect(wordsOf(line()!)).not.toContain('does not answer');
+    expect(warned()).not.toContain('does not answer');
     await press('Stop');
     expect(server.got.at(-1)!.to).toBe(37);
     expect(server.got.every((p, i) => p.from === (i ? server.got[i - 1].to : 0))).toBe(true);
@@ -325,26 +327,26 @@ describe('what is wrong with the sound', () => {
     const { browser } = await open();
     await begin();
     await browser.hears(29, { me: 3 });
-    expect(wordsOf(line()!)).not.toContain('hears nothing');
+    expect(warned()).not.toContain('hears nothing');
     await browser.hears(2, { me: 3 });
-    expect(wordsOf(line()!)).toContain('The microphone hears nothing.');
+    expect(warned()).toContain('The microphone hears nothing.');
     await browser.hears(1);
-    expect(wordsOf(line()!)).not.toContain('hears nothing');
+    expect(warned()).not.toContain('hears nothing');
     await browser.mutes(true);
-    expect(wordsOf(line()!)).toContain('The microphone is muted.');
+    expect(warned()).toContain('The microphone is muted.');
     await browser.mutes(false);
-    expect(wordsOf(line()!)).not.toContain('muted');
+    expect(warned()).not.toContain('muted');
   });
 
   it('says when nothing comes from the call, or it is not shared any more', async () => {
     const { browser } = await open({ shares: true });
     await begin('call');
     await browser.hears(61, { me: 1000 });
-    expect(wordsOf(line()!)).toContain('Nothing has been heard from the call yet.');
+    expect(warned()).toContain('Nothing has been heard from the call yet.');
     await browser.hears(1);
-    expect(wordsOf(line()!)).not.toContain('Nothing has been heard');
+    expect(warned()).not.toContain('Nothing has been heard');
     await browser.unplugs('others');
-    expect(wordsOf(line()!)).toContain('The call is not shared any more, so only the microphone is recorded.');
+    expect(warned()).toContain('The call is not shared any more, so only the microphone is recorded.');
     await browser.unplugs('me');
     await browser.hears(1);
     expect(line()).toBeNull();
@@ -356,6 +358,6 @@ describe('what is wrong with the sound', () => {
     await begin('call');
     await browser.unplugs('me');
     await browser.hears(6, { others: 1000 });
-    expect(wordsOf(line()!)).toContain('The microphone is gone, so only the call is recorded.');
+    expect(warned()).toContain('The microphone is gone, so only the call is recorded.');
   });
 });
