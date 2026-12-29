@@ -690,6 +690,12 @@ const pageOfParts = async (page) => {
   await frame.getByRole('heading', { name: 'Hours by project' }).waitFor();
 };
 
+/** Nobody has written an agent or a workflow of their own yet. */
+const onlyBuiltIn = (page) => page.route(/\/api\/(agents|flows)(\?|$)/, async (route) => {
+  const answer = await route.fetch();
+  await route.fulfill({ response: answer, json: (await answer.json()).filter((one) => one.builtin) });
+});
+
 export const SCENES = {
   board: { at: '/board' },
   'board-empty': { at: '/board', before: withoutTasks },
@@ -905,6 +911,7 @@ export const SCENES = {
   'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
   'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
+  'agents-none': { at: '/agents', before: onlyBuiltIn },
   workflow: { at: '/agents/workflow/careful-change' },
   'workflow-built-in': { at: '/agents/workflow/implement' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
