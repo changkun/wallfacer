@@ -273,6 +273,22 @@ describe('what a component may set by itself', () => {
     return [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , does]) => does.includes(`var(${token})`)).map(([, on]) => `${file.split('/').at(-1)} ${on.trim().replace(/\s+/g, ' ')}`);
   }).sort();
 
+  it('a placeholder and the name of what cannot be pressed are words to be read', () => {
+    const words = /placeholder|:disabled|is-disabled|\[aria-disabled/;
+    expect(where('--ink-4').filter((at) => words.test(at))).toEqual([]);
+  });
+
+  it('a button that cannot be pressed has one look, whatever its rank', () => {
+    const looks = rules.filter(({ on, does }) => /\.(btn|icon-btn|select-button)\b.*:disabled/.test(on) && !/:not\([^)]*:disabled/.test(on) && /background|color|opacity/.test(does));
+    expect(looks.map(({ at }) => at)).toEqual([
+      'SelectButton.vue .select-button:disabled',
+      'SelectButton.vue .select-button:is(.small, .inline):disabled',
+      'primitives.css :is(.btn, .icon-btn.solid):disabled',
+      'primitives.css .btn.quiet:not(.lead):disabled',
+    ]);
+    for (const { does } of looks) expect(does).toMatch(/background: (var\(--bg-active\)|none)/);
+  });
+
   it('the monospace font is for what is run, edited or compared, and for no part of the interface', () => {
     expect(where('--font-mono')).toEqual([
       'ActivityTab.vue .activity__raw',

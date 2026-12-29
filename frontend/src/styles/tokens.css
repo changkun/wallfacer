@@ -99,7 +99,8 @@
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
      surface of every palette, also on the fill of an open row (the design-system
      test holds them to it).
-     --ink-4 is for marks and placeholders, never for words to be read. */
+     --ink-4 is for marks and lines, never for words: a placeholder and the name of a
+     control that cannot be pressed are read too, and have --ink-3. */
   --ink: #17171a;
   --ink-2: #4b4b52;
   --ink-3: #5c5c64;
