@@ -139,7 +139,7 @@ or no room (`off`), the part stands where the page has it.
   window decide as well.
 - **The "…" menu** has what the page puts there: `BarMenu` is the menu of a page that joins it
   in a tight bar, `useBarCommands` adds single commands, and `useBarPanel` a panel such as
-  Display. After a line it has the chat about what is open, and the terminal. The bar itself
+  View. After a line it has the chat about what is open, and the terminal. The bar itself
   keeps two or three tools.
 - `.topbar__yields` marks the one part that gets narrower, such as a search.
 

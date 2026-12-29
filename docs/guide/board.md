@@ -303,17 +303,23 @@ An `@` at the start of the filter takes you to the search too.
 
 ## Showing the board your way
 
-**Display**, the button with the sliders in the top bar, changes how the tasks are shown. Each choice applies at once and changes no task. It is kept in this browser, for you alone, and **Reset** brings the usual view back. A dot on the button says that the view is not the usual one.
+**View**, in the top bar, changes how the tasks are arranged. It shows each arrangement as a small drawing of your board: every block is a task, in the color of its status. A press changes the board at once and changes no task. Your choice is kept in this browser, for you alone.
+
+| Arrangement | What it is |
+|---|---|
+| **Columns** | Cards in a column for each group, at first for each status. |
+| **List** | One line for each task, under the heads of the groups. |
+| **Lanes** | A column for each status, and across them a lane for each group, for example for each project. It is offered when there is something to group by. |
 
 | Choice | What it does |
 |---|---|
-| **List** or **Board** | One line for each task under the heads of their groups, or cards in columns. |
-| **Columns**, in a list **Groups** | What the tasks are grouped by: their status, [project](projects.md), person, tag or model. Only what this workspace has is offered. |
-| **Rows** | Divides the columns once more, across, for example into a row for each project. |
-| **Order** | **Manual**, the newest first, the last changed first, by cost, or by impact: the highest `impact:` tag first. |
-| **Finished** | All, those of the past week, or none. |
-| **Empty groups**, in a list | Shows the groups with nothing in them too. |
-| **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the time, the cost, the spec and the text. A card says one thing about its task, which is what matters most; **All notes** shows the others too. |
+| **Group** | What the tasks are grouped by: their status, [project](projects.md), person, tag or model. Only what divides your tasks is offered. A list can also have no groups. |
+| **Order** | **Manual**, or first those created last, changed last, with the highest cost, or with the highest `impact:` tag. |
+| **Cards** | **Small**, or **Large** with the text, the spec, the cost and all notes about the task. |
+
+The menu **…** of **Done** has which finished tasks are shown: **All**, those of the past **Week**, or **None**. While some are not shown, the head of the column has their number; press it to see them again.
+
+On a phone the board has one arrangement and no menu **View**.
 
 A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.
 
@@ -327,7 +333,7 @@ The button in the bar over the page opens the switches of the automation. Each o
 
 ## Archive and trash
 
-**Archive** takes a finished or cancelled task off the board, and **Archive all** does so for the whole column; while a filter is on, only for the tasks shown. Archived tasks stand under **Archived** at the end of the Done column or of the list, and the search finds them.
+**Archive** takes a finished or cancelled task off the board. In the menu **…** of **Done** it does so for the whole column, but only for the tasks that are shown. Archived tasks stand under **Archived** at the end of the Done column or of the list, and the search finds them.
 
 **Delete** moves a task to the trash; the button in the bar over the page opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
 

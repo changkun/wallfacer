@@ -6,31 +6,37 @@ Plan is where work is written down before an agent does it. It is in the navigat
 
 ## The page
 
-**List** and **Map**, in the menu **Display** in the top bar, are two views of the same specs. This page is about the list. [The map](plan-map.md) shows what depends on what.
+**List**, **Columns** and **Map**, in the menu **View** in the top bar, show the same specs in three ways. This page is about the list. [The map](plan-map.md) shows what depends on what.
 
 On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. While nothing is open, the page shows [what comes next](#what-comes-next). The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
 
-- **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New spec** in the top bar begins one in the chat. Find a spec by its title or path. Which specs are listed, and how, is chosen in [Display](#showing-the-list-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
+- **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New spec** in the top bar begins one in the chat. Find a spec by its title or path. The menu beside the search lists only the specs with one status. How they are arranged is chosen in [View](#showing-the-specs-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and what can be done with it. The filled button is the next step; point at it to read why. Below are its status, its task and pull request, the specs it depends on and the files it affects, and what speaks against the next step, if anything does. Then comes the text.
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, each is behind a button above the text. The one for comments is there once there are some.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
 In a window narrower than 900 pixels, the list and the open page take turns: the arrow at the top left leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the group that has most open specs, in the folder of the workspace where that is. The first one goes to the group `default`. [Where specs are](#where-specs-are) says where the files are.
+In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **View** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the group that has most open specs, in the folder of the workspace where that is. The first one goes to the group `default`. [Where specs are](#where-specs-are) says where the files are.
 
-## Showing the list your way
+## Showing the specs your way
 
-**Display**, the button with the sliders in the top bar, changes how the specs are shown, as it does on the [Board](board.md#showing-the-board-your-way). Each choice applies at once and changes no spec. It is kept in this browser, for you alone. **Reset** brings the usual view back.
+**View**, in the top bar, changes how the specs are arranged, as it does on the [Board](board.md#showing-the-board-your-way). Each arrangement is a small drawing of your specs, in the colors of their status. A press changes the page at once and changes no spec. Your choice is kept in this browser, for you alone.
+
+| Arrangement | What it is |
+|---|---|
+| **List** | The list, with the open spec beside it. |
+| **Columns** | A card for each spec, in a column for each status. Press a card to open the spec; Back returns to the columns. A phone does not have this one. |
+| **Map** | [The map](plan-map.md) of specs and tasks. |
 
 | Choice | What it does |
 |---|---|
-| **List** or **Map** | The list, or [the map](plan-map.md). |
-| **Groups** | **Folder** is the tree of `specs/`, with each spec under the one that it is a part of. **Status**, **Project** and **None** list every spec by itself, those of all folders of the workspace together. **Project** is offered while the page shows [several projects](projects.md). |
-| **Order** | **Default** follows the links in the specs, as described [below](#what-a-spec-is). **Updated** puts the last changed first, by the date in the header. **Name** is alphabetical. |
-| **Filter** | Only the specs with one status, or all that are open. |
-| **Archived** | Lists archived specs too. |
-| **Show** | What stands at the end of a row: the status, the progress of a spec with others under it, the day of the last change, and a mark for the task, in the color of its state. |
+| **Group**, for the list | **Folder** is the tree of `specs/`, with each spec under the one that it is a part of. **Status**, **Project** and **None** list every spec by itself, those of all folders of the workspace together. **Project** is offered while the page shows [several projects](projects.md). |
+| **Order**, for the list and the columns | **Default** follows the links in the specs, as described [below](#what-a-spec-is). **Updated** puts the last changed first, by the date in the header. **Name** is alphabetical. |
+
+The menu beside the search has which specs are listed: **All** but the archived ones, those that are **Open**, or those with one status, such as **Archived**.
+
+At the end of a row is what tells the specs apart: the progress of a spec with others under it, the day of the last change when the list is ordered by it, a mark in the color of its status for a task that is open, and the status. What all rows have in common is not there.
 
 A press on the head of a group folds it, and it stays folded until you open it. While you search or filter, all groups are open at first.
 
