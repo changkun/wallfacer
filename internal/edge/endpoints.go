@@ -416,6 +416,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ListArchivedTasks":        {board: (*handler.Board).ListArchivedTasks},
 		"ListTasksBehind":          {board: (*handler.Board).ListTasksBehind},
 		"ListTasksToLookAt":        {board: (*handler.Board).ListTasksToLookAt},
+		"GetWall":                  {board: (*handler.Board).GetWall},
 
 		// One task.
 		"GetTask":           {board: handler.WithTask((*handler.Board).GetTask)},

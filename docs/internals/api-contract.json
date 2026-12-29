@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 291,
+  "route_count": 292,
   "routes": [
     {
       "method": "GET",
@@ -1674,6 +1674,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/tasks/behind",
       "name": "ListTasksBehind",
       "description": "How many commits the base branches are ahead of each waiting or failed task that is not up to date.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/wall",
+      "name": "GetWall",
+      "description": "The tasks that landed last, archived ones included, and how many landed in the last seven days.",
       "tags": [
         "tasks"
       ]

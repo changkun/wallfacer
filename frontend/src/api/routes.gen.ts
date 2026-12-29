@@ -178,6 +178,7 @@ import type {
   TurnUsageRecord,
   UsageResponse,
   WaitingComputer,
+  Wall,
   WorkflowRuns,
   Workspace,
   WorkspaceList,
@@ -1346,6 +1347,10 @@ export interface Routes {
   /** How many commits the base branches are ahead of each waiting or failed task that is not up to date. */
   'GET /tasks/behind': {
     answer: TasksBehind;
+  };
+  /** The tasks that landed last, archived ones included, and how many landed in the last seven days. */
+  'GET /tasks/wall': {
+    answer: Wall;
   };
   /** The changes of each waiting task that a person looks at before they land. */
   'GET /tasks/to-look-at': {
