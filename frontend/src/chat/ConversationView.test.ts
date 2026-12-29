@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 /** What goes with the next message. */
 const attached = () => [...document.querySelectorAll('[aria-label="Attached"]')].map(wordsOf);
-const question = () => document.querySelector<HTMLElement>('.talk h2')!;
+const isAsked = (question: string) => document.body.textContent!.includes(question);
 const page = (at = '/chat') => show(ChatPage, { pinia, at });
 async function write(text: string) {
   await fill(box(), text);
@@ -159,14 +159,16 @@ describe('writing a message', () => {
     expect(textIn(box())).toBe('make `Release plan.html` ');
   });
 
-  it('offers the same from buttons, for who does not know the signs', async () => {
+  it('offers the same from a menu, for who does not know the signs', async () => {
     serveChats([aChat('a')]);
     await page();
     await write('look at');
+    await press('Insert');
     await press('Mention');
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('look at @app/rail.go ');
     await write('the rail');
+    await press('Insert');
     await press('Command');
     await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
@@ -181,8 +183,7 @@ describe('writing a message', () => {
     // Not the spec that is open, and neither the other ways to begin nor the commands are there.
     expect(attached()).toEqual(['New spec']);
     expect(textIn(box())).toBe('');
-    expect(document.body.textContent).toContain('What should be built?');
-    expect(question().style.visibility).toBe('hidden');
+    expect([isAsked('What should be built?'), isAsked('What should we work on?')]).toEqual([true, false]);
     expect(document.activeElement).toBe(box());
     for (const name of ['Explain project', 'Command']) expect(() => control(name)).toThrow();
     await drop(box(), { files: [aFile('a.txt')] });
@@ -191,9 +192,8 @@ describe('writing a message', () => {
     expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
 
     await press('Remove New spec');
-    expect(question().style.visibility).toBe('');
+    expect([isAsked('What should be built?'), isAsked('What should we work on?')]).toEqual([false, true]);
     expect(attached()).toEqual(['Token rotation']);
-    expect(document.body.textContent).toContain('Message the agent…');
     await write('/create ');
     expect(attached()).toEqual(['New spec']);
     await write('Limits for each person');
@@ -326,8 +326,21 @@ describe('what a message is about', () => {
     await attach('Token rotation');
     await press('Send');
     expect(server.posted()[1]).toMatchObject({ message: '/break-down', focused_spec: 'specs/x.md' });
+    // It stands under the field already.
+    expect(log()).not.toContain('Context');
+    expect(attached()).toEqual(['Token rotation']);
+    expect(control('Token rotation').getAttribute('href')).toBe('/plan?spec=specs/x.md');
+  });
+
+  it('is said at the message once the chat is about something else', async () => {
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': tree });
+    server.state.messages.a = [message('user', 'Break it down', { focused_spec: 'specs/x.md' }), message('assistant', 'Done.')];
+    await page();
+    expect([attached(), log().includes('Context')]).toEqual([['Token rotation'], false]);
+    await attach('Rails');
+    expect(attached()).toEqual(['Rails']);
     expect(log()).toContain('Context: Token rotation');
-    expect([...document.querySelectorAll('[role="log"] a')].filter((a) => a.textContent === 'Token rotation').map((a) => a.getAttribute('href'))).toEqual(['/plan?spec=specs/x.md']);
+    expect(control('Token rotation').getAttribute('href')).toBe('/plan?spec=specs/x.md');
   });
 });
 
@@ -335,7 +348,7 @@ describe('the specs to choose from', () => {
   it('are found by their names', async () => {
     serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' }), aSpec('specs/y.md', { title: 'Rails' })) });
     await page();
-    await press('Attach');
+    await press('Insert');
     await press('Spec…');
     await fill(field('Find a spec'), 'rot');
     await key(field('Find a spec'), 'Enter');
@@ -365,7 +378,7 @@ describe('the specs to choose from', () => {
     openWorkspace('two', ['/v']);
     await settle();
     expect(attached()).toEqual([]);
-    await press('Attach');
+    await press('Insert');
     await press('Spec…');
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Elsewhere']);
   });

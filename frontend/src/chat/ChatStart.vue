@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Below the field of an empty chat: ways to begin that fit what is there. A press asks the
 // agent, or begins the message when it needs words of the person. Once there is a message
-// they are gone, and leave their room. Without a model that is ready there is nobody to ask.
+// they are gone. Without a model that is ready there is nobody to ask.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { ChatStart } from '../api/types';
@@ -51,12 +51,14 @@ function press({ command }: ChatStart) {
 </template>
 
 <style scoped>
-/* The room of the four that there are at most, so that the field stays where it is. */
 .start {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  min-height: calc(4 * var(--h-control) + 3px);
+}
+/* The marks stand in line with the one of the field, and the words with its text. */
+.start :deep(.btn.block) {
+  gap: 15px;
 }
 .start__model {
   display: flex;
