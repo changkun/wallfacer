@@ -64,8 +64,8 @@ const shown = computed(() => {
 <template>
   <details class="part" :open="open">
     <summary class="part__head" :title="aside" @click.prevent="emit('toggle')">
-      <AppIcon class="part__opens" name="chevron-right" :size="12" />
       <span class="part__title">{{ section.title }} <span v-if="section.agent" class="part__agent">{{ section.agent }}</span></span>
+      <AppIcon class="part__opens" name="chevron-right" :size="12" />
       <span class="part__took">{{ took }}</span>
     </summary>
     <div v-if="open" class="part__body">
@@ -83,9 +83,10 @@ const shown = computed(() => {
 .part__head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 4px 6px;
+  gap: 6px;
+  min-height: max(var(--h-control), var(--touch));
+  margin-inline: -8px;
+  padding: 4px 8px;
   border-radius: var(--r-sm);
   list-style: none;
   cursor: pointer;
@@ -98,14 +99,13 @@ const shown = computed(() => {
 }
 .part__opens {
   flex: none;
-  color: var(--ink-3);
+  color: var(--ink-4);
   transition: rotate var(--dur-hover);
 }
 .part[open] > .part__head > .part__opens {
   rotate: 90deg;
 }
 .part__title {
-  flex: 1;
   min-width: 0;
   font-weight: var(--fw-medium);
 }
@@ -116,24 +116,27 @@ const shown = computed(() => {
 }
 .part__took {
   flex: none;
+  margin-left: auto;
   font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .part__body {
-  padding: 0 0 10px 20px;
+  padding: 0 0 10px;
+}
+/* The words of a step stand on the edge of the column, and its ground goes beyond it. */
+.part__body > .steps {
+  margin-inline: -6px;
+}
+.part__body > .steps :deep(> .is-problem) {
+  margin-inline: 6px;
 }
 .part__text {
-  padding: 2px 6px 8px;
+  padding: 2px 0 8px;
   color: var(--ink-2);
 }
 .part__earlier {
   display: block;
   margin: 0 auto;
-}
-@media (max-width: 480px) {
-  .part__body {
-    padding-left: 0;
-  }
 }
 </style>

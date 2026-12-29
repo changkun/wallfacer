@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The page of a task, in the same order in every state: what it has come to, what is open, what
-// is proven, and at the end what was asked and all the facts. What it begins with depends on the
-// state: the prompt before the work, what the agent does during it, and then its result.
+// The first tab of a task, in the same order in every state: the question of the agent, what the
+// work has come to, what is open, what is proven, and at the end what was asked and all the facts.
+// What follows the question depends on the state: the prompt before the work, what the agent does
+// during it, and then its result.
 import { computed, watch } from 'vue';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { heldFolders } from '../../landing/line';
@@ -14,6 +15,7 @@ import { useTeamStore } from '../../team/team';
 import { dependencies, useDependencies } from '../dependencies';
 import { questionOf } from '../notes';
 import { takenBackBy } from '../takeBack';
+import AgentQuestion from './AgentQuestion.vue';
 import AgentResult from './AgentResult.vue';
 import { problemOf, resultOf } from './events';
 import FoldedPart from './FoldedPart.vue';
@@ -50,7 +52,7 @@ const result = computed(() => {
   if (last) return last.text === failure.value?.text ? null : last;
   return props.task.result ? { text: props.task.result, cut: false } : null;
 });
-/** The question at its end stands among what is open. */
+/** The question at its end stands above it. */
 const told = computed(() => {
   const text = result.value?.text ?? '';
   const asked = questionOf(props.task) && text === props.task.result?.trim() ? askedIn(text) : null;
@@ -72,6 +74,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
 
 <template>
   <div class="overview">
+    <AgentQuestion v-if="questionOf(task)" :task="task" @reply="emit('write')" />
     <TeamNews v-if="task.shared" :task="task" />
     <TaskRemarks v-if="spoken" :task="task" @pass="emit('write')" />
     <LineQuestion v-for="folder in heldFolders(task)" :key="folder" :folder="folder" />
@@ -90,7 +93,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
     <RelatedTasks title="Reverted by" :tasks="takenBack" />
     <RelatedTasks title="Reverts" :tasks="related(takesBack)" />
 
-    <TaskChecks :task="task" @reply="emit('write')" />
+    <TaskChecks :task="task" />
     <FoldedPart v-if="!isAhead" title="Prompt"><TaskPrompt :task="task" /></FoldedPart>
     <FoldedPart title="Details"><TaskDetails :task="task" /></FoldedPart>
     <TaskRemarks v-if="talks && !spoken" :task="task" @pass="emit('write')" />
@@ -101,10 +104,9 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
 .overview > :deep(* + *) {
   margin-top: 26px;
 }
-/* What is folded stands together, a line below the other. */
+/* What is folded stands together. */
 .overview > :deep(.folded + .folded) {
   margin-top: 0;
-  border-top: 1px solid var(--rule);
 }
 .overview__problem {
   max-height: 200px;

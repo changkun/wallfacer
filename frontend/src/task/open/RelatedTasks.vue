@@ -53,13 +53,14 @@ ul {
   padding: 0;
   list-style: none;
 }
+/* The mark and the note stand on the first line, however many there are. */
 li {
+  --row: max(var(--h-control), var(--touch));
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  /* On a phone one line has the height that a finger needs. */
-  padding: max(3px, (var(--touch) - 1lh) / 2) 0;
+  line-height: 20px;
 }
 /* A row is pressed anywhere. */
 .link::after {
@@ -68,14 +69,17 @@ li {
   content: '';
 }
 li > .mark {
-  margin-top: calc((1lh - 14px) / 2); /* in the middle of the first line */
+  height: var(--row);
 }
 .name {
-  flex: 1;
+  display: block;
   min-width: 0;
+  padding: calc((var(--row) - 20px) / 2) 0;
   overflow-wrap: anywhere;
 }
 .note {
+  margin-left: auto;
+  line-height: var(--row);
   flex: none;
   font-size: var(--fs-sm);
   color: var(--ink-3);

@@ -39,7 +39,8 @@ th {
 }
 th,
 td {
-  padding: 7px 14px;
+  height: var(--h-control);
+  padding: 0 14px;
   text-align: right;
   white-space: nowrap;
 }
@@ -52,13 +53,14 @@ th:last-child,
 td:last-child {
   padding-right: 0;
 }
-td {
-  border-top: 1px solid var(--rule);
+td:not(:first-child) {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 @media (max-width: 767px) {
   th,
   td {
-    padding: 7px 3px;
+    padding: 0 3px;
   }
 }
 </style>

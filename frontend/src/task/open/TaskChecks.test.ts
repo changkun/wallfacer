@@ -39,6 +39,8 @@ const shown = () => [...document.querySelectorAll('details[open] > :not(summary)
 test('what has no proof is a line, and what the agent has shown is one that opens and is never called passed', async () => {
   await open({ requirements: [PICTURE, TEST, OUTPUT, NONE] });
   expect(rows()).toEqual(['One line for each week Outdated', 'It works with a bank account There is no test account. Not checked', '2 proven']);
+  // Its parts are read out as words of their own.
+  expect(wordsOf(document.querySelectorAll('.check__says')[1])).toBe('It works with a bank account There is no test account. Not checked');
   await press('2 proven');
   expect(rows().slice(-2)).toEqual(['The theme stays after a reload Screenshot', 'export keeps names with commas Test']);
   expect(wordsOf(document.body)).not.toMatch(/passed/i);
@@ -64,8 +66,8 @@ test('on a phone a line begins at the edge, and an arrow after its words tells t
     return [...line(name).querySelectorAll('.check svg')].map((icon) => (says.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING ? 'mark' : 'arrow'));
   };
   expect([icons(/^One line for each week/), icons(/^It works with a bank/)]).toEqual([['mark', 'arrow'], ['mark']]);
-  // No line can end between the last word and the arrow.
-  expect(line(/^One line for each week/).querySelector('.check__says')!.textContent).toMatch(/Outdated\u2060\u2003\u2060$/);
+  // The arrow follows the last word at once, so no line ends between them.
+  expect(line(/^One line for each week/).querySelector('.check__says')!.textContent).toMatch(/Outdated$/);
   await press(/^One line for each week/);
   expect(shown()).toEqual(['tally month week,hours']);
 });
@@ -160,13 +162,6 @@ test('nothing is sent while the agent works, and one that could not run is run a
   await settle();
   expect(rows()).toEqual(['make test Failed']);
   expect(() => control('Fix')).toThrow();
-});
-
-test('the question of the agent stands first, with all that it says about it', async () => {
-  const result = 'It prints the week.\n\n**A question:** the running entry counts too. Shall I leave it out?\n\n- Leave it out\n- Keep it';
-  await open({ requirements: [NONE] }, { result });
-  expect(textsIn(line(/A question/))).toBe('A question: the running entry counts too. Shall I leave it out? Leave it out Keep it Reply');
-  expect(rows()).toHaveLength(2);
 });
 
 const STOP = { problem: 'refused' as const, text: 'The remote of tally does not take the push to main.', detail: 'remote: main is protected' };
