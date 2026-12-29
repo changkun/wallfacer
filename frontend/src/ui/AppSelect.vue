@@ -21,7 +21,6 @@ const props = withDefaults(defineProps<{
   modelValue: T;
   options: Option<T>[];
   ariaLabel?: string;
-  title?: string;
   /** Shown when no option has the value. */
   placeholder?: string;
   /** What the button says in place of the option that is chosen. */
@@ -101,7 +100,7 @@ watch([open, at], async () => {
 <template>
   <span class="app-select" :class="{ 'app-select--block': block }">
     <SelectButton
-      ref="trigger" :text="text ?? options[selected]?.label" :placeholder="placeholder" :aria-label="ariaLabel" :title="title" :open="open" :list="id"
+      ref="trigger" :text="text ?? options[selected]?.label" :placeholder="placeholder" :aria-label="ariaLabel" :open="open" :list="id"
       :disabled="disabled" :small="small" @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"
     />
     <!-- Outside the page's boxes, so that no card or dialog cuts the list off,
