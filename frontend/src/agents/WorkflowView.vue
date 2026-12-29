@@ -72,7 +72,7 @@ function add(agent: string, at: number) {
 }
 
 const WAYS: { value: Coordination; label: string }[] = [
-  { value: 'sequence', label: 'In sequence' }, { value: 'lead', label: 'First agent delegates' }, { value: 'mesh', label: 'Agents hand off freely' },
+  { value: 'sequence', label: 'Sequence' }, { value: 'lead', label: 'Delegated' }, { value: 'mesh', label: 'Handoffs' },
 ];
 
 const problem = computed(() => problemOf(draft.value));
@@ -89,7 +89,7 @@ useUnsaved(() => changed.value, 'Your changes to this workflow will be lost.');
 const deleting = useAction(() => call('DELETE /api/flows/{slug}', { slug }), { failed: 'The workflow was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete this workflow?', message: `“${props.start.name}” will be permanently deleted. Tasks and routines that use it will run with a single agent.`,
+    title: 'Delete workflow?', message: `“${props.start.name}” will be permanently deleted. Tasks and routines that use it will run with a single agent.`,
     confirmLabel: 'Delete', danger: true,
   });
   if (!sure || !await deleting.run()) return;
@@ -99,7 +99,7 @@ async function remove() {
 const choosing = useAction((on: boolean) => workspaces.update(workspace.id, { workflow: on ? slug : '' }), { failed: 'The default was not changed.' });
 
 const MENU = {
-  usual: { id: 'usual', label: 'Use as default', hint: 'For new tasks' },
+  usual: { id: 'usual', label: 'Default' },
   copy: { id: 'copy', label: 'Duplicate', icon: 'copy' },
   delete: { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
 } as const;
@@ -140,7 +140,7 @@ function started(task: string) {
     <p v-if="saving.error.value" class="workflow__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="!builtin" class="workflow__how">
       <div class="workflow__of"><span>Order</span> <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" /></div>
-      <label v-if="draft.how === 'mesh'" class="workflow__of"><span>Max hand-offs</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
+      <label v-if="draft.how === 'mesh'" class="workflow__of" title="Handoffs before an answer"><span>Limit</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
     </div>
     <WorkflowDrawing
       class="workflow__drawing" :stages="draft.stages" :how="draft.how" :offered="offered" :selected="step?.agent ?? ''" :agents="bySlug" :states="states"

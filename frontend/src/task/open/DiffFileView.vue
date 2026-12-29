@@ -42,6 +42,8 @@ const has = (line: DiffLine) => !!props.below?.size && isCode(line) && props.bel
 const count = computed(() => props.file.lines.filter(has).length);
 
 const what = computed(() => ({ added: 'New', deleted: 'Deleted', moved: `Moved from ${props.file.from}`, changed: '' }[props.file.change]));
+/** Every line is new, or every line is gone: a color behind all of them would tell nothing apart. */
+const oneSide = computed(() => ['add', 'del'].some((side) => props.file.lines.every((line) => line.kind === side || !isCode(line))));
 const why = computed(() => (props.file.binary ? 'Binary file not shown.' : 'No changed lines.'));
 
 watch(() => props.target, async (at) => {
@@ -66,7 +68,7 @@ watch(() => props.target, async (at) => {
       <RouterLink v-if="whole" class="icon-btn sm" :to="whole" title="Open file" aria-label="Open file"><AppIcon name="file" :size="13" /></RouterLink>
     </header>
     <p v-if="open && !file.lines.length" class="diff-file__quiet diff-file__why">{{ why }}</p>
-    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': commentable }">
+    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': commentable, 'diff-lines--one-side': oneSide }">
       <template v-for="(line, i) in file.lines" :key="i">
         <template v-if="line.kind === 'cut'"><div v-if="i || line.text" class="diff-cut" role="separator" :aria-label="line.text || undefined">{{ line.text }}</div></template>
         <p v-else-if="line.kind === 'note'" class="diff-note">{{ line.text }}</p>
@@ -156,9 +158,13 @@ watch(() => props.target, async (at) => {
 .is-del { --side: var(--err); --side-ink: var(--err-ink); }
 .diff-lines {
   --margin: 0px;
+  --fill: 9%;
   padding: 4px 0;
   font: 11.5px / 1.6 var(--font-mono);
   letter-spacing: 0;
+}
+.diff-lines--one-side {
+  --fill: 0%;
 }
 /* Where comments can be written, their marks have a strip of their own. */
 .diff-lines--open {
@@ -172,7 +178,7 @@ watch(() => props.target, async (at) => {
 }
 .diff-line.is-add,
 .diff-line.is-del {
-  background: color-mix(in srgb, var(--side) 9%, transparent);
+  background: color-mix(in srgb, var(--side) var(--fill), transparent);
 }
 /* Lines are left out here: a thin line, with the function in which the next ones are. */
 .diff-cut {

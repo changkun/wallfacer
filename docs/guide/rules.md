@@ -8,19 +8,19 @@ This needs a [server](plan.md#running-a-server) of your team, and computers that
 
 Open the page of your organization on the server, then **Rules**. Only owners can change them; members read them there.
 
-1. Under **Apply to**, enter your repositories, one in each line: `github.com/acme/shop`, or `github.com/acme/*` for all of an owner. **Except** takes those without rules, such as a playground.
+1. Under **Include**, enter your repositories, one in each line: `github.com/acme/shop`, or `github.com/acme/*` for all of an owner. **Exclude** takes those without rules, such as a playground.
 2. Choose what you require. **No rule** leaves it to each workspace.
-3. Press **Save rules**. The computers of the members follow within moments, or as soon as they are connected again.
+3. Press **Save**. The computers of the members follow within moments, or as soon as they are connected again.
 
 | Rule | Choices |
 |---|---|
-| **Merge** | By pull request, by a person in a pull request, or by direct push |
-| **Review before merge** | By an agent, which is the [review](automation.md#how-a-review-works), or by another person, who approves the pull request on GitHub |
-| **Files a person must review** | Files and folders, such as `migrations/` or `*.sql` |
-| **Only owners can release** | On or off. It is about releases with a tag |
-| **Record approval in commits** | On or off. See [Who approved a change](shipping.md#who-approved-a-change) |
-| **Automation may** | Do nothing, start tasks, or do everything except merge |
-| **Allowed models** | Claude, OpenAI, Cursor, other providers |
+| **Merge** | **Pull request**, **By person** in a pull request, or **Push** |
+| **Review** | **Agent**, which is the [review](automation.md#how-a-review-works), or **Person**, somebody else who approves the pull request on GitHub, before the merge |
+| **Files** | A person reviews changes in these files and folders, such as `migrations/` or `*.sql` |
+| **Release** | **Owners** alone. It is about releases with a tag |
+| **Approval** | On or off: whether commits record who approved the work. See [Who approved a change](shipping.md#who-approved-a-change) |
+| **Automation** | **Off**, **Start** for starting tasks, or **No merge** for everything except merging |
+| **Models** | Claude, OpenAI, Cursor, other providers |
 
 ## Where they hold
 
@@ -31,7 +31,7 @@ The page **Team** in the [settings of a workspace](workspaces.md#changing-one) l
 - **Merge** takes the place of what the workspace has chosen. Your choice is kept, and counts again when the rule is gone. Work that is merged only on your computer still is, since nobody else gets it. A branch other than the main one is not affected.
 - **Another person** is somebody who approves the pull request on GitHub. Until then, Wallfacer does not merge it.
 - **An agent** has to have looked at the work as it is now. What it found is for you to judge.
-- **Automation may** is about the [automation](automation.md) and about [routines](routines.md). A switch that a rule stops says so.
+- **Automation** is about the [automation](automation.md) and about [routines](routines.md). A switch that a rule stops says so.
 - **Models**: a task that has chosen another one runs on one that is allowed, and says so. If none of those is connected, no agent starts.
 - **Money** is not limited by a rule. A task can have a [budget](board.md#writing-a-task), and owners see [what members spend](#what-members-spend).
 
@@ -49,7 +49,7 @@ Exception: not by a pull request (GitHub is down)
 - When a rule stops something that you asked for, Wallfacer asks whether to bypass it. To merge work another way, open the task and press **Bypass…**.
 - An exception is for one task, and ends when its work is merged. That of a release is in the text of its tag.
 - Agents and the automation cannot make one.
-- An owner can choose **No exceptions** beside a rule. If another person has to approve the work, there is no exception to the way it is merged either.
+- An owner can choose **No exceptions** below a rule. If another person has to approve the work, there is no exception to the way it is merged either.
 
 ## What keeps people from going around them
 
@@ -61,7 +61,7 @@ On the page of the organization, **Computers** lists which computers have the cu
 
 ## What members spend
 
-**Member spending**, below the rules, shows owners what the agents of each member have used on work in these repositories: the amount and the tokens, for this month and up to twelve before. A month begins at midnight UTC. It says nothing of which task, board or model it was, because an owner may not have access to the code.
+**Spending**, below the rules, shows owners what the agents of each member have used on work in these repositories: the amount and the tokens, for this month and up to twelve before. A month begins at midnight UTC. It says nothing of which task, board or model it was, because an owner may not have access to the code.
 
 Members see their own numbers on the same page. The computers send them at least every ten minutes while they are connected.
 
@@ -69,7 +69,7 @@ Members see their own numbers on the same page. The computers send them at least
 - The numbers are what the agents report. The bill of the provider is the one that counts.
 - When somebody leaves the organization, their numbers are deleted.
 
-**Show member spending to owners** can be switched off, for a team that does not want such a list or may not keep one. The computers then send nothing, and what they have sent is deleted.
+**Spending**, among the rules, can be switched off, for a team that does not want such a list or may not keep one. The computers then send nothing, and what they have sent is deleted.
 
 ## See also
 

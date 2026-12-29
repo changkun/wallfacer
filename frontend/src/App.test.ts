@@ -31,13 +31,13 @@ const text = () => document.querySelector('.app-main')?.textContent ?? '';
 it('shows a page inside the frame', async () => {
   await open('/nope', ['/srv/site']);
   expect(document.querySelector('nav[aria-label="Pages"]')).not.toBeNull();
-  expect(text()).toContain('Page not found');
+  expect(text()).toContain('Not found');
 });
 
 it('asks for a folder where a page needs a workspace and none is open', async () => {
   const { router } = await open('/dashboard');
   expect(router.currentRoute.value.path).toBe('/board');
-  expect(text()).toContain('Open a folder to get started');
+  expect(text()).toContain('Get started');
 });
 
 it('asks nothing about a workspace while there is none', async () => {
@@ -63,7 +63,7 @@ it('asks a device that was shut out for a code, and goes on where it was', async
     'GET /api/config': new Refusal(401, 'Access needs a key.', 'unauthorized'),
   });
   expect(document.querySelector('nav')).toBeNull();
-  expect(document.querySelector('h1')!.textContent).toBe('Connect this device');
+  expect(document.querySelector('h1')!.textContent).toBe('Connect device');
   await fill(field('Code'), 'abcd-efgh');
   await press('Connect');
   expect(alerts()).toEqual(['This device is not connected. This code is wrong or has ended.']);

@@ -77,13 +77,13 @@ test('a list that could not be loaded is not called empty', async () => {
   expect(document.body.textContent).not.toContain('No routines yet');
 });
 
-test('the switch pauses a routine and Run now makes its task', async () => {
+test('the switch pauses a routine and Run makes its task', async () => {
   const { server } = await open([aRoutine()]);
   await press('Runs “Weekly cleanup” on schedule');
   expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ enabled: false }]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   await press('More for “Weekly cleanup”');
-  await press(/^Run now/);
+  await press('Run');
   expect(server.sent('POST /routines/r1/trigger')).toHaveLength(1);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
@@ -92,12 +92,12 @@ const aRun = (id: string, over: Partial<Task> = {}) => aTask({ id, title: 'Weekl
 test('a routine has its last runs, and each leads to its task', async () => {
   const { tasks } = await open([aRoutine(), aRun('t1', { created_at: inMinutes(-90) }), aRun('t2', { status: 'failed', created_at: inMinutes(-30) }), aRun('t3', { tags: ['spawned-by:r2'] })]);
   await press('Weekly cleanup');
-  const runs = () => [...document.querySelectorAll<HTMLAnchorElement>('section[aria-label="Last runs"] a')].map((a) => a.getAttribute('href'));
+  const runs = () => [...document.querySelectorAll<HTMLAnchorElement>('section[aria-label="Runs"] a')].map((a) => a.getAttribute('href'));
   expect(runs()).toEqual(['/board?task=t2', '/board?task=t1']);
   for (let i = 4; i < 9; i++) tasks.put(aRun(`t${i}`, { created_at: inMinutes(-100 - i) }));
   await settle();
   expect(runs()).toHaveLength(5);
-  await press('Show all 7 runs');
+  await press('All 7 runs');
   expect(runs()).toHaveLength(7);
 });
 
@@ -105,7 +105,7 @@ test('the notice of a run leads to its task', async () => {
   const { tasks, router } = await open([aRoutine(), aRun('t1')]);
   const runNow = async () => {
     await press('More for “Weekly cleanup”');
-    await press(/^Run now/);
+    await press('Run');
     return useToastStore().toasts.at(-1)!;
   };
   const first = await runNow();
@@ -126,10 +126,10 @@ test('a press anywhere on a routine opens it', async () => {
 test('a new routine is written in the form of a task and has a name of its own', async () => {
   const { server } = await open([]);
   await press('New routine');
-  expect((control('Add routine') as HTMLButtonElement).disabled).toBe(true);
-  await press('Use an example');
+  expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
+  await press('Example');
   await fill(field('Name'), 'Three ideas');
-  await press('Add routine');
+  await press('Add');
   expect(server.sent('POST /routines')).toEqual([
     expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: zoneHere() } }),
   ]);
@@ -142,7 +142,7 @@ test('a new routine is written at the foot of a phone', async () => {
   await press('New routine');
   expect(document.querySelector('[role="dialog"]')!.classList.contains('is-sheet')).toBe(true);
   expect(fieldAtFoot()).toBe(field('Prompt'));
-  await press('Use an example');
+  await press('Example');
   await press('Add routine', atFoot()[0]);
   expect(server.sent('POST /routines')).toHaveLength(1);
 });
@@ -186,7 +186,7 @@ test('an interval takes the place of a time of day, which is there again when th
   await press('Weekly cleanup');
   await press(/^Schedule/);
   await press('Interval');
-  await press('Time of day');
+  await press('Daily');
   expect(textIn(field('Time'))).toBe('07:30');
   await press('Interval');
   await press('Save');

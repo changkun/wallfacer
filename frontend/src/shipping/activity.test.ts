@@ -35,8 +35,8 @@ test('each change has who accepted it and what had looked at it, under the relea
     ]),
   });
   expect(groups()).toEqual([
-    ['Not released', 'by hand | Kim Lee'],
-    [expect.stringMatching(/^v0\.7\.0Oct 2/), 'two at once | Approved by automation | Tested | #9 | Kim Lee', 'months | Approved by Anna Berg | Tested | Reviewed | With an exception | Anna Berg'],
+    ['Unreleased', 'by hand | Kim Lee'],
+    [expect.stringMatching(/^v0\.7\.0Oct 2/), 'two at once | Approved by automation | Tested | #9 | Kim Lee', 'months | Approved by Anna Berg | Tested | Reviewed | Exception | Anna Berg'],
   ]);
   expect(control('#9 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/9');
   expect(control('months').getAttribute('href')).toBe(`/shipping/commit?folder=/code/tally&commit=${commit(6)}`);
@@ -54,13 +54,13 @@ test('a person looks for what nobody has accepted, in one of the repositories, a
   await press(/^web/);
   expect(titles()).toEqual(['a page']);
   await press('Changes');
-  await press('Not approved by a person');
+  await press('Automatic');
   expect(titles()).toEqual(['by itself']);
-  await press('Show more');
+  await press('More');
   expect(titles()).toEqual(['by itself', 'long ago']);
-  expect(() => control('Show more')).toThrow();
+  expect(() => control('More')).toThrow();
   await press('Changes');
-  await press('Not recorded');
+  await press('Unrecorded');
   expect(document.body.textContent).toContain('Every change has a record.');
   expect(server.calls.filter((c) => c.call === RECORD)).toHaveLength(5);
 });

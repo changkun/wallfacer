@@ -46,9 +46,9 @@ const keepAll = useAction(async () => {
 }, { failed: 'The specs were not updated.' });
 async function ask() {
   const ok = await dialog.confirm({
-    title: `Mark ${plural(found.value, 'spec')} as up to date?`,
-    message: 'Today becomes the last change.',
-    confirmLabel: 'Mark as up to date',
+    title: `Dismiss ${plural(found.value, 'outdated spec')}?`,
+    message: 'They are marked as up to date. Today becomes their last change.',
+    confirmLabel: 'Dismiss',
   });
   if (ok) await keepAll.run();
 }
@@ -62,7 +62,7 @@ async function ask() {
       <span class="outdated__text">{{ plural(found, 'outdated spec') }}</span>
       <AppIcon :name="only ? 'close' : 'chevron-right'" :size="13" />
     </button>
-    <button v-if="only" type="button" class="btn quiet" :disabled="keepAll.busy()" @click="ask">Mark as up to date</button>
+    <button v-if="only" type="button" class="btn quiet" title="Mark as up to date" :disabled="keepAll.busy()" @click="ask">Dismiss</button>
   </div>
 </template>
 

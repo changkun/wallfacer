@@ -68,7 +68,7 @@ describe('writing a message', () => {
     await page();
     expect(control(/^Model:/).title).toBe('Model: Claude, the default');
     await press(/^Model:/);
-    await press('Older versions');
+    await press('Older');
     await press('Opus 4.6');
     expect(control(/^Model:/).title).toBe('Model: Opus 4.6');
     for (const text of ['Hello', 'And more']) {
@@ -164,11 +164,11 @@ describe('writing a message', () => {
     serveChats([aChat('a')]);
     await page();
     await write('look at');
-    await press('Mention a file');
+    await press('Mention');
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('look at @app/rail.go ');
     await write('the rail');
-    await press('Use a command');
+    await press('Command');
     await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
     expect(textIn(box())).toMatch(/^\/[\w-]+ the rail$/);
@@ -185,7 +185,7 @@ describe('writing a message', () => {
     expect(document.body.textContent).toContain('What should be built?');
     expect(question().style.visibility).toBe('hidden');
     expect(document.activeElement).toBe(box());
-    for (const name of ['Explain this project', 'Use a command']) expect(() => control(name)).toThrow();
+    for (const name of ['Explain this project', 'Command']) expect(() => control(name)).toThrow();
     await drop(box(), { files: [aFile('a.txt')] });
     await key(box(), 'Enter');
     expect(server.posted()).toEqual([]);
@@ -261,7 +261,7 @@ describe('writing a message', () => {
     useConfigStore().server = { ...settingsWith(), models: [{ account: 'claude', label: 'Claude', ready: false, harnesses: ['claude'], models: [] }] } as never;
     serveChats([]);
     await page();
-    expect(control('Connect model').getAttribute('href')).toBe('/settings?tab=models');
+    expect(control('Connect').getAttribute('href')).toBe('/settings?tab=models');
     expect(() => control('Explain this project')).toThrow();
   });
 
@@ -426,9 +426,9 @@ describe('an answer', () => {
     })];
     await page();
     expect(alerts()[0]).toContain('The agent could not start.');
-    expect(control('Model settings').getAttribute('href')).toBe('/settings?tab=models');
+    expect(control('Settings').getAttribute('href')).toBe('/settings?tab=models');
     expect(document.querySelector('details')).toBeNull();
-    await press('Try again');
+    await press('Retry');
     expect(server.posted()).toMatchObject([{ thread: 'a', message: 'Hello', focused_spec: 'specs/x.md' }]);
   });
 
@@ -443,7 +443,7 @@ describe('an answer', () => {
     expect(log()).toContain('specs/x.md, line 3 Why?');
     expect(log()).toContain('Comment 1 Because.');
     expect(log()).not.toContain('---');
-    await press('Try again');
+    await press('Retry');
     expect(server.sent('POST /comments/send')).toEqual([{ threads: ['t1', 't2'], new: false }]);
     expect(server.posted()).toEqual([]);
   });
@@ -461,20 +461,20 @@ describe('an answer', () => {
     const server = serveChats([aChat('a')], { 'POST /agent/undo': { round: 1, summary: 'x', files_reverted: [], workspace: '/w' } });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
     await page();
-    await press('Undo changes');
+    await press('Undo');
     expect(log()).toContain('Changes undone');
     pinia = stores();
     document.body.innerHTML = '';
     await page();
     expect(log()).toContain('Changes undone');
-    expect(() => control('Undo changes')).toThrow();
+    expect(() => control('Undo')).toThrow();
   });
 
   it('says that a change was undone although edits of the person went aside', async () => {
     const server = serveChats([aChat('a')], { 'POST /agent/undo': new Refusal(409, 'The change was undone. Your edits are in the stash.', 'chat_undo_edits_stashed', { round: 1 }) });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
     await page();
-    await press('Undo changes');
+    await press('Undo');
     expect(log()).toContain('Changes undone');
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The change was undone. Your edits are in the stash.']);
   });
@@ -489,8 +489,8 @@ describe('an answer', () => {
 
 describe('a command that needs no agent', () => {
   it.each([
-    { said: '1 task created.', tasks: ['t1'], link: 'Open task', to: '/board?task=t1' },
-    { said: '2 tasks created.', tasks: ['t1', 't2'], link: 'Open board', to: '/board' },
+    { said: '1 task created.', tasks: ['t1'], link: 'Open', to: '/board?task=t1' },
+    { said: '2 tasks created.', tasks: ['t1', 't2'], link: 'Open', to: '/board' },
   ])('leads to what it has made: $said', async ({ said: text, tasks, link, to }) => {
     const server = serveChats([aChat('a')]);
     server.state.messages.a = [message('user', '/dispatch'), message('system', text, { tasks })];
@@ -579,7 +579,7 @@ describe('the page', () => {
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Hi')];
     await page();
     await press('More for “Rail”');
-    await press('Delete all messages');
+    await press('Clear');
     expect(server.calls.some((c) => c.call.startsWith('DELETE'))).toBe(false);
     useDialogStore().accept();
     await settle();
@@ -717,5 +717,20 @@ describe('the field on a phone', () => {
     await settle();
     await press(/^Model/);
     expect(document.querySelector('[aria-label="Models"]'), 'the list stays, although it has the focus').not.toBeNull();
+  });
+
+  it('keeps the model under the finger in Safari, where a press takes the focus from the text', async () => {
+    windowIs(390);
+    serveChats([aChat('a')]);
+    await show(withFoot(ChatPage), { pinia, at: '/chat?view=chat' });
+    box().focus();
+    box().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settle();
+    if (control(/^Model/).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) {
+      box().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await settle();
+    }
+    await press(/^Model/);
+    expect(document.querySelector('[aria-label="Models"]')).not.toBeNull();
   });
 });

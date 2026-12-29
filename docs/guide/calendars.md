@@ -50,7 +50,7 @@ Wallfacer has no app of its own at Google yet, so this way needs one of yours. I
 4. Under **Data Access**, press **Add or remove scopes** and add the rights that the app may ask for: `calendar.calendarlist.readonly` and `calendar.events.readonly` for reading, and `calendar.events.owned` if you also want to change events.
 5. Under **Clients**, create a client of the type **Desktop app**.
 6. Enter its client ID and its client secret in Wallfacer under **Google app**, and press **Save**.
-7. Press **Connect** beside **Google account**, then **Open Google**, and check both rights that Google asks for. Use a browser on the computer on which Wallfacer runs.
+7. Press **Connect** beside **Google**, then **Open**, and check both rights that Google asks for. Use a browser on the computer on which Wallfacer runs.
 
 **While the app is in testing, Google ends each connection after 7 days**, and you have to connect again. Publish the app under **Audience** to keep the connections. Google then warns that it has not checked the app. It is your own, so you can go on.
 
@@ -76,7 +76,7 @@ Not shown are events that were cancelled and events that you declined. An event 
 
 ## How current it is
 
-Calendars are read every five minutes while the schedule is open or something is planned for one of their events within a day, and once an hour otherwise. **Sync now** reads them at once. A calendar that you change on the schedule is read again right away. Wallfacer knows the events from yesterday until 60 days ahead.
+Calendars are read every five minutes while the schedule is open or something is planned for one of their events within a day, and once an hour otherwise. **Sync** reads them at once. A calendar that you change on the schedule is read again right away. Wallfacer knows the events from yesterday until 60 days ahead.
 
 When a calendar cannot be read, the schedule and the settings say why, and the events that were read last stay.
 

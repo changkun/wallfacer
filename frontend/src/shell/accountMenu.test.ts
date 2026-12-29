@@ -126,7 +126,7 @@ describe('a newer version in the menu', () => {
     const { router } = await menu({ newer });
     expect(mark()).not.toBeNull();
     await press('Settings and docs. Not signed in. 0.9.0 is available');
-    await press('Update to 0.9.0', panel()!);
+    await press(/^Update/, panel()!);
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=about');
     expect(panel()).toBeNull();
     expect(useToastStore().toasts).toEqual([]);
@@ -229,7 +229,7 @@ describe('the account in the menu', () => {
       await press(/^Design Studio/, panel()!);
       await asksAgain();
       expect(dialogError()).toBe(en['auth.device.error.expired']);
-      await press('Try again');
+      await press('Retry');
       expect(server.sent(START)).toEqual([{ org_id: 'studio' }, { org_id: 'studio' }]);
       await press('Cancel');
       expect(document.querySelector('.device-code')).toBeNull();
@@ -301,7 +301,7 @@ describe('the account in the menu', () => {
   it('signs in with a code', async () => {
     await menu({ auth_redirect_enabled: false }, { [START]: code, 'POST /api/auth/device/cancel': null });
     await press(/^Settings and docs/);
-    await press('Sign in via latere.ai', panel()!);
+    await press('Sign in', panel()!);
     expect(document.querySelector('.device-code')?.textContent).toContain('ABCD-1234');
     // The timer that asks for the answer ends with the sign-in.
     await press('Cancel');
@@ -310,14 +310,14 @@ describe('the account in the menu', () => {
   it('goes to the page of the sign-in where there are no codes', async () => {
     await menu({}, { [START]: noCode });
     await press(/^Settings and docs/);
-    await press('Sign in via latere.ai', panel()!);
+    await press('Sign in', panel()!);
     expect(sentTo.href).toBe('/login?return_to=%2F');
   });
 
   it('says why when neither way works', async () => {
     await menu({ auth_redirect_enabled: false }, { [START]: noCode });
     await press(/^Settings and docs/);
-    await press('Sign in via latere.ai', panel()!);
+    await press('Sign in', panel()!);
     expect(sentTo.href).toBe('');
     expect(dialogError()).toContain(en['auth.redirect_unavailable']);
   });

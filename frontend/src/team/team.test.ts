@@ -214,7 +214,7 @@ describe('a task of the others', () => {
     const { router } = await open([linked('next', {}, { needs: ['parser', 'unknown'] })], aView([
       aBoardTask('next', { id: 't-next', owner: 'ada', carried: 'here', needs: ['parser', 'unknown'] }), aBoardTask('parser', { owner: 'bo', status: 'in_progress' }),
     ]), { ...about, 'GET /team/tasks/parser': aDetail(aBoardTask('parser')) });
-    expect(wordsOf(card('next'))).toContain('Blocked by 1 task');
+    expect(wordsOf(card('next'))).toContain('Blocked');
     await press('next');
     await press(/^parser/, dialog());
     expect(router.currentRoute.value.query).toEqual({ team: 'parser' });
@@ -236,20 +236,20 @@ describe('a task on this computer', () => {
 
   it('is handed to somebody else with its work', async () => {
     const { server } = await open(...both({ status: 'waiting', session_id: 's', worktree_paths: { '/srv/app': '/tmp/w' } }), { ...about, 'POST /team/tasks/t-mine/owner': {} }, '/board?task=mine');
-    await more('Hand over…');
+    await more('Assign…');
     expect(wordsOf(dialog())).toContain('its work so far is shared as a branch');
-    await choose('New assignee', /^Chen/);
-    await press('Hand over', dialog());
+    await choose('Assignee', /^Chen/);
+    await press('Assign', dialog());
     expect(server.sent('POST /team/tasks/t-mine/owner')).toEqual([{ do: 'give_back', to: 'chen' }]);
     expect(useUiStore().handOverTaskId).toBeNull();
   });
 
   it('stays with the person when it could not be handed over', async () => {
     await open(...both(), { ...about, 'POST /team/tasks/t-mine/owner': new Refusal(502, 'The work could not be pushed.') }, '/board?task=mine');
-    await more('Hand over…');
+    await more('Assign…');
     expect(wordsOf(dialog())).not.toContain('is shared as a branch');
-    await press('Hand over', dialog());
-    expect(alerts()).toEqual(['The task was not handed over. The work could not be pushed.']);
+    await press('Assign', dialog());
+    expect(alerts()).toEqual(['The task was not assigned. The work could not be pushed.']);
     expect(useUiStore().handOverTaskId).toBe('mine');
   });
 
@@ -259,14 +259,14 @@ describe('a task on this computer', () => {
     expect(wordsOf(card('mine'))).toContain('Taken over by Bo');
     expect([...dialog().querySelectorAll('.side__actions button')].map(wordsOf)).toEqual(['Delete']);
     expect(wordsOf(dialog())).toContain('Bo took over this task. Your work stays here until you delete it.');
-    await press('Open on team board');
+    await press('Open on the team board');
     expect(router.currentRoute.value.query).toEqual({ team: 't-mine' });
   });
 
   it('is cancelled for the team when it is deleted, and says so before', async () => {
     const { server } = await open(...both(), { ...about, 'DELETE /tasks/mine': null }, '/board?task=mine');
     await more('Delete');
-    expect(wordsOf(dialog())).toContain('Your team sees it as cancelled. Hand it over instead to give it to a teammate.');
+    expect(wordsOf(dialog())).toContain('Your team sees it as cancelled. Assign it to a teammate instead.');
     expect(server.sent('DELETE /tasks/mine')).toEqual([]);
   });
 
@@ -356,6 +356,7 @@ describe('the settings of a workspace', () => {
     return server;
   };
   const team = () => document.querySelector('section[aria-label="Team"]');
+  const board = () => document.querySelector('section[aria-label="Board"]');
 
   it('share its board with the team, after they have said what that stores', async () => {
     const server = await settings({}, null, { 'POST /team': { ...ofAcme, team_board: 'app' } });
@@ -363,7 +364,7 @@ describe('the settings of a workspace', () => {
     expect(wordsOf(dialog())).toContain('are stored on https://team.example.com');
     await press('Share', dialog());
     expect(server.sent('POST /team')).toEqual([{}]);
-    expect(wordsOf(team()!)).toContain('Team board');
+    expect(control('Leave', board()!)).toBeTruthy();
   });
 
   it('say to whom it belongs, and give it to somebody else', async () => {
@@ -372,12 +373,12 @@ describe('the settings of a workspace', () => {
     await press(/^Owner/, team()!);
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Acme Its rules apply, and its members see comments on specs', 'Chess club Its rules apply, and its members see comments on specs', 'Only you']);
     await pick(/^Chess club/);
-    expect(wordsOf(team()!)).toMatch(/Team board ?Share…/);
+    expect(wordsOf(team()!)).toMatch(/Board ?Share…/);
     await press(/^Owner/, team()!);
     await pick('Only you');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: chess().id }, { organization: '' }]);
     expect(wordsOf(team()!)).toMatch(/Owner ?Only you/);
-    expect(wordsOf(team()!)).not.toContain('Team board');
+    expect(wordsOf(team()!)).not.toContain('Board');
   });
 
   it('keep whose it is while it shows a board of the team', async () => {
@@ -413,12 +414,12 @@ describe('the settings of a workspace', () => {
   it('leave the board, or take down one of the person', async () => {
     const alone = ofAcme;
     const server = await settings({ team_board: 'app' }, aView([], { board: { owner: 'ada' } }), { 'POST /team/leave': alone, 'DELETE /team': alone });
-    await press('Leave…', team()!);
+    await press('Leave…', board()!);
     expect(wordsOf(dialog())).toContain('Your open tasks stay in this workspace');
     await press('Cancel', dialog());
     expect(server.sent('POST /team/leave')).toEqual([]);
-    await press(/^Delete…/, team()!);
-    await press('Delete board', dialog());
+    await press(/^Delete…/, board()!);
+    await press('Delete', dialog());
     expect(server.sent('DELETE /team')).toHaveLength(1);
     expect(control('Share…', team()!)).toBeTruthy();
   });
@@ -452,7 +453,7 @@ describe('the boards of the team', () => {
     const { server } = await open([], null, { ...answers, 'GET /api/team/boards': { boards: [complete, board({ id: 'other', name: 'Other', missing: ['git.example.com/acme/other'] })] } });
     expect(says_()).toContain('Acme shares the board Site for acme/app.');
     expect(says_()).not.toContain('Other');
-    await press('Open board');
+    await press('Open Site');
     expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
   });
 

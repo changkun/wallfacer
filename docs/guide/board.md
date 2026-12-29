@@ -163,10 +163,12 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **Uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
 | **Push rejected** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **Pull request closed** | Someone closed it without merging. **Create pull request** opens another one. |
-| **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
+| **Needs review** | The work changes files that a person has to look at, by your [settings](shipping.md#setup) or a [rule of your organization](rules.md). Look at them under **Changes**, then merge. |
+| **Needs agent review** | Your organization wants a review by an agent first. |
 | **Check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
 | **Changed since approval** | The [automation](automation.md#merging) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
-| **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
+
+When a task stays in the queue because of the branch itself, the reason is below the branch in the navigation. See [Branches](workspaces.md#branches).
 
 After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
 

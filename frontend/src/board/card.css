@@ -26,7 +26,7 @@
   text-decoration: underline;
 }
 .task-card__inline:disabled {
-  color: var(--ink-4);
+  color: var(--ink-3);
   cursor: default;
 }
 .task-card__inline--quiet {

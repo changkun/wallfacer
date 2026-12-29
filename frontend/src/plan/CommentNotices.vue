@@ -35,12 +35,12 @@ const turnOn = useAction(async () => {
 <template>
   <div class="comment-notices">
     <section v-if="lost.length">
-      <h2>Comments on removed lines</h2>
+      <h2>Removed lines</h2>
       <LostComments v-slot="{ of }" :of="lost"><CommentCard about="" :thread="of.thread" /></LostComments>
     </section>
     <p v-if="comments.failed('')" role="alert">
       <span>The comments could not be loaded. {{ comments.failed('') }}</span>
-      <button type="button" class="btn quiet" @click="comments.load('')">Try again</button>
+      <button type="button" class="btn quiet" @click="comments.load('')">Retry</button>
     </p>
     <MoveSpecs v-if="sharing.available && inApp" :repository="folder">This spec is only on this computer.</MoveSpecs>
     <template v-else-if="sharing.available">
@@ -48,7 +48,7 @@ const turnOn = useAction(async () => {
       <p v-else-if="!sharing.on">
         <span v-if="sharing.organization">Comments are private while {{ sharing.organization.name }} is disconnected.</span>
         <span v-else>Comments are private. Share those on specs with your organization?</span>
-        <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ sharing.organization ? 'Connect' : 'Share comments' }}</button>
+        <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ sharing.organization ? 'Connect' : 'Share' }}</button>
       </p>
       <p v-else-if="sharing.trouble" role="status">{{ sharing.trouble }}</p>
       <p v-if="comments.unreadable.length">

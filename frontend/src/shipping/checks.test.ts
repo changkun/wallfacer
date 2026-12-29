@@ -21,7 +21,7 @@ test('a row opens for its checks, and a failed one for the end of its log', asyn
   await press(/^Checks of Quote in a reply/);
   expect(server.calls.find((c) => c.call === 'GET /shipping/checks')!.query).toEqual({ folder: '/code/tally', commit: commit(9), pull: '8' });
   // A check of another service has no log here and cannot be run again from here.
-  expect(checks()).toEqual(['Failed test 3m 20s · required Log Run again', 'Failed preview Build failed', 'Passed lint']);
+  expect(checks()).toEqual(['Failed test 3m 20s · required Log Rerun', 'Failed preview Build failed', 'Passed lint']);
   await press('Log');
   expect(document.querySelector('pre')!.textContent).toBe('--- FAIL: TestSum');
   await press('Log');
@@ -36,7 +36,7 @@ test('a check runs again, and the page follows', async () => {
   });
   await press(/^Checks of Quote in a reply/);
   const asked = server.calls.filter((c) => c.call === 'GET /shipping').length;
-  await press('Run again');
+  await press('Rerun');
   expect(server.sent('POST /shipping/checks/42/rerun')).toEqual([{ folder: '/code/tally' }]);
   expect(checks()).toEqual(['Running test']);
   expect(server.calls.filter((c) => c.call === 'GET /shipping').length).toBe(asked + 1);
@@ -83,19 +83,19 @@ test('a merge happens after a question, at the commit that was seen', async () =
 
 test('what GitHub does later needs no question', async () => {
   const server = await open(others('queue'), { 'POST /shipping/merge': { status: 'ok' } });
-  await press('Add to queue');
+  await press('Queue');
   expect(server.sent('POST /shipping/merge')).toMatchObject([{ way: 'queue' }]);
 });
 
 test('a refused merge says why', async () => {
   await open(others('when_ready'), { 'POST /shipping/merge': new Refusal(409, 'GitHub did not merge the pull request.') });
-  await press('Merge when ready');
+  await press('Auto-merge');
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['#8 was not merged. GitHub did not merge the pull request.']);
 });
 
 test('nothing is offered to merge that has failed, or that waits for this person', async () => {
   await open(others('when_ready', { checks: broken.checks }));
-  expect(() => control('Merge when ready')).toThrow();
+  expect(() => control('Auto-merge')).toThrow();
   document.body.innerHTML = '';
   await open(others('now', { waits_for_me: true }));
   expect(() => control('Merge')).toThrow();

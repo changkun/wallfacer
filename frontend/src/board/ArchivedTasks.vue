@@ -4,7 +4,7 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { TaskPage } from '../api/types';
 import { onReturn } from '../lib/connection';
-import { count, plural } from '../lib/format';
+import { count } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { ALL, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';

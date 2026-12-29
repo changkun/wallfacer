@@ -80,7 +80,7 @@ test('agents read it on request, and the page follows them', async () => {
   const working = aReading({ state: 'looking', since: new Date(Date.now() - 150_000).toISOString(), summary: '', findings: [], refuted: 0 });
   server.answers({ 'POST /shipping/review/reading': { reading: working } });
   await open();
-  await press('Review with agents');
+  await press('Agent review');
   expect(server.sent('POST /shipping/review/reading')).toEqual([{ folder: '/code/tally', number: 8 }]);
   expect(said()).toBe('An agent is reviewing the changes · 2m 30s');
 
@@ -128,7 +128,7 @@ test('after new commits, agents can read it again, and their old findings go', a
   expect(comments()).toEqual(['It never ends a.go:8', 'Why three? b.go:2', 'Why m? b.go:2']);
   await press(/^Why m/);
   await press('Remove the comment on b.go, line 2', document.querySelector('[aria-label="Comments"] li:last-child')!);
-  await press('Review again');
+  await press('Rerun agent review');
   expect(said()).toBe('It retries three times. No problems found.');
   expect(comments()).toEqual(['Why three? b.go:2']);
   await press('Post');
@@ -146,7 +146,7 @@ test('agents who read once more do not say the same twice', async () => {
   await fill(field('Comment on line 8'), 'It never ends\n\nNothing counts the tries.\n\nI saw it, too.');
   await press('OK');
   await fill(field('Review text'), '`c.go:40`: The caller expects one run\n\nIt counts them.\n\nMy text.');
-  await press('Review again');
+  await press('Rerun agent review');
   expect(textIn(field('Review text'))).toBe('My text.');
   await press('Edit comment');
   expect(textIn(field('Comment on line 8'))).toBe('It never ends\n\nNothing counts the tries.\n\nI saw it, too.');
@@ -156,15 +156,15 @@ test('agents read newer commits than the page shows', async () => {
   server.answers({ 'POST /shipping/review/reading': { reading: aReading({ head: 'h2', findings: [{ path: 'a.go', line: 8, title: 'Three are not enough', text: 'It gives up.' }] }) } });
   await open();
   server.answers({ 'GET /shipping/review': aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)') }) });
-  await press('Review with agents');
+  await press('Agent review');
   expect(said()).not.toContain('New commits since this review.');
   expect(comments()).toEqual(['Three are not enough a.go:8']);
   expect(textIn(field('Review text'))).toBe('');
 });
 
 test.each([
-  [aReading({ state: 'failed', problem: 'limit', findings: [], summary: '' }), 'The agent review failed. The agent is at its usage limit. Try again later. Review again'],
-  [aReading({ problem: 'no_agent', refuted: 0 }), 'A job runs again after it failed. 2 problems found and added to your review. Not checked a second time. The model is not connected. Choose another one in Settings › Models. Review again'],
+  [aReading({ state: 'failed', problem: 'limit', findings: [], summary: '' }), 'The agent review failed. The agent is at its usage limit. Try again later. Rerun'],
+  [aReading({ problem: 'no_agent', refuted: 0 }), 'A job runs again after it failed. 2 problems found and added to your review. Not checked a second time. The model is not connected. Choose another one in Settings › Models. Rerun'],
   [aReading({ findings: [], refuted: 2 }), 'A job runs again after it failed. No problems found. A second check ruled out 2.'],
 ])('how a reading ended', async (reading, want) => {
   server.answers({ 'GET /shipping/review/reading': { reading } });
@@ -176,7 +176,7 @@ test('what goes wrong is said, and nothing is lost', async () => {
   server.answers({ 'POST /shipping/review': new Refusal(409, 'GitHub rejected the review.', 'pull_review_not_posted', { output: 'Line could not be resolved' }) });
   server.answers({ 'POST /shipping/review/reading': new Refusal(429, 'GitHub takes no more requests for a while.') });
   await open();
-  await press('Review with agents');
+  await press('Agent review');
   expect(alerts()).toEqual(['The agent review was not started. GitHub takes no more requests for a while.']);
   await fill(field('Review text'), 'Fine.');
   await press('Post');

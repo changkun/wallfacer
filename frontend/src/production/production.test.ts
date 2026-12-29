@@ -36,11 +36,11 @@ const FAULT = '/production/sources/s1/errors/71';
 
 test('an error names the release and the task that it came with', async () => {
   await open(at({ errors: [anError({ tasks: [report], likely: true })] }));
-  expect(on('Waiting for you')).toContain('TypeError: total is undefined');
-  expect(on('Waiting for you')).toContain('12×');
-  expect(on('Waiting for you')).toContain('Since v0.8.0, probably caused by “Weekly report”');
+  expect(on('Waiting')).toContain('TypeError: total is undefined');
+  expect(on('Waiting')).toContain('12×');
+  expect(on('Waiting')).toContain('Since v0.8.0, probably caused by “Weekly report”');
   await press('Details of TypeError: total is undefined: Since v0.8.0, probably caused by “Weekly report”');
-  const below = on('Waiting for you');
+  const below = on('Waiting');
   expect(below).toContain('12 times for 5 people, first 3h ago, last 4m ago');
   expect(below).toContain('report.js:12');
   expect(below).toContain('Probably caused by Weekly report');
@@ -57,22 +57,22 @@ test('says what becomes of the repair', async () => {
     ],
   }));
   // Only the one that came back needs the person.
-  expect(on('Waiting for you')).toContain('one');
+  expect(on('Waiting')).toContain('one');
   await production();
   expect(on('Errors')).toContain('1 new error above');
   const facts = ['one', 'two', 'three', 'four', 'five'].map((title) => wordsOf(control(new RegExp(`^Details of ${title}:`))));
   expect(facts).toEqual([
     'Back after the fix in v0.8.1', 'Being fixed in “Total can be missing”', 'Fixed, not released yet', 'Fixed in v0.8.1, released 3h ago', 'Not seen since v0.8.1',
   ]);
-  expect([...document.querySelectorAll('button')].filter((b) => wordsOf(b) === 'Fix it')).toHaveLength(1);
+  expect([...document.querySelectorAll('button')].filter((b) => wordsOf(b) === 'Fix')).toHaveLength(1);
 });
 
 test('names more than one task without a choice of one', async () => {
   const both = [report, { id: 't2', title: 'Smaller menus' }];
   await open(at({ errors: [anError({ tasks: both })] }));
-  expect(on('Waiting for you')).toContain('Since v0.8.0, with 2 tasks');
+  expect(on('Waiting')).toContain('Since v0.8.0, with 2 tasks');
   await press('Details of TypeError: total is undefined: Since v0.8.0, with 2 tasks');
-  expect(on('Waiting for you')).toContain('In this release: Weekly report, Smaller menus');
+  expect(on('Waiting')).toContain('In this release: Weekly report, Smaller menus');
   // Nobody knows which of them would have to go.
   expect(buttons()).not.toContain('Revert');
   expect(buttons()).toContain('Ignore');
@@ -80,8 +80,8 @@ test('names more than one task without a choice of one', async () => {
 
 test('says once from which work an error is, when each landing is a release', async () => {
   await open(at({ errors: [anError({ since: { repository: '', tag: '', landing: 'Weekly report' }, tasks: [report], likely: true })] }));
-  expect(on('Waiting for you')).toContain('Since “Weekly report”');
-  expect(on('Waiting for you')).not.toContain('probably caused by');
+  expect(on('Waiting')).toContain('Since “Weekly report”');
+  expect(on('Waiting')).not.toContain('probably caused by');
 });
 
 test('an error that somebody works on cannot be put aside', async () => {
@@ -96,7 +96,7 @@ test('an older error can become a task as well', async () => {
   await open(at({ older: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
   await production();
   await press('1 older');
-  await press('Fix it');
+  await press('Fix');
   expect(textIn(field('Prompt'))).toBe('Repair it.');
 });
 
@@ -104,9 +104,9 @@ test('a task that repairs an error is read before an agent gets it', async () =>
   const server = await open(at({ errors: [anError()] }), {
     [`GET ${FAULT}`]: { ...anError(), prompt: 'The users of this project have an error.' }, 'POST /tasks': { id: 't9' },
   });
-  await press('Fix it');
+  await press('Fix');
   expect(textIn(field('Prompt'))).toBe('The users of this project have an error.');
-  expect(document.body.textContent).not.toContain('one per paragraph'); // it is one error
+  expect(document.body.textContent).not.toContain('Split into'); // it is one error
   server.says.state = at({ errors: [anError({ repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
   await press('Add');
   expect(server.sent('POST /tasks')).toEqual([{
@@ -127,10 +127,10 @@ test('a task that repairs an error starts as the last task did', async () => {
 
 test('what was changed in the task is not lost without a question', async () => {
   await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
-  await press('Fix it');
+  await press('Fix');
   await fill(field('Prompt'), 'Repair it, and say why.');
   await press('Close');
-  expect(document.body.textContent).toContain('Discard this task?');
+  expect(document.body.textContent).toContain('Discard task?');
   await press('Keep editing');
   expect(textIn(field('Prompt'))).toBe('Repair it, and say why.');
 });
@@ -157,7 +157,7 @@ test('an address that is down comes before everything else', async () => {
   expect(text).toContain('Returned 502 Bad Gateway');
   expect(text).toContain('possibly since v0.8.0');
   expect(control('Revert')).toBeTruthy();
-  expect(control('Fix it')).toBeTruthy();
+  expect(control('Fix')).toBeTruthy();
 });
 
 test('says that all is well, and which source does not answer', async () => {
@@ -179,7 +179,7 @@ test('the errors of one workspace are not shown in another', async () => {
   await openShipping(aPage(), { 'GET /production': () => answer() });
   useWaitingErrors().count = 1;
   await settle();
-  expect(on('Waiting for you')).toContain('TypeError: total is undefined');
+  expect(on('Waiting')).toContain('TypeError: total is undefined');
   answer = () => new Promise(() => {}); // the other one has no answer yet
   openWorkspace('two');
   expect(useWaitingErrors().count).toBe(0);
@@ -194,7 +194,7 @@ test('a source is connected from the page', async () => {
   await press('Set up…');
   await press('Sentry');
   await fill(field('Organization'), ' acme ');
-  await fill(field('Auth token'), 'secret');
+  await fill(field('Token'), 'secret');
   await press('Connect');
   expect(alerts()).toEqual(['Nothing was connected. The key was refused.']);
   answer = sentry;
@@ -233,5 +233,5 @@ test('a new error is on the page without a press', async () => {
   server.says.state = at({ errors: [anError()] });
   useWaitingErrors().count = 1;
   await settle();
-  expect(on('Waiting for you')).toContain('TypeError: total is undefined');
+  expect(on('Waiting')).toContain('TypeError: total is undefined');
 });

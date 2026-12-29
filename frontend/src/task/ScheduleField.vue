@@ -47,7 +47,7 @@ async function choose(way: Beginning) {
   <ValuePanel v-model:open="open" label="Schedule" icon="calendar" :text="text" :usual="begin === 'later'">
     <div class="schedule-field">
       <div v-if="ways.length > 1" class="schedule-field__ways" role="group" aria-label="Start">
-        <button v-for="way in ways" :key="way" type="button" :aria-pressed="begin === way" :disabled="way === 'now' && blocked" @click="choose(way)">
+        <button v-for="way in ways" :key="way" type="button" :aria-pressed="begin === way" :disabled="way === 'now' && blocked" :title="way === 'now' && blocked ? 'Blocked' : undefined" @click="choose(way)">
           {{ NAMES[way] }} <AppIcon v-if="begin === way" name="check" :size="14" />
         </button>
       </div>
@@ -82,7 +82,7 @@ async function choose(way: Beginning) {
 }
 .schedule-field__ways > button:disabled {
   background: none;
-  color: var(--ink-4);
+  color: var(--ink-3);
   cursor: default;
 }
 .schedule-field__ways svg {

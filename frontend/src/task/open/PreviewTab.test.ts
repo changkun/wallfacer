@@ -79,7 +79,7 @@ it('takes one line where the repository says nothing', async () => {
   const server = await open([], suggests([]));
   expect(says()).toContain('No start command found.');
   await press('Add command');
-  await fill(field('Start command'), ' ./serve {port} ');
+  await fill(field('Command'), ' ./serve {port} ');
   await press('Start');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ programs: [{ name: 'app', folder: '/srv/app', within: '', start: './serve {port}', variables: '' }] }]);
   expect(server.sent('POST /previews/t1')).toHaveLength(1);
@@ -91,7 +91,7 @@ it('starts nothing when the programs were not saved, and shows which one is wron
     'PUT /api/workspaces/one': new Refusal(422, 'Each program needs a command that starts it.', 'program_without_command', { program: 1 }),
   });
   await press('Edit…');
-  expect((field('Start command') as HTMLInputElement).value).toBe('npm run dev');
+  expect((field('Command') as HTMLInputElement).value).toBe('npm run dev');
   await press('Add program');
   expect([...document.querySelectorAll('fieldset')].map((f) => (field('Name', f) as HTMLInputElement).value)).toEqual(['web', 'app']);
   await press('Start');
@@ -151,7 +151,7 @@ it('offers a page that cannot be shown inside another one in a tab', async () =>
   runs('t1', at({ framed: false }));
   await settle();
   expect(frame()).toBeNull();
-  expect(control('Open in new tab').getAttribute('href')).toBe('http://localhost:4100/');
+  expect(control('Open').getAttribute('href')).toBe('http://localhost:4100/');
 });
 
 it('goes from the page of one program to that of another', async () => {
@@ -202,7 +202,7 @@ it('runs the hooks again, and stops', async () => {
   runs('t1', at());
   await settle();
   await press('App actions');
-  await press('Run hooks and restart');
+  await press(/^Rerun hooks/);
   expect(server.sent('POST /previews/t1')).toEqual([{ prepare: true }]);
   await press('Stop');
   expect(server.sent('DELETE /previews/t1')).toHaveLength(1);
@@ -214,8 +214,8 @@ it('has no hooks to run again where none is set', async () => {
   await settle();
   expect(says()).toContain('Hook failed with code 1');
   await press('App actions');
-  expect(says()).toContain('Edit start command…');
-  expect(() => control('Run hooks and restart')).toThrow();
+  expect(says()).toContain('Edit command…');
+  expect(() => control(/^Rerun hooks/)).toThrow();
 });
 
 it('compares with the folder of the person', async () => {

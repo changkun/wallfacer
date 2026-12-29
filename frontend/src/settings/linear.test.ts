@@ -20,7 +20,7 @@ const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 it('connects with a key, and then says whose it is', async () => {
   const server = await open(NOBODY);
-  expect(control(/Create a key with read and write access/).getAttribute('href')).toBe('https://linear.app/settings/account/security');
+  expect(control(/Create key/).getAttribute('href')).toBe('https://linear.app/settings/account/security');
   expect((control('Connect') as HTMLButtonElement).disabled).toBe(true);
   expect((field('API key') as HTMLInputElement).type).toBe('password');
   await fill(field('API key'), ' lin_api_1 ');
@@ -42,7 +42,7 @@ it('disconnects, and leads to where the key can be deleted', async () => {
   await open(MARA);
   await press('Disconnect');
   expect(text()).not.toContain('Mara Lind');
-  expect(control('delete the key in Linear').getAttribute('href')).toBe('https://linear.app/settings/account/security');
+  expect(control(/Delete key/).getAttribute('href')).toBe('https://linear.app/settings/account/security');
 });
 
 it('asks for another key when the one of before has ended', async () => {

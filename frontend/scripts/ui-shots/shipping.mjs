@@ -45,7 +45,7 @@ const waiting = [
 ];
 const repository = {
   folder, name: 'tally', branch: 'main', url: HOST, known_at: ago(1), checks: 'passed', failure: null,
-  waiting, waiting_tasks: 3, waiting_total: total(DAYS), course: course(DAYS), by_tag: true, releasing: false, next: ['v0.4.1', 'v0.5.0', 'v1.0.0'], releasable: sha('37f0b815'), command: '',
+  waiting, waiting_total: total(DAYS), course: course(DAYS), by_tag: true, releasing: false, next: ['v0.4.1', 'v0.5.0', 'v1.0.0'], releasable: sha('37f0b815'), command: '',
   deployed: [
     { environment: 'preview', commit: sha('37f0b815'), at: ago(80), url: 'https://preview.tally.example', state: 'passed', waits: false },
     { environment: 'production', commit: sha('c81e5f27'), at: ago(14 * DAY), url: 'https://tally.example', state: 'passed', waits: false },
@@ -84,7 +84,7 @@ const failing = {
 /** Everything is out, by a push and without GitHub. */
 const released = {
   ...page, coming: [], others: [], others_total: 0,
-  repositories: [{ ...repository, url: '', known_at: null, checks: undefined, waiting: [], waiting_tasks: 0, waiting_total: 0, course: course(DAYS.map((d) => d.map(() => 0))), deployed: [] }],
+  repositories: [{ ...repository, url: '', known_at: null, checks: undefined, waiting: [], waiting_total: 0, course: course(DAYS.map((d) => d.map(() => 0))), deployed: [] }],
 };
 
 const QUIET = [[0, 1, 0, 0, 0], [0, 0, 0, 0, 0], [1, 2, 0, 0, 0], [0, 0, 1, 0, 0], [2, 0, 0, 0, 0], [0, 1, 0, 0, 0]];
@@ -93,9 +93,9 @@ const several = {
   ...page, coming: page.coming.slice(1), others: page.others.slice(1), others_total: 71,
   repositories: [
     repository,
-    { ...repository, folder: '/tally-sync', name: 'tally-sync', checks: 'running', waiting: waiting.slice(4, 8), waiting_tasks: 0, waiting_total: total(QUIET), course: course(QUIET), deployed: [], releases: repository.releases.slice(1, 4) },
-    { ...repository, folder: '/website', name: 'website', by_tag: false, releases: [], waiting: waiting.slice(8), waiting_tasks: 0, waiting_total: 912, course: course(QUIET), deployed: repository.deployed.slice(1) },
-    { ...repository, folder: '/homebrew-tap', name: 'homebrew-tap', url: '', known_at: null, checks: undefined, waiting: [], waiting_tasks: 0, waiting_total: 0, deployed: [] },
+    { ...repository, folder: '/tally-sync', name: 'tally-sync', checks: 'running', waiting: waiting.slice(4, 8), waiting_total: total(QUIET), course: course(QUIET), deployed: [], releases: repository.releases.slice(1, 4) },
+    { ...repository, folder: '/website', name: 'website', by_tag: false, releases: [], waiting: waiting.slice(8), waiting_total: 912, course: course(QUIET), deployed: repository.deployed.slice(1) },
+    { ...repository, folder: '/homebrew-tap', name: 'homebrew-tap', url: '', known_at: null, checks: undefined, waiting: [], waiting_total: 0, deployed: [] },
   ],
 };
 

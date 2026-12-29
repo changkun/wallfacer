@@ -7,9 +7,9 @@ import type { Canvas } from './canvas';
 import { outline, type Drawn } from './outline';
 
 export const REQUESTS = [
-  { id: 'spec', label: 'Create spec', icon: 'plan', text: 'Write a spec for' },
-  { id: 'tasks', label: 'Propose tasks', icon: 'board', text: 'Propose tasks to build' },
-] as const satisfies { id: string; label: string; icon: IconName; text: string }[];
+  { id: 'spec', label: 'Create spec', of: 'Spec', icon: 'plan', text: 'Write a spec for' },
+  { id: 'tasks', label: 'Propose tasks', of: 'Tasks', icon: 'board', text: 'Propose tasks to build' },
+] as const satisfies { id: string; label: string; /** What comes of it, where it is made from a part. */ of: string; icon: IconName; text: string }[];
 export type Request = typeof REQUESTS[number]['id'];
 
 /** The beginning of a message that asks for it, about the whole drawing or the selected shapes. */

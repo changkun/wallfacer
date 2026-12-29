@@ -39,7 +39,7 @@ const taken = { agent: computed(() => new Set(agents.value.map((a) => a.slug))),
 
 /** What the address names, and nothing for the page itself. */
 const asked = computed(() => agentsIn(route.path));
-useOneThing(() => (asked.value.what ? { label: 'All agents and workflows', to: AGENTS } : undefined));
+useOneThing(() => (asked.value.what ? { label: 'All agents', to: AGENTS } : undefined));
 const narrow = useMedia(NARROW);
 const template = computed(() => templateOf(route.query.template));
 const from = computed(() => asked.value.from);
@@ -62,7 +62,7 @@ async function deleted() {
 
 <template>
   <div class="agents">
-    <InBar v-if="asked.what && !narrow" place="beside"><RouterLink class="btn quiet" :to="AGENTS" aria-label="All agents and workflows"><AppIcon name="chevron-left" :size="14" /> All</RouterLink></InBar>
+    <InBar v-if="asked.what && !narrow" place="beside"><RouterLink class="btn quiet" :to="AGENTS" aria-label="All agents"><AppIcon name="chevron-left" :size="14" /> All</RouterLink></InBar>
     <!-- A check that failed is worth a word only beside the list that it is about. -->
     <div v-if="problems.error.value && all.data.value && !connection.offline" class="agents__problems"><LoadState :of="problems" failed="The agent files could not be checked." /></div>
     <DefinitionProblems v-else-if="problems.data.value?.length" class="agents__problems" :problems="problems.data.value" :busy="all.loading.value || problems.loading.value" @again="reload" />

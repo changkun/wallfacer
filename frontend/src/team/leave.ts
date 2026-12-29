@@ -12,9 +12,9 @@ export function useLeavingBoard() {
   /** While the person sees the board, others lose something by it. */
   async function leave(seen: boolean) {
     const sure = !seen || await dialog.confirm({
-      title: 'Leave the team board?',
+      title: 'Leave board?',
       message: 'Your open tasks stay in this workspace with their changes. On the board they become unassigned, without your changes.',
-      confirmLabel: 'Leave board',
+      confirmLabel: 'Leave',
     });
     if (sure) await leaving.run();
   }
