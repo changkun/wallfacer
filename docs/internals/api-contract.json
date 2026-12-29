@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 299,
+  "route_count": 296,
   "routes": [
     {
       "method": "GET",
@@ -666,33 +666,6 @@
         "terminal"
       ],
       "key_in_url": true
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/agent",
-      "name": "GetAgentSessionStatus",
-      "description": "Get agent session status.",
-      "tags": [
-        "agent"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/agent",
-      "name": "StartAgentSession",
-      "description": "Start the agent session.",
-      "tags": [
-        "agent"
-      ]
-    },
-    {
-      "method": "DELETE",
-      "pattern": "/api/o/{org}/w/{workspace}/agent",
-      "name": "StopAgentSession",
-      "description": "Stop the agent session.",
-      "tags": [
-        "agent"
-      ]
     },
     {
       "method": "GET",

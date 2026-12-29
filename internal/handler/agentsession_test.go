@@ -21,61 +21,6 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-func TestGetAgentSessionStatus_NotStarted(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/agent", nil)
-	h.GetAgentSessionStatus(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	if resp["running"] != false {
-		t.Errorf("running = %v, want false", resp["running"])
-	}
-}
-
-func TestStartAgentSession_NoFolder(t *testing.T) {
-	t.Parallel()
-	h := newStaticWorkspaceHandler(t, nil)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/agent", nil)
-	h.StartAgentSession(rec, req)
-
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
-	}
-}
-
-func TestStopAgentSession_NotStarted(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodDelete, "/api/agent", nil)
-	h.StopAgentSession(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	if resp["stopped"] != true {
-		t.Errorf("stopped = %v, want true", resp["stopped"])
-	}
-}
-
 // --- Agent Messages ---
 
 func newAgentSessionWithStore(t *testing.T) *agentsession.Runtime {

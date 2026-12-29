@@ -198,14 +198,6 @@ export interface AgentSessionGroupStat {
   timeline: RoundPoint[];
 }
 
-export interface AgentSessionStatus {
-  running: boolean;
-}
-
-export interface AgentSessionStopped {
-  stopped: boolean;
-}
-
 /** ToolCall is the use of a tool. */
 export interface AgentToolCall {
   /** connects the start with the end */

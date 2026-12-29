@@ -156,7 +156,7 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 		"ListTasks", "StreamTasks", "SearchTasks", "ListArchivedTasks", "ListDeletedTasks", "ListTasksBehind", "ListTaskSizes", "ListTasksToLookAt", "ListSummaries",
 		"GenerateMissingTitles", "GenerateMissingOversight",
 		"ListRoutines", "ListRoutineRuns", "CreateRoutine",
-		"ListAgentSessions", "GetAgentSessionStatus", "StartAgentSession", "StopAgentSession", "GetAgentCommands", "GetChatStarts",
+		"ListAgentSessions", "GetAgentCommands", "GetChatStarts",
 	}
 
 	for _, route := range apicontract.Routes {

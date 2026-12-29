@@ -333,9 +333,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"OpenLive": {serve: live.Over(all, fromOwnPage)},
 
 		// The agent session and its messages.
-		"GetAgentSessionStatus": {board: (*handler.Board).GetAgentSessionStatus},
-		"StartAgentSession":     {board: (*handler.Board).StartAgentSession},
-		"StopAgentSession":      {board: (*handler.Board).StopAgentSession},
 		"GetAgentMessages":      {board: (*handler.Board).GetAgentMessages},
 		"SendAgentMessage":      {board: (*handler.Board).SendAgentMessage},
 		"ClearAgentMessages":    {board: (*handler.Board).ClearAgentMessages},

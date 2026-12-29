@@ -5,8 +5,6 @@ import type {
   AccountTestResponse,
   AgentDefinition,
   AgentDraft,
-  AgentSessionStatus,
-  AgentSessionStopped,
   AppProgram,
   AttachedFile,
   AutomationSwitches,
@@ -704,18 +702,6 @@ export interface Routes {
   /** Search the titles and the text of the docs for ?q=; at most 20 hits, those in a title first. */
   'GET /api/docs-search': {
     answer: DocSearchHit[];
-  };
-  /** Get agent session status. */
-  'GET /agent': {
-    answer: AgentSessionStatus;
-  };
-  /** Start the agent session. */
-  'POST /agent': {
-    answer: AgentSessionStatus;
-  };
-  /** Stop the agent session. */
-  'DELETE /agent': {
-    answer: AgentSessionStopped;
   };
   /** Retrieve conversation history. */
   'GET /agent/messages': {

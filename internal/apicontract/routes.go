@@ -455,24 +455,6 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 
-	// --- Agent session ---
-
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/agent", Name: "GetAgentSessionStatus",
-		Description: "Get agent session status.",
-		Tags:        []string{"agent"},
-	},
-	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/agent", Name: "StartAgentSession",
-		Description: "Start the agent session.",
-		Tags:        []string{"agent"},
-	},
-	{
-		Method: http.MethodDelete, Pattern: InWorkspace + "/agent", Name: "StopAgentSession",
-		Description: "Stop the agent session.",
-		Tags:        []string{"agent"},
-	},
-
 	// --- Agent messages ---
 
 	{
