@@ -70,8 +70,9 @@ const untouched = computed(() => props.task.kind === 'routine'
 // The app runs from the working copy, which is gone once the work has landed.
 const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !['done', 'cancelled'].includes(props.task.status)));
 const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'events' : t.id !== 'preview' || runs.value)));
-const current = computed(() => tabs.value.find((t) => t.id === props.tab)?.id
-  ?? (props.task.status === 'in_progress' ? 'activity' : 'overview'));
+// Fits the state in which the task is opened. The agent may begin or end while the person reads.
+const first = props.task.status === 'in_progress' ? 'activity' : 'overview';
+const current = computed(() => (tabs.value.find((t) => t.id === props.tab) ?? tabs.value.find((t) => t.id === first) ?? tabs.value[0]).id);
 
 const strip = ref<HTMLElement | null>(null);
 const selected = () => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]');

@@ -139,12 +139,20 @@ describe('the open task', () => {
     expect(control('login').getAttribute('href')).toBe('/plan?spec=specs/login.md');
   });
 
-  it('shows what goes on while an agent works, and what it said once it has stopped', async () => {
+  it('opens on what fits its state, and changes the tab only for the person', async () => {
     await open({ status: 'in_progress' });
-    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Verification', 'History']);
+    expect(tabs()).toContain('*Activity');
     useTaskStore().put(aTask({ id: 't1', status: 'waiting', turns: 1 }));
     await settle();
-    expect(tabs()[0]).toBe('*Overview');
+    expect(tabs()).toContain('*Activity');
+    document.body.replaceChildren();
+    await open();
+    expect(tabs()).toContain('*Overview');
+    useTaskStore().put(aTask({ id: 't1', status: 'in_progress', turns: 1 }));
+    await settle();
+    expect(tabs()).toContain('*Overview');
+    await press('Activity');
+    expect(tabs()).toContain('*Activity');
   });
 
   it('runs the app while there is a working copy', async () => {
