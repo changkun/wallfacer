@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitpast"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -177,7 +178,8 @@ const parked = "wallfacer: not committed yet"
 // Park puts the uncommitted changes of a working copy into a commit, so that they
 // can be moved with the others. Unpark takes it apart again.
 func Park(ctx context.Context, worktree string) error {
-	if _, err := git(ctx, worktree, "add", "-A"); err != nil {
+	run := func(args ...string) (string, error) { return git(ctx, worktree, args...) }
+	if err := gitchanges.Stage(worktree, run); err != nil {
 		return err
 	}
 	if cmdexec.Git(worktree, "diff", "--cached", "--quiet").WithContext(ctx).Run() == nil {

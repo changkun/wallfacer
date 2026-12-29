@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
@@ -51,7 +52,7 @@ func Of(ctx context.Context, worktree string) (string, error) {
 		}
 		return strings.TrimSpace(string(out)), nil
 	}
-	if _, err := git("add", "-A"); err != nil {
+	if err := gitchanges.Stage(worktree, git); err != nil {
 		return "", err
 	}
 	content, err := os.ReadFile(index)

@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -81,6 +83,27 @@ func Between(ctx context.Context, dir, from, to string) ([]string, error) {
 		return nil, fmt.Errorf("list what differs between %s and %s in %s: %w", from, to, dir, err)
 	}
 	return names([]byte(out), nil)
+}
+
+// Stage puts everything into the index of a working copy, whose top folder is dir, but what git
+// ignores. git starts git there and returns what it prints.
+//
+// Newer versions of git leave out a submodule whose settings have "ignore = all" unless somebody
+// names it. The commit that it was moved to is a change like any other.
+func Stage(dir string, git func(args ...string) (string, error)) error {
+	if _, err := git("add", "-A"); err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gitmodules")); err != nil {
+		return nil // there are none
+	}
+	left, err := git("diff", "--name-only", "-z", "--ignore-submodules=dirty")
+	paths, err := names([]byte(left), err)
+	if err != nil || len(paths) == 0 {
+		return err
+	}
+	_, err = git(append([]string{"update-index", "--"}, paths...)...)
+	return err
 }
 
 // Any reports whether a working copy has something that is not in its last commit. What git ignores
