@@ -303,6 +303,29 @@ func TestSpecsInTheApp_Refused(t *testing.T) {
 	waittest.For(t, waitLimit, func() bool { code, _ = p.move(t, repo, "design"); return code == http.StatusOK })
 }
 
+// TestSpecsInTheApp_AgentFails holds that what an agent has written can be taken back although it
+// has not come to its end.
+func TestSpecsInTheApp_AgentFails(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	p := newPlanner(t, repo)
+	const path = "specs/default/login.md"
+	p.agent.then(func(executor.Spec) string { return "Written." })
+	p.say(t, on{"message": "/create Login"})
+	p.agent.then(func(executor.Spec) string {
+		replaceIn(t, filepath.Join(p.kept(t, repo).Dir, "default", "login.md"), "# Login", "# Half")
+		return `","is_error":true,"error":"`
+	})
+	p.say(t, on{"message": "change it", "focused_spec": path})
+	if got := p.text(t, repo, path); !strings.Contains(got, "# Half") {
+		t.Fatalf("the spec is %q", got)
+	}
+	wantReply(t, p.do(http.MethodPost, "/agent/undo", ""), http.StatusOK, `"files_reverted":["`+path+`"]`)
+	if got := p.text(t, repo, path); !strings.Contains(got, "# Login") {
+		t.Errorf("after the undo the spec is %q", got)
+	}
+}
+
 // TestSpecsPlaces_SeveralWorkspaces holds that two workspaces see the same specs of a repository,
 // in the app and after the move, and that a repository beside it is not concerned.
 func TestSpecsPlaces_SeveralWorkspaces(t *testing.T) {

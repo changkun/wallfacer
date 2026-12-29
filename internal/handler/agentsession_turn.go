@@ -105,11 +105,11 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 		reply = t.begin(ctx, t.conversation.BuildHistoryContext())
 	}
 	if t.Stopped() && !reply.Ended {
-		t.storeStoppedReply(reply)
+		t.storeStoppedReply(ctx, reply)
 		return
 	}
 	if reply.Failed {
-		t.storeFailure(reply)
+		t.storeFailure(ctx, reply)
 		return
 	}
 	h.bookReply(ctx, t, reply)
@@ -118,8 +118,9 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 
 // storeStoppedReply keeps what the agent had said when the turn was stopped, and
 // says that it was.
-func (t agentTurn) storeStoppedReply(reply *agentsession.Reply) {
-	if text := reply.Words(); text != "" {
+func (t agentTurn) storeStoppedReply(ctx context.Context, reply *agentsession.Reply) {
+	text := reply.Words()
+	if round := t.keepUnfinished(ctx, text); text != "" || round > 0 {
 		t.append(agentsession.Message{
 			Role:        "assistant",
 			Content:     text,
@@ -127,6 +128,7 @@ func (t agentTurn) storeStoppedReply(reply *agentsession.Reply) {
 			FocusedSpec: t.focusedSpec,
 			FocusedTask: t.focusedTask,
 			Events:      reply.Events(),
+			PlanRound:   round,
 		})
 	}
 	t.append(agentsession.Stopped(t.focusedSpec, t.focusedTask))
@@ -142,7 +144,8 @@ func (t agentTurn) answered() {
 
 // storeFailure keeps why there is no reply, so that it is still seen when the chat is opened
 // again.
-func (t agentTurn) storeFailure(reply *agentsession.Reply) {
+func (t agentTurn) storeFailure(ctx context.Context, reply *agentsession.Reply) {
+	round := t.keepUnfinished(ctx, reply.Answer)
 	t.append(agentsession.Message{
 		Role:        "assistant",
 		Content:     reply.Answer,
@@ -150,7 +153,26 @@ func (t agentTurn) storeFailure(reply *agentsession.Reply) {
 		FocusedSpec: t.focusedSpec,
 		FocusedTask: t.focusedTask,
 		Events:      reply.Events(),
+		PlanRound:   round,
 	})
+}
+
+// keepUnfinished makes a round of what an agent that did not come to its end has written in the
+// app, and returns its number. The person cannot look at git there and take it back, which is
+// how it is in a repository.
+func (t agentTurn) keepUnfinished(ctx context.Context, said string) (round int) {
+	ctx = context.WithoutCancel(ctx)
+	for _, specs := range t.writtenSpecs(ctx) {
+		if specs.Place.Outside() {
+			continue
+		}
+		n, err := specs.Commit(ctx, agentsession.Round{Reply: said, Thread: t.threadID}, nil)
+		if err != nil {
+			slog.Error("a change to specs in the app cannot be taken back", "folder", specs.Place.Folder, "err", err)
+		}
+		round = max(round, n)
+	}
+	return round
 }
 
 // begin asks the agent in a new session. What it was told before in another one stands in
