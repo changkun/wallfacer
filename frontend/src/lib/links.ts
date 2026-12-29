@@ -15,6 +15,8 @@ export function newTasks(ids: string[]): { label: string; to: RouteLocationPathR
   return ids.length === 1 ? { label: 'Open task', to: taskLink(ids[0]) } : { label: 'Open board', to: { path: BOARD } };
 }
 
+export const ROUTINES: RouteLocationPathRaw = { path: '/schedule', query: { tab: 'routines' } };
+
 export const CHAT = '/chat';
 
 /** Where a phone enters the code that the settings show. */

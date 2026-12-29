@@ -7,6 +7,7 @@ import type { AttachedFile, Flow } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import { useToastStore } from '../ui/toast';
 import EditTaskDialog from './EditTaskDialog.vue';
 import NewTaskDialog from './NewTaskDialog.vue';
 import { useNewTaskStore } from './newTask';
@@ -207,6 +208,24 @@ describe('a new task', () => {
     await fill(field('Date and time'), '2027-01-04T09:30');
     await press('Add task');
     expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Greet', scheduled_at: new Date('2027-01-04T09:30').toISOString() }]);
+  });
+
+  it('is called a routine when it repeats, and the notice leads to the routines', async () => {
+    const s = server({ 'POST /routines': {} });
+    const { router } = await open();
+    const title = () => document.querySelector('[role="dialog"] h2')!.textContent;
+    expect(title()).toBe('New task');
+    await fill(prompt(), 'Check the links');
+    await press('Start');
+    await press(/^Repeatedly/);
+    expect(title()).toBe('New routine');
+    await press('Add routine');
+    expect(s.sent('POST /routines')).toHaveLength(1);
+    const [toast] = useToastStore().toasts;
+    expect([toast.message, toast.action?.label]).toEqual(['Routine added.', 'Open routines']);
+    toast.action!.run();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/schedule?tab=routines');
   });
 
   it('can wait for others', async () => {

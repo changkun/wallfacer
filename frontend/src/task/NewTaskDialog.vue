@@ -26,7 +26,7 @@ async function add() {
 </script>
 
 <template>
-  <AppDialog :open="open" title="New task" size="wide" :initial-focus="text" @close="emit('close')">
+  <AppDialog :open="open" :title="task.routine ? 'New routine' : 'New task'" size="wide" :initial-focus="text" @close="emit('close')">
     <WhoField v-if="team.board" v-model="task.who" class="new-task__who" :board="team.board" />
     <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" @submit="add" />
     <TeamTaskFields v-else-if="team.board" ref="forOthers" v-model="task.forOthers" :board="team.board" @submit="add" />
