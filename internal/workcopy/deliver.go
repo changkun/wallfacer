@@ -47,7 +47,8 @@ func (c Copy) deliver(ctx context.Context, commit string) error {
 	if len(known) > 0 {
 		since += "^" + strings.Join(slices.Sorted(maps.Keys(known)), "\n^") + "\n"
 	}
-	if err := c.hasBeginning(ctx, since); err != nil {
+	at, err := gitfolder.Of(ctx, c.Folder)
+	if err != nil {
 		return err
 	}
 	pack, err := os.CreateTemp(c.repository(), "wallfacer-pack-")
@@ -55,16 +56,22 @@ func (c Copy) deliver(ctx context.Context, commit string) error {
 		return err
 	}
 	defer func() { _, _ = pack.Close(), os.Remove(pack.Name()) }() // else it goes with the copy
-	if err := c.pack(ctx, pack, since); err != nil {
+	if err := c.pack(ctx, pack, since, filepath.Join(at.Common, "shallow")); err != nil {
+		if there(filepath.Join(c.repository(), "shallow")) {
+			err = fmt.Errorf("%w: %w", errNoBeginning, err)
+		}
 		return err
 	}
 	return unpack(ctx, c.Folder, pack)
 }
 
-// pack writes some commits into a file, with all that is new in them.
-func (c Copy) pack(ctx context.Context, into *os.File, commits string) error {
+// pack writes some commits into a file, with all that is new in them. ends is the file in which the
+// person's repository has where its history ends. An agent can have fetched what is before that, and
+// then a commit that both have says nothing about those that it is made on.
+func (c Copy) pack(ctx context.Context, into *os.File, commits, ends string) error {
 	cmd := exec.CommandContext(ctx, "git", "pack-objects", "-q", "--revs", "--thin", "--stdout")
 	cmd.Dir = c.repository()
+	cmd.Env = append(os.Environ(), "GIT_SHALLOW_FILE="+ends)
 	return finish(ctx, cmd, strings.NewReader(commits), into)
 }
 
@@ -108,34 +115,6 @@ func (c Copy) known(ctx context.Context) (map[string]bool, error) {
 // errNoBeginning is work that the person's repository could not read, because an agent has merged
 // what it had fetched with a limit.
 var errNoBeginning = errors.New("the work has commits that were fetched without those before them; git fetch --unshallow in the working copy brings them")
-
-// hasBeginning returns errNoBeginning when the history of some commits ends in the copy where that of
-// the person's repository does not.
-func (c Copy) hasBeginning(ctx context.Context, commits string) error {
-	ends, err := endsOf(c.repository())
-	if err != nil || len(ends) == 0 {
-		return err
-	}
-	at, err := gitfolder.Of(ctx, c.Folder)
-	if err != nil {
-		return err
-	}
-	theirs, err := endsOf(at.Common)
-	maps.DeleteFunc(ends, func(commit string, _ bool) bool { return theirs[commit] })
-	if err != nil || len(ends) == 0 {
-		return err
-	}
-	brought, err := git(ctx, c.repository(), commits, "rev-list", "--stdin")
-	if err != nil {
-		return err
-	}
-	for commit := range strings.FieldsSeq(string(brought)) {
-		if ends[commit] {
-			return errNoBeginning
-		}
-	}
-	return nil
-}
 
 // Head returns the last commit of a copy, whether or not its files are there.
 func (c Copy) Head(ctx context.Context) (string, error) {

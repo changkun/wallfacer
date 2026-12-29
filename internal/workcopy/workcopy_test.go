@@ -496,6 +496,7 @@ func TestDeliver_WithFewStartsOfGit(t *testing.T) {
 // made on it cannot be brought.
 func TestDeliver_WorkWithoutItsBeginning(t *testing.T) {
 	folder, far := aFolder(t), aFolder(t)
+	commit(t, far, "before.txt", "before\n")
 	commit(t, far, "far.txt", "far\n")
 	c := aCopy(t, folder, "one")
 	git(t, c.Dir, "fetch", "-q", "--depth=1", "file://"+filepath.ToSlash(far), "main:far")
@@ -513,6 +514,30 @@ func TestDeliver_WorkWithoutItsBeginning(t *testing.T) {
 	head, err = c.Deliver(t.Context())
 	must(t, err)
 	same(t, "the commits", git(t, folder, "rev-list", "--count", head), git(t, c.Dir, "rev-list", "--count", "HEAD"))
+}
+
+// The folder can have the last commits only. An agent that has fetched the others can merge one of
+// them, which is then in the history of what the folder has, and not in the folder.
+func TestDeliver_WorkOnWhatTheFolderWasClonedWithout(t *testing.T) {
+	whole := aFolder(t)
+	for _, name := range []string{"b.txt", "c.txt", "d.txt"} {
+		commit(t, whole, name, name)
+	}
+	folder := filepath.Join(t.TempDir(), "app")
+	git(t, whole, "clone", "-q", "--depth=2", "file://"+filepath.ToSlash(whole), folder)
+	c := aCopy(t, folder, "one")
+	git(t, c.Dir, "config", "user.name", "Agent")
+	git(t, c.Dir, "config", "user.email", "agent@example.com")
+	git(t, c.Dir, "fetch", "-q", "--unshallow")
+	git(t, c.Dir, "checkout", "-q", "-b", "side", "HEAD~3")
+	commit(t, c.Dir, "side.txt", "side\n")
+	git(t, c.Dir, "checkout", "-q", "task/one")
+	git(t, c.Dir, "merge", "-q", "-m", "merge", "side")
+
+	head, err := c.Deliver(t.Context())
+	must(t, err)
+	git(t, folder, "log", head)
+	git(t, folder, "fsck", "--full", "--strict", "--no-dangling", head)
 }
 
 // Forward takes the work of another copy into one, which has all of it when the other is gone and
