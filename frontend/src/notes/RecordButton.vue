@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Begins to record a note, after the person was asked for what that needs. Without a note
-// it makes one, which goes again when the recording does not begin.
+// it makes one, which goes again when the recording does not begin. While something is recorded
+// the bar has the recording, and nothing else can be.
 import { computed, ref } from 'vue';
 import { useRecorder } from '../recording/recorder';
 import { canRecord, canShareSound } from '../recording/sound';
@@ -50,9 +51,8 @@ function close() {
 
 <template>
   <button
-    v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording'" type="button" :class="LOOKS[look]"
-    aria-label="Record" :disabled="recorder.state !== 'idle'"
-    :title="recorder.note ? 'Another note is being recorded.' : undefined" @click="press"
+    v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording' && recorder.state === 'idle'"
+    type="button" :class="LOOKS[look]" aria-label="Record" @click="press"
   ><AppIcon name="record" :size="look === 'round' ? 20 : 14" /><span v-if="look !== 'round'" class="topbar__word">Record</span></button>
   <RecordDialog v-if="asking" :agreed="agreed" :busy="beginning.busy()" :error="beginning.error.value" @close="close" @record="beginning.run" />
 </template>
