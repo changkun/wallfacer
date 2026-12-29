@@ -198,6 +198,8 @@ Before you update:
   that you had pressed, at the card of a task that went to another column, and after a question
   that an entry of a menu had asked. It comes back now, and follows the card.
 
+- **With several folders, New shell asks in which one it opens.** It was always the first.
+
 - **The terminal changes its size with a finger**, and with the arrow keys once its edge has the
   focus. A finger can also move it to another side.
 
@@ -305,7 +307,8 @@ Before you update:
 - **A card of the board says one thing about its task**, which is what matters most. The open task
   has the rest.
 
-- **Code in an answer has the colors of its language.**
+- **Code in an answer has the colors of its language**, and the name of a page that the agent has made
+  opens it. **@** offers your pages too.
 
 - **Notifications come from your browser**, once for all tabs, and a press opens the task. On a Mac
   they came in the name of Script Editor. The first one asks whether this browser may show them,
@@ -742,7 +745,20 @@ Before you update:
 - **A press anywhere on a row opens it.** A routine opens like this too, and **Run now** and
   **Delete** are in its menu.
 
-- Archived specs are found with the status **Archived**. The switch for them is gone.
+- **Buttons, settings and error messages use the usual words**: Merge, Revert, Blocked by, Assignee,
+  Default model. An error says what happened and what to do.
+
+- What a chat has cost stands in its heading, and no longer below each answer.
+
+### Specs
+
+- **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
+  task. An agent was asked to do it, and it often could not.
+
+- **`/wrapup` completes the spec.** An agent writes what came of it, Wallfacer sets the status and the
+  row in `specs/README.md`, and **Undo the changes** takes back all of it.
+
+- **`/create` puts a new spec where your open specs are**, in any folder of the workspace.
 
 - **Links to a spec still lead to it after you archive it** or bring it back, and the list of specs
   in `specs/README.md` says its new status. They led nowhere, and the list kept the old status.
@@ -750,7 +766,7 @@ Before you update:
 - **A button that changes a spec commits only that change**, and pushes it where the workspace
   pushes its work. What you had edited yourself went into the same commit.
 
-- What a chat has cost stands in its heading, and no longer below each answer.
+- Archived specs are found with the status **Archived**. The switch for them is gone.
 
 ### The board
 
