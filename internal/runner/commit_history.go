@@ -14,7 +14,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/store"
@@ -37,7 +36,7 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved 
 			return nil, err
 		}
 		var base string
-		if gitutil.IsGitRepo(repo) && gitutil.HasCommits(repo) {
+		if isRepository(repo) {
 			var err error
 			if base, err = ForkPoint(ctx, task, repo); err != nil {
 				return nil, fmt.Errorf("commit history merge base: %w", err)

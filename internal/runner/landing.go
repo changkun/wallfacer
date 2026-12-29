@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -287,7 +286,7 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 			folder: folder, worktree: task.WorktreePaths[folder], branch: task.BranchName, pull: task.Pulls[folder], wanted: task.WantsPull(folder),
 			landed: task.Landing.In[folder].Done, recorded: cmp.Or(task.CommitHashes[folder], task.BaseCommitHashes[folder]),
 		}
-		p.plain = foldercopy.Is(p.worktree) || !gitutil.IsGitRepo(folder) || !gitutil.HasCommits(folder)
+		p.plain = foldercopy.Is(p.worktree) || !isRepository(folder)
 		if !p.plain && !p.landed {
 			var err error
 			if p.target, err = Target(task, folder); err != nil {

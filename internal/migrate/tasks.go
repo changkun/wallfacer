@@ -451,7 +451,7 @@ func (c *conversion) branchOf(folder string) string {
 	defer c.mu.Unlock()
 	branch, known := c.branches[folder]
 	if !known {
-		if gitutil.IsGitRepo(folder) && gitutil.HasCommits(folder) {
+		if gitutil.HasCommits(folder) {
 			branch, _ = gitutil.DefaultBranch(folder) // without one the target stays unknown
 		}
 		c.branches[folder] = branch

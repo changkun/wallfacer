@@ -40,12 +40,14 @@ type tips struct {
 	remote string // that of the remote, as it was fetched last
 }
 
-func readTips(ctx context.Context, repo, branch string) (t tips, err error) {
-	if t.here, err = gitbranch.Tip(ctx, repo, gitbranch.Local(branch)); err != nil {
-		return t, err
-	}
-	t.remote, err = gitbranch.Tip(ctx, repo, gitbranch.Remote(gitbranch.Upstream(ctx, repo, branch)))
-	return t, err
+func readTips(ctx context.Context, repo, branch string) (tips, error) {
+	return tipsOf(ctx, repo, branch, gitbranch.Upstream(ctx, repo, branch))
+}
+
+func tipsOf(ctx context.Context, repo, branch, upstream string) (tips, error) {
+	here, remote := gitbranch.Local(branch), gitbranch.Remote(upstream)
+	at, err := gitbranch.Tips(ctx, repo, here, remote)
+	return tips{here: at[here], remote: at[remote]}, err
 }
 
 // that returns the commits that work with this way to land builds on. Where the
@@ -90,13 +92,15 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 // onTarget returns the commits that the target is at: here, on the remote, and on the remote as
 // the working copy knows it. An agent can have fetched or pushed there itself.
 func onTarget(ctx context.Context, repo, worktree, target, upstream string) (on []string, err error) {
-	for _, at := range []struct{ dir, ref string }{
-		{repo, gitbranch.Local(target)}, {repo, gitbranch.Remote(upstream)}, {worktree, gitbranch.Remote(upstream)},
-	} {
-		tip, err := gitbranch.Tip(ctx, at.dir, at.ref)
-		if err != nil {
-			return nil, err
-		}
+	theirs, err := tipsOf(ctx, repo, target, upstream)
+	if err != nil {
+		return nil, err
+	}
+	known, err := gitbranch.Tip(ctx, worktree, gitbranch.Remote(upstream))
+	if err != nil {
+		return nil, err
+	}
+	for _, tip := range []string{theirs.here, theirs.remote, known} {
 		if tip != "" && !slices.Contains(on, tip) {
 			on = append(on, tip)
 		}

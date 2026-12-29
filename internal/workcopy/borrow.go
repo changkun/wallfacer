@@ -18,6 +18,7 @@ type theirs struct {
 	own     string // what git keeps for this folder; the same as common unless it is a worktree
 	objects string
 	format  string // of the names of the objects
+	config  configuration
 }
 
 func lookAt(ctx context.Context, folder string) (theirs, error) {
@@ -30,7 +31,11 @@ func lookAt(ctx context.Context, folder string) (theirs, error) {
 	if len(at) != 4 {
 		return theirs{}, fmt.Errorf("git says %q about %s", out, folder)
 	}
-	return theirs{folder: folder, common: filepath.FromSlash(at[0]), own: filepath.FromSlash(at[1]), objects: at[2], format: at[3]}, nil
+	config, err := configured(ctx, folder)
+	if err != nil {
+		return theirs{}, err
+	}
+	return theirs{folder: folder, common: filepath.FromSlash(at[0]), own: filepath.FromSlash(at[1]), objects: at[2], format: at[3], config: config}, nil
 }
 
 // borrow makes the repository of a copy whose work is on a branch, at a commit of the person's

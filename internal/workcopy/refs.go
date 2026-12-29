@@ -93,7 +93,7 @@ func (t theirs) ownRefs(ctx context.Context, repo string, have, want map[string]
 	}
 	differ := map[string]bool{}
 	for ref, object := range have {
-		if want[ref] != object {
+		if want[ref] != object && !own[ref] {
 			differ[object] = true
 		}
 	}
@@ -147,12 +147,16 @@ func (c Copy) Rebased(ctx context.Context, onto string) error {
 // keep has the person's repository hold everything that the work needs from it. That is where
 // the work starts, and what an agent has merged since: the person can remove such a branch.
 func (c Copy) keep(ctx context.Context) error {
-	repo := c.repository()
-	start, err := tip(ctx, repo, startRef)
+	at, sameAs, err := refs(ctx, c.repository(), "refs/heads", "refs/wallfacer")
 	if err != nil {
 		return err
 	}
-	borrowed, err := c.borrowed(ctx, start)
+	head, err := tip(ctx, c.repository(), "HEAD")
+	if err != nil {
+		return err
+	}
+	start := at[startRef]
+	borrowed, err := c.borrowed(ctx, start, branchesOf(at), []string{head, at[sameAs[workRef]]})
 	if err != nil {
 		return err
 	}
@@ -181,26 +185,21 @@ func (c Copy) keep(ctx context.Context) error {
 	return updateRefs(ctx, c.Folder, changes)
 }
 
+func branchesOf(at map[string]string) (commits []string) {
+	for ref, commit := range at {
+		if strings.HasPrefix(ref, "refs/heads/") {
+			commits = append(commits, commit)
+		}
+	}
+	return commits
+}
+
 // borrowed returns the commits of the person's repository that the work since start is made
-// directly on.
-func (c Copy) borrowed(ctx context.Context, start string) ([]string, error) {
+// directly on. The work is at some commits, of which one can be "", and on the branches of the copy.
+func (c Copy) borrowed(ctx context.Context, start string, branches, work []string) ([]string, error) {
 	repo := c.repository()
-	branches, _, err := refs(ctx, repo, "refs/heads")
-	if err != nil {
-		return nil, err
-	}
-	heads := slices.Collect(maps.Values(branches))
-	var work []string
-	for _, name := range []string{"HEAD", workRef} {
-		at, err := tip(ctx, repo, name)
-		if err != nil {
-			return nil, err
-		}
-		if at != "" && !slices.Contains(work, at) {
-			work = append(work, at)
-		}
-	}
-	heads = append(heads, work...)
+	work = slices.DeleteFunc(slices.Compact(work), func(commit string) bool { return commit == "" })
+	heads := slices.Concat(branches, work)
 	onlyHere, err := missing(ctx, c.Folder, heads)
 	if err != nil {
 		return nil, err

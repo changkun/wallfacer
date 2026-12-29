@@ -192,6 +192,10 @@ var ErrLost = errors.New("the working copy is gone")
 // has a mark: whoever finds it takes the files for a part of them, and writes them again.
 func (c Copy) write(ctx context.Context) error {
 	repo := c.repository()
+	saved, err := tip(ctx, repo, savedRef)
+	if err != nil {
+		return err
+	}
 	mark := filepath.Join(repo, unfinished)
 	if err := os.WriteFile(mark, nil, 0o644); err != nil {
 		return err
@@ -211,23 +215,22 @@ func (c Copy) write(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := c.checkOut(ctx); err != nil {
+	if err := c.checkOut(ctx, saved); err != nil {
 		return errors.Join(fmt.Errorf("write the files of the working copy of %s: %w", c.Folder, err), os.RemoveAll(c.Dir))
 	}
 	if err := os.Remove(mark); err != nil {
 		return err
 	}
+	if saved == "" {
+		return nil
+	}
 	// From here on the files count.
 	return deleteRef(ctx, repo, savedRef)
 }
 
-// checkOut writes the last commit, and over it what was not committed.
-func (c Copy) checkOut(ctx context.Context) error {
-	if err := run(ctx, c.Dir, "checkout", "-q", "-f"); err != nil {
-		return err
-	}
-	saved, err := tip(ctx, c.Dir, savedRef)
-	if err != nil || saved == "" {
+// checkOut writes the last commit, and over it what was not committed and is saved in another.
+func (c Copy) checkOut(ctx context.Context, saved string) error {
+	if err := run(ctx, c.Dir, "checkout", "-q", "-f"); err != nil || saved == "" {
 		return err
 	}
 	if err := run(ctx, c.Dir, "read-tree", "-m", "-u", "HEAD", saved); err != nil {

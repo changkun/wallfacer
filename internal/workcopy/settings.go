@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
@@ -25,7 +26,7 @@ func (t theirs) settle(ctx context.Context, repo string) error {
 	// place of the files holds here nor how it keeps its refs. Where a partial clone gets
 	// the rest from has to be said again.
 	set := [][2]string{{"core.bare", "false"}, {"include.path", settingsFile}}
-	if remote, err := output(ctx, t.folder, "config", "extensions.partialClone"); err == nil && remote != "" {
+	if remote := t.config.value("extensions.partialClone"); remote != "" {
 		set = append(set, [2]string{"core.repositoryFormatVersion", "1"}, [2]string{"extensions.partialClone", remote})
 	}
 	for _, s := range set {
@@ -47,10 +48,10 @@ func (t theirs) writeSettings(ctx context.Context, repo string) error {
 	}
 	include := func(path string) { setting{"include.path", filepath.ToSlash(path), true}.write(&file) }
 	include(filepath.Join(t.common, "config"))
-	if on, err := output(ctx, t.folder, "config", "--type=bool", "extensions.worktreeConfig"); err == nil && on == "true" {
+	if t.config.isOn("extensions.worktreeConfig") {
 		include(filepath.Join(t.own, "config.worktree"))
 	}
-	for _, s := range t.differentHere(ctx) {
+	for _, s := range t.differentHere() {
 		s.write(&file)
 	}
 	return replace(filepath.Join(repo, settingsFile), []byte(file.String()))
@@ -58,17 +59,13 @@ func (t theirs) writeSettings(ctx context.Context, repo string) error {
 
 // differentHere returns the settings that are wrong for a copy as the person's repository has
 // them, or that it does not have because they follow from its place.
-func (t theirs) differentHere(ctx context.Context) []setting {
+func (t theirs) differentHere() []setting {
 	var different []setting
-	get := func(name string) string { // a setting that is not there is an error, and as good as empty
-		value, _ := output(ctx, t.folder, "config", name)
-		return value
-	}
-	if get("core.hooksPath") == "" {
+	if t.config.value("core.hooksPath") == "" {
 		different = append(different, setting{"core.hooksPath", filepath.ToSlash(filepath.Join(t.common, "hooks")), true})
 	}
 	// Large files are beside the objects and not among them.
-	large := get("lfs.storage")
+	large := t.config.value("lfs.storage")
 	if _, err := os.Stat(filepath.Join(t.common, "lfs")); large == "" && err == nil {
 		large = "lfs"
 	}
@@ -87,20 +84,16 @@ type setting struct {
 // onlyThere returns the settings of the person that hold in their folder and not in the copy:
 // a configuration can name the folders that a part of it is for.
 func (t theirs) onlyThere(ctx context.Context, repo string) ([]setting, error) {
-	there, err := personal(ctx, t.folder)
-	if err != nil {
-		return nil, err
-	}
-	here, err := personal(ctx, repo)
+	here, err := configured(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
 	left := map[setting]int{}
-	for _, s := range here {
+	for _, s := range here.personal() {
 		left[s]++
 	}
 	var only []setting
-	for _, s := range there {
+	for _, s := range t.config.personal() {
 		if left[s] > 0 {
 			left[s]--
 			continue
@@ -110,25 +103,66 @@ func (t theirs) onlyThere(ctx context.Context, repo string) ([]setting, error) {
 	return only, nil
 }
 
-// personal returns the settings that hold in dir and are not those of its repository.
-func personal(ctx context.Context, dir string) ([]setting, error) {
+// A configuration is all settings that hold in a folder. Of two with one name the later counts.
+type configuration []scoped
+
+type scoped struct {
+	scope string
+	setting
+}
+
+// configured asks git once for all of them. Most of the time that a copy takes is the start of
+// git, above all on Windows.
+func configured(ctx context.Context, dir string) (configuration, error) {
 	out, err := git(ctx, dir, "", "config", "--list", "--show-scope", "-z")
 	if err != nil {
 		return nil, err
 	}
-	var all []setting
+	var all configuration
 	fields := strings.Split(string(out), "\x00")
 	for i := 0; i+1 < len(fields); i += 2 {
-		if scope := fields[i]; scope != "global" && scope != "system" {
-			continue
-		}
 		name, value, hasValue := strings.Cut(fields[i+1], "\n")
-		if strings.HasPrefix(name, "include.") || strings.HasPrefix(name, "includeif.") {
-			continue // what they lead to is listed too
-		}
-		all = append(all, setting{name, value, hasValue})
+		all = append(all, scoped{fields[i], setting{name, value, hasValue}})
 	}
 	return all, nil
+}
+
+// personal returns the settings that are not those of the repository.
+func (c configuration) personal() []setting {
+	var all []setting
+	for _, s := range c {
+		if s.scope != "global" && s.scope != "system" {
+			continue
+		}
+		if strings.HasPrefix(s.name, "include.") || strings.HasPrefix(s.name, "includeif.") {
+			continue // what they lead to is listed too
+		}
+		all = append(all, s.setting)
+	}
+	return all
+}
+
+// last returns the setting that counts of those with a name of two parts.
+func (c configuration) last(name string) setting {
+	for _, s := range slices.Backward(c) {
+		if strings.EqualFold(s.name, name) {
+			return s.setting
+		}
+	}
+	return setting{}
+}
+
+// value returns "" for a setting that is not there.
+func (c configuration) value(name string) string { return c.last(name).value }
+
+func (c configuration) isOn(name string) bool {
+	s := c.last(name)
+	switch strings.ToLower(s.value) {
+	case "true", "yes", "on", "1":
+		return true
+	default:
+		return s.name != "" && !s.hasValue
+	}
 }
 
 // quoted has what git asks for in a value or the name of a part.

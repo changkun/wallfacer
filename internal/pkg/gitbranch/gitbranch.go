@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -73,6 +74,21 @@ func Tip(ctx context.Context, repo, ref string) (string, error) {
 	return out, nil
 }
 
+// Tips returns the commits that branches are at, by their full names. One that is not there is
+// left out.
+func Tips(ctx context.Context, repo string, refs ...string) (map[string]string, error) {
+	out, err := git(ctx, repo, append([]string{"for-each-ref", "--format=%(refname) %(objectname)"}, refs...)...)
+	if err != nil {
+		return nil, err
+	}
+	at := make(map[string]string, len(refs))
+	for _, line := range lines(out) {
+		ref, commit, _ := strings.Cut(line, " ")
+		at[ref] = commit
+	}
+	return at, nil
+}
+
 // Create makes a branch at a commit. It follows no branch of the remote.
 func Create(ctx context.Context, repo, branch, commit string) error {
 	_, err := git(ctx, repo, "branch", "--no-track", branch, commit)
@@ -82,12 +98,17 @@ func Create(ctx context.Context, repo, branch, commit string) error {
 // Upstream returns the name that the branch has on the remote, which is its own
 // name unless the person has set another one.
 func Upstream(ctx context.Context, repo, branch string) string {
-	remote, err := cmdexec.Git(repo, "config", "branch."+branch+".remote").WithContext(ctx).Output()
-	if err != nil || remote != "origin" {
+	remoteKey, mergeKey := "branch."+branch+".remote", "branch."+branch+".merge"
+	out, err := cmdexec.Git(repo, "config", "--get-regexp", `^branch\.`+regexp.QuoteMeta(branch)+`\.(remote|merge)$`).WithContext(ctx).Output()
+	if err != nil { // also when there is none
 		return branch
 	}
-	merge, err := cmdexec.Git(repo, "config", "branch."+branch+".merge").WithContext(ctx).Output()
-	if name, ok := strings.CutPrefix(merge, "refs/heads/"); err == nil && ok {
+	set := map[string]string{}
+	for _, line := range lines(out) { // the last one counts
+		key, value, _ := strings.Cut(line, " ")
+		set[key] = value
+	}
+	if name, ok := strings.CutPrefix(set[mergeKey], "refs/heads/"); ok && set[remoteKey] == "origin" {
 		return name
 	}
 	return branch

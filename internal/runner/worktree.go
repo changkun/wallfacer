@@ -39,7 +39,7 @@ var errWorkLost = errors.New("the work of the task is gone")
 // repaired or removed.
 
 // isRepository reports whether a folder is in a repository that work can begin from.
-func isRepository(folder string) bool { return gitutil.IsGitRepo(folder) && gitutil.HasCommits(folder) }
+func isRepository(folder string) bool { return gitutil.HasCommits(folder) }
 
 // EnsureTaskWorktrees makes the recorded working copies of a task usable again. One that is
 // in order stays as it is, one that lost its link to its repository is linked again with its

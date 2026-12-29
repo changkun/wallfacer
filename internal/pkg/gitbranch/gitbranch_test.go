@@ -598,6 +598,32 @@ func TestUpstream(t *testing.T) {
 	if got := gitbranch.Upstream(t.Context(), repo, "main"); got != "trunk" {
 		t.Errorf("it is %q, want the one that is set", got)
 	}
+	for _, set := range [][2]string{
+		{"branch.release/1.0+x.merge", "refs/heads/old"}, {"branch.release/1.0+x.merge", "refs/heads/stable"},
+		{"branch.release/1.0+x.remote", "origin"}, {"branch.forked.merge", "refs/heads/theirs"}, {"branch.forked.remote", "someone"},
+	} {
+		git(t, repo, "config", "--add", set[0], set[1])
+	}
+	for branch, want := range map[string]string{
+		"release/1.0+x": "stable", "release/1.0": "release/1.0", "release/100+x": "release/100+x", "forked": "forked",
+	} {
+		if got := gitbranch.Upstream(t.Context(), repo, branch); got != want {
+			t.Errorf("that of %s is %q, want %q", branch, got, want)
+		}
+	}
+}
+
+func TestTips(t *testing.T) {
+	t.Parallel()
+	repo := testrepo.New(t, "a.txt", "a")
+	head := git(t, repo, "rev-parse", "HEAD")
+	git(t, repo, "branch", "main-2")
+	git(t, repo, "update-ref", gitbranch.Remote("main"), head)
+	at, err := gitbranch.Tips(t.Context(), repo, gitbranch.Local("main"), gitbranch.Remote("main"), gitbranch.Local("none"))
+	want := map[string]string{gitbranch.Local("main"): head, gitbranch.Remote("main"): head}
+	if err != nil || !maps.Equal(at, want) {
+		t.Errorf("they are at %v, %v, want %v", at, err, want)
+	}
 }
 
 // Whoever asks about a folder that is no repository gets an error with its name,
@@ -607,6 +633,7 @@ func TestNoRepository(t *testing.T) {
 	dir, ctx := t.TempDir(), t.Context()
 	for what, ask := range map[string]func() error{
 		"Tip":        func() error { _, err := gitbranch.Tip(ctx, dir, "HEAD"); return err },
+		"Tips":       func() error { _, err := gitbranch.Tips(ctx, dir, "refs/heads/main"); return err },
 		"Has":        func() error { _, err := gitbranch.Has(ctx, dir, "main", "HEAD"); return err },
 		"Apart":      func() error { _, _, err := gitbranch.Apart(ctx, dir, "main", "HEAD"); return err },
 		"Fork":       func() error { _, err := gitbranch.Fork(ctx, dir, "HEAD", "main"); return err },

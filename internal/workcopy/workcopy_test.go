@@ -143,6 +143,24 @@ func TestCopy_KeepsItsWorkWhenThePersonRemovesWhatItBuildsOn(t *testing.T) {
 	same(t, "the refs that stay", all(t, folder), "refs/heads/main "+git(t, folder, "rev-parse", "main"))
 }
 
+// The work can be a commit of the person without anything on top, and the agent be elsewhere.
+func TestCopy_KeepsItsWorkWhileTheAgentIsOnAnotherBranch(t *testing.T) {
+	folder := aFolder(t)
+	c := aCopy(t, folder, "one")
+	git(t, folder, "checkout", "-q", "-b", "side")
+	side := commit(t, folder, "side.txt", "side\n")
+	must(t, c.Refresh(t.Context()))
+	git(t, c.Dir, "merge", "-q", "--ff-only", "side")
+	git(t, c.Dir, "checkout", "-q", "-b", "elsewhere", "main")
+	must(t, c.Refresh(t.Context()))
+
+	git(t, folder, "checkout", "-q", "main")
+	git(t, folder, "branch", "-D", "side")
+	git(t, folder, "reflog", "expire", "--expire=now", "--all")
+	git(t, folder, "gc", "-q", "--prune=now")
+	same(t, "the work", git(t, c.Dir, "log", "-1", "--format=%H", "task/one"), side)
+}
+
 func TestCopy_HasTheSettingsOfTheFolder(t *testing.T) {
 	// Git compares a condition with the full path. The temporary folder of Windows has a short one.
 	folder, err := filepath.EvalSymlinks(aFolder(t))
@@ -264,6 +282,13 @@ func TestCopy_OfUnusualRepositories(t *testing.T) {
 		git(t, whole, "clone", "-q", "--filter=blob:none", "file://"+filepath.ToSlash(whole), folder)
 		c := aCopy(t, folder, "one")
 		same(t, "the older file", git(t, c.Dir, "show", "HEAD~1:a.txt"), "a")
+
+		// An older git has another setting for it.
+		git(t, folder, "config", "--unset", "remote.origin.promisor")
+		git(t, folder, "config", "--unset", "remote.origin.partialCloneFilter")
+		git(t, folder, "config", "extensions.partialClone", "origin")
+		c = aCopy(t, folder, "two")
+		same(t, "the older file of a repository of an older git", git(t, c.Dir, "show", "HEAD~1:a.txt"), "a")
 	})
 }
 
@@ -486,6 +511,17 @@ func TestPutAway_AndBack(t *testing.T) {
 	must(t, c.Open(t.Context()))
 	same(t, "where the commits are read", workcopy.At(c.Dir), c.Dir)
 	same(t, "what is changed after nothing was", git(t, c.Dir, "status", "--porcelain"), "")
+}
+
+func TestOpen_UsesWhatWasSavedOnce(t *testing.T) {
+	c := aCopy(t, aFolder(t), "one")
+	write(t, c.Dir, "a.txt", "saved\n")
+	must(t, c.PutAway(t.Context(), t.TempDir()))
+	must(t, c.Open(t.Context()))
+	commit(t, c.Dir, "a.txt", "later\n")
+	must(t, os.RemoveAll(c.Dir)) // by somebody else, so that nothing was saved
+	must(t, c.Open(t.Context()))
+	same(t, "the file", read(t, c.Dir, "a.txt"), "later\n")
 }
 
 func TestRemove_LeavesTheOtherCopies(t *testing.T) {
