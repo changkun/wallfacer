@@ -160,7 +160,7 @@ describe('doing it', () => {
     it('goes through with the reason, for each rule that is against it', async () => {
       const server = serve({ 'POST /tasks/a/done': until('review', 'land') });
       expect(await through(aTask({ id: 'a', ...work }), 'done', 'one word', 'it is urgent')).toEqual({
-        done: true, questions: ['Do it anyway? The rule review is against it.', 'Do it anyway? The rule land is against it.'],
+        done: true, questions: ['Bypass this rule? The rule review is against it.', 'Bypass this rule? The rule land is against it.'],
       });
       expect(server.sent('POST /tasks/a/done')).toEqual([
         {}, { anyway: [{ rule: 'review', reason: 'one word' }] }, { anyway: [{ rule: 'review', reason: 'one word' }, { rule: 'land', reason: 'it is urgent' }] },

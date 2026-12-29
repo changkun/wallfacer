@@ -57,7 +57,7 @@ describe('a card', () => {
     expect(control('Preview: running', host).getAttribute('href')).toBe('/board?task=a1&tab=preview');
     usePreviews().all = [{ of: 'a1', started_at: '2026-12-25T10:00:00Z', programs: [program, { ...program, name: 'api', phase: 'ended', end: 'itself', code: 1 }] }];
     await settle();
-    expect(control('Preview: ended with code 1', host)).toBeTruthy();
+    expect(control('Preview: exited with code 1', host)).toBeTruthy();
     usePreviews().all = [];
     await settle();
     expect(text(host, '.task-notes li')).toEqual([]);

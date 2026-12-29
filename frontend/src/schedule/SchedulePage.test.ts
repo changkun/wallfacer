@@ -125,7 +125,7 @@ test('a calendar that fails is named with the way to its settings, and the other
   const problems = [{ account: 'a', name: 'Work', code: 'refused' as const, since: withOffset(at(0, 8)) }, { account: '', name: '', code: 'failed' as const, since: '' }];
   await open([], { 'GET /api/schedule': { calendars: CALENDARS, events: [anEvent()], problems } });
   const said = [...document.querySelectorAll('[role="status"]')].map(wordsOf);
-  expect(said[0]).toMatch(/^Work: The service does not give out this calendar any more\./);
+  expect(said[0]).toMatch(/^Work: This calendar is no longer available at this URL\./);
   expect(said[1]).toMatch(/^Connected calendars: Something went wrong\./);
   expect(control('Settings of the calendars').getAttribute('href')).toBe('/settings?tab=calendars');
   expect(document.body.textContent).toContain('Review');
@@ -161,7 +161,7 @@ test('an event of a series is opened, and the reminder is for each of them or fo
   })]);
   await press(/Review/);
   expect(router.currentRoute.value.query).toMatchObject({ event: 'e1', at: occurrence });
-  expect(wordsOf(details())).toMatch(/Room 4 Work .*Ada ?Does not come ?me@example\.org \(you\).*Bring the numbers\./);
+  expect(wordsOf(details())).toMatch(/Room 4 Work .*Ada ?Declined ?me@example\.org \(you\).*Bring the numbers\./);
   expect(control('Join the call').getAttribute('href')).toBe('https://meet.example/x');
   expect(() => control('Edit the event')).toThrow();
 

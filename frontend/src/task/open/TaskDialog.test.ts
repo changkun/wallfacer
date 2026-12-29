@@ -111,7 +111,7 @@ describe('the open task', () => {
     expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Closed$/);
     document.body.replaceChildren();
     await open({ status: 'done', about, issue_outcome: { at, problem: 'Linear rejected the request.' } });
-    expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Stays open\. Linear did not accept this\.$/);
+    expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Stays open\. Linear rejected the request\.$/);
   });
 
   it('settles there what keeps the work from landing', async () => {
