@@ -718,4 +718,19 @@ describe('the field on a phone', () => {
     await press(/^Model/);
     expect(document.querySelector('[aria-label="Models"]'), 'the list stays, although it has the focus').not.toBeNull();
   });
+
+  it('keeps the model under the finger in Safari, where a press takes the focus from the text', async () => {
+    windowIs(390);
+    serveChats([aChat('a')]);
+    await show(withFoot(ChatPage), { pinia, at: '/chat?view=chat' });
+    box().focus();
+    box().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settle();
+    if (control(/^Model/).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) {
+      box().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await settle();
+    }
+    await press(/^Model/);
+    expect(document.querySelector('[aria-label="Models"]')).not.toBeNull();
+  });
 });
