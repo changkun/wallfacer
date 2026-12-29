@@ -66,6 +66,7 @@ before you merge it.
 | **In progress** on a task | **Running**; the column keeps its name |
 | Fleet, harness | Workflow, model |
 | Settings › Appearance | Settings › **General** |
+| **Where keys are kept** | **Key storage**, in Models |
 | Mission Control | **Map**, in the menu **View** of Plan |
 | Artifacts | **Pages**, in Files |
 | **Write up** in Notes | **Summarize** |
@@ -170,9 +171,9 @@ before you merge it.
 
 ### Tasks and the board
 
-- **A new task is a text, one line and one button.** The line has the workflow, the model and
-  when the task starts: **Later**, **Now**, at a **Date**, or again and again with **Repeat**.
-  **+** adds tags, requirements, a budget and what blocks the task.
+- **A new task is one text, with the model and the start below it**: **Later**, **Now**, at a
+  **Date**, or again and again with **Repeat**. **+** adds files, a workflow, tags,
+  requirements, a budget and what blocks the task.
 
 - **A task can begin with an issue** on GitHub or in Linear. The issue is closed when the work
   is on the default branch, unless you switch that off. For GitHub, your app there needs one
@@ -181,8 +182,8 @@ before you merge it.
 - **You can give an agent files.** Drop them on any text or paste a screenshot, up to 20 files
   of 25 MB each. They get into no commit.
 
-- **The numbers beside Board and Shipping count only what waits for you**, on every device.
-  That of the board had running tasks as well.
+- **The numbers beside Board and Shipping count only what waits for you**, and no longer what
+  runs.
 
 - **View arranges the board** as columns, a list or lanes, and groups and orders the tasks.
   **Trash** is beside **Archived**, below the last finished task.
@@ -217,19 +218,22 @@ before you merge it.
 
 ### The open task
 
-- **An open task begins with what came out**, then what is still open, such as a question, a
-  failed check or a problem of a review, and what is proven. **Fix** sends one line to the
-  agent, and **Fix all** all of them.
+- **An open task is a page beside the navigation**, and no longer a window. The way back at its
+  top, or `Esc`, leads back to the page as you left it.
+
+- **It begins with the question of the agent, if there is one.** Then come the result, what is
+  still open, and what is proven. **Fix** sends one line to the agent, and **Fix all** all of
+  them.
 
 - **Merge is the main button only when nothing is open**, on the card and in the task. Until
   then it is in the menu. A stopped merge has **Retry merge**, and a paused task **Resume**.
 
 - **Its tabs are Overview, Activity and Changes**, and **Preview** once there are changes.
-  Activity has what was in History and Timeline, and Overview what was in Verification.
+  Activity has what was in History and Timeline, and Overview what was in Verification. The
+  line under the name has the state, the model, the time and the cost.
 
-- **You see what the agent does now**, on the card with the minutes and a bar for the budget.
-  In the task, each step shows a command with its output, a change line by line, or the error
-  that it had.
+- **You see what the agent does now**, on the card with the minutes and a bar for the budget,
+  and in the task with the tokens used so far. Each step shows its output or its change.
 
 - **A task is summarized when it stops**, and no longer every few minutes. The setting for that
   is gone.
@@ -240,14 +244,13 @@ before you merge it.
   output of a command or a screenshot for each, or the task has **Not checked**. Wallfacer
   checks that something is there, not that it is right.
 
-- **Hooks run your commands in every task**: after checkout, such as `npm ci`, when the agent
-  is done, such as `make test`, and before merging. When one fails, the agent reads why and
-  goes on working. A command that you had under **Shipping** is now a hook before merging.
+- **Hooks run your commands, or an agent with your instructions, in every task**: after
+  checkout, such as `npm ci`, when the agent is done, such as `make test`, and before merging.
+  When one fails, the agent reads why and goes on working. A command that you had under
+  **Shipping** is now a hook before merging.
 
 - **Hooks also run after a merge and after a release**, for example to deploy. A failed one
   leaves the task done, and **Rerun** repeats it.
-
-- **A hook can be an agent** with your instructions.
 
 - **A repository can bring its hooks in `neutron.yaml`.** Nothing in it runs before you have
   allowed it on your computer, and a changed file asks again. See
@@ -263,13 +266,9 @@ before you merge it.
 - **Work that does not pass goes back to its agent**, and is then reviewed again. After three
   attempts the task waits for you, and you can merge it all the same.
 
-- **No second agent tests the work any more.** **Test** is gone from tasks and from the
-  automation; the agent that did the work tests it. A workflow of your own keeps the agent for
-  tests that it has.
-
-- **Your switches become a review.** A workspace that had **Review** on has a debate, or one
-  reviewer on Windows, and one that had only **Test** on has one reviewer. Earlier results are
-  under **Checks** in the task.
+- **Test is gone; the agent that did the work tests it.** Where the automation had **Review**
+  on, the workspace now has a debate, or one reviewer on Windows. Where it had only **Test**
+  on, there is one reviewer.
 
 ### Preview
 
@@ -290,9 +289,9 @@ before you merge it.
 
 ### Shipping
 
-- **The page begins with what waits for you and how many tasks are ready to release.** Tabs
-  below have what is not released, the releases with what came in each, and the errors. A
-  filter shows changes that were not tested or not approved.
+- **The page Shipping has what waits for you, what the next release would have, and what is
+  out.** A press on a release shows what came with it. A filter shows changes that were not
+  tested or not approved.
 
 - **Release… suggests the version and the notes.** If your commit messages begin with words
   such as `feat:`, a new feature raises the middle number and, from version 1 on, a breaking
@@ -313,8 +312,7 @@ before you merge it.
   command that prints them. An error names the task that probably caused it; **Fix** begins a
   new task, and **Revert** undoes the earlier one.
 
-- **A press on a commit shows its task and its files**, each with the size of the change. A new
-  Markdown file is shown formatted.
+- **A press on a commit shows its task and its files**, wherever the commit is named.
 
 - **New commits of a remote are found every three minutes**, on any host. **Pull**, **Push**
   and **Rebase** are under the name of the workspace. See
@@ -351,8 +349,7 @@ before you merge it.
 
 - **View shows the specs as a list, in columns by status, or as the map** that was Mission
   Control. The map begins with the order of the work: what runs, what waits for you, and what
-  comes after it. You choose **Open**, **Waiting** or **Done**, and the critical path is no
-  longer marked.
+  comes after it. The critical path is no longer marked.
 
 - **A finished spec whose code has changed is called Outdated**, and no longer stale, in the
   list, the columns and the map. **Code changed** shows what is different, **Reopen** makes it
@@ -366,6 +363,9 @@ before you merge it.
 
 - **`/condense` clears the archive.** It keeps the ideas of archived specs in `specs/ideas.md`
   and deletes their files; **Undo** brings them back.
+
+- **A validated spec can be archived**, and links to an archived spec are changed in all
+  Markdown files of the repository.
 
 - **A spec that depends on a missing file is not dispatched.**
 
@@ -382,25 +382,26 @@ before you merge it.
 
 ### Agents and workflows
 
-- **The page Agents shows who works on what.** **Default** in the menu of a workflow makes it
-  the one for new tasks.
+- **The page Agents lists your workflows and your own agents**, with the tasks that are on
+  their way. **Default** in the menu of a workflow makes it the one for new tasks.
 
 - **A workflow is a list of steps** from the task to you. **+** adds an agent between two of
   them, and **Try** starts a task and shows how each agent does. See
   [Agents and workflows](https://github.com/changkun/wallfacer/blob/main/docs/guide/agent-graph.md).
 
-- **A new agent can begin with a template or with Blank.** **Generate** writes one from a
-  sentence about its purpose.
+- **A new agent can begin with a template**, or **Generate** writes one from a sentence about
+  its purpose.
 
 - **An agent can send the work back** to an earlier one, up to 10 times.
 
 - **Every agent gets the task and the answers of all agents before it**, unless you limit that.
 
-- **Agents that share out the work wait for your review**, like all others. Before, they needed
-  an API key for Claude, and their work was merged at once.
+- **With the workflow Implement in parts, an agent can give parts of a large task to others**,
+  which work at the same time. You get one result to review. In v0.8.0 agents that shared out
+  the work needed an API key for Claude, and the result was merged at once.
 
-- **Title, Oversight and Commit message are no longer steps.** They still work for every task,
-  and such a step in your files is not read.
+- **Title, Oversight and Commit message are no longer agents.** They still work for every task,
+  and a step for them in your files is not read.
 
 ### Projects
 
@@ -416,8 +417,6 @@ before you merge it.
   pages and the files that tasks changed last. Files and folders can be made, renamed and
   deleted there.
 
-- **When a task changes a file that you are writing in, the page names that task.**
-
 - **Artifacts are called Pages and are part of Files.** Wallfacer keeps new ones for each
   workspace, so they are no files of your repository. Those in a folder `artifacts` still open,
   as does any other `.html` file.
@@ -432,15 +431,17 @@ before you merge it.
 
 ### Notes and schedule
 
-- **A recording becomes a note by itself.** After **Stop**, it is transcribed and summarized
-  without another press. One made before transcription was set up follows once it is.
+- **A recording becomes a note by itself.** Press **Record** in the field for a new note; after
+  **Stop**, it is transcribed and summarized. One made before transcription was set up follows
+  once it is.
 
 - **What there is to do is in the note.** **Task** or **Spec** at the end of an entry makes one
   of it.
 
+- **What waits for you is above the agenda**, with proposals and merged tasks.
+
 - **A routine is written in the window of a new task**, with **Repeat**. The menu of its card
-  has **Run**, **Pause** and **Edit**. The list of routines shows what each last run brought,
-  and three examples while it is empty.
+  has **Run**, **Pause** and **Edit**. The list of routines shows what each last run brought.
 
 ### On a phone
 
@@ -451,31 +452,36 @@ before you merge it.
 - **Chat, Board, Plan and Shipping are in a bar at the bottom.** **More** has the other pages,
   what runs, your branches, your workspaces and the search.
 
-- **Each page fits the phone.** Describe a feature at the foot of Plan, and an agent makes a
-  spec of it; ask about a file or have a drawing changed in the same way. A comment on a spec
-  opens below its line.
+- **You write at the foot of the window**, above the keyboard: a task, a message, a note.
+  Describe a feature there on Plan, and an agent makes a spec of it; ask about a file or have a
+  drawing changed in the same way.
 
 ### Look
 
 - **The logo and the colors are new.** The themes are **Graphite**, **Midnight** and **Wine**.
   Paper, Amber, Rose and Copper are gone; whoever had one sees Graphite.
 
-- **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms. The
-  text below a diagram no longer jumps when it is drawn.
+- **Lists, settings and menus are rows of one height**, without frames around them.
+
+- **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms.
 
 ### Settings
 
-- **The settings of a workspace are pages of Settings**, together with **Analytics**.
-  **Connections** has GitHub, Linear and the calendars, and **This computer** the storage, the
-  backup and the version.
+- **The settings of a workspace are pages of Settings**, and so are **Analytics** and **System
+  prompts**. **Connections** has GitHub, Linear and the calendars, and **This computer** the
+  storage, the backup and the version.
 
 - **What nearly nobody changes is shown only where it was changed.** **Tests at the same
   time**, **Turns without you** and **Agents know the notes** are set in
   [`workspaces.json`](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#in-the-file),
   and **Keep the sound** in `recording.json`.
 
-- **Notifications come from your browser**, and a press opens the task. While you are away they
-  can go to your own **Slack**; connect it under **Settings › Notifications**.
+- **Missing titles and summaries are written when you open a workspace**, so **Older tasks** is
+  gone from the settings.
+
+- **Notifications come from your browser**, and a press opens the task. On macOS none is shown
+  while no page is open. While you are away they can go to your own **Slack**; connect it under
+  **Settings › Notifications**.
 
 - **The computer stays awake while Wallfacer runs.** A laptop that you close still sleeps.
   Switch it off with **Prevent sleep** in **Settings › Execution**, or with
@@ -581,6 +587,8 @@ before you merge it.
 
 - **All comments of a team arrive.** Some were lost before.
 
+- **The pages of a team server scroll.** Their lower part could not be reached.
+
 - **Ctrl-C also ends the agents in `wallfacer run | tee wallfacer.log`.**
 
 - **Your git settings no longer confuse Wallfacer**, such as `diff.mnemonicPrefix`, a
@@ -624,6 +632,7 @@ Below, `…` stands for `/api/o/{org}/w/{workspace}`.
 | `…/whiteboard` | `…/whiteboards` |
 | `…/artifacts` | `…/pages` |
 | `…/usage` | `…/stats` |
+| `GET …/routines` | `GET …/tasks`, which has them with the `kind` `routine` |
 | `…/tasks?archived=true` | `…/tasks/archived` |
 | `POST …/tasks/{id}/pr` | `POST …/tasks/{id}/done` with `pull_request` |
 | `POST …/tasks/{id}/test`, `POST …/tasks/{id}/review` | `POST …/tasks/{id}/hooks` with `review`: `one`, `consensus` or `debate`; `…/hooks/{run}/again` repeats it |
@@ -637,6 +646,7 @@ Below, `…` stands for `/api/o/{org}/w/{workspace}`.
 | `GET /logout` | `POST /logout`, which returns the next address in `redirect` |
 | `/api/me` on the server of a team, for what an account shows | `/api/me/profile` |
 | `…/rebuild-index` | A restart |
+| `POST …/tasks/generate-titles`, `POST …/tasks/generate-oversight` | Nothing; opening a workspace does it |
 | `…/agent` itself, `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`, `/api/github/pulls`, `/api/github/comments` | Nothing |
 
 These fields have changed:
@@ -658,6 +668,8 @@ These fields have changed:
 | Messages to a chat | `harness` | `model` |
 | Answers in a chat | `raw_output` | `events` |
 | Workspaces | `max_test_parallel` | `max_checks` |
+| Workspaces | `dormant`, `opened_at` | Nothing |
+| `…/graph` | `critical_path`, and `available_actions` and `depth` of a node | Nothing |
 | Shipping of a workspace | `check` | `hooks` of the workspace |
 | List of notes | `title` | `name` |
 | State of a workspace | `on_github` | `github` |
