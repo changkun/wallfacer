@@ -31,10 +31,10 @@ type Result struct {
 	Message  string   `json:"message"`  // human-readable description
 }
 
-// validateSpec runs the rules that concern one spec. depends_on and affects are
-// looked up below repoRoot; a dependency found in tree, which may be nil, exists
-// wherever the specs directory lies. isLeaf says that the spec has no children.
-func validateSpec(s *Spec, repoRoot string, isLeaf bool, tree *Tree) []Result {
+// validateSpec runs the rules that concern one spec. depends_on is looked up in the
+// place, and affects in its workspace folder; a dependency found in tree, which may be
+// nil, exists in any case. isLeaf says that the spec has no children.
+func validateSpec(s *Spec, p Place, isLeaf bool, tree *Tree) []Result {
 	var results []Result
 
 	results = append(results, checkRequiredFields(s)...)
@@ -42,8 +42,8 @@ func validateSpec(s *Spec, repoRoot string, isLeaf bool, tree *Tree) []Result {
 	results = append(results, checkDateOrdering(s)...)
 	results = append(results, checkNoSelfDependency(s)...)
 	results = append(results, checkDispatchConsistency(s, isLeaf)...)
-	results = append(results, checkDependsOnExist(s, repoRoot, tree)...)
-	results = append(results, checkAffectsExist(s, repoRoot)...)
+	results = append(results, checkDependsOnExist(s, p, tree)...)
+	results = append(results, checkAffectsExist(s, p.Folder)...)
 	results = append(results, checkBodyNotEmpty(s)...)
 
 	return results
@@ -112,10 +112,7 @@ func checkDispatchConsistency(s *Spec, isLeaf bool) []Result {
 	return nil
 }
 
-func checkDependsOnExist(s *Spec, repoRoot string, tree *Tree) []Result {
-	if repoRoot == "" {
-		return nil
-	}
+func checkDependsOnExist(s *Spec, p Place, tree *Tree) []Result {
 	var results []Result
 	for _, dep := range s.DependsOn {
 		if tree != nil {
@@ -123,12 +120,10 @@ func checkDependsOnExist(s *Spec, repoRoot string, tree *Tree) []Result {
 				continue
 			}
 		}
-		if _, err := os.Stat(filepath.Join(repoRoot, dep)); err == nil {
+		if _, found := Find([]Place{p}, dep); found {
 			continue
 		}
-		// A dependency may be an archived spec relocated under specs/.archive/;
-		// it is referenced by its logical path but lives at the physical one.
-		if _, err := os.Stat(filepath.Join(repoRoot, filepath.FromSlash(ArchivePath(dep)))); err == nil {
+		if _, err := os.Stat(filepath.Join(p.Folder, filepath.FromSlash(dep))); err == nil && !strings.HasPrefix(dep, specsPrefix) {
 			continue
 		}
 		results = append(results, Result{s.Path, SeverityError, "depends-on-exist",
@@ -137,16 +132,13 @@ func checkDependsOnExist(s *Spec, repoRoot string, tree *Tree) []Result {
 	return results
 }
 
-func checkAffectsExist(s *Spec, repoRoot string) []Result {
-	if repoRoot == "" {
-		return nil
-	}
+func checkAffectsExist(s *Spec, folder string) []Result {
 	if s.Status == StatusArchived {
 		return nil
 	}
 	var results []Result
 	for _, path := range s.Affects {
-		full := filepath.Join(repoRoot, path)
+		full := filepath.Join(folder, path)
 		if _, err := os.Stat(full); err != nil {
 			results = append(results, Result{s.Path, SeverityWarning, "affects-exist",
 				fmt.Sprintf("affected path %q does not exist", path)})
@@ -155,14 +147,14 @@ func checkAffectsExist(s *Spec, repoRoot string) []Result {
 	return results
 }
 
-// CheckDir checks every spec below the directory root, also one whose header cannot be
-// read. It fails when one of the directories cannot be.
-func CheckDir(root string) (*Tree, []Result, error) {
-	tree, err := BuildTree(root)
+// Check checks every spec of the place, also one whose header cannot be read. It fails when
+// one of the directories cannot be.
+func (p Place) Check() (*Tree, []Result, error) {
+	tree, err := p.Tree()
 	if err != nil {
 		return nil, nil, err
 	}
-	results := ValidateTree(tree, filepath.Dir(root))
+	results := validateTree(tree, p)
 	for _, err := range tree.Errs {
 		file, ok := errors.AsType[*FileError](err)
 		if !ok {
@@ -173,20 +165,20 @@ func CheckDir(root string) (*Tree, []Result, error) {
 	return tree, results, nil
 }
 
-// ValidateTree runs all per-spec and cross-spec validation rules on the tree.
-func ValidateTree(tree *Tree, repoRoot string) []Result {
+// validateTree runs all per-spec and cross-spec validation rules on the tree of a place.
+func validateTree(tree *Tree, p Place) []Result {
 	var results []Result
 
 	// Per-spec validation for each node.
 	for _, node := range tree.All {
 		if node.Value != nil {
-			results = append(results, validateSpec(node.Value, repoRoot, node.IsLeaf, tree)...)
+			results = append(results, validateSpec(node.Value, p, node.IsLeaf, tree)...)
 		}
 	}
 
 	// Cross-spec rules.
 	results = append(results, checkDAGAcyclic(tree)...)
-	results = append(results, checkOrphanDirectories(tree, repoRoot)...)
+	results = append(results, checkOrphanDirectories(tree, p)...)
 	results = append(results, checkStatusConsistency(tree)...)
 	results = append(results, checkStalePropagation(tree)...)
 	results = append(results, checkArchivedDependencies(tree)...)
@@ -262,11 +254,7 @@ func checkDAGAcyclic(tree *Tree) []Result {
 // checkOrphanDirectories detects subdirectories without matching parent .md files.
 // The tree builder already handles orphans by scanning their children, but this
 // rule surfaces them as warnings for human attention.
-func checkOrphanDirectories(tree *Tree, repoRoot string) []Result {
-	if repoRoot == "" {
-		return nil
-	}
-
+func checkOrphanDirectories(tree *Tree, p Place) []Result {
 	var results []Result
 
 	// Walk all nodes and check if their parent directory has a matching .md.
@@ -283,9 +271,7 @@ func checkOrphanDirectories(tree *Tree, repoRoot string) []Result {
 		parentMD := parentDir + ".md"
 		if _, ok := tree.All[parentMD]; !ok {
 			// Check the filesystem too — maybe the .md failed to parse.
-			// parentMD already starts with "specs/", so join with repoRoot.
-			fullParentMD := filepath.Join(repoRoot, filepath.FromSlash(parentMD))
-			if _, err := os.Stat(fullParentMD); err != nil {
+			if _, err := os.Stat(p.File(parentMD)); err != nil {
 				results = append(results, Result{
 					Path:     path,
 					Severity: SeverityWarning,

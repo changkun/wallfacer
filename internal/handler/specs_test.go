@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -28,7 +29,7 @@ func readStatus(t *testing.T, ws, relPath string) spec.Status {
 	t.Helper()
 	// Resolve by logical path so an archived spec relocated under .archive/ is
 	// still found.
-	f, found := spec.Find([]string{ws}, relPath)
+	f, found := spec.Find(spectest.In(ws), relPath)
 	if !found {
 		t.Fatalf("spec %q not found in %s", relPath, ws)
 	}

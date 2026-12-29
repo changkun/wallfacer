@@ -52,12 +52,13 @@ func (b *Board) specTree() specTreeResponse {
 	if err != nil {
 		slog.Warn("the specs are listed without their projects", "workspace", b.id, "err", err)
 	}
-	for _, ws := range b.Folders() {
-		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
+	for _, place := range b.specPlaces() {
+		ws := place.Folder
+		tree, err := place.Tree()
 		if err != nil {
 			continue // the folder has no specs
 		}
-		index, err := spec.ResolveIndex([]string{ws})
+		index, err := spec.ResolveIndex([]spec.Place{place})
 		if err != nil {
 			slog.Warn("resolve roadmap index failed", "workspace", ws, "err", err)
 		}

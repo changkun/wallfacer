@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -49,7 +50,7 @@ func newDriftWorkspace(t *testing.T) string {
 
 // completeTask fires the completion hook for the source spec's task.
 func completeTask(ws string, tester spec.DriftTester, base, tip string) {
-	SpecCompletionHook(func() []string { return []string{ws} }, tester)(store.Task{
+	SpecCompletionHook(func() []spec.Place { return spectest.In(ws) }, tester)(store.Task{
 		SpecSourcePath:   driftSource,
 		BaseCommitHashes: map[string]string{ws: base},
 		CommitHashes:     map[string]string{ws: tip},

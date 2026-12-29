@@ -71,7 +71,7 @@ func TestRunSpecNew_EndToEnd_CreatesFileAndValidates(t *testing.T) {
 
 	// runSpecNew calls os.Exit on errors, so we only test the happy
 	// path here. Flag-error branches have dedicated unit coverage above.
-	runSpecNew([]string{
+	runSpecNew("", []string{
 		"-title", "End To End",
 		"-status", "drafted",
 		"-effort", "large",
@@ -97,11 +97,10 @@ func TestRunSpecNew_EndToEnd_CreatesFileAndValidates(t *testing.T) {
 	}
 
 	// Spec must validate cleanly — zero errors.
-	tree, err := spec.BuildTree("specs")
+	_, results, err := spec.In(".", spec.Usual).Check()
 	if err != nil {
-		t.Fatalf("BuildTree: %v", err)
+		t.Fatalf("Check: %v", err)
 	}
-	results := spec.ValidateTree(tree, ".")
 	for _, r := range results {
 		if r.Severity == spec.SeverityError {
 			t.Errorf("generated spec produced validation error: %+v", r)

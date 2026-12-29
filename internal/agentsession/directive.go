@@ -178,11 +178,11 @@ func tokenize(s string) []string {
 // specs/README.md is missing.
 var ErrSpecNotListed = errors.New("specs/README.md could not be updated")
 
-// scaffoldDirective creates the spec that d asks for in the workspace and lists
-// it in specs/README.md.
-func scaffoldDirective(workspace string, d directive, now time.Time) error {
+// scaffoldDirective creates the spec that d asks for in the place and lists it in
+// specs/README.md.
+func scaffoldDirective(place spec.Place, d directive, now time.Time) error {
 	if _, err := spec.Scaffold(spec.ScaffoldOptions{
-		Folder: workspace,
+		Place:  place,
 		Path:   d.Path,
 		Title:  d.Title,
 		Status: d.Status,
@@ -192,7 +192,7 @@ func scaffoldDirective(workspace string, d directive, now time.Time) error {
 	}); err != nil {
 		return err
 	}
-	if err := spec.EnsureReadme(workspace, spec.Meta{
+	if err := spec.EnsureReadme(place, spec.Meta{
 		Path:    d.Path,
 		Title:   cmp.Or(d.Title, spec.TitleFromFilename(d.Path)),
 		Status:  cmp.Or(d.Status, spec.StatusVague),
@@ -259,14 +259,14 @@ func firstSentence(body string) string {
 	return strings.TrimSpace(sentence.String())
 }
 
-// resolveUniqueSpecPath returns a path that no spec of the folders has, live or archived.
+// resolveUniqueSpecPath returns a path that no spec of the places has, live or archived.
 // When specPath is taken, the filename gets a number: -2, -3 and so on, up to 99.
-func resolveUniqueSpecPath(folders []string, specPath string) string {
+func resolveUniqueSpecPath(places []spec.Place, specPath string) string {
 	ext := filepath.Ext(specPath)
 	stem := strings.TrimSuffix(specPath, ext)
 	try := specPath
 	for n := 2; n < 100; n++ {
-		if _, taken := spec.Find(folders, try); !taken {
+		if _, taken := spec.Find(places, try); !taken {
 			return try
 		}
 		try = fmt.Sprintf("%s-%d%s", stem, n, ext)
@@ -281,13 +281,13 @@ var (
 )
 
 // CreateNamedSpec creates the spec that a message asks for in its first line,
-// /spec-new, as the command /create does, in the folder that [spec.HomeOf] names. It
+// /spec-new, as the command /create does, in the place that [spec.HomeOf] names. It
 // returns the message without that line, so that the agent does not repeat it, and the
 // path of the spec. A message that asks for none comes back as it is.
 //
 // A path that is taken gets a number. An error next to a path is
 // ErrSpecNotListed: the spec was created.
-func CreateNamedSpec(message string, folders []string, now time.Time) (rest, path string, err error) {
+func CreateNamedSpec(message string, places []spec.Place, now time.Time) (rest, path string, err error) {
 	head, rest, _ := strings.Cut(strings.TrimLeft(message, " \t\r\n"), "\n")
 	if !strings.HasPrefix(head, "/spec-new") {
 		return message, "", nil
@@ -300,8 +300,8 @@ func CreateNamedSpec(message string, folders []string, now time.Time) (rest, pat
 	if base := filepath.Base(d.Path); strings.TrimSuffix(base, filepath.Ext(base)) == "" {
 		return message, "", ErrSpecWithoutTitle
 	}
-	d.Path = resolveUniqueSpecPath(folders, d.Path)
-	err = scaffoldDirective(spec.HomeOf(folders, spec.Track(d.Path)).Folder, *d, now)
+	d.Path = resolveUniqueSpecPath(places, d.Path)
+	err = scaffoldDirective(spec.HomeOf(places, spec.Track(d.Path)).Place, *d, now)
 	if err != nil && !errors.Is(err, ErrSpecNotListed) {
 		return message, "", err
 	}
@@ -309,12 +309,12 @@ func CreateNamedSpec(message string, folders []string, now time.Time) (rest, pat
 }
 
 // CreateRequestedSpecs creates the specs that an agent asked for in what it said,
-// in the folder of the spec that the chat is about, or else in the one that has the track.
+// in the place of the spec that the chat is about, or else in the one that has the track.
 // It returns a message for the chat about each that was not created, or not listed. One
 // that fails does not stop the others.
-func CreateRequestedSpecs(folders []string, said []string, focused string, now time.Time) []Message {
-	if about, found := spec.Find(folders, focused); found {
-		folders = []string{about.Folder}
+func CreateRequestedSpecs(places []spec.Place, said []string, focused string, now time.Time) []Message {
+	if about, found := spec.Find(places, focused); found {
+		places = []spec.Place{about.Place}
 	}
 	scanner := &directiveScanner{}
 	for _, text := range said {
@@ -324,7 +324,7 @@ func CreateRequestedSpecs(folders []string, said []string, focused string, now t
 	}
 	var problems []Message
 	for _, d := range scanner.found() {
-		if err := scaffoldDirective(spec.HomeOf(folders, spec.Track(d.Path)).Folder, d, now); err != nil {
+		if err := scaffoldDirective(spec.HomeOf(places, spec.Track(d.Path)).Place, d, now); err != nil {
 			problems = append(problems, Note(DirectiveProblem(d.Path, err), focused, ""))
 		}
 	}

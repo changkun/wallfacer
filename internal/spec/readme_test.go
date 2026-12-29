@@ -28,7 +28,7 @@ func TestEnsureReadme_CreatesWhenMissing(t *testing.T) {
 		Status:  StatusDrafted,
 		Summary: "Rework session tokens to meet legal requirements.",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
+	if err := EnsureReadme(In(ws, Usual), meta); err != nil {
 		t.Fatalf("EnsureReadme: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -70,7 +70,7 @@ Desktop experience.
 		Status:  StatusVague,
 		Summary: "Second entry",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
+	if err := EnsureReadme(In(ws, Usual), meta); err != nil {
 		t.Fatalf("EnsureReadme: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -130,7 +130,7 @@ Trailing section.
 		Status:  StatusValidated,
 		Summary: "Bravo",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
+	if err := EnsureReadme(In(ws, Usual), meta); err != nil {
 		t.Fatalf("EnsureReadme: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -189,7 +189,7 @@ func TestEnsureReadme_AddsNewTrackSection(t *testing.T) {
 		Status:  StatusVague,
 		Summary: "Core interfaces",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
+	if err := EnsureReadme(In(ws, Usual), meta); err != nil {
 		t.Fatalf("EnsureReadme: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -234,7 +234,7 @@ Done specs.
 		t.Fatal(err)
 	}
 	meta := Meta{Path: "specs/local/first.md", Status: StatusDrafted, Summary: "First"}
-	if err := EnsureReadme(ws, meta); err != nil {
+	if err := EnsureReadme(In(ws, Usual), meta); err != nil {
 		t.Fatalf("EnsureReadme: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -257,7 +257,7 @@ Done specs.
 func TestEnsureReadme_SummaryPlaceholderWhenEmpty(t *testing.T) {
 	ws := t.TempDir()
 	meta := Meta{Path: "specs/local/x.md", Status: StatusDrafted}
-	if err := EnsureReadme(ws, meta); err != nil {
+	if err := EnsureReadme(In(ws, Usual), meta); err != nil {
 		t.Fatalf("EnsureReadme: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -273,7 +273,7 @@ func TestEnsureReadme_SummaryPipesEscaped(t *testing.T) {
 		Status:  StatusDrafted,
 		Summary: "use | pipes | safely",
 	}
-	if err := EnsureReadme(ws, meta); err != nil {
+	if err := EnsureReadme(In(ws, Usual), meta); err != nil {
 		t.Fatalf("EnsureReadme: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -310,7 +310,7 @@ func TestEnsureReadme_AtomicWriteDoesNotLoseContentOnRenameFailure(t *testing.T)
 	t.Cleanup(func() {
 		_ = os.Chmod(filepath.Dir(readmePath), 0o755)
 	})
-	_ = EnsureReadme(ws, Meta{Path: "specs/local/x.md", Status: StatusDrafted, Summary: "X"})
+	_ = EnsureReadme(In(ws, Usual), Meta{Path: "specs/local/x.md", Status: StatusDrafted, Summary: "X"})
 	// Restore permissions so we can read the file back.
 	if err := os.Chmod(filepath.Dir(readmePath), 0o755); err != nil {
 		t.Fatal(err)
@@ -327,7 +327,7 @@ func TestEnsureReadme_AtomicWriteDoesNotLoseContentOnRenameFailure(t *testing.T)
 func TestEnsureReadme_RejectsInvalidPath(t *testing.T) {
 	ws := t.TempDir()
 	meta := Meta{Path: "foo/bar.md"} // not under specs/<track>/
-	if err := EnsureReadme(ws, meta); err == nil {
+	if err := EnsureReadme(In(ws, Usual), meta); err == nil {
 		t.Fatalf("expected error for invalid path, got nil")
 	}
 }

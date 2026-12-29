@@ -24,11 +24,11 @@ import (
 // values are replaced with sensible defaults (see Scaffold). Path is the
 // only required field.
 type ScaffoldOptions struct {
-	// Folder is the workspace folder that Path is relative to. Empty means the
-	// current directory.
-	Folder string
+	// Place is where the specs are that the new one belongs to. Empty means the current
+	// directory.
+	Place Place
 
-	// Path is the target spec file, e.g. "specs/local/auth-refactor.md".
+	// Path is the address of the new spec, e.g. "specs/local/auth-refactor.md".
 	// Must end in .md and live under a track directory (specs/<track>/...).
 	Path string
 
@@ -81,14 +81,14 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 	if opts.Body != "" {
 		content += "\n" + strings.Trim(opts.Body, "\n") + "\n"
 	}
-	path := filepath.Join(opts.Folder, filepath.FromSlash(opts.Path))
+	path := opts.Place.File(opts.Path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", errors.Join(ErrNotWritten, err)
 	}
 	err := writeNew(path, content)
 	if opts.Force && errors.Is(err, os.ErrExist) {
-		f := File{Folder: opts.Folder, Path: filepath.ToSlash(filepath.Clean(opts.Path)), Abs: path}
-		c := Change{folder: opts.Folder, turns: []turn{f.as(content)}}
+		f := File{Place: opts.Place, Path: filepath.ToSlash(filepath.Clean(opts.Path)), Abs: path}
+		c := Change{place: opts.Place, turns: []turn{f.as(content)}}
 		err = c.make()
 	}
 	if err != nil {
@@ -102,6 +102,7 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 
 // complete checks the options and fills in the defaults.
 func (o *ScaffoldOptions) complete() error {
+	o.Place = cmp.Or(o.Place, In(".", Usual))
 	if err := ValidateSpecPath(o.Path); err != nil {
 		return err
 	}

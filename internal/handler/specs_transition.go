@@ -83,7 +83,7 @@ var specActions = map[string]specAction{
 		if err := f.Unarchive(ctx); err != nil {
 			return "", err
 		}
-		live, _ := spec.Find([]string{f.Folder}, f.Path)
+		live, _ := spec.Find([]spec.Place{f.Place}, f.Path)
 		s, err := live.Read()
 		if err != nil {
 			return "", err
@@ -105,25 +105,25 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	folders, ok := b.requireSpecFolders(w, r, req.Workspace)
+	places, ok := b.requireSpecPlaces(w, r, req.Workspace)
 	if !ok {
 		return
 	}
-	defer b.sharesSpecs(r.Context(), folders)()
+	defer b.sharesSpecs(r.Context(), places)()
 	switch act := specActions[req.Action]; {
 	case req.Action == "dispatch":
-		answer, refused := b.dispatchSpecs(r.Context(), folders, req.Paths, req.Run)
+		answer, refused := b.dispatchSpecs(r.Context(), places, req.Paths, req.Run)
 		if refused != nil {
 			refused.answer(w, r)
 			return
 		}
 		reply.JSON(w, http.StatusCreated, answer)
 	case req.Action == "undispatch":
-		b.undispatchSpecs(w, r, folders, req)
+		b.undispatchSpecs(w, r, places, req)
 	case act == nil:
 		failWith(w, r, failSpecAction, nil, map[string]any{"action": req.Action})
 	default:
-		status, refused := b.actOnSpec(r.Context(), folders, req.Path, act)
+		status, refused := b.actOnSpec(r.Context(), places, req.Path, act)
 		if refused != nil {
 			refused.answer(w, r)
 			return
@@ -132,12 +132,12 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// actOnSpec takes a step with the spec at path, in the first of the folders that has it.
-func (b *Board) actOnSpec(ctx context.Context, folders []string, path string, act specAction) (spec.Status, *refusal) {
+// actOnSpec takes a step with the spec at path, in the first of the places that has it.
+func (b *Board) actOnSpec(ctx context.Context, places []spec.Place, path string, act specAction) (spec.Status, *refusal) {
 	if path == "" {
 		return "", &refusal{failure: failSpecPathMissing}
 	}
-	f, found := spec.Find(folders, path)
+	f, found := spec.Find(places, path)
 	if !found {
 		return "", &refusal{failure: failSpecNotFound}
 	}
@@ -148,21 +148,22 @@ func (b *Board) actOnSpec(ctx context.Context, folders []string, path string, ac
 	return status, nil
 }
 
-// requireSpecFolders returns the folders of the workspace to look for specs in:
-// the named one, or all of them. It answers the request when it returns false.
-func (b *Board) requireSpecFolders(w http.ResponseWriter, r *http.Request, named string) ([]string, bool) {
-	folders := b.Folders()
-	switch {
-	case len(folders) == 0:
+// requireSpecPlaces returns where to look for the specs of a request: at those of the named
+// folder, or of all folders. It answers the request when it returns false.
+func (b *Board) requireSpecPlaces(w http.ResponseWriter, r *http.Request, named string) ([]spec.Place, bool) {
+	places := b.specPlaces()
+	switch i := slices.IndexFunc(places, func(p spec.Place) bool { return p.Folder == named }); {
+	case len(places) == 0:
 		fail(w, r, failNoWorkspace, nil)
 		return nil, false
 	case named == "":
-		return folders, true
-	case !slices.Contains(folders, named):
+		return places, true
+	case i < 0:
 		fail(w, r, failFolderNotInWorkspace, nil)
 		return nil, false
+	default:
+		return places[i : i+1], true
 	}
-	return []string{named}, true
 }
 
 // openTaskError is returned for a spec whose task is not finished.

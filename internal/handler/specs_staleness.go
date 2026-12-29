@@ -25,8 +25,8 @@ type staleDismissedResponse struct {
 // Nothing is changed.
 func (b *Board) StaleCandidates(w http.ResponseWriter, r *http.Request) {
 	resp := staleCandidatesResponse{Candidates: []spec.StaleCandidate{}}
-	for _, folder := range b.Folders() {
-		resp.Candidates = append(resp.Candidates, spec.StaleCandidates(r.Context(), folder)...)
+	for _, place := range b.specPlaces() {
+		resp.Candidates = append(resp.Candidates, spec.StaleCandidates(r.Context(), place)...)
 	}
 	reply.JSON(w, http.StatusOK, resp)
 }
@@ -34,14 +34,14 @@ func (b *Board) StaleCandidates(w http.ResponseWriter, r *http.Request) {
 // DismissAllStaleCandidates records for every stale candidate that it was looked
 // at and still holds, in one commit for each folder.
 func (b *Board) DismissAllStaleCandidates(w http.ResponseWriter, r *http.Request) {
-	folders, ok := b.requireSpecFolders(w, r, "")
+	places, ok := b.requireSpecPlaces(w, r, "")
 	if !ok {
 		return
 	}
-	defer b.sharesSpecs(r.Context(), folders)()
+	defer b.sharesSpecs(r.Context(), places)()
 	dismissed := 0
-	for _, folder := range folders {
-		dismissed += spec.DismissStaleCandidates(r.Context(), folder)
+	for _, place := range places {
+		dismissed += spec.DismissStaleCandidates(r.Context(), place)
 	}
 	reply.JSON(w, http.StatusOK, staleDismissedResponse{Dismissed: dismissed})
 }

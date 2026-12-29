@@ -45,7 +45,7 @@ type agentTurn struct {
 	focusedSpec  string
 	focusedTask  string // task named by the message
 	pinnedTask   string // task the thread refines, empty when it plans specs
-	specsBefore  []agentsession.SpecsSnapshot
+	specsBefore  []spec.Snapshot
 	takeNewSpecs func() // gives the project the specs that the turn has written
 
 	// The workspace group the message was sent in. The user may switch to
@@ -53,6 +53,7 @@ type agentTurn struct {
 	store      *store.Store
 	threads    *agentsession.Manager
 	workspaces []string
+	places     []spec.Place // of the specs of the workspace
 	pages      page.Folder
 	usageKey   string // storage key of the group, which outlives a change of its folders
 	// lands says how the branch of a folder gets to others, as it is chosen now.
@@ -182,6 +183,13 @@ func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.
 		slog.Warn("agent turn: the agent may be unable to write a page", "thread", t.threadID, "err", err)
 	} else {
 		asked.Writable = []string{t.pages.Dir()}
+	}
+	if t.pinnedTask == "" {
+		for _, p := range t.places {
+			if p.Outside() {
+				asked.Writable = append(asked.Writable, p.Dir)
+			}
+		}
 	}
 	reply, err := t.Run(ctx, t.on.Harness, asked)
 	switch {
@@ -339,7 +347,7 @@ func (t agentTurn) append(m agentsession.Message) {
 // number of the round, or 0 when no spec changed, and what the chat says of the finished spec.
 func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) (round int, finished string) {
 	if len(t.workspaces) > 0 {
-		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces, said, t.focusedSpec, time.Now().UTC()) {
+		for _, m := range agentsession.CreateRequestedSpecs(t.places, said, t.focusedSpec, time.Now().UTC()) {
 			t.append(m)
 		}
 	}
@@ -352,21 +360,21 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 		var generate agentsession.CommitMessageGenerator
 		if h.runner != nil {
 			generate = func(ctx context.Context, data prompts.CommitData) (string, error) {
-				return h.runner.GenerateCommitMessage(ctx, specs.Workspace, data)
+				return h.runner.GenerateCommitMessage(ctx, specs.Place.Folder, data)
 			}
 		}
 		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID}
-		if t.finishes != nil && t.finishes.file.Folder == specs.Workspace {
+		if t.finishes != nil && t.finishes.file.Place == specs.Place {
 			what.Change = change
 		}
 		n, err := specs.Commit(ctx, what, generate)
 		if err != nil {
-			slog.Warn("planning commit failed", "workspace", specs.Workspace, "err", err)
+			slog.Warn("planning commit failed", "workspace", specs.Place.Folder, "err", err)
 			continue
 		}
 		round = max(round, n)
-		if n > 0 && t.lands(ctx, specs.Workspace) == shipchoice.LandPush {
-			pushBranch(ctx, specs.Workspace)
+		if folder := specs.Place.Folder; n > 0 && !specs.Place.Outside() && t.lands(ctx, folder) == shipchoice.LandPush {
+			pushBranch(ctx, folder)
 		}
 	}
 	return round, finished
@@ -376,9 +384,9 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 func (t agentTurn) writtenSpecs(ctx context.Context) []agentsession.WrittenSpecs {
 	var all []agentsession.WrittenSpecs
 	for _, before := range t.specsBefore {
-		written, err := before.Written(ctx)
+		written, err := agentsession.SpecsWritten(ctx, before)
 		if err != nil {
-			slog.Warn("the round's specs will not be committed", "workspace", before.Workspace, "err", err)
+			slog.Warn("the round's specs will not be committed", "workspace", before.Folder, "err", err)
 			continue
 		}
 		all = append(all, written)
@@ -416,7 +424,7 @@ func (t agentTurn) nameByCommand(commands *agentsession.CommandRegistry) string 
 	if !is || words != "" && !commands.ByServer(t.message) {
 		return ""
 	}
-	f, found := spec.Find(t.workspaces, t.focusedSpec)
+	f, found := spec.Find(t.places, t.focusedSpec)
 	if !c.OnSpec || !found {
 		return c.Label
 	}

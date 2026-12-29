@@ -158,7 +158,7 @@ func TestScaffold_ForceOverwrites(t *testing.T) {
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "First", Now: fixedNow}); err != nil {
 		t.Fatalf("first Scaffold: %v", err)
 	}
-	if err := EnsureReadme(".", Meta{Path: path, Status: StatusVague}); err != nil {
+	if err := EnsureReadme(In(".", Usual), Meta{Path: path, Status: StatusVague}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "Second", Status: StatusDrafted, Force: true, Now: fixedNow}); err != nil {
@@ -218,7 +218,7 @@ func TestScaffold_ValidatesViaSpecValidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseFile: %v", err)
 	}
-	results := validateSpec(s, dir, true, nil)
+	results := validateSpec(s, In(dir, Usual), true, nil)
 	for _, r := range results {
 		if r.Severity == SeverityError {
 			t.Errorf("validation error %q: %s", r.Rule, r.Message)

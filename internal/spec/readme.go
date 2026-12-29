@@ -16,8 +16,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// roadmap is the document with a row for each spec, relative to the folder.
-const roadmap = "specs/README.md"
+// roadmap is the address of the document with a row for each spec.
+const roadmap = specsPrefix + "README.md"
 
 // Meta is the minimum information [EnsureReadme] needs to reference a
 // freshly scaffolded spec in `specs/README.md`. Summary is an optional
@@ -129,7 +129,7 @@ func renderRow(meta Meta) string {
 	)
 }
 
-// EnsureReadme guarantees specs/README.md exists in `workspace` and
+// EnsureReadme guarantees specs/README.md exists in the place and
 // references `newSpec` under the right track table. Creates the file
 // with a minimal template when missing; otherwise appends a row to the
 // matching track's table (or a new section when the track is absent).
@@ -139,15 +139,12 @@ func renderRow(meta Meta) string {
 // Writes are atomic — the updated content is rendered to a sibling
 // tempfile, fsynced, and renamed into place. A failure mid-rename
 // leaves the existing README untouched.
-func EnsureReadme(workspace string, newSpec Meta) error {
-	if workspace == "" {
-		return fmt.Errorf("workspace is required")
-	}
+func EnsureReadme(place Place, newSpec Meta) error {
 	track := Track(newSpec.Path)
 	if track == "" {
 		return fmt.Errorf("invalid spec path %q (must start with specs/<track>/)", newSpec.Path)
 	}
-	readmePath := filepath.Join(workspace, filepath.FromSlash(roadmap))
+	readmePath := place.File(roadmap)
 
 	existing, err := wholefile.Read(readmePath)
 	if err != nil && !os.IsNotExist(err) {

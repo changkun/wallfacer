@@ -28,7 +28,7 @@ func (b *Board) GetChatStarts(w http.ResponseWriter, r *http.Request) {
 		reply.JSON(w, http.StatusOK, b.commandRegistry.Starts(b.whatIsThere(r.Context())))
 		return
 	}
-	file, found := spec.Find(b.Folders(), about)
+	file, found := spec.Find(b.specPlaces(), about)
 	if !found {
 		fail(w, r, failSpecNotFound, nil)
 		return

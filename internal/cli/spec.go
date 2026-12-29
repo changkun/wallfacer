@@ -5,6 +5,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"flag"
@@ -18,12 +19,14 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/specplace"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // RunSpec dispatches `wallfacer spec <subcommand> [args]`. Currently supports
 // only `validate`, but structured as a subcommand hub so more spec tooling
 // (status, impact, diff) can land alongside without reshaping the CLI.
-func RunSpec(_ string, args []string) {
+func RunSpec(configDir string, args []string) {
 	if len(args) == 0 {
 		specUsage(os.Stderr)
 		os.Exit(2)
@@ -31,9 +34,9 @@ func RunSpec(_ string, args []string) {
 	sub, rest := args[0], args[1:]
 	switch sub {
 	case "validate":
-		runSpecValidate(rest)
+		runSpecValidate(configDir, rest)
 	case "new":
-		runSpecNew(rest)
+		runSpecNew(configDir, rest)
 	case "-h", "-help", "--help":
 		specUsage(os.Stdout)
 	default:
@@ -47,28 +50,33 @@ func specUsage(w *os.File) {
 	_, _ = fmt.Fprint(w, "Usage: wallfacer spec <subcommand> [flags] [args...]\n\n"+
 		"Subcommands:\n"+
 		"  new        Create a new spec file with valid frontmatter defaults\n"+
-		"  validate   Validate one or more spec files (or the whole specs/ tree)\n\n"+
+		"  validate   Validate one or more spec files (or all specs)\n\n"+
 		"Run 'wallfacer spec <subcommand> -h' for flags.\n")
 }
 
 // runSpecValidate implements `wallfacer spec validate [flags] [paths...]`.
 //
-// With no positional paths, it walks the `specs/` directory under the
-// current working directory and reports every issue. When paths are given,
+// With no positional paths, it checks all specs of the folder that the command
+// runs in, wherever they are kept. When paths are given,
 // validation still runs across the entire tree (cross-spec checks like
 // cycle detection and unique-dispatch need the full graph) but the output
 // is filtered to results for the requested files.
 //
 // Exit codes: 0 on clean runs (no errors; warnings are non-fatal), 1 when
 // any error is reported, 2 on usage errors or tree build failure.
-func runSpecValidate(args []string) {
+func runSpecValidate(configDir string, args []string) {
 	fs := flag.NewFlagSet("spec validate", flag.ExitOnError)
-	specsDir := fs.String("specs-dir", "specs", "path to the specs/ root to validate")
+	specsDir := fs.String("specs-dir", "", "directory with the specs (default: where those of this folder are)")
 	jsonOut := fs.Bool("json", false, "emit machine-readable JSON instead of the human report")
 	warnings := fs.Bool("warnings", true, "include warnings (errors are always shown)")
 	_ = fs.Parse(args)
 
-	tree, results, err := validateSpecs(*specsDir, fs.Args())
+	place, err := specsOfFolder(configDir, *specsDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "wallfacer spec validate: %v\n", err)
+		os.Exit(2)
+	}
+	tree, results, err := validateSpecs(place, fs.Args())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "wallfacer spec validate: %v\n", err)
 		os.Exit(2)
@@ -81,7 +89,7 @@ func runSpecValidate(args []string) {
 
 	if *jsonOut {
 		report, err := json.Marshal(map[string]any{
-			"specs_dir":  *specsDir,
+			"specs_dir":  cmp.Or(*specsDir, place.InGit(spec.Usual)),
 			"spec_count": len(tree.All),
 			"errors":     errCount,
 			"warnings":   warnCount,
@@ -101,23 +109,36 @@ func runSpecValidate(args []string) {
 	}
 }
 
-// validateSpecs checks the tree in specsDir and returns the findings, narrowed
+// specsOfFolder returns the specs in a directory, or without one those of the
+// folder that the command runs in.
+func specsOfFolder(configDir, specsDir string) (spec.Place, error) {
+	if specsDir != "" {
+		root, err := filepath.Abs(specsDir)
+		if err != nil {
+			return spec.Place{}, fmt.Errorf("resolve %s: %w", specsDir, err)
+		}
+		return spec.Place{Folder: filepath.Dir(root), Dir: root}, nil
+	}
+	here, err := os.Getwd()
+	if err != nil {
+		return spec.Place{}, fmt.Errorf("find the current folder: %w", err)
+	}
+	return workspace.NewManager(workspace.Config{ConfigDir: configDir}).SpecsSeenFrom(here)
+}
+
+// validateSpecs checks the specs of a place and returns the findings, narrowed
 // to the given paths if there are any. It fails when the tree or one of its
 // directories cannot be read, and for a path that names no file of the tree.
-func validateSpecs(specsDir string, paths []string) (*spec.Tree, []spec.Result, error) {
-	root, err := filepath.Abs(specsDir)
-	if err != nil {
-		return nil, nil, fmt.Errorf("resolve %s: %w", specsDir, err)
-	}
-	// BuildTree takes a missing directory for an empty tree.
-	if _, err := os.Stat(root); err != nil {
+func validateSpecs(place spec.Place, paths []string) (*spec.Tree, []spec.Result, error) {
+	// A missing directory is an empty tree for Check.
+	if _, err := os.Stat(place.Dir); err != nil {
 		return nil, nil, fmt.Errorf("specs directory: %w", err)
 	}
-	tree, results, err := spec.CheckDir(root)
+	tree, results, err := place.Check()
 	if err != nil {
-		return nil, nil, fmt.Errorf("build tree from %s: %w", specsDir, err)
+		return nil, nil, fmt.Errorf("build tree from %s: %w", place.Dir, err)
 	}
-	filter, err := pathFilter(paths, root, tree)
+	filter, err := pathFilter(paths, place, tree)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -129,43 +150,34 @@ func validateSpecs(specsDir string, paths []string) (*spec.Tree, []spec.Result, 
 
 // pathFilter returns the logical paths ("specs/local/foo.md") of the given
 // files, or nil when none are given. A path may be absolute, relative to the
-// working directory, or relative to the parent of root, the specs directory.
-func pathFilter(paths []string, root string, tree *spec.Tree) (map[string]bool, error) {
+// working directory, or the logical one.
+func pathFilter(paths []string, place spec.Place, tree *spec.Tree) (map[string]bool, error) {
 	if len(paths) == 0 {
 		return nil, nil
 	}
 	wanted := make(map[string]bool, len(paths))
 	for _, p := range paths {
-		key, ok := specKey(p, root, tree)
+		key, ok := specKey(p, place, tree)
 		if !ok {
-			return nil, fmt.Errorf("no spec file %s under %s", p, root)
+			return nil, fmt.Errorf("no spec file %s under %s", p, place.Dir)
 		}
 		wanted[key] = true
 	}
 	return wanted, nil
 }
 
-// specKey returns the logical path of the file p under root and whether there
+// specKey returns the logical path of the file p in the place and whether there
 // is such a file.
-func specKey(p, root string, tree *spec.Tree) (string, bool) {
+func specKey(p string, place spec.Place, tree *spec.Tree) (string, bool) {
 	candidates := []string{p}
-	if !filepath.IsAbs(p) {
-		candidates = append(candidates, filepath.Join(filepath.Dir(root), p))
+	if abs, err := filepath.Abs(p); err == nil {
+		candidates = []string{abs, p}
 	}
 	for _, candidate := range candidates {
-		abs, err := filepath.Abs(candidate)
-		if err != nil {
-			continue
+		if f, found := spec.Find([]spec.Place{place}, candidate); found {
+			return spec.LogicalPath(f.Path), true
 		}
-		rel, err := filepath.Rel(root, abs)
-		if err != nil || !filepath.IsLocal(rel) {
-			continue
-		}
-		key := spec.LogicalPath("specs/" + filepath.ToSlash(rel))
-		if _, ok := tree.All[key]; ok {
-			return key, true
-		}
-		if info, err := os.Stat(abs); err == nil && !info.IsDir() {
+		if key := spec.LogicalPath(place.Address(candidate)); tree.All[key] != nil {
 			return key, true
 		}
 	}
@@ -265,7 +277,7 @@ func printValidateReport(tree *spec.Tree, results []spec.Result, errCount, warnC
 // parser around [spec.Scaffold] — all validation and file I/O live in
 // the library so the server-side `/spec-new` directive handler and the
 // CLI share one source of truth for spec frontmatter.
-func runSpecNew(args []string) {
+func runSpecNew(configDir string, args []string) {
 	fs := flag.NewFlagSet("spec new", flag.ExitOnError)
 	title := fs.String("title", "", "spec title (default: Title Case of the file name)")
 	status := fs.String("status", "vague", "initial status (one of: "+strings.Join(statusesForHelp(), ", ")+")")
@@ -282,10 +294,8 @@ func runSpecNew(args []string) {
 		fmt.Fprintln(os.Stderr, "Flags must come before the path (standard Go flag parsing).")
 		os.Exit(2)
 	}
-	path := rest[0]
-
-	out, err := spec.Scaffold(spec.ScaffoldOptions{
-		Path:   path,
+	out, err := newSpec(configDir, spec.ScaffoldOptions{
+		Path:   rest[0],
 		Title:  *title,
 		Status: spec.Status(*status),
 		Effort: spec.Effort(*effort),
@@ -306,6 +316,26 @@ func runSpecNew(args []string) {
 		os.Exit(2)
 	}
 	fmt.Printf("%s created %s\n", ansi.ColourFor(os.Stdout).Paint(ansi.Green, "✓"), out)
+}
+
+// newSpec makes a spec where those of this folder are, and returns the file. One in the app is
+// committed there: nobody else would do it.
+func newSpec(configDir string, o spec.ScaffoldOptions) (string, error) {
+	place, err := specsOfFolder(configDir, "")
+	if err != nil {
+		return "", err
+	}
+	if place.Outside() {
+		if err := specplace.New(configDir).Ready(context.Background(), place); err != nil {
+			return "", err
+		}
+	}
+	o.Place, o.Path = place, place.Address(o.Path)
+	file, err := spec.Scaffold(o)
+	if err == nil && place.Outside() {
+		_, err = place.Commit(context.Background(), "specs: add "+o.Path, []string{o.Path}, spec.Change{})
+	}
+	return file, err
 }
 
 // statusesForHelp / effortsForHelp project spec.ValidStatuses /

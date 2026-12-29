@@ -20,14 +20,14 @@ func TestSelectSpecSystemPrompt_MixedWorkspaces(t *testing.T) {
 	wsActive := t.TempDir()
 	spectest.Write(t, wsActive, "specs/local/live.md", spectest.Validated)
 
-	got := selectSpecSystemPrompt(prompts.Default, []string{wsEmpty, wsActive})
+	got := selectSpecSystemPrompt(prompts.Default, spectest.In(wsEmpty, wsActive))
 	if strings.Contains(strings.ToLower(got), "clean slate") {
 		t.Errorf("one active spec across any workspace should pick non-empty; got: %q", got)
 	}
 
 	// Reverse order — selection is still per-call, not workspace-order
 	// dependent, so the same non-empty variant should win.
-	got2 := selectSpecSystemPrompt(prompts.Default, []string{wsActive, wsEmpty})
+	got2 := selectSpecSystemPrompt(prompts.Default, spectest.In(wsActive, wsEmpty))
 	if got != got2 {
 		t.Errorf("selection should be order-insensitive; got %q vs %q", got, got2)
 	}
@@ -37,7 +37,7 @@ func TestSelectSpecSystemPrompt_MixedWorkspaces(t *testing.T) {
 // and what has other words now.
 func TestInstructions_AreToldOnce(t *testing.T) {
 	ws := t.TempDir()
-	first := AboutSpecs(prompts.Default, []string{ws})
+	first := AboutSpecs(prompts.Default, spectest.In(ws))
 	told := first.After(nil)
 	if got := first.Without(told).Before("hello"); got != "hello" {
 		t.Errorf("a session that knows everything is told %q", got)
@@ -48,7 +48,7 @@ func TestInstructions_AreToldOnce(t *testing.T) {
 	}
 
 	spectest.Write(t, ws, "specs/local/live.md", spectest.Validated)
-	then := append(AboutSpecs(prompts.Default, []string{ws}), Instruction{About: "project", Text: "The goal."}, Instruction{About: "notes"})
+	then := append(AboutSpecs(prompts.Default, spectest.In(ws)), Instruction{About: "project", Text: "The goal."}, Instruction{About: "notes"})
 	news := then.Without(told).Before("hello")
 	if want := strings.TrimSpace(prompts.Default.SpecSystemNonempty()) + "\n\nThe goal.\n\nhello"; news != want {
 		t.Errorf("after the first spec and with a goal it is told %q, want %q", news, want)
@@ -99,7 +99,7 @@ func TestArchivedSpecGuard(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := ArchivedSpecGuard([]string{ws}, tc.focused)
+			got := ArchivedSpecGuard(spectest.In(ws), tc.focused)
 			if tc.want && got == "" {
 				t.Errorf("expected non-empty guard for %q, got empty", tc.focused)
 			}

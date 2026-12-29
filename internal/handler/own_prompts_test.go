@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -76,8 +77,8 @@ func TestOwnPrompts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for want, turn := range map[string]*agentTurn{
-		"MY SPECS":         {workspaces: []string{t.TempDir()}},
-		"MY OTHER SPECS":   {workspaces: []string{withSpec}},
+		"MY SPECS":         {places: spectest.In(t.TempDir())},
+		"MY OTHER SPECS":   {places: spectest.In(withSpec)},
 		"MY TASK a parser": {pinnedTask: task.ID.String()},
 	} {
 		turn.message, turn.store, turn.conversation = "hello", h.store, chat

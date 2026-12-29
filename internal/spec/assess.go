@@ -23,7 +23,7 @@ type DriftTester interface {
 // DriftTestInput is what a DriftTester judges: a spec and the changes of the
 // task that built it.
 type DriftTestInput struct {
-	Folder       string // where the spec is
+	Folder       string // that the spec is about
 	SpecBody     string
 	Affects      []string
 	Diff         string
@@ -84,12 +84,12 @@ func (f File) enterTesting(ctx context.Context, base, tip string) (*Spec, error)
 func (f File) applyVerdict(ctx context.Context, verdict DriftVerdict, changed []string) error {
 	level := ClassifyDrift(verdict)
 	status, spreads := DriftOutcome(level)
-	c := Change{folder: f.Folder, turns: []turn{f.tested(status, formatOutcome(level, verdict))}}
+	c := Change{place: f.Place, turns: []turn{f.tested(status, formatOutcome(level, verdict))}}
 	if err := c.write(); err != nil {
 		return err
 	}
 	if spreads {
-		c = c.And(spreadStale(f.Folder, func(tree *Tree) []string {
+		c = c.And(spreadStale(f.Place, func(tree *Tree) []string {
 			return slices.Concat(DependsOnImpact(tree, f.Path), AffectsImpactFromDiff(tree, changed, f.Path))
 		}))
 	}
