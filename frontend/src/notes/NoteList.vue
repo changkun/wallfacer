@@ -107,4 +107,10 @@ function drop(e: DragEvent) {
   color: var(--ink-3);
   line-height: 1.55;
 }
+/* The field is at the foot there, and nothing is above the first day. */
+@media (max-width: 860px) {
+  .notes__day:first-of-type {
+    margin-top: 0;
+  }
+}
 </style>
