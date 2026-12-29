@@ -30,6 +30,8 @@ func IsSet(ctx context.Context, dir string) bool {
 
 // Address returns where the remote of the repository in dir is, or "" when it has none. There is
 // no context, because a caller who has gone meanwhile would hear that there is no remote.
+//
+//nolint:contextcheck // see above
 func Address(dir string) string {
 	set, known := read(dir)
 	if known && !set {

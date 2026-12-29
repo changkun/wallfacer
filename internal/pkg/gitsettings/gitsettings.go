@@ -199,7 +199,7 @@ func keyOf(dir string) (k key, ok bool) {
 		return key{}, false
 	}
 	all := sha256.New()
-	add := func(text string) { fmt.Fprintf(all, "%d %s", len(text), text) } // which never fails
+	add := func(text string) { _, _ = fmt.Fprintf(all, "%d %s", len(text), text) } // a hash takes everything
 	for _, variable := range os.Environ() {
 		if strings.HasPrefix(variable, "GIT_CONFIG") {
 			add(variable)

@@ -68,7 +68,7 @@ func AskWith(ctx context.Context, dir, refs string, args ...string) (string, err
 func digest(refs []gitref.Ref) string {
 	all := sha256.New()
 	for _, ref := range refs {
-		fmt.Fprintf(all, "%s %s %s\n", ref.Name, ref.Object, ref.SameAs) // which never fails
+		_, _ = fmt.Fprintf(all, "%s %s %s\n", ref.Name, ref.Object, ref.SameAs) // a hash takes everything
 	}
 	return hex.EncodeToString(all.Sum(nil))
 }

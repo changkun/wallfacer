@@ -39,6 +39,8 @@ func Tip(ctx context.Context, dir, name string) (string, error) {
 
 // HasCommit reports whether a folder is in a repository in which a commit is checked out. It has no
 // context for the reason that [gitfolder.IsIn] has none.
+//
+//nolint:contextcheck // see above
 func HasCommit(dir string) bool {
 	if !gitfolder.IsIn(dir) {
 		return false
