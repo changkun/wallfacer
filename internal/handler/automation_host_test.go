@@ -148,11 +148,49 @@ func TestAutomation_RepairsABranchThatATaskBroke(t *testing.T) {
 		t.Fatalf("the repairs are %+v", made)
 	}
 
+	if by := string(store.TriggerAutoPromote); !f.hasEvent(t, made[0].ID, store.EventTypeStateChange, by) {
+		t.Error("the history does not say that the automation has begun with it")
+	}
+
 	// It is given up. Whether there is another try is for the person to say.
 	must(t, f.s.ForceUpdateTaskStatus(ctx, made[0].ID, store.TaskStatusCancelled))
 	f.switchOn(t, "repair")
 	if again := repairs(); len(again) != 1 {
 		t.Errorf("there are %d repairs", len(again))
+	}
+}
+
+// What the automation begins leaves the server the room that it needs, and waits while no agent
+// can be started. The task of the repair is in the backlog then.
+func TestAutomation_RepairsWhenThereIsRoomOnTheServer(t *testing.T) {
+	t.Parallel()
+	for name, set := range map[string]func(*shippingFixture){
+		"the server is full":      func(f *shippingFixture) { f.r.AgentLimit = 1 },
+		"no agent can be started": func(f *shippingFixture) { f.r.circuitOpen.Store(true) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newShippingFixture(t, byTag)
+			wantReply(t, f.do(http.MethodPut, "/api/env", `{"max_parallel_tasks":5}`), http.StatusNoContent, "")
+			good, bad := f.commit(t, "a.txt"), f.commit(t, "b.txt")
+			f.checks = map[string]string{good: "SUCCESS", bad: "FAILURE"}
+			f.failedCheck()
+			f.seed(t, store.TaskStatusInProgress, "")
+			id := f.seed(t, store.TaskStatusDone, "")
+			must(t, f.s.UpdateTaskBaseCommitHashes(t.Context(), id, map[string]string{f.repo: good}))
+			must(t, f.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{f.repo: bad}))
+			set(f)
+			f.switchOn(t, "repair")
+			for _, task := range f.s.ListTasks(t.Context(), false) {
+				if strings.HasPrefix(task.Title, "Repair the checks of") {
+					if task.Status != store.TaskStatusBacklog {
+						t.Errorf("the repair is %s", task.Status)
+					}
+					return
+				}
+			}
+			t.Error("there is no task for the repair")
+		})
 	}
 }
 

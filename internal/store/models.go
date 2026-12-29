@@ -626,7 +626,7 @@ type Trigger string
 // Trigger constants.
 const (
 	TriggerUser        Trigger = "user"         // explicit user action (UI button, API call)
-	TriggerAutoPromote Trigger = "auto_promote" // auto-promoter moved task from backlog
+	TriggerAutoPromote Trigger = "auto_promote" // automation started the task
 	TriggerAutoRetry   Trigger = "auto_retry"   // auto-retrier re-queued a failed task
 	TriggerAutoTest    Trigger = "auto_test"    // auto-tester initiated a test run
 	TriggerAutoSubmit  Trigger = "auto_submit"  // auto-submitter marked a waiting task as done

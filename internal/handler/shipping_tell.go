@@ -122,7 +122,11 @@ func (b *Board) repair(ctx context.Context, broken brokenBranch, by store.Sender
 		}
 	}
 	opts.Title, opts.Prompt, opts.Told = "Repair the checks of "+broken.source.Branch, letter.Text, letter.News
-	task, err := b.createOne(ctx, store.TriggerUser, work.Start, opts)
+	startedBy := store.TriggerUser
+	if by != store.FromPerson {
+		startedBy = store.TriggerAutoPromote
+	}
+	task, err := b.createOne(ctx, startedBy, work.Start, opts)
 	if err != nil {
 		return toldTask{}, false, &refusal{failure: failTaskNotSaved, cause: err}
 	}
