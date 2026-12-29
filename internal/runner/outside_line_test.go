@@ -124,14 +124,16 @@ func TestLine_TheTargetGoesWhileATaskWaits(t *testing.T) {
 func TestLine_TheTargetGoesDuringTheMerge(t *testing.T) {
 	t.Parallel()
 	for name, during := range map[string]func(t *testing.T, b *bench, repo, command string){
-		"the commit": func(t *testing.T, _ *bench, repo, command string) { inHook(t, repo, "pre-commit", command) },
-		"a hook":     func(_ *testing.T, b *bench, _, command string) { b.checked(command) },
+		"the commit": func(t *testing.T, _ *bench, repo, command string) {
+			inHook(t, repo, "pre-commit", "unset $(git rev-parse --local-env-vars)\n"+command)
+		},
+		"a hook": func(t *testing.T, b *bench, repo, command string) { b.checked(testrepo.Command(t, repo, command)) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo := namedRepo(t, "shop")
 			b := ships(t, here, taskRules(says("done")), repo)
-			during(t, b, repo, "unset $(git rev-parse --local-env-vars)\ngit -C '"+filepath.ToSlash(repo)+"' branch -m main trunk")
+			during(t, b, repo, "git -C '"+filepath.ToSlash(repo)+"' branch -m main trunk")
 			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
 			b.showChecked(task)
