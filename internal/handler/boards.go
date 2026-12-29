@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // boards are the open boards of the server, one for each workspace that somebody
@@ -252,12 +253,12 @@ func (h *Handler) Close() {
 }
 
 // StopImplementing has the automation start no more tasks in the workspace of a
-// task, until somebody switches it on again.
-func (h *Handler) StopImplementing(task uuid.UUID) {
+// task, until somebody switches it on again, also after a restart of the server.
+func (h *Handler) StopImplementing(ctx context.Context, task uuid.UUID) {
 	h.eachBoard(func(b *Board) {
 		if b.store.Knows(task) {
 			b.SetAutoimplement(false)
-			b.boards.settings.Publish(struct{}{})
+			b.keepSwitches(ctx, workspace.Switches{Autoimplement: new(false)})
 		}
 	})
 }

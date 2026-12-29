@@ -97,7 +97,7 @@ A turn is one start of the harness and its answer. `turn` in `workers.go` does t
 | `max_tokens` or `pause_turn` as the reason to stop | the next turn of the agent begins in the same session |
 | any other answer | the next agent of the workflow works; after the last one, the run ends |
 
-An answer that was cut off at `max_tokens` also turns off the automatic start of tasks for this workspace until it is turned on again or the server restarts.
+An answer that was cut off at `max_tokens` also turns off the automatic start of tasks for this workspace until somebody turns it on again.
 
 Who works when, what each agent is told, and how work is sent back or handed on is in [Workflows](agents.md#workflows).
 

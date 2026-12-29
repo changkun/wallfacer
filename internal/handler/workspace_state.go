@@ -148,16 +148,21 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.startPasses(passes...)
-	b.boards.settings.Publish(struct{}{})
-	if err := b.workspace.SetSwitches(b.id, workspace.Switches{
+	b.keepSwitches(r.Context(), workspace.Switches{
 		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
 		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
 		Repair: req.Repair, Revise: req.Revise,
-	}); err != nil {
-		// The switches are in force either way; only a restart loses them.
-		logger.Handler.WarnContext(r.Context(), "the automation switches could not be saved", "workspace", b.id, "error", err)
-	}
+	})
 	reply.JSON(w, http.StatusOK, b.automationSwitches())
+}
+
+// keepSwitches tells the pages of switches that are set, and stores them for the next start.
+func (b *Board) keepSwitches(ctx context.Context, set workspace.Switches) {
+	b.boards.settings.Publish(struct{}{})
+	if err := b.workspace.SetSwitches(b.id, set); err != nil {
+		// The switches are in force either way; only a restart loses them.
+		logger.Handler.WarnContext(ctx, "the automation switches could not be saved", "workspace", b.id, "error", err)
+	}
 }
 
 // startPasses runs each pass of the automation once in the background, until the

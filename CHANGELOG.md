@@ -911,6 +911,9 @@ Before you update:
 - A computer on a slow line stays connected to the server of its team while it gets many comments.
   It lost the connection in the middle, connected again, and got all of them from the beginning.
 
+- When a task has used up what its model can read at once, Wallfacer switches **Implement** off for
+  the workspace. A restart no longer switches it on again.
+
 - After a switch to another workspace, its comments no longer show the error of the one before.
 
 - A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the

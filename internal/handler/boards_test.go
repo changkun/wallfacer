@@ -289,7 +289,7 @@ func TestBoards_DeletedInAnotherTab(t *testing.T) {
 	}
 }
 
-// A task that used up its context stops the automation of its own workspace.
+// A task that used up its context stops the automation of its own workspace, and a restart does not start it again.
 func TestBoards_StopImplementingInTheWorkspaceOfTheTask(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t)
@@ -298,9 +298,14 @@ func TestBoards_StopImplementingInTheWorkspaceOfTheTask(t *testing.T) {
 	for _, tab := range []*api{first, second} {
 		wantReply(t, tab.do(http.MethodPut, "/automation", `{"autoimplement":true}`), http.StatusOK, "")
 	}
-	a.h.StopImplementing(task)
-	wantReply(t, first.do(http.MethodGet, "", ""), http.StatusOK, `"autoimplement":false`)
-	wantReply(t, second.do(http.MethodGet, "", ""), http.StatusOK, `"autoimplement":true`)
+	a.h.StopImplementing(t.Context(), task)
+	stopped := func(a *api) {
+		t.Helper()
+		wantReply(t, a.in(workspaceReply{ID: first.ws}).do(http.MethodGet, "", ""), http.StatusOK, `"autoimplement":false`)
+		wantReply(t, a.in(workspaceReply{ID: second.ws}).do(http.MethodGet, "", ""), http.StatusOK, `"autoimplement":true`)
+	}
+	stopped(a)
+	stopped(a.restart(t))
 }
 
 // A handler that is closed opens nothing any more.

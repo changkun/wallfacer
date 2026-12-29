@@ -163,7 +163,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	// starting the next ones would spend the budget without progress.
 	r.SetStopReasonHandler(func(task uuid.UUID, stopReason string) {
 		if stopReason == "max_tokens" {
-			h.StopImplementing(task)
+			h.StopImplementing(ctx, task)
 		}
 	})
 	h.StartAutomation(ctx)
