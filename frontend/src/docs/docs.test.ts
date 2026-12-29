@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocEntry } from '../api/types.gen';
-import { alerts, control, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
+import { alerts, press, Refusal, serve, settle, show, stores, windowIs, type Answers } from '../../tests/page';
 import LocalDocsPage from './LocalDocsPage.vue';
 import { docPage, headingRead } from './page';
 
@@ -118,12 +118,15 @@ describe('the docs', () => {
   });
 
   it('have the pages in a list to choose from on a phone', async () => {
+    windowIs(390);
     start();
     await show(LocalDocsPage, { pinia, at: '/docs/guide/usage' });
     await press('Page of the docs');
     await press(/^Board/, document.querySelector('[role="listbox"]')!);
     expect(heading()).toBe('Board');
-    expect(control('Page of the docs').textContent).toContain('Board');
+    await press('Contents');
+    await press('The Filter', document.querySelector('[role="menu"]')!);
+    expect(scrolledTo.at(-1)).toBe('the-filter');
   });
 });
 

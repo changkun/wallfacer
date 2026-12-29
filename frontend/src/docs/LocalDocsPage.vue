@@ -13,6 +13,7 @@ import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageList from '../ui/PageList.vue';
 import { useResource } from '../ui/resource';
+import { useSize } from '../lib/useSize';
 import { docPage, headingRead, type DocPage } from './page';
 
 const FIRST = 'guide/usage';
@@ -47,7 +48,7 @@ const page = useResource<DocPage | null>(async (signal) => {
 
 const title = computed(() => {
   if (page.data.value === null) return 'This page does not exist';
-  return page.data.value?.title || list.data.value?.find((e) => e.slug === slug.value)?.title || 'Docs';
+  return page.data.value?.title || list.data.value?.find((e) => e.slug === slug.value)?.title || '\u00a0';
 });
 
 // The pages before and after this one, in the order of the list.
@@ -58,7 +59,10 @@ const neighbors = computed(() => {
 });
 
 const frame = ref<{ reader: HTMLElement | null } | null>(null);
-const reader = computed(() => frame.value?.reader);
+const reader = computed(() => frame.value?.reader ?? null);
+/** Beside the contents, the text would have fewer than some 60 letters in a line. */
+const size = useSize(reader);
+const narrow = computed(() => size.width > 0 && size.width <= 700);
 const body = ref<HTMLElement | null>(null);
 const contents = computed(() => (page.data.value && page.data.value.contents.length > 1 ? page.data.value.contents : []));
 const read = ref('');
@@ -129,19 +133,17 @@ onMounted(watchThemeReinit);
       <LoadState :of="list" failed="The list of pages could not be loaded." />
     </template>
     <PageFrame :title="title">
-      <template v-if="contents.length" #actions>
-        <div class="docs__fold">
-          <AppMenu label="Contents" button-class="btn quiet" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
-            Contents <AppIcon name="chevron-down" :size="12" />
-          </AppMenu>
-        </div>
+      <template v-if="contents.length && narrow" #actions>
+        <AppMenu label="Contents" button-class="btn quiet" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
+          Contents <AppIcon name="chevron-down" :size="12" />
+        </AppMenu>
       </template>
       <LoadState :of="page" failed="The page could not be loaded." :is-empty="(p) => p === null">
         <template #empty>
           <p class="docs__none">The docs have no page at this address. <RouterLink class="link" :to="`/docs/${FIRST}`">Open the first page</RouterLink></p>
         </template>
         <template #default="{ value }">
-          <div class="docs__columns">
+          <div :class="{ docs__columns: !narrow }">
             <article>
               <!-- eslint-disable-next-line vue/no-v-html -- made by renderDocument -->
               <div ref="body" class="docs__text prose-content" @click="onLink" @load.capture="keepPlace" v-html="value!.html" />
@@ -150,7 +152,7 @@ onMounted(watchThemeReinit);
                 <RouterLink v-if="neighbors.after" class="link docs__after" :to="address(neighbors.after)">{{ neighbors.after.title }}<AppIcon name="chevron-right" :size="14" /></RouterLink>
               </nav>
             </article>
-            <nav v-if="contents.length" class="docs__contents" aria-label="Contents">
+            <nav v-if="contents.length && !narrow" class="docs__contents" aria-label="Contents">
               <div class="eyebrow">Contents</div>
               <a
                 v-for="h in contents" :key="h.id" :href="`#${h.id}`" :class="{ on: h.id === read, deep: h.level === 3 }"
@@ -175,9 +177,6 @@ onMounted(watchThemeReinit);
 }
 .docs__columns > article:only-child {
   grid-column: 1 / -1;
-}
-.docs__fold {
-  display: none;
 }
 .docs__text :deep(:is(h2, h3)) {
   scroll-margin-top: 16px;
@@ -237,17 +236,5 @@ onMounted(watchThemeReinit);
 .docs__none {
   margin: 0;
   color: var(--ink-2);
-}
-/* Beside the contents, the text would have fewer than some 60 letters in a line. */
-@container (max-width: 700px) {
-  .docs__columns {
-    display: block;
-  }
-  .docs__contents {
-    display: none;
-  }
-  .docs__fold {
-    display: block;
-  }
 }
 </style>

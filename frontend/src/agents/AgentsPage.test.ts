@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Agent, Flow, FlowStep } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -91,6 +91,7 @@ test('the page begins with the workflow of new tasks, and the address names any 
 });
 
 test('where the page is narrow, a choice has the names, and what makes a new one', async () => {
+  windowIs(390);
   const { router } = await open('/agents/workflow/team');
   await press('Agent or workflow');
   await press(/^New agent/, document.querySelector('[role="listbox"]')!);

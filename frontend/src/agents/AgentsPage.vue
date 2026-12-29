@@ -68,7 +68,7 @@ async function deleted() {
 <template>
   <PageList label="Agents and workflows" choice="Agent or workflow" :groups="groups" :open="open">
     <template v-if="!all.data.value" #instead><LoadState :of="all" failed="The agents and workflows could not be loaded." /></template>
-    <LoadState v-if="problems.error.value" class="definitions" :of="problems" failed="Whether every file of an agent or a workflow could be used is not known." />
+    <div v-if="problems.error.value" class="definitions"><LoadState :of="problems" failed="Whether every file of an agent or a workflow could be used is not known." /></div>
     <DefinitionProblems v-else-if="problems.data.value?.length" class="definitions" :problems="problems.data.value" :busy="all.loading.value || problems.loading.value" @again="reload" />
 
     <template v-if="all.data.value">
