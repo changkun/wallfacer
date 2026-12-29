@@ -17,7 +17,7 @@ describe('making', () => {
   async function sent(from: TaskForm) {
     stores();
     openWorkspace();
-    const { calls } = serve({ 'POST /tasks': null, 'POST /tasks/batch': null, 'POST /routines': null });
+    const { calls } = serve({ 'POST /tasks': aTask(), 'POST /tasks/batch': { tasks: [] }, 'POST /routines': { id: 'r' } });
     await create(from);
     return { calls: calls.map((c) => c.call), body: calls[0].body as Record<string, unknown> };
   }

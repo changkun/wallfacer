@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, control, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { LookFile } from '../api/types.gen';
 import { useBranchFacts } from '../board/facts';
@@ -18,7 +18,10 @@ const patch = (path: string, line: string) => `diff --git a/${path} b/${path}\nn
 const task = aTask({ id: 'a', status: 'waiting' });
 const lookFirst = (...files: LookFile[]) => new Refusal(409, 'A person looks at some of these changes before they land.', 'task_look_first', { files });
 
-async function accept(answers: Record<string, unknown>) {
+/** What the server says when it has taken the work. */
+const DONE = { status: 'ok' };
+
+async function accept<Call extends string>(answers: Answers<Call>) {
   const server = serve(answers);
   let actions!: ReturnType<typeof useTaskActions>;
   await show({ components: { TaskDialogs }, setup() { actions = useTaskActions(); }, template: '<TaskDialogs />' }, { pinia });
@@ -32,7 +35,7 @@ const shown = () => [...document.querySelectorAll('.diff-file__name')].map(words
 test('work with changes that a person looks at is accepted once they were shown', async () => {
   let asked = 0;
   const server = await accept({
-    'POST /tasks/a/done': () => (asked++ ? {} : lookFirst(file('db/1.sql'))),
+    'POST /tasks/a/done': () => (asked++ ? DONE : lookFirst(file('db/1.sql'))),
     'GET /tasks/a/diff': { diff: patch('src/a.go', 'package a') + patch('db/1.sql', 'create table a;'), behind_counts: {} },
   });
   expect(shown()).toEqual(['db/1.sql']);
@@ -45,13 +48,13 @@ test('work with changes that a person looks at is accepted once they were shown'
 
 test('what is said about a rule goes with the look, before and after it', async () => {
   const against = (rule: string) => new Refusal(409, `The rule ${rule} is against it.`, 'rule', { rule, excusable: true });
-  const answers = [against('land'), lookFirst(file('db/1.sql')), against('review'), {}];
+  const answers = [against('land'), lookFirst(file('db/1.sql')), against('review'), DONE];
   const say = async (reason: string) => {
     useDialogStore().setPromptValue(reason);
     useDialogStore().accept();
     await settle();
   };
-  const server = serve({ 'POST /tasks/a/done': () => answers.shift(), 'GET /tasks/a/diff': { diff: patch('db/1.sql', 'one'), behind_counts: {} } });
+  const server = serve({ 'POST /tasks/a/done': () => answers.shift()!, 'GET /tasks/a/diff': { diff: patch('db/1.sql', 'one'), behind_counts: {} } });
   let actions!: ReturnType<typeof useTaskActions>;
   await show({ components: { TaskDialogs }, setup() { actions = useTaskActions(); }, template: '<TaskDialogs />' }, { pinia });
   useTaskStore().replace([task]);
@@ -70,10 +73,10 @@ test('what is said about a rule goes with the look, before and after it', async 
 });
 
 test('what has changed meanwhile is shown again', async () => {
-  const answers = [lookFirst(file('db/1.sql'), file('db/2.sql')), lookFirst(file('db/2.sql', 'p2')), {}];
+  const answers = [lookFirst(file('db/1.sql'), file('db/2.sql')), lookFirst(file('db/2.sql', 'p2')), DONE];
   let read = 0;
   const server = await accept({
-    'POST /tasks/a/done': () => answers.shift(),
+    'POST /tasks/a/done': () => answers.shift()!,
     'GET /tasks/a/diff': () => ({ diff: patch('db/1.sql', 'one') + patch('db/2.sql', read++ ? 'drop everything' : 'two'), behind_counts: {} }),
   });
   await press('Accept');

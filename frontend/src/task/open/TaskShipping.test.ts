@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import type { TaskRecord } from '../../api/types';
 import type { ShippingStageName, ShippingStageState } from '../../api/types.gen';
 import type { Way } from '../../shipping/way';
-import { alerts, control, fill, press, Refusal, serve, show, stores, wordsOf } from '../../../tests/page';
+import { alerts, control, fill, press, Refusal, serve, show, stores, wordsOf, type Answers } from '../../../tests/page';
 import { useToastStore } from '../../ui/toast';
 import { aPull, commit } from '../../../tests/shipping';
 import { aTask } from '../../../tests/task';
@@ -15,8 +15,8 @@ const NONE = { repository: 'o/r', branch: 'task/1', offered: true, pull_request:
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
-async function open(ways: Way[] | (() => Way[]), answers: Parameters<typeof serve>[0] = {}, task: Partial<TaskRecord> = {}) {
-  const server = serve({ 'GET /tasks/t1/shipping': () => ({ ways: typeof ways === 'function' ? ways() : ways }), 'GET /tasks/t1/pr': NONE, ...answers });
+async function open<Call extends string>(ways: Way[] | (() => Way[]), answers?: Answers<Call>, task: Partial<TaskRecord> = {}) {
+  const server = serve({ 'GET /tasks/t1/shipping': () => ({ ways: typeof ways === 'function' ? ways() : ways }), 'GET /tasks/t1/pr': NONE }, answers);
   await show(TaskShipping, { pinia, props: { task: aTask({ id: 't1', status: 'waiting', branch_name: 'task/1', ...task }) } });
   return server;
 }

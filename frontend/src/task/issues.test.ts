@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answer, type Answers } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
 import type { IssueList, IssueNote, TaskAbout } from '../api/types.gen';
@@ -43,7 +43,7 @@ const rows = () => [...document.querySelectorAll('[role="option"]')].map((row) =
 const box = (text: string) => [...document.querySelectorAll('label')].find((l) => wordsOf(l) === text)!.querySelector<HTMLInputElement>('input')!;
 
 /** A server with these issues, which reads any of them. */
-function server(list: unknown = LIST, over: Record<string, unknown> = {}) {
+function server<Call extends string>(list: Answer<'GET /issues'> = LIST, over?: Answers<Call>) {
   return serve({
     'GET /api/flows': [], 'GET /api/agents': [], 'POST /tasks': aTask({ id: 'n' }), 'GET /issues': list,
     'GET /issues/text': (_: never, url: URL) => {
@@ -56,8 +56,7 @@ function server(list: unknown = LIST, over: Record<string, unknown> = {}) {
       const about: TaskAbout = { kind: 'issue', source: `${owner}/${name}`, id, title: 'The export has the wrong week', url: url.searchParams.get('url')! };
       return { about, prompt: `Resolve the issue #${id} of ${owner}/${name}.` };
     },
-    ...over,
-  });
+  }, over);
 }
 const open = () => show(NewTaskDialog, { pinia, props: { open: true } });
 
@@ -163,17 +162,17 @@ describe('a task for an issue', () => {
   });
 
   it('says why there is no list', async () => {
-    let refusal: unknown = new Refusal(401, 'Not connected.', 'github_not_connected');
-    server(() => refusal);
+    let answer: Refusal | IssueList = new Refusal(401, 'Not connected.', 'github_not_connected');
+    server(() => answer);
     await open();
     await press('From an issue');
     expect(says()).toContain('GitHub is not connected.');
     expect(control('settings').getAttribute('href')).toBe('/settings?tab=github');
     await key(search(), 'Escape');
-    refusal = new Refusal(403, 'The app may not read issues.', 'issues_forbidden');
+    answer = new Refusal(403, 'The app may not read issues.', 'issues_forbidden');
     await press('From an issue');
     expect(alerts().join()).toContain('The issues could not be loaded. The app may not read issues.');
-    refusal = { issues: [], unread: [] };
+    answer = { issues: [], unread: [] };
     await press('Try again');
     expect(says()).toContain('There is no open issue.');
   });

@@ -1,7 +1,7 @@
 // What others say about a task, on the computer of the person whose task it is.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import type { Remark, TaskRecord } from '../../api/types';
 import { useTaskStore } from '../../stores/tasks';
@@ -18,11 +18,11 @@ beforeEach(() => {
 
 const remark = (id: string, text: string, over: Partial<Remark> = {}): Remark => ({ id, person: 'bo', name: 'Bo', text, sent: new Date(Date.now() - 3_600_000).toISOString(), ...over });
 
-async function open(over: Partial<TaskRecord>, answers: Parameters<typeof serve>[0] = {}) {
+async function open<Call extends string>(over: Partial<TaskRecord>, answers?: Answers<Call>) {
   const store = useTaskStore();
   const put = async (more: Partial<TaskRecord>) => { store.put(aTask({ status: 'waiting', turns: 1, ...over, ...more })); await settle(); };
   await put({});
-  const server = serve({ 'POST /tasks/t1/remarks': null, 'POST /tasks/t1/remarks/read': null, ...answers });
+  const server = serve({ 'POST /tasks/t1/remarks': null, 'POST /tasks/t1/remarks/read': null }, answers);
   await show(defineComponent(() => () => h(OverviewTab, { task: store.find('t1') as TaskRecord, events: [], usage: [] })), { pinia });
   return { server, put };
 }

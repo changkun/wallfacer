@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { alerts, aWorkspace, control, field, fill, key, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, key, later, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn, type Answers } from '../../tests/page';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
+import type { AttachedFile, Flow } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
@@ -17,9 +18,9 @@ beforeEach(() => {
   closed = 0;
   useConfigStore().server = settingsWith();
 });
-const flows = [
-  { slug: 'implement', name: 'Implement', builtin: true, steps: [{ agent_slug: 'impl' }] },
-  { slug: 'crew', name: 'Crew', builtin: true, dynamic: true, topology: { shape: 'supervised' } },
+const flows: Flow[] = [
+  { slug: 'implement', name: 'Implement', builtin: true, steps: [{ agent_slug: 'impl', agent_name: 'Implementation' }] },
+  { slug: 'crew', name: 'Crew', builtin: true, dynamic: true, topology: 'supervised', steps: [] },
 ];
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 const prompt = () => field('What the agent should do');
@@ -28,7 +29,7 @@ const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"
 
 describe('a new task', () => {
   const open = () => show(NewTaskDialog, { pinia, props: { open: true, onClose: () => { closed++; } } });
-  const server = (over: Record<string, unknown> = {}) => serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'POST /tasks': aTask({ id: 'n' }), ...over });
+  const server = <Call extends string>(over?: Answers<Call>) => serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'POST /tasks': aTask({ id: 'n' }) }, over);
 
   it('is sent with everything that was set, and the form is empty afterwards', async () => {
     const s = server();
@@ -150,14 +151,14 @@ describe('a new task', () => {
   });
 
   it('is not sent before the server has its files', async () => {
-    let arrive = (_: unknown) => {};
-    const s = server({ 'POST /attachments': () => new Promise((r) => { arrive = r; }) });
+    const { answer, give } = later<AttachedFile>();
+    const s = server({ 'POST /attachments': () => answer });
     await open();
     await fill(prompt(), 'Greet');
     await drop(prompt(), { files: [aFile('a.txt')] });
     await key(prompt(), 'Enter', { metaKey: true });
     expect(control('Add the task').title).toBe('A file is still being added.');
-    arrive(aKept('f1', 'a.txt'));
+    give(aKept('f1', 'a.txt'));
     await settle();
     await key(prompt(), 'Enter', { metaKey: true });
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', files: ['f1'] }]);

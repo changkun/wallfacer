@@ -1,6 +1,6 @@
 // The app of a task, from the first proposal to its output in a message.
 import { beforeEach, expect, it, vi } from 'vitest';
-import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import type { TaskEvent } from '../../api/types';
 import type { AppProgram, PreviewProgram } from '../../api/types.gen';
@@ -19,15 +19,14 @@ const at = (over: Partial<PreviewProgram> = {}): PreviewProgram => ({ name: 'web
 const runs = (of: string, ...programs: PreviewProgram[]) => { usePreviews().all = [{ of, started_at: started, programs }]; };
 
 /** Opens the tab. What is saved for the workspace is there afterwards. */
-async function open(programs: AppProgram[], answers: Record<string, unknown> = {}, events: TaskEvent[] = [], folders = ['/srv/app']) {
+async function open<Call extends string>(programs: AppProgram[], answers?: Answers<Call>, events: TaskEvent[] = [], folders = ['/srv/app']) {
   const state = () => { const w = aWorkspace('one', folders); return { ...w, workspace: { ...w.workspace, programs } }; };
   openWorkspace('one', folders, state());
   const server = serve({
     'GET /': state,
     'PUT /api/workspaces/one': (body: { programs: AppProgram[] }) => { programs = body.programs; return state().workspace; },
     'POST /previews/t1': { status: 'starting' }, 'DELETE /previews/t1': { status: 'ok' }, 'POST /previews/folder': { status: 'starting' },
-    ...answers,
-  });
+  }, answers);
   await show(PreviewTab, { pinia, props: { task: aTask({ status: 'waiting', worktree_paths: { '/srv/app': '/copy' } }), events } });
   return server;
 }

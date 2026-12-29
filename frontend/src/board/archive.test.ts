@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { alerts, connection, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, connection, gone, openWorkspace, press, Refusal, serve, settle, show, stores, type Answer } from '../../tests/page';
 import { aTask } from '../../tests/task';
+import type { TaskPage } from '../api/types';
 import { useTaskStore } from '../stores/tasks';
 import Toaster from '../ui/Toaster.vue';
 import ArchivedTasks from './ArchivedTasks.vue';
@@ -15,7 +16,7 @@ const later = async (check: () => void) => { await vi.waitFor(check, { timeout: 
 
 describe('the archive', () => {
   const old = (n: number) => aTask({ id: `z${n}`, title: `Old ${n}`, status: 'done', archived: true });
-  const opened = (answer: unknown) => {
+  const opened = (answer: Answer<'GET /tasks/archived'>) => {
     const server = serve({ 'GET /tasks/archived': answer });
     return { asked: () => server.calls.filter((c) => c.call === 'GET /tasks/archived').map((c) => c.query) };
   };
@@ -35,7 +36,7 @@ describe('the archive', () => {
 
   it('shows nothing that was asked for in another workspace', async () => {
     openWorkspace();
-    let answer!: (page: unknown) => void;
+    let answer!: (page: TaskPage) => void;
     opened(() => new Promise((resolve) => { answer = resolve; }));
     await show(ArchivedTasks, { pinia });
     await press('Archived tasks');
@@ -118,7 +119,7 @@ describe('a routine', () => {
   });
 
   it('says when it runs, and can be paused and run at once', async () => {
-    const server = serve({ 'PATCH /routines/r/schedule': routine({ routine_enabled: false }), 'POST /routines/r/trigger': { queued: true } });
+    const server = serve({ 'PATCH /routines/r/schedule': { id: 'r', routine_enabled: false }, 'POST /routines/r/trigger': { queued: true } });
     await show(RoutineCard, { pinia, props: { task: routine() } });
     expect(says()).toContain('in 30m');
     await press('Runs “Tidy up” on schedule');

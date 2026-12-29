@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Refusal, alerts, serve, settle, show, stores } from '../../tests/page';
+import { alerts, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import Toaster from '../ui/Toaster.vue';
@@ -54,11 +54,11 @@ describe('a task that is dropped in another place', () => {
     const of = (one: string) => board.columns.backlog.all.find((c) => c.id === one)!;
     return board.drop(of(id), [...order].map(of));
   };
-  const moves = (id: string) => ({ [`POST /tasks/${id}/move`]: () => aTask({ id, position: 9, tags: ['ui'] }) });
+  const moves = { 'POST /tasks/{id}/move': (_: unknown, url: URL) => aTask({ id: url.pathname.split('/').at(-2), position: 9, tags: ['ui'] }) };
 
   it('moves in one step, and shows it before the server has answered', async () => {
     useTaskStore().replace(backlog());
-    const server = serve(moves('a'));
+    const server = serve(moves);
     const done = drop('a', 'bcad');
     expect(all()).toBe('bcad');
     await done;
@@ -67,7 +67,7 @@ describe('a task that is dropped in another place', () => {
 
   it('can become the first', async () => {
     useTaskStore().replace(backlog());
-    const server = serve(moves('d'));
+    const server = serve(moves);
     await drop('d', 'dabc');
     expect(server.sent('POST /tasks/d/move')).toEqual([{ after: null }]);
   });
@@ -75,7 +75,7 @@ describe('a task that is dropped in another place', () => {
   it('leaves the tasks that the filter hides where they are', async () => {
     useTaskStore().replace(backlog());
     board.filterByTag('ui');
-    const server = serve({ ...moves('d'), ...moves('a') });
+    const server = serve(moves);
     void drop('d', 'adc');
     expect(all()).toBe('adbc');
     void drop('a', 'dac');

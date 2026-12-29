@@ -74,7 +74,8 @@ describe('the board', () => {
   });
 
   it('asks again how far the others are behind when a task is done', async () => {
-    const server = serve({ 'GET /tasks/behind': () => ({ behind: { w: server.calls.filter((c) => c.call.endsWith('/behind')).length } }) });
+    let asked = 0;
+    serve({ 'GET /tasks/behind': () => ({ behind: { w: ++asked } }) });
     await board([{ id: 'w', status: 'waiting' }, { id: 'd', status: 'committing' }]);
     expect(column('Waiting').textContent).toContain('1 commit behind');
     useTaskStore().put(aTask({ id: 'd', status: 'done' }));
@@ -110,7 +111,7 @@ describe('the board', () => {
 
 describe('the order of the backlog', () => {
   const link = (id: string) => column('Backlog').querySelector<HTMLElement>(`[data-task="${id}"] [data-card-link]`)!;
-  const place = (id: string) => `POST /tasks/${id}/move`;
+  const place = <Id extends string>(id: Id) => `POST /tasks/${id}/move` as const;
   const at = (...ids: string[]) => ids.map((id, position) => ({ id, position, kind: id === 'r' ? 'routine' as const : undefined }));
   const arrow = (name: string) => key(document.activeElement!, name, { altKey: true });
 
@@ -146,7 +147,7 @@ describe('the order of the backlog', () => {
   });
 
   it('is changed with Alt and the arrows, and the card keeps the focus', async () => {
-    const server = serve({ [place('c')]: (_: unknown) => useTaskStore().find('c') });
+    const server = serve({ [place('c')]: () => useTaskStore().find('c')! });
     await board(at('a', 'b', 'c'));
     link('c').focus();
     await arrow('ArrowUp');
@@ -164,7 +165,7 @@ describe('the order of the backlog', () => {
   it('stays what the server knows when a key is pressed again before it has answered', async () => {
     let answer = () => {};
     const answered = new Promise<void>((resolve) => { answer = resolve; });
-    const server = serve({ [place('c')]: async (_: unknown) => { await answered; return useTaskStore().find('c'); } });
+    const server = serve({ [place('c')]: async () => { await answered; return useTaskStore().find('c')!; } });
     await board(at('a', 'b', 'c'));
     link('c').focus();
     await arrow('ArrowUp');
