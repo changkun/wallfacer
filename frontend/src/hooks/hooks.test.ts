@@ -1,18 +1,17 @@
 // What runs by itself in the life of a task, as a person sets it for a workspace.
 import { beforeEach, expect, it } from 'vitest';
 import type { FoundHook, Hooks, ShippingWhen } from '../api/types.gen';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, stores, wordsOf } from '../../tests/page';
+import { showSettings } from '../../tests/settings';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); openWorkspace(); });
 
 const PUT = 'PUT /api/workspaces/two';
 
-/** Opens the settings of a workspace with these folders and hooks, and gives what is saved in them. */
+/** Opens the hooks of a workspace with these folders and hooks, and gives what is saved in them. */
 async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<string, Hooks> = {}, { answer, found = [], release = 'none' }: { answer?: Refusal; found?: FoundHook[]; release?: ShippingWhen } = {}) {
   const two = { ...aWorkspace('two', folders).workspace, shipping: { land: 'here' as const, release, command: '' }, hooks, hooks_of };
   useWorkspacesStore().workspaces = [two];
@@ -22,9 +21,7 @@ async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<s
     'GET /api/organizations': joined([]), 'GET /hooks/proposals': { hooks: found }, 'GET /hooks': { files: [] }, 'GET ': () => ({ ...aWorkspace('two', folders), workspace: now }),
     [PUT]: (body: object) => answer ?? (now = { ...now, ...body }),
   });
-  await show(WorkspaceDialog, { pinia });
-  useUiStore().editWorkspaceId = 'two';
-  await settle();
+  await showSettings(pinia, 'hooks', 'two');
   return { saved: () => server.sent(PUT) };
 }
 const row = (name = 'Before merging') => document.querySelector<HTMLElement>(`[role="group"][aria-label="${name}"]`)!;
@@ -118,21 +115,21 @@ it('has the hooks of a new working copy, with the files that make them run again
   await add('After checkout');
   await fill(field('Command'), 'npm ci');
   await press('More options');
-  await fill(field('Rerun if changed'), ' package-lock.json, .npmrc ,');
+  await fill(field('Watched files'), ' package-lock.json, .npmrc ,');
   await press('Save');
   const install = { run: 'npm ci', again: ['package-lock.json', '.npmrc'] };
   expect(saved()).toEqual([{ hooks: { landing: [{ run: 'make check' }], made: [install] } }]);
   expect(hooks('After checkout')).toEqual(['npm ci']);
 
   await press('npm ci');
-  expect((field('Rerun if changed') as HTMLInputElement).value).toBe('package-lock.json, .npmrc');
-  await fill(field('Rerun if changed'), '');
+  expect((field('Watched files') as HTMLInputElement).value).toBe('package-lock.json, .npmrc');
+  await fill(field('Watched files'), '');
   await press('Save');
   expect(saved().at(-1)).toEqual({ hooks: { landing: [{ run: 'make check' }], made: [{ run: 'npm ci' }] } });
 
   await press('make check');
   await press('More options');
-  expect(() => field('Rerun if changed')).toThrow(); // it runs each time
+  expect(() => field('Watched files')).toThrow(); // it runs each time
 });
 
 it('has the hooks for after a merge, whose commands can read secrets', async () => {
@@ -163,13 +160,13 @@ it('has a new task follow a merge, which has the limits of a task', async () => 
 
 it('has the hooks for after a release where a version tag makes one', async () => {
   await settings(['/srv/api']);
-  expect(row('After a release')).toBeNull();
+  expect(row('After release')).toBeNull();
   document.body.innerHTML = '';
   await settings(['/srv/api'], { released: [{ run: 'npm publish' }] }); // they are there, whatever makes a release
-  expect(hooks('After a release')).toEqual(['npm publish']);
+  expect(hooks('After release')).toEqual(['npm publish']);
   document.body.innerHTML = '';
   const { saved } = await settings(['/srv/api'], {}, {}, { release: 'tag' });
-  await add('After a release');
+  await add('After release');
   await fill(field('Command'), 'npm publish');
   await press('Save');
   expect(saved()).toEqual([{ hooks: { released: [{ run: 'npm publish' }] } }]);
@@ -203,7 +200,7 @@ it('takes an instruction for an agent once there is work to look at', async () =
   expect(() => control('Agent', row('After checkout'))).toThrow();
   await press('Cancel');
 
-  await add('When the agent is done');
+  await add('Agent done');
   await fill(field('Command'), 'make test');
   await press('Agent');
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
@@ -214,7 +211,7 @@ it('takes an instruction for an agent once there is work to look at', async () =
   await press('Save');
   const simplify = { ask: 'Simplify it.\nThe tests stay.', changes: true };
   expect(saved()).toEqual([{ hooks: { done: [simplify] } }]);
-  expect(hooks('When the agent is done')).toEqual(['Simplify it.']);
+  expect(hooks('Agent done')).toEqual(['Simplify it.']);
 
   await press('Simplify it.');
   expect(control('Read and write').getAttribute('aria-pressed')).toBe('true');

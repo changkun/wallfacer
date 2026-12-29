@@ -8,20 +8,27 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 
 | Switch | What Wallfacer does by itself |
 |---|---|
-| **Create tasks from errors** | With a [source of errors](shipping.md#in-production): puts each new error in production into the backlog. |
-| **Start tasks** | As many as may run at the same time. |
-| **Test each result** | An agent checks what another one did. |
-| **Review each result** | Agents argue about it, in place of the test. |
-| **Merge finished work** | Merges the work of finished tasks, or opens their pull requests. When results are tested or reviewed, only those that passed. |
-| **Fix failed checks** | With a repository on GitHub: sends the agent what failed, conflicts of its pull request, and reviews of people who may write to the repository. |
+| **Issues** | With [GitHub](configuration.md#github) or [Linear](configuration.md#linear): puts each open issue with a label that you choose into the backlog. |
+| **Errors** | With a [source of errors](shipping.md#in-production): puts each new error in production into the backlog. |
+| **Start** | As many as may run at the same time. |
+| **Test** | An agent checks what another one did. |
+| **Review** | Agents argue about it, in place of the test. |
+| **Merge** | Merges the work of finished tasks, or opens their pull requests. When results are tested or reviewed, only those that passed. |
+| **Fix** | With a repository on GitHub: sends the agent what failed, conflicts of its pull request, and reviews of people who may write to the repository. |
 
 Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
+
+### Creating tasks from issues
+
+Switch it on and enter a label. Each open issue with this label becomes one task, as if you had chosen it [in the form](board.md#a-task-from-an-issue). Issues that are assigned to somebody else are left out.
+
+Set the label only on issues that you have read. On GitHub it counts when it was set by somebody who may write to the repository. If a stranger changes the issue after that, set the label again.
 
 ### Creating tasks from errors
 
 A new error becomes a task in the backlog, with a link to the error. Each error gets one task, and at most ten are created in 24 hours. Errors from before you switched this on and addresses that are down stay on the page [Shipping](shipping.md#in-production).
 
-The text of an error can contain what a stranger has typed. When **Start tasks** is on too, an agent reads it before you do.
+The text of an error can contain what a stranger has typed. When **Start** is on too, an agent reads it before you do.
 
 ### Starting tasks
 
@@ -45,11 +52,11 @@ Every waiting task that has not been tested gets a test, once its working copy i
 
 ### Reviewing
 
-Every waiting task with a session of its agent gets a review, two at the same time at most. The review takes the place of the test for these tasks; one without a session is tested instead, if **Test each result** is on. See [How a review works](#how-a-review-works). Reviews do not run on Windows yet, so **Review each result** cannot be switched on there.
+Every waiting task with a session of its agent gets a review, two at the same time at most. The review takes the place of the test for these tasks; one without a session is tested instead, if **Test** is on. See [How a review works](#how-a-review-works). Reviews do not run on Windows yet, so **Review** cannot be switched on there.
 
 ### Merging
 
-A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review each result** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be free of conflicts. When the branch has moved on, the work is synced with it on its way there, and the [hooks](workspaces.md#hooks) before the merge check the result. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
+A waiting task is [merged](board.md#merging) when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be free of conflicts. When the branch has moved on, the work is synced with it on its way there, and the [hooks](workspaces.md#hooks) before the merge check the result. A task whose test failed is never merged by itself, and neither is one whose work could not be merged and waits for you.
 
 A task with a [requirement](board.md#checks) that is **Not checked**, or was checked **Before the last change**, waits for you as well, also when its test passed. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Merge the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
 
@@ -59,7 +66,7 @@ So does a task with a [hook](workspaces.md#when-the-agent-is-done) that has not 
 
 #### Files that a person always looks at
 
-Some changes should never be merged without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
+Some changes should never be merged without you, such as those to a database. Enter their files under **Files**, on the page **Shipping** of the [settings of the workspace](workspaces.md#changing-one), one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
 
 A task that changes one of them is tested and reviewed as usual, but not merged by itself. Its card says how many files wait for you. When you press **Merge**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
 
@@ -67,7 +74,7 @@ An [organization](rules.md) can name such files too. Those of both count. A chan
 
 ### Fixing failed checks
 
-This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does.
+This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix** on the page [Shipping](shipping.md#when-the-branch-fails) does.
 
 - Everything is sent once. If the branch still fails after a repair, the next step is yours.
 - An agent that has had its [turns without you](board.md#messages-between-tasks) stops, and its card has "Paused after 5 turns". What failed then waits for your next message.
@@ -108,15 +115,15 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 
 | What the card says | Kind | Tried again |
 |---|---|---|
-| The agent stopped unexpectedly | `container_crash` | twice |
-| Sync with the base branch failed | `sync_error` | twice |
-| The working copy could not be set up | `worktree_setup` | once |
-| A hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
-| The changes could not be committed | `commit_error` | no |
-| The agent did not respond | `silent` | no; the task waits for you |
+| Agent crashed | `container_crash` | twice |
+| Sync failed | `sync_error` | twice |
+| Setup failed | `worktree_setup` | once |
+| Hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
+| Commit failed | `commit_error` | no |
+| No response | `silent` | no; the task waits for you |
 | Stopped | `stopped` | no; you stopped the agent, and the task waits for you |
-| The agent reported an error | `agent_error` | no |
-| No access to the model | `model_credential_missing` | no |
+| Agent error | `agent_error` | no |
+| No model access | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |
 
 **Retry** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task whose agent reported an error usually needs a clearer text or a smaller scope.
@@ -127,7 +134,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 
 **Agents that cannot be started stop everything new.** When five starts in a row have failed, no task is started and no crash is retried for 30 seconds. `WALLFACER_CONTAINER_CB_THRESHOLD` and `WALLFACER_CONTAINER_CB_OPEN_SECONDS` change the two numbers.
 
-**After an answer that was cut off, no more tasks are started.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money, and **Start tasks** is switched off. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch it on again.
+**After an answer that was cut off, no more tasks are started.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money, and **Start** is switched off. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch it on again.
 
 **Long output is cut.** Of each turn, 8 MB are kept; `WALLFACER_MAX_TURN_OUTPUT_BYTES` changes that. The task says where something is missing.
 

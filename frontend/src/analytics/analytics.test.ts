@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import type { SpanStatsResponse, StatsResponse } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores, type Answers, type Said } from '../../tests/page';
 import AnalyticsTab from './AnalyticsTab.vue';
 
@@ -53,7 +52,7 @@ afterEach(() => vi.useRealTimers());
 
 it('has rows that add up to the total in each table of costs', async () => {
   await open();
-  for (const title of ['By activity', 'By task status', 'By folder']) {
+  for (const title of ['By activity', 'By status', 'By folder']) {
     const rows = rowsOf(title);
     const cost = (row: string[]) => Number(row[1].slice(1));
     expect(rows.at(-1)![0]).toBe('Total');
@@ -64,16 +63,16 @@ it('has rows that add up to the total in each table of costs', async () => {
 it('names the rows in words and leaves out those without use', async () => {
   await open();
   expect(rowsOf('By activity').map((r) => r[0])).toEqual(['Implementation', 'Test summary', 'Not recorded', 'Total']);
-  expect(rowsOf('By task status').map((r) => r[0])).toEqual(['Done', 'Chats', 'Total']);
+  expect(rowsOf('By status').map((r) => r[0])).toEqual(['Done', 'Chats', 'Total']);
   expect(rowsOf('By folder').map((r) => r[0])).toEqual(['shop', 'No folder', 'Total']);
-  expect(rowsOf('Why tasks failed')).toEqual([['The agent reported an error', '1', '$0.25']]);
-  expect(rowsOf('Most expensive tasks')).toEqual([['Add a cart', 'Done', '$1.25']]);
+  expect(rowsOf('Failures')).toEqual([['The agent reported an error', '1', '$0.25']]);
+  expect(rowsOf('Top tasks')).toEqual([['Add a cart', 'Done', '$1.25']]);
   expect(control('Add a cart').getAttribute('href')).toContain('task=task-1');
 });
 
 it('tells what was read from the cache from what was written to it', async () => {
   await open();
-  expect(tiles()).toMatchObject({ 'Cache read': '235k', 'Cache written': '325k', 'Output tokens': '1.2M' });
+  expect(tiles()).toMatchObject({ 'Cache read': '235k', 'Cache written': '325k', Output: '1.2M' });
 });
 
 it('has a row for the chats of each workspace that had any, and shows no key', async () => {
@@ -96,12 +95,12 @@ it('has one period for the page, which starts as set and stays in the address', 
 
 it('says that the days of all time are only the last 30', async () => {
   await open('/settings?tab=analytics&days=0');
-  expect(card('Cost per day, last 30 days')).toBeTruthy();
+  expect(card('Daily cost, last 30 days')).toBeTruthy();
 });
 
 it('shows the value of a day with the arrow keys and on hover, and all of them in a table', async () => {
   await open();
-  const chart = card('Cost per day').querySelector<HTMLElement>('[tabindex="0"]')!;
+  const chart = card('Daily cost').querySelector<HTMLElement>('[tabindex="0"]')!;
   chart.focus();
   await settle();
   expect(words(chart)).toBe('Dec 25 $0.50');
@@ -109,14 +108,14 @@ it('shows the value of a day with the arrow keys and on hover, and all of them i
   expect(words(chart)).toBe('Dec 24 $1.50');
   await key(chart, 'ArrowLeft');
   expect(words(chart)).toBe('Dec 24 $1.50');
-  expect(rowsOf('Cost per day')).toEqual([['Dec 24', '$1.50'], ['Dec 25', '$0.50']]);
+  expect(rowsOf('Daily cost')).toEqual([['Dec 24', '$1.50'], ['Dec 25', '$0.50']]);
 });
 
 it('says so when nothing was spent, and leads to all time', async () => {
   await open('/settings?tab=analytics', { 'GET /stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '0' ? SPENDING : NOTHING) });
   expect(words()).toContain('No spend in this period.');
   expect(document.querySelector('table')).toBeNull();
-  await press('Show all time');
+  await press('All time');
   expect(card('By folder')).toBeTruthy();
 });
 
@@ -126,16 +125,16 @@ it('says that loading failed, and tries again', async () => {
   expect(alerts()[0]).toContain('The costs could not be loaded. The data folder cannot be read.');
   expect(document.querySelector('table')).toBeNull();
   down = false;
-  await press('Try again');
+  await press('Retry');
   expect(card('By folder')).toBeTruthy();
 });
 
 it('writes times in one way, and names the steps in the order of a task', async () => {
   await open('/settings?tab=analytics&view=time');
-  expect(rowsOf('Steps of a task').map((r) => r.slice(0, 5))).toEqual([
-    ['Agent process', '2', '1m 5s', '1m 5s', '1m 5s'], ['Commit', '2', '1.5s', '1.5s', '1.5s'], ['Other', '2', '10ms', '10ms', '10ms'],
+  expect(rowsOf('Steps').map((r) => r.slice(0, 5))).toEqual([
+    ['Process', '2', '1m 5s', '1m 5s', '1m 5s'], ['Commit', '2', '1.5s', '1.5s', '1.5s'], ['Other', '2', '10ms', '10ms', '10ms'],
   ]);
-  expect(tiles()).toMatchObject({ 'Success rate': '67%', 'Median time': '1m 5s', '95th percentile': '–' });
+  expect(tiles()).toMatchObject({ Success: '67%', Median: '1m 5s', '95th percentile': '–' });
 });
 
 it('takes the numbers of the last period away when those of the next cannot be loaded', async () => {
@@ -155,15 +154,6 @@ it('shows the numbers of the workspace that is open', async () => {
   await settle();
   expect(document.querySelector('table')).toBeNull();
   answer = { ...SPENDING, task_count: 77 };
-  await press('Try again');
+  await press('Retry');
   expect(tiles().Tasks).toBe('77');
-});
-
-it('says what is missing while no workspace is open', async () => {
-  const server = serve({});
-  const pinia = stores();
-  useOpenWorkspaceStore().state = null;
-  await show(AnalyticsTab, { pinia, at: '/settings?tab=analytics' });
-  expect(words()).toBe('Open a workspace to see its costs.');
-  expect(server.calls).toEqual([]);
 });

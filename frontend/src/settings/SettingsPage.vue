@@ -1,10 +1,14 @@
 <script setup lang="ts">
-// What holds for this computer, one subject on a page, and what the open workspace spent.
-// The address names the open page (?tab=), so a link can lead to it and a reload stays on it.
-import { computed } from 'vue';
+// The settings, one subject on a page: those of the person, those of a workspace, what the
+// console is connected to, and this computer.
+// The address names the open page (?tab=), so a link can lead to it and a reload stays on it. It
+// names the workspace too (?of=) when that is not the one on screen.
+import { computed, nextTick, watch, type Component } from 'vue';
 import { useRoute } from 'vue-router';
 import AnalyticsTab from '../analytics/AnalyticsTab.vue';
+import WorkspacesProblem from '../shell/WorkspacesProblem.vue';
 import { useWorkspacesStore } from '../stores/workspaces';
+import EmptyPage from '../ui/EmptyPage.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageList from '../ui/PageList.vue';
 import AboutTab from './AboutTab.vue';
@@ -20,45 +24,61 @@ import NotificationsTab from './NotificationsTab.vue';
 import OrganizationsTab from './OrganizationsTab.vue';
 import RecordingTab from './RecordingTab.vue';
 import StorageTab from './StorageTab.vue';
+import { isOfWorkspace, useWorkspacePages, WORKSPACE_PANELS } from './workspace/pages';
 
-const PANELS = {
+const PANELS: Record<string, Component> = {
   execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab, analytics: AnalyticsTab,
   github: GithubTab, linear: LinearTab, calendars: CalendarsTab, organizations: OrganizationsTab,
   devices: DevicesTab, recording: RecordingTab, storage: StorageTab, backup: BackupTab, about: AboutTab,
+  ...WORKSPACE_PANELS,
 };
-type Id = keyof typeof PANELS;
-const entry = (id: Id, label: string) => ({ id, label, to: { path: '/settings', query: { tab: id } } });
-const GROUPS = [
-  {
-    name: 'General',
-    entries: [
-      entry('execution', 'Execution'), entry('models', 'Models'), entry('appearance', 'Appearance'), entry('notifications', 'Notifications'),
-      entry('analytics', 'Analytics'),
-    ],
-  },
-  { name: 'Connections', entries: [entry('github', 'GitHub'), entry('linear', 'Linear'), entry('calendars', 'Calendars'), entry('organizations', 'Organizations')] },
-  { name: 'This computer', entries: [entry('devices', 'Devices'), entry('recording', 'Recording'), entry('storage', 'Storage'), entry('backup', 'Backup'), entry('about', 'About')] },
-];
-const ENTRIES = GROUPS.flatMap((g) => g.entries);
 /** Names that links from elsewhere may still use. */
-const EARLIER: Record<string, Id> = { harness: 'models', sandbox: 'models' };
+const EARLIER: Record<string, string> = { harness: 'models', sandbox: 'models' };
 
 const route = useRoute();
-const open = computed(() => {
-  const asked = String(route.query.tab);
-  return ENTRIES.find((e) => e.id === (EARLIER[asked] ?? asked)) ?? ENTRIES[0];
-});
-// The other pages are the same in every workspace.
 const workspaces = useWorkspacesStore();
-const whose = computed(() => (open.value.id === 'analytics' && workspaces.activeName ? `Workspace ${workspaces.activeName}` : undefined));
+const { named, workspace, name, mark, pages } = useWorkspacePages();
+
+// The list stays that of the workspace, whichever page is opened next.
+const entry = ({ id, label }: { id: string; label: string }) => ({ id, label, to: { path: '/settings', query: { tab: id, ...(named.value && { of: named.value }) } } });
+const group = (title: string, ...entries: [string, string][]) => ({ name: title, entries: entries.map(([id, label]) => entry({ id, label })) });
+const groups = computed(() => [
+  group('Preferences', ['execution', 'Execution'], ['models', 'Models'], ['appearance', 'Appearance'], ['notifications', 'Notifications']),
+  ...(workspace.value ? [{
+    name: name.value, mark: mark.value,
+    // The costs are known of the workspace on screen.
+    entries: [...pages.value, ...(workspaces.isActive(workspace.value.id) ? [{ id: 'analytics', label: 'Analytics' }] : [])].map(entry),
+  }] : []),
+  group('Connections', ['github', 'GitHub'], ['linear', 'Linear'], ['calendars', 'Calendars'], ['organizations', 'Organizations']),
+  group('This computer', ['devices', 'Devices'], ['recording', 'Recording'], ['storage', 'Storage'], ['backup', 'Backup'], ['about', 'About']),
+]);
+
+const asked = computed(() => EARLIER[String(route.query.tab)] ?? String(route.query.tab));
+/** The page to show, and none when the workspace whose page is asked for is not there. */
+const open = computed(() => {
+  const entries = groups.value.flatMap((g) => g.entries);
+  const find = (id: string) => entries.find((e) => e.id === id);
+  return find(asked.value) ?? (isOfWorkspace(asked.value) || asked.value === 'analytics' ? find('workspace') : entries[0]);
+});
+const about = computed(() => (open.value && isOfWorkspace(open.value.id) ? { key: `${open.value.id} ${workspace.value!.id}`, workspace: workspace.value } : {}));
+
+// A link can name a control of the page, on which it is then.
+watch([() => route.hash, () => open.value?.id], async ([hash]) => {
+  if (!hash) return;
+  await nextTick();
+  document.getElementById(hash.slice(1))?.focus();
+}, { immediate: true });
 </script>
 
 <template>
-  <PageList label="Settings" choice="Page of the settings" :groups="GROUPS" :open="open.id">
-    <PageFrame :title="open.label" :description="whose">
+  <PageList v-slot="{ narrow }" label="Settings" choice="Page of the settings" :groups="groups" :open="open?.id ?? asked">
+    <!-- The list has the name of the workspace, and so has its first page. -->
+    <PageFrame :title="open?.label" :description="narrow && about.workspace && open?.id !== 'workspace' ? name : undefined">
       <!-- Kept alive: what is typed on one page is still there after a look at another.
            Analytics and Storage have nothing typed, and count again at each look. -->
-      <div class="settings-tab"><KeepAlive exclude="AnalyticsTab,StorageTab"><component :is="PANELS[open.id]" /></KeepAlive></div>
+      <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab,StorageTab"><component :is="PANELS[open.id]" v-bind="about" /></KeepAlive></div>
+      <WorkspacesProblem v-else-if="workspaces.error" />
+      <EmptyPage v-else :line="named ? 'Workspace not found' : 'No workspace open'" />
     </PageFrame>
   </PageList>
 </template>

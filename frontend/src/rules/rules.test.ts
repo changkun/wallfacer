@@ -2,20 +2,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settingsWith } from '../../tests/models';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answer } from '../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, switched, wordsOf, type Answer } from '../../tests/page';
 import { underRules } from '../../tests/rules';
+import { showSettings } from '../../tests/settings';
 import { aTask } from '../../tests/task';
-import type { Task, WorkspaceState } from '../api/types';
+import type { Task } from '../api/types';
 import AutomationMenu from '../board/AutomationMenu.vue';
 import TaskCard from '../board/TaskCard.vue';
 import ChatComposer from '../chat/ChatComposer.vue';
 import RoutineCard from '../board/RoutineCard.vue';
 import RoutineList from '../routines/RoutineList.vue';
 import { useLiveTasks } from '../shell/useLiveTasks';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import { useRulesStore } from './rules';
@@ -30,23 +29,23 @@ beforeEach(() => {
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString();
 
 describe('the automation', () => {
-  const on: WorkspaceState['automation'] = { autoimplement: true, autotest: false, review: false, autosubmit: true, repair: false, errors: false };
+  const on = switched('autoimplement', 'autosubmit');
 
   it('shows a switch that a rule holds back as off, with whose rule it is', async () => {
     openWorkspace('one', ['/srv/app'], { automation: on });
     underRules({ alone: 'start' }, { idle: ['autosubmit', 'autotest', 'review'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    const submit = control('Merge finished work') as HTMLButtonElement;
+    const submit = control('Merge') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
     expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
-    const implement = control('Start tasks') as HTMLButtonElement;
+    const implement = control('Start') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 
     // It is what the person has chosen that comes back.
     useRulesStore().here = null;
     await settle();
-    expect(control('Merge finished work').getAttribute('aria-checked')).toBe('true');
+    expect(control('Merge').getAttribute('aria-checked')).toBe('true');
   });
 
   it('is off on its button when rules hold all of it back', async () => {
@@ -104,18 +103,16 @@ describe('a choice of the model', () => {
 
 describe('the settings of a workspace', () => {
   const settings = async (id: string, answer: Answer<'GET /rules/holders'> = { holders: {} }) => {
-    serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] }, 'GET /rules/holders': answer });
+    serve({ 'GET /api/organizations': joined(), 'GET /rules/holders': answer });
     useWorkspacesStore().workspaces = ['one', 'two'].map((w) => aWorkspace(w, ['/srv/app', '/srv/tool']).workspace);
-    await show(WorkspaceDialog, { pinia });
-    useUiStore().editWorkspaceId = id;
-    await settle();
-    return document.querySelector('.app-dialog')!;
+    await showSettings(pinia, 'team', id);
+    return document.querySelector('main')!;
   };
 
   it('have the rules, and what they change here', async () => {
     underRules({ land: 'pull', recorded: true, firm: ['land'] }, { lands: { '/srv/app': 'pull' } });
     const dialog = await settings('one');
-    expect(dialog.textContent).toContain('Rules of Acme');
+    expect(dialog.querySelector('section[aria-label="Rules"]')).not.toBeNull();
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
       expect.stringMatching(/^Changes are merged by pull request \(no exceptions\) ?In app, changes are merged by pull request, overriding the Shipping setting\.$/), 'Commits record who approved the work',
     ]);
@@ -138,7 +135,7 @@ describe('the settings of a workspace', () => {
 
   it('do not have them for another workspace than the one that is open', async () => {
     underRules({ land: 'pull' });
-    expect((await settings('two')).textContent).not.toContain('Rules of Acme');
+    expect((await settings('two')).querySelector('section[aria-label="Rules"]')).toBeNull();
   });
 });
 

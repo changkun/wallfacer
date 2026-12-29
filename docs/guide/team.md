@@ -7,7 +7,7 @@ Your computer has to be [connected to a server](plan.md#connecting-to-a-server) 
 ## Sharing a board
 
 1. Open the settings of the workspace, with the gear beside it in the menu.
-2. Under **Team**, press **Share…**. The question before it says what goes to the server.
+2. On the page **Team**, press **Share…**. The question before it says what goes to the server.
 
 The workspace then shows the board of the team. Its open tasks are on it, as yours. What is finished stays on your computer, and so do its [routines](routines.md).
 
@@ -45,7 +45,7 @@ A card that says **Only on this computer** has not reached the server. This is n
 
 ### Handing a task over
 
-**Hand over…** in an open task gives it to somebody, or to whoever wants it. If its agent works, it stops. What it has done is committed and pushed to a branch, `task/…`, at the host. Whoever takes the task gets the commits, the pull request if there is one, and what the team has said about it. Their agent is told that somebody has begun.
+**Assign…** in an open task gives it to somebody, or to whoever wants it. If its agent works, it stops. What it has done is committed and pushed to a branch, `task/…`, at the host. Whoever takes the task gets the commits, the pull request if there is one, and what the team has said about it. Their agent is told that somebody has begun.
 
 What you and the agent have said to each other stays on your computer, and so do files that git ignores. Work that is being merged cannot be handed over.
 
@@ -57,7 +57,7 @@ Every task has a field for messages, which all who see the board can read. In a 
 
 You are told, if [Tasks waiting for you](configuration.md#notifications) is on, when somebody writes about a task that is yours or that you wrote, when somebody asks you to take one, and when one that you wrote is finished.
 
-Agents do not get these messages. **Quote to agent** puts one into the field for your next message to the agent, where you can change it before you send it.
+Agents do not get these messages. **Quote** puts one into the field for your next message to the agent, where you can change it before you send it.
 
 ## Projects and notes
 
@@ -126,7 +126,7 @@ The page of the organization on the server has the same boards, under **Board**.
 
 ## Its name and its end
 
-The settings of the workspace have, under **Team**, the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take over**.
+The page **Team** in the settings of the workspace has the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take over**.
 
 - **Leave…** ends it for your workspace. Your open tasks stay with all that was done, and are yours alone. On the board they become unassigned, without your changes.
 - **Delete…** deletes the board for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.

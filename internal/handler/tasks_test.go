@@ -1574,7 +1574,7 @@ func TestGetWorkspace_IncludesWatcherHealth(t *testing.T) {
 		t.Fatalf("expected watcher_health to be an array, got %T", healthRaw)
 	}
 
-	wantNames := []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-review", "host", "errors"}
+	wantNames := []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-review", "host", "issues", "errors"}
 	if len(health) != len(wantNames) {
 		t.Fatalf("expected %d watcher health entries, got %d", len(wantNames), len(health))
 	}

@@ -4,13 +4,13 @@ Wallfacer is configured through the Settings page, environment variables in `~/.
 
 ## Settings page
 
-Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side; in a narrow window a list to choose from has them. A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
+Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side; in a narrow window a list to choose from has them. Those in the group with the name of a workspace are about this workspace, see [Workspaces](workspaces.md#changing-one). A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
 
 ### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
-- **Parallel tasks per workspace** (1 or more): `WALLFACER_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `WALLFACER_MAX_TEST_PARALLEL`. As many commands of [hooks](workspaces.md#hooks) run at the same time. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
-- **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
+- **Parallel**: how many **Tasks** (1 or more, `WALLFACER_MAX_PARALLEL`) and how many **Tests** (1 or more, `WALLFACER_MAX_TEST_PARALLEL`) run at the same time in each workspace. They are counted separately. As many commands of [hooks](workspaces.md#hooks) run at the same time. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
+- **Prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Prevent sleep**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
 - **Review**: how many critics look at a change, how many rounds they go at most, and how many tokens a review may use. See [How a review works](automation.md#how-a-review-works).
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
@@ -19,9 +19,9 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 
 Which models your agents use, and the accounts that have them.
 
-- **Default model**: used for tasks, chats and agents without a model of their own. If not set, Wallfacer uses the default model of the first connected account on the page.
-- **Model for tests**: tests the changes of a task. If not set, it is the model of the task.
-- **Model for titles and summaries**: also writes commit messages. If not set, it is the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model.
+- **Default**: used for tasks, chats and agents without a model of their own. If not set, Wallfacer uses the default model of the first connected account on the page.
+- **Tests**: the model that tests the changes of a task. If not set, it is the model of the task.
+- **Titles**: the model that writes titles and summaries, and also commit messages. If not set, it is the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model.
 
 An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
 
@@ -43,16 +43,16 @@ While you sign in or a test runs, it says so there as well. Below it is what the
 
 **Test** asks an agent a short question and shows whether it answers. It runs like a task and leaves no card on the board. After you have signed in or saved a key, the test runs by itself. The result is kept until Wallfacer ends, or until the settings or the sign-in of the account change.
 
-Keys and the base URL are under **Use an API key instead**. **Save** and **Discard** appear once something is changed, and **Test** then uses what you have entered, before it is saved.
+Keys and the base URL are under **API key**. **Save** and **Discard** appear once something is changed, and **Test** then uses what you have entered, before it is saved.
 
 | Account | Sign in | In place of that |
 |---|---|---|
-| **Claude** | **Sign in with Claude**, or `claude auth login` in a terminal | An API key, or a token from `claude setup-token`; the API base URL |
-| **OpenAI** | **Sign in with OpenAI**, or `codex login` in a terminal | An API key; the API base URL |
+| **Claude** | **Sign in**, or `claude auth login` in a terminal | An API key, or a token from `claude setup-token`; the API base URL |
+| **OpenAI** | **Sign in**, or `codex login` in a terminal | An API key; the API base URL |
 | **Cursor** | `cursor-agent login` in a terminal | An API key |
 | **Other providers** | In a terminal; see [below](#other-providers) | |
 
-**Sign in with Claude** and **Sign in with OpenAI** start Claude Code or Codex, which opens the page of the provider in the browser of this computer. The program keeps the sign-in and renews it, so it is the same one that you have in a terminal. If no page opens, run the command that the card shows.
+**Sign in** starts Claude Code or Codex, which opens the page of the provider in the browser of this computer. The program keeps the sign-in and renews it, so it is the same one that you have in a terminal. If no page opens, run the command that the card shows.
 
 If there is more than one way to get in, the first of these counts:
 
@@ -65,7 +65,7 @@ With the base URL of another server, only a key counts. Signing in to Claude tak
 
 A saved key is shown only in part. An empty key field keeps it; an empty base URL goes back to that of the provider.
 
-Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. Once it is there, press **Check again**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
+Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. Once it is there, press **Check**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
 
 Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.
 
@@ -84,7 +84,7 @@ Connectors that your organization has set up at claude.ai are there only with a 
 
 #### Key storage
 
-**Key storage** offers the settings file, which is the first setting, and the **System keyring**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
+**Keys** offers the settings file, which is the first setting, and the **System keyring**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
 
 The keyring has to be unlocked when you save a key and whenever an agent starts. On Linux it needs a running Secret Service and a session bus. If a key cannot be read, no agent starts and the reason is shown; Wallfacer does not fall back to the file.
 
@@ -94,24 +94,24 @@ To move the keys back into `.env`, choose **Settings file** while the keyring ca
 
 - **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
 - **Colors**: named palettes for the whole console, in both themes. `Graphite`, the default, has greys only. `Midnight` has a dark blue sidebar and `Wine` a dark red one. Stored at `wallfacer-palette`; the choice is per browser.
-- **Send chat messages with**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
+- **Send**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
 
 ### Notifications
 
 Where you get notifications while you look at something else, and what about. Under **Delivery** there is:
 
-- **This browser**: press **Allow…** and then allow them in the question of the browser. If it says **Blocked**, the browser refuses them for this address, and only you can change that there: with the icon beside the address, or in Safari in its settings, under **Websites**. A press on a notification opens what it is about. You do not get one while you look at that very page, and one is enough for several tabs. If you have not been asked yet, the first message in the page has a button **Allow** too.
+- **Browser**: press **Allow…** and then allow them in the question of the browser. If it says **Blocked**, the browser refuses them for this address, and only you can change that there: with the icon beside the address, or in Safari in its settings, under **Websites**. A press on a notification opens what it is about. You do not get one while you look at that very page, and one is enough for several tabs. If you have not been asked yet, the first message in the page has a button **Allow** too.
 - **Slack**: for when you are [away from the computer](#slack-while-you-are-away).
-- **This computer**: only on Linux with the program `notify-send`, which shows them when no browser does. On macOS and Windows a notification that no browser shows waits for the next page that you open, for up to an hour.
+- **Computer**: only on Linux with the program `notify-send`, which shows them when no browser does. On macOS and Windows a notification that no browser shows waits for the next page that you open, for up to an hour.
 
 If the browser may show them and none appears, look at the notification settings of the operating system: it can block the browser as a whole.
 
-The switches under **Notify me about** are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
+The switches under **Notify** are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
 
-- **Tasks waiting for you**: a task waits for you or has failed, work cannot be merged, a [hook](workspaces.md#after-merging-and-after-a-release) failed after a merge or a release, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is merged by itself, and a remote that does not answer, get ten minutes first.
-- **Failing checks on GitHub**: checks begin to fail on a branch that work is merged into. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after a merge.
-- **Errors and outages in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
-- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-waits-for-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
+- **Waiting**: a task waits for you or has failed, work cannot be merged, a [hook](workspaces.md#after-merging-and-after-a-release) failed after a merge or a release, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is merged by itself, and a remote that does not answer, get ten minutes first.
+- **Checks**: checks begin to fail on a branch that work is merged into. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after a merge.
+- **Errors**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
+- **Daily**: how many events you have today, what [waits for you](schedule.md#what-waits-for-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
 
@@ -119,7 +119,7 @@ You are told of each thing once. Several that come together are one notification
 
 Slack brings a notification to your phone when you are not at the computer. It gets one when nobody has used Wallfacer for two minutes, and none that you have seen here: once you use the page again, what waits is not sent. Notifications that come together are one message.
 
-1. Press **Connect…** and **Create Slack app**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
+1. Press **Connect…** and **Create app**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
 2. In the app, open **Incoming Webhooks** and switch on **Activate Incoming Webhooks**, if it is off. Press **Add New Webhook to Workspace**, choose your own name and press **Allow**. An administrator of your Slack may have to approve the app.
 3. Copy the address under **Webhook URLs for Your Workspace**, enter it here and press **Connect**. A first message arrives at once.
 
@@ -129,20 +129,20 @@ The address is a secret, because whoever has it can write to that place. It is k
 
 ### Analytics
 
-What the open workspace spent, and how long its tasks took. This page is about one workspace; the others hold for all. See [Oversight and Analytics](oversight.md#the-workspace).
+What the open workspace spent, and how long its tasks took. The page is among those of the workspace. See [Oversight and Analytics](oversight.md#the-workspace).
 
 ### GitHub
 
 Connects your GitHub account through a GitHub app of your own, which you create once.
 
-1. Under **GitHub app**, press **Create a GitHub app with device flow**. It opens the form on GitHub with the permissions filled in. Switch on **Enable Device Flow** there, keep **Expire user authorization tokens** on, and create the app.
+1. Under **GitHub app**, press **Create**. It opens the form on GitHub with the permissions filled in. Switch on **Enable Device Flow** there, keep **Expire user authorization tokens** on, and create the app.
 2. Enter the **Client ID** of the app, and what follows `/apps/` in its address as its name. For a GitHub Enterprise Server, enter its address too. Press **Save**.
 
 Then connect your account:
 
 1. Press **Connect**. The page shows a code.
-2. Press **Open GitHub**, enter the code there and allow the app. It can be another device.
-3. The page shows the name of your account. **Choose repositories** opens the page on GitHub where you give the app the repositories that it may reach.
+2. Press **Open**, enter the code there and allow the app. It can be another device.
+3. The page shows the name of your account. **Repositories** opens the page on GitHub where you give the app the repositories that it may reach.
 
 **Disconnect** deletes the connection from this computer. The app stays allowed on GitHub until you remove it on the page that is offered then.
 
@@ -156,14 +156,14 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 
 Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
 
-1. Press **Create a key with read and write access**. It opens the page of your account in Linear where you create a personal key. With a key that only reads, issues are listed and stay open when the work is merged.
+1. Press **Create key**. It opens the page of your account in Linear where you create a personal key. With a key that only reads, issues are listed and stay open when the work is merged.
 2. Enter the key and press **Connect**. Wallfacer tries the key at once and shows whose it is.
 
 Wallfacer sees the issues that you see, and what it closes carries your name. The key is kept where the [API keys](#key-storage) are, in the keyring or in the file `linear.secret`, and is not shown again. Agents do not get it. A person has one key here, so the issues are those of one workspace of Linear.
 
 **Disconnect** deletes the key from this computer. It stays valid in Linear until you remove it there.
 
-The issues of all your teams are offered at first. **Linear teams** in the [settings of a workspace](workspaces.md#changing-one) chooses some of them.
+The issues of all your teams are offered at first. The page **Linear teams** of a [workspace](workspaces.md#changing-one) chooses some of them.
 
 ### Calendars
 
@@ -175,9 +175,9 @@ The organizations that this computer has joined, each with its server and as who
 
 - **Join** takes the address of a server. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 - **Leave** disconnects this computer from one. You are still a member, and your workspaces stay.
-- **Sync boards, rules and comments** is on by default. While it is off, nothing is sent to any of them.
+- **Sync** sends boards, rules and comments, and is on by default. While it is off, nothing is sent to any of them.
 
-If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
+If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments**.
 
 ### Recording
 
@@ -189,16 +189,16 @@ How speech is transcribed when you [record a note](notes.md#recording) or [dicta
 |---|---|
 | **Off** | The default. Recordings are kept and can be transcribed later. Fields have no microphone. |
 | **This computer** | The program `whisper-cli` of [whisper.cpp](https://github.com/ggml-org/whisper.cpp) transcribes. Nothing leaves this computer. |
-| **Transcription service** | Each recording is sent to a service, with the title of the note and the names of its people, which it needs to write them correctly. The voices of others are then with that company. |
+| **Service** | Each recording is sent to a service, with the title of the note and the names of its people, which it needs to write them correctly. The voices of others are then with that company. |
 
-For **This computer**, install the program, on macOS with `brew install whisper.cpp`, and download a model: a file whose name begins with `ggml-`. [The page of the models](https://huggingface.co/ggerganov/whisper.cpp) has them. A larger one makes fewer mistakes and takes longer. The list shows the models in `~/.cache/whisper.cpp`, in `~/whisper.cpp/models` and beside the program; **Other file…** takes one from elsewhere.
+For **This computer**, install the program, on macOS with `brew install whisper.cpp`, and download a model: a file whose name begins with `ggml-`. [The page of the models](https://huggingface.co/ggerganov/whisper.cpp) has them. A larger one makes fewer mistakes and takes longer. The list shows the models in `~/.cache/whisper.cpp`, in `~/whisper.cpp/models` and beside the program; **Other…** takes one from elsewhere.
 
-For **Transcription service**, enter its address, the name of a model and your key. It can be OpenAI, Groq or any other with the same interface (`/v1/audio/transcriptions`), also one that you run yourself. The address begins with `https://`; with `http://` it can only be on this computer. The key is kept where the [API keys](#key-storage) are and is not shown again. After a change of the address it has to be entered once more.
+For **Service**, enter its address, the name of a model and your key. It can be OpenAI, Groq or any other with the same interface (`/v1/audio/transcriptions`), also one that you run yourself. The address begins with `https://`; with `http://` it can only be on this computer. The key is kept where the [API keys](#key-storage) are and is not shown again. After a change of the address it has to be entered once more.
 
 **Record** beside **Test** records up to 10 seconds and shows the transcription.
 
 - **Language**: detected automatically. Choose one if everybody speaks the same language; short sentences are recognized better then.
-- **Keep recordings**: until transcribed, for 7 or 30 days, or until deleted. A change applies to new recordings. Recordings without a transcript are always kept.
+- **Keep**: until transcribed, for 7 or 30 days, or until deleted. A change applies to new recordings. Recordings without a transcript are always kept.
 
 ### Storage
 
@@ -206,32 +206,32 @@ What the working copy of each task takes, the largest first. A press on a row op
 
 ### Backup
 
-Saves your tasks, notes, chats and settings in one file, when you press **Back up now** and, with **Daily backup**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
+Saves your tasks, notes, chats and settings in one file, when you press **Back up** and, with **Daily**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
 
 ### About
 
 The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
 
-When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
+When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
 
-- **Check for updates daily**: Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
+- **Updates**: Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
 
 ## System prompt templates
 
-Built-in Go templates tell each agent what to do. There are eight. Settings → Execution → System prompts lists them by what they do:
+Built-in Go templates tell each agent what to do. There are eight. Settings → Execution → Prompts lists them by what they do:
 
 | In Settings | File | Purpose |
 |---|---|---|
-| Refine a prompt | `task_prompt_refine.tmpl` | Turns a short prompt into a full description of the task |
-| Write a title | `title.tmpl` | Names a task that was created without a title |
-| Test a change | `test_verification.tmpl` | Checks the result of a task |
-| Resolve conflicts | `conflict_resolution.tmpl` | What the agent of a task is told when its work conflicts with that of others, on a rebase or a merge |
-| Write a commit message | `commit_message.tmpl` | Runs when the changes of a task are committed |
-| Summarize a task | `oversight.tmpl` | Writes the summary of what the agent did |
-| Plan, without specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
-| Plan, with specs | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
+| Refine | `task_prompt_refine.tmpl` | Turns a short prompt into a full description of the task |
+| Title | `title.tmpl` | Names a task that was created without a title |
+| Test | `test_verification.tmpl` | Checks the result of a task |
+| Conflicts | `conflict_resolution.tmpl` | What the agent of a task is told when its work conflicts with that of others, on a rebase or a merge |
+| Commit | `commit_message.tmpl` | Runs when the changes of a task are committed |
+| Summary | `oversight.tmpl` | Writes the summary of what the agent did |
+| Plan, no specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
+| Plan | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
 
-A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed, and refuses one that is not a valid template. **Reset to default** deletes the file.
+A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed, and refuses one that is not a valid template. **Reset** deletes the file.
 
 ## CLI reference
 

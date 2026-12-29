@@ -32,7 +32,7 @@ const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 it('shows a code for the camera and for the hand, until a device has used it', async () => {
   const { becomes } = await open({ devices: [], ways: [NETWORK, TAILSCALE] });
-  expect(text()).toContain('Local network · 192.168.1.20:8080');
+  expect(text()).toContain('IP address · 192.168.1.20:8080');
   expect(text()).toContain('Not encrypted: others on this network can read the traffic.');
   await press('Show code');
   expect(document.querySelector('[aria-label="QR code"]')).not.toBeNull();
@@ -46,14 +46,14 @@ it('shows a code for the camera and for the hand, until a device has used it', a
 it('says that a code has ended', async () => {
   await open({ devices: [], ways: [NETWORK] }, { 'POST /api/devices/code': { code: 'ABCDEFGH', until: '2020-01-01T00:00:00Z' } });
   await press('Show code');
-  expect(text()).toContain('The code has expired');
+  expect(text()).toContain('Code expired');
   expect(text()).not.toContain('ABCD-EFGH');
-  expect(control('Show new code')).toBeTruthy();
+  expect(control('New code')).toBeTruthy();
 });
 
 it('uses another way to this computer', async () => {
   const { server } = await open({ devices: [], ways: [NETWORK, TAILSCALE] });
-  await press('Connect over');
+  await press('Address');
   await press(/^Tailscale/);
   expect(server.sent('PUT /api/devices/way')).toEqual([{ by: 'tailscale', address: '' }]);
   expect(text()).toContain('100.101.102.103:8080');
@@ -63,16 +63,16 @@ it('uses another way to this computer', async () => {
 it('takes an address that the person has set up, and keeps what was typed when it is none', async () => {
   let answer: Said<'PUT /api/devices/way'> = new Refusal(400, 'This is not the address of a server.');
   const { server } = await open({ devices: [], ways: [NETWORK] }, { 'PUT /api/devices/way': () => answer });
-  await press('Connect over');
-  await press(/^Custom address/);
+  await press('Address');
+  await press(/^Custom/);
   // No code leads to an address that is not there yet.
   expect(text()).not.toContain('Show code');
-  await fill(field('Custom address'), 'board');
+  await fill(field('Custom URL'), 'board');
   await press('Save');
   expect(alerts()).toEqual(['The address was not saved. This is not the address of a server.']);
-  expect((field('Custom address') as HTMLInputElement).value).toBe('board');
+  expect((field('Custom URL') as HTMLInputElement).value).toBe('board');
   answer = { devices: [], ways: [{ by: 'own', address: 'https://board.example.com', encrypted: true }, NETWORK] };
-  await fill(field('Custom address'), 'https://board.example.com');
+  await fill(field('Custom URL'), 'https://board.example.com');
   await press('Save');
   expect(server.sent('PUT /api/devices/way').at(-1)).toEqual({ by: 'own', address: 'https://board.example.com' });
   expect(text()).toContain('board.example.com');
@@ -84,10 +84,10 @@ it('has the command that lets others in when the server takes only this computer
   const { becomes } = await open({ devices: [], ways: [], command });
   const copied = vi.fn(async () => {});
   vi.stubGlobal('navigator', { clipboard: { writeText: copied } });
-  expect(text()).toContain(`To connect over the network, stop Wallfacer and run${command}`);
+  expect(text()).toContain(`NetworkStop Wallfacer, then run${command}`);
   await press('Copy command');
   expect(copied).toHaveBeenCalledWith(command);
-  expect(field('Custom address')).toBeTruthy();
+  expect(field('Custom URL')).toBeTruthy();
   expect(text()).not.toContain('Show code');
   // An address of their own leads here without it.
   await becomes({ devices: [], ways: [{ by: 'own', address: 'https://board.example.com', encrypted: true }], command });
@@ -97,18 +97,18 @@ it('has the command that lets others in when the server takes only this computer
 
 it('names no command when the server takes others and the computer is in no network', async () => {
   await open({ devices: [], ways: [] });
-  expect(text()).toContain('Connect overNo network address found');
+  expect(text()).toContain('AddressNo network address found');
   expect(text()).not.toContain('stop Wallfacer');
-  expect(field('Custom address')).toBeTruthy();
+  expect(field('Custom URL')).toBeTruthy();
 });
 
 it('removes a device once the person is sure', async () => {
   const { server } = await open({ devices: [PHONE], ways: [NETWORK] });
   const asked = vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(false);
-  await press('Remove the iPhone');
+  await press('Remove iPhone');
   expect(server.sent('DELETE /api/devices/d1')).toEqual([]);
   asked.mockResolvedValue(true);
-  await press('Remove the iPhone');
+  await press('Remove iPhone');
   expect(server.sent('DELETE /api/devices/d1')).toHaveLength(1);
   expect(text()).not.toContain('iPhone');
 });

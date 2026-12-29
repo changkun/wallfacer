@@ -4,7 +4,6 @@
 import { computed, ref } from 'vue';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import AgentText from '../../files/AgentText.vue';
-import { plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import FileList from '../../ui/FileList.vue';
 import CopyButton from '../../ui/CopyButton.vue';
@@ -66,7 +65,7 @@ const earlier = computed(() => [...props.task.prompt_history ?? []].reverse());
         <MarkdownText v-else :text="task.prompt" />
         <FileList label="Attachments" :files="filesHere(task)" />
         <details v-if="earlier.length" class="overview__earlier">
-          <summary><AppIcon name="chevron-right" :size="11" /> {{ plural(earlier.length, 'earlier version') }}</summary>
+          <summary><AppIcon name="chevron-right" :size="11" /> {{ earlier.length }} earlier</summary>
           <MarkdownText v-for="(p, i) in earlier" :key="earlier.length - i" :text="p" />
         </details>
       </OpenSection>

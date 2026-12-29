@@ -64,8 +64,9 @@ type State int
 
 // The states of a part, as far as they decide what can be changed.
 const (
-	Queued State = iota // no agent has begun with it
-	Begun               // an agent works on it or has, also when it is blocked or has failed
+	Queued  State = iota // no agent has begun with it
+	Working              // it goes on by itself: an agent works on it, or it is reviewed or merged
+	Halted               // it has begun and goes on when the lead says so: blocked, failed or stopped
 	Done
 	Cancelled
 )

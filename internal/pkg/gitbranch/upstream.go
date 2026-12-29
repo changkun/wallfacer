@@ -55,9 +55,10 @@ func askFollowed(ctx context.Context, repo, branch string) (set followed) {
 }
 
 var (
-	// aBranch begins what is about a branch, and ofBranch is one setting in it, as git writes both.
+	// aBranch begins what is about a branch, and ofBranch is one setting in it, as git writes both. It
+	// puts a value between quotation marks when that has a character with another meaning.
 	aBranch  = regexp.MustCompile(`^\[branch "([^"\\]+)"\]$`)
-	ofBranch = regexp.MustCompile(`^\t([\w-]+) = ([^\s"\\#;]+)$`)
+	ofBranch = regexp.MustCompile(`^\t([\w-]+) = (?:"([^"\\]*)"|([^\s"\\#;]+))$`)
 	// byHand is another way to begin it, which can be anywhere in a line.
 	byHand = regexp.MustCompile(`(?i)\[\s*branch`)
 	// elsewhere is what makes a line go on in the next one, or has settings in another file.
@@ -89,7 +90,7 @@ func readFollowed(repo, branch string) (set followed, known bool) {
 			about = ""
 		case about != branch:
 		case setting != nil:
-			set.set(setting[1], setting[2])
+			set.set(setting[1], setting[2]+setting[3])
 		default:
 			return followed{}, false
 		}

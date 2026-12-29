@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, ref } from 'vue';
-import { alerts, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, key, openWorkspace, press, Refusal, serve, settle, show, stores, switched } from '../../tests/page';
 import { aPage, aPull, aRepository, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -19,7 +19,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   sessionStorage.clear();
-  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, review: false, repair: false, errors: false } });
+  openWorkspace('one', ['/repo'], { automation: switched('autoimplement') });
 });
 const board = (tasks: Partial<Task>[], at?: string) => {
   useTaskStore().replace(tasks.map((t) => aTask({ title: `Task ${t.id}`, ...t })));
@@ -30,14 +30,6 @@ const cards = (name: string) => [...column(name).querySelectorAll('[data-task]')
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 describe('the board', () => {
-  it('opens the hooks of a repository that a notice leads to, once', async () => {
-    serve({});
-    const { router } = await board([], '/board?hooks=%2Frepo&tab=x');
-    const ui = useUiStore();
-    expect([ui.editWorkspaceId, ui.hooksToRead]).toEqual(['one', '/repo']);
-    expect(router.currentRoute.value.query).toEqual({ tab: 'x' });
-  });
-
   it('waits for the list, and says when it cannot be loaded', async () => {
     serve({});
     await show(Page, { pinia });
@@ -51,10 +43,10 @@ describe('the board', () => {
   it('leads from the limit of parallel tasks to where it is changed', async () => {
     serve({});
     openWorkspace('one', ['/repo'], { parallel_limit: 1 });
-    await board([{ id: 'a', status: 'in_progress' }, { id: 'b', queued_at: '2026-12-25T10:00:00Z' }]);
+    const { router } = await board([{ id: 'a', status: 'in_progress' }, { id: 'b', queued_at: '2026-12-25T10:00:00Z' }]);
     expect(column('Backlog').textContent).toContain('Starts next');
     await press('max 1');
-    expect(useUiStore().editWorkspaceId).toBe('one');
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace');
   });
 
   it('says which tasks are missing because they cannot be read', async () => {
@@ -137,13 +129,13 @@ describe('the order of the backlog', () => {
     const server = serve({ [place('c')]: aTask({ id: 'c', title: 'Task c', position: 0 }), [place('r')]: aTask({ id: 'r', title: 'Task r', kind: 'routine', position: 0 }) });
     await board(at('a', 'b', 'r', 'c'));
     await press('More for “Task a”');
-    expect(says()).not.toContain('Move to top');
+    expect(says()).not.toContain('To top');
     await press('More for “Task a”');
     await press('More for “Task c”');
-    await press('Move to top');
+    await press('To top');
     expect(cards('Backlog')).toEqual(['c', 'a', 'b', 'r']);
     await press('More for “Task r”');
-    await press('Move to top');
+    await press('To top');
     expect(cards('Backlog')).toEqual(['r', 'c', 'a', 'b']);
     expect([server.sent(place('c')), server.sent(place('r'))]).toEqual([[{ after: null }], [{ after: null }]]);
   });
@@ -155,10 +147,10 @@ describe('the order of the backlog', () => {
     await settle();
     expect(cards('Backlog')).toEqual(['c']);
     await press('More for “Task c”');
-    await press('Move to top');
+    await press('To top');
     expect(server.sent(place('c'))).toEqual([{ after: null }]);
     await press('More for “Task c”');
-    expect(says()).not.toContain('Move to top');
+    expect(says()).not.toContain('To top');
     useBoardStore().showAll();
     await settle();
     expect(cards('Backlog')).toEqual(['c', 'a', 'b']);
@@ -202,7 +194,7 @@ describe('the order of the backlog', () => {
     useBoardStore().change({ order: 'impact' });
     await settle();
     await press('More for “Task b”');
-    expect(says()).not.toContain('Move to top');
+    expect(says()).not.toContain('To top');
     await press('More for “Task b”');
     link('b').focus();
     await arrow('ArrowUp');

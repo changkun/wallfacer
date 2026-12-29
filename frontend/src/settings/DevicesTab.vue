@@ -24,7 +24,7 @@ const removing = useAction(async (one: OtherDevice) => {
 }, { failed: 'The device was not removed.', key: (one) => one.id });
 async function remove(one: OtherDevice) {
   const sure = await dialog.confirm({
-    title: `Remove the ${one.name}?`, message: 'It loses access immediately. Use a new code to connect it again.', confirmLabel: 'Remove', danger: true,
+    title: `Remove ${one.name}?`, message: 'It loses access immediately. Use a new code to connect it again.', confirmLabel: 'Remove', danger: true,
   });
   if (sure) await removing.run(one);
 }
@@ -33,13 +33,13 @@ async function remove(one: OtherDevice) {
 <template>
   <LoadState v-slot="{ value: found }" :of="devices" failed="The devices could not be loaded.">
     <ConnectDevice :found="found" @chosen="devices.data.value = $event" />
-    <SettingsCard v-if="found.devices.length" title="Connected devices">
+    <SettingsCard v-if="found.devices.length" title="Connected">
       <div v-for="one in found.devices" :key="one.id" class="row">
         <span class="row-main">
           <span class="row-title">{{ one.name }}</span>
           <span class="row-help">Added {{ date(one.added, now) }} · last used {{ ago(one.seen, now) }}</span>
         </span>
-        <span class="row-end"><button type="button" class="btn quiet danger" :aria-label="`Remove the ${one.name}`" :disabled="removing.busy(one.id)" @click="remove(one)">Remove</button></span>
+        <span class="row-end"><button type="button" class="btn quiet danger" :aria-label="`Remove ${one.name}`" :disabled="removing.busy(one.id)" @click="remove(one)">Remove</button></span>
       </div>
     </SettingsCard>
   </LoadState>

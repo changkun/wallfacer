@@ -330,9 +330,14 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   display: flex;
   align-items: center;
   gap: var(--gap-row);
-  padding: 13px 14px;
+  min-height: 40px;
+  padding: 3px 14px; /* a finger's 40px and one line of text fit into 46px */
   border-top: 1px solid var(--rule);
   transition: background var(--dur-hover);
+}
+/* What has a box of its own does not touch the lines. */
+.row:has(.btn:not(.quiet), .field, .app-select:not(.app-select--inline)) {
+  padding-block: 7px;
 }
 .rows > .row:first-child {
   border-top: none;
@@ -346,6 +351,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .row-main {
   flex: 1;
   min-width: 0;
+  padding-block: 6px;
   display: flex;
   flex-direction: column;
   gap: 3px;

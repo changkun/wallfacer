@@ -5,7 +5,9 @@ package parts
 
 import (
 	"cmp"
+	"encoding/json/jsontext"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -72,8 +74,11 @@ func allQuoted(names []string) []string {
 }
 
 func (c *check) all() {
+	c.unknown("the plan", c.is.Unknown, fieldsOf(c.is))
 	if len(c.is.Parts)+len(c.is.Cancel) == 0 {
-		c.say("The plan is empty.")
+		if len(c.mistakes) == 0 {
+			c.say("The plan is empty.")
+		}
 		return
 	}
 	if n := len(c.is.Parts); n > Most { // the rest is not looked at: a file can have any length
@@ -89,6 +94,14 @@ func (c *check) all() {
 	}
 	if !c.unclear && len(c.lead.Parts) == 0 && len(c.plan.Parts) > 0 && !c.twoAtOnce() {
 		c.say("No two parts can run at the same time. Do it yourself, or split it so that two can.")
+	}
+}
+
+// unknown names the fields that nobody reads. Without this, a part whose "after" was called
+// something else would start too early, and only its work would show it.
+func (c *check) unknown(where string, fields map[string]jsontext.Value, known []string) {
+	for _, field := range slices.Sorted(maps.Keys(fields)) {
+		c.say("There is no field %s in %s. There are: %s.", quoted(field), where, strings.Join(allQuoted(known), ", "))
 	}
 }
 
@@ -113,19 +126,28 @@ func (c *check) part(e entry) {
 	case !goodName.MatchString(n):
 		c.say(`%s cannot be a name. Use 1 to 40 of the characters a–z, 0–9 and "-".`, quoted(n))
 	}
+	c.unknown(quoted(n), e.Unknown, fieldsOf(e))
 	p := e.over(before.Part)
 	c.reviewed(&p, e)
 	c.worker(&p)
 	c.text(p)
 	c.after(p)
-	if isThere && before.State == Begun && !sameButText(p, before.Part) {
-		c.say(`%s has begun. Only its "do" and "done" can change.`, quoted(n))
+	if isThere {
+		c.begun(p, before)
 	}
 	c.plan.Parts, c.waitsFor[n] = append(c.plan.Parts, p), p.After
 }
 
-func sameButText(a, b Part) bool {
-	return a.Reads == b.Reads && a.Size == b.Size && a.Review == b.Review && a.Agent == b.Agent && slices.Equal(a.After, b.After)
+// begun looks at what cannot change in a part that has begun. Its copy was made from what was
+// there then. Who works in it can change, but not in the middle of a turn.
+func (c *check) begun(p Part, before Present) {
+	sameTask := p.Reads == before.Reads && p.Review == before.Review && slices.Equal(p.After, before.After)
+	switch {
+	case before.State == Working && (!sameTask || p.Agent != before.Agent || p.Size != before.Size):
+		c.say(`%s is at work. Only its "do" and "done" can change now.`, quoted(p.Name))
+	case before.State == Halted && !sameTask:
+		c.say(`%s has begun. Its "after", "reads" and "review" cannot change.`, quoted(p.Name))
+	}
 }
 
 func (c *check) text(p Part) {
@@ -142,7 +164,7 @@ func (c *check) text(p Part) {
 		c.say("%s has more than %d requirements, or one longer than %d characters.", quoted(p.Name), evidence.Most, evidence.MostSays)
 	}
 	if p.Size != "" && p.Size != Small {
-		c.say(`The "size" of %s can only be %q.`, quoted(p.Name), Small)
+		c.say(`The "size" of %s can only be %q, or "" for the model of the task.`, quoted(p.Name), Small)
 	}
 }
 

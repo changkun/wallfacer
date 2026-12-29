@@ -37,7 +37,7 @@ const used = (s: Spending) => `${tokens(s.tokens)} tokens${s.usd && s.unpriced ?
 </script>
 
 <template>
-  <SettingsCard :title="owner ? 'Member spending' : 'Your spending'">
+  <SettingsCard title="Spending">
     <template #state>
       <AppSelect v-if="months.length > 1" small :model-value="month" :options="months" aria-label="Month" @update:model-value="chosen = $event" />
       <span v-else class="row-help">{{ month && monthName(month) }}</span>

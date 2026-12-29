@@ -131,7 +131,7 @@ From its published types (`@linear/sdk`) and its [documentation](https://linear.
 
 - Jira.
 - A sign-in at Linear with OAuth: it needs an app of Linear with a secret, which a program on a computer cannot keep.
-- Writing comments, setting an issue to *in progress*, following it while the task works, tasks that make themselves from issues.
+- Writing comments, setting an issue to *in progress*, following it while the task works.
   The reasons are those for [GitHub](issues.md#left-out).
 
 ## Tests

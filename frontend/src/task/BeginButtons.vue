@@ -4,15 +4,15 @@
 import { useIsAtFoot } from '../ui/foot';
 import SendButton from '../ui/SendButton.vue';
 import { hint } from '../ui/shortcuts';
-import type { Beginnings } from './taskForm';
 
-defineProps<{ names: Beginnings; /** Why it cannot be sent yet, or ''. */ problem: string; busy: boolean }>();
+defineProps<{ /** Whether it can be started at once. */ starts: boolean; /** It becomes a routine. */ routine?: boolean; /** Why it cannot be sent yet, or ''. */ problem: string; busy: boolean }>();
 const emit = defineEmits<{ add: [start: boolean] }>();
 const atFoot = useIsAtFoot();
 </script>
 
 <template>
-  <button v-if="names.start" type="button" class="btn ghost" :disabled="!!problem || busy" :title="problem" @click="emit('add', true)">{{ names.start }}</button>
-  <SendButton v-if="atFoot" :label="names.add" :busy="busy" :disabled="!!problem" :title="problem" @click="emit('add', false)" />
-  <button v-else type="button" class="btn" :disabled="!!problem || busy" :title="problem || hint('submit')" @click="emit('add', false)">{{ names.add }}</button>
+  <button v-if="starts" type="button" class="btn ghost" :disabled="!!problem || busy" :title="problem" @click="emit('add', true)">Start</button>
+  <!-- The menu of that field is called “Add” already. -->
+  <SendButton v-if="atFoot" :label="routine ? 'Add routine' : 'Add task'" :busy="busy" :disabled="!!problem" :title="problem" @click="emit('add', false)" />
+  <button v-else type="button" class="btn" :disabled="!!problem || busy" :title="problem || hint('submit')" @click="emit('add', false)">Add</button>
 </template>

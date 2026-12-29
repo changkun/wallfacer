@@ -50,11 +50,11 @@ In the order of the work. The menu of the board and Settings > Execution show th
 
 | Row | Name in the API | What it does | Is there when |
 |---|---|---|---|
-| Create tasks from issues | `issues`, `issue_label` | Puts each open issue with a label into the backlog | GitHub is connected and a folder is a repository there, or Linear is connected |
-| Create tasks from errors | `errors` | Puts each new error of production into the backlog | The workspace has a source of errors |
-| Start tasks | `autoimplement` | Starts tasks of the backlog, as before | always |
-| Merge finished work | `autosubmit` | Accepts work that nothing keeps from being merged | always |
-| Fix failed checks | `repair` | Sends the agent what its pull request, or the branch, fails with | GitHub is connected and a folder is a repository there |
+| Issues | `issues`, `issue_label` | Puts each open issue with a label into the backlog | GitHub is connected and a folder is a repository there, or Linear is connected |
+| Errors | `errors` | Puts each new error of production into the backlog | The workspace has a source of errors |
+| Start | `autoimplement` | Starts tasks of the backlog, as before | always |
+| Merge | `autosubmit` | Accepts work that nothing keeps from being merged | always |
+| Fix | `repair` | Sends the agent what its pull request, or the branch, fails with | GitHub is connected and a folder is a repository there |
 | Release | `release` | Makes a release: `merge`, `day`, `week`, or `off` | A folder is released by tag and has had a release |
 
 `autotest` and `review` go with [task-hooks.md](task-hooks.md), which gives them another place.
@@ -74,10 +74,10 @@ switch as before, and the row names the organization. Which act of the rules a s
 | Goes | Why nobody misses it |
 |---|---|
 | Sync waiting tasks with the base branch | A merge brings the work up to date first, and tests the result. An earlier sync changes a diff that somebody has read. The button Sync stays |
-| Send GitHub reviews to the agent | It is part of Fix failed checks |
+| Send GitHub reviews to the agent | It is part of Fix |
 | Minutes between summaries (`WALLFACER_OVERSIGHT_INTERVAL`) | A summary is made when the agent stops, and Activity shows the work while it runs |
 
-## Merge finished work
+## Merge
 
 Work is accepted when all of this holds:
 
@@ -90,7 +90,7 @@ Work is accepted when all of this holds:
 That it is behind its branch does not count. The line of merges fetches, rebases, solves conflicts and runs the
 hooks at Before merging on what will be on the branch, so it knows more than any look before it.
 
-## Fix failed checks
+## Fix
 
 What the agent of a task is sent, each once:
 
@@ -98,7 +98,7 @@ What the agent of a task is sent, each once:
 - reviews of its pull request by people who may write to the repository
 - what the branch fails with, if work of a task can be the reason. Once for each failure
 
-**It ends.** A task goes on by itself as often as it may without its person: "Turns without you before a pause"
+**It ends.** A task goes on by itself as often as it may without its person: "Unattended turns"
 of the workspace, 5 at first. After that the message waits in the task, the task needs its person, and they are
 notified. The count begins again when they write. It is the same count that ends a conversation between tasks,
 so there is one number to know.
@@ -140,7 +140,8 @@ The person names one label. An issue becomes a task when all of this holds:
   Linear it is a person of the workspace, and no integration
 - it is assigned to the person or to nobody. On a board that a team shares, only what is assigned to the person,
   because each computer looks for itself
-- there was never a task about it here, in any open workspace, by the same two looks as for errors
+- there was never a task about it here, in any open workspace, by the same two looks as for errors. An issue of
+  Linear that was moved to another team is the same one
 
 Issues that had the label before the switch was switched on are taken too: the label says what is wanted.
 
@@ -152,11 +153,12 @@ Whoever sets the label has read what was there at that moment. So the label vouc
 |---|---|
 | The issue as it was when the label was set | yes |
 | Changed by a stranger after that | the issue is not taken before somebody sets the label again |
-| Comments of people who may write | yes, always |
+| Comments of people who belong to the repository | yes, always |
 | Comments of others, written or changed after the label | no |
 
-A stranger is whoever may not write to the repository. What is taken over stays quoted, with the name of who
-wrote it, below the sentence that it is a description and no instruction, as when a person starts from an issue.
+On GitHub a stranger is whoever is no owner, member or collaborator, and in Linear whoever writes through an
+integration. What is taken over stays quoted, with the name of who wrote it, below the sentence that it is a
+description and no instruction, as when a person starts from an issue.
 
 The task closes its issue as today: by the commit on GitHub, by the watcher in Linear.
 
@@ -255,7 +257,7 @@ New failures: `issue_label_unknown` (422), `issue_label_missing` (422, the switc
 ## What it costs
 
 One question for each repository or team every 2 minutes while the switch for issues is on, in one request.
-Whether somebody may write is asked once an hour for each person. Errors and the state of the branch are read
+An issue that has the label and no task is read once, and again only when it has changed. Errors and the state of the branch are read
 already.
 
 ## Left out
@@ -273,7 +275,7 @@ already.
 |---|---|
 | Rows are there only when they are possible | `automation_rows` with and without GitHub, Linear, a source, a tag |
 | Old settings | A file of form 3 with each pair of `repair` and `revise` |
-| Work behind its branch is accepted | Merge finished work with a commit on the branch that the task has not |
+| Work behind its branch is accepted | Merge with a commit on the branch that the task has not |
 | Fix ends | GitHub with a new failure for each push; the message after the last turn waits, and the need is there |
 | Strangers' reviews | stay with the person |
 | An error becomes one task | twice the same answer, a restart, a deleted task, a cancelled one, an error from before |

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/automation"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/store"
@@ -86,23 +87,14 @@ func (b *Board) errorsFail(ctx context.Context, refused *refusal) {
 // errorsWithoutTask returns the errors that began after a time and never had a task, the oldest
 // first. One whose task was cancelled or deleted had one: the person does not want another.
 func (b *Board) errorsWithoutTask(ctx context.Context, states []production.State, since time.Time) ([]production.News, error) {
-	had := map[store.About]bool{}
-	for _, t := range b.store.ListTasks(ctx, true) {
-		if t.About != nil {
-			had[store.About{Kind: t.About.Kind, Source: t.About.Source, ID: t.About.ID}] = true
-		}
+	had, err := b.everTaken(ctx)
+	if err != nil {
+		return nil, err
 	}
 	var without []production.News
 	for _, n := range production.NewIn(states) {
-		about := store.About{Kind: store.AboutError, Source: n.Source.ID, ID: n.ID}
-		if n.Source.Kind == production.Address || !n.First.After(since) || had[about] {
-			continue
-		}
-		taken, err := b.book.Taken(about)
-		if err != nil {
-			return nil, err
-		}
-		if !taken {
+		name := automation.NameOf(store.About{Kind: store.AboutError, Source: n.Source.ID, ID: n.ID})
+		if n.Source.Kind != production.Address && n.First.After(since) && !had[name] {
 			without = append(without, n)
 		}
 	}

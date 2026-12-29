@@ -163,6 +163,10 @@ async function onFocusout(e: FocusEvent) {
   await nextTick();
   if (!box.value?.querySelector('[aria-expanded="true"]')) focused.value = false;
 }
+/** In Safari a press on a button takes the focus from the text, and the button would be gone before the finger is up. */
+function keepWriting(e: MouseEvent) {
+  if (atFoot.value && focused.value && (e.target as Element).closest('button')) e.preventDefault();
+}
 const resting = computed(() => atFoot.value && !focused.value && !props.modelValue && !speaker.value?.busy);
 const more = computed<MenuItem[]>(() => [...props.adds, ...props.sources.map((s) => ({ id: s.sign, label: s.name, icon: s.icon }))]);
 function add(id: string) {
@@ -197,7 +201,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   <div
     ref="box" class="prompt-box md-field"
     :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': bare && !atFoot, 'md-field--foot': atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
-    @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout"
+    @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout" @mousedown="keepWriting"
   >
     <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />
     <AppMenu v-if="atFoot && more.length" :items="more" label="Add" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />

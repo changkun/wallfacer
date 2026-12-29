@@ -54,10 +54,10 @@ function waitsFor(dependencies: Dependency[]): Note | null {
   const names = (state: Dependency['state']) => dependencies.filter((d) => d.state === state).map((d) => d.name);
   const [never, open] = [names('never'), names('open')];
   if (never.length) {
-    return { text: 'Blocked by a cancelled task', tone: 'err', title: `Cancelled or deleted: ${never.join(', ')}` };
+    return { text: 'Blocker cancelled', tone: 'err', title: `Cancelled or deleted: ${never.join(', ')}` };
   }
   if (!open.length) return { text: 'Unblocked', tone: 'ok' };
-  return { text: `Blocked by ${plural(open.length, 'task')}`, tone: 'warn', title: open.join(', ') };
+  return { text: 'Blocked', tone: 'warn', title: open.join(', ') };
 }
 
 /** How long the server still starts a task after its date while the board starts nothing by itself (`dateLasts`). */
@@ -66,10 +66,10 @@ const DATE_LASTS = 12 * 3600_000;
 function starts(at: string | undefined, now: number, implement: boolean, idleBy: string): Note | null {
   const ms = instant(at);
   if (Number.isNaN(ms)) return null;
-  if (idleBy) return { start: true, text: 'Needs a manual start', tone: 'warn', title: `${idleBy} does not allow automatic starts` };
+  if (idleBy) return { start: true, text: 'Manual start', tone: 'warn', title: `${idleBy} does not allow automatic starts` };
   if (ms > now) return { start: true, text: `Starts ${until(ms, now)}`, tone: 'neutral', title: dateTime(ms, now) };
-  if (implement || now - ms < DATE_LASTS) return { start: true, text: 'Queued', tone: 'neutral', title: `Scheduled for ${dateTime(ms, now)}. Starts when another task ends` };
-  return { start: true, text: 'Missed its start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Wallfacer was not running` };
+  if (implement || now - ms < DATE_LASTS) return { start: true, text: 'Queued', tone: 'neutral', title: `Scheduled for ${dateTime(ms, now)}` };
+  return { start: true, text: 'Missed start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Wallfacer was not running` };
 }
 
 /** How many commits of others the work was put on after its test, so that no test has seen the two together. */
@@ -96,9 +96,9 @@ function reviewed(task: Task): Note | null {
 
 /** The requirements for which its agent shows nothing, or that it shows nothing at all for its changes. */
 function unchecked({ evidence }: Task): Note | null {
-  if (evidence?.nothing) return { text: EVIDENCE.none, tone: 'warn', title: 'The agent has not checked its changes', check: true };
+  if (evidence?.nothing) return { text: EVIDENCE.none, tone: 'warn', check: true };
   const n = evidence?.not_checked ?? 0;
-  return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
+  return n ? { text: `${n} not checked`, tone: 'warn', title: plural(n, 'requirement'), check: true } : null;
 }
 
 /** Whether the task waits because its agent was ended in the middle of the work. A test that a person stops is not the work, which was done before. */
@@ -137,7 +137,7 @@ const resolvesConflict = (task: Pick<Task, 'inbox'>): boolean => !!task.inbox?.s
 
 function conflict({ targets }: Task): Note {
   const branches = [...new Set(Object.values(targets ?? {}))];
-  return { text: `Resolving a conflict${branches.length === 1 ? ` with ${branches[0]}` : ''}`, tone: 'run' };
+  return { text: 'Resolving conflict', tone: 'run', title: branches.length ? `With ${branches.join(' and ')}` : undefined };
 }
 
 /** What the agent has not been given: what people have written, and other tasks. Wallfacer's own messages are about what the card says already. */
@@ -145,7 +145,7 @@ function unread(task: Task): Note[] {
   if (isOver(task)) return [];
   const from = (kind: SenderKind) => unreadOf(task).filter((m) => m.from.kind === kind).length;
   const [own, others] = [from('person'), from('task')];
-  const note = (text: string): Note => ({ text, tone: 'neutral', title: 'The agent gets it on its next turn' });
+  const note = (text: string): Note => ({ text, tone: 'neutral' });
   return [
     ...(own ? [note(own === 1 ? 'Message queued' : `${own} messages queued`)] : []),
     ...(others ? [note(plural(others, 'unread message'))] : []),
@@ -156,12 +156,12 @@ function awaits({ asked }: Task): Note | null {
   if (!asked?.length) return null;
   const names = asked.map((q) => `“${senderName(q)}”`);
   if (names.length > 1) return { text: `Waiting for ${names.length} answers`, tone: 'neutral', title: `Asked: ${names.join(', ')}` };
-  return { text: `Waiting for an answer from ${names[0]}`, tone: 'neutral' };
+  return { text: `Waiting for ${names[0]}`, tone: 'neutral' };
 }
 
 function paused(task: Task, turnsAlone: number): Note | null {
   const text = pause(task, turnsAlone);
-  return text ? { text, tone: 'warn', title: 'Send a message to continue' } : null;
+  return text ? { text, tone: 'warn', title: 'Reply to continue' } : null;
 }
 
 /** What somebody of the organization has written, and the person has not seen. */
@@ -171,21 +171,21 @@ function written({ remarks }: Task): Note | null {
 }
 
 /** What follows the turn of a task whose work was accepted before. */
-const AFTERWARDS: Record<Way, string> = { merge: 'Merges', pull: 'Creates a pull request', update: 'Updates its pull request' };
+const AFTERWARDS: Record<Way, string> = { merge: 'Merges next', pull: 'Pull request next', update: 'Pushes next' };
 
 export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBack, pull, look = [], turnsAlone = 0, implement = false, idleBy = '' }: Around): Note[] {
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
       // Who starts a task has decided about its date and what it is blocked by.
-      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral', title: 'Starts when another task ends' });
+      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral' });
       else notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'run' });
       else if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
       else if (resolvesConflict(task)) notes.push(conflict(task));
-      else if (task.landing) notes.push({ text: `${AFTERWARDS[way]} after this turn`, tone: 'run' });
+      else if (task.landing) notes.push({ text: AFTERWARDS[way], tone: 'run' });
       break;
     case 'failed':
       notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown) || 'Failed', tone: 'err' });
@@ -194,8 +194,8 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
-      if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral' });
-      if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: `Need your review before the merge: ${look.map((f) => f.path).join(', ')}` });
+      if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'pull request'}`, tone: 'neutral' });
+      if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: look.map((f) => f.path).join(', ') });
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));
       break;
     case 'done':

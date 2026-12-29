@@ -4,7 +4,6 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { plural } from '../lib/format';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import CostTab from './CostTab.vue';
@@ -15,7 +14,6 @@ const VIEWS = [{ value: 'cost', label: 'Cost' }, { value: 'time', label: 'Time' 
 
 const route = useRoute();
 const router = useRouter();
-const workspace = useOpenWorkspaceStore();
 const usual = useUsualPeriod();
 
 const LONGEST = 3650;
@@ -34,8 +32,7 @@ const change = (to: { view: string } | { days: string }) => router.replace({ que
 </script>
 
 <template>
-  <p v-if="!workspace.id" class="card analytics__none">Open a workspace to see its costs.</p>
-  <div v-else class="analytics">
+  <div class="analytics">
     <div class="analytics__choices">
       <AppSegments label="Analytics" :options="VIEWS" :model-value="view" @update:model-value="change({ view: $event })" />
       <AppSelect :model-value="days" :options="periods" aria-label="Period" @update:model-value="change({ days: String($event) })" />
@@ -46,12 +43,6 @@ const change = (to: { view: string } | { days: string }) => router.replace({ que
 </template>
 
 <style scoped>
-.analytics__none {
-  margin: 0;
-  padding: 14px;
-  font-size: var(--fs-base);
-  color: var(--ink-3);
-}
 .analytics__choices {
   display: flex;
   align-items: center;

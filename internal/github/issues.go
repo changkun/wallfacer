@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -49,10 +50,11 @@ func repoOf(source string) (Repo, error) {
 	return Repo{Owner: owner, Name: name}, nil
 }
 
-const issuesQuery = `query($owner: String!, $name: String!) {
+// Without labels it is about all issues.
+const issuesQuery = `query($owner: String!, $name: String!, $labels: [String!]) {
 	viewer { login }
 	repository(owner: $owner, name: $name) {
-		issues(states: OPEN, first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) {
+		issues(states: OPEN, labels: $labels, first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) {
 			nodes { number title url updatedAt author { login } assignees(first: 20) { nodes { login } } }
 		}
 	}
@@ -61,6 +63,11 @@ const issuesQuery = `query($owner: String!, $name: String!) {
 // Open returns the 100 open issues of a repository that changed last, the newest change
 // first. Pull requests are none of them.
 func (t Tracker) Open(ctx context.Context, source string) ([]issues.Issue, error) {
+	return t.list(ctx, source, nil)
+}
+
+// list asks for the issues of a repository that Open returns, with more variables.
+func (t Tracker) list(ctx context.Context, source string, with map[string]any) ([]issues.Issue, error) {
 	var answer struct {
 		Viewer     account `json:"viewer"`
 		Repository *struct {
@@ -80,7 +87,9 @@ func (t Tracker) Open(ctx context.Context, source string) ([]issues.Issue, error
 	}
 	repo, err := repoOf(source)
 	if err == nil {
-		err = t.graph(ctx, issuesQuery, map[string]any{"owner": repo.Owner, "name": repo.Name}, &answer)
+		vars := map[string]any{"owner": repo.Owner, "name": repo.Name}
+		maps.Copy(vars, with)
+		err = t.graph(ctx, issuesQuery, vars, &answer)
 	}
 	if err == nil && answer.Repository == nil {
 		err = ErrNotFound
@@ -92,7 +101,7 @@ func (t Tracker) Open(ctx context.Context, source string) ([]issues.Issue, error
 	for _, n := range answer.Repository.Issues.Nodes {
 		found = append(found, issues.Issue{
 			Source: source, ID: strconv.Itoa(n.Number), Title: n.Title, URL: n.URL, Author: n.Author.name(), UpdatedAt: n.UpdatedAt,
-			Mine: slices.Contains(n.Assignees.Nodes, answer.Viewer),
+			Mine: slices.Contains(n.Assignees.Nodes, answer.Viewer), Assigned: len(n.Assignees.Nodes) > 0,
 		})
 	}
 	return found, nil
@@ -101,37 +110,97 @@ func (t Tracker) Open(ctx context.Context, source string) ([]issues.Issue, error
 const issueQuery = `query($owner: String!, $name: String!, $number: Int!) {
 	repository(owner: $owner, name: $name) {
 		issue(number: $number) {
-			title url body authorAssociation author { login }
-			comments(last: 20) { totalCount nodes { body authorAssociation isMinimized author { login } } }
+			title url body authorAssociation createdAt lastEditedAt author { login } editor { login }
+			comments(last: 20) { totalCount nodes { body authorAssociation isMinimized createdAt lastEditedAt author { login } } }
+			timelineItems(last: 100, itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT]) {
+				nodes {
+					__typename
+					... on LabeledEvent { createdAt label { name } actor { __typename login } }
+					... on RenamedTitleEvent { createdAt actor { __typename login } }
+				}
+			}
 		}
 	}
 }`
 
 type postNode struct {
-	Body        string   `json:"body"`
-	Association string   `json:"authorAssociation"`
-	Minimized   bool     `json:"isMinimized"` // somebody has hidden it, as spam or as outdated
-	Author      *account `json:"author"`
+	Body        string     `json:"body"`
+	Association string     `json:"authorAssociation"`
+	Minimized   bool       `json:"isMinimized"` // somebody has hidden it, as spam or as outdated
+	Author      *account   `json:"author"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	EditedAt    *time.Time `json:"lastEditedAt"`
 }
 
 func (n postNode) post() issues.Post {
 	known := n.Association == "OWNER" || n.Association == "MEMBER" || n.Association == "COLLABORATOR"
-	return issues.Post{Author: n.Author.name(), Text: n.Body, Known: known}
+	at := n.CreatedAt
+	if n.EditedAt != nil {
+		at = *n.EditedAt
+	}
+	return issues.Post{Author: n.Author.name(), Text: n.Body, Known: known, At: at, Outsider: !known}
 }
 
-// Read returns what is written in an issue, which can be a closed one.
-func (t Tracker) Read(ctx context.Context, ref issues.Ref) (issues.Text, error) {
+type issueNode struct {
+	Title string `json:"title"`
+	URL   string `json:"url"`
+	postNode
+	Editor   *account `json:"editor"` // who has changed it last, or nil
+	Comments struct {
+		Total int        `json:"totalCount"`
+		Nodes []postNode `json:"nodes"`
+	} `json:"comments"`
+	Timeline struct {
+		Nodes []issueEvent `json:"nodes"`
+	} `json:"timelineItems"`
+}
+
+// issueEvent is that a label was set or that the title was changed.
+type issueEvent struct {
+	Kind      string    `json:"__typename"`
+	CreatedAt time.Time `json:"createdAt"`
+	Label     named     `json:"label"`
+	Actor     *struct {
+		Kind string `json:"__typename"`
+		account
+	} `json:"actor"`
+}
+
+func (e issueEvent) isBy(who *account) bool {
+	return e.Actor != nil && who != nil && e.Actor.account == *who
+}
+
+func (n *issueNode) text(ref issues.Ref) issues.Text {
+	text := issues.Text{Ref: ref, Title: n.Title, URL: n.URL, Posts: []issues.Post{n.post()}, Earlier: n.Comments.Total - len(n.Comments.Nodes)}
+	for _, comment := range n.Comments.Nodes {
+		if !comment.Minimized {
+			text.Posts = append(text.Posts, comment.post())
+		}
+	}
+	return text
+}
+
+// changedByOutsider returns when the author has changed the title or the text last, if they
+// may not write to the repository. Everybody else who can change them may decide about them.
+func (n *issueNode) changedByOutsider() (at time.Time) {
+	if !n.post().Outsider {
+		return at
+	}
+	if n.EditedAt != nil && (n.Editor == nil || n.Author == nil || *n.Editor == *n.Author) {
+		at = *n.EditedAt
+	}
+	for _, e := range n.Timeline.Nodes {
+		if e.Kind == "RenamedTitleEvent" && (e.Actor == nil || e.isBy(n.Author)) && e.CreatedAt.After(at) {
+			at = e.CreatedAt
+		}
+	}
+	return at
+}
+
+func (t Tracker) node(ctx context.Context, ref issues.Ref) (Repo, *issueNode, error) {
 	var answer struct {
 		Repository *struct {
-			Issue *struct {
-				Title string `json:"title"`
-				URL   string `json:"url"`
-				postNode
-				Comments struct {
-					Total int        `json:"totalCount"`
-					Nodes []postNode `json:"nodes"`
-				} `json:"comments"`
-			} `json:"issue"`
+			Issue *issueNode `json:"issue"`
 		} `json:"repository"`
 	}
 	repo, err := repoOf(ref.Source)
@@ -146,16 +215,18 @@ func (t Tracker) Read(ctx context.Context, ref issues.Ref) (issues.Text, error) 
 		err = ErrNotFound
 	}
 	if err != nil {
-		return issues.Text{}, fmt.Errorf("read the issue %s: %w", ref, asTracker(err))
+		return repo, nil, fmt.Errorf("read the issue %s: %w", ref, asTracker(err))
 	}
-	n := answer.Repository.Issue
-	text := issues.Text{Ref: ref, Title: n.Title, URL: n.URL, Posts: []issues.Post{n.post()}, Earlier: n.Comments.Total - len(n.Comments.Nodes)}
-	for _, comment := range n.Comments.Nodes {
-		if !comment.Minimized {
-			text.Posts = append(text.Posts, comment.post())
-		}
+	return repo, answer.Repository.Issue, nil
+}
+
+// Read returns what is written in an issue, which can be a closed one.
+func (t Tracker) Read(ctx context.Context, ref issues.Ref) (issues.Text, error) {
+	_, n, err := t.node(ctx, ref)
+	if err != nil {
+		return issues.Text{}, err
 	}
-	return text, nil
+	return n.text(ref), nil
 }
 
 // At returns the issue whose page is at an address. It is false for one that is not on

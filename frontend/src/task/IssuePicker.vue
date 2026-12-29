@@ -64,8 +64,8 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
 
 <template>
   <span ref="anchor" class="issue-picker">
-    <button v-if="pasted" type="button" class="btn quiet" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Loading…' : 'Import issue' }}</button>
-    <button v-else-if="!atFoot" type="button" class="btn quiet" aria-haspopup="listbox" :aria-expanded="open" @click="open ? open = false : show()"><AppIcon name="issue" :size="14" /> From issue</button>
+    <button v-if="pasted" type="button" class="btn quiet" aria-label="Import issue" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Loading…' : 'Import' }}</button>
+    <button v-else-if="!atFoot" type="button" class="btn quiet" aria-label="From issue" aria-haspopup="listbox" :aria-expanded="open" @click="open ? open = false : show()"><AppIcon name="issue" :size="14" /> Issue</button>
   </span>
   <p v-if="taking.error.value && !open" class="issue-picker__error" role="alert">{{ taking.error.value }}</p>
   <SearchList v-model:open="open" v-model:words="words" wide :anchor="anchor" :items="found" label="Find an issue" placeholder="Search, #123 or link" list-label="Issues" @choose="taking.run($event.key)">

@@ -29,14 +29,14 @@ function discard() {
   <SettingsCard title="Google app">
     <template #state>
       <RouterLink class="btn quiet" to="/docs/guide/calendars#a-google-account">Steps</RouterLink>
-      <a class="btn quiet" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Create a client <AppIcon name="external" /></a>
+      <a class="btn quiet" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener" aria-label="Create a client">Create <AppIcon name="external" /></a>
     </template>
     <label class="row row-stacks">
       <span class="row-main"><span class="row-title">Client ID</span></span>
       <input v-model="typed.client_id" class="row-end field" type="text" aria-label="Client ID" placeholder="….apps.googleusercontent.com" autocomplete="off" spellcheck="false">
     </label>
     <label class="row row-stacks">
-      <span class="row-main"><span class="row-title">Client secret</span></span>
+      <span class="row-main"><span class="row-title">Secret</span></span>
       <input v-model="typed.client_secret" class="row-end field" type="password" aria-label="Client secret" :placeholder="app.has_secret ? 'Saved' : 'Not set'" autocomplete="off" spellcheck="false">
     </label>
     <template v-if="changed" #foot>

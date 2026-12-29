@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest';
 import type { Shipping, ShippingProposal } from '../api/types.gen';
-import { aWorkspace, control, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
+import { aWorkspace, control, field, fill, openWorkspace, press, serve, settle, stores, textsIn, wordsOf } from '../../tests/page';
+import { showSettings } from '../../tests/settings';
 import { aPage, openShipping as open } from '../../tests/shipping';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 
 const byPull: Shipping = { land: 'pull', release: 'tag', command: '' };
@@ -22,9 +21,9 @@ test('the first time, what was found stands in place of the number, and a press 
     'PUT /api/workspaces/one': (body: { shipping: Shipping }) => { taken = true; return { ...SAVED, ...body }; },
     'GET /': () => { const w = aWorkspace('one', ['/srv/app']); return { ...w, workspace: { ...w.workspace, shipping: byPull } }; },
   });
-  expect(suggested()).toEqual(['This repository takes pull requests only and is released by version tags (v0.7.0). | Pull request | Version tag']);
+  expect(suggested()).toEqual(['This repository takes pull requests only and is released by version tags (v0.7.0). | Pull request | Tag']);
   expect(() => control('Release…')).toThrow();
-  await press('Use this');
+  await press('Use');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull }]);
   expect(suggested()).toEqual([]);
   expect(heading()).toBe('6 commits since v0.7.0');
@@ -36,8 +35,8 @@ test('the suggestion can be changed before it is saved', async () => {
   expect(document.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Setup');
   await press(/^Merge/);
   await press(/^Push/);
-  await press(/^Release Version tag/);
-  await fill(field('Release command'), 'make release V={version}');
+  await press(/^Release Tag/);
+  await fill(field('Command'), 'make release V={version}');
   // Something else of the workspace changes meanwhile.
   useOpenWorkspaceStore().tell(aWorkspace('one', ['/srv/app'], { parallel_limit: 9 }));
   await settle();
@@ -58,7 +57,7 @@ test('a change that is not saved leaves the suggestion as it was', async () => {
 test('the suggestion can be put aside, and does not come back', async () => {
   const answers = { 'GET /shipping/proposals': FIRST };
   await open(aPage(), answers);
-  await press('Not now');
+  await press('Dismiss');
   expect(suggested()).toEqual([]);
   document.body.innerHTML = '';
   await open(aPage(), answers);
@@ -71,7 +70,7 @@ test('where nothing was found and nothing is chosen, only the tab leads to the s
   expect(suggested()).toEqual([]);
   expect(() => control('Set up…')).toThrow();
   await press('Setup');
-  expect(control(/^Merge On this computer/)).toBeTruthy();
+  expect(control(/^Merge Local/)).toBeTruthy();
 });
 
 test('another way than the chosen one is offered in the setup', async () => {
@@ -79,8 +78,8 @@ test('another way than the chosen one is offered in the setup', async () => {
   const server = await open(aPage(), answers);
   expect(suggested()).toEqual([]);
   await press('Setup');
-  expect(suggested()).toEqual(['This repository has a merge queue. | Auto-merge | Version tag']);
-  await press('Use this');
+  expect(suggested()).toEqual(['This repository has a merge queue. | Auto-merge | Tag']);
+  await press('Use');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: { ...byPull, land: 'pull_auto' } }]);
 });
 
@@ -89,7 +88,7 @@ test('one repository of several gets a setup of its own', async () => {
   openWorkspace('one', ['/code/api', '/code/web']);
   await settle();
   expect(suggested()[0]).toContain('web takes pull requests only');
-  await press('Use this');
+  await press('Use');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping_of: { '/code/web': byPull } }]);
 });
 
@@ -98,7 +97,7 @@ test('repositories that suggest the same are one suggestion', async () => {
   openWorkspace('one', ['/code/api', '/code/web']);
   await settle();
   expect(suggested()).toHaveLength(1);
-  await press('Use this');
+  await press('Use');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull }]);
 });
 
@@ -108,7 +107,7 @@ test('what the organization suggests comes first, and not once more for each rep
   await open(aPage(), { 'GET /shipping/proposals': { proposals: [organization, proposal('api'), other] } }, '/shipping?tab=setup');
   openWorkspace('one', ['/code/api', '/code/web']);
   await settle();
-  expect(suggested()).toEqual(['Your organization suggests this setup. | Pull request | Version tag', 'web has a merge queue. | Auto-merge | Version tag']);
+  expect(suggested()).toEqual(['Your organization suggests this setup. | Pull request | Tag', 'web has a merge queue. | Auto-merge | Tag']);
 });
 
 const checked = { ...proposal(''), folder: '', reasons: ['organization'], check: 'make check' } satisfies ShippingProposal;
@@ -118,8 +117,8 @@ test('the check that the organization suggests is one more hook', async () => {
   const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [checked] }, 'PUT /api/workspaces/one': SAVED }, '/shipping?tab=setup');
   openWorkspace('one', ['/srv/app'], { workspace: { ...SAVED, hooks: linted } });
   await settle();
-  expect(suggested()).toEqual(['Your organization suggests this setup. | make check | Pull request | Version tag']);
-  await press('Use this');
+  expect(suggested()).toEqual(['Your organization suggests this setup. | make check | Pull request | Tag']);
+  await press('Use');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull, hooks: { landing: [{ run: 'make lint' }, { run: 'make check' }] } }]);
 });
 
@@ -130,7 +129,7 @@ test.each([
   const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [checked], undecided: true }, 'PUT /api/workspaces/one': SAVED });
   await press('Change…');
   await press(/^Check make check/);
-  await fill(field('Command that must pass before a merge'), command);
+  await fill(field('Command'), command);
   await press('Save');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([saved]);
   // The way of the workspace has no check of its own.
@@ -141,8 +140,6 @@ test('the settings of a workspace show the suggestion as well', async () => {
   const pinia = stores();
   serve({ 'GET /shipping/proposals': FIRST });
   useWorkspacesStore().workspaces = [SAVED];
-  await show(WorkspaceDialog, { pinia });
-  useUiStore().editWorkspaceId = 'one';
-  await settle();
+  await showSettings(pinia, 'shipping', 'one');
   expect(suggested()).toHaveLength(1);
 });
