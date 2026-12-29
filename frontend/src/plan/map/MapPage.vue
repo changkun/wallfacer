@@ -12,8 +12,7 @@ import { useSpecStore, type Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import TaskDialog from '../../task/open/TaskDialog.vue';
 import { reason } from '../../ui/action';
-import AppMenu from '../../ui/AppMenu.vue';
-import { barIsTight } from '../../ui/bar';
+import { barIsTight, useBarCommands } from '../../ui/bar';
 import { useDialogStore } from '../../ui/dialog';
 import InBar from '../../ui/InBar.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -36,6 +35,7 @@ const router = useRouter();
 const specLink = useSpecLink();
 
 const archived = ref(false);
+useBarCommands(() => [{ id: 'archived', label: 'Show archived', checked: archived.value, run: () => { archived.value = !archived.value; } }]);
 const { answer, graph } = useGraph(archived);
 const states = computed(() => statesIn(graph.value));
 
@@ -98,8 +98,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 <template>
   <InBar place="tools">
     <SearchField v-model="words" class="map__search topbar__yields" label="Find by name" />
-    <AppMenu v-if="barIsTight" :items="[{ id: 'archived', label: 'Show archived', checked: archived }]" label="More for the map" @select="archived = !archived" />
-    <label v-else class="map__option"><input v-model="archived" type="checkbox"> Show archived</label>
+    <label v-if="!barIsTight" class="map__option"><input v-model="archived" type="checkbox"> Show archived</label>
   </InBar>
   <main class="map under-bar" aria-label="Map of the plan">
     <ProjectInBar />
@@ -147,7 +146,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
   box-sizing: border-box;
   min-height: 0;
   width: 100%;
-  padding: calc(10px + var(--under-bar)) 10px 10px;
+  padding: calc(10px + var(--under-bar)) 10px calc(10px + var(--foot-room));
 }
 .map__search {
   width: 200px;

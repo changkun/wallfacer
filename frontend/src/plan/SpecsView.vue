@@ -2,7 +2,7 @@
 // The list of specs, and beside it the spec, the roadmap or the prompt that the address names,
 // or what can be done next while it names none. On a narrow screen it is the list or the page.
 import { computed, onMounted, toRef } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { watchThemeReinit } from '../ui/diagram/diagrams';
 import { PLAN } from '../lib/links';
 import { useFileComments } from '../comments/fileComments';
@@ -11,7 +11,7 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useOrganizationsNow } from '../stores/organizations';
 import { useSpecStore } from '../stores/specs';
-import AppIcon from '../ui/AppIcon.vue';
+import { useOneThing } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import PaneRail from '../ui/PaneRail.vue';
@@ -53,6 +53,7 @@ const list = {
 const empty = computed(() => specs.loaded && !specs.folders.some((f) => f.nodes.length || f.roadmap) && !specs.focusedTaskId);
 
 const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view));
+useOneThing(() => (open.value && !empty.value ? { label: 'All specs', to: PLAN } : undefined));
 const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] || '');
 </script>
 
@@ -63,7 +64,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
     <PaneRail class="plan__rail" :pane="pane" />
 
     <div class="plan__page" data-plan-pane>
-      <RouterLink v-if="!empty" class="plan__back" :to="{ path: PLAN }"><AppIcon name="back" :size="13" /> All specs</RouterLink>
       <div v-if="!specs.loaded || specs.error" class="plan__state"><LoadState :of="list" failed="The specs could not be loaded."><template #default /></LoadState></div>
       <PromptPage v-if="specs.focusedTaskId" :id="specs.focusedTaskId" />
       <template v-else-if="specs.loaded">
@@ -98,7 +98,8 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding-top: var(--under-bar);
-  scroll-padding-top: var(--under-bar);
+  padding-bottom: var(--foot-room);
+  scroll-padding: var(--under-bar) 0 var(--foot-room);
 }
 .plan__state {
   padding: 16px 28px 0;
@@ -107,9 +108,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   max-width: 1160px;
   margin: 0 auto;
   padding: 0 28px 32px;
-}
-.plan__back {
-  display: none;
 }
 /* Shows the list or the page, whichever the address asks for. */
 @media (max-width: 900px) {
@@ -123,15 +121,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
     display: flex !important;
     width: 100%;
     border-right: none;
-  }
-  .plan__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin: 12px 14px 0;
-    font-size: var(--fs-base);
-    color: var(--ink-2);
-    text-decoration: none;
   }
   .plan__comments {
     padding: 0 14px 24px;

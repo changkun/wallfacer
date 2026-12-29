@@ -287,7 +287,7 @@ describe('the shapes', () => {
 it('has the shapes in the menu of the drawing on a phone', async () => {
   windowIs(390);
   await start();
-  await more('Sign-in');
+  await press('More actions');
   await press('Shapes', document.querySelector('[role="menu"]')!);
   expect(document.querySelector('[aria-label="Shapes"]')).not.toBeNull();
 });

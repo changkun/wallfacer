@@ -7,6 +7,7 @@ import { useNow } from '../lib/useNow';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import { barIsTight } from '../ui/bar';
+import BarMenu from '../ui/BarMenu.vue';
 import InBar from '../ui/InBar.vue';
 import RenameField from '../ui/RenameField.vue';
 import type { SaveState } from './drawing';
@@ -82,7 +83,7 @@ function onFile() {
   </InBar>
   <InBar place="tools">
     <button v-if="!barIsTight" type="button" class="btn quiet" :aria-pressed="shapes" :disabled="!state" @click="emit('shapes')"><AppIcon name="add" :size="14" /> Shapes</button>
-    <AppMenu :items="actions" :label="`More for “${drawing.name}”`" :disabled="!state" @select="act" />
+    <BarMenu :items="actions" :label="`More for “${drawing.name}”`" :disabled="!state" @select="act" />
     <input ref="file" type="file" accept=".excalidraw,application/json" hidden @change="onFile">
   </InBar>
 </template>

@@ -47,6 +47,10 @@ function open(folder: string, path: string) {
   padding-top: var(--under-bar);
   background: var(--bg-sunk);
 }
+/* The list goes on under the bar at the foot, or the comments do, which stay below it. */
+.files-list > :deep(:last-child) {
+  padding-bottom: calc(8px + var(--foot-room));
+}
 .files-list__head {
   flex: none;
   display: flex;
@@ -57,6 +61,7 @@ function open(folder: string, path: string) {
 .files-list__body {
   flex: 1;
   min-height: 0;
+  scroll-padding-bottom: var(--foot-room);
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }

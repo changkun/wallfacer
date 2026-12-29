@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Component } from 'vue';
 import type { GraphNode, SpecNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { notText, theText } from '../../tests/files';
-import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, together, wordsOf, type Answers, type Said } from '../../tests/page';
+import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, together, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aPage, aPull, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { routes } from '../router';
+import Topbar from '../shell/Topbar.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import PlanPage from './PlanPage.vue';
@@ -17,6 +19,7 @@ const mermaid = vi.hoisted(() => ({ enhanceMermaid: vi.fn(), watchThemeReinit: v
 vi.mock('../ui/diagram/diagrams', () => mermaid);
 
 const Page = { components: { PlanPage, ConfirmDialog, Toaster }, template: '<PlanPage /><ConfirmDialog /><Toaster />' };
+const UnderBar = { components: { Page, Topbar }, template: '<Topbar /><Page />' };
 const WS = '/home/ada/shop';
 const LIB = '/home/ada/lib';
 const HEADER = '---\ntitle: x\nstatus: drafted\n---\n\n';
@@ -33,7 +36,7 @@ beforeEach(() => {
 });
 
 /** Opens the plan on these specs, with a server that knows them. */
-async function open<Call extends string>(folders: Record<string, SpecNode[]>, at = '/plan', more?: Answers<Call>, roadmaps: string[] = []) {
+async function open<Call extends string>(folders: Record<string, SpecNode[]>, at = '/plan', more?: Answers<Call>, roadmaps: string[] = [], shown: Component = Page) {
   server = serve({
     'GET /specs/tree': aTree(folders, roadmaps),
     'GET /comments': { threads: [] },
@@ -50,7 +53,7 @@ async function open<Call extends string>(folders: Record<string, SpecNode[]>, at
   }, more);
   openWorkspace('one', Object.keys(folders));
   useTaskStore().tasks = [];
-  return show(Page, { pinia, at });
+  return show(shown, { pinia, at });
 }
 const page = () => document.querySelector('[data-plan-pane]')!;
 const heading = () => document.querySelector('[data-plan-pane] h1')?.textContent;
@@ -547,8 +550,8 @@ describe('what comes next', () => {
     ],
     edges: [], critical_path: [], blocked: ['task:later'],
   };
-  const start = async <Call extends string>(more?: Answers<Call>) => {
-    const shown = await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'drafted' })] }, '/plan', together({ 'GET /graph': GRAPH }, more));
+  const start = async <Call extends string>(more?: Answers<Call>, on: Component = Page) => {
+    const shown = await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'drafted' })] }, '/plan', together({ 'GET /graph': GRAPH }, more), [], on);
     useTaskStore().replace(TASKS);
     await settle();
     return shown;
@@ -563,7 +566,8 @@ describe('what comes next', () => {
   });
 
   it('takes the place of the list on a narrow screen', async () => {
-    const { host, router } = await start();
+    windowIs(390);
+    const { host, router } = await start({}, UnderBar);
     const side = () => (host.querySelector('.plan')!.classList.contains('has-page') ? 'page' : 'list');
     expect(side()).toBe('list');
     await press('What comes next');
@@ -606,7 +610,7 @@ describe('what comes next', () => {
   it('says so when nothing is left to do', async () => {
     await start({ 'GET /graph': { ...GRAPH, nodes: [] } });
     expect(text()).toContain('Nothing is left to do here.');
-    expect(control('Say in the chat').getAttribute('href')).toBe('/chat');
+    expect(control('Say in the chat').getAttribute('href')).toBe('/chat?view=chat');
   });
 });
 

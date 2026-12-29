@@ -11,7 +11,7 @@ import { useUnsaved } from '../settings/unsaved';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
-import AppMenu from '../ui/AppMenu.vue';
+import BarMenu from '../ui/BarMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
@@ -90,7 +90,7 @@ const trying = ref(false);
     <template #actions>
       <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save the changes first' : undefined" @click="trying = true">Try it</button>
       <button type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-      <AppMenu v-if="slug" :items="menu" label="More for the agent" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
+      <BarMenu v-if="slug" :items="menu" label="More for the agent" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" />
     </template>
 
     <p v-if="saving.error.value" class="agent__error" role="alert">{{ saving.error.value }}</p>

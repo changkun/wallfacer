@@ -74,7 +74,7 @@ test('on a phone the archived ones are shown from the menu of the map', async ()
   windowIs(390);
   const asked: string[] = [];
   await open({ 'GET /graph': (_: unknown, url: URL) => { asked.push(url.search); return GRAPH; } }, undefined, Topbar);
-  await press('More for the map', document.querySelector('header')!);
+  await press('More actions', document.querySelector('header')!);
   await press('Show archived', document.querySelector('[role="menu"]')!);
   expect(asked.at(-1)).toContain('archived');
 });

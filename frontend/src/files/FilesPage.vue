@@ -7,9 +7,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { useSubject } from '../chat/subject';
 import { useFileComments } from '../comments/fileComments';
 import { isPath, within } from '../lib/paths';
-import { useMedia } from '../lib/useSize';
+import { FILES } from '../lib/links';
+import { NARROW, useMedia } from '../lib/useSize';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import AppIcon from '../ui/AppIcon.vue';
+import { useOneThing } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import PaneRail from '../ui/PaneRail.vue';
@@ -39,9 +40,10 @@ const asked = computed(() => (typeof route.query.file === 'string' ? route.query
 // An agent names a file from the first folder on, which is where it works.
 const named = computed(() => (asked.value ? within(asked.value, isPath(asked.value) ? workspace.openable : workspace.folders.slice(0, 1)) : null));
 /** A narrow window has room for one of them: the list, or what is open. */
-const narrow = useMedia('(max-width: 900px)');
+const narrow = useMedia(NARROW);
 const listing = ref(!asked.value);
 const opened = computed(() => !(narrow.value && listing.value));
+useOneThing(() => (listing.value ? undefined : { label: 'All files', to: FILES }));
 
 tabs.restore();
 watch(() => route.query, () => {
@@ -52,19 +54,23 @@ watch(() => route.query, () => {
   }
   if (!named.value) return;
   const line = Number(route.query.line) || undefined;
+  listing.value = false;
   if (named.value.path === tabs.activeId && !line) return;
   tabs.openFile(named.value.folder, named.value.path, { line });
-  listing.value = false;
 }, { immediate: true });
 
-/** The address names the file on top, also after another workspace was opened. */
+/**
+ * The address names the file on top, also after another workspace was opened. In a narrow
+ * window it names none while the list is there, which the way back leads to.
+ */
 function follow() {
+  if (!opened.value) return;
   const path = tabs.activeId;
   if ((named.value?.path ?? asked.value) === path) return;
   const { file: _file, line: _line, ...others } = route.query;
-  void router.replace({ query: path ? { ...others, file: path } : others });
+  void router[narrow.value && !asked.value ? 'push' : 'replace']({ query: path ? { ...others, file: path } : others });
 }
-watch([() => tabs.activeId, () => workspace.id], follow);
+watch([() => tabs.activeId, () => workspace.id, opened], follow);
 watch(() => tabs.find(tabs.activeId), (tab) => { if (tab && workspace.folders.includes(tab.workspace)) tree.reveal(tab.workspace, tab.path); }, { immediate: true });
 
 useSubject(() => {
@@ -77,7 +83,6 @@ useSubject(() => {
 
 <template>
   <InBar v-if="opened" place="beside">
-    <button v-if="narrow" type="button" class="icon-btn" title="All files" aria-label="All files" @click="listing = true"><AppIcon name="back" /></button>
     <EditorTabStrip />
   </InBar>
   <div class="files under-bar" :class="{ 'files--listing': listing }">
