@@ -57,7 +57,7 @@ it('signs out in all browsers', async () => {
     ...ACCOUNT, 'GET /api/me/profile': () => (there ? ADA : new Refusal(401, 'You are not signed in.')),
     'DELETE /api/me/sessions': () => { there = false; return null; },
   });
-  await press('Sign out everywhere');
+  await press('Sign out in all browsers');
   expect(at()).toBe('/signin?return=/account');
 });
 
@@ -76,7 +76,7 @@ it('connects the computer whose code it shows, in the chosen organization', asyn
 it('asks for the code when the address has none', async () => {
   const { at } = await open('/connect', { 'GET /api/connect/BCDF-GHJK': { name: 'studio' } });
   // The code is typed in any case, and is shown as the computer shows it.
-  await fill(field('Code shown on the computer'), ' bcdf-ghjk ');
+  await fill(field('Code'), ' bcdf-ghjk ');
   await press('Next');
   expect(at()).toBe('/connect?code=bcdf-ghjk');
   expect(document.querySelector('samp')!.textContent).toBe('BCDF-GHJK');

@@ -71,6 +71,6 @@ test('a commit that is not there can be asked for again', async () => {
   await open(() => (there ? aChange() : new Refusal(404, 'This repository does not have the commit.', 'commit_not_found')));
   expect(alerts().join()).toContain('This repository does not have the commit.');
   there = true;
-  await press('Try again');
+  await press('Retry');
   expect(document.querySelector('.diff-file')).not.toBeNull();
 });

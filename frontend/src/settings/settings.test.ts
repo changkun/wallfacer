@@ -50,7 +50,7 @@ it('shows an error and no values when the settings cannot be loaded', async () =
   // The switches do not come from that file.
   expect(control('Start')).toBeTruthy();
   down = false;
-  await press('Try again');
+  await press('Retry');
   expect(field('Parallel tasks').value).toBe('7');
 });
 
