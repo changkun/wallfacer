@@ -255,8 +255,13 @@ before you merge it.
 
 - **Hooks run your commands, or an agent with your instructions, in every task**: after
   checkout, such as `npm ci`, when the agent is done, such as `make test`, and before merging.
-  When one fails, the agent reads why and goes on working. A command that you had under
-  **Shipping** is now a hook before merging.
+  When one fails, the agent reads why and goes on working. The page **Hooks** suggests the
+  test commands of your repository. A command that you had under **Shipping** is now a hook
+  before merging.
+
+- **A check that fails for a reason outside of the work does not take three attempts.** If the
+  agent finds nothing to change, for example because a server does not answer, the task waits
+  for you at once.
 
 - **Hooks also run after a merge and after a release**, for example to deploy. A failed one
   leaves the task done, and **Rerun** repeats it.
