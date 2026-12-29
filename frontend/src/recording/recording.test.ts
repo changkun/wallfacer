@@ -144,12 +144,12 @@ describe('before a recording', () => {
   });
 
   it.each([
-    [{ refuses: 'NotAllowedError' }, 'The microphone is not allowed for this page.'],
-    [{ refuses: 'NotFoundError' }, 'There is no microphone.'],
-    [{ refuses: 'NotReadableError' }, 'Another program may have it.'],
-    [{ shares: true, refusesCall: 'NotAllowedError' }, 'The sound of the call was not shared.'],
-    [{ shares: true, sharesSound: false }, 'What you chose was shared without its sound.'],
-    [{ shares: true, refuses: 'NotAllowedError' }, 'The microphone is not allowed for this page.'],
+    [{ refuses: 'NotAllowedError' }, 'Microphone access is blocked.'],
+    [{ refuses: 'NotFoundError' }, 'No microphone found.'],
+    [{ refuses: 'NotReadableError' }, 'Another app may be using it.'],
+    [{ shares: true, refusesCall: 'NotAllowedError' }, 'No audio was shared.'],
+    [{ shares: true, sharesSound: false }, 'The share has no audio.'],
+    [{ shares: true, refuses: 'NotAllowedError' }, 'Microphone access is blocked.'],
   ] as [Devices, string][])('says why it cannot, and lets go of all devices: %j', async (devices, why) => {
     const { browser, server } = await open(devices);
     await begin(devices.shares ? 'call' : 'microphone');
@@ -258,7 +258,7 @@ describe('while it is recorded', () => {
     await browser.hears(6);
     server.refuses = gone;
     await browser.hears(20);
-    expect(wordsOf(line()!)).toContain('Wallfacer does not answer. The recording goes on in this window');
+    expect(wordsOf(line()!)).toContain('Wallfacer is not responding. Keep this window open');
     const tries = server.all.calls.length;
     await browser.hears(10);
     expect(server.all.calls.length).toBe(tries); // not with each new part
@@ -306,7 +306,7 @@ describe('while it is recorded', () => {
   });
 
   it.each([
-    [new Refusal(409, 'This recording has ended.', 'note_not_recorded'), 'It was stopped in another window, or this computer was asleep.'],
+    [new Refusal(409, 'This recording has ended.', 'note_not_recorded'), 'It was stopped in another window, or the computer went to sleep.'],
     [new Refusal(507, 'The disk is full.', 'sound_no_space'), 'The disk is full.'],
   ])('ends when the server takes no more: %s', async (refusal, why) => {
     const { browser, server } = await open();
@@ -327,7 +327,7 @@ describe('what is wrong with the sound', () => {
     await browser.hears(29, { me: 3 });
     expect(wordsOf(line()!)).not.toContain('hears nothing');
     await browser.hears(2, { me: 3 });
-    expect(wordsOf(line()!)).toContain('The microphone hears nothing.');
+    expect(wordsOf(line()!)).toContain('No sound from the microphone.');
     await browser.hears(1);
     expect(wordsOf(line()!)).not.toContain('hears nothing');
     await browser.mutes(true);
@@ -340,15 +340,15 @@ describe('what is wrong with the sound', () => {
     const { browser } = await open({ shares: true });
     await begin('call');
     await browser.hears(61, { me: 1000 });
-    expect(wordsOf(line()!)).toContain('Nothing has been heard from the call yet.');
+    expect(wordsOf(line()!)).toContain('No sound from the call.');
     await browser.hears(1);
     expect(wordsOf(line()!)).not.toContain('Nothing has been heard');
     await browser.unplugs('others');
-    expect(wordsOf(line()!)).toContain('The call is not shared any more, so only the microphone is recorded.');
+    expect(wordsOf(line()!)).toContain('The call is no longer shared. Only the microphone is recorded.');
     await browser.unplugs('me');
     await browser.hears(1);
     expect(line()).toBeNull();
-    expect(toasts()).toEqual(['The recording of “Planning” has ended. The microphone is gone. What was recorded until then is kept.']);
+    expect(toasts()).toEqual(['The recording of “Planning” has ended. The microphone was disconnected. The recording so far is saved.']);
   });
 
   it('goes on with the call when the microphone is gone', async () => {
@@ -356,6 +356,6 @@ describe('what is wrong with the sound', () => {
     await begin('call');
     await browser.unplugs('me');
     await browser.hears(6, { others: 1000 });
-    expect(wordsOf(line()!)).toContain('The microphone is gone, so only the call is recorded.');
+    expect(wordsOf(line()!)).toContain('The microphone was disconnected. Only the call is recorded.');
   });
 });

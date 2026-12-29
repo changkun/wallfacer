@@ -24,12 +24,12 @@ const SOMETHING = 16;
 const SILENT_AFTER = { me: 30, others: 60 };
 
 const WARNING = {
-  away: 'Wallfacer does not answer. The recording goes on in this window, and is sent as soon as Wallfacer is back.',
-  noMicrophone: 'The microphone is gone, so only the call is recorded.',
+  away: 'Wallfacer is not responding. Keep this window open: the recording is uploaded when the connection is back.',
+  noMicrophone: 'The microphone was disconnected. Only the call is recorded.',
   muted: 'The microphone is muted.',
-  silent: 'The microphone hears nothing. Check that it is the right one, and not muted.',
-  notShared: 'The call is not shared any more, so only the microphone is recorded.',
-  silentCall: 'Nothing has been heard from the call yet. Check that its tab or screen is the one that you share, with its sound.',
+  silent: 'No sound from the microphone. Check that the right one is selected.',
+  notShared: 'The call is no longer shared. Only the microphone is recorded.',
+  silentCall: 'No sound from the call. Check that the right tab or screen is shared, with audio.',
 } as const;
 
 const loudest = (samples: Int16Array) => samples.reduce((most, s) => Math.max(most, Math.abs(s)), 0);
@@ -60,7 +60,7 @@ export const useRecorder = defineStore('recorder', () => {
 
   /** Begins to record a note. The browser asks for the microphone, and with call for the sound to share. */
   async function start(of: RecordedNote, call: boolean) {
-    if (state.value !== 'idle') throw new Error('This window records already. Stop that first.');
+    if (state.value !== 'idle') throw new Error('A recording is already running. Stop it first.');
     state.value = 'starting';
     Object.assign(is, { away: false, muted: false, noMicrophone: false, notShared: false, heardMe: 0, heardOthers: 0, call });
     samples.value = 0;
@@ -86,7 +86,7 @@ export const useRecorder = defineStore('recorder', () => {
     sending!.add('me', me);
     if (others) sending!.add('others', others);
     if (state.value !== 'recording') return;
-    if (is.noMicrophone && (!is.call || is.notShared)) void end('The microphone is gone. What was recorded until then is kept.');
+    if (is.noMicrophone && (!is.call || is.notShared)) void end('The microphone was disconnected. The recording so far is saved.');
     else sending!.send().catch((e) => end(whyOf(e)));
   }
 
@@ -95,7 +95,7 @@ export const useRecorder = defineStore('recorder', () => {
     else is.notShared = true;
   }
 
-  const whyOf = (e: unknown) => (isOver(e) ? 'It was stopped in another window, or this computer was asleep.' : reason(e));
+  const whyOf = (e: unknown) => (isOver(e) ? 'It was stopped in another window, or the computer went to sleep.' : reason(e));
 
   /** Ends the recording. why is said when it was not the person who ended it. */
   async function end(why = '') {

@@ -92,7 +92,7 @@ it('lets go of the microphone when the field is gone', async () => {
 });
 
 it.each([
-  [{ devices: { refuses: 'NotAllowedError' } }, /^You are not heard\. The microphone is not allowed for this page\./],
+  [{ devices: { refuses: 'NotAllowedError' } }, /^You are not heard\. Microphone access is blocked\./],
   [{ answer: new Refusal(422, 'Nothing was heard.') }, /^What you said was not written down\. Nothing was heard\.$/],
 ])('says why it did not work, and can be used again: %j', async (how, why) => {
   const { browser, value } = await write('Before|', how);

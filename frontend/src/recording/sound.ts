@@ -22,13 +22,13 @@ export interface Listening {
 }
 
 const WHY = {
-  unsupported: 'This browser gives no microphone to this page. It does so only at an address with https, or on the computer that Wallfacer runs on.',
-  refused: 'The microphone is not allowed for this page. Allow it in the settings of the browser, and in those of the system.',
-  nothing: 'There is no microphone.',
-  busy: 'The microphone cannot be used. Another program may have it.',
-  not_shared: 'The sound of the call was not shared. Choose the tab or the screen with the call, or record the microphone only.',
-  no_sound: 'What you chose was shared without its sound. Choose a tab, or the whole screen, and switch on its sound in the same window.',
-  failed: 'The browser could not record.',
+  unsupported: 'The browser blocks the microphone on this page. Use an https address, or the computer that Wallfacer runs on.',
+  refused: 'Microphone access is blocked. Allow it in the browser and in the system settings.',
+  nothing: 'No microphone found.',
+  busy: 'The microphone is not available. Another app may be using it.',
+  not_shared: 'No audio was shared. Share the tab or screen with the call, or record the microphone only.',
+  no_sound: 'The share has no audio. Share a tab or the whole screen, and turn on audio in the same dialog.',
+  failed: 'The browser could not start recording.',
 } as const;
 
 export class SoundError extends Error {
