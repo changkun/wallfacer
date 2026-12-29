@@ -38,7 +38,7 @@ var (
 	failChatCommandOnSpec = newFailure(http.StatusUnprocessableEntity, "chat_command_on_spec",
 		"This command needs a spec. Attach one, or create one with /create.")
 	failChatSpecWithoutTitle = newFailure(http.StatusBadRequest, "chat_spec_without_title",
-		"Enter a title for the spec after the command.")
+		"Write what the spec is about after the command.")
 	failChatSpecCommand = newFailure(http.StatusBadRequest, "chat_spec_command_invalid",
 		"The spec could not be created. Check its path, status and effort.")
 )
@@ -376,9 +376,16 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		Comments:    t.comments,
 	}
 	t.specsBefore = agentsession.SnapshotSpecs(ctx, t.workspaces)
+	t.vagueBefore = make(map[string]spec.VagueTexts, len(t.workspaces))
+	for _, folder := range t.workspaces {
+		t.vagueBefore[folder] = spec.ReadVague(folder)
+	}
 	notice, refused := b.buildPrompt(ctx, t)
 	if refused != nil {
 		return refused
+	}
+	if t.newSpec != nil {
+		message.FocusedSpec, message.NewSpecs = t.newSpec.Path, []agentsession.NewSpec{*t.newSpec}
 	}
 
 	// The first message decides what the chat is about, also when the agent
@@ -405,7 +412,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 }
 
 // buildPrompt turns the message into what the agent is asked. A command that
-// names a new spec creates it, and the turn is about that spec from then on. The
+// names a new spec creates it, and the chat is about that spec from then on. The
 // notice is for the chat, when the spec could not be listed.
 func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agentsession.Message, refused *refusal) {
 	t.prompt = t.message
@@ -445,6 +452,7 @@ func (h *Handler) instructionsOf(ctx context.Context, t *agentTurn) agentsession
 		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.workspaces), agentsession.Instruction{About: "pages", Text: t.pages.Tell()})
 	}
 	return append(about,
+		agentsession.AboutFolders(t.workspaces),
 		agentsession.Instruction{About: "project", Text: t.project},
 		agentsession.Instruction{About: "notes", Text: t.notes},
 		agentsession.Instruction{About: "tasks", Text: t.tasks},
@@ -458,10 +466,10 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 		return nil, &refusal{failure: failNoWorkspace}
 	}
 	now := time.Now().UTC()
-	rest, path, err := agentsession.CreateNamedSpec(t.prompt, t.workspaces, now)
+	rest, made, err := agentsession.CreateNamedSpec(t.prompt, t.workspaces, now)
 	switch {
-	case err != nil && path != "":
-		note := agentsession.Note(agentsession.DirectiveProblem(path, err), path, "")
+	case err != nil && made.Path != "":
+		note := agentsession.Note(agentsession.DirectiveProblem(made.Path, err), made.Path, "")
 		notice = &note
 	case errors.Is(err, agentsession.ErrSpecWithoutTitle):
 		return nil, &refusal{failure: failChatSpecWithoutTitle}
@@ -470,8 +478,8 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 	case err != nil:
 		return nil, &refusal{failure: failChatSpecCommand, cause: err}
 	}
-	t.prompt = specLine(t.whereIs(path)) + rest
-	t.focusedSpec = cmp.Or(t.focusedSpec, path)
+	t.prompt = specLine(t.whereIs(made.Path)) + rest
+	t.newSpec, t.focusedSpec = &made, made.Path
 	return notice, nil
 }
 

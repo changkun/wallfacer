@@ -6,7 +6,7 @@ import type { HookRun, LookFile, SenderKind } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
 import type { Way } from '../landing/way';
-import { FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
+import { EVIDENCE, FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
 import { pause, senderName, unreadOf } from './messages';
@@ -91,14 +91,16 @@ function reviewed(task: Task): Note | null {
   }
 }
 
-/** The requirements for which its agent shows nothing. */
+/** The requirements for which its agent shows nothing, or that it shows nothing at all for its changes. */
 function unchecked({ evidence }: Task): Note | null {
+  if (evidence?.nothing) return { text: EVIDENCE.none, tone: 'warn', title: 'The agent has not checked its changes', check: true };
   const n = evidence?.not_checked ?? 0;
   return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
 }
 
-/** Whether the task waits because its agent was ended in the middle of the work. */
-export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'waiting' && !!task.failure_category;
+/** Whether the task waits because its agent was ended in the middle of the work. A test that a person stops is not the work, which was done before. */
+export const isCutOff = (task: Pick<Task, 'status' | 'failure_category' | 'last_test_result'>): boolean =>
+  task.status === 'waiting' && !!task.failure_category && !(task.failure_category === 'stopped' && task.last_test_result);
 
 /**
  * Whether an agent has gone on with the work since a hook has judged it. Once its turn is over the
@@ -169,7 +171,9 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
-      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
+      // Who starts a task has decided about its date and what it is blocked by.
+      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral', title: 'Starts when another task ends' });
+      else notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'run' });

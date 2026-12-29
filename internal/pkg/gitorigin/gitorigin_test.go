@@ -102,7 +102,7 @@ func TestIsSet(t *testing.T) {
 			if got := gitorigin.IsSet(t.Context(), dir); got != want {
 				t.Errorf("it has a remote: %t, want %t", got, want)
 			}
-			if got, want := gitorigin.Address(t.Context(), dir), strings.TrimSpace(string(out)); got != want {
+			if got, want := gitorigin.Address(dir), strings.TrimSpace(string(out)); got != want {
 				t.Errorf("the remote is at %q, want %q", got, want)
 			}
 			if !c.reads {

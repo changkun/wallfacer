@@ -65,14 +65,14 @@ func execHook(ctx context.Context, hook hooks.Hook, on hooks.Work, live io.Write
 // keepHook stores that a hook runs, has do run it, and stores what it has come to. What do
 // writes can be read meanwhile, see [Runner.HookReader].
 func (r *Runner) keepHook(t taskRecord, run store.HookRun, do func(live io.Writer) hookEnd) (hookEnd, error) {
-	id, err := t.store.BeginHook(t.ctx, t.id, run)
+	id, err := t.hookBegins(run)
 	if err != nil {
 		return hookEnd{}, err
 	}
 	live, leave := r.hooking.begin(id)
 	defer leave()
 	end := do(live)
-	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, id, end.HookEnd))
+	t.hookEnds(id, end)
 	return end, nil
 }
 

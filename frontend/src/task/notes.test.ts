@@ -35,6 +35,10 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'done' }, on('open'))).toEqual([]);
   });
 
+  it('say that a task starts next, whatever its date and what it is blocked by', () => {
+    expect(notes({ queued_at: '2026-12-25T11:00:00Z', scheduled_at: '2026-12-25T15:20:00Z' }, on('open'))).toEqual(['neutral: Starts next']);
+  });
+
   it('say when a task may start', () => {
     expect(notes({ scheduled_at: '2026-12-25T15:20:00Z' })).toEqual(['neutral: Starts in 3h 20m']);
     expect(notes({ scheduled_at: '2026-12-25T11:00:00Z' })).toEqual(['neutral: Queued']);
@@ -119,6 +123,7 @@ describe('the notes on a card', () => {
   it('say what its agent has not checked, until a person has decided', () => {
     const evidence = { shown: 3, not_checked: 2 };
     expect(notes({ status: 'waiting', evidence })).toEqual(['warn: 2 not checked']);
+    expect(notes({ status: 'waiting', evidence: { nothing: true } })).toEqual(['warn: Not checked']);
     expect(notes({ status: 'waiting', evidence: { shown: 3 } })).toEqual([]);
     expect(notes({ status: 'in_progress', evidence })).toEqual([]);
     expect(notes({ status: 'done', evidence })).toEqual([]);

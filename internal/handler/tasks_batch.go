@@ -38,8 +38,8 @@ type batchTaskInput struct {
 // batchCreateRequest is the JSON body of POST …/tasks/batch.
 type batchCreateRequest struct {
 	Tasks []batchTaskInput `json:"tasks"`
-	// Start has an agent begin with each of them, as far as there is room. What a task depends
-	// on does not hold it up then, as with any start by a person.
+	// Start has an agent begin with each of them, now or when there is room for it. What a task
+	// depends on does not hold it up then, as with any start by a person.
 	Start bool `json:"start,omitzero"`
 }
 

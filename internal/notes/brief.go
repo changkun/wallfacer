@@ -110,7 +110,8 @@ func (f Folder) brief(ctx context.Context, n Note, agent ask.Agent, work Work) (
 	if err != nil {
 		return "", nil, err
 	}
-	d := prompts.BriefData{Mark: ask.Mark(), Event: eventText(n.Event), Typed: n.Text, Open: work.Open()}
+	_, typed := n.parts()
+	d := prompts.BriefData{Mark: ask.Mark(), Event: eventText(n.Event), Typed: typed, Open: work.Open()}
 	since := n.Event.Start.Add(-landedBefore)
 	for i, e := range earlier(n, all) {
 		if i == 0 {

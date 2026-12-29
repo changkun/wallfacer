@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,6 +17,8 @@ import (
 	"unicode"
 
 	"gopkg.in/yaml.v3"
+
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // ScaffoldOptions controls the frontmatter fields of a new spec. Zero
@@ -41,8 +42,8 @@ type ScaffoldOptions struct {
 	// Effort defaults to [EffortMedium].
 	Effort Effort
 
-	// Author defaults to the local git user.name, or "unknown" when git
-	// is unavailable or has no name configured.
+	// Author defaults to the name that git has for the person in Folder, or
+	// "unknown" when it has none.
 	Author string
 
 	// DependsOn is an optional list of spec paths to seed the
@@ -54,7 +55,8 @@ type ScaffoldOptions struct {
 	// value here so generated content is stable.
 	Now time.Time
 
-	// Body follows the skeleton of the new file.
+	// Body is the text of the new file, with or without its heading. Without a text, the file
+	// has an outline to fill in.
 	Body string
 
 	// Force overwrites an existing file at Path. Without it, Scaffold
@@ -69,8 +71,8 @@ var (
 	ErrNotWritten = errors.New("the file could not be written")
 )
 
-// Scaffold creates the spec file at opts.Path with a valid header, a skeleton
-// and the given body, and returns where it is. It is the only place that writes
+// Scaffold creates the spec file at opts.Path with a valid header and the given text or
+// an outline, and returns where it is. It is the only place that writes
 // a new spec, so an agent never composes a header itself. An error that is
 // neither ErrExists nor ErrNotWritten names what is wrong with the options.
 func Scaffold(opts ScaffoldOptions) (string, error) {
@@ -78,8 +80,11 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 		return "", err
 	}
 	content := RenderSkeleton(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now)
-	if opts.Body != "" {
-		content += "\n" + strings.Trim(opts.Body, "\n") + "\n"
+	if text := strings.TrimSpace(opts.Body); text != "" {
+		if !strings.HasPrefix(text, "# ") {
+			text = "# " + opts.Title + "\n\n" + text
+		}
+		content = renderFrontmatter(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now) + "\n" + text + "\n"
 	}
 	path := filepath.Join(opts.Folder, filepath.FromSlash(opts.Path))
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -115,7 +120,7 @@ func (o *ScaffoldOptions) complete() error {
 	}
 	o.Title = cmp.Or(o.Title, TitleFromFilename(o.Path))
 	if o.Author == "" {
-		o.Author = ResolveAuthor()
+		o.Author = authorIn(o.Folder)
 	}
 	if o.Now.IsZero() {
 		o.Now = time.Now()
@@ -180,28 +185,20 @@ func TitleFromFilename(path string) string {
 	return strings.Join(parts, " ")
 }
 
-// resolveAuthorTimeout bounds the git call in ResolveAuthor. Reading one
-// configuration value takes milliseconds; the bound is for a git that does
-// not return, such as one waiting on a stalled home directory.
-const resolveAuthorTimeout = 5 * time.Second
+// authorTimeout bounds the git call in authorIn. Reading a configuration takes
+// milliseconds; the bound is for a git that does not return, such as one waiting on a
+// stalled home directory.
+const authorTimeout = 5 * time.Second
 
-// ResolveAuthor returns the local git user.name. Falls back to
-// "unknown" when git is not installed, does not answer within
-// resolveAuthorTimeout, or no name is configured, so Scaffold remains usable
-// in throwaway environments. It takes no context: the callers build a spec
-// file's frontmatter and carry none, and the call bounds itself.
+// authorIn returns the name that git has for the person in a folder, or "unknown" when it
+// has none or does not answer. It takes no context: the callers build the header of a spec
+// and carry none, and the call bounds itself.
 //
 //nolint:contextcheck // a local configuration read that bounds itself
-func ResolveAuthor() string {
-	ctx, cancel := context.WithTimeout(context.Background(), resolveAuthorTimeout)
+func authorIn(folder string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), authorTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "config", "user.name").Output()
-	if err == nil {
-		if name := strings.TrimSpace(string(out)); name != "" {
-			return name
-		}
-	}
-	return "unknown"
+	return cmp.Or(workcopy.PersonOf(ctx, cmp.Or(folder, ".")).Name, "unknown")
 }
 
 // RenderSkeleton produces the full file content — frontmatter plus a

@@ -10,8 +10,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// A new task begins at once when the person wants that, alone or with others, and waits in the
-// backlog when there is no room for one more.
+// A new task begins at once when the person wants that, alone or with others, and is queued when
+// there is no room for one more.
 func TestCreateTask_Starts(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
@@ -23,7 +23,7 @@ func TestCreateTask_Starts(t *testing.T) {
 	several := decode[struct {
 		Tasks []store.Task `json:"tasks"`
 	}](t, a.do(http.MethodPost, "/tasks/batch", `{"tasks":[{"prompt":"Write a lexer"},{"prompt":"Write a printer"}],"start":true}`)).Tasks
-	if len(several) != 2 || several[0].Status != store.TaskStatusInProgress || several[1].Status != store.TaskStatusBacklog {
-		t.Errorf("the tasks are %+v, want one that has found room, and one in the backlog", several)
+	if len(several) != 2 || several[0].Status != store.TaskStatusInProgress || several[1].Status != store.TaskStatusBacklog || several[1].QueuedAt == nil {
+		t.Errorf("the tasks are %+v, want one that has found room, and one that is queued", several)
 	}
 }

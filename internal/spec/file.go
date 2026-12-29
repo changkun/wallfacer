@@ -83,6 +83,21 @@ func (f File) SetStatus(ctx context.Context, to Status, from ...Status) error {
 	return f.change(ctx, "mark "+string(to), f.with(map[string]any{"status": string(to)}))
 }
 
+// Validate marks the spec as validated. It returns a [MissingDependencyError] for one whose
+// dependencies cannot be found in its folder, in others, or beside them.
+func (f File) Validate(ctx context.Context, others []string) error {
+	s, err := f.Read()
+	if err != nil {
+		return err
+	}
+	if StatusMachine.CanTransition(s.Status, StatusValidated) {
+		if err := f.checkDependencies(others, s); err != nil {
+			return err
+		}
+	}
+	return f.SetStatus(ctx, StatusValidated)
+}
+
 // ConfirmCurrent records that the spec was looked at today and still holds. It
 // returns the status, which stays.
 func (f File) ConfirmCurrent(ctx context.Context) (Status, error) {
@@ -169,7 +184,7 @@ func (f File) Finish() (Change, error) {
 // Adopt gives a plain document the header of a drafted spec.
 func (f File) Adopt(ctx context.Context) error {
 	defer changing.Lock(f.Folder)()
-	header := ScaffoldOptions{Author: ResolveAuthor(), Now: time.Now()} //nolint:contextcheck // see ResolveAuthor
+	header := ScaffoldOptions{Folder: f.Folder, Now: time.Now()} //nolint:contextcheck // see authorIn
 	return f.change(ctx, "adopt spec frontmatter", turn{f, func(text string) (string, error) {
 		return withHeader(text, f.Path, header)
 	}})

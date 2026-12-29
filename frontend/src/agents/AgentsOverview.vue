@@ -10,8 +10,8 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import EmptyPage from '../ui/EmptyPage.vue';
-import AgentCard from './AgentCard.vue';
-import TemplateCards from './TemplateCards.vue';
+import AgentRow from './AgentRow.vue';
+import TemplateList from './TemplateList.vue';
 import { usageOf } from './usage';
 import WorkflowCard from './WorkflowCard.vue';
 
@@ -47,12 +47,12 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
         <h2>Your agents</h2>
         <RouterLink v-if="own.length" class="btn ghost" :to="newLink('agent')"><AppIcon name="add" :size="14" /> New agent</RouterLink>
       </header>
-      <ul v-if="own.length" class="picks__cards">
-        <AgentCard v-for="a in own" :key="a.slug" :agent="a" :runs="usage.agents.get(a.slug) ?? []" />
+      <ul v-if="own.length" class="card rows overview__agents">
+        <AgentRow v-for="a in own" :key="a.slug" :agent="a" :runs="usage.agents.get(a.slug) ?? []" />
       </ul>
       <EmptyPage v-else line="No agents yet"><RouterLink class="btn" :to="newLink('agent')">New agent</RouterLink></EmptyPage>
     </section>
-    <TemplateCards :taken="taken" />
+    <TemplateList :taken="taken" />
   </main>
 </template>
 
@@ -63,6 +63,11 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
   max-width: 1180px;
   margin: 0 auto;
   padding: 24px 28px 48px;
+}
+.overview__agents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 @media (max-width: 720px) {
   .overview {

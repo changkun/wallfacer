@@ -96,6 +96,20 @@ describe('the open task', () => {
     expect(more).toEqual(['Turns', 'Tokens', 'Branch', 'Created', 'Created from', 'Updated', 'ID']);
   });
 
+  it('commits the changes of the person that keep the work from being merged, and names them all', async () => {
+    const uncommitted = [{ folder: '/code/tally', files: ['a.go', 'b.go', 'c.go', 'docs/d.md'] }];
+    const stop = { problem: 'in_the_way' as const, text: 'main in tally cannot be updated because of your uncommitted changes in a.go, b.go, c.go and 1 more.', uncommitted };
+    const { server } = await open({ landing: { accepted_at: '', stop } }, { 'POST /tasks/{id}/done': { status: 'ok' } });
+    expect([...document.querySelectorAll('[aria-label="Files to commit"] li')].map((li) => li.textContent)).toEqual(uncommitted[0]!.files);
+    await press('Commit these changes');
+    expect(server.sent('POST /tasks/t1/done')).toEqual([{ commit_changes: true }]);
+  });
+
+  it('offers no commit when that is not enough', async () => {
+    await open({ landing: { accepted_at: '', stop: { problem: 'in_the_way', text: 'main in tally cannot be updated because of an unfinished rebase, merge or bisect.' } } });
+    expect(says()).not.toContain('Commit these changes');
+  });
+
   it('shows the files that came with its prompt', async () => {
     await open({ files: [aKept('f1', 'server.log')] }, {}, 'overview');
     expect(document.querySelector('[aria-label="Attachments"] a')!.getAttribute('href')).toBe('/api/o/local/w/one/tasks/t1/files/server.log');
@@ -122,6 +136,13 @@ describe('the open task', () => {
   it('says when the chat that it comes from was deleted', async () => {
     await open({ from_chat: { chat: 'c', proposal: 'p' } }, { 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' } });
     expect(fact('Created from')).toBe('Deleted chat');
+  });
+
+  it('names the event at which it was started, and opens it', async () => {
+    const { router } = await open({ from_event: { calendar: 'own', uid: 'e1', start: '2026-03-04T10:00:00Z', title: 'Planning' } });
+    expect(fact('Created from')).toBe('Planning');
+    await press('Planning');
+    expect(router.currentRoute.value).toMatchObject({ path: '/schedule', query: { tab: 'week', event: 'e1', at: '2026-03-04T10:00:00Z' } });
   });
 
   it('links to the issue that it resolves, and to the error that it repairs', async () => {

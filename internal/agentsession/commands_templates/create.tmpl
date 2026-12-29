@@ -1,2 +1,11 @@
-/spec-new specs/{{.Track}}/{{slugify .Args}}.md title="{{.Args}}"
-User requested a spec with title "{{.Args}}". Write a first-draft body for it below.
+/spec-new specs/{{.Track}}/{{fileName .Title}}.md title={{quoted .Title}}
+This spec is new. Its file has a header and an empty outline. Write the first draft of its text into the file.
+
+- Look at the code that it is about first. The text says what is wrong or missing, what to build and how, and how to tell that it is done.
+- The outline is a suggestion. Leave no part of it empty.
+- The title is the beginning of what the person wrote. Where it does not say what the spec is about, change `title` in the header and the heading to a few words that do.
+- In the header, `affects` has the files and folders of the code that the work changes, and `depends_on` the specs that have to be complete before it, each with its whole path such as `specs/default/login.md`. Leave the other fields and the name of the file as they are.
+
+What the person asks for:
+
+{{.Args}}

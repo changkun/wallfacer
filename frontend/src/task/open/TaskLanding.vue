@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { heldFolders } from '../../landing/line';
 import LineQuestion from '../../landing/LineQuestion.vue';
+import CommitChanges from './CommitChanges.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 
 const props = defineProps<{ task: TaskRecord }>();
@@ -20,6 +21,7 @@ const held = computed(() => heldFolders(props.task));
         <summary>Details</summary>
         <pre tabindex="0">{{ stop.detail }}</pre>
       </details>
+      <CommitChanges v-if="stop.uncommitted" :task="task" :uncommitted="stop.uncommitted" />
     </template>
     <LineQuestion v-for="folder in held" :key="folder" :folder="folder" />
   </section>

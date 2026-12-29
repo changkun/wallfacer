@@ -32,10 +32,12 @@ export interface Canvas {
   put: (shape: Ready) => void;
   /** How many shapes are on the canvas, and how many of them are selected. */
   counts: Readonly<Ref<{ all: number; selected: number }>>;
-  /** What is selected, or everything. */
-  meant: () => readonly ExcalidrawElement[];
+  /** The IDs of the shapes that are selected. */
+  selected: () => string[];
+  /** Everything that is drawn, or of these shapes what is still there. */
+  drawn: (only?: readonly string[]) => readonly ExcalidrawElement[];
   /** That as a picture. */
-  picture: () => Promise<Blob>;
+  picture: (only?: readonly string[]) => Promise<Blob>;
   close: () => void;
 }
 
@@ -152,15 +154,19 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
     }));
   }
 
-  /** With what belongs to a selected shape: its words, and what is in a frame. */
-  function meant(): readonly ExcalidrawElement[] {
+  const selected = () => {
+    const { selectedElementIds } = api.getAppState();
+    return api.getSceneElements().filter((e) => selectedElementIds[e.id]).map((e) => e.id);
+  };
+  /** With what belongs to a shape: its words, and what is in a frame. */
+  function drawn(only?: readonly string[]): readonly ExcalidrawElement[] {
     const all = api.getSceneElements();
-    const { selectedElementIds: selected } = api.getAppState();
-    const some = all.filter((e) => selected[e.id] || (e.frameId && selected[e.frameId]) || ('containerId' in e && e.containerId && selected[e.containerId]));
-    return some.length ? some : all;
+    if (!only) return all;
+    const ids = new Set<string | null>(only);
+    return all.filter((e) => ids.has(e.id) || ids.has(e.frameId) || ('containerId' in e && ids.has(e.containerId)));
   }
-  const picture = () => excalidraw.exportToBlob({
-    elements: meant() as Parameters<typeof excalidraw.exportToBlob>[0]['elements'], files: api.getFiles(), mimeType: 'image/png', exportPadding: 16,
+  const picture = (only?: readonly string[]) => excalidraw.exportToBlob({
+    elements: drawn(only) as Parameters<typeof excalidraw.exportToBlob>[0]['elements'], files: api.getFiles(), mimeType: 'image/png', exportPadding: 16,
     appState: { exportBackground: true, viewBackgroundColor: api.getAppState().viewBackgroundColor },
     getDimensions(width: number, height: number) {
       const scale = Math.min(2, PICTURE / Math.max(width, height));
@@ -170,7 +176,7 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
 
   await ready;
   return {
-    stock, dark, put, counts, meant, picture,
+    stock, dark, put, counts, selected, drawn, picture,
     shapes: () => api.getSceneElementsIncludingDeleted(),
     settings: () => {
       const { viewBackgroundColor, gridModeEnabled, gridSize, gridStep } = api.getAppState();

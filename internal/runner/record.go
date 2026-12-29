@@ -68,6 +68,15 @@ func (t taskRecord) stepsStopped() {
 	t.check("which agents have stopped", t.store.StopSteps(t.ctx, t.id))
 }
 
+// hookBegins stores that a hook runs, and returns the name of the run, and hookEnds how it has ended.
+func (t taskRecord) hookBegins(run store.HookRun) (string, error) {
+	return t.store.BeginHook(t.ctx, t.id, run)
+}
+
+func (t taskRecord) hookEnds(run string, end hookEnd) {
+	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run, end.HookEnd))
+}
+
 func (t taskRecord) setTestResult(verdict string) {
 	t.check("the verdict of a test", t.store.SetTestResult(t.ctx, t.id, verdict))
 }

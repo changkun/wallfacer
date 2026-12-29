@@ -135,6 +135,7 @@ func (x *taskRun) work(ctx context.Context) {
 	if err = x.askForEvidence(ctx, err); !aside || !x.aside {
 		err = x.atDone(ctx, err)
 	}
+	x.sayUnchanged(ctx)
 	x.end(answer, err)
 }
 

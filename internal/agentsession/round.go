@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // A CommitMessageGenerator writes the message of a commit in the workspace of a snapshot.
@@ -78,6 +79,7 @@ const (
 type SpecsSnapshot struct {
 	Workspace string
 	files     gitcommit.Snapshot
+	by        workcopy.Person // before an agent could set another one
 }
 
 // SnapshotSpecs leaves out a workspace git cannot read: without its state, the
@@ -90,7 +92,7 @@ func SnapshotSpecs(ctx context.Context, workspaces []string) []SpecsSnapshot {
 			slog.Warn("the round's specs will not be committed", "workspace", ws, "err", err)
 			continue
 		}
-		out = append(out, SpecsSnapshot{Workspace: ws, files: files})
+		out = append(out, SpecsSnapshot{Workspace: ws, files: files, by: workcopy.PersonOf(ctx, ws)})
 	}
 	return out
 }
@@ -98,13 +100,14 @@ func SnapshotSpecs(ctx context.Context, workspaces []string) []SpecsSnapshot {
 // Written returns the specs that the round has written, as far as they are there now.
 func (s SpecsSnapshot) Written(ctx context.Context) (WrittenSpecs, error) {
 	files, err := s.files.Written(ctx, s.Workspace)
-	return WrittenSpecs{Workspace: s.Workspace, files: files}, err
+	return WrittenSpecs{Workspace: s.Workspace, files: files, by: s.by}, err
 }
 
 // WrittenSpecs are the files of a workspace that a round has written.
 type WrittenSpecs struct {
 	Workspace string
 	files     []string
+	by        workcopy.Person
 }
 
 // A Round is a message of the user and the reply to it.
@@ -145,7 +148,7 @@ func (w WrittenSpecs) Commit(ctx context.Context, round Round, generate CommitMe
 		generated = w.generateMessage(ctx, round, slices.Concat(w.files, stale.Specs()), generate)
 	}
 	message := buildPlanCommitMessage(generated, round.Reply, primaryPlanPath(w.files), n, round.Thread)
-	committed, err := gitcommit.FilesAndEdit(ctx, w.Workspace, message, w.files, round.Change.And(stale).Edit())
+	committed, err := gitcommit.FilesAndEdit(ctx, w.Workspace, w.by, message, w.files, round.Change.And(stale).Edit())
 	if err != nil || len(committed) == 0 {
 		return 0, err
 	}
@@ -174,9 +177,10 @@ func (w WrittenSpecs) generateMessage(ctx context.Context, round Round, files []
 // planDiffStat summarizes the changes to files for the commit-message agent.
 // It is empty in a repository without commits.
 func planDiffStat(ctx context.Context, ws string, files []string) string {
-	stat, _ := cmdexec.Git(ws, append([]string{"--literal-pathspecs", "diff", "--stat", "HEAD", "--"}, files...)...).
+	const readable = "core.quotePath=false" // git writes other letters than those of ASCII as numbers
+	stat, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "diff", "--stat", "HEAD", "--"}, files...)...).
 		WithContext(ctx).Output()
-	created, _ := cmdexec.Git(ws, append([]string{"--literal-pathspecs", "ls-files", "--others", "--"}, files...)...).
+	created, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "ls-files", "--others", "--"}, files...)...).
 		WithContext(ctx).Output()
 	if created == "" {
 		return stat

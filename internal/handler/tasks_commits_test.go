@@ -29,7 +29,7 @@ func TestTaskCommitsAreTaskScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, patch := range map[uuid.UUID]string{a.ID: "+task a", b.ID: "+task b"} {
-		if err := h.store.AppendTaskCommits(id, []store.TaskCommit{{Repository: "/repo", Hash: "123", Patch: patch, Turn: 1, Attempt: 1}}); err != nil {
+		if err := h.store.SaveTaskCommits(id, []store.TaskCommit{{Repository: "/repo", Hash: "123", Patch: patch, Turn: 1, Attempt: 1}}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -324,8 +324,13 @@ const standsStill = async (page) => {
   await page.route('**/git/line-questions', (route) => route.fulfill({ json: { questions: [{ folder, branch: 'main', here: 2, remote: 5 }] } }));
 };
 const didNotLand = changed({
-  [TASK.csv]: () => ({ landing: { accepted_at: now(), stop: { problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in `internal/cli/cli.go`. Resolve that, then accept the work again.' } } }),
+  [TASK.csv]: (folder) => ({ landing: { accepted_at: now(), stop: {
+    problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in internal/cli/cli.go. Commit or stash them, then select Merge again.',
+    uncommitted: [{ folder, files: ['internal/cli/cli.go'] }],
+  } } }),
 });
+/** A task that its person has started while another one runs. */
+const startsNext = changed({ [TASK.signInPage]: () => ({ queued_at: now() }) });
 const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'attached' });
 
 // Two tasks write to each other: one waits for an answer, the other has been asked
@@ -456,6 +461,7 @@ const withComments = givenComments('**/comments', { people: { bo: { name: 'Bo Li
   thread('s3', SPEC, 0, 'open', { receiver: toChat, lines: '- Signing in with a password.', said: [said('d', 'Why is this out of scope?')] }),
   thread('c1', BACKUP, 24, 'open', { receiver: toTask, said: [said('e', 'Name the file after the day, so that they sort.')] }),
   thread('c2', BACKUP, 31, 'given', { receiver: toTask, said: [said('f', 'Close the file before it is renamed.')] }),
+  thread('c3', BACKUP, 24, 'answered', { receiver: toTask, task: TASK.csv, said: [said('g', 'Say what happens when there are two on one day.'), said('h', 'Added that the later one replaces the first.', { agent: true })] }),
 ] });
 const openMark = (page) => page.locator('mark').nth(1).click();
 const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
@@ -558,6 +564,7 @@ export const SCENES = {
   'task-review-unfinished': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
+  'task-starts-next': { at: task(TASK.signInPage), before: startsNext, open: (page) => page.getByText('Starts next').first().waitFor() },
 
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
@@ -609,7 +616,6 @@ export const SCENES = {
   'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat', before: answering, open: steps(write('And this one?'), attach) },
   'chat-commands': { at: '/chat', open: write('/') },
-  'chat-spec': { at: '/chat', open: steps(chatList, press('New chat'), press('New spec')) },
   'chat-attach': { at: '/chat', open: press('Attach') },
   'chat-attach-spec': { at: '/chat', open: steps(press('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
   'chat-model': { at: '/chat', open: press(/^Model:/) },
@@ -620,6 +626,7 @@ export const SCENES = {
   'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
   'notes-paste': { at: '/notes', open: press('Transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
+  'note-proposal': { at: '/notes', open: steps(openNote(/^Plan the week/), press(/^Entries that are there twice/)) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
   'note-brief': { at: '/notes', open: steps(openNote(/^Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
   'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
@@ -658,13 +665,13 @@ export const SCENES = {
   'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
   'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
-  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'They hand it to each other') },
+  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Agents hand off freely') },
   'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
   'workflow-gone': { at: '/agents/workflow/gone' },
   'agent-built-in': { at: '/agents/agent/commit-msg' },
   'agent-own': { at: '/agents/agent/planner' },
   'agent-new': { at: '/agents/new/agent' },
-  'agent-no-files': { at: '/agents/new/agent', open: press('None') },
+  'agent-no-files': { at: '/agents/new/agent?template=bugs', open: press('None') },
   'schedule-day': { at: '/schedule' },
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
@@ -679,7 +686,7 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automations: None'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
   'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
   'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Edit this event')) },
@@ -717,6 +724,7 @@ export const SCENES = {
   'settings-notifications-slack-ended': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: true }) },
   'settings-devices': { at: '/settings?tab=devices', before: devices([{ id: 'd1', name: 'iPhone', added: '2026-12-20T10:00:00Z', seen: new Date().toISOString() }]) },
   'settings-devices-code': { at: '/settings?tab=devices', before: devices([]), open: press('Show code') },
+  'settings-devices-here': { at: '/settings?tab=devices', before: answers('**/api/devices', { devices: [], ways: [], command: 'wallfacer run -addr :8403' }) },
   'settings-devices-none': { at: '/settings?tab=devices', before: answers('**/api/devices', { devices: [], ways: [] }) },
   connect: { at: '/connect' },
   'settings-organizations': { at: '/settings?tab=organizations', before: inTwo },
@@ -728,6 +736,7 @@ export const SCENES = {
   'settings-calendars': { at: '/settings?tab=calendars', before: answers('**/api/calendars', CALENDARS) },
   'settings-recording': { at: '/settings?tab=recording' },
   'settings-recording-program': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', SPEECH)) },
+  'settings-recording-no-url': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: 'no_address' })) },
   'settings-recording-service': {
     at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: undefined, service: { address: 'https://speech.example.com', model: 'whisper-large', has_key: true } })),
   },

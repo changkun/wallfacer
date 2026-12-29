@@ -6,10 +6,10 @@ import type { TaskRecord } from '../api/types';
 import { date } from '../lib/format';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
-import { folderNames } from '../lib/paths';
 import ProjectOf from '../projects/ProjectOf.vue';
 import { specsOf, useProjectsStore } from '../projects/projects';
 import { useShippingStore } from '../shipping/state';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
@@ -28,13 +28,13 @@ const specs = useSpecStore();
 const link = useSpecLink();
 const projects = useProjectsStore();
 
-/** The folder it is in, where there are several. */
-const folder = computed(() => (specs.folders.length > 1 ? folderNames(specs.folders.map((f) => f.workspace)).get(props.spec.workspace) : ''));
+/** The folder it is in, where the workspace has several. */
+const folder = computed(() => useOpenWorkspaceStore().folderName(props.spec.workspace));
 const header = computed(() => props.spec.spec);
 const status = computed(() => statusOf(props.spec));
 const kind = computed(() => (props.spec.is_leaf ? 'Implementation' : 'Design'));
 const dependencies = computed(() => header.value.depends_on.map((path) => ({
-  path, outside: isOutside(path), spec: isOutside(path) ? undefined : specs.find(path, props.spec.workspace),
+  path, outside: isOutside(path), spec: isOutside(path) ? undefined : specs.find(path, props.spec.workspace) ?? specs.find(path),
 })));
 // A date without a time is the same day everywhere.
 const day = (value: string) => date(`${value.slice(0, 10)}T12:00:00`);
@@ -50,7 +50,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
       <template v-if="!header.doc"><span>{{ kind }}</span><span v-if="header.effort">{{ labelOf(EFFORT, header.effort) }} effort</span></template>
       <span v-if="folder" :title="spec.workspace">{{ folder }}</span>
-      <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy the path" /></span>
+      <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy path" /></span>
     </p>
     <dl v-if="!header.doc">
       <template v-if="projects.several">
@@ -73,7 +73,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
         <dt>Depends on</dt>
         <dd>
           <span v-for="d in dependencies" :key="d.path" class="facts__chip" :class="{ 'is-missing': !d.spec }" :title="d.path">
-            <RouterLink v-if="d.spec" class="link" :to="link(d.path, spec.workspace)">{{ nameOf(d.spec) }}</RouterLink>
+            <RouterLink v-if="d.spec" class="link" :to="link(d.path, d.spec.workspace)">{{ nameOf(d.spec) }}</RouterLink>
             <template v-else>{{ shortened(d.path) }}</template>
             <span class="facts__note">{{ d.spec ? statusOf(d.spec).label : d.outside ? 'In another folder' : 'Not found' }}</span>
           </span>

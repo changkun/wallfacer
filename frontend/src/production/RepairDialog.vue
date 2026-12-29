@@ -7,7 +7,7 @@ import { useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import BeginButtons from '../task/BeginButtons.vue';
-import { beginningsOf, create, emptyForm, lackedRoom, problemOf } from '../task/taskForm';
+import { beginningsOf, create, emptyForm, problemOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -37,9 +37,7 @@ watch(details.data, (value) => {
 const problem = computed(() => problemOf(form.value) || fields.value?.problem);
 const tasks = useTaskStore();
 const names = computed(() => beginningsOf(form.value, tasks.find));
-const adding = useAction((start: boolean) => create(form.value, start), {
-  failed: 'The task was not added.', inline: true, done: (made, start) => (start ? lackedRoom(made) : ''),
-});
+const adding = useAction((start: boolean) => create(form.value, start), { failed: 'The task was not added.', inline: true });
 async function add(start: boolean) {
   if (!problem.value && await adding.run(start)) emit('added');
 }

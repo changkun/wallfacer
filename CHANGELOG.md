@@ -111,9 +111,9 @@ Before you update:
 - **The navigation has two groups**: the way of the work, Chat, Plan, Board and Shipping, and
   what is at hand along it, Schedule, Notes, Files, Whiteboard and Agents.
 
-- **Mission Control is a view of Plan.** **List** and **Map** at the top left of Plan switch
-  between the two, and Plan opens with the one that you chose last. The map does all that
-  Mission Control did, and its old address leads there.
+- **Mission Control is a view of Plan.** **Display** in Plan switches between **List** and
+  **Map**, and Plan opens with the one that you chose last. The map does all that Mission
+  Control did, and its old address leads there.
 
 - **Display in Plan** changes how the specs are shown, as it does on the board: by folder, status
   or project, in the order you choose, only the open ones, and what stands at the end of a row.
@@ -127,7 +127,7 @@ Before you update:
   all**.
 
 - **An empty board shows its four columns**, and **New task** in the backlog. It no longer
-  looks like the chat. A workspace without specs shows the plan too, and **Write a spec**
+  looks like the chat. A workspace without specs shows the plan too, and **New spec**
   begins one in the chat.
 
 - **Notes begins with a field**: write a thought and save it, press **Record**, or add a
@@ -234,8 +234,8 @@ Before you update:
 - **A task with several agents shows the drawing on its page**, and its timeline names the agent of
   each turn.
 
-- **The page Agents shows workflows and agents as cards**, with templates to begin from, and an
-  agent can have an icon.
+- **The page Agents has a card with its drawing for each workflow**, a list of your agents, and
+  templates to begin from. An agent can have an icon.
 
 - **What the drawing shows is what runs.** In a fixed order, every agent gets the task and the
   answers of all agents before it, unless you limit that. Until now it got only the task, or one
@@ -787,6 +787,8 @@ Before you update:
 
 - What a chat has cost stands in its heading, and no longer below each answer.
 
+- The lower parts of letters such as g and y are no longer cut off in titles and on buttons.
+
 ### Specs
 
 - **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
@@ -795,7 +797,29 @@ Before you update:
 - **`/wrapup` completes the spec.** An agent writes what came of it, Wallfacer sets the status and the
   row in `specs/README.md`, and **Undo the changes** takes back all of it.
 
-- **`/create` puts a new spec where your open specs are**, in any folder of the workspace.
+- **`/create` puts a new spec where your open specs are**, in any folder of the workspace, and
+  names it after the first sentence of what you write. The whole text became its title and the
+  name of its file.
+
+- **New spec asks what should be built.** You no longer see or type a command for it, the spec
+  opens beside the chat, and it is **Drafted** once the agent has written its text.
+
+- **`/` in a chat offers only the commands that fit the spec.** A complete spec can be marked as
+  stale on its page.
+
+- Over a spec, the chat window opens with the last chat about this spec. A message that you have
+  begun stays about the spec that you began it for.
+
+- **A spec that depends on a file that does not exist is not dispatched**, and you see which one.
+  Its task started without waiting.
+
+- **Wallfacer no longer creates `specs/README.md`.** If you have one, it is kept up to date.
+
+- A task from a spec has the title of the spec, and no longer the tags `spec-dispatched` and the
+  name of its folder.
+
+- **The critical path of the map has only open work.** It counted what is complete, done, cancelled
+  or archived too, so the longest chain could be one that nobody waits for.
 
 - **Links to a spec still lead to it after you archive it** or bring it back, and the list of specs
   in `specs/README.md` says its new status. They led nowhere, and the list kept the old status.
@@ -814,6 +838,14 @@ Before you update:
   it before all others, also those that the filter hides. With the focus on a card, **Alt** and
   the up or down arrow move it by one place. Neither is there while the backlog is sorted by
   impact.
+
+- **A task that you start while there is no room starts next.** The start was refused until now.
+  The card says **Starts next**, and the task starts as soon as another one is done, also when the
+  automation is off. **Remove from queue** in its menu takes the start back.
+
+- **What keeps work from being merged can be committed at the task.** When your folder has
+  changes in the same files, **Commit these changes** commits exactly these files, and the merge
+  goes on. Until now you had to do it in a terminal.
 
 - **The board says when a part of the automation has stopped.** The dot on **Automation** is
   amber, and the switch inside says that it was stopped by an error and tries again soon. Point
@@ -844,12 +876,30 @@ Before you update:
   the columns apart. On a phone the week shows three days. An event opens beside the place
   that you pressed, over the week, and no day moves or shrinks for it.
 
-- **Every run of a routine is on the schedule**, and not only the next one. A routine that
-  runs several times a day is listed once a day.
+- **The week shows every run of a routine.** It showed only the next one, which the agenda still
+  does.
 
 - **Show more** in the agenda goes on with the next day that has something. The button
   **Show two more weeks** did nothing that could be seen when those weeks were empty. At the
   end the agenda says until when nothing else is planned.
+
+- **A new event keeps its length when you move its start.** An end before the start became one on
+  the next day, and nothing showed it. After you save, the page goes to the day of the new event
+  and opens it there.
+
+- **A routine shows its last runs** in its window, and each opens its task. A new task that repeats
+  is called a routine.
+
+- **An event shows the task that it started**, and the task links to the event.
+
+- An event of the agenda opens beside its row, and the list stays where it is.
+
+- To close a new entry in which nothing was written no longer asks whether to discard it.
+
+- The line of the present time no longer crosses out the title of an event.
+
+- A reminder says how soon the event is, such as "In 10 minutes", without a time in another format
+  than the page.
 
 - API: `GET …/routines/runs?from=…&to=…` has the runs of the routines.
 
@@ -859,6 +909,11 @@ Before you update:
   by their title, place and people. An event opens in its week.
 
 - It finds agents and workflows, by their name and by what they are for.
+
+- Enter runs the command whose name you typed. The documentation comes last, and what it finds
+  there is plain text, without Markdown.
+
+- A file that was just made is found at once, also with **@**.
 
 - API: `GET /api/schedule/search?q=` finds events.
 
@@ -1136,6 +1191,19 @@ Before you update:
 - A chat says that its reply was stopped when Wallfacer or the computer ended while the agent
   answered.
 
+- A chat stays at its end while the agent answers, until you scroll up.
+
+- A file name such as `README.md` in an answer is no longer a link to a website.
+
+- The steps of a task show what you wrote to the agent, where it was written.
+
+- To summarize a note again replaces the earlier summary. It was added a second time.
+
+- While Wallfacer is away, a page says so once, and no longer has an error for each of its parts.
+
+- Commits have the name and address that git has for the repository, also when it has settings of
+  its own.
+
 - With several pages open and many tasks, Wallfacer uses less of the processor.
 
 - **Long tasks and long chats stay quick.** The page asks only for what is new, where it loaded
@@ -1196,6 +1264,25 @@ Before you update:
 
 - Notices appear at the top of the window. At the bottom right they covered the field of the
   chat window.
+
+- The first line of a commit message is its subject, also when the agent leaves out the empty
+  line after it. The whole message was the subject then.
+
+- The list of commits of a task has each change once. After its work was synced with the branch, it
+  had two commits for one change.
+
+- **An answer to a comment on a file leads to its task until the work is merged.** The answer
+  named the new lines, and the file beside it still had the old ones.
+
+- A transcription service without a URL is called that. The settings showed "Transcription is
+  off." under the service that was on.
+
+- **Settings › GitHub** names one way to connect, and no longer two that contradict each other.
+
+- Long lines of Markdown and plain text wrap in the editor of a file.
+
+- `wallfacer run` prints the address of the console, and no longer a line for each request.
+  `-log-level debug` shows them.
 
 ### Installation
 
