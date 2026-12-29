@@ -2,7 +2,7 @@
 // what came of a test, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
 import type { Task, TaskStatus, TaskUsage } from '../api/types';
-import type { LookFile } from '../api/types.gen';
+import type { LookFile, SenderKind } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
 import type { Way } from '../landing/way';
@@ -108,11 +108,16 @@ function conflict({ targets }: Task): Note {
   return { text: `Resolving a conflict${branches.length === 1 ? ` with ${branches[0]}` : ''}`, tone: 'run' };
 }
 
-/** The messages of people and of other tasks; Wallfacer's own are about what the card says already. */
-function unread(task: Task): Note | null {
-  const messages = unreadOf(task).filter((m) => m.from.kind !== 'wallfacer').length;
-  if (!messages || task.status === 'done' || task.status === 'cancelled') return null;
-  return { text: plural(messages, 'unread message'), tone: 'neutral', title: 'The agent reads them on its next turn' };
+/** What the agent has not been given: what people have written, and other tasks. Wallfacer's own messages are about what the card says already. */
+function unread(task: Task): Note[] {
+  if (task.status === 'done' || task.status === 'cancelled') return [];
+  const from = (kind: SenderKind) => unreadOf(task).filter((m) => m.from.kind === kind).length;
+  const [own, others] = [from('person'), from('task')];
+  const note = (text: string): Note => ({ text, tone: 'neutral', title: 'The agent gets it on its next turn' });
+  return [
+    ...(own ? [note(own === 1 ? 'Message queued' : `${own} messages queued`)] : []),
+    ...(others ? [note(plural(others, 'unread message'))] : []),
+  ];
 }
 
 function awaits({ asked }: Task): Note | null {
@@ -166,7 +171,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       break;
   }
   if (task.status !== 'backlog' && task.status !== 'in_progress') notes.push(...[tested(task), reviewed(task)].map((n) => n && { ...n, check: true }));
-  notes.push(unread(task));
+  notes.push(...unread(task));
   if (pull) {
     const { dot, text } = pull.fact;
     notes.push({ text: `#${pull.pull.number} · ${text}`, tone: dot === 'none' ? 'neutral' : dot, title: `Pull request #${pull.pull.number}`, check: true });

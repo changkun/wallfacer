@@ -58,16 +58,12 @@ describe('the notes on a card', () => {
     expect(resolves({ inbox: [{ ...inbox[0]!, about: 'check' }] })).toEqual([]);
   });
 
-  it('say how many messages the agent has not read', () => {
+  it('tell what the person has written from what other tasks have, while the agent has not got it', () => {
     const inbox = [toTask('m1', 'a'), toTask('m2', 'b', { turn: 3 }), toTask('m3', 'c', { from: { kind: 'wallfacer' } }), toTask('m4', 'd')];
-    expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 unread messages']);
-    expect(notes({ status: 'in_progress', inbox: inbox.slice(0, 1) })).toEqual(['neutral: 1 unread message']);
+    const other = toTask('m5', 'e', { from: { kind: 'task', task: 't2' } });
+    expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 messages queued']);
+    expect(notes({ status: 'in_progress', inbox: [...inbox.slice(0, 1), other] })).toEqual(['neutral: Message queued', 'neutral: 1 unread message']);
     expect(notes({ status: 'cancelled', inbox })).toEqual(['pub: Cancelled']);
-  });
-
-  it('count what other tasks have written, too', () => {
-    const inbox = [toTask('m1', 'a', { from: { kind: 'task', task: 't2' } }), toTask('m2', 'b')];
-    expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 unread messages']);
   });
 
   it('say that the agent waits for an answer', () => {
