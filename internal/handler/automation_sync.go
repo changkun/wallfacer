@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/watcher"
 
 	"latere.ai/x/wallfacer/internal/constants"
@@ -32,30 +33,29 @@ func (b *Board) checkAndSyncWaitingTasks(ctx context.Context) {
 	}
 	s := b.store
 	fetched := map[string]error{}
-	var behind []store.Task
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if b.canSync(ctx, s, &t, fetched) {
-			behind = append(behind, t)
+		if mayBeSynced(&t) && b.fetchBases(ctx, s, &t, fetched) {
+			b.syncWaitingTask(ctx, s, t.ID)
 		}
 		if ctx.Err() != nil {
 			return
 		}
-	}
-	for i := range behind {
-		b.syncWaitingTask(ctx, s, &behind[i])
 	}
 	if !b.breakers["auto-sync"].isOpen() {
 		b.breakers["auto-sync"].recordSuccess()
 	}
 }
 
-// canSync fetches the base branches of a task, and reports whether they moved on
-// and no unfinished git operation of the agent is in the way. Work in a pull
-// request stays as it is: a push for this reason alone can take approvals back.
-func (b *Board) canSync(ctx context.Context, s *store.Store, t *store.Task, fetched map[string]error) bool {
-	if t.HasLeft() || t.IsOnHost() || t.IsCutOff() || len(t.WorktreePaths) == 0 || !b.fetchBases(ctx, s, t, fetched) {
-		return false
-	}
+// mayBeSynced reports whether a task waits with work that automation brings up to date.
+// Work in a pull request stays as it is: a push for this reason alone can take approvals
+// back.
+func mayBeSynced(t *store.Task) bool {
+	return t.Status == store.TaskStatusWaiting && !t.HasLeft() && !t.IsOnHost() && !t.IsCutOff() && len(t.WorktreePaths) > 0
+}
+
+// canBeRebased reports whether the base branches of a task moved on and no unfinished git
+// operation of the agent is in the way.
+func (b *Board) canBeRebased(ctx context.Context, t *store.Task) bool {
 	behind, err := b.commitsBehind(ctx, t)
 	if err != nil {
 		logger.Handler.Warn("a base branch cannot be compared", "task", t.ID, "error", err)
@@ -101,16 +101,24 @@ func (h *Handler) fetchBases(ctx context.Context, s *store.Store, t *store.Task,
 	return true
 }
 
-func (b *Board) syncWaitingTask(ctx context.Context, s *store.Store, t *store.Task) {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	fresh, err := s.GetTask(ctx, t.ID)
-	if err != nil || fresh.Status != store.TaskStatusWaiting {
+// syncWaitingTask rebases a task whose base branches were fetched, if they moved on.
+//
+// Git is asked before promoteMu is taken. What it said is about the work as it was: a task
+// that has changed since then can have an unfinished operation by now, which the sync
+// would abort. It is left for the next pass.
+func (b *Board) syncWaitingTask(ctx context.Context, s *store.Store, id uuid.UUID) {
+	t, err := s.GetTask(ctx, id) // the fetch is noted on it
+	if err != nil || !mayBeSynced(t) || !b.canBeRebased(ctx, t) {
 		return
 	}
-	if err := b.startSync(ctx, s, fresh, store.TriggerSync); err != nil {
-		logger.Handler.Error("automation could not sync a task", "task", t.ID, "error", err)
-		b.breakers["auto-sync"].recordFailure(&t.ID, err.Error())
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+	if b.unchanged(ctx, t) != nil {
+		return
+	}
+	if err := b.startSync(ctx, s, t, store.TriggerSync); err != nil {
+		logger.Handler.Error("automation could not sync a task", "task", id, "error", err)
+		b.breakers["auto-sync"].recordFailure(&id, err.Error())
 		return
 	}
 	b.incAutoimplementAction("sync_watcher", "synced")

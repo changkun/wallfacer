@@ -21,7 +21,7 @@ import (
 )
 
 // slowGit puts a git before the real one that waits, once hold was called, until release is.
-// Held says that somebody waits.
+// Held says that somebody waits. With a word, hold is for the commands that have it.
 type slowGit struct {
 	t   *testing.T
 	dir string
@@ -35,14 +35,18 @@ func newSlowGit(t *testing.T) *slowGit {
 	git, err := exec.LookPath("git")
 	must(t, err)
 	g := &slowGit{t: t, dir: t.TempDir()}
-	script := "#!/bin/sh\nif [ -e '" + g.dir + "/hold' ]; then : > '" + g.dir + "/held'; fi\n" +
-		"while [ -e '" + g.dir + "/hold' ]; do sleep 0.02; done\nexec '" + git + "' \"$@\"\n"
+	script := "#!/bin/sh\nhold='" + g.dir + "/hold'\n" +
+		"slow() { [ -e \"$hold\" ] && case \"$*\" in *\"$(cat \"$hold\" 2>/dev/null)\"*) ;; *) false ;; esac; }\n" +
+		"if slow \"$@\"; then : > '" + g.dir + "/held'; fi\n" +
+		"while slow \"$@\"; do sleep 0.02; done\nexec '" + git + "' \"$@\"\n"
 	must(t, os.WriteFile(filepath.Join(g.dir, "git"), []byte(script), 0o700)) //nolint:gosec // it is run
 	t.Setenv("PATH", g.dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return g
 }
 
-func (g *slowGit) hold() { must(g.t, os.WriteFile(filepath.Join(g.dir, "hold"), nil, 0o600)) }
+func (g *slowGit) hold(word string) {
+	must(g.t, os.WriteFile(filepath.Join(g.dir, "hold"), []byte(word), 0o600))
+}
 
 func (g *slowGit) held() bool {
 	_, err := os.Stat(filepath.Join(g.dir, "held"))
@@ -65,7 +69,7 @@ func askedSlowly(t *testing.T, path string) (a *api, id uuid.UUID, asks *sync.Wa
 			t.Error(err)
 		}
 	}
-	g.hold()
+	g.hold("")
 	answers := make(chan *httptest.ResponseRecorder, 1)
 	asks.Go(func() { answers <- a.post(id, path, "") })
 	waittest.For(t, waitLimit, g.held)
@@ -115,13 +119,13 @@ func TestSlowGit_SaysNothingAboutATaskThatChanged(t *testing.T) {
 	}
 }
 
-// decidesSlowly has git take its time with a pass of an automation over a waiting task. Goes on
-// lets git answer, and returns when the pass has ended.
-func decidesSlowly(t *testing.T, a *api, g *slowGit, automation string) (goesOn func()) {
+// decidesSlowly has git take its time with a pass of an automation over a waiting task, at the
+// commands that have the word. Goes on lets git answer, and returns when the pass has ended.
+func decidesSlowly(t *testing.T, a *api, g *slowGit, automation, word string) (goesOn func()) {
 	t.Helper()
 	var asks sync.WaitGroup
 	t.Cleanup(func() { g.release(); asks.Wait() })
-	g.hold()
+	g.hold(word)
 	asks.Go(func() { a.do(http.MethodPut, "/automation", `{"`+automation+`":true}`) })
 	waittest.For(t, waitLimit, g.held)
 	return func() {
@@ -135,7 +139,7 @@ func decidesSlowly(t *testing.T, a *api, g *slowGit, automation string) (goesOn 
 func TestAutomation_TestsNoWorkThatChangedMeanwhile(t *testing.T) {
 	g, a, repo := newSlowGit(t), newAPI(t), newRepo(t)
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
-	goesOn := decidesSlowly(t, a, g, "autotest")
+	goesOn := decidesSlowly(t, a, g, "autotest", "")
 	must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
 	goesOn()
 	if _, tested := a.r.run(id); tested {
@@ -151,7 +155,7 @@ func TestAutomation_TestsNoWorkThatChangedMeanwhile(t *testing.T) {
 func TestAutomation_SubmitsNoWorkThatChangedMeanwhile(t *testing.T) {
 	g, a, repo := newSlowGit(t), newAPI(t), newRepo(t)
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
-	goesOn := decidesSlowly(t, a, g, "autosubmit")
+	goesOn := decidesSlowly(t, a, g, "autosubmit", "")
 	must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
 	goesOn()
 	if got := a.status(t, id); got != store.TaskStatusWaiting {
@@ -160,5 +164,25 @@ func TestAutomation_SubmitsNoWorkThatChangedMeanwhile(t *testing.T) {
 	a.switchOn(t, "autosubmit")
 	if got := a.status(t, id); got != store.TaskStatusCommitting {
 		t.Errorf("after the next pass the task is %s", got)
+	}
+}
+
+// What git said about the state of a worktree does not hold for one that its agent has
+// worked in since then: a rebase would abort what the agent has not finished.
+func TestAutomation_SyncsNoWorkThatChangedMeanwhile(t *testing.T) {
+	g, a := newSlowGit(t), newAPI(t)
+	repo, _ := newClone(t)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
+	commitFile(t, repo, "new.txt", "new\n")
+	git(t, repo, "push", "-q", "origin", "main")
+	goesOn := decidesSlowly(t, a, g, "autosync", "rev-list")
+	must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
+	goesOn()
+	if a.r.wasSynced(id) {
+		t.Fatal("the task was synced")
+	}
+	a.switchOn(t, "autosync")
+	if !a.r.wasSynced(id) {
+		t.Error("the task was not synced in the next pass")
 	}
 }
