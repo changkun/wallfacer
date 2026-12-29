@@ -5,6 +5,7 @@ package workcopy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -74,6 +75,23 @@ func (c Copy) PutAway(ctx context.Context, aside string) error {
 	}
 	if err := wholefile.Rename(c.Dir, filepath.Join(aside, filepath.Base(c.Dir))); err != nil {
 		return fmt.Errorf("move the files of the working copy of %s aside: %w", c.Folder, err)
+	}
+	return nil
+}
+
+// Forward brings a copy to a commit that builds on its last one and that the repository of the
+// person has, such as one that another copy of it has delivered. All that is in the copy has to be
+// committed. Nothing moves when git refuses.
+func (c Copy) Forward(ctx context.Context, commit string) error {
+	ctx = context.WithoutCancel(ctx) // a git that is killed leaves half of the files
+	err := run(ctx, c.Dir, "-c", "merge.autoStash=false", "merge", "-q", "--no-stat", "--ff-only", "--no-overwrite-ignore", commit)
+	if err == nil {
+		err = c.keepNow(ctx)
+	} else { // git moves the files before the branch, and does not put them back itself
+		err = errors.Join(err, run(ctx, c.Dir, "read-tree", "-m", "-u", commit, "HEAD"))
+	}
+	if err != nil {
+		return fmt.Errorf("bring the working copy of %s to %s: %w", c.Folder, commit, err)
 	}
 	return nil
 }
