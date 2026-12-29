@@ -44,6 +44,9 @@ export const useSpecStore = defineStore('specs', () => {
   const focusedTaskId = ref('');
   const focusedTaskTitle = ref('');
 
+  /** The workspace has none, and no roadmap either. Only the server can say so; a failed load does not. */
+  const none = computed(() => loaded.value && !folders.value.some((f) => f.nodes.length || f.roadmap));
+
   /** The spec at a path; without a folder, the first folder that has one. */
   function find(path: string, folder = ''): Spec | undefined {
     return folders.value.find((f) => (!folder || f.workspace === folder) && f.nodes.some((n) => n.path === path))
@@ -144,7 +147,7 @@ export const useSpecStore = defineStore('specs', () => {
   }
 
   return {
-    folders, tree, loaded, loading, error, find, progressOf, applyTree, fetchTree,
+    folders, tree, none, loaded, loading, error, find, progressOf, applyTree, fetchTree,
     stale, staleOf, findStale,
     focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusSpec, focusTask,
   };

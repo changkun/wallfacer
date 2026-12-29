@@ -90,7 +90,7 @@ type Edge struct {
 type Graph struct {
 	Nodes        []Node   `json:"nodes"`
 	Edges        []Edge   `json:"edges"`
-	CriticalPath []string `json:"critical_path"` // longest dependency chain (node IDs)
+	CriticalPath []string `json:"critical_path"` // longest dependency chain of open work (node IDs)
 	Blocked      []string `json:"blocked"`       // node IDs whose prerequisites are unmet
 }
 
@@ -147,6 +147,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 		return SpecID(path)
 	}
 
+	open := map[string]bool{} // the nodes that something can still wait for
 	for _, n := range specs {
 		s := n.Spec
 		id := specID(n.Workspace, n.Path)
@@ -162,6 +163,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 			AvailableActions: specActions(s, n.IsLeaf),
 		}
 		g.Nodes = append(g.Nodes, node)
+		open[id] = s.Status != spec.StatusComplete && !node.Archived
 
 		// containment: parent → each child spec present in the set.
 		for _, child := range n.Children {
@@ -224,9 +226,10 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 			node.AvailableActions = append(node.AvailableActions, ActionStart)
 		}
 		g.Nodes = append(g.Nodes, node)
+		open[id] = !t.HasLanded() && t.Status != store.TaskStatusCancelled && !t.Archived
 	}
 
-	g.CriticalPath = criticalPath(g.Nodes, g.Edges)
+	g.CriticalPath = criticalPath(slices.DeleteFunc(slices.Clone(g.Nodes), func(n Node) bool { return !open[n.ID] }), g.Edges)
 	return g
 }
 
@@ -287,9 +290,11 @@ func specLabel(n spec.NodeResponse) string {
 // along *dependency* edges across the combined spec+task DAG. Containment is
 // organizational, not work-ordering, so it is excluded — otherwise a spec with
 // many independent children would report a spurious chain through them. Edges
-// referencing absent nodes are ignored; cycles (which should not occur in a
-// well-formed tree) are guarded so the walk always terminates. A path of fewer
-// than two nodes is reported as empty, since a single node is not a chain.
+// referencing absent nodes are ignored: nodes is without the finished ones, for
+// which nothing waits, and they take their chain apart. Cycles (which should not
+// occur in a well-formed tree) are guarded so the walk always terminates. A path
+// of fewer than two nodes is reported as empty, since a single node is not a
+// chain.
 func criticalPath(nodes []Node, edges []Edge) []string {
 	present := make(map[string]bool, len(nodes))
 	for _, n := range nodes {

@@ -38,7 +38,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Start command** | The commands that a [preview](preview.md) of a task runs. |
 | **Hooks** | Commands that run in every task, such as the installation of packages or your tests. See [Hooks](#hooks). |
 | **Shipping** | How a finished task is merged and released. See [Shipping](shipping.md#setup). |
-| **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear). |
+| **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. It is there once [Linear is connected](configuration.md#linear). |
 | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |
 
 A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.

@@ -39,7 +39,8 @@ const cookieLasts = 400 * 24 * time.Hour
 type deviceRoutes struct {
 	known *device.Devices
 	// at is where the server listens.
-	at net.Addr
+	at       net.Addr
+	commands Commands
 }
 
 // otherDevices is what the settings show of them.
@@ -50,6 +51,8 @@ type otherDevices struct {
 	// Ways are the addresses under which a device may find this computer. The first is
 	// the one that is used.
 	Ways []device.Way `json:"ways"`
+	// Command starts the server so that others reach it. It is absent when they can now.
+	Command string `json:"command,omitempty"`
 }
 
 func (d deviceRoutes) List(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +62,17 @@ func (d deviceRoutes) List(w http.ResponseWriter, r *http.Request) {
 		failDevicesNotRead.Answer(w, r, err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, otherDevices{Devices: list, Ways: ways})
+	reply.JSON(w, http.StatusOK, otherDevices{Devices: list, Ways: ways, Command: d.onNetwork()})
+}
+
+// onNetwork returns the command that starts the server so that others reach it, and nothing for
+// one that they reach already.
+func (d deviceRoutes) onNetwork() string {
+	tcp, ok := d.at.(*net.TCPAddr)
+	if !ok || !tcp.IP.IsLoopback() || d.commands == nil {
+		return ""
+	}
+	return d.commands.OnNetwork(tcp.Port)
 }
 
 func (d deviceRoutes) ways() ([]device.Way, error) {

@@ -13,6 +13,7 @@ import { loadPulls } from '../../task/pull';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu from '../../ui/AppMenu.vue';
 import AppSwitch from '../../ui/AppSwitch.vue';
+import StateGlyph from '../../ui/StateGlyph.vue';
 import { useResource } from '../../ui/resource';
 import { around, stateOf, type Graph } from './graph';
 import { SPEC_ACTIONS, specActionsOf, useSpecSteps } from './specActions';
@@ -30,6 +31,8 @@ const now = useNow();
 const rules = useRulesStore();
 const state = computed(() => stateOf(props.node.status));
 const links = computed(() => around(props.graph, props.node.id));
+/** What it waits for is named below, unless it is not in the graph. */
+const blockers = computed(() => links.value.some((group) => group.label === 'Blocked by'));
 
 const steps = useSpecSteps();
 const specActions = computed(() => (props.node.kind === 'spec' ? specActionsOf(props.node) : []));
@@ -57,10 +60,10 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 
 <template>
   <section class="card node">
-    <p class="node__state"><span class="node__dot" :class="{ 'node__dot--task': node.kind === 'task' }" :style="{ background: state.color }" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
+    <p class="node__state"><StateGlyph :glyph="state.glyph" :share="state.share" label="" :size="14" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
-    <p v-else-if="graph.blocked.has(node.id)" class="node__quiet">Blocked by unfinished work.</p>
+    <p v-else-if="graph.blocked.has(node.id) && !blockers" class="node__quiet">Blocked by unfinished work.</p>
     <p v-for="of in shownPulls" :key="of.repository" class="node__quiet">
       <template v-if="of.pull_request">
         <a class="link" :href="of.pull_request.html_url" target="_blank" rel="noopener">Pull request #{{ of.pull_request.number }} <AppIcon name="external" :size="11" /></a>
@@ -94,8 +97,8 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
         <dt>{{ group.label }}</dt>
         <dd v-for="n in group.nodes" :key="n.id">
           <button type="button" class="node__link" @click="emit('select', n.id)">
-            <span class="node__dot" :class="{ 'node__dot--task': n.kind === 'task' }" :style="{ background: stateOf(n.status).color }" />
-            <span class="node__link-name">{{ n.label }}</span><span class="node__quiet">{{ stateOf(n.status).label }}</span>
+            <StateGlyph :glyph="stateOf(n.status).glyph" :share="stateOf(n.status).share" :label="stateOf(n.status).label" :size="14" />
+            <span class="node__link-name">{{ n.label }}</span>
           </button>
         </dd>
       </template>
@@ -114,15 +117,6 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
   margin: 0 0 4px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.node__dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: calc(var(--r-xs) / 3);
-}
-.node__dot--task {
-  border-radius: 50%;
 }
 .node__name {
   margin: 0;

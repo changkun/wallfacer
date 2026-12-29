@@ -318,6 +318,8 @@ export interface BackupSettings {
   /** Fault is why the latest try has failed. It is absent after one that went well. */
   fault?: BackupFault;
   failed_at?: string;
+  /** Restore is the command that puts the last one back, or one that the person names. */
+  restore: string;
 }
 
 /** batchCreateResponse has the created tasks in the order they were sent. */
@@ -1551,7 +1553,7 @@ export interface GoogleAppSettings {
 export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  /** longest dependency chain (node IDs) */
+  /** longest dependency chain of open work (node IDs) */
   critical_path: string[];
   /** node IDs whose prerequisites are unmet */
   blocked: string[];
@@ -2411,6 +2413,8 @@ export interface OtherDevices {
    * the one that is used.
    */
   ways: DeviceWay[];
+  /** Command starts the server so that others reach it. It is absent when they can now. */
+  command?: string;
 }
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // How tasks run: what Wallfacer does by itself, how much at a time, whether the
 // computer stays awake for it, and the instructions it gives its agents.
+import { computed } from 'vue';
 import type { EnvConfig } from '../api/types';
 import AutomationSwitches from '../board/AutomationSwitches.vue';
 import { useAction } from '../ui/action';
@@ -9,12 +10,16 @@ import LoadState from '../ui/LoadState.vue';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
 import BackfillSetting from './BackfillSetting.vue';
 import { useEnv } from './env';
 import NumberSetting from './NumberSetting.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 
 const workspace = useOpenWorkspaceStore();
+const workspaces = useWorkspacesStore();
+/** Whose a setting is that is not the same in all of them. */
+const whose = computed(() => (workspaces.workspaces.length > 1 ? `Workspace ${workspaces.activeName}` : ''));
 const ui = useUiStore();
 const { env, save } = useEnv();
 
@@ -43,8 +48,9 @@ async function summaries(limit: number) {
 </script>
 
 <template>
-  <SettingsCard title="Automation">
-    <AutomationSwitches v-if="workspace.state" />
+  <SettingsCard v-if="workspace.state" title="Automation">
+    <template v-if="whose" #state><span class="execution__whose">{{ whose }}</span></template>
+    <AutomationSwitches />
   </SettingsCard>
   <LoadState :of="env" failed="The settings could not be loaded.">
     <template #default="{ value }">
@@ -65,6 +71,7 @@ async function summaries(limit: number) {
     </template>
   </LoadState>
   <SettingsCard v-if="workspace.state" title="Older tasks">
+    <template v-if="whose" #state><span class="execution__whose">{{ whose }}</span></template>
     <BackfillSetting
       label="Generate missing titles" :write="titles"
       many="Titles" none="Every task has a title."
@@ -75,3 +82,12 @@ async function summaries(limit: number) {
     />
   </SettingsCard>
 </template>
+
+<style scoped>
+.execution__whose {
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+</style>

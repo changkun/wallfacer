@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 298,
+  "route_count": 301,
   "routes": [
     {
       "method": "GET",
@@ -2133,6 +2133,33 @@
       "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerWriteFile",
       "description": "Write file contents to a workspace.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerCreate",
+      "description": "Make an empty file or folder in a folder of the workspace. Answers 409 when the name is taken.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerRename",
+      "description": "Give a file or folder another name in the same folder. Answers 409 when the name is taken.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
+      "name": "ExplorerDelete",
+      "description": "Delete the file or folder at ?path= for good. A folder that is not empty needs ?contents=true.",
       "tags": [
         "explorer"
       ]

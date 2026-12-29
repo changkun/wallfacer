@@ -22,6 +22,9 @@ export const CONNECT = '/connect';
 
 export const PLAN = '/plan';
 
+/** The plan as a list, with nothing open. */
+export const SPECS: RouteLocationPathRaw = { path: PLAN, query: { view: 'list' } };
+
 /** What comes next in the plan, which a narrow screen shows in place of the list. */
 export const NEXT: RouteLocationPathRaw = { path: PLAN, query: { view: 'next' } };
 

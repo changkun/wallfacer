@@ -15,6 +15,11 @@ export const GLYPH: Record<Glyph, string> = {
   todo: 'Not started', ready: 'Ready', part: 'Partly done', run: 'Running', wait: 'Waiting for you', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
 };
 
+/** The color of a state, wherever it is drawn: as its mark, or as a part of a map. */
+export const GLYPH_COLOR: Record<Glyph, string> = {
+  todo: 'var(--ink-4)', ready: 'var(--ink-3)', part: 'var(--run)', run: 'var(--run)', wait: 'var(--warn)', done: 'var(--ok)', failed: 'var(--err)', cancelled: 'var(--ink-4)',
+};
+
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph: Glyph }> = {
   backlog: { label: 'Backlog', tone: 'neutral', glyph: 'todo' },
   in_progress: { label: 'In progress', tone: 'run', glyph: 'run' },

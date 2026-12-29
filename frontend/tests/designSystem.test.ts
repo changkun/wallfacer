@@ -286,7 +286,7 @@ describe('what a component may set by itself', () => {
       'StoryLine.vue .happened__printed',
       'TaskLanding.vue .landing pre',
       'WorkLine.vue code',
-      'WorkspaceHooks.vue .hook.mono',
+      'WorkspaceHooks.vue .hook.mono, .hook-offer',
       'base.css code, pre, samp',
       'markdown-field.css .md-code',
       'markdown-field.css .md-field .cm-line.md-block',

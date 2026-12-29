@@ -1312,6 +1312,21 @@ var Routes = []Route{
 		Tags:        []string{"explorer"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/explorer/entry", Name: "ExplorerCreate",
+		Description: "Make an empty file or folder in a folder of the workspace. Answers 409 when the name is taken.",
+		Tags:        []string{"explorer"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: InWorkspace + "/explorer/entry", Name: "ExplorerRename",
+		Description: "Give a file or folder another name in the same folder. Answers 409 when the name is taken.",
+		Tags:        []string{"explorer"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/explorer/entry", Name: "ExplorerDelete",
+		Description: "Delete the file or folder at ?path= for good. A folder that is not empty needs ?contents=true.",
+		Tags:        []string{"explorer"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/file/stream", Name: "ExplorerFileStream",
 		Description: "SSE stream that notifies when a single watched file's contents change.",
 		Tags:        []string{"explorer"},

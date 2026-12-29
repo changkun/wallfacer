@@ -1636,6 +1636,30 @@ export interface Routes {
     };
     answer: FileSaved;
   };
+  /** Make an empty file or folder in a folder of the workspace. Answers 409 when the name is taken. */
+  'POST /explorer/entry': {
+    body: {
+      workspace: string;
+      folder: string;
+      name: string;
+      /** "file" or "dir", as in a list */
+      type: string;
+    };
+    answer: null;
+  };
+  /** Give a file or folder another name in the same folder. Answers 409 when the name is taken. */
+  'PATCH /explorer/entry': {
+    body: {
+      workspace: string;
+      path: string;
+      name: string;
+    };
+    answer: null;
+  };
+  /** Delete the file or folder at ?path= for good. A folder that is not empty needs ?contents=true. */
+  'DELETE /explorer/entry': {
+    answer: null;
+  };
   /** List backlog (and optionally waiting) tasks as virtual entries for the workspace explorer Task Prompts section. */
   'GET /explorer/task-prompts': {
     answer: TaskPromptEntry[];

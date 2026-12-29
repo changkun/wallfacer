@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
 
 // New returns a repository on the branch main with one commit, "init", of a
@@ -93,6 +95,21 @@ func Behind(t testing.TB, dir, address, host string, access Access) {
 		// The second argument is what git runs at the host.
 		"core.sshCommand", "f() { case \"$2\" in git-receive-pack*) "+write+";; *) "+read+";; esac; }; f",
 		"ssh.variant", "simple") // else git asks the function which ssh it is
+}
+
+// Tip returns the commit that a branch of the repository dir is at, or the one that is checked out,
+// which is "HEAD".
+func Tip(t testing.TB, dir, branch string) string {
+	t.Helper()
+	if branch != "HEAD" {
+		branch = "refs/heads/" + branch
+	}
+	commit, err := gitref.Tip(t.Context(), dir, branch)
+	must(t, err)
+	if commit == "" {
+		t.Fatalf("%s has no commit at %s", dir, branch)
+	}
+	return commit
 }
 
 const ofOrigin = "+refs/heads/*:refs/remotes/origin/*"

@@ -55,7 +55,7 @@ test('every spec and task is drawn with its name and its state in words', async 
 
 test('what is finished is hidden, says so, and stays shown once it was asked for', async () => {
   await open();
-  expect(document.body.textContent).toContain('1 hidden: done.');
+  expect(document.body.textContent).toMatch(/1 hidden\s*Show all/);
   await press('Show all');
   expect(drawn()).toContain('Task “Old work”, done');
   await show(PlanPage, { pinia, at: '/plan?view=map' });
@@ -67,7 +67,30 @@ test('a state is hidden and shown by its box', async () => {
   box('Drafted').click();
   await settle();
   expect(drawn().join()).not.toContain('Logout');
-  expect(document.body.textContent).toContain('hidden: drafted, done.');
+  expect(document.body.textContent).toMatch(/2 hidden\s*Show all/);
+});
+
+test('a state has the mark and the color that it has in the list', async () => {
+  await open();
+  const colorOf = (el: Element | null) => (el as SVGElement).style.color;
+  expect(mark('Login').querySelector<SVGElement>('.graph__mark')!.style.getPropertyValue('--state')).toBe(colorOf(box('Validated').parentElement!.querySelector('svg')));
+  const next = [...document.querySelectorAll('section')].find((el) => el.textContent!.startsWith('Next steps'))!;
+  const inMap = colorOf(control(/Login/, next).querySelector('svg'));
+  await press('Display');
+  await press('List');
+  document.querySelector<HTMLElement>('[role="treeitem"]')!.click();
+  await settle();
+  const inList = [...document.querySelectorAll('[role="treeitem"]')].find((el) => el.textContent!.includes('Login'))!;
+  expect(colorOf(inList.querySelector('.glyph'))).toBe(inMap);
+});
+
+test('the key names only the lines that are drawn', async () => {
+  const signs = () => [...document.querySelectorAll('.key__signs > li')].map((el) => el.textContent!.trim());
+  await open({ 'GET /graph': { ...GRAPH, edges: [...GRAPH.edges, { from: 'spec:specs/Login.md', to: 'task:t1', kind: 'dispatch' }] } });
+  expect(signs()).toEqual(['spec', 'task', 'dispatched as', 'critical path']);
+  box('Drafted').click();
+  await settle();
+  expect(signs()).toEqual(['spec', 'task', 'dispatched as']);
 });
 
 test('the archived ones are shown from Display, on a phone too', async () => {
@@ -204,10 +227,17 @@ test('a routine can be run, and is not offered a start', async () => {
 test('the details lead to what a spec waits for', async () => {
   await open();
   await select('Logout');
-  expect(details().textContent).toContain('Blocked by unfinished work.');
-  await press(/^Login/, details());
+  // What it waits for is named once.
+  expect(details().textContent!.match(/Blocked by/g)).toHaveLength(1);
+  await press(/Login$/, details());
   expect(mark('Login').getAttribute('aria-pressed')).toBe('true');
   expect(details().textContent).toContain('Blocks');
+});
+
+test('the details say so when what it waits for is not in the graph', async () => {
+  await open({ 'GET /graph': { ...GRAPH, blocked: ['task:t1'] } });
+  await select('Add the page');
+  expect(details().textContent).toContain('Blocked by unfinished work.');
 });
 
 test('the keyboard walks through the graph and selects', async () => {
