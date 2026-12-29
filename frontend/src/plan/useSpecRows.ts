@@ -27,7 +27,7 @@ export function useSpecRows(text: Ref<string>, outdated: Ref<boolean>) {
 
   const filter = computed<TreeFilter>(() => ({
     text: text.value, shows: projects.shows, status: view.value.status,
-    ...(outdated.value && { status: 'all', only: specs.isOutdated }),
+    ...(outdated.value && { status: 'all', only: (spec) => spec.state === 'stale' }),
   }));
   // What is folded while a filter narrows the list is open again with the next one.
   const kept = useTurned('wallfacer-spec-expanded');

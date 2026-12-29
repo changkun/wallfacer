@@ -366,7 +366,7 @@ describe('what comes next', () => {
     await open(one({ status: 'validated', dispatched_task_id: 't1' }), at, { 'GET /tasks/t1': task, [TRANSITION]: {} });
     useTaskStore().tasks = [task];
     await settle();
-    expect(line()).toBe('Validated Task: in progress Open task More');
+    expect(line()).toBe('Validated Task: running Open task More');
     await facts();
     expect(control('Build it').getAttribute('href')).toBe('/board?task=t1');
     await inMenu('Undispatch');
@@ -790,7 +790,7 @@ describe('the specs in columns', () => {
     await press('View');
     await press('Columns');
     expect(router.currentRoute.value.fullPath).toBe('/plan?view=columns');
-    expect(columns()).toEqual({ Vague: [], Drafted: ['Alpha', 'Beta'], Validated: [], Testing: [], Stale: [], Complete: ['Gamma'] });
+    expect(columns()).toEqual({ Vague: [], Drafted: ['Alpha', 'Beta'], Validated: [], Testing: [], Outdated: [], Complete: ['Gamma'] });
     await press('Beta');
     expect([heading(), router.currentRoute.value.fullPath]).toEqual(['Beta', '/plan?spec=specs/app/b.md']);
     router.back();
@@ -1033,9 +1033,9 @@ describe('finished specs whose code has changed', () => {
     expect(names()).toEqual(['Spec c']);
   });
 
-  it.each([['with the status of the others', {}], ['without it', { shown: [] }]])('have one mark, in the place of their status, %s', async (_name, view) => {
-    localStorage.setItem('wallfacer-display:plan', JSON.stringify(view));
-    await open(folder, '/plan', { 'GET /specs/stale-candidates': both });
+  it('have one mark, in the place of their status', async () => {
+    localStorage.clear();
+    await open(folder, '/plan?spec=specs/a.md', { 'GET /specs/stale-candidates': both });
     expect([...row('Spec a').querySelectorAll('.marks [role="img"]')].map((el) => el.getAttribute('aria-label'))).toEqual(['Outdated']);
   });
 
@@ -1044,6 +1044,10 @@ describe('finished specs whose code has changed', () => {
     await open({ [WS]: [...folder[WS], aSpec('specs/d.md', { title: 'Spec d', status: 'stale' })] }, '/plan', { 'GET /specs/stale-candidates': both });
     expect(textsIn(document.querySelector('[role="tree"]')!)).toMatch(/^Drafted 1 Spec c Outdated 3 Spec a Spec b Spec d$/);
     expect(control(/^3 outdated specs/)).toBeTruthy();
+    await choose('Status', 'Outdated');
+    expect(names()).toEqual(['Spec a', 'Spec b', 'Spec d']);
+    await choose('Status', 'Complete');
+    expect(names()).toEqual([]);
   });
 
   it('are kept as they are, all at once, after a question', async () => {
