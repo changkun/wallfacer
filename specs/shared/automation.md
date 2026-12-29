@@ -53,11 +53,11 @@ In the order of the work. The menu of the board and Settings > Execution show th
 | Issues | `issues`, `issue_label` | Puts each open issue with a label into the backlog | GitHub is connected and a folder is a repository there, or Linear is connected |
 | Errors | `errors` | Puts each new error of production into the backlog | The workspace has a source of errors |
 | Start | `autoimplement` | Starts tasks of the backlog, as before | always |
-| Merge | `autosubmit` | Accepts work that nothing keeps from being merged | always |
 | Fix | `repair` | Sends the agent what its pull request, or the branch, fails with | GitHub is connected and a folder is a repository there |
+| Merge | `autosubmit` | Accepts work that nothing keeps from being merged | always |
 | Release | `release` | Makes a release: `merge`, `day`, `week`, or `off` | A folder is released by tag and has had a release |
 
-`autotest` and `review` go with [task-hooks.md](task-hooks.md), which gives them another place.
+`autotest` and `review` are gone with [task-hooks.md](task-hooks.md): a review is a hook before the merge.
 
 A row that is not there keeps what was chosen for it, and does nothing. A rule of the organization holds a
 switch as before, and the row names the organization. Which act of the rules a switch is:
@@ -143,7 +143,10 @@ The person names one label. An issue becomes a task when all of this holds:
 - there was never a task about it here, in any open workspace, by the same two looks as for errors. An issue of
   Linear that was moved to another team is the same one
 
-Issues that had the label before the switch was switched on are taken too: the label says what is wanted.
+Issues that had the label before the switch was switched on are taken too: the label says what is wanted. At
+most 20 of these tasks are open in a workspace, or the first press could start a hundred agents. The issue that
+has waited longest is first, and the next one follows when a task is done, cancelled or deleted. What a person
+has made of an issue does not count.
 
 ### Whose words count
 
@@ -284,6 +287,7 @@ already.
 | No more than 10 tasks from errors a day | the eleventh waits, one notice, and it becomes a task a day later |
 | What a task came from | the link on the card and in the facts |
 | An issue becomes one task | the same, and two workspaces with one repository |
+| At most 20 at a time | 23 issues, one task is cancelled, and one more is made |
 | Whose label and whose words | label by a stranger, by an app, by a person who may write; text and comments changed before and after |
 | Release | due by tag for each value, one after a week, none while the branch fails or GitHub is away, not again after a failure and a restart, a tag that another computer made, a command that waits for a merge |
 | A rule | holds each new switch |

@@ -76,6 +76,7 @@ The host watcher does by itself what a person does with "Fix" on the shipping pa
 - **Ten in 24 hours** (`mostFromErrors`), counted in the book. In an outage hundreds of errors have one reason. The person is told once a day how many wait.
 - **An address that is down is not made into a task.** It often ends by itself, and mostly the reason is not in the code.
 - **Not on the board of a team**, where each computer would make a task of the same error. Of issues, only those that are assigned to the person are taken there.
+- **At most twenty from issues are open in a workspace** (`mostFromIssues`), of those that made themselves. The issue that has waited longest is first, and the next one follows when a task is done, cancelled or deleted.
 - **The label says who wants it.** Everybody can write in the issues of a public repository, and an issue template sets labels in the name of whoever fills it in. So a tracker says who has set the label last (`ReadLabelled`): on GitHub a person who may write to the repository, in Linear a person and no integration.
 - **They vouch for what was there at that moment** (`issues.Asked.Vouched`). When an outsider has changed the title or the text later, the issue is left until the label is set again. Comments that outsiders have written or changed later are left out. Such an issue is read again only when it changes.
 - **A label that is nowhere is refused** when it is set (`issue_label_unknown`). It would wait without a word.

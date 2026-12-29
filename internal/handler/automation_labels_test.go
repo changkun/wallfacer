@@ -4,6 +4,7 @@
 package handler_test
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -113,6 +114,36 @@ func TestAutomation_TakesNoIssueThatNobodyStandsFor(t *testing.T) {
 	there.Set(changed)
 	a.takesIssues(t)
 	a.wantFromIssues(t, "ENG-1")
+}
+
+// A label that many issues have would start as many agents at the first press.
+func TestAutomation_TakesTwentyIssuesAtATime(t *testing.T) {
+	t.Parallel()
+	a, there := newManagedAPI(t, t.TempDir()), lineartest.New(t, "ENG")
+	a.connectLinear(t, there)
+	// What the person has made of an issue takes the place of none.
+	if _, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "By hand", About: &store.About{Kind: store.AboutIssue, Source: "ENG", ID: "ENG-99"}}); err != nil {
+		t.Fatal(err)
+	}
+	var all []lineartest.Issue
+	for i := range 23 {
+		all = append(all, asked(fmt.Sprintf("ENG-%d", i+1)))
+	}
+	there.Set(all...) // the last one has waited longest
+	a.takesIssues(t)
+	want := []string{"ENG-99"}
+	for i := range 20 {
+		want = append([]string{fmt.Sprintf("ENG-%d", 23-i)}, want...)
+	}
+	a.wantFromIssues(t, want...)
+	a.takesIssues(t)
+	a.wantFromIssues(t, want...)
+
+	// The next one follows a task that is done or not wanted.
+	oldest := a.s.ListTasks(t.Context(), true)[19]
+	wantReply(t, a.patch(oldest.ID, `{"status":"cancelled"}`), http.StatusOK, "")
+	a.takesIssues(t)
+	a.wantFromIssues(t, append([]string{"ENG-3"}, want...)...)
 }
 
 func TestAutomation_LeavesTheIssuesOfOthers(t *testing.T) {

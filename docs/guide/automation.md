@@ -19,7 +19,7 @@ Each workspace follows its own switches, also while you look at another one and 
 
 ### Issues
 
-Enter a label. Each open issue with it becomes one task, as if you had chosen it [in the form](board.md#a-task-from-an-issue). Issues that are assigned to somebody else are left out.
+Enter a label. Each open issue with it becomes one task, as if you had chosen it [in the form](board.md#a-task-from-an-issue). Issues that are assigned to somebody else are left out. At most 20 of these tasks are open at the same time; the next issue follows when one is merged or cancelled.
 
 Set the label only on issues that you have read. On GitHub it counts when somebody who may write to the repository has set it. If a stranger changes the issue after that, set the label again.
 
