@@ -206,7 +206,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: var(--side);
+  padding-bottom: max(var(--side), env(safe-area-inset-bottom, 0px));
 }
 /* In an empty chat the field stands a little above the middle. */
 .talk--empty::before {
