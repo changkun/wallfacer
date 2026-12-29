@@ -383,6 +383,22 @@ describe('the end of the steps', () => {
     expect(line()).toContain('Thinking');
   });
 
+  it('has what began a turn at its place: the words of the person, and in a line what Wallfacer sent', async () => {
+    const message = (id: string, turn: number, over: object) => event('message', { id, turn, from: { kind: 'person' }, text: '', ...over });
+    await open(going, { 'GET /tasks/t1/events': historyOf([
+      started, message('m1', 2, { text: 'Shorter, **please**' }), message('m2', 3, { from: { kind: 'wallfacer' }, about: 'test', text: 'It does not start.' }),
+      message('m1', 4, { text: 'Shorter, **please**' }), message('m3', 5, { text: 'Merge it', files: [aKept('f1', 'wanted.png')] }),
+    ]) }, 'activity');
+    const does = (turn: number, command: string) => [{ kind: 'turn', turn }, { kind: 'tool_end', tool: { name: 'Bash', input: { command } } }];
+    await print(...does(1, 'one'), ...does(2, 'two'), ...does(3, 'three'), ...does(4, 'four'));
+    // The last one was given to the agent, which has done nothing about it yet.
+    expect([...document.querySelectorAll('.steps > li')].map(wordsOf)).toEqual([
+      expect.stringContaining('one'), 'Shorter, please', expect.stringContaining('two'), 'Test report sent to the agent', expect.stringContaining('three'), 'Turn 4', expect.stringContaining('four'),
+      expect.stringMatching(/^Merge it.*wanted\.png/),
+    ]);
+    expect(document.querySelector('.is-message strong')?.textContent).toBe('please');
+  });
+
   it('leads to a page that the agent made, from the step and from its words', async () => {
     const page = '/kept/one/pages/Release plan.html';
     const { router } = await open(going, {

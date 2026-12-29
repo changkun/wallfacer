@@ -5,10 +5,11 @@
 import type { AgentEvent, AgentToolCall } from '../api/types';
 import { basename } from '../lib/paths';
 import { plainText } from '../lib/plainText';
+import type { ListedFile } from '../ui/FileList.vue';
 import { inWords } from './words';
 
-/** A "turn" row stands between two turns of the agent, and a "problem" ends one. */
-export type ActivityKind = 'tool' | 'thinking' | 'problem' | 'text' | 'turn';
+/** A "turn" row stands between two turns of the agent, or in its place the "message" that began the turn. A "problem" ends one. */
+export type ActivityKind = 'tool' | 'thinking' | 'problem' | 'text' | 'turn' | 'message';
 
 /** One thing that an agent did. A row that changes is replaced, never written to. */
 export interface ActivityRow {
@@ -34,6 +35,10 @@ export interface ActivityRow {
   to?: number;
   /** It has not ended yet. */
   running?: boolean;
+  /** The number of the turn that begins with it. */
+  turn?: number;
+  /** What came with a message. */
+  files?: ListedFile[];
 }
 
 /** What an agent is at. */

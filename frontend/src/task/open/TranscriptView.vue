@@ -18,6 +18,7 @@ import { useFollowedEnd } from '../../ui/followedEnd';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import { runStart, startOf } from './events';
 import { isWorking } from './live';
+import { givenTo, withMessages } from './messagesInWork';
 import OpenSection from './OpenSection.vue';
 import { useTranscript, type View } from './transcript';
 import WorkEnd from './WorkEnd.vue';
@@ -40,9 +41,10 @@ const now = computed(() => {
   const before = last.since !== undefined && last.since < runStart(props.events);
   return last === NOT_BEGUN || before ? startOf(props.events) : last;
 });
+const given = computed(() => givenTo(props.task, props.events));
 /** Before the end nobody knows which words of an agent are its answer. */
-const rows = computed(() => (isWorking(props.task) && output.answer.value
-  ? [...output.rows.value, { kind: 'text', label: 'note', summary: output.answer.value } as const] : output.rows.value));
+const rows = computed(() => withMessages(isWorking(props.task) && output.answer.value
+  ? [...output.rows.value, { kind: 'text', label: 'note', summary: output.answer.value }] : output.rows.value, given.value, isWorking(props.task)));
 const matching = computed(() => {
   const asked = words.value.trim().toLowerCase();
   if (!asked) return linesOf(rows.value, { now: isWorking(props.task) ? now.value.row : undefined });
