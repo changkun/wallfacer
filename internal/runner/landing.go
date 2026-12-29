@@ -50,6 +50,7 @@ type landing struct {
 
 	// Under the lock of the line.
 	ready   bool // the work is committed and waits for its turn
+	yields  bool // others may land before it, although they were accepted later
 	running bool
 	late    bool // others may have the work by now
 	again   bool // the task was accepted anew before this one was over
@@ -256,6 +257,9 @@ func (l *landing) land(task *store.Task) error {
 	}); err != nil {
 		return err
 	}
+	if err := l.followInstructions(); err != nil {
+		return err
+	}
 	for {
 		if err := l.store.SetLandingStep(l.ctx, l.id, ""); err != nil {
 			return err
@@ -406,13 +410,16 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 
 func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor(l.home, p.folder) }
 
-// hooks returns what runs before the work of a part is published.
+// hooks returns the commands that run before the work of a part is published. For the
+// instructions see [landing.followInstructions].
 func (l *landing) hooks(p *part) []hooks.Hook {
-	return l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)
+	return slices.DeleteFunc(slices.Clone(l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)), func(h hooks.Hook) bool {
+		return h.Kind() != hooks.Command
+	})
 }
 
-// commands returns the commands of the hooks of a part. Nothing is published before they
-// have passed.
+// commands returns the commands of the hooks of a part as they are typed. Nothing is published
+// before they have passed.
 func (l *landing) commands(p *part) []string {
 	var lines []string
 	for _, hook := range l.hooks(p) {

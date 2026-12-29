@@ -180,3 +180,39 @@ func TestLandingHooks_InAFolderThatIsNotThere(t *testing.T) {
 		t.Errorf("%s, %q", outcomes(got), got.Landing.Stop.Detail)
 	}
 }
+
+// An agent looks at accepted work before it has its turn. Others land meanwhile, and what the
+// agent has against the work goes to the agent of the task.
+func TestLandingHooks_AnAgentLooksFirst(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	looks := says("The name is wrong.\nFAIL")
+	looks.Hold, looks.Files = true, map[string]string{"mine.txt": "of the reader"}
+	b := ships(t, here, among(rule{Match: hookPrompt, Replies: []reply{looks, says("PASS")}}, rule{Replies: []reply{edits("renamed", "renamed.txt", "yes")}}), repo)
+	first := b.addWork("work.txt", "edit")
+	b.atLanding(hooks.Hook{Ask: "Look at the names.", Name: "Names"}, hooks.Hook{Run: "git status", Name: "Status"})
+	b.accept(first)
+	runner.WaitUntil(t, "the agent looks", func() bool { return len(b.taskLaunches()) == 1 })
+	b.atLanding()
+	second := b.addWork("second.txt", "edit")
+	b.accept(second)
+	runner.WaitUntil(t, "the second has landed", func() bool { return b.task(second).Status == store.TaskStatusDone })
+	if exists(filepath.Join(repo, "work.txt")) {
+		t.Error("the first has landed before the agent has answered")
+	}
+	b.atLanding(hooks.Hook{Ask: "Look at the names.", Name: "Names"}, hooks.Hook{Run: "git status", Name: "Status"})
+	b.release()
+	b.settle()
+
+	got := b.task(first)
+	wantDone(t, got)
+	if outcomes(got) != "Names: passed, Status: passed" {
+		t.Errorf("the runs are %s", outcomes(got))
+	}
+	if told := b.told(1); !strings.Contains(told, `"Names" has judged the work`) || !strings.Contains(told, "The name is wrong.") {
+		t.Errorf("the agent is told %q", told)
+	}
+	if !exists(filepath.Join(repo, "work.txt")) || !exists(filepath.Join(repo, "renamed.txt")) || exists(filepath.Join(repo, "mine.txt")) {
+		t.Error("the repository has not the work alone")
+	}
+}
