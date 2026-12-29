@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The service that writes down what is said, and the key for it.
 import { computed, reactive, watch } from 'vue';
-import { api } from '../api/client';
 import type { SpeechSettings } from '../api/types';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import SettingsCard from '../ui/SettingsCard.vue';
 
@@ -13,10 +13,10 @@ const reset = () => Object.assign(typed, { address: props.service.address, model
 watch(() => props.service, reset, { immediate: true });
 const isChanged = computed(() => typed.address.trim() !== props.service.address || typed.model.trim() !== props.service.model || !!typed.key.trim());
 
-const saving = useAction(() => props.changed(api('PUT', '/api/speech/service', {
-  address: typed.address.trim(), model: typed.model.trim(), ...(typed.key.trim() && { key: typed.key.trim() }),
+const saving = useAction(() => props.changed(call('PUT /api/speech/service', {
+  body: { address: typed.address.trim(), model: typed.model.trim(), ...(typed.key.trim() && { key: typed.key.trim() }) },
 })), { failed: 'The service was not saved.', inline: true });
-const forgetting = useAction(() => props.changed(api('DELETE', '/api/speech/service')), { failed: 'The service was not forgotten.' });
+const forgetting = useAction(() => props.changed(call('DELETE /api/speech/service')), { failed: 'The service was not forgotten.' });
 function discard() {
   reset();
   saving.clearError();

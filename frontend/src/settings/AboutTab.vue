@@ -2,8 +2,8 @@
 // What runs here: the version, whether there is a newer one, its address, and how the
 // server is doing.
 import { computed, onActivated } from 'vue';
-import { api } from '../api/client';
 import type { TaskStatus } from '../api/types';
+import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -17,13 +17,6 @@ import { TASK_STATUS } from '../lib/labels';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { useEnv } from './env';
 
-interface Runtime {
-  active_containers: number;
-  go_heap_alloc_bytes: number;
-  task_states: Partial<Record<TaskStatus, number>>;
-  container_circuit: { state: string; failures: number };
-}
-
 const config = useConfigStore();
 // The page can be older than the server, which was updated meanwhile.
 const version = computed(() => {
@@ -35,7 +28,7 @@ const { env, save } = useEnv();
 const switching = useAction((on: boolean) => save({ look_for_updates: on }), { failed: 'The setting was not saved.' });
 const address = window.location.origin;
 
-const runtime = useResource((signal) => api<Runtime>('GET', '/api/debug/runtime', undefined, signal));
+const runtime = useResource((signal) => call('GET /api/debug/runtime', { signal }));
 // The tab stays alive while another is looked at, and its numbers grow old.
 onActivated(() => { if (!runtime.loading.value) void runtime.reload(); });
 const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])

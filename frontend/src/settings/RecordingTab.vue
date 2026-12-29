@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Who writes down what is said, in a recording and in place of typing.
 import { ref } from 'vue';
-import { api } from '../api/client';
 import type { SpeechSettings } from '../api/types';
 import type { SoundKeep, SpeechBy } from '../api/types.gen';
 import { SOUND_KEEP, SPEECH_BY } from '../lib/labels';
+import { call, type BodyOf } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
@@ -16,7 +16,7 @@ import SpeechProgram from './SpeechProgram.vue';
 import SpeechService from './SpeechService.vue';
 import SpeechTry from './SpeechTry.vue';
 
-const settings = useResource((signal) => api<SpeechSettings>('GET', '/api/speech', undefined, signal));
+const settings = useResource((signal) => call('GET /api/speech', { signal }));
 const config = useConfigStore();
 
 /** Shows what the server has after a change. The fields for text ask it whether one can speak in place of typing. */
@@ -24,8 +24,7 @@ async function changed(now: Promise<SpeechSettings>) {
   settings.data.value = await now;
   await config.load();
 }
-type Change = Partial<{ by: SpeechBy; program: string; model: string; language: string; keep: SoundKeep }>;
-const save = (change: Change) => changed(api('PATCH', '/api/speech', change));
+const save = (body: BodyOf<'PATCH /api/speech'>) => changed(call('PATCH /api/speech', { body }));
 const saving = useAction(save, { failed: 'The change was not saved.' });
 
 const MEANS: Record<SpeechBy, string> = {

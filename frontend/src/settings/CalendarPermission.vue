@@ -2,9 +2,9 @@
 // Something for which somebody else asks the person: macOS in a window of its own, or
 // Google on a page. It connects calendars, or allows more in those that are connected.
 import { computed } from 'vue';
-import { api } from '../api/client';
 import type { CalendarConnecting } from '../api/types';
 import { CALENDAR_PROBLEM } from '../lib/labels';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 
@@ -13,8 +13,8 @@ const props = defineProps<{
   title: string;
   /** Whether the person can be asked. */
   available: boolean;
-  /** Where the question begins, and what is so when it did not work. */
-  address: string;
+  /** Has the person asked. failed is what is so when that did not work. */
+  ask: () => Promise<unknown>;
   failed: string;
   /** The button for it, and what it is called for whoever does not see the title. */
   button: string;
@@ -26,11 +26,11 @@ const props = defineProps<{
 
 const asks = computed(() => props.connecting && !props.connecting.problem);
 const starting = useAction(async () => {
-  await api('POST', props.address);
+  await props.ask();
   await props.reload();
 }, { failed: props.failed, inline: true });
 const canceling = useAction(async () => {
-  await api('DELETE', '/api/calendars/connecting');
+  await call('DELETE /api/calendars/connecting');
   await props.reload();
 }, { failed: 'The question is still open.' });
 const wrong = computed(() => starting.error.value || (props.connecting?.problem ? `${props.failed} ${CALENDAR_PROBLEM[props.connecting.problem]}` : ''));

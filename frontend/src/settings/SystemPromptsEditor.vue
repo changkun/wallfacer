@@ -2,8 +2,7 @@
 // What Wallfacer tells its agents. Each text comes with Wallfacer until it is
 // changed here; the changed one is kept in a file of the settings folder.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
-import type { SystemPromptTemplate } from '../api/types';
+import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -34,7 +33,7 @@ const config = useConfigStore();
 const dialog = useDialogStore();
 const folder = computed(() => config.server?.prompts_dir);
 
-const prompts = useResource((signal) => api<SystemPromptTemplate[]>('GET', '/api/system-prompts', undefined, signal));
+const prompts = useResource((signal) => call('GET /api/system-prompts', { signal }));
 const order = Object.keys(PROMPTS);
 const place = (name: string) => (order.indexOf(name) + order.length + 1) % (order.length + 1);
 const sorted = computed(() => [...(prompts.data.value ?? [])].sort((a, b) => place(a.name) - place(b.name)));
@@ -51,14 +50,14 @@ const text = computed({
 
 const saving = useAction(async (name: string) => {
   const sent = text.value;
-  await api('PUT', `/api/system-prompts/${encodeURIComponent(name)}`, { content: sent });
+  await call('PUT /api/system-prompts/{name}', { name, body: { content: sent } });
   await prompts.reload();
   // What was typed meanwhile is a change of its own.
   if (draft.value === sent) draft.value = null;
 }, { failed: 'The prompt was not saved.', done: 'The prompt is saved. Agents that start from now on get it.', inline: true });
 
 const restoring = useAction(async (name: string) => {
-  await api('DELETE', `/api/system-prompts/${encodeURIComponent(name)}`);
+  await call('DELETE /api/system-prompts/{name}', { name });
   await prompts.reload();
   draft.value = null;
 }, { failed: 'The prompt was not restored.', done: 'The prompt is the original one again.', inline: true });

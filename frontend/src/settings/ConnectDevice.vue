@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Under which address a device finds this computer, and the code that lets it in.
 import { computed, ref, watch } from 'vue';
-import { api } from '../api/client';
 import type { DeviceBy, DeviceCode, DeviceWay, OtherDevices } from '../api/types';
 import { shortAddress, time } from '../lib/format';
 import { CONNECT } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import CodeToEnter from '../ui/CodeToEnter.vue';
@@ -28,7 +28,7 @@ const ways = computed(() => [
 ]);
 
 const choosing = useAction(async (by: DeviceBy) => {
-  emit('chosen', await api<OtherDevices>('PUT', '/api/devices/way', { by, address: by === 'own' ? own.value.trim() : '' }));
+  emit('chosen', await call('PUT /api/devices/way', { body: { by, address: by === 'own' ? own.value.trim() : '' } }));
   entering.value = false;
 }, { failed: 'The address was not saved.', inline: true });
 function choose(by: DeviceBy) {
@@ -41,7 +41,7 @@ function choose(by: DeviceBy) {
 const code = ref<DeviceCode | null>(null);
 const now = useNow();
 const ended = computed(() => !!code.value && now.value >= Date.parse(code.value.until));
-const offering = useAction(async () => { code.value = await api<DeviceCode>('POST', '/api/devices/code'); }, { failed: 'There is no code.' });
+const offering = useAction(async () => { code.value = await call('POST /api/devices/code'); }, { failed: 'There is no code.' });
 // A code is good for one device, so it is gone once there is another one.
 watch(() => props.found.devices[0]?.id, () => { code.value = null; });
 const typed = computed(() => (code.value ? `${code.value.code.slice(0, 4)}-${code.value.code.slice(4)}` : ''));

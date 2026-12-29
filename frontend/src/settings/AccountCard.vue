@@ -2,10 +2,10 @@
 // One account: whether agents can use its models, how to sign in to it, and a test that asks
 // an agent a short question.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
-import type { EnvConfig, EnvUpdatePayload, AccountTestResponse } from '../api/types';
+import type { AccountTestResponse, EnvConfig } from '../api/types';
 import AccountAccess from './AccountAccess.vue';
 import AccountLogo from '../models/AccountLogo.vue';
+import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import { Dropped, useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -14,8 +14,9 @@ import { useDialogStore } from '../ui/dialog';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { changeOf, problemOf, type AccountField, type AccountSettings, type Drafts } from './accountFields';
 import { useAccountSignIn } from './accountSignIn';
+import type { EnvChange } from './env';
 
-const props = defineProps<{ of: AccountSettings; env: EnvConfig; save: (patch: EnvUpdatePayload) => Promise<unknown>; reload: () => Promise<unknown> }>();
+const props = defineProps<{ of: AccountSettings; env: EnvConfig; save: (change: EnvChange) => Promise<unknown>; reload: () => Promise<unknown> }>();
 const drafts = defineModel<Drafts>({ required: true });
 
 const config = useConfigStore();
@@ -61,7 +62,7 @@ const result = ref<AccountTestResponse | null>(null);
 const testing = useAction(async () => {
   result.value = null;
   const tested = JSON.stringify(changes.value);
-  const answer = await api<AccountTestResponse>('POST', '/api/env/test', { account: props.of.id, ...changes.value });
+  const answer = await call('POST /api/env/test', { body: { account: props.of.id, ...changes.value } });
   if (JSON.stringify(changes.value) === tested) result.value = answer;
   // The program that was missing may have been installed meanwhile.
   await config.load();
@@ -78,13 +79,12 @@ const ready = computed(() => account.value?.ready !== false && by.value !== 'non
 /** What is missing, unless the line about the sign-in says it. */
 const missing = computed(() => (install.value || !signingIn ? account.value?.missing : ''));
 
-type Secret = NonNullable<EnvUpdatePayload['remove']>[number];
 const removing = useAction(async (f: AccountField) => {
   const sure = await dialog.confirm({
     title: `Remove the ${f.label}?`, message: 'It is deleted from this computer. Agents then use what is left to get in.', confirmLabel: 'Remove', danger: true,
   });
   if (!sure) throw new Dropped();
-  await props.save({ remove: [f.id as Secret] });
+  await props.save({ remove: [f.id] });
   result.value = null;
   await signingIn?.access.reload();
 }, { failed: 'It was not removed.', inline: true });

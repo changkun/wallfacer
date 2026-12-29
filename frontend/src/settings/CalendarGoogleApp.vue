@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The app at Google through which an account is connected. Wallfacer has none of its own.
 import { computed, reactive, watch } from 'vue';
-import { api } from '../api/client';
 import type { GoogleAppSettings } from '../api/types';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -15,7 +15,7 @@ watch(() => props.app.client_id, reset, { immediate: true });
 const changed = computed(() => typed.client_id.trim() !== (props.app.client_id ?? '') || typed.client_secret.trim() !== '');
 
 const saving = useAction(async () => {
-  await api('PUT', '/api/calendars/google/app', { ...typed });
+  await call('PUT /api/calendars/google/app', { body: { ...typed } });
   typed.client_secret = '';
   await props.reload();
 }, { failed: 'The app was not saved.', inline: true });

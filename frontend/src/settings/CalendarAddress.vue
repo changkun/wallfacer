@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // Connects the calendar at an address, which every calendar service can give out.
 import { ref } from 'vue';
-import { api } from '../api/client';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 
 const props = defineProps<{ reload: () => Promise<void> }>();
 
 const address = ref('');
 const connecting = useAction(async () => {
-  await api('POST', '/api/calendars/addresses', { address: address.value.trim(), name: '' });
+  await call('POST /api/calendars/addresses', { body: { address: address.value.trim(), name: '' } });
   address.value = '';
   await props.reload();
 }, { failed: 'The calendar is not connected.', inline: true });

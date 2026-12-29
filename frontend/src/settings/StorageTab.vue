@@ -2,18 +2,18 @@
 // What the working copies of the tasks take on the disk, and freeing it.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api } from '../api/client';
-import type { Storage, StoredCopy } from '../api/types';
+import type { StoredCopy } from '../api/types';
 import { ago, bytes } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import { call } from '../stores/call';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import SettingsCard from '../ui/SettingsCard.vue';
 
-const storage = useResource((signal) => api<Storage>('GET', '/api/storage', undefined, signal));
+const storage = useResource((signal) => call('GET /api/storage', { signal }));
 const now = useNow();
 
 const AT_FIRST = 20;
@@ -24,7 +24,7 @@ const total = computed(() => copies.value.reduce((sum, c) => sum + c.bytes, stor
 
 const isAtWork = (c: StoredCopy) => c.status === 'in_progress' || c.status === 'committing';
 const freeing = useAction(async (copy: StoredCopy) => {
-  await api('DELETE', `/api/storage/${copy.task}`);
+  await call('DELETE /api/storage/{id}', { id: copy.task });
   await storage.reload();
 }, { failed: 'The files are still there.', done: () => 'The files are deleted. They come back when the task goes on.', key: (copy) => copy.task });
 

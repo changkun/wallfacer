@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The GitHub App that the connection goes through. Most people never change it.
 import { computed, reactive, watch } from 'vue';
-import { api } from '../api/client';
 import type { GitHubApp, GitHubConnection } from '../api/types';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -27,7 +27,7 @@ const form = computed(() => `${typed.url.trim().replace(/\/+$/, '') || 'https://
   contents: 'write', issues: 'read', pull_requests: 'write', actions: 'write', checks: 'read', statuses: 'read', deployments: 'read',
 })}`);
 
-const saving = useAction(async () => emit('saved', await api<GitHubConnection>('PUT', '/api/github/app', { ...typed })), { failed: 'The app was not saved.', inline: true });
+const saving = useAction(async () => emit('saved', await call('PUT /api/github/app', { body: { ...typed } })), { failed: 'The app was not saved.', inline: true });
 function discard() {
   reset();
   saving.clearError();

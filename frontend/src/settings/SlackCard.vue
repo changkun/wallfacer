@@ -2,8 +2,7 @@
 // Slack, to which goes what the person has not seen: the address of an app that they make
 // there, then whether it still takes messages.
 import { ref } from 'vue';
-import { api } from '../api/client';
-import type { SlackConnection } from '../api/types';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -20,17 +19,17 @@ const MAKE = `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComp
 /** Where the person deletes the app. */
 const APPS = 'https://api.slack.com/apps';
 
-const connection = useResource((signal) => api<SlackConnection>('GET', '/api/slack', undefined, signal));
+const connection = useResource((signal) => call('GET /api/slack', { signal }));
 
 const address = ref('');
 const disconnected = ref(false);
 const connecting = useAction(async () => {
-  connection.data.value = await api<SlackConnection>('PUT', '/api/slack', { address: address.value.trim() });
+  connection.data.value = await call('PUT /api/slack', { body: { address: address.value.trim() } });
   address.value = '';
   disconnected.value = false;
 }, { failed: 'Slack is not connected.', inline: true });
 const disconnecting = useAction(async () => {
-  await api('DELETE', '/api/slack');
+  await call('DELETE /api/slack');
   await connection.reload();
   disconnected.value = true;
 }, { failed: 'Slack is still connected.' });

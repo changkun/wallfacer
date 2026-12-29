@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The other devices of the person that use this console, such as their phone.
-import type { OtherDevice, OtherDevices } from '../api/types';
-import { api } from '../api/client';
+import type { OtherDevice } from '../api/types';
 import { ago, date } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
@@ -12,14 +12,14 @@ import SettingsCard from '../ui/SettingsCard.vue';
 import { useWhileSeen } from '../ui/whileSeen';
 import ConnectDevice from './ConnectDevice.vue';
 
-const devices = useResource((signal) => api<OtherDevices>('GET', '/api/devices', undefined, signal));
+const devices = useResource((signal) => call('GET /api/devices', { signal }));
 // A device that enters a code tells only the server.
 useWhileSeen(() => devices.reload(), 3000);
 const now = useNow();
 const dialog = useDialogStore();
 
 const removing = useAction(async (one: OtherDevice) => {
-  await api('DELETE', `/api/devices/${encodeURIComponent(one.id)}`);
+  await call('DELETE /api/devices/{id}', { id: one.id });
   await devices.reload();
 }, { failed: 'The device is still connected.', key: (one) => one.id });
 async function remove(one: OtherDevice) {

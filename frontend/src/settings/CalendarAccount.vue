@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // One connection to calendars: whether it is read, and which of its calendars are shown.
 import { computed } from 'vue';
-import { api } from '../api/client';
 import type { CalendarAccount, CalendarConnecting } from '../api/types';
 import { ago } from '../lib/format';
 import { CALENDAR_KIND, CALENDAR_PROBLEM } from '../lib/labels';
 import { useNow } from '../lib/useNow';
+import { call, type BodyOf } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
@@ -21,7 +21,6 @@ const props = defineProps<{
 const dialog = useDialogStore();
 const now = useNow();
 
-const path = `/api/calendars/accounts/${props.account.id}`;
 const calendars = computed(() => props.account.calendars);
 /** With only one there is nothing to choose, unless it was hidden. */
 const choosable = computed(() => calendars.value.length > 1 || calendars.value.some((c) => c.hidden));
@@ -33,17 +32,18 @@ const about = computed(() => {
   return [CALENDAR_KIND[kind], of !== name && of, read].filter(Boolean).join(' · ');
 });
 
+const change = (body: BodyOf<'PATCH /api/calendars/accounts/{id}'>) => call('PATCH /api/calendars/accounts/{id}', { id: props.account.id, body });
 const showing = useAction(async (id: string, shown: boolean) => {
-  await api('PATCH', path, { name: '', hidden: { [id]: !shown } });
+  await change({ name: '', hidden: { [id]: !shown } });
   await props.reload();
 }, { failed: 'The calendar was not changed.', key: (id) => id });
 
 const renaming = useAction(async (name: string) => {
-  await api('PATCH', path, { name, hidden: {} });
+  await change({ name, hidden: {} });
   await props.reload();
 }, { failed: 'The name was not saved.' });
 const removing = useAction(async () => {
-  await api('DELETE', path);
+  await call('DELETE /api/calendars/accounts/{id}', { id: props.account.id });
   await props.reload();
 }, { failed: 'The calendar is still connected.' });
 
@@ -81,7 +81,8 @@ async function choose(what: 'rename' | 'remove') {
     </span>
   </div>
   <CalendarPermission
-    v-if="onlyRead" kind="google" title="Only read" available :address="`${path}/changes`" failed="Nothing has changed."
+    v-if="onlyRead" kind="google" title="Only read" available failed="Nothing has changed."
+    :ask="() => call('POST /api/calendars/accounts/{id}/changes', { id: account.id })"
     button="Allow changes…" :label="`Allow changes: ${account.name}`" :connecting="connecting" :reload="reload"
   >
     Lets you add and change events in your own calendars of “{{ account.name }}”. Google asks you once more.

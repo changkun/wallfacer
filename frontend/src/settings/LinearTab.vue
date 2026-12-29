@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // The connection to Linear: the key of the person, then whose it is.
 import { ref } from 'vue';
-import { api } from '../api/client';
-import type { LinearConnection } from '../api/types';
+import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -14,18 +13,18 @@ import SettingsCard from '../ui/SettingsCard.vue';
 const KEYS = 'https://linear.app/settings/account/security';
 
 const workspace = useOpenWorkspaceStore();
-const connection = useResource((signal) => api<LinearConnection>('GET', '/api/linear', undefined, signal));
+const connection = useResource((signal) => call('GET /api/linear', { signal }));
 
 const key = ref('');
 const disconnected = ref(false);
 const connecting = useAction(async () => {
-  connection.data.value = await api<LinearConnection>('PUT', '/api/linear', { key: key.value.trim() });
+  connection.data.value = await call('PUT /api/linear', { body: { key: key.value.trim() } });
   key.value = '';
   disconnected.value = false;
   await workspace.load(); // which says whether a task can begin with an issue
 }, { failed: 'Linear is not connected.', inline: true });
 const disconnecting = useAction(async () => {
-  await api('DELETE', '/api/linear');
+  await call('DELETE /api/linear');
   await Promise.all([connection.reload(), workspace.load()]);
   disconnected.value = true;
 }, { failed: 'Linear is still connected.' });

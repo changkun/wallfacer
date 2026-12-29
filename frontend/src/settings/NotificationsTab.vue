@@ -6,10 +6,9 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { useAction } from '../ui/action';
-import type { EnvUpdatePayload } from '../api/types';
 import { askToNotify, mayAskToNotify, mayNotify, notificationsRefused, readPermission } from '../lib/notifications';
 import DayNotice from './DayNotice.vue';
-import { useEnv } from './env';
+import { useEnv, type EnvChange } from './env';
 import SlackCard from './SlackCard.vue';
 
 const { env, save } = useEnv();
@@ -21,7 +20,7 @@ const NEEDS = [
   { id: 'notify_production', label: 'Something is wrong in production', help: 'The released app does not answer, or has a new error' },
 ] as const;
 
-const saving = useAction(async (change: EnvUpdatePayload, on: boolean) => {
+const saving = useAction(async (change: EnvChange, on: boolean) => {
   if (on) await askToNotify();
   await save(change);
 }, { failed: 'The setting was not saved.', key: (change) => Object.keys(change)[0] });

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The connection to GitHub: the code to enter there, then the account.
 import { onScopeDispose, ref, watch } from 'vue';
-import { api } from '../api/client';
 import type { GitHubConnection } from '../api/types';
 import { time } from '../lib/format';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import CodeToEnter from '../ui/CodeToEnter.vue';
@@ -13,7 +13,7 @@ import { useResource } from '../ui/resource';
 import GithubApp from './GithubApp.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 
-const connection = useResource((signal) => api<GitHubConnection>('GET', '/api/github', undefined, signal));
+const connection = useResource((signal) => call('GET /api/github', { signal }));
 
 /** What came of the last code, or of disconnecting. */
 const after = ref<'' | 'no_answer' | 'disconnected'>('');
@@ -30,9 +30,9 @@ watch([connection.data, connection.loading], ([now, loading], [before]) => {
 });
 onScopeDispose(() => clearTimeout(next));
 
-const connecting = useAction(async () => show(await api<GitHubConnection>('POST', '/api/github/connect')), { failed: 'GitHub is not connected.', inline: true });
+const connecting = useAction(async () => show(await call('POST /api/github/connect')), { failed: 'GitHub is not connected.', inline: true });
 async function forget() {
-  await api('DELETE', '/api/github');
+  await call('DELETE /api/github');
   await connection.reload();
 }
 const canceling = useAction(async () => { after.value = ''; await forget(); after.value = ''; }, { failed: 'The code is still waited for.' });

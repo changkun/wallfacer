@@ -1,12 +1,11 @@
 <script setup lang="ts">
 // The backups that the server makes: where, now or each day, and how the last ones went.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
-import type { BackupSettings } from '../api/types';
 import { bytes, dateTime } from '../lib/format';
 import { BACKUP_FAULT } from '../lib/labels';
 import { shortPath } from '../lib/workspaceName';
 import FolderChooser from '../shell/FolderChooser.vue';
+import { call, type BodyOf } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppSwitch from '../ui/AppSwitch.vue';
 import CommandLine from '../ui/CommandLine.vue';
@@ -15,14 +14,14 @@ import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import SettingsCard from '../ui/SettingsCard.vue';
 
-const settings = keepFresh(useResource((signal) => api<BackupSettings>('GET', '/api/backup', undefined, signal)), (now) => !!now?.making);
+const settings = keepFresh(useResource((signal) => call('GET /api/backup', { signal })), (now) => !!now?.making);
 
-async function save(change: { folder?: string; daily?: boolean }) {
-  settings.data.value = await api<BackupSettings>('PATCH', '/api/backup', change);
+async function save(body: BodyOf<'PATCH /api/backup'>) {
+  settings.data.value = await call('PATCH /api/backup', { body });
 }
 const switching = useAction((daily: boolean) => save({ daily }), { failed: 'The setting was not saved.' });
 const making = useAction(async () => {
-  settings.data.value = await api<BackupSettings>('POST', '/api/backup');
+  settings.data.value = await call('POST /api/backup');
 }, { failed: 'No backup was made.' });
 
 /** Whether another folder is being chosen. */

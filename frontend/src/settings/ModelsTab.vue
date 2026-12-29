@@ -2,7 +2,6 @@
 // The models that agents use when nobody has chosen one for them, the accounts that have
 // them, and where the keys of these are kept.
 import { computed, ref } from 'vue';
-import type { EnvUpdatePayload } from '../api/types';
 import ModelField from '../models/ModelField.vue';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
@@ -10,7 +9,7 @@ import LoadState from '../ui/LoadState.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 import AccountCard from './AccountCard.vue';
 import { ACCOUNTS, changeOf, type Drafts } from './accountFields';
-import { useEnv } from './env';
+import { useEnv, type EnvChange } from './env';
 import { useUnsaved } from './unsaved';
 
 const { env, save } = useEnv();
@@ -32,7 +31,7 @@ const STORES = [
   { value: 'keyring', label: 'Keyring of this computer' },
 ];
 
-const choosing = useAction((patch: EnvUpdatePayload) => save(patch), {
+const choosing = useAction((patch: EnvChange) => save(patch), {
   failed: 'The choice was not saved.', inline: true, key: (patch) => Object.keys(patch)[0],
 });
 </script>
