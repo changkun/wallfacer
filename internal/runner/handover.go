@@ -66,7 +66,7 @@ func (r *Runner) HandOver(ctx context.Context, task *store.Task) (map[string]tea
 // check work that is finished.
 func (r *Runner) commitSoFar(ctx context.Context, task *store.Task, folder string) error {
 	worktree := task.WorktreePaths[folder]
-	if err := checkWorktree(folder, worktree); err != nil {
+	if err := checkWorktree(ctx, folder, worktree); err != nil {
 		return err
 	}
 	if err := r.refreshCopy(r.record(task.ID), task, folder); err != nil {

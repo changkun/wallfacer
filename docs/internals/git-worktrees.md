@@ -16,7 +16,7 @@ graph LR
     Worktree -->|"rebase, deliver the commits, move the branch forward"| Main
 ```
 
-The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. What a task does with them is in `internal/runner`: `worktree.go` (create and repair), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
+The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. What a task does with them is in `internal/runner`: `worktree.go` (create and repair), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
 
 ## What a Working Copy Is
 
