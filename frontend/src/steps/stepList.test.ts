@@ -66,6 +66,14 @@ describe('the steps of an agent', () => {
     expect(host.querySelector('[title="/etc/hosts"]')).not.toBeNull();
   });
 
+  it('say how much a tool was given where it has no words for it, and show no data', async () => {
+    const todos = [{ content: 'Look', status: 'completed' }, { content: 'Build', status: 'in_progress' }];
+    const line = async (name: string, input: unknown) => textsIn((await draw(used(name, input))).host.querySelector('.step__line')!);
+    expect(await line('TodoWrite', { todos })).toBe('TodoWrite 2 items');
+    expect(await line('ask', { questions: [{ question: 'Which port?', options: [{ label: '80' }] }] })).toBe('ask Which port?');
+    expect(await line('set', { of: { a: 1 } })).toBe('set');
+  });
+
   it('say at once that one failed, and show the command beside what it is for', async () => {
     const { host } = await draw(used('Bash', { description: 'Run the tests', command: 'go test ./...' }, { error: 'exit 1: no such package' }));
     expect(host.querySelector('code')!.textContent).toBe('go test ./...');
