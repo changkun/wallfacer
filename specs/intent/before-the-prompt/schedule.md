@@ -45,16 +45,21 @@ the rules for what agents see.
 **Schedule** takes the place of Routines in the navigation. It has two views:
 
 - **Agenda**, the usual one: a list of days, today first, with a line at the present time.
-- **Week**: the days as columns with hours.
+- **Week**: the days as columns with hours, all in sight without scrolling to the side. A phone
+  has the seven days in one line and one of them below in its whole width.
 
-| Entry | Comes from | Looks like |
+| Entry | Comes from | Looks like in the week |
 |---|---|---|
-| Event | A calendar, or made here | The color of its calendar |
-| Run of a routine | The next one of each routine. One that runs more often than once a day has one line for the day | Its icon |
-| Task that starts later | A task in the backlog with a start time | Its icon |
+| Event | A calendar, or made here | A grey ground, with a dot in the color of its calendar |
+| Run of a routine | The next one of each routine. One that runs more often than once a day has one line for the day | Its icon at the edge of its day |
+| Task that starts later | A task in the backlog with a start time | Its icon at the edge of its day |
 
-A press opens an entry beside the list: time, place, people, the button to join the call,
-and below that **what should happen**. The routines have a tab of their own with the list
+A run and a start have no length. As blocks of half an hour they took a column each, and an
+event beside three of them had a quarter of its width and no name that could be read.
+
+A press opens an entry beside its place, and on a phone at the foot of the window: first the
+buttons to join the call and to open the note, then what agents do before, at and after it,
+then place, people and text. The routines have a tab of their own with the list
 of today, because one that runs each hour is managed and not looked up in a day.
 
 The calendars are those of the person and the same in each workspace. Routines and tasks
@@ -63,8 +68,9 @@ workspace says so.
 
 ### New entry
 
-One dialog: a title, a time, how often, and what should happen. What is made depends on
-the last answer, so that nothing exists twice:
+One dialog: a title, a time, and one line of options as in the window of a new task, of which
+**Automation**, what should happen, is the first. What is made depends on
+the type and on how often, so that nothing exists twice:
 
 | What should happen | Is |
 |---|---|
@@ -287,7 +293,9 @@ exceptions alone. Several at once are one message.
 
 Whoever sits down in the morning asks four things: what is on today, what waits for me, what
 have we said that we would do, and what became of yesterday. The agenda answers the first.
-The others are beside it, over all workspaces, because the day of a person has only one list:
+The others are beside it, over all workspaces, because the day of a person has only one list.
+They have the glyphs and the reasons of the board. On a phone each group is one row above the
+agenda:
 
 | Group | What is in it |
 |---|---|

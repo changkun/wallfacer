@@ -90,6 +90,10 @@ A WAV file says in its first bytes how long it is. They are written again with e
 
 One recording is written down at a time on the whole computer (`Handler.hearing`), because a model takes all of its memory. `Board.heard` is called when nothing more comes from the sound of a note.
 
+**What is recorded is written up without being asked.** The end of a recording, and trying it again, plan the write-up (`followsSound`), unless one is at work. The state `planned` is on the disk, so it holds over a restart. `Board.heard` then begins it, and says so to the person only for an event, whose note may be on no page.
+
+**What was kept because nothing was set up is taken up again** once something is. `speech.Choice` tells the handler that it changed (`OnChange`), and `Board.hearKept` goes through the notes of each open workspace whose sound has the problem `nobody`. A workspace that is not open does that when it opens (`resumeSound`).
+
 `Until` is set when the last piece is in the transcript, from what the person chose at that time. `Handler.DeleteDueSound` looks every hour, in all workspaces and not only in those that are open.
 
 **The key and the sound go to one address only.** A redirect of the service is not followed. The key is in no answer, no log and no trace, and neither is what the service said, since that can repeat the request. A new address needs the key once more.
@@ -127,6 +131,8 @@ As long as a note has no write-up, no transcript and no sound, it follows its ev
 `Folder.Accept` writes the ID of the task into the note before the task is made, under the lock. So pressing twice makes one task, and a crash in between leaves an ID without a task, and the next press makes one. The task has the ID of the note in `NoteID`. Its status and its way into a release are asked from the task each time and are not kept in the note.
 
 A spec is written by a chat, which knows nothing of the note, because a spec is in the repository and that may be public. When a note is read, an open proposal is linked to a spec with the same title (`FindSpecs`).
+
+The console draws a proposal in the text, in place of its entry under **To do**, so what there is to do stands once. The file keeps the entry. The two are found by their words (`ui/markdown/parts.ts`): marks and case do not count, and for whom it is stands in front as `answer.text` writes it. A proposal whose entry is not in the text any more is drawn below the others, because it still waits for a decision. Nobody can write in such an entry, since the task would get the words of the proposal and not the ones that were typed.
 
 A note keeps the ID of a task and not its title: not everybody who may read the note may see every task.
 
