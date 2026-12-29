@@ -2,12 +2,13 @@
 // of them.
 import type { Message, Task } from '../api/types';
 import { plural } from '../lib/format';
+import { isPart } from './parts';
 
 /** The messages that the agent has not been given. */
 export const unreadOf = (task: Pick<Task, 'inbox'>): Message[] => (task.inbox ?? []).filter((m) => !m.turn);
 
-/** Whether the agent of the task goes on when a person writes. */
-export const takesMessages = (task: Pick<Task, 'status'>) => task.status !== 'cancelled';
+/** Whether the agent of the task goes on when a person writes. That of a part has ended with it. */
+export const takesMessages = (task: Pick<Task, 'status' | 'kind'>) => task.status !== 'cancelled' && !(isPart(task) && task.status === 'done');
 
 /** What another task is called, or was when the message was written. */
 export const senderName = ({ task = '', name }: { task?: string; name?: string }) => name || `Task ${task.slice(0, 8)}`;

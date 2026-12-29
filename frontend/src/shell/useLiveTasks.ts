@@ -39,6 +39,8 @@ export function useLiveTasks() {
     listeners: {
       snapshot: (data) => tasks.replace(data as Task[]),
       'task-updated': (data) => tasks.put(data as Task),
+      parts: (data) => tasks.replaceParts(data as Task[]),
+      'part-updated': (data) => tasks.put(data as Task),
       'task-deleted': (data) => tasks.remove((data as { id: string }).id),
       workspace: (data) => workspace.tell(data as WorkspaceState),
       rules: (data) => { rules.here = data as BoardRules | null; },

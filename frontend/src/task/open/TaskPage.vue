@@ -30,6 +30,7 @@ import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
 import { takesMessages, unreadOf } from '../messages';
 import { besideState, notesOf, type Note } from '../notes';
+import { isAgentAtWork, isPart } from '../parts';
 import { takenBackBy } from '../takeBack';
 import { agentOfTurn } from '../turns';
 import TaskNotes from '../TaskNotes.vue';
@@ -73,7 +74,7 @@ const FORMER: Record<string, string> = { verification: 'overview', events: 'acti
 const untouched = computed(() => props.task.kind === 'routine'
   || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));
 // The app runs from the working copy, which is gone once the work has landed.
-const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !isOver(props.task)));
+const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !isPart(props.task) && !props.task.deleted_at && !isOver(props.task)));
 const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'activity' : t.id !== 'preview' || runs.value)));
 const current = computed(() => (tabs.value.find((t) => t.id === (FORMER[props.tab ?? ''] ?? props.tab)) ?? tabs.value[0]).id);
 /** What is compared or tried out begins where the text does, and has the rest of the window. */
@@ -145,7 +146,7 @@ useResource(() => threads.load(aboutTask(props.task.id)), { reloadOn: changed })
 const history = computed(() => events.data.value ?? []);
 const present = computed(() => presentOf(history.value, props.task));
 const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.value ?? [], {
-  now: working() ? now.value : 0, working: working(), since: attemptStart(props.task), agentOf: (turn) => agentOfTurn(props.task, turn), task: props.task,
+  now: working() ? now.value : 0, working: isAgentAtWork(props.task), since: attemptStart(props.task), agentOf: (turn) => agentOfTurn(props.task, turn), task: props.task,
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);

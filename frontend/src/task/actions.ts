@@ -30,6 +30,7 @@ import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
 import { isCutOff, isRefused, isStopping, leavesOpen } from './notes';
 import { pause } from './messages';
+import { isPart } from './parts';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
@@ -100,6 +101,7 @@ const isBeforeWork = (task: State) => task.held_hooks?.moment === CHECKOUT && !t
 function actionsFor(task: State, turnsAlone: number): TaskAction[] {
   if (task.deleted_at) return ['restore'];
   if (task.archived) return ['unarchive', 'delete'];
+  if (isPart(task)) return isOver(task) || task.status === 'committing' ? [] : ['stop'];
   if (task.kind === 'routine') return ['run-now', task.routine_enabled ? 'pause' : 'unpause', 'edit', 'top', 'delete'];
   // Somebody else goes on with it.
   if (task.shared?.left && !isOver(task)) return ['delete'];
@@ -143,7 +145,7 @@ export function menuOf<A extends TaskAction>(ids: readonly A[], named: (id: A) =
  */
 function mainActionFor(task: State, turnsAlone: number): TaskAction | null {
   if (task.deleted_at) return 'restore';
-  if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
+  if (task.archived || task.kind === 'routine' || isPart(task) || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return task.queued_at ? null : 'start';
     case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) || leavesOpen(task, turnsAlone) ? null : 'done';

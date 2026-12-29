@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { ApiError } from '../api/client';
 import type { Task, TaskRecord } from '../api/types';
+import { asSeen, isPart } from '../task/parts';
 import { byTakenBack } from '../task/takeBack';
 import { reason } from '../ui/action';
 import { call } from './call';
@@ -13,6 +14,10 @@ import { useOpenWorkspaceStore } from './openWorkspace';
 export const useTaskStore = defineStore('tasks', () => {
   /** Every task that is not archived. */
   const tasks = ref<Task[]>([]);
+  /** The parts of the tasks, which are not among them. */
+  const parts = ref(new Map<string, Task>());
+  /** Those that count, in the order of the plan. */
+  const partsOf = (lead: string) => [...parts.value.values()].filter((p) => p.part?.lead === lead && !p.part.dropped).sort((a, b) => a.position - b.position);
   /** Whether the list has arrived; until then an empty one says nothing. */
   const loaded = ref(false);
   /** Why the list could not be loaded, or ''. */
@@ -28,7 +33,7 @@ export const useTaskStore = defineStore('tasks', () => {
 
   /** The task; null when there is none, undefined while that is not known. See load. */
   function find(id: string): TaskRecord | null | undefined {
-    return byId.value.get(id) ?? others.value.get(id);
+    return byId.value.get(id) ?? parts.value.get(id) ?? others.value.get(id);
   }
 
   // An answer is as old as its request. What the stream has brought since then
@@ -38,7 +43,12 @@ export const useTaskStore = defineStore('tasks', () => {
   const changedAt = new Map<string, number>();
   const note = (id: string) => { changedAt.set(id, ++change); };
 
-  function keep(task: TaskRecord) {
+  function keep(is: TaskRecord) {
+    if (isPart(is)) {
+      parts.value.set(is.id, is);
+      return;
+    }
+    const task = asSeen(is);
     const at = tasks.value.findIndex((t) => t.id === task.id);
     // One from the trash can be looked at, but is not on the board.
     if (task.archived || task.deleted_at) {
@@ -65,14 +75,20 @@ export const useTaskStore = defineStore('tasks', () => {
     if (find(id)?.archived) archiveChanges.value++;
     note(id);
     tasks.value = tasks.value.filter((t) => t.id !== id);
+    parts.value.delete(id);
     others.value.set(id, null);
   }
 
   /** The whole list as the server has it now. */
   function replace(list: Task[]) {
-    tasks.value = list.filter((t) => !t.archived);
+    tasks.value = list.filter((t) => !t.archived).map(asSeen);
     loaded.value = true;
     error.value = '';
+  }
+
+  /** All parts of the tasks in the list as the server has them now. */
+  function replaceParts(list: Task[]) {
+    parts.value = new Map(list.map((p) => [p.id, p]));
   }
 
   /** Shows a change at once; what the server says next takes its place. */
@@ -84,6 +100,7 @@ export const useTaskStore = defineStore('tasks', () => {
   function clear() {
     workspace++;
     tasks.value = [];
+    parts.value = new Map();
     others.value = new Map();
     loaded.value = false;
     error.value = '';
@@ -144,5 +161,5 @@ export const useTaskStore = defineStore('tasks', () => {
     return task;
   }
 
-  return { tasks, loaded, error, takingBack, archiveChanges, find, load, send, put, remove, replace, patch, refresh };
+  return { tasks, loaded, error, takingBack, archiveChanges, find, partsOf, load, send, put, remove, replace, replaceParts, patch, refresh };
 });

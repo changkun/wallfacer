@@ -7,9 +7,9 @@ import type { Task } from '../../api/types';
 import { NOT_BEGUN, type Now } from '../../steps/events';
 import { createTurnsReader, CUT, type TurnDone } from '../../steps/turns';
 import { followText } from '../../lib/followText';
-import { isWorking } from '../../lib/taskStatus';
 import { reason } from '../../ui/action';
 import { inWorkspace } from '../../stores/openWorkspace';
+import { isAgentAtWork } from '../parts';
 
 export type View = 'steps' | 'timeline' | 'raw';
 
@@ -99,7 +99,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
         clearTimeout(follow);
         shown(true);
         error.value = '';
-        if (isWorking(task())) again = setTimeout(start, AGAIN_MS);
+        if (isAgentAtWork(task())) again = setTimeout(start, AGAIN_MS);
       },
       onRefused: (why) => {
         clearTimeout(follow);
@@ -142,8 +142,8 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
     });
   }
 
-  // Another turn, and the end of the work, are a new output.
-  watch(() => [run(), task().status, task().turns, view.value === 'raw'].join(), start, { immediate: true });
+  // Another turn, and the end of the work, are a new output. An agent goes on after its parts.
+  watch(() => [run(), task().status, isAgentAtWork(task()), task().turns, view.value === 'raw'].join(), start, { immediate: true });
   onScopeDispose(stop);
   return { turns, now, used, raw, shortened, cut, loading, error, reload: start };
 }

@@ -9,6 +9,7 @@ import { call } from '../../stores/call';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useResource } from '../../ui/resource';
 import { isOutdated } from '../notes';
+import { isPart } from '../parts';
 import { OUTDATED, type Check, type CheckSource, type Standing } from './checks';
 import HookShown from './HookShown.vue';
 import ProblemShown from './ProblemShown.vue';
@@ -56,6 +57,7 @@ export function useHookChecks(task: () => TaskRecord): CheckSource {
 
   /** Before the merge the task has to wait, and after it the hook has to have ended. */
   function repeats({ moment, kind, of, outcome }: HookRun): boolean {
+    if (isPart(task())) return false; // Its agent goes on after a message; the server repeats nothing for a part alone.
     if (moment === 'landed') return task().status === 'done' && !!outcome;
     return task().status === 'waiting' && (kind === 'review' || (moment === 'done' && of !== FORMER_TEST));
   }

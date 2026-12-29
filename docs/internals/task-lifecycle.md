@@ -172,7 +172,7 @@ The agent of a task can have other agents do parts of its work ([the design](../
 2. What the lead has changed is committed, with the commit hooks of the person, because each part begins with this commit. When that is not possible, the agent is told why, and the plan stays until it has put that right. The commit is made at the end of every turn that leaves parts open, also without a plan.
 3. `Store.SplitWork` makes, changes and cancels the parts in one change.
 
-A turn that leaves parts open is not the end of the work: no evidence is asked for, no hook runs, no summary is written, and the automation does not submit the task. It is `waiting`, and `WaitsForParts` tells that from one that waits for its person.
+A turn that leaves parts open is not the end of the work: no evidence is asked for, no hook runs, no summary is written, and the automation does not submit the task. It is `waiting`, and `WaitsForParts` tells that from one that waits for its person. The console shows such a task as one at work (`asSeen` in `frontend/src/task/parts.ts`), and adds what the parts have used to its time and cost.
 
 **A part** begins when the parts that it comes after are done and there is a free place, by the watcher [messages](automation.md#messages). It has a working copy of its own, made from the last commit in that of the lead. Its agent is told by `part.tmpl` what its lead has written and where it finds the whole task; nothing of other tasks, the notes or the budget. Of the hooks, only `made` runs, for a part that changes files. When the lead has changed the file with the hooks, the part waits for the person to allow it. The notice names the task, and the lead is not called for this. A part gets no title and no summary.
 

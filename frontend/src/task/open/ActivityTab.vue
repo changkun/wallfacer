@@ -7,9 +7,10 @@ import { aloneIn } from '../../agents/definitions';
 import { withAuthToken } from '../../api/client';
 import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
 import { download } from '../../lib/download';
-import { count, plural } from '../../lib/format';
+import { count, instant, plural } from '../../lib/format';
 import { fileLink } from '../../lib/links';
 import { inWorkspace } from '../../stores/openWorkspace';
+import type { Now } from '../../steps/events';
 import { linesOf } from '../../steps/lines';
 import StepList from '../../steps/StepList.vue';
 import { wordsOf } from '../../steps/use';
@@ -20,6 +21,8 @@ import AppSegments from '../../ui/AppSegments.vue';
 import { useFollowedEnd } from '../../ui/followedEnd';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import type { Resource } from '../../ui/resource';
+import { doingNow } from '../now';
+import { isAgentAtWork } from '../parts';
 import EarlierAttempts from './EarlierAttempts.vue';
 import { nowOf, presentOf } from './events';
 import { isWorking } from '../../lib/taskStatus';
@@ -41,10 +44,11 @@ const output = useTranscript(() => props.task, view);
 const work = useSummary(() => props.task, 'work');
 const tests = useSummary(() => props.task, 'tests');
 
+const atWork = computed(() => isAgentAtWork(props.task));
 const history = computed(() => props.events.data.value ?? []);
 const present = computed(() => presentOf(history.value, props.task));
 const story = computed(() => storyOf({
-  task: props.task, events: present.value, turns: output.turns.value, work: work.last.value, tests: tests.last.value, usage: props.usage, working: isWorking(props.task),
+  task: props.task, events: present.value, turns: output.turns.value, work: work.last.value, tests: tests.last.value, usage: props.usage, working: atWork.value,
 }));
 /** The parts come from several places, and none of them moves what another one has put there. */
 const come = ({ data, error }: Resource<unknown>) => data.value !== undefined || !!error.value;
@@ -57,7 +61,11 @@ const several = computed(() => !!props.task.flow_id && !aloneIn(props.task.flow_
 
 /** The agents of a task work in copies of the folders. */
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
-const now = computed(() => nowOf(props.task, present.value, output.now.value));
+const now = computed((): Now => {
+  if (atWork.value) return nowOf(props.task, present.value, output.now.value);
+  const { text, since } = doingNow(props.task);
+  return { what: text, since: instant(since) };
+});
 
 const sections = computed(() => story.value.filter((s) => s.kind === 'section').length);
 const all = ref<boolean>();
@@ -159,10 +167,10 @@ async function above(more: () => void) {
       <LoadingLines v-if="!ready" />
       <template v-else>
         <EarlierAttempts :task="task" :events="history" />
-        <StoryView v-model:all="all" :task="task" :story="story" :now="isWorking(task) ? now : undefined" :above="above" />
+        <StoryView v-model:all="all" :task="task" :story="story" :now="atWork ? now : undefined" :above="above" />
         <p v-if="writing || unwritten" class="activity__quiet activity__summary">{{ writing ? 'Writing summary…' : 'The summary could not be written.' }}</p>
       </template>
-      <WorkLine v-if="isWorking(task) && !output.error.value" :now="now" :used="output.used.value" :folders="folders" />
+      <WorkLine v-if="isWorking(task) && !output.error.value" :now="now" :used="atWork ? output.used.value : 0" :folders="folders" />
     </div>
   </div>
 </template>

@@ -36,10 +36,11 @@ A large task often has parts that do not depend on each other. With **Implement 
 - Each part has an agent and a copy of the files of its own. How many work at the same time is set under [**Parallel**](workspaces.md).
 - A part that changes files is reviewed by another agent, whatever is set for the review of tasks. Then its changes are put together with those of the others. An agent whose changes do not fit resolves the conflict itself.
 - The agent of the task goes on when the parts are done, or when one of them has a question. In the end it checks the whole.
-- You write to the agent of the task, as for every other task. It can change the parts, add some or end them.
-- **Stop** stops the agents of all parts.
+- While parts are at work, the card of the task says how many are done. The open task lists them under **Parts**, and a press on one shows what its agent does and has changed.
+- You write to the agent of the task, as for every other task. It can change the parts, add some or end them. You can also write to the agent of a part, or stop it, on the page of the part.
+- **Stop** in the task stops the agents of all parts.
 
-You get one result to look at, and it is merged as one. What the parts have used counts as cost of the task.
+You get one result to look at, and it is merged as one. Time and cost of the task include those of its parts.
 
 A workflow of your own can do the same: give it a single agent, and choose [**Delegated**](#agents-that-share-out-the-work).
 

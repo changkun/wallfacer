@@ -14,6 +14,7 @@ import AppIcon from '../../ui/AppIcon.vue';
 import LogoMark from '../../ui/LogoMark.vue';
 import { usedOf } from '../budget';
 import { issueOutcome, originTitle, placesOf } from '../issues';
+import { usedInAll } from '../parts';
 
 const props = defineProps<{
   task: TaskRecord;
@@ -30,10 +31,11 @@ const budget = computed(() => usedOf(props.task));
 /** What is used is part of its budget, where it has one. */
 const used = computed(() => {
   const isBudgeted = (part: 'time' | 'cost') => budget.value.some((p) => p.of === part);
-  const { cost_usd } = props.task.usage;
+  const { cost_usd } = usedInAll(props.task).usage;
+  const working = props.working + (props.task.parts?.worked_ms ?? 0);
   return [
     ...budget.value.map(({ text, over }) => ({ text, title: 'Budget', over: over && !isOver(props.task) })),
-    ...(props.working && props.task.turns && !isBudgeted('time') ? [{ text: duration(props.working), title: 'Working time', over: false }] : []),
+    ...(working && props.task.turns && !isBudgeted('time') ? [{ text: duration(working), title: 'Working time', over: false }] : []),
     ...(cost_usd && !isBudgeted('cost') ? [{ text: cost(cost_usd), title: 'Cost', over: false }] : []),
   ];
 });

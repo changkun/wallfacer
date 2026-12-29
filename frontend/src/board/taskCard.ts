@@ -26,6 +26,7 @@ import { teamNotes } from '../team/here';
 import { useTeamStore } from '../team/team';
 import { originName, placesOf } from '../task/issues';
 import { notesOf, type Note } from '../task/notes';
+import { usedInAll } from '../task/parts';
 import { takenBackBy } from '../task/takeBack';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
@@ -124,7 +125,10 @@ export function useTaskCard(props: TaskCardProps) {
   /** For how long the task has waited for the person. */
   const waited = steady(() => (facts.value.waits ? roughly(now.value - instant(since.value.at)) : ''));
 
-  const spent = computed(() => (board.large && props.task.usage.cost_usd ? cost(props.task.usage.cost_usd) : ''));
+  const spent = computed(() => {
+    const { cost_usd } = usedInAll(props.task).usage;
+    return board.large && cost_usd ? cost(cost_usd) : '';
+  });
 
   const main = computed(() => {
     const step = actions.main(props.task);

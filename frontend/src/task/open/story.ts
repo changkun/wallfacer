@@ -6,6 +6,7 @@ import type { TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
 import type { OversightPhase, TaskOversight } from '../../api/types.gen';
 import { instant } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
+import { isWorking } from '../../lib/taskStatus';
 import type { ActivityRow } from '../../steps/events';
 import type { TurnDone } from '../../steps/turns';
 import { agentOfTurn, costOfTurns, isOfHook, turnName } from '../turns';
@@ -133,7 +134,7 @@ function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)
     // Both at the same minute as a rule. Where it comes from is said all the same.
     if (x.text === 'Created' && next && !isBlock(next) && next.text.startsWith('Started')) return [];
     if (x.text === 'Resumed with a message' && near.some((n) => n.person)) return [];
-    if (x.text === 'Waiting' && !last) return [];
+    if (x.text === 'Waiting' && (!last || isWorking(task))) return []; // it waits for its parts then
     if (x.tone === 'err' && isBlock(all[i - 1]) && (all[i - 1] as Block).rows.some((r) => r.error && [x.text, x.body].includes(r.error))) return [];
     if (last && (x.state === 'waiting' || x.state === 'failed') && task.failure_category && task.status === x.state) {
       const why = labelOf(FAILURE, task.failure_category, FAILURE.unknown);

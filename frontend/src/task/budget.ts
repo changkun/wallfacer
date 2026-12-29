@@ -3,6 +3,7 @@
 import type { Task } from '../api/types';
 import { amount, cost, tokens } from '../lib/format';
 import { inputTokens } from './notes';
+import { usedInAll } from './parts';
 
 export interface UsedPart {
   of: 'time' | 'cost' | 'tokens';
@@ -13,7 +14,9 @@ export interface UsedPart {
 }
 
 /** What is used of each part that the budget has. */
-export function usedOf({ budget = {}, worked_ms = 0, usage }: Pick<Task, 'budget' | 'worked_ms' | 'usage'>): UsedPart[] {
+export function usedOf(task: Pick<Task, 'budget' | 'worked_ms' | 'usage' | 'parts'>): UsedPart[] {
+  const { budget = {} } = task;
+  const { usage, worked_ms } = usedInAll(task);
   const part = (of: UsedPart['of'], used: number, most: number | undefined, text: (n: number) => string, unit = ''): UsedPart[] =>
     (most ? [{ of, text: `${text(used)} of ${text(most)}${unit}`, share: Math.min(1, used / most), over: used >= most }] : []);
   return [

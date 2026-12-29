@@ -109,6 +109,20 @@ describe('the output of the agents', () => {
     expect(streams).toHaveLength(1);
   });
 
+  it('is not asked for again while only the parts of the task are at work, and is once its agent goes on', async () => {
+    const done = { agent: 'impl', name: 'Implementation', turn: 1, outcome: 'done' as const };
+    const t = open({ status: 'in_progress', turns: 1, parts: { all: 2, going: 1 }, steps: [done] });
+    last().onEnd();
+    vi.advanceTimersByTime(60_000);
+    expect(streams).toHaveLength(1);
+    t.task.value = { ...t.task.value, parts: { all: 2, done: 2 } };
+    await nextTick();
+    expect(streams).toHaveLength(2);
+    last().onEnd();
+    vi.advanceTimersByTime(2100);
+    expect(streams).toHaveLength(3);
+  });
+
   it('says why it could not be read, and is read again on demand', () => {
     const t = open();
     last().onRefused(new Error('There is no such task.'));

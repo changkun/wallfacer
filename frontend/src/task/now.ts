@@ -8,9 +8,10 @@ import { instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
+import { isLeftToParts, partsDone } from './parts';
 import { conflict, notesOf, questionOf, resolvesConflict, type Note } from './notes';
 
-type Working = Pick<Task, 'status' | 'hooks' | 'steps' | 'started_at' | 'updated_at' | 'inbox' | 'targets'>;
+type Working = Pick<Task, 'status' | 'hooks' | 'steps' | 'started_at' | 'updated_at' | 'inbox' | 'targets' | 'parts' | 'plan'>;
 
 /** The agent that does the work itself, which has no name of its own in what a task does. */
 const WORKS = 'impl';
@@ -20,6 +21,7 @@ export function doingNow(task: Working): { text: string; since: string } {
   const { status, hooks, steps, started_at, updated_at } = task;
   const { label } = TASK_STATUS[status];
   if (status === 'committing') return { text: label, since: updated_at };
+  if (isLeftToParts(task)) return { text: `${partsDone(task)} parts`, since: task.plan?.at(-1)?.at ?? updated_at };
   const hook = hooks?.findLast((r) => !r.outcome && !r.queued);
   const step = steps?.findLast((s) => !s.outcome);
   const work = resolvesConflict(task) ? conflict(task).text : label;
