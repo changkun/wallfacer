@@ -10,8 +10,8 @@ affects:
   - frontend/src/task/TaskForm.vue
   - frontend/src/task/open/
   - frontend/src/chat/
-  - frontend/src/plan/CommentForm.vue
-  - frontend/src/agents/AgentDialog.vue
+  - frontend/src/comments/CommentForm.vue
+  - frontend/src/agents/AgentEditor.vue
   - frontend/src/settings/SystemPromptsEditor.vue
 effort: large
 created: 2026-12-25
@@ -63,24 +63,47 @@ A field with a frame is one line until there is more to see (`field-shape.css`):
   logo  Sign in with a device code ×
 ```
 
+With a line of its own for the buttons (`stacked`) it has room for two more:
+
+```
+[ Describe the task                                         ]
+[                                                           ]
+[ +  Aa  @                                       mic    Add ]
+  logo  Later
+```
+
 - **One button for all that can be added**, **+** at its left (`Insert`): files, what the
-  screen adds to them, the sources of `@` and `/`, and **Formatting**. No row of icons
-  stands in the field for what most messages do without. Everything in the menu has a
-  second way: a file is dropped, a sign is typed, a tool has a key.
+  screen adds to them, the sources of `@` and `/`, **Formatting**, and last, below a line, what
+  the screen sets beside the text (`adds` from the first that is `separated`). Everything in the
+  menu has a second way: a file is dropped, a sign is typed, a tool has a key.
+- **What is used while writing is in the line of the buttons where there is one**: **Aa** for the
+  tools of the format, and `@`. Neither is in the menu then, and a menu with nothing left, as that
+  of a comment, is not there.
 - **At its right it speaks and sends.** `SendButton` is an arrow everywhere, with what a press
   does as its label. It is a grey mark until there is something to send, so a field at rest has
-  no dark button. While an agent answers and nothing is written, Stop has its place.
+  no dark button. While an agent answers and nothing is written, Stop has its place. A form has
+  its one button there (`SubmitButton.vue`), as a word: **Add**, **Start**, **Save**. It too is
+  only grey letters until it can be pressed.
 - **It grows with the text**, and the buttons stay on the last line. A field narrower than 440px,
   and one at the foot of a phone, gives the text the whole width while somebody writes and puts
-  the buttons below it. Files stand above the text.
+  the buttons below it. One with several lines from the beginning (`rows`) has them below on a
+  computer too. Files stand above the text.
 - **What a message goes with is outside of it** (`UnderField.vue`), in grey words without a
   frame, on the line of the text: the model as its logo alone, the spec, what was attached, the
-  comments, who reads it. A field that is about nothing has no such line.
+  comments, who reads it, when a task starts. The part puts the logo below the mark of **+**, so no
+  screen does. A field that is about nothing has no such line.
 - A button lies in the corner of the field with the corners of the field less the room between
   them. `small` is the same shape in a form, as low as its other fields.
 
-The shape is the same for a chat, its window, a message to a task, a comment, an answer, a note
-and what an agent should do. A screen gives the field its words and its menu, and no size.
+The shape is the same for a chat, its window, a message to a task, a comment, an answer, a note,
+a new task and what an agent should do. A screen gives the field its words and its menu, and no
+size. A title that is written on a sheet is a line in the same shape (`TitleField.vue`).
+
+Two texts have no frame:
+
+- `bare` is a text that is the page itself, such as an open note.
+- `plain` is the value of a row in a form, such as the requirements of a task. It has no menu and
+  no tools, and their keys work.
 
 ## How it looks and works
 
@@ -108,14 +131,13 @@ and what an agent should do. A screen gives the field its words and its menu, an
   Underline is not among them: Markdown has no mark for it.
 - The tools come when they are of use: over a text that is selected, once the pointer has let go
   (`SelectionTools.vue`). On a phone the system has its own menu there, so they are above the
-  text in the field, which grows upwards. **Formatting** in the menu of the field keeps the row
+  text in the field, which grows upwards. **Formatting**, in the menu or as **Aa**, keeps the row
   in every field, and is remembered.
 - The row is one stop for Tab; the arrow keys move in it. In a narrow field the last
   four tools are in a menu, and on a phone all of it fits into 390px.
-- **Without a frame** (`bare`) the field is the content of its window, as in the form of a
-  task. Where the text is the page itself, as an open note, all its tools are above it,
-  dictation and **Aa** too, so that nothing stands under the last line. The row is there from the
-  beginning, and **Aa** hides it, with a choice of its own.
+- **A text that is the page itself** (`bare`) has all its tools above it, dictation and **Aa** too,
+  so that nothing stands under the last line. The row is there from the beginning, and **Aa** hides
+  it, with a choice of its own.
 - **A screen can draw an entry of a list itself** (`parts`). A note does that with what there
   is to do, which has a button and a state. The text keeps the entry as it is written.
 - **Preview** is gone from the prompt of a task and from the system prompts. The field
