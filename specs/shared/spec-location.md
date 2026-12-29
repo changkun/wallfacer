@@ -90,10 +90,11 @@ choice stored, which is what older data has, every repository with `specs/` is a
 
 A chat works in the first folder of the workspace. Its instructions name the directory with the specs, as a full
 path when it is not below that folder. An agent that may write only to named directories may write there too. The
-instructions say that a dependency is always written as `specs/…`.
+instructions say that a dependency is always written as `specs/…`. What an agent wrote before it was stopped or failed is
+a commit too, because nobody looks into the app with git.
 
 A task gets the text of its spec as its prompt, so it needs no file. Its working copy has none when the spec is in
-the app. When the task is done, the status of the spec is written where the spec is.
+the app. It is told where the others are, to read them. When the task is done, the status of the spec is written where the spec is.
 
 Nothing in the app is pushed, and no commit of the repository has it.
 
@@ -119,9 +120,9 @@ files stay in the repository.
 
 Specs in the app are on this computer only.
 
-- Comments on them are not shared, and the page of the spec says "Only on this computer".
+- Comments on them are not shared. Those that were made before a move stay private.
 - A shared project does not name them.
-- Where a workspace is shared, the plan offers the move.
+- Where comments can be shared, the page of a spec in the app says that it is only on this computer, and offers the move.
 
 ## Screen
 
