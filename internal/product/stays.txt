@@ -42,11 +42,9 @@ WALLFACER_(PLANNING_WINDOW_DAYS|AUTO_PUSH\w*|DEFAULT_SANDBOX|SANDBOX_\w+|ARCHIVE
 "wallfacer-(server-daily-)?	internal/backup/keeper_test.go internal/server/daily_test.go	backups that are there already
 up to v0\.8\.0, `wallfacer`	docs/internals/automation.md	who still has the program under its old name
 formerly Wallfacer	README.md docs/guide/getting-started.md	for whoever looks for the old name
+copy it out of `~/\.wallfacer/worktrees` first	CHANGELOG.md	what somebody does before the first start
 (?s)\n## v\d.*	CHANGELOG.md	the sections of released versions are history
 (?i)wallfacer	specs/shared/neutron.md	the spec of the change
 repository stays `wallfacer`	specs/README.md	what the spec says
 (?i)wallfacer	internal/product/** scripts/rename-product.go	what reads the old name
 (?i)wallfacer	**/testdata/**	files as earlier versions have written them
-
-# Until the folder has the new name
-\.wallfacer\b	**	the folder
