@@ -2,11 +2,9 @@
 // What the task is about, what came out, and whether it holds. Until the agent has stopped, what
 // was asked comes first.
 import { computed, ref } from 'vue';
-import { aloneIn } from '../../agents/definitions';
-import type { TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import type { TaskEvent, TaskRecord } from '../../api/types';
 import AgentText from '../../files/AgentText.vue';
-import { ago, plural } from '../../lib/format';
-import { useNow } from '../../lib/useNow';
+import { plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import FileList from '../../ui/FileList.vue';
 import CopyButton from '../../ui/CopyButton.vue';
@@ -18,13 +16,11 @@ import { problemOf, resultOf } from './events';
 import OpenSection from './OpenSection.vue';
 import TaskChecks from './TaskChecks.vue';
 import TaskRemarks from './TaskRemarks.vue';
-import TaskWorkflow from './TaskWorkflow.vue';
 
-const props = defineProps<{ task: TaskRecord; events: TaskEvent[]; usage: TurnUsageRecord[] }>();
+const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();
 /** A message is in the field for the agent. */
 const emit = defineEmits<{ write: [] }>();
 
-const now = useNow();
 const team = useTeamStore();
 const raw = ref(false);
 
@@ -38,26 +34,23 @@ const problem = computed(() => (props.task.status === 'failed' ? problemOf(props
 const result = computed(() => {
   const last = resultOf(props.events, props.task.steps);
   if (last) return last.text === problem.value ? null : last;
-  return props.task.result ? { text: props.task.result, at: '', cut: false } : null;
+  return props.task.result ? { text: props.task.result, cut: false } : null;
 });
 const ahead = computed(() => props.task.status === 'backlog' || props.task.status === 'in_progress');
 const parts = computed(() => (ahead.value ? ['prompt', 'checks'] : ['result', 'checks', 'prompt']));
 
-// One agent alone needs no drawing.
-const severalWork = computed(() => !!props.task.flow_id && !aloneIn(props.task.flow_id) && !!props.task.steps?.length);
 const earlier = computed(() => [...props.task.prompt_history ?? []].reverse());
 </script>
 
 <template>
   <div class="overview">
-    <TaskWorkflow v-if="severalWork" :task="task" :usage="usage" />
     <TeamNews v-if="task.shared" :task="task" />
     <TaskRemarks v-if="spoken" :task="task" @pass="emit('write')" />
     <pre v-if="problem" class="overview__problem">{{ problem }}</pre>
 
     <template v-for="part in parts" :key="part">
-      <OpenSection v-if="part === 'result' && result" title="Result" :note="result.at ? ago(result.at, now) : ''">
-        <template #tools><CopyButton :text="result.text" label="Copy result" word /></template>
+      <OpenSection v-if="part === 'result' && result" title="Result">
+        <template #tools><CopyButton :text="result.text" label="Copy result" /></template>
         <p v-if="result.cut" class="overview__quiet">The answer is incomplete.</p>
         <AgentText class="overview__result" :text="result.text" />
       </OpenSection>
@@ -67,7 +60,7 @@ const earlier = computed(() => [...props.task.prompt_history ?? []].reverse());
       <OpenSection v-else-if="part === 'prompt'" title="Prompt">
         <template #tools>
           <button type="button" class="btn quiet" :aria-pressed="raw" @click="raw = !raw">{{ raw ? 'Formatted' : 'Raw' }}</button>
-          <CopyButton :text="task.prompt" label="Copy prompt" word />
+          <CopyButton :text="task.prompt" label="Copy prompt" />
         </template>
         <pre v-if="raw" class="overview__raw">{{ task.prompt }}</pre>
         <MarkdownText v-else :text="task.prompt" />

@@ -4,6 +4,7 @@
 package store
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"maps"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
@@ -273,9 +275,12 @@ type Task struct {
 	// Evidence counts the requirements for which an agent has shown something, and the others. It
 	// is right while the task waits; before, those that nobody has begun with are not in it.
 	// What it has shown is in [Store.Evidence].
-	Evidence      evidence.Count `json:"evidence,omitzero"`
-	PromptHistory []string       `json:"prompt_history,omitempty"`
-	RetryHistory  []RetryRecord  `json:"retry_history,omitempty"`
+	Evidence evidence.Count `json:"evidence,omitzero"`
+	// Unchanged is set once its agents have ended their work without a changed file. It is not
+	// set for a task that waits since before there was evidence, of which nobody knows.
+	Unchanged     bool          `json:"unchanged,omitzero"`
+	PromptHistory []string      `json:"prompt_history,omitempty"`
+	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
 	// ExecutionAttempt counts the times that the task was begun, from 1. RetryHistory has only
 	// the last of them.
 	ExecutionAttempt int        `json:"execution_attempt"`
@@ -414,6 +419,10 @@ type Task struct {
 	// chat may have been deleted since.
 	FromChat *ChatOrigin `json:"from_chat,omitzero"`
 
+	// FromEvent is the event at which the task was started, or nil. The event may have been
+	// moved or deleted since.
+	FromEvent *EventOrigin `json:"from_event,omitzero"`
+
 	// About is what outside of this computer the task is for, or nil.
 	About *About `json:"about,omitzero"`
 	// IssueOutcome is what became of the issue in it after the last landing of the work, or
@@ -429,6 +438,11 @@ type Task struct {
 	// depends on has landed. Without one it starts as soon as that is so, and only
 	// while the workspace starts tasks. It is nil once the task has started.
 	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
+
+	// QueuedAt is when a person has started the task while as many ran as may at once. It
+	// starts as soon as there is room, before the ones that nobody has started, whether or not
+	// the workspace starts tasks. It is nil once the task has started or left the backlog.
+	QueuedAt *time.Time `json:"queued_at,omitempty"`
 
 	// FailureCategory is why the task failed last. It is set before the task
 	// becomes TaskStatusFailed, because a retry is decided by it at that moment.
@@ -536,14 +550,11 @@ func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
 }
 
-// Label names the task for a person: its title or, as long as it has none, the
-// first line of its prompt.
+// Label names the task for a person: its title or, as long as it has none, what its
+// prompt begins with.
 func (t *Task) Label() string {
-	if t.Title != "" {
-		return t.Title
-	}
 	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
-	return strings.TrimSpace(first)
+	return cmp.Or(t.Title, headline.Title(t.Prompt), first)
 }
 
 // Tombstone records when and why a task was soft-deleted.
@@ -601,12 +612,9 @@ type OversightPhase struct {
 	// Timestamp is when the first thing that belongs to it was done, or when its turn began where
 	// the output has no times.
 	Timestamp time.Time `json:"timestamp"`
-	Turn      int       `json:"turn,omitempty"` // the one it begins in; summaries of earlier versions have none
+	Turn      int       `json:"turn,omitzero"` // the one it begins in; summaries of earlier versions have none
 	Title     string    `json:"title"`
 	Summary   string    `json:"summary"`
-	ToolsUsed []string  `json:"tools_used,omitempty"`
-	Commands  []string  `json:"commands,omitempty"`
-	Actions   []string  `json:"actions,omitempty"`
 }
 
 // TaskOversight holds the aggregated high-level summary of a task's agent execution trace.

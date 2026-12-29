@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
 // newSpecRepo is a dispatch fixture whose workspace is a git repository that
@@ -57,7 +58,7 @@ func TestSpecCommits_Lifecycle(t *testing.T) {
 	if done.SpecSourcePath != b {
 		done = f.tasks(t)[1]
 	}
-	SpecCompletionHook(func() []string { return []string{f.ws} }, nil)(done)
+	SpecCompletionHook(func() []spec.Place { return spectest.In(f.ws) }, nil)(done)
 	f.wantCommit(t, b+": mark complete", b)
 	if got := readSpec(t, f.ws, b).Status; got != spec.StatusComplete {
 		t.Errorf("status = %q, want complete", got)

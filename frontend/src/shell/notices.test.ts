@@ -199,8 +199,8 @@ test('the task that is open says by itself how it stands, and another one does n
   await router.push('/board?task=t2');
   await say(FAILED);
   expect(said()).toContain('add a parser');
-  await say({ ...FAILED, title: '2 tasks need you', path: '/board' });
-  expect(said()).toContain('2 tasks need you');
+  await say({ ...FAILED, title: '2 tasks wait for you', path: '/board' });
+  expect(said()).toContain('2 tasks wait for you');
 });
 
 test('the tab at which the person looks tells it alone', async () => {

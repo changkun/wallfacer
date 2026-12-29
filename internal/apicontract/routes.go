@@ -123,6 +123,11 @@ var Routes = []Route{
 		Tags:        []string{"workspaces"},
 	},
 	{
+		Method: http.MethodPost, Pattern: "/api/workspaces/{id}/move-specs", Name: "MoveSpecs",
+		Description: "Write the specs that the app has of a repository into a folder of it, and commit them there. All of them, or none.",
+		Tags:        []string{"workspaces", "specs"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace, Name: "GetWorkspace",
 		Description: "Get a workspace: its folders, its limit of parallel tasks, its automation switches and the state of its watchers.",
 		Tags:        []string{"workspaces"},
@@ -1183,7 +1188,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/done", Name: "CompleteTask",
-		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request.",
+		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged.",
 		Tags:        []string{"tasks"},
 	},
 	{

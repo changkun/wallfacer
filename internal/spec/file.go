@@ -7,12 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"time"
-
-	"latere.ai/x/pkg/relpath"
 )
 
 // An UnreadableError is returned for a spec whose header cannot be read.
@@ -36,24 +32,21 @@ func (e *StatusError) Error() string {
 }
 
 // A File is a spec of a workspace folder. The methods that change it commit the
-// change, when the folder is in a git repository.
+// change, when the place has versions.
 type File struct {
-	Folder string // the workspace folder
-	Path   string // relative to the folder, and the same after the spec is archived
-	Abs    string // where the file is now
+	Place
+	Path string // its address in the place, which is the same after the spec is archived
+	Abs  string // where the file is now
 }
 
-// Find looks for the spec at path, live or archived, in the folders in turn. A
-// path that leads out of a folder is not found.
-func Find(folders []string, path string) (File, bool) {
-	for _, folder := range folders {
-		for _, candidate := range slices.Compact([]string{path, ArchivePath(path)}) {
-			abs, err := relpath.Join(folder, candidate)
-			if err != nil {
-				continue
-			}
-			if info, err := os.Stat(abs); err == nil && !info.IsDir() {
-				return File{Folder: folder, Path: path, Abs: abs}, true
+// Find looks for the spec at path, live or archived, in the places in turn. A path that leads
+// out of a place is not found.
+func Find(places []Place, path string) (File, bool) {
+	for _, place := range places {
+		address := place.Address(path)
+		for _, candidate := range slices.Compact([]string{address, ArchivePath(address)}) {
+			if abs, found := place.find(candidate); found {
+				return File{Place: place, Path: address, Abs: abs}, true
 			}
 		}
 	}
@@ -81,6 +74,21 @@ func (f File) SetStatus(ctx context.Context, to Status, from ...Status) error {
 		return &StatusError{f.Path, s.Status, to}
 	}
 	return f.change(ctx, "mark "+string(to), f.with(map[string]any{"status": string(to)}))
+}
+
+// Validate marks the spec as validated. It returns a [MissingDependencyError] for one whose
+// dependencies cannot be found in its folder, in others, or beside them.
+func (f File) Validate(ctx context.Context, others []Place) error {
+	s, err := f.Read()
+	if err != nil {
+		return err
+	}
+	if StatusMachine.CanTransition(s.Status, StatusValidated) {
+		if err := f.checkDependencies(others, s); err != nil {
+			return err
+		}
+	}
+	return f.SetStatus(ctx, StatusValidated)
 }
 
 // ConfirmCurrent records that the spec was looked at today and still holds. It
@@ -144,7 +152,7 @@ func (f File) CheckFinish() error {
 	if !s.CanFinish() {
 		return &StatusError{f.Path, s.Status, StatusComplete}
 	}
-	tree, err := BuildTree(filepath.Join(f.Folder, "specs"))
+	tree, err := f.Tree()
 	if err != nil {
 		return err
 	}
@@ -162,14 +170,14 @@ func (f File) Finish() (Change, error) {
 	if err := f.CheckFinish(); err != nil {
 		return Change{}, err
 	}
-	c := Change{folder: f.Folder, turns: []turn{f.endTest(StatusComplete)}}
+	c := Change{place: f.Place, turns: []turn{f.endTest(StatusComplete)}}
 	return c, c.write()
 }
 
 // Adopt gives a plain document the header of a drafted spec.
 func (f File) Adopt(ctx context.Context) error {
 	defer changing.Lock(f.Folder)()
-	header := ScaffoldOptions{Author: ResolveAuthor(), Now: time.Now()} //nolint:contextcheck // see ResolveAuthor
+	header := ScaffoldOptions{Place: f.Place, Now: time.Now()} //nolint:contextcheck // see authorIn
 	return f.change(ctx, "adopt spec frontmatter", turn{f, func(text string) (string, error) {
 		return withHeader(text, f.Path, header)
 	}})
@@ -178,7 +186,7 @@ func (f File) Adopt(ctx context.Context) error {
 // change makes a change to this spec alone and commits it. what says what was done. The caller
 // holds [changing].
 func (f File) change(ctx context.Context, what string, t turn) error {
-	c := Change{folder: f.Folder, turns: []turn{t}}
+	c := Change{place: f.Place, turns: []turn{t}}
 	if err := c.write(); err != nil {
 		return err
 	}
@@ -186,11 +194,5 @@ func (f File) change(ctx context.Context, what string, t turn) error {
 	return nil
 }
 
-// Rel is where the file is now, relative to its folder.
-func (f File) Rel() string {
-	rel, err := filepath.Rel(f.Folder, f.Abs)
-	if err != nil {
-		return f.Path
-	}
-	return filepath.ToSlash(rel)
-}
+// at is where the file is now, as an address: that of an archived spec is in the archive.
+func (f File) at() string { return f.Address(f.Abs) }

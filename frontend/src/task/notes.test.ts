@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../api/types';
+import type { HookRun } from '../api/types.gen';
 import type { Dependency } from './dependencies';
 import { aPull } from '../../tests/shipping';
 import { aTask, onGitHub, toTask } from '../../tests/task';
@@ -34,6 +35,10 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'done' }, on('open'))).toEqual([]);
   });
 
+  it('say that a task starts next, whatever its date and what it is blocked by', () => {
+    expect(notes({ queued_at: '2026-12-25T11:00:00Z', scheduled_at: '2026-12-25T15:20:00Z' }, on('open'))).toEqual(['neutral: Starts next']);
+  });
+
   it('say when a task may start', () => {
     expect(notes({ scheduled_at: '2026-12-25T15:20:00Z' })).toEqual(['neutral: Starts in 3h 20m']);
     expect(notes({ scheduled_at: '2026-12-25T11:00:00Z' })).toEqual(['neutral: Queued']);
@@ -64,6 +69,18 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 messages queued']);
     expect(notes({ status: 'in_progress', inbox: [...inbox.slice(0, 1), other] })).toEqual(['neutral: Message queued', 'neutral: 1 unread message']);
     expect(notes({ status: 'cancelled', inbox })).toEqual(['pub: Cancelled']);
+  });
+
+  it('name the check that has not passed, and nothing of one that has', () => {
+    const run = (name: string, outcome?: HookRun['outcome'], moment: HookRun['moment'] = 'done') => ({ id: name, name, moment, outcome, ended: '2026-12-25T10:00:00Z' }) as HookRun;
+    const waits = (...hooks: HookRun[]) => notes({ status: 'waiting', hooks });
+    expect(waits(run('make lint', 'passed'), run('make test', 'failed'))).toEqual(['err: make test failed']);
+    expect(waits(run('make lint', 'failed'), run('make test', 'failed'), run('mypy', 'impossible'))).toEqual(['err: 2 checks failed']);
+    expect(waits(run('make lint', 'passed'), run('mypy', 'impossible'))).toEqual(['warn: mypy could not run']);
+    expect(waits(run('make lint', 'passed'), run('make test', 'stopped'), run('make check', 'failed', 'landing'))).toEqual([]);
+    // What the agent has done since may have put it right.
+    const steps = [{ agent: 'impl', turn: 2, started: '2026-12-25T11:00:00Z' }];
+    expect(notes({ status: 'waiting', failure_category: 'stopped', steps, hooks: [run('make test', 'failed')] })).toEqual(['warn: Stopped']);
   });
 
   it('say that the agent waits for an answer', () => {
@@ -106,6 +123,7 @@ describe('the notes on a card', () => {
   it('say what its agent has not checked, until a person has decided', () => {
     const evidence = { shown: 3, not_checked: 2 };
     expect(notes({ status: 'waiting', evidence })).toEqual(['warn: 2 not checked']);
+    expect(notes({ status: 'waiting', evidence: { nothing: true } })).toEqual(['warn: Not checked']);
     expect(notes({ status: 'waiting', evidence: { shown: 3 } })).toEqual([]);
     expect(notes({ status: 'in_progress', evidence })).toEqual([]);
     expect(notes({ status: 'done', evidence })).toEqual([]);

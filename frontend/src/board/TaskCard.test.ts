@@ -3,6 +3,7 @@ import { aWorkspace, control, key, openWorkspace, press, serve, settle, show, st
 import { settingsWith } from '../../tests/models';
 import { aTask, onGitHub } from '../../tests/task';
 import type { Task } from '../api/types';
+import type { HookRun } from '../api/types.gen';
 import { usePreviews } from '../preview/previews';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -40,7 +41,7 @@ describe('a card', () => {
   it('shows the start of the prompt under a title, and never the first line twice', async () => {
     showAlso('text');
     expect(text((await card({ prompt: 'Greet **everyone**' })).host, '.task-card__excerpt')).toEqual(['Greet everyone']);
-    const { host } = await card({ title: '', prompt: 'Greet\nand wave' });
+    const { host } = await card({ title: '', prompt: '# `Greet`\nand wave' });
     expect(text(host, '.task-card__link')).toEqual(['Greet']);
     expect(text(host, '.task-card__excerpt')).toEqual(['and wave']);
   });
@@ -154,6 +155,12 @@ describe('a card', () => {
     const step = (name: string, outcome?: 'done') => ({ name, agent: name, started_at: '', outcome });
     const { host } = await card({ status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString(), steps: [step('Plan', 'done'), step('Write the code')] as unknown as Task['steps'] });
     expect(text(host, '.task-card__live')[0]).toMatch(/^Write the code · 2m [56]s$/);
+  });
+
+  it('names the check that runs', async () => {
+    const run = (name: string, outcome?: HookRun['outcome']) => ({ id: name, name, outcome }) as HookRun;
+    const { host } = await card({ status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString(), hooks: [run('make lint', 'passed'), run('make test')] });
+    expect(text(host, '.task-card__live')[0]).toMatch(/^make test · 2m [56]s$/);
   });
 
   it('filters the board by a tag that is pressed', async () => {

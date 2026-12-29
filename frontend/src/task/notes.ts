@@ -2,14 +2,15 @@
 // what came of a test, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
 import type { Task, TaskStatus, TaskUsage } from '../api/types';
-import type { LookFile, SenderKind } from '../api/types.gen';
+import type { HookRun, LookFile, SenderKind } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
 import type { Way } from '../landing/way';
-import { FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
+import { EVIDENCE, FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
 import { pause, senderName, unreadOf } from './messages';
+import { isOfHook } from './turns';
 
 /** All that an agent was given to read, from its cache or not. The budget of a task counts all of it. */
 export function inputTokens(usage: TaskUsage): number {
@@ -90,14 +91,37 @@ function reviewed(task: Task): Note | null {
   }
 }
 
-/** The requirements for which its agent shows nothing. */
+/** The requirements for which its agent shows nothing, or that it shows nothing at all for its changes. */
 function unchecked({ evidence }: Task): Note | null {
+  if (evidence?.nothing) return { text: EVIDENCE.none, tone: 'warn', title: 'The agent has not checked its changes', check: true };
   const n = evidence?.not_checked ?? 0;
   return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
 }
 
-/** Whether the task waits because its agent was ended in the middle of the work. */
-export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'waiting' && !!task.failure_category;
+/** Whether the task waits because its agent was ended in the middle of the work. A test that a person stops is not the work, which was done before. */
+export const isCutOff = (task: Pick<Task, 'status' | 'failure_category' | 'last_test_result'>): boolean =>
+  task.status === 'waiting' && !!task.failure_category && !(task.failure_category === 'stopped' && task.last_test_result);
+
+/**
+ * Whether an agent has gone on with the work since a hook has judged it. Once its turn is over the
+ * hooks have looked again, unless it was stopped or asks something.
+ */
+export function isOutdated(task: Task, run: HookRun): boolean {
+  if (run.moment !== 'done') return false;
+  const last = task.steps?.findLast((s) => !isOfHook(s));
+  const works = task.status === 'in_progress' && !task.is_test_run && !last?.outcome;
+  return (works || !!task.asked?.length || isCutOff(task)) && instant(last?.started) > instant(run.ended);
+}
+
+/** The commands and agents of the workspace that have not passed the work. */
+function hooked(task: Task): Note | null {
+  const runs = (task.hooks ?? []).filter((r) => r.moment === 'done' && !isOutdated(task, r));
+  const [failed, others] = [runs.filter((r) => r.outcome === 'failed'), runs.filter((r) => r.outcome === 'impossible')];
+  const [these, how, tone] = failed.length ? [failed, 'failed', 'err'] as const : [others, 'could not run', 'warn'] as const;
+  if (!these.length) return null;
+  const names = [...new Set(these.map((r) => r.name))];
+  return { text: `${names.length > 1 ? plural(names.length, 'check') : names[0]} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true };
+}
 
 /** Whether a person has stopped its agent, which takes a moment to end. */
 export const isStopping = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'in_progress' && task.failure_category === 'stopped';
@@ -147,7 +171,9 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
-      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
+      // Who starts a task has decided about its date and what it is blocked by.
+      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral', title: 'Starts when another task ends' });
+      else notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'run' });
@@ -163,7 +189,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: `Need your review before the merge: ${look.map((f) => f.path).join(', ')}` });
-      notes.push(unchecked(task), awaits(task), paused(task, turnsAlone));
+      notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));
       break;
     case 'done':
       if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Reverted', tone: 'pub' } : { text: 'Reverting', tone: 'run' });

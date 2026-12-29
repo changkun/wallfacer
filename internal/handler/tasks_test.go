@@ -767,6 +767,7 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 		WorktreesDir: t.TempDir(),
 		Workspaces:   []string{repo},
 		Binaries:     harness.Binaries{harness.Claude: cmdPath, harness.Codex: cmdPath},
+		AgentNice:    -1, // macOS gives a program in the background no time while the other tests need all of it
 	})
 	t.Cleanup(r.Shutdown)
 
@@ -848,6 +849,7 @@ func TestTryAutoSubmit_LeavesTaskAlone(t *testing.T) {
 			h := newTestHandler(t)
 			task := waitingInWorktree(t, h)
 			_ = h.store.UpdateTaskTestRun(t.Context(), task.ID, false, "pass")
+			showChecked(t, h, task.ID)
 			if change != nil {
 				h.SetAutosubmit(true)
 				change(t, h, task)
@@ -880,6 +882,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 	_ = h.store.UpdateTaskWorktrees(ctx, waitingTask.ID, map[string]string{repo: waitingWT}, "waiting-branch")
 
 	_ = h.store.UpdateTaskTestRun(ctx, waitingTask.ID, false, "pass")
+	showChecked(t, h, waitingTask.ID)
 
 	doneTask, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verified done task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, doneTask.ID, store.TaskStatusDone)
@@ -887,6 +890,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 	_ = h.store.UpdateTaskWorktrees(ctx, doneTask.ID, map[string]string{repo: doneWT}, "done-branch")
 
 	_ = h.store.UpdateTaskTestRun(ctx, doneTask.ID, false, "pass")
+	showChecked(t, h, doneTask.ID)
 
 	h.tryAutoSubmit(ctx)
 	waitLanded(t, h.store, waitingTask.ID)
@@ -933,6 +937,7 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 
 	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
+	showChecked(t, h, task.ID)
 
 	h.tryAutoSubmit(ctx)
 	waitLanded(t, h.store, task.ID)
@@ -973,6 +978,7 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-autosubmit-fail")
 
 	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
+	showChecked(t, h, task.ID)
 
 	setTaskSessionID(t, h, task.ID, "sess-autosubmit-fail")
 

@@ -50,8 +50,8 @@ func TestHomeOf(t *testing.T) {
 					spectest.WriteSpec(t, filepath.Join(root, folder), strings.TrimPrefix(rest, "specs/"), status, "Text.", nil, nil)
 				}
 			}
-			home := spec.HomeOf(folders, tc.track)
-			got, err := filepath.Rel(root, filepath.Join(home.Folder, "specs", home.Track))
+			home := spec.HomeOf(spectest.In(folders...), tc.track)
+			got, err := filepath.Rel(root, filepath.Join(home.Place.Dir, home.Track))
 			if err != nil || filepath.ToSlash(got) != tc.want {
 				t.Errorf("a new spec goes to %s, want %s", got, tc.want)
 			}

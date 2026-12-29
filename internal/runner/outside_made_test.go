@@ -257,7 +257,7 @@ func TestMadeHooks_TwoAtATime(t *testing.T) {
 	writeFile(t, filepath.Join(signs, "go"), "")
 	b.settle()
 	now, most := 0, 0
-	for _, sign := range strings.Fields(readFile(ran)) {
+	for sign := range strings.FieldsSeq(readFile(ran)) {
 		if sign == "+" {
 			now++
 		} else {

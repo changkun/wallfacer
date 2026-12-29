@@ -13,8 +13,8 @@ import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
-/** Opens a row that folds what belongs to it. */
-const opened = (name) => (page) => page.locator('summary').filter({ hasText: name }).first().click();
+/** Opens a row that folds what belongs to it. A space can stand before the beginning of its text. */
+const opened = (name) => (page) => page.locator('summary').filter({ hasText: new RegExp(name.source.replace(/^\^/, '^\\s*')) }).first().click();
 /** For a button that a narrow screen does without. */
 const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
 const chooseIn = (list, name) => async (page) => {
@@ -43,6 +43,25 @@ const notice = async (page) => {
 
 const search = keys('ControlOrMeta+k');
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+
+const describe = (text) => (page) => page.getByRole('textbox', { name: 'Prompt' }).fill(text);
+/** A task with everything that a task can have. */
+const writeTask = async (page) => {
+  const add = (name) => steps(press('Add option'), item(name))(page);
+  await describe('The export leaves out the last day of the month.\n\n- [ ] Look at the time zone first\n- [ ] Compare with `report.go`, which has it right')(page);
+  await add('Tags');
+  await page.keyboard.type('export, priority:high');
+  await page.keyboard.press('Escape');
+  await add('Blocked by');
+  await page.getByRole('option').first().click();
+  await page.keyboard.press('Escape');
+  await add('Budget');
+  await page.getByLabel('Time, in minutes').fill('45');
+  await page.getByLabel('Cost, in US dollars').fill('5');
+  await page.keyboard.press('Escape');
+  await add('Requirements');
+  await page.keyboard.type('The last day of each month is in the file\nThe totals agree with the report');
+};
 
 // Files are chosen, not typed. The picture is one of the page itself.
 const attach = async (page) => {
@@ -193,7 +212,7 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
       const it = await page.evaluate(async (address) => (await fetch(address, { headers: { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` } })).json(), path + id)
         .catch((e) => { if (!page.isClosed()) throw e; });
       if (!it) return; // The stream came back while the page was closing.
-      const text = JSON.stringify({ ...it, ...change(Object.keys(it.worktree_paths)[0]) });
+      const text = JSON.stringify({ ...it, ...change(Object.keys(it.worktree_paths ?? {})[0]) });
       const head = Buffer.alloc(4);
       head.writeUInt32BE(number);
       socket.send(Buffer.concat([head, Buffer.from(`event: task-updated\ndata: ${text}\n\n`)]));
@@ -246,12 +265,8 @@ const suggests = (page) => page.route('**/hooks/proposals', async (route) => {
   const state = await (await route.fetch({ url: route.request().url().replace('/hooks/proposals', '') })).json();
   await route.fulfill({ json: { hooks: [{ moment: 'made', folder: state.workspace.folders[0], hook: INSTALL, file: INSTALL.again[0] }] } });
 });
-/** The workspace has two repositories, and what runs in a new working copy and before work is merged. */
-const hooked = (own) => async (page) => {
-  const change = (workspace) => {
-    const [folder] = workspace.folders;
-    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { made: own ? [] : [INSTALL], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
-  };
+/** Has the server say something else about every workspace. */
+const workspacesAre = (change) => async (page) => {
   await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
   await page.route('**/api/workspaces', async (route) => {
     const answer = await route.fetch();
@@ -259,6 +274,27 @@ const hooked = (own) => async (page) => {
     await route.fulfill({ response: answer, json: { ...all, workspaces: all.workspaces.map(change) } });
   });
 };
+const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
+/** The app has specs of the only repository, which has got others. */
+const specsInApp = workspacesAre((w) => ({ ...w, specs_at: { [w.folders[0]]: specsIn('', { kept: 3, found: true }) } }));
+/** Three repositories, of which two have their specs elsewhere than the others. */
+const specsApart = workspacesAre((w) => {
+  const [folder] = w.folders;
+  const all = { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('docs/specs'), [`${folder}-cli`]: specsIn('', { kept: 3 }) };
+  return { ...w, folders: Object.keys(all), specs_at: all, specs_of: { [`${folder}-site`]: { folder: 'docs/specs' } } };
+});
+/** The folder has files that a move of the specs would write over. */
+const specsTaken = async (page) => {
+  await specsInApp(page);
+  await page.route('**/move-specs', (route) => route.fulfill({
+    status: 409, json: { error: { code: 'specs_files_taken', message: 'The repository has other files with the same names. Choose another folder, or rename the files.', details: { files: ['specs/core/output.md', 'specs/core/sync.md'] } } },
+  }));
+};
+/** The workspace has two repositories, and what runs in a new working copy, when the agent is done and before work is merged. */
+const hooked = (own) => workspacesAre((workspace) => {
+  const [folder] = workspace.folders;
+  return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+});
 const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
@@ -324,12 +360,20 @@ const standsStill = async (page) => {
   await page.route('**/git/line-questions', (route) => route.fulfill({ json: { questions: [{ folder, branch: 'main', here: 2, remote: 5 }] } }));
 };
 const didNotLand = changed({
-  [TASK.csv]: () => ({ landing: { accepted_at: now(), stop: { problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in `internal/cli/cli.go`. Resolve that, then accept the work again.' } } }),
+  [TASK.csv]: (folder) => ({ landing: { accepted_at: now(), stop: {
+    problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in internal/cli/cli.go. Commit or stash them, then select Merge again.',
+    uncommitted: [{ folder, files: ['internal/cli/cli.go'] }],
+  } } }),
 });
+/** A task that its person has started while another one runs. */
+const startsNext = changed({ [TASK.signInPage]: () => ({ queued_at: now() }) });
 const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'attached' });
 
 // Two tasks write to each other: one waits for an answer, the other has been asked
 // too often without a person.
+// The work of a task is done, and the second of its checks runs.
+const aRun = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'done', of: name, folder: '', trees: {}, started: now(), ended: outcome && now(), outcome });
+const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', is_test_run: false, updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
 const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
@@ -453,6 +497,7 @@ const withComments = givenComments('**/comments', { people: { bo: { name: 'Bo Li
   thread('s3', SPEC, 0, 'open', { receiver: toChat, lines: '- Signing in with a password.', said: [said('d', 'Why is this out of scope?')] }),
   thread('c1', BACKUP, 24, 'open', { receiver: toTask, said: [said('e', 'Name the file after the day, so that they sort.')] }),
   thread('c2', BACKUP, 31, 'given', { receiver: toTask, said: [said('f', 'Close the file before it is renamed.')] }),
+  thread('c3', BACKUP, 24, 'answered', { receiver: toTask, task: TASK.csv, said: [said('g', 'Say what happens when there are two on one day.'), said('h', 'Added that the later one replaces the first.', { agent: true })] }),
 ] });
 const openMark = (page) => page.locator('mark').nth(1).click();
 const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
@@ -508,9 +553,14 @@ export const SCENES = {
   'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
-  'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
+  'new-task': { at: '/board', open: keys('n') },
+  'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
+  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('At a set time')) },
+  'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
+  'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
+  'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
-  'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'Prompt' }).fill('The export leaves out the last day. See the picture.'), attach) },
+  'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: press('Trash') },
@@ -521,7 +571,7 @@ export const SCENES = {
   'automation-stopped': { at: '/board', before: rests, open: steps(press(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
-  'task-activity-open': { at: task(TASK.signIn, 'activity'), open: opened('Add the command') },
+  'task-activity-open': { at: task(TASK.signIn, 'activity'), open: opened(/Add the command/) },
   'task-timeline': { at: task(TASK.signIn, 'activity'), open: press('Timeline') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },
   'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => page.getByText('Sent').first().scrollIntoViewIfNeeded() },
@@ -546,12 +596,16 @@ export const SCENES = {
   'task-running': { at: task(TASK.signOut, 'activity') },
   'task-message': { at: task(TASK.signOut, 'activity'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).click() },
   'task-reply-files': { at: task(TASK.csv, 'overview'), open: attach },
+  'task-check': { at: task(TASK.csv, 'overview'), open: steps(opened(/^make test/), opened(/^Every command/)) },
+  'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByText('make test').first().waitFor() },
+  'board-check-runs': { at: '/board', before: checking },
   'task-review': { at: task(TASK.csv, 'overview'), open: steps(opened(/^Review/), opened(/^csv\.go:22/)) },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
   'task-review-unfinished': { at: task(TASK.running, 'overview'), open: opened(/^Review/) },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
+  'task-starts-next': { at: task(TASK.signInPage), before: startsNext, open: (page) => page.getByText('Starts next').first().waitFor() },
 
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
@@ -591,6 +645,7 @@ export const SCENES = {
   'plan-display': { at: '/plan', open: press('Display') },
   'plan-empty': { at: '/plan', before: withoutWork },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
+  'plan-in-the-app': { at: '/plan?spec=specs/core/sync.md', before: specsInApp, settle: 2000 },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
   'plan-dispatched': { at: '/plan?spec=specs/reports/csv-export.md' },
@@ -603,7 +658,6 @@ export const SCENES = {
   'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-files': { at: '/chat', before: answering, open: steps(write('And this one?'), attach) },
   'chat-commands': { at: '/chat', open: write('/') },
-  'chat-spec': { at: '/chat', open: steps(chatList, press('New chat'), press('New spec')) },
   'chat-attach': { at: '/chat', open: press('Attach') },
   'chat-attach-spec': { at: '/chat', open: steps(press('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
   'chat-model': { at: '/chat', open: press(/^Model:/) },
@@ -614,6 +668,7 @@ export const SCENES = {
   'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search notes' }).fill('zebra'), settle: 900 },
   'notes-paste': { at: '/notes', open: press('Transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
+  'note-proposal': { at: '/notes', open: steps(openNote(/^Plan the week/), press(/^Entries that are there twice/)) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
   'note-brief': { at: '/notes', open: steps(openNote(/^Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
   'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
@@ -652,13 +707,13 @@ export const SCENES = {
   'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Test/) },
   'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/) },
   'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
-  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'They hand it to each other') },
+  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Agents hand off freely') },
   'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
   'workflow-gone': { at: '/agents/workflow/gone' },
   'agent-built-in': { at: '/agents/agent/commit-msg' },
   'agent-own': { at: '/agents/agent/planner' },
   'agent-new': { at: '/agents/new/agent' },
-  'agent-no-files': { at: '/agents/new/agent', open: press('None') },
+  'agent-no-files': { at: '/agents/new/agent?template=bugs', open: press('None') },
   'schedule-day': { at: '/schedule' },
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
@@ -673,14 +728,15 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automations: None'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
   'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
   'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Edit this event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
   'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Repeats')) },
   routines: { at: '/schedule?tab=routines' },
-  'routine-new': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^More options/)) },
+  'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },
+  'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
   'plan-map': { at: '/plan?view=map' },
   'plan-map-task': { at: '/plan?view=map', open: node('Task “') },
@@ -711,6 +767,7 @@ export const SCENES = {
   'settings-notifications-slack-ended': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: true }) },
   'settings-devices': { at: '/settings?tab=devices', before: devices([{ id: 'd1', name: 'iPhone', added: '2026-12-20T10:00:00Z', seen: new Date().toISOString() }]) },
   'settings-devices-code': { at: '/settings?tab=devices', before: devices([]), open: press('Show code') },
+  'settings-devices-here': { at: '/settings?tab=devices', before: answers('**/api/devices', { devices: [], ways: [], command: 'wallfacer run -addr :8403' }) },
   'settings-devices-none': { at: '/settings?tab=devices', before: answers('**/api/devices', { devices: [], ways: [] }) },
   connect: { at: '/connect' },
   'settings-organizations': { at: '/settings?tab=organizations', before: inTwo },
@@ -722,6 +779,7 @@ export const SCENES = {
   'settings-calendars': { at: '/settings?tab=calendars', before: answers('**/api/calendars', CALENDARS) },
   'settings-recording': { at: '/settings?tab=recording' },
   'settings-recording-program': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', SPEECH)) },
+  'settings-recording-no-url': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: 'no_address' })) },
   'settings-recording-service': {
     at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: undefined, service: { address: 'https://speech.example.com', model: 'whisper-large', has_key: true } })),
   },
@@ -765,8 +823,13 @@ export const SCENES = {
   },
   'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
+  'workspace-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press('In the app')) },
+  'workspace-specs-move': { at: '/board', before: specsInApp, open: steps(settingsOf, press('In the app'), item('Move to repository…')) },
+  'workspace-specs-taken': { at: '/board', before: specsTaken, open: steps(settingsOf, press('In the app'), item('Move to repository…'), press('Move 3 specs')), refused: 409 },
+  'workspace-folder-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press(/^Remove .*-cli$/)) },
   'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
   'workspace-hooks-checkout': { at: '/board', before: hooked(false), open: steps(settingsOf, press(/^npm ci/)) },
+  'workspace-hooks-agent': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Simplify it.')) },
   'workspace-hooks-own': { at: '/board', before: steps(hooked(true), suggests), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,

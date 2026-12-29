@@ -9,6 +9,15 @@ import (
 	"testing"
 )
 
+// inFolders are the places of folders that have their specs where most do.
+func inFolders(folders ...string) []Place {
+	places := make([]Place, len(folders))
+	for i, folder := range folders {
+		places[i] = In(folder, Usual)
+	}
+	return places
+}
+
 // TestFind looks for specs in two folders. The first folder that has the path
 // wins, an archived spec is found at its old path, and a path that leads out of
 // a folder is not followed.
@@ -30,15 +39,15 @@ func TestFind(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]File{
-		"specs/local/both.md":   {Folder: first, Path: "specs/local/both.md", Abs: filepath.Join(first, "specs/local/both.md")},
-		"specs/local/other.md":  {Folder: second, Path: "specs/local/other.md", Abs: filepath.Join(second, "specs/local/other.md")},
-		"specs/local/old.md":    {Folder: first, Path: "specs/local/old.md", Abs: filepath.Join(first, "specs/.archive/local/old.md")},
+		"specs/local/both.md":   {Place: In(first, Usual), Path: "specs/local/both.md", Abs: filepath.Join(first, "specs/local/both.md")},
+		"specs/local/other.md":  {Place: In(second, Usual), Path: "specs/local/other.md", Abs: filepath.Join(second, "specs/local/other.md")},
+		"specs/local/old.md":    {Place: In(first, Usual), Path: "specs/local/old.md", Abs: filepath.Join(first, "specs/.archive/local/old.md")},
 		"specs/local/folder.md": {},
 		"specs/local/none.md":   {},
 		"../secret.md":          {},
 		"specs/../../secret.md": {},
 	} {
-		if got, found := Find([]string{first, second}, path); got != want || found != (want != File{}) {
+		if got, found := Find(inFolders(first, second), path); got != want || found != (want != File{}) {
 			t.Errorf("Find(%q) = %+v, %v; want %+v", path, got, found, want)
 		}
 	}

@@ -4,15 +4,15 @@ The schedule shows what is coming: your own events and those of the [calendars t
 
 ![The Schedule page with the agenda and an open event](images/schedule.png)
 
-It has three tabs:
+Click an event to open it beside its place. The page has three tabs:
 
 - **Agenda** lists the next two weeks. Days with nothing on them are left out. **Show more** goes on with the next day that has something. It is not there when nothing else is planned for the next 60 days.
-- **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there, and an event to open it beside its place.
-- **Routines** lists the tasks that start again and again, by name. See [Routines](routines.md).
+- **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there.
+- **Routines** lists the tasks that start again and again. See [Routines](routines.md).
 
-Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. A routine is on each day on which it will run, at its time. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
+Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. The agenda shows the next run of a routine, and the week all of them. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
 
-## What else needs you
+## What waits for you
 
 Beside the agenda is what you should look at besides your events. It covers all your workspaces, and each line opens in its own:
 
@@ -20,20 +20,22 @@ Beside the agenda is what you should look at besides your events. It covers all 
 - **Proposals**: [notes](notes.md) with a proposal that you have not decided on.
 - **Merged since yesterday**: the tasks that were merged today or yesterday.
 
-A part with nothing in it is not there. An event that you open in the agenda takes the place of all three.
+A part with nothing in it is not there. On a phone all of it is below the agenda.
 
 To be told of this once a day, together with the number of your events, switch on **Daily summary** in [Settings › Notifications](configuration.md#notifications).
 
 ## Adding something
 
-Press **New event**, choose the type, and enter a title and a time:
+Press **New event**, enter a title, choose the type and say when:
 
 | Choice | What it adds |
 |---|---|
 | **Event** | Something that takes place. It can have [automations](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
-| **Task** | A task on the [board](board.md) that an agent starts at that time. With **Repeats** it becomes a routine, which makes a new task each time. |
+| **Task** | A task on the [board](board.md) that an agent starts at that time. With **Repeats** it is a [routine](routines.md), which makes a new task each time, from now on. |
 
 A task starts at its time without the switch **Start tasks** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
+
+What you add is shown on its day: the agenda goes on as far as that, and for a day that it does not reach the week opens.
 
 An event is kept by Wallfacer itself, on this computer. If you have [connected a calendar](calendars.md#changing-events-in-a-calendar) that can be changed, **Calendar** lets you put the event there instead, so that you also see it on your phone. Wallfacer remembers what you chose last. An event that is more than 60 days ahead is in that calendar at once, and on the schedule from 60 days before.
 
@@ -41,7 +43,7 @@ An event can take whole days, and it can repeat on days of the week, with or wit
 
 ## What happens at an event
 
-Choose what Wallfacer does at an event when you add it, or open one that is there. This works for your own events and for those of a connected calendar. For an event that repeats, the choice holds for each time, or with **This event** for one of them.
+Choose what Wallfacer does at an event when you add it, under **Automations**, or open one that is there. This works for your own events and for those of a connected calendar. For an event that repeats, the choice holds for each time, or with **This event** for one of them.
 
 | Choice | What it does |
 |---|---|
@@ -49,7 +51,7 @@ Choose what Wallfacer does at an event when you add it, or open one that is ther
 | **Write a brief before** | An agent writes a page about where things stand, 20 minutes before the event, or at 9:00 for a whole day. |
 | **Create a note at the start** | Makes a [note](notes.md) with the title and the people of the event, and tells you where it is. |
 | **Summarize the note afterwards** | An agent [summarizes the note](notes.md#summarizing-a-note) five minutes after the end, or when its [recording](notes.md#recording) is transcribed. Nothing happens when the note is empty. |
-| **Start a task at the start** | Makes a task from the text you give and starts it as soon as there is room for it. |
+| **Start a task at the start** | Makes a task from the text you give and starts it as soon as there is room for it. The event then shows the task, and the task names the event under **Created from**. |
 
 Nothing of this happens unless you choose it. You are told when a brief, a note or a summary is ready. It takes place in the workspace that was open when you chose it, whether or not that one is open at the time.
 

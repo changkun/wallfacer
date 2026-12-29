@@ -24,6 +24,7 @@ beforeEach(() => {
 });
 /** What goes with the next message. */
 const attached = () => [...document.querySelectorAll('[aria-label="Attached"]')].map(wordsOf);
+const question = () => document.querySelector<HTMLElement>('.talk h2')!;
 const page = (at = '/chat') => show(ChatPage, { pinia, at });
 async function write(text: string) {
   await fill(box(), text);
@@ -181,6 +182,7 @@ describe('writing a message', () => {
     expect(attached()).toEqual(['New spec']);
     expect(textIn(box())).toBe('');
     expect(document.body.textContent).toContain('What should be built?');
+    expect(question().style.visibility).toBe('hidden');
     expect(document.activeElement).toBe(box());
     for (const name of ['Explain this project', 'Use a command']) expect(() => control(name)).toThrow();
     await drop(box(), { files: [aFile('a.txt')] });
@@ -189,6 +191,7 @@ describe('writing a message', () => {
     expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
 
     await press('Remove New spec');
+    expect(question().style.visibility).toBe('');
     expect(attached()).toEqual(['Token rotation']);
     expect(document.body.textContent).toContain('Message the agent…');
     await write('/create ');

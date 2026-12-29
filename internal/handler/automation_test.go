@@ -95,6 +95,48 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 	}
 }
 
+// A task that a person starts while there is no room starts as soon as there is: on the next
+// server too, although the workspace starts none by itself, and whatever its date and what it
+// depends on. The first one is first, and one that they took back stays.
+func TestAutomation_StartsWhatAPersonHasQueued(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	create := func(opts store.TaskCreateOptions) uuid.UUID {
+		t.Helper()
+		opts.Prompt = "p"
+		task, err := a.s.CreateTaskWithOptions(t.Context(), opts)
+		must(t, err)
+		return task.ID
+	}
+	busy, open := a.seed(t, store.TaskStatusInProgress, "s"), a.seed(t, store.TaskStatusBacklog, "")
+	first := create(store.TaskCreateOptions{DependsOn: []string{open.String()}, ScheduledAt: new(time.Now().Add(time.Hour))})
+	taken, second := create(store.TaskCreateOptions{}), create(store.TaskCreateOptions{})
+	due := create(store.TaskCreateOptions{ScheduledAt: new(time.Now())}) // starts by itself
+	must(t, errors.Join(a.s.UpdateTaskPosition(t.Context(), due, -200), a.s.UpdateTaskPosition(t.Context(), second, -100)))
+	for _, id := range []uuid.UUID{first, taken, second} {
+		waitForClock(t)
+		wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusOK, `"queued_at":"`)
+	}
+	wantReply(t, a.patch(taken, `{"status":"backlog"}`), http.StatusOK, `"status":"backlog"`)
+	if at := a.task(t, taken).QueuedAt; at != nil {
+		t.Errorf("the task is still queued, at %v", at)
+	}
+
+	next := a.restart(t)
+	next.openStore(t)
+	next.automate(t)
+	for _, step := range []struct{ ends, starts uuid.UUID }{{busy, first}, {first, second}, {second, due}} {
+		if n := next.s.CountRegularInProgress(); n != 1 {
+			t.Fatalf("%d tasks run at once, want 1", n)
+		}
+		must(t, next.s.ForceUpdateTaskStatus(t.Context(), step.ends, store.TaskStatusDone))
+		waittest.For(t, waitLimit, func() bool { return slices.Contains(next.r.RunCalls(), step.starts) })
+	}
+	if got := next.r.RunCalls(); !slices.Equal(got, []uuid.UUID{first, second, due}) {
+		t.Errorf("%v have started, want %s, %s and then %s", got, first, second, due)
+	}
+}
+
 // Automation starts as many tasks as may run at once, in one pass.
 func TestAutomation_FillsTheLimitAndNoMore(t *testing.T) {
 	t.Parallel()
@@ -369,6 +411,8 @@ func submitsFinishedWork(t *testing.T, session string) {
 // it and the notice say why, and only the person can accept it.
 func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 	shown := evidence.Entry{Given: 1, Says: "It parses", By: evidence.Output, Run: "tally parse", After: "ok"}
+	old := shown
+	old.Old = true
 	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
 		wantReply(t, a.do(http.MethodPut, "/automation", `{"autosubmit":true}`), http.StatusOK, "")
 		repo := newRepo(t)
@@ -379,9 +423,12 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 		}{
 			"all of it":            {"It parses", []evidence.Entry{shown}, evidence.Count{Shown: 1}},
 			"not what it found":    {"It parses", []evidence.Entry{shown, {Says: "It is fast", By: evidence.None}}, evidence.Count{Shown: 1, NotChecked: 1}},
+			"before a change":      {"It parses", []evidence.Entry{old}, evidence.Count{NotChecked: 1}},
 			"nothing of its agent": {"It parses\nIt is fast", nil, evidence.Count{NotChecked: 2}},
+			"nothing at all":       {"", nil, evidence.Count{Nothing: true}},
 		} {
-			id := a.seedWith(t, store.TaskStatusBacklog, "sess-1", repo, repo)
+			id := a.seed(t, store.TaskStatusBacklog, "sess-1")
+			must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: repo}, "task/x"))
 			must(t, a.s.EditTask(t.Context(), id, store.TaskEdit{Criteria: &test.criteria}))
 			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
 			if test.shows != nil {
@@ -395,7 +442,7 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 			if task.Evidence != test.count {
 				t.Errorf("%s: the task has %+v, want %+v", name, task.Evidence, test.count)
 			}
-			if test.count.NotChecked == 0 {
+			if !test.count.LacksSomething() {
 				if task.Status != store.TaskStatusCommitting {
 					t.Errorf("%s: the task is %s", name, task.Status)
 				}
@@ -405,8 +452,12 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 			if task.Status != store.TaskStatusWaiting {
 				t.Errorf("%s: the task is %s", name, task.Status)
 			}
+			what := "Some requirements were"
+			if test.count.Nothing {
+				what = "The changes were"
+			}
 			wantTold(t, told(), notice.Notice{
-				Title: "add a parser", Text: "Some requirements were not checked. Have the agent check them, or accept the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
+				Title: "add a parser", Text: what + " not checked. Have the agent check them, or merge the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
 			})
 			wantReply(t, a.post(id, "/done", ""), http.StatusOK, "ok")
 		}

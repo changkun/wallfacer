@@ -85,27 +85,27 @@ func dayAfter(date time.Time, loc *time.Location) time.Time {
 	return time.Date(y, m, d+1, 0, 0, 0, 0, loc)
 }
 
-// StaleCandidates returns the candidates of a workspace folder, by the history
-// of its repository.
-func StaleCandidates(ctx context.Context, folder string) []StaleCandidate {
-	tree, err := BuildTree(filepath.Join(folder, "specs"))
+// StaleCandidates returns the candidates of a place, by the history of the workspace folder
+// that the specs are about.
+func StaleCandidates(ctx context.Context, place Place) []StaleCandidate {
+	tree, err := place.Tree()
 	if err != nil {
-		return nil // the folder has no specs
+		return nil // there are no specs
 	}
-	return ScanStaleCandidates(tree, changedInGit(ctx, folder))
+	return ScanStaleCandidates(tree, changedInGit(ctx, place.Folder))
 }
 
-// DismissStaleCandidates records for every candidate of the folder that it still
+// DismissStaleCandidates records for every candidate of the place that it still
 // holds, in one commit. It returns how many there were.
-func DismissStaleCandidates(ctx context.Context, folder string) int {
-	candidates := StaleCandidates(ctx, folder)
+func DismissStaleCandidates(ctx context.Context, place Place) int {
+	candidates := StaleCandidates(ctx, place)
 	turns := make([]turn, 0, len(candidates))
 	for _, c := range candidates {
-		f := File{Folder: folder, Path: c.Path, Abs: filepath.Join(folder, filepath.FromSlash(c.Path))}
+		f := File{Place: place, Path: c.Path, Abs: place.File(c.Path)}
 		turns = append(turns, f.with(nil))
 	}
-	defer changing.Lock(folder)()
-	dismissed := each(folder, turns)
+	defer changing.Lock(place.Folder)()
+	dismissed := each(place, turns)
 	dismissed.commit(ctx, fmt.Sprintf("specs: dismiss %d stale candidate(s)", len(dismissed.turns)))
 	return len(dismissed.turns)
 }

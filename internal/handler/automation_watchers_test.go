@@ -163,6 +163,7 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
+	showChecked(t, h, task.ID)
 
 	h.StartAutoSubmitter(ctx)
 

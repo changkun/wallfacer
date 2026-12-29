@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -52,7 +53,7 @@ func (b *Board) specOfRequest(w http.ResponseWriter, r *http.Request) (*spec.Spe
 	if about == "" {
 		return nil, true
 	}
-	file, found := spec.Find(b.Folders(), about)
+	file, found := spec.Find(b.specPlaces(), about)
 	if !found {
 		fail(w, r, failSpecNotFound, nil)
 		return nil, false
@@ -69,7 +70,7 @@ func (b *Board) whatIsThere(ctx context.Context) agentsession.Folders {
 	defer cancel()
 	var there agentsession.Folders
 	for _, folder := range b.Folders() {
-		there.Code = there.Code || slices.ContainsFunc(b.fileIndex.Files(folder), isCode)
+		there.Code = there.Code || slices.ContainsFunc(filesIn(folder, constants.MaxFileListSize), isCode)
 		changed, err := gitcommit.Changed(ctx, folder)
 		if err != nil {
 			slog.Info("chat: what is not committed is not known", "folder", folder, "err", err)

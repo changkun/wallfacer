@@ -1,0 +1,21 @@
+/* The window in which a task is written, for this computer and for a team: the text takes the
+   room, and what belongs to it is under it. */
+.task-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  font-size: var(--fs-base);
+}
+.task-form__split {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.task-form__split > input {
+  margin: 0;
+}

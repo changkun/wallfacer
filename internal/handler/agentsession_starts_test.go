@@ -102,13 +102,13 @@ func TestAgentCommands_AboutASpec(t *testing.T) {
 	all := commands("")
 	task := "\ndispatched_task_id: 8a5f0c1e-0000-4000-8000-000000000001"
 	for _, tc := range []struct{ status, without string }{
-		{"vague", "diff dispatch review-impl wrapup"},
-		{"drafted", "diff dispatch review-impl wrapup"},
-		{"validated", ""},
-		{"validated" + task, "dispatch"},
-		{"complete", "break-down dispatch impact refine review-breakdown"},
-		{"stale", "dispatch wrapup"},
-		{"archived", "break-down diff dispatch impact refine review-breakdown review-impl validate wrapup"},
+		{"vague", "begin diff dispatch review-impl wrapup"},
+		{"drafted", "begin diff dispatch review-impl wrapup"},
+		{"validated", "begin"},
+		{"validated" + task, "begin dispatch"},
+		{"complete", "begin break-down dispatch impact refine review-breakdown"},
+		{"stale", "begin dispatch wrapup"},
+		{"archived", "begin break-down diff dispatch impact refine review-breakdown review-impl validate wrapup"},
 	} {
 		put(t, filepath.Join(dir, "specs", "local", "a.md"), "---\ntitle: A\nstatus: "+tc.status+"\n---\n\n# A\n")
 		got := commands("?spec=specs/local/a.md")

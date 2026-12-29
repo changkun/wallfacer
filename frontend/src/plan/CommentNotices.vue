@@ -6,8 +6,10 @@ import CommentCard from '../comments/CommentCard.vue';
 import LostComments from '../comments/LostComments.vue';
 import { useThreadStore, type Thread } from '../comments/threads';
 import { useOrganizationsStore } from '../stores/organizations';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useAction } from '../ui/action';
+import MoveSpecs from './MoveSpecs.vue';
 import { useSharingStore } from './sharing';
 import { isOn } from './threads';
 
@@ -17,6 +19,8 @@ const specs = useSpecStore();
 const comments = useThreadStore();
 const organizations = useOrganizationsStore();
 const sharing = useSharingStore();
+const workspace = useOpenWorkspaceStore();
+const inApp = computed(() => workspace.specsAt[props.folder]?.folder === '');
 /** No page shows what was said about a spec that is gone. */
 const isGone = (t: Thread) => specs.loaded && t.receiver?.kind === 'chat' && !specs.find(t.path, t.folder || undefined) && !specs.folders.some((f) => f.roadmap?.path === t.path);
 const lost = computed(() => comments.of('')
@@ -38,7 +42,8 @@ const turnOn = useAction(async () => {
       <span>The comments could not be loaded. {{ comments.failed('') }}</span>
       <button type="button" class="btn quiet" @click="comments.load('')">Try again</button>
     </p>
-    <template v-if="sharing.available">
+    <MoveSpecs v-if="sharing.available && inApp" :repository="folder">This spec is only on this computer.</MoveSpecs>
+    <template v-else-if="sharing.available">
       <p v-if="sharing.signedOut">Sign in to share comments with your team.</p>
       <p v-else-if="!sharing.on">
         <span v-if="sharing.organization">Comments are private while {{ sharing.organization.name }} is disconnected.</span>

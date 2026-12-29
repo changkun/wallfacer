@@ -6,6 +6,7 @@ import { zoneHere } from '../lib/days';
 import { time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
+import { useToastStore } from '../ui/toast';
 import SchedulePage from '../schedule/SchedulePage.vue';
 
 const clock = (hour: number, minute = 0) => time(new Date(2026, 0, 1, hour, minute).getTime());
@@ -30,6 +31,8 @@ async function open<Call extends string>(routines: Task[], answers?: Answers<Cal
   const page = await show(SchedulePage, { pinia, at: '/schedule?tab=routines' });
   return { ...page, server, tasks };
 }
+/** What a control in the form has opened. */
+const panel = () => document.querySelector('[role="dialog"][aria-label="Schedule"]')!;
 const row = (name: string) => [...document.querySelectorAll('li')].find((el) => el.textContent!.includes(name))!;
 
 test('a routine shows its name, its workflow, and when it runs', async () => {
@@ -84,6 +87,34 @@ test('the switch pauses a routine and Run now makes its task', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+const aRun = (id: string, over: Partial<Task> = {}) => aTask({ id, title: 'Weekly cleanup', status: 'done', tags: ['spawned-by:r1'], ...over });
+test('a routine has its last runs, and each leads to its task', async () => {
+  const { tasks } = await open([aRoutine(), aRun('t1', { created_at: inMinutes(-90) }), aRun('t2', { status: 'failed', created_at: inMinutes(-30) }), aRun('t3', { tags: ['spawned-by:r2'] })]);
+  await press('Weekly cleanup');
+  const runs = () => [...document.querySelectorAll<HTMLAnchorElement>('section[aria-label="Last runs"] a')].map((a) => a.getAttribute('href'));
+  expect(runs()).toEqual(['/board?task=t2', '/board?task=t1']);
+  for (let i = 4; i < 9; i++) tasks.put(aRun(`t${i}`, { created_at: inMinutes(-100 - i) }));
+  await settle();
+  expect(runs()).toHaveLength(5);
+  await press('Show all 7 runs');
+  expect(runs()).toHaveLength(7);
+});
+
+test('the notice of a run leads to its task', async () => {
+  const { tasks, router } = await open([aRoutine(), aRun('t1')]);
+  const runNow = async () => {
+    await press('More for “Weekly cleanup”');
+    await press(/^Run now/);
+    return useToastStore().toasts.at(-1)!;
+  };
+  const first = await runNow();
+  expect([first.message, first.action?.label]).toEqual(['Routine started.', 'Open task']);
+  tasks.put(aRun('t2', { status: 'in_progress' }));
+  first.action!.run();
+  await settle();
+  expect(router.currentRoute.value.fullPath).toBe('/board?task=t2');
+});
+
 test('a press anywhere on a routine opens it', async () => {
   await open([aRoutine()]);
   row('Weekly cleanup').querySelector('p')!.click();
@@ -107,7 +138,8 @@ test('a new routine is written in the form of a task and has a name of its own',
 test('the prompt of a routine can be changed, and only what changed is sent', async () => {
   const { server } = await open([aRoutine({ tags: ['chore'] })]);
   await press('Weekly cleanup');
-  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Workflow: Careful work · Tags: chore');
+  // It keeps these, which the server does not change.
+  expect(['Workflow', 'Tags: chore'].map((name) => control(name) as HTMLButtonElement).map((c) => [c.textContent, c.disabled])).toEqual([['Careful work', true], ['chore', true]]);
   await fill(field('Prompt'), 'Remove what nobody used for a year.');
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);
@@ -117,8 +149,8 @@ test('the prompt of a routine can be changed, and only what changed is sent', as
 test('an interval changed in the form goes to the schedule', async () => {
   const { server } = await open([aRoutine()]);
   await press('Weekly cleanup');
-  const dialog = document.querySelector('[role="dialog"]')!;
-  await press('Repeat every', dialog);
+  await press('Schedule: Every hour');
+  await press('Repeat every', panel());
   await press('Every day');
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([]);
@@ -129,10 +161,10 @@ test('a routine that runs at a time of day says so, and is changed to other days
   const { server } = await open([aRoutine({ routine_daily: { at: '09:00', days: [1, 2, 3, 4, 5], zone: 'UTC' } })]);
   expect(row('Weekly cleanup').textContent).toContain(`Weekdays at ${clock(9)}`);
   await press('Weekly cleanup');
-  const dialog = document.querySelector('[role="dialog"]')!;
+  await press(/^Schedule/);
   await fill(field('Time'), '07:15');
-  await press('Friday', dialog);
-  expect(dialog.textContent).toContain(`Mon, Tue, Wed, Thu at ${clock(7, 15)}`);
+  await press('Friday', panel());
+  expect(control(/^Schedule/).textContent).toContain(`Mon, Tue, Wed, Thu at ${clock(7, 15)}`);
   await press('Save');
   expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ daily: { at: '07:15', days: [1, 2, 3, 4], zone: 'UTC' } }]);
 });
@@ -140,6 +172,7 @@ test('a routine that runs at a time of day says so, and is changed to other days
 test('an interval takes the place of a time of day, which is there again when the choice is taken back', async () => {
   const { server } = await open([aRoutine({ routine_daily: { at: '07:30', days: [], zone: 'UTC' } })]);
   await press('Weekly cleanup');
+  await press(/^Schedule/);
   await press('Interval');
   await press('Time of day');
   expect(textIn(field('Time'))).toBe('07:30');
@@ -151,11 +184,12 @@ test('an interval takes the place of a time of day, which is there again when th
 test('the last day cannot be taken away', async () => {
   await open([aRoutine({ routine_daily: { at: '07:30', days: [1], zone: 'UTC' } })]);
   await press('Weekly cleanup');
+  await press(/^Schedule/);
   await press('Monday');
   expect(control('Monday').getAttribute('aria-pressed')).toBe('true');
   await press('Tuesday');
   await press('Monday');
-  expect(document.querySelector('[role="dialog"]')!.textContent).toContain(`Tue at ${clock(7, 30)}`);
+  expect(control(/^Schedule/).textContent).toContain(`Tue at ${clock(7, 30)}`);
 });
 
 test('a refused change stays in the dialog with its reason', async () => {

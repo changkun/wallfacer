@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -28,6 +29,15 @@ func setTaskSessionID(t *testing.T, h *Board, id uuid.UUID, sessionID string) {
 	ctx := context.Background()
 	if err := h.store.UpdateTaskResult(ctx, id, "done", sessionID, "end_turn", 1); err != nil {
 		t.Fatalf("set session ID: %v", err)
+	}
+}
+
+// showChecked has the agent of a task show that it has checked its work, without which no
+// automation accepts it.
+func showChecked(t *testing.T, h *Board, id uuid.UUID) {
+	t.Helper()
+	if err := h.store.KeepEvidence(t.Context(), id, []evidence.Entry{{Says: "It parses", By: evidence.Output, Run: "tally parse", After: "ok"}}, nil); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -84,7 +84,7 @@ func (w boardWork) Became(taskID string) string {
 // stateOf says how far a task is.
 func stateOf(t *store.Task) string {
 	if at := lastLanding(t); !at.IsZero() {
-		return "has landed on " + at.Local().Format(dayOf)
+		return "was merged on " + at.Local().Format(dayOf)
 	}
 	switch t.Status {
 	case store.TaskStatusBacklog:
@@ -94,7 +94,7 @@ func stateOf(t *store.Task) string {
 	case store.TaskStatusWaiting:
 		return "waits for this person"
 	case store.TaskStatusCommitting:
-		return "is accepted and about to land"
+		return "is being merged"
 	case store.TaskStatusFailed:
 		return "failed"
 	case store.TaskStatusCancelled:

@@ -26,6 +26,9 @@ type due struct {
 	folder string
 }
 
+// mayChange reports whether an agent works on the files.
+func (d due) mayChange() bool { return d.Kind() == hooks.Instruction && d.Changes }
+
 // hooksOf returns what runs at a moment on the work of a task, for the folders that it has
 // changed. Agents that change files come first and those that read come last, so that commands
 // and readers see the files as they stay.
@@ -112,7 +115,7 @@ func (x *taskRun) lookOver(ctx context.Context) error {
 		}
 	}
 	if len(all) > 0 || task.HookRounds > 0 {
-		x.check("that the hooks have passed", x.store.HooksPassed(x.ctx, x.id))
+		x.hooksPassed()
 	}
 	return nil
 }
@@ -154,11 +157,13 @@ func (x *taskRun) staysAsItIs() bool {
 	return x.r.isCancelled(x.id) || x.r.shutdownCtx.Err() != nil
 }
 
-// judge runs the hooks one after the other, all of them unless somebody stops one. The error is
-// that the task is cancelled or the server ends: then the task stays as it is.
+// judge runs the hooks one after the other, all of them unless somebody stops one. After those
+// that change the work its own agent shows again what it had checked before, so that the others
+// see the files as they stay. The error is that the task is cancelled or the server ends: then
+// the task stays as it is.
 func (x *taskRun) judge(ctx context.Context, all []due) (*verdict, error) {
 	v := &verdict{}
-	for _, d := range all {
+	for i, d := range all {
 		end, err := x.runDue(ctx, d)
 		if x.staysAsItIs() {
 			return nil, errStopped
@@ -173,6 +178,14 @@ func (x *taskRun) judge(ctx context.Context, all []due) (*verdict, error) {
 			v.failures = append(v.failures, x.sayFailure(d, end))
 		case end.Outcome != hooks.Passed:
 			v.open = true
+		}
+		if last := i+1 == len(all) || !all[i+1].mayChange(); !d.mayChange() || !last || v.holds() {
+			continue
+		}
+		if err := x.askForEvidence(ctx, nil); x.staysAsItIs() {
+			return nil, errStopped
+		} else if err != nil || x.broken != nil {
+			return &verdict{open: true}, nil
 		}
 	}
 	return v, nil
@@ -192,7 +205,7 @@ func (x *taskRun) runDue(ctx context.Context, d due) (hookEnd, error) {
 		return hookEnd{}, err
 	}
 	if how, known := x.knows(task, run); known {
-		return hookEnd{HookEnd: store.HookEnd{Outcome: how}}, nil
+		return hookEnd{Outcome: how}, nil
 	}
 	if d.Kind() == hooks.Instruction {
 		return x.ask(ctx, task, d.Hook, run)
@@ -227,7 +240,7 @@ func (x *taskRun) command(ctx context.Context, task *store.Task, d due, run stor
 	home := x.r.homeOf(x.id)
 	giveBack, err := x.r.hooking.place(ctx, func() int { return x.r.mostHooks(home) })
 	if err != nil {
-		return hookEnd{HookEnd: store.HookEnd{Outcome: hooks.Stopped}}, nil
+		return hookEnd{Outcome: hooks.Stopped}, nil
 	}
 	defer giveBack()
 	defer x.span("hook", d.Label())()
@@ -256,14 +269,14 @@ func (x *taskRun) ask(ctx context.Context, task *store.Task, hook hooks.Hook, ru
 		defer cancel()
 		end := i.follow(ctx, live)
 		if !hook.Changes {
-			if err := was.putBack(x.ctx); err != nil {
+			if err := x.putBack(was); err != nil {
 				logger.Runner.Error("what an agent has changed that should only read stays", "task", x.id, "error", err)
 			}
 			return end
 		}
 		x.history = x.keepCommits(i.turn)
 		if end.Trees = x.hookChanged(hook, run.Trees); trees(end.Trees).differ(run.Trees) {
-			x.evidenceIsOld()
+			x.othersChanged(end.Trees)
 		}
 		return end
 	})

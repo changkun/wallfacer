@@ -73,7 +73,7 @@ const send = (text: string) => props.board.ask.say(props.id, text);
     <template v-if="task && status" #above-title>
       <div class="team-task__state">
         <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
-        <span v-if="task.needs_person">Needs {{ nameOf(view, task.owner) }}</span>
+        <span v-if="task.needs_person">Waiting for {{ nameOf(view, task.owner) }}</span>
         <time :title="dateTime(task.since, now)">{{ SINCE[COLUMN_OF[task.status]] }} {{ ago(task.since, now) }}</time>
       </div>
     </template>

@@ -10,7 +10,10 @@ export type HooksPatch = { hooks: Hooks } | { hooks_of: Record<string, Hooks> };
  */
 export const CHECKOUT: HookMoment = 'made';
 
-export const labelOf = (hook: Hook) => hook.name || hook.run;
+/** What an agent does, and not a command. */
+export const isInstruction = (hook: Hook) => !!hook.ask;
+
+export const labelOf = (hook: Hook) => hook.name || hook.run || (hook.ask ?? '').split('\n')[0];
 
 /** The list that a repository has for itself, or undefined where it follows the workspace. */
 export const ownList = (workspace: Workspace, folder: string, moment: HookMoment): Hook[] | undefined => workspace.hooks_of[folder]?.[moment];
@@ -49,5 +52,5 @@ export function withFound(workspace: Workspace, found: readonly FoundHook[]): Ho
 /** The hook as it is saved: without the spaces around what was typed, and without what says nothing. */
 export function tidied(hook: Hook): Hook {
   const said = Object.entries(hook).map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value]).filter(([, value]) => (Array.isArray(value) ? value.length : value));
-  return { run: '', ...Object.fromEntries(said) as Partial<Hook> };
+  return Object.fromEntries(said) as Hook;
 }

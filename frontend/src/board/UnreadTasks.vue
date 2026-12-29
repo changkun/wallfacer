@@ -16,7 +16,7 @@ const folders = computed(() => workspace.state?.unread_tasks ?? []);
     <section class="unread-tasks__box" aria-label="Tasks that cannot be read">
       <p><AppIcon name="warning" :size="14" /><span><strong>{{ plural(folders.length, 'task') }} cannot be read</strong>. See the server log, or restore {{ folders.length === 1 ? 'it' : 'them' }} from a <RouterLink class="link" to="/settings?tab=backup">backup</RouterLink>.</span></p>
       <ul>
-        <li v-for="folder in folders" :key="folder"><code>{{ folder }}</code><CopyButton :text="folder" label="Copy the path" /></li>
+        <li v-for="folder in folders" :key="folder"><code>{{ folder }}</code><CopyButton :text="folder" label="Copy path" /></li>
       </ul>
     </section>
   </div>

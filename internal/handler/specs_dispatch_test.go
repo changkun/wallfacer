@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -470,7 +471,7 @@ func TestCompletionHook_OnlyTheFirstLanding(t *testing.T) {
 	t.Parallel()
 	_, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/hooktest.md", testSpecValidated)
-	SpecCompletionHook(func() []string { return []string{ws} }, nil)(store.Task{
+	SpecCompletionHook(func() []spec.Place { return spectest.In(ws) }, nil)(store.Task{
 		SpecSourcePath: "specs/local/hooktest.md", Merges: make([]store.Merge, 2),
 	})
 	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/hooktest.md"))

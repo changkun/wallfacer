@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
@@ -32,6 +33,15 @@ dispatched_task_id: null
 
 Implement something useful.
 `
+
+// In returns the places of folders that have their specs where most do.
+func In(folders ...string) []spec.Place {
+	places := make([]spec.Place, len(folders))
+	for i, folder := range folders {
+		places[i] = spec.In(folder, spec.Usual)
+	}
+	return places
+}
 
 // Repo returns a git repository with one commit.
 func Repo(t *testing.T) string {

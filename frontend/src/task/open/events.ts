@@ -226,6 +226,9 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
   return entries;
 }
 
+/** Since when the task has the state that it is in, or NaN. */
+export const stateStart = (events: TaskEvent[]): number => instant(events.findLast((e) => e.event_type === 'state_change')?.created_at);
+
 /** When the agent began what it is doing now, or NaN. */
 export function runStart(events: TaskEvent[]): number {
   const start = events.findLast((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');

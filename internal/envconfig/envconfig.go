@@ -185,9 +185,6 @@ func Parse(path string) (Config, error) {
 			if n, err := strconv.Atoi(v); err == nil {
 				cfg.AgentNice = n
 			}
-		case "WALLFACER_OVERSIGHT_INTERVAL":
-			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			}
 		case "WALLFACER_REVIEW_FORKS":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.ReviewForkCount = n

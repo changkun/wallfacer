@@ -2,7 +2,7 @@
 // runs once at a time, says so while it runs, and never fails without a word:
 // the server's sentence is shown in a toast, or beside the form it came from.
 import { reactive, readonly, ref, type Ref } from 'vue';
-import { useToastStore } from './toast';
+import { useToastStore, type ToastAction } from './toast';
 
 export interface ActionOptions<Args extends unknown[], T> {
   /** What did not happen, as in "The task was not started." */
@@ -11,6 +11,8 @@ export interface ActionOptions<Args extends unknown[], T> {
   done?: string | ((result: T, ...args: Args) => string);
   /** Offers to take it back, beside done. */
   undo?: (result: T, ...args: Args) => unknown;
+  /** The way to what was made, beside done. */
+  next?: (result: T, ...args: Args) => ToastAction;
   /** Shows the failure through error, beside the form, and not in a toast. */
   inline?: boolean;
   /** Tells apart the things a list acts on; each can be busy on its own. */
@@ -57,7 +59,8 @@ export function useAction<Args extends unknown[], T>(work: (...args: Args) => Pr
     }
     const done = typeof options.done === 'function' ? options.done(result, ...args) : options.done;
     if (!done) return true;
-    if (options.undo) toasts.pushWithAction(done, 'Undo', () => { void takeBack(result, args); }, { kind: 'success' });
+    const next = options.undo ? { label: 'Undo', run: () => { void takeBack(result, args); } } : options.next?.(result, ...args);
+    if (next) toasts.pushWithAction(done, next.label, next.run, { kind: 'success' });
     else toasts.push(done, { kind: 'success' });
     return true;
   }
