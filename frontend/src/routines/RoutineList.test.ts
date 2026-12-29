@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import { zoneHere } from '../lib/days';
@@ -20,11 +20,11 @@ const WORKFLOWS = [{ slug: 'implement', name: 'Implement', steps: [] }, { slug: 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
-async function open(routines: Task[], answers: Parameters<typeof serve>[0] = {}) {
+async function open<Call extends string>(routines: Task[], answers?: Answers<Call>) {
   const server = serve({
     'GET /api/flows': WORKFLOWS, 'GET /api/agents': [], 'GET /api/config': {}, 'GET /api/schedule': NO_EVENTS, 'GET /routines/runs': { runs: [] }, 'PATCH /routines/r1': {}, 'PATCH /routines/r1/schedule': {},
-    'POST /routines/r1/trigger': {}, 'POST /routines': {}, ...answers,
-  });
+    'POST /routines/r1/trigger': {}, 'POST /routines': {},
+  }, answers);
   const tasks = useTaskStore();
   tasks.replace(routines);
   const page = await show(SchedulePage, { pinia, at: '/schedule?tab=routines' });

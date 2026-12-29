@@ -1,14 +1,15 @@
 import { beforeEach, expect, test } from 'vitest';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
+import type { Agent, Flow, FlowStep } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import Toaster from '../ui/Toaster.vue';
 import AgentsPage from './AgentsPage.vue';
 
-const agent = (slug: string, title: string, over = {}) => ({ slug, title, multiturn: false, builtin: false, ...over });
+const agent = (slug: string, title: string, over: Partial<Agent> = {}): Agent => ({ slug, title, multiturn: false, builtin: false, ...over });
 const AGENTS = [
   agent('impl', 'Implementation', { builtin: true, capabilities: ['workspace.write', 'board.context'], multiturn: true }),
   agent('scout', 'Pathfinder', { description: 'Finds the places to change', harness: 'opencode', capabilities: ['workspace.read'] }),
@@ -16,13 +17,13 @@ const AGENTS = [
   agent('spare', 'Spare'),
   agent('title', 'Title', { builtin: true, every_task: true }),
 ];
-const step = (agent_slug: string, agent_name: string, over = {}) => ({ agent_slug, agent_name, ...over });
-const IMPLEMENT = { slug: 'implement', name: 'Implement', builtin: true, steps: [step('impl', 'Implementation')] };
-const REVIEW = {
+const step = (agent_slug: string, agent_name: string, over: Partial<FlowStep> = {}): FlowStep => ({ agent_slug, agent_name, ...over });
+const IMPLEMENT: Flow = { slug: 'implement', name: 'Implement', builtin: true, steps: [step('impl', 'Implementation')] };
+const REVIEW: Flow = {
   slug: 'review-twice', name: 'Review twice', builtin: false, description: 'Two looks at it',
   steps: [step('scout', 'Pathfinder'), step('impl', 'Implementation', { input_from: 'scout', optional: true }), step('critic', 'Careful critic', { run_in_parallel_with: ['impl'] })],
 };
-const TEAM = { slug: 'team', name: 'Team', builtin: false, dynamic: true, topology: 'mesh', max_handoff_depth: 4, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder')] };
+const TEAM: Flow = { slug: 'team', name: 'Team', builtin: false, dynamic: true, topology: 'mesh', max_handoff_depth: 4, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder')] };
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -31,13 +32,13 @@ beforeEach(() => {
   openWorkspace('w1', ['/work/api']);
 });
 
-async function open(at = '/agents', answers: Parameters<typeof serve>[0] = {}) {
+async function open<Call extends string>(at = '/agents', answers?: Answers<Call>) {
   const server = serve({
     'GET /api/agents': AGENTS, 'GET /api/flows': [IMPLEMENT, REVIEW, TEAM], 'GET /api/definitions/problems': [], 'GET /tasks': [],
     'GET /api/agents/impl': AGENTS[0], 'GET /api/agents/scout': { ...AGENTS[1], prompt_tmpl: 'Look first.' }, 'GET /api/agents/spare': AGENTS[3],
     'POST /api/flows': {}, 'PUT /api/flows/review-twice': {}, 'PUT /api/flows/team': {}, 'DELETE /api/flows/review-twice': null,
-    'POST /api/agents': {}, 'PUT /api/agents/scout': {}, 'DELETE /api/agents/spare': null, 'GET /tasks/run-1/turn-usage': [], ...answers,
-  });
+    'POST /api/agents': {}, 'PUT /api/agents/scout': {}, 'DELETE /api/agents/spare': null, 'GET /tasks/run-1/turn-usage': [],
+  }, answers);
   return { ...await show({ components: { AgentsPage, Toaster }, template: '<AgentsPage /><Toaster />' }, { pinia, at }), server };
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
@@ -211,7 +212,7 @@ test('a workflow is deleted after a question, and a built-in one cannot be', asy
 });
 
 test('a workflow becomes the one for new tasks', async () => {
-  const { server } = await open('/agents/workflow/review-twice', { 'PUT /api/workspaces/w1': {}, 'GET /api/workspaces': { workspaces: [], active: [] } });
+  const { server } = await open('/agents/workflow/review-twice', { 'PUT /api/workspaces/w1': {}, 'GET /api/workspaces': { workspaces: [] } });
   await press('More for the workflow');
   await press(/^Use as the default/, menu());
   expect(server.sent('PUT /api/workspaces/w1')).toEqual([{ workflow: 'review-twice' }]);

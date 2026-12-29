@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import type { Day, PlannedEvent, Schedule, Task } from '../api/types';
+import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
 import { date, time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
@@ -21,12 +21,15 @@ const NOTHING: Day = { waiting: [], to_decide: [], landed: [], unread: [] };
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
-async function open(events: PlannedEvent[], { at: address = '/schedule', tasks = [], ...answers }: Record<string, unknown> & { at?: string; tasks?: Task[] } = {}) {
+/** What the server gives for an event that is saved. */
+const saved = (id: string) => (sent: EditableEvent) => ({ calendar: 'own', uid: id, ...sent, id });
+
+async function open<Call extends string>(events: PlannedEvent[], answers?: Answers<Call>, { at: address = '/schedule', tasks = [] }: { at?: string; tasks?: Task[] } = {}) {
   const server = serve({
     'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'GET /api/day': NOTHING, 'PUT /api/schedule/plan': null, 'GET /api/flows': [], 'GET /api/agents': [], 'GET /routines/runs': { runs: [] },
-    'POST /api/schedule/events': (e: object) => ({ id: 'new', calendar: 'own', uid: 'new', ...e }), 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', calendar: 'own', uid: 'e1', ...e }),
-    'DELETE /api/schedule/events/e1': null, 'POST /tasks': {}, 'POST /routines': {}, ...answers,
-  });
+    'POST /api/schedule/events': saved('new'), 'PUT /api/schedule/events/e1': saved('e1'),
+    'DELETE /api/schedule/events/e1': null, 'POST /tasks': aTask(), 'POST /routines': {},
+  }, answers);
   useTaskStore().replace(tasks);
   const page = await show(SchedulePage, { pinia, at: address });
   return { ...page, server };
@@ -35,7 +38,7 @@ const days = () => [...document.querySelectorAll('section h2')].map((h) => words
 const details = () => document.querySelector<HTMLElement>('aside')!;
 
 test('the agenda has the next days with what takes place, and today even when nothing does', async () => {
-  await open([anEvent(), anEvent({ uid: 'e2', title: '', start: withOffset(at(3, 9)), end: withOffset(at(3, 9)) })], {
+  await open([anEvent(), anEvent({ uid: 'e2', title: '', start: withOffset(at(3, 9)), end: withOffset(at(3, 9)) })], {}, {
     tasks: [aTask({ id: 't1', title: 'Tidy up', status: 'backlog', scheduled_at: withOffset(at(1, 8)) })],
   });
   expect(days()).toHaveLength(3);
@@ -85,7 +88,7 @@ test('the only workspace does not say its name', async () => {
 });
 
 test('the week has the events alone', async () => {
-  await open([], { 'GET /api/day': DECIDE, at: '/schedule?tab=week' });
+  await open([], { 'GET /api/day': DECIDE }, { at: '/schedule?tab=week' });
   expect(group('To decide')).toBeNull();
 });
 
@@ -135,7 +138,7 @@ test('an empty agenda offers to connect a calendar', async () => {
 test.each([
   ['an event', { ...own, events: [anEvent()] }],
   ['a connected calendar', { ...own, calendars: CALENDARS }],
-  ['a connected calendar that fails', { ...own, problems: [{ account: '', name: '', code: 'failed', since: '' }] }],
+  ['a connected calendar that fails', { ...own, problems: [{ account: '', name: '', code: 'failed' as const, since: '' }] }],
 ])('an agenda with %s does not', async (_, answer) => {
   await open([], { 'GET /api/schedule': answer });
   expect(() => control('Connect a calendar')).toThrow();
@@ -170,10 +173,10 @@ test('an event of a series is opened, and the reminder is for each of them or fo
 });
 
 test('what happens at an event is switched on one by one, and its task is saved with a text', async () => {
-  let plan: Record<string, unknown> | undefined;
+  let plan: EventPlan | undefined;
   const { server } = await open([], {
-    'GET /api/schedule': () => ({ calendars: CALENDARS, events: [anEvent({ plan: plan as PlannedEvent['plan'] })], problems: [] }),
-    'PUT /api/schedule/plan': (sent: Record<string, unknown>) => { plan = sent; return null; },
+    'GET /api/schedule': () => ({ calendars: CALENDARS, events: [anEvent({ plan })], problems: [] }),
+    'PUT /api/schedule/plan': (sent: EventPlan) => { plan = sent; return null; },
   });
   await press(/Review/);
   await press('Write a brief before it');
@@ -228,7 +231,7 @@ test('the note of an event is opened', async () => {
 });
 
 test('a reminder leads to its event also when that was moved meanwhile', async () => {
-  await open([anEvent()], { at: `/schedule?event=e1&at=${encodeURIComponent(withOffset(at(1, 7)))}` });
+  await open([anEvent()], {}, { at: `/schedule?event=e1&at=${encodeURIComponent(withOffset(at(1, 7)))}` });
   expect(details().getAttribute('aria-label')).toBe('Review');
 });
 
@@ -303,7 +306,7 @@ test('nothing is planned for a new event that is over', async () => {
 
 test('what happens at an event is changed together with it', async () => {
   const plan = { calendar: 'own', uid: 'e1', workspace: 'one', remind: 5, notes: true, task: 'Tidy up.' };
-  const { server } = await open([anEvent({ plan })], { 'GET /api/schedule/events/e1': { id: 'e1', title: 'Review', start: anEvent({}).start, end: anEvent({}).end }, 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', calendar: 'own', uid: 'e1', ...e }) });
+  const { server } = await open([anEvent({ plan })], { 'GET /api/schedule/events/e1': { id: 'e1', title: 'Review', start: anEvent({}).start, end: anEvent({}).end } });
   await press(/Review/);
   await press('Edit the event');
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
@@ -315,7 +318,7 @@ test('what happens at an event is changed together with it', async () => {
 
 test('an event whose reminder was not saved is not made twice', async () => {
   let works = false;
-  const { server } = await open([], { 'PUT /api/schedule/plan': () => (works ? null : new Refusal(500, 'The disk is full.')), 'PUT /api/schedule/events/new': (e: object) => ({ id: 'new', calendar: 'own', uid: 'new', ...e }) });
+  const { server } = await open([], { 'PUT /api/schedule/plan': () => (works ? null : new Refusal(500, 'The disk is full.')), 'PUT /api/schedule/events/new': saved('new') });
   await press('New entry');
   await fill(field('Title'), 'Dentist');
   await press('Add the event');
@@ -348,7 +351,7 @@ test('work that is put on the schedule is a task, and again and again a routine'
 });
 
 test('the week shows seven days, goes to the next one, and begins an entry where it is pressed', async () => {
-  const { server, router } = await open([], { at: '/schedule?tab=week&day=2027-01-06' });
+  const { server, router } = await open([], {}, { at: '/schedule?tab=week&day=2027-01-06' });
   const asked = () => server.calls.filter((c) => c.call === 'GET /api/schedule').at(-1)!.query;
   expect(addDays(Date.parse(asked().from), 7)).toBe(Date.parse(asked().to));
   const first = asked().from.slice(0, 10);
@@ -373,7 +376,7 @@ const freePlace = () => document.querySelector<HTMLElement>('.week__column')!;
 test('the week has events at any hour, and an open one lies over it until something else is pressed', async () => {
   const review = anEvent({ start: withOffset(at(0, 22)), end: withOffset(at(0, 23)) });
   const dinner = anEvent({ uid: 'e2', title: 'Dinner', start: withOffset(at(0, 4)), end: withOffset(at(0, 5)) });
-  await open([review, dinner], { at: `/schedule?tab=week&event=e1&at=${encodeURIComponent(review.start)}` });
+  await open([review, dinner], {}, { at: `/schedule?tab=week&event=e1&at=${encodeURIComponent(review.start)}` });
   expect(details().getAttribute('aria-label')).toBe('Review');
   inWeek(/Dinner/).dispatchEvent(new Event('pointerdown', { bubbles: true }));
   inWeek(/Dinner/).click();
@@ -411,7 +414,7 @@ test('an event of the week opens beside the place that was pressed', async () =>
     '.week__open': { left: 0, top: 0, width: 320, height: 200 },
   });
   const whole = { start: dateField(today), end: dateField(addDays(today, 1)), all_day: true };
-  await open([anEvent({ title: 'First', ...whole }), anEvent({ uid: 'e2', id: 'e2', title: 'Second', ...whole })], { at: '/schedule?tab=week' });
+  await open([anEvent({ title: 'First', ...whole }), anEvent({ uid: 'e2', id: 'e2', title: 'Second', ...whole })], {}, { at: '/schedule?tab=week' });
   await press('First');
   expect([panel().left, panel().top]).toEqual(['184px', '40px']);
   await press('Second');
@@ -421,7 +424,7 @@ test('an event of the week opens beside the place that was pressed', async () =>
 });
 
 test('an event of several days opens beside the day that was pressed', async () => {
-  await open([anEvent({ title: 'Fair', start: '2027-01-05', end: '2027-01-08', all_day: true })], { at: '/schedule?tab=week&day=2027-01-06' });
+  await open([anEvent({ title: 'Fair', start: '2027-01-05', end: '2027-01-08', all_day: true })], {}, { at: '/schedule?tab=week&day=2027-01-06' });
   const fair = [...document.querySelectorAll<HTMLElement>('[title="Fair"]')];
   expect(fair).toHaveLength(3);
   lies({ '.week__open': { left: 0, top: 0, width: 320, height: 200 } });
@@ -433,7 +436,7 @@ test('an event of several days opens beside the day that was pressed', async () 
 
 test('the week folds whole days when there are many', async () => {
   const whole = (n: number, day: number) => anEvent({ uid: `w${n}`, title: `Fair ${n}`, start: withOffset(at(day, 0)), end: withOffset(at(day + 1, 0)), all_day: true });
-  await open([1, 2, 3, 4, 5].map((n) => whole(n, 0)), { at: '/schedule?tab=week' });
+  await open([1, 2, 3, 4, 5].map((n) => whole(n, 0)), {}, { at: '/schedule?tab=week' });
   expect(() => inWeek(/Fair 3/)).toThrow();
   await press('3 more');
   expect(inWeek(/Fair 5/)).toBeTruthy();
@@ -443,7 +446,7 @@ test('the week folds whole days when there are many', async () => {
 
 test('a narrow screen has three days of the week, from the one that was asked for', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 560px)', addEventListener() {}, removeEventListener() {} }));
-  const { server, router } = await open([], { at: '/schedule?tab=week&day=2027-01-06' });
+  const { server, router } = await open([], {}, { at: '/schedule?tab=week&day=2027-01-06' });
   const asked = () => { const { from, to } = server.calls.filter((c) => c.call === 'GET /api/schedule').at(-1)!.query; return [from.slice(0, 10), to.slice(0, 10)]; };
   expect(asked()).toEqual(['2027-01-06', '2027-01-09']);
   expect(document.querySelectorAll('.week__column')).toHaveLength(3);
@@ -467,7 +470,7 @@ const audit = (over: Partial<Task> = {}) => aTask({ id: 'r1', kind: 'routine', t
 test('a routine is on every day on which it runs, and follows what is changed about it', async () => {
   const run = (day: number) => ({ routine: 'r1', at: withOffset(at(day, 9)) });
   let runs = [run(1), run(2)];
-  const { server } = await open([], { tasks: [audit()], 'GET /routines/runs': () => ({ runs }) });
+  const { server } = await open([], { 'GET /routines/runs': () => ({ runs }) }, { tasks: [audit()] });
   expect(days().filter((day) => day.includes('Audit'))).toHaveLength(2);
   const { from, to } = server.calls.find((c) => c.call === 'GET /routines/runs')!.query;
   expect([Date.parse(from), Date.parse(to)]).toEqual([today, addDays(today, 61)]);
@@ -484,7 +487,7 @@ test('the events are there when the runs of the routines cannot be loaded', asyn
 });
 
 test('a routine is opened from the day on which it runs, and all of them have a tab', async () => {
-  await open([], { tasks: [audit()], 'GET /routines/runs': { runs: [{ routine: 'r1', at: withOffset(at(1, 9)) }] } });
+  await open([], { 'GET /routines/runs': { runs: [{ routine: 'r1', at: withOffset(at(1, 9)) }] } }, { tasks: [audit()] });
   await press(/Audit/);
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit the routine');
   await press('Close');

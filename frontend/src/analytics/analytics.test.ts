@@ -1,17 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
+import type { SpanStatsResponse, StatsResponse } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores, type Answers, type Said } from '../../tests/page';
 import AnalyticsTab from './AnalyticsTab.vue';
 
 const usage = (cost_usd: number, input_tokens = 0, count = 1) => ({
   cost_usd, input_tokens, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, count,
 });
-const DAYS = [{ date: '2026-12-24', cost_usd: 1.5 }, { date: '2026-12-25', cost_usd: 0.5 }];
-const SPENDING = {
+const day = (date: string, cost_usd: number) => ({ date, cost_usd, input_tokens: 0, output_tokens: 0 });
+const DAYS = [day('2026-12-24', 1.5), day('2026-12-25', 0.5)];
+const round = (timestamp: string, cost_usd: number) => ({ timestamp, cost_usd, tokens: 0 });
+const SPENDING: StatsResponse = {
   total_cost_usd: 2, total_input_tokens: 3_000, total_output_tokens: 1_234_567,
-  total_cache_read_tokens: 235_000, total_cache_creation_tokens: 325_000, task_count: 5,
+  total_cache_tokens: 560_000, total_cache_read_tokens: 235_000, total_cache_creation_tokens: 325_000, task_count: 5, period_days: 30,
   by_status: { done: usage(1.25, 2_000, 1), backlog: usage(0, 0, 3), unattributed: usage(0.75, 1_000, 0) },
   by_activity: { implementation: usage(1), 'oversight-test': usage(0.25), unattributed: usage(0.75) },
   by_workspace: { '/home/me/dev/shop': usage(1.25), unattributed: usage(0.75) },
@@ -19,23 +22,23 @@ const SPENDING = {
   top_tasks: [{ id: 'task-1', title: 'Add a cart', status: 'done', cost_usd: 1.25 }, { id: 'task-2', title: 'Never ran', status: 'backlog', cost_usd: 0 }],
   daily_usage: DAYS,
   agent_sessions: {
-    abc: { label: 'shop', paths: ['/home/me/dev/shop'], usage: usage(0.75, 0, 2), timeline: [{ timestamp: '2026-12-24T10:00:00Z', cost_usd: 0.5 }, { timestamp: '2026-12-25T10:00:00Z', cost_usd: 0.25 }] },
-    '9f8e7d': { label: 'unused', paths: ['/home/me/dev/unused'], usage: usage(0, 0, 0), timeline: [] },
-    '1a2b3c': { label: 'site', paths: ['/home/me/dev/site'], usage: usage(0.2), timeline: [{ timestamp: '2026-12-25T10:00:00Z', cost_usd: 0.2 }] },
+    abc: { label: 'shop', paths: ['/home/me/dev/shop'], usage: usage(0.75, 0, 2), round_count: 2, timeline: [round('2026-12-24T10:00:00Z', 0.5), round('2026-12-25T10:00:00Z', 0.25)] },
+    '9f8e7d': { label: 'unused', paths: ['/home/me/dev/unused'], usage: usage(0, 0, 0), round_count: 0, timeline: [] },
+    '1a2b3c': { label: 'site', paths: ['/home/me/dev/site'], usage: usage(0.2), round_count: 1, timeline: [round('2026-12-25T10:00:00Z', 0.2)] },
   },
 };
-const NOTHING = {
-  ...SPENDING, total_cost_usd: 0, total_input_tokens: 0, total_output_tokens: 0, total_cache_read_tokens: 0, total_cache_creation_tokens: 0, task_count: 0,
+const NOTHING: StatsResponse = {
+  ...SPENDING, total_cost_usd: 0, total_input_tokens: 0, total_output_tokens: 0, total_cache_tokens: 0, total_cache_read_tokens: 0, total_cache_creation_tokens: 0, task_count: 0,
   by_status: {}, by_activity: {}, by_workspace: {}, by_failure_category: {}, top_tasks: [], agent_sessions: {}, daily_usage: DAYS.map((d) => ({ ...d, cost_usd: 0 })),
 };
 const phase = (ms: number) => ({ count: 2, sum_ms: ms * 2, min_ms: ms, p50_ms: ms, p95_ms: ms, p99_ms: ms, max_ms: ms });
-const TIMES = {
+const TIMES: SpanStatsResponse = {
   phases: { commit: phase(1500), container_run: phase(65_600), newer_step: phase(10) }, tasks_scanned: 3, spans_total: 6,
   throughput: { total_completed: 2, total_failed: 1, success_rate_pct: 66.67, avg_execution_s: 100, median_execution_s: 65, p95_execution_s: 0, daily_completions: [{ date: '2026-12-25', count: 2 }] },
 };
 
-async function open(at = '/settings?tab=analytics', answers: Record<string, unknown> = {}, period = 30) {
-  const server = serve({ 'GET /stats': SPENDING, 'GET /debug/spans': TIMES, ...answers });
+async function open<Call extends string>(at = '/settings?tab=analytics', answers?: Answers<Call>, period = 30) {
+  const server = serve({ 'GET /stats': SPENDING, 'GET /debug/spans': TIMES }, answers);
   const pinia = stores();
   useConfigStore().server = { agent_session_window_days: period } as ServerConfig;
   return { ...(await show(AnalyticsTab, { pinia, at })), server };
@@ -145,7 +148,7 @@ it('takes the numbers of the last period away when those of the next cannot be l
 });
 
 it('shows the numbers of the workspace that is open', async () => {
-  let answer: unknown = SPENDING;
+  let answer: Said<'GET /stats'> = SPENDING;
   await open('/settings?tab=analytics', { 'GET /stats': () => answer });
   answer = new Refusal(500, 'No answer.');
   openWorkspace('two');

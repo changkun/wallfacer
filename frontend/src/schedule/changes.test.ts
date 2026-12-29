@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, wordsOf, type Answers, type Said } from '../../tests/page';
 import type { Calendar, EditableEvent, PlannedEvent } from '../api/types';
 import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
 import { removeStored } from '../lib/storage';
@@ -23,14 +23,14 @@ const series: EditableEvent = { ...alone, id: 'yoga', version: '"5"', occurrence
 
 beforeEach(() => removeStored('wallfacer-schedule-calendar'));
 
-async function open(events: PlannedEvent[] = [], answers: Record<string, unknown> = {}, calendars = [OWN, READ, HIDDEN, PRIVATE]) {
+async function open<Call extends string>(events: PlannedEvent[] = [], answers?: Answers<Call>, calendars = [OWN, READ, HIDDEN, PRIVATE]) {
   const server = serve({
     'GET /api/schedule': () => ({ calendars, events, problems: [] }), 'GET /api/flows': [], 'GET /api/agents': [], 'PUT /api/schedule/plan': null,
     'POST /api/schedule/events': (e: EditableEvent) => ({ calendar: 'own', ...e, id: `is-${e.id}`, uid: 'new@google.com', version: '"1"' }),
     [ONE]: (_: unknown, url: URL) => (url.searchParams.get('series') ? series : alone),
     'PUT /api/schedule/events/yoga_1': (e: object) => ({ ...alone, ...e }), 'PUT /api/schedule/events/yoga': (e: object) => ({ ...series, ...e }),
-    'DELETE /api/schedule/events/yoga_1': null, 'DELETE /api/schedule/events/yoga': null, ...answers,
-  });
+    'DELETE /api/schedule/events/yoga_1': null, 'DELETE /api/schedule/events/yoga': null,
+  }, answers);
   return { ...await show(SchedulePage, { pinia: stores(), at: '/schedule' }), server };
 }
 const queries = (server: ReturnType<typeof serve>, call: string) => server.calls.filter((c) => c.call === call).map((c) => c.query);
@@ -91,8 +91,8 @@ test('an event that the schedule does not show yet says so', async () => {
 });
 
 test('a second try asks for the same event, and one that is there is not made again', async () => {
-  let answer: unknown = new Refusal(502, 'The calendar did not say whether it made the change.');
-  let planned: unknown = new Refusal(500, 'The disk is full.');
+  let answer: Refusal | undefined = new Refusal(502, 'The calendar did not say whether it made the change.');
+  let planned: Said<'PUT /api/schedule/plan'> = new Refusal(500, 'The disk is full.');
   const { server } = await open([], {
     'POST /api/schedule/events': (e: EditableEvent) => answer ?? { ...e, id: 'is-there', uid: 'new@google.com', version: '"1"' },
     'PUT /api/schedule/events/is-there': (e: object) => ({ id: 'is-there', uid: 'new@google.com', ...e }), 'PUT /api/schedule/plan': () => planned,

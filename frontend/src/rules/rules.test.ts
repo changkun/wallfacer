@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settingsWith } from '../../tests/models';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf, type Answer } from '../../tests/page';
 import { underRules } from '../../tests/rules';
 import { aTask } from '../../tests/task';
 import type { Task, WorkspaceState } from '../api/types';
@@ -91,7 +91,7 @@ describe('a choice of the model', () => {
     ['for a task', NewTaskDialog, 'Model', { open: true }],
     ['for a chat', ChatComposer, 'Model for the next message', { chat: 'c1' }],
   ])('%s offers those that a rule allows, and says why not the others', async (_, screen, field, props) => {
-    serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'GET /agent/commands': [], 'GET /files': [] });
+    serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'GET /agent/commands': [], 'GET /files': { files: [] } });
     underRules({ accounts: ['claude'] });
     await show(screen, { pinia, props });
     if ('open' in props) await press(/^More options/);
@@ -104,7 +104,7 @@ describe('a choice of the model', () => {
 });
 
 describe('the settings of a workspace', () => {
-  const settings = async (id: string, answer: unknown = { holders: {} }) => {
+  const settings = async (id: string, answer: Answer<'GET /rules/holders'> = { holders: {} }) => {
     serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] }, 'GET /rules/holders': answer });
     useWorkspacesStore().workspaces = ['one', 'two'].map((w) => aWorkspace(w, ['/srv/app', '/srv/tool']).workspace);
     await show(WorkspaceDialog, { pinia });
