@@ -58,7 +58,7 @@ type hookFile struct {
 	Fault  string         `json:"fault,omitempty"` // why it cannot be used, in a sentence
 	Hooks  hooks.Hooks    `json:"hooks"`
 	// Before are the hooks of the version that was allowed last. It is missing when none was.
-	Before *hooks.Hooks `json:"before,omitempty"`
+	Before *hooks.Hooks `json:"before,omitzero"`
 }
 
 // ListHookFiles answers GET …/hooks.
