@@ -144,6 +144,16 @@ describe('the search for a text', () => {
     expect(groups()).toEqual({ Chats: ['Alpha chat'] });
   });
 
+  it('finds a file by its own name and path, not by the folder of the workspace', async () => {
+    await openSearch({ answers: { 'GET /files': { files: ['app/docs/map.css', 'app/main.go'] } } });
+    await look('app');
+    expect(groups().Files).toBeUndefined();
+    await look('docs');
+    expect(groups().Files).toEqual(['map.css']);
+    await look('app/');
+    expect(groups().Files).toEqual(['map.css', 'main.go']);
+  });
+
   it.each([
     ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/chat'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
     ['style.css', 'style.css', '/files?file=/srv/app/style.css'], ['map of the plan', 'The map of the plan', '/docs/guide/plan-map'],
