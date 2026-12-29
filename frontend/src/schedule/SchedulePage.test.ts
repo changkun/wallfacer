@@ -60,35 +60,62 @@ test('the agenda marks what is planned for an event', async () => {
   expect(control(/All/).lastElementChild!.contains(marks('All')[0])).toBe(true);
 });
 
-const anItem = (over: Partial<Day['waiting'][number]> = {}) => ({ workspace: 'one', title: 'Add a search', text: 'The task failed', path: '/board?task=t1', at: withOffset(Date.now() - 2 * 3_600_000), ...over });
+const anItem = (over: Partial<Day['waiting'][number]> = {}) => ({
+  workspace: 'one', title: 'Add a search', text: 'The task failed', path: '/board?task=t1', at: withOffset(Date.now() - 2 * 3_600_000),
+  task: aTask({ status: 'failed', failure_category: 'agent_error' }), ...over,
+});
 const called = (id: string, name: string) => ({ ...aWorkspace(id, ['/srv/app']).workspace, name });
 const group = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
 
-test('beside the agenda is what waits for the person in any workspace, and it opens there', async () => {
+const merged = (n: number) => Array.from({ length: n }, (_, i) => anItem({ title: `Change ${i + 1}`, text: '', path: `/board?task=l${i + 1}`, task: undefined }));
+const glyphs = (of: Element) => [...of.querySelectorAll<SVGElement>('.glyph')].map((g) => g.style.color);
+
+test('beside the agenda is what waits for the person in any workspace, with the state and the words of the board, and it opens there', async () => {
   useWorkspacesStore().workspaces = [called('one', 'Parser'), called('two', 'Website')];
   const { server, router } = await open([], {
     'POST /api/workspaces/two/open': aWorkspace('two', ['/srv/app']),
     'GET /api/day': {
-      ...NOTHING, waiting: [anItem(), anItem({ workspace: 'two', title: 'Fix the header', text: '', path: '/board?task=t2' })],
-      landed: [1, 2, 3, 4].map((n) => anItem({ title: `Change ${n}`, text: '', path: `/board?task=l${n}` })),
+      ...NOTHING, waiting: [anItem(), anItem({ workspace: 'two', title: 'Fix the header', text: '', path: '/board?task=t2', task: aTask({ status: 'waiting' }) }),
+        anItem({ title: 'shop.example is down', text: 'No response', task: undefined })],
+      landed: merged(5),
     } satisfies Day,
   });
-  // The reason of the second is no more than what the group is called.
-  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Website$/);
+  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting ?3 ?Add a search ?2h ago ?Agent error · Parser ?Fix the header ?2h ago ?Website ?shop.example is down ?2h ago ?No response · Parser$/);
+  expect(glyphs(group('Waiting')!)).toEqual(['var(--err)', 'var(--warn)', 'var(--warn)']);
   expect(group('Proposals')).toBeNull();
-  expect(wordsOf(group('Merged')!)).not.toContain('Change 4');
+  expect(glyphs(group('Merged')!)).toEqual(['var(--ok)', 'var(--ok)', 'var(--ok)']);
   await press('All');
-  expect(wordsOf(group('Merged')!)).toContain('Change 4');
+  expect(wordsOf(group('Merged')!)).toContain('Change 5');
   await press(/Fix the header/);
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t2');
   expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
 });
 
-const DECIDE: Day = { ...NOTHING, to_decide: [anItem({ title: 'Planning', text: '2 things to decide' })] };
+test('one more than fits is there at once, as a button would take its place', async () => {
+  await open([], { 'GET /api/day': { ...NOTHING, landed: merged(4) } });
+  expect(wordsOf(group('Merged')!)).toContain('Change 4');
+  expect(document.body.textContent).not.toMatch(/All$/);
+});
+
+const DECIDE: Day = { ...NOTHING, to_decide: [anItem({ title: 'Planning', text: '2 proposals', task: undefined })] };
 test('the only workspace does not say its name', async () => {
   useWorkspacesStore().workspaces = [called('one', 'Parser')];
   await open([], { 'GET /api/day': DECIDE });
-  expect(wordsOf(group('Proposals')!)).toMatch(/^Proposals 1 ?Planning ?2h ago ?2 things to decide$/);
+  expect(wordsOf(group('Proposals')!)).toMatch(/^Proposals ?1 ?Planning ?2h ago ?2 proposals$/);
+});
+
+test('on a phone what waits is above the agenda with it, several of a kind in one row', async () => {
+  windowIs(390);
+  let answer: (day: Day) => void;
+  await open([anEvent()], { 'GET /api/day': (() => new Promise<Day>((r) => { answer = r; })) as never });
+  expect(document.body.textContent).not.toContain('Review');
+  answer!({ ...DECIDE, waiting: [anItem(), anItem({ title: 'Fix the header', path: '/board?task=t2' })] });
+  await settle();
+  expect(document.body.textContent).toContain('Review');
+  const buttons = () => [...document.querySelectorAll('aside button')].map(wordsOf);
+  expect(buttons()).toEqual([expect.stringMatching(/^Waiting ?2$/), expect.stringMatching(/^Planning ?2 proposals$/)]);
+  await press(/^Waiting/);
+  expect(buttons()).toEqual([expect.stringMatching(/^Waiting ?2$/), expect.stringMatching(/^Add a search ?Agent error$/), expect.stringMatching(/^Fix the header ?Agent error$/), expect.stringMatching(/^Planning/)]);
 });
 
 test('the week has the events alone', async () => {

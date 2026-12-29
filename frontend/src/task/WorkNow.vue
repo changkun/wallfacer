@@ -9,7 +9,7 @@ import { BOARD, taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { taskName } from './dependencies';
-import { notesOf } from './notes';
+import { reasonOf } from './notes';
 import { useWorkNow, workIsListed } from './now';
 
 /** So many of each are there at once; the board has all of them. */
@@ -20,7 +20,7 @@ const { needs, atWork } = useWorkNow();
 workIsListed.value = true;
 onBeforeUnmount(() => { workIsListed.value = false; });
 
-const why = (task: Task) => notesOf(task, { now: now.value, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn')?.text ?? 'Ready to review';
+const why = (task: Task) => reasonOf(task, now.value) || 'Ready to review';
 const row = (task: Task, glyph: Glyph, says: string, time: string) => ({ id: task.id, name: taskName(task), glyph, says, time });
 const groups = computed(() => [
   { title: 'Waiting', rows: needs.value.map((t) => row(t, t.status === 'failed' ? 'failed' : 'wait', why(t), ago(t.updated_at, now.value))) },

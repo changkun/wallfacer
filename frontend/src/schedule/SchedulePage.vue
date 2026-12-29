@@ -10,7 +10,7 @@ import { date, instant } from '../lib/format';
 import { CALENDAR_PROBLEM } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
-import { useMedia } from '../lib/useSize';
+import { PHONE, useMedia } from '../lib/useSize';
 import RoutineDialog from '../routines/RoutineDialog.vue';
 import RoutineList from '../routines/RoutineList.vue';
 import { useTaskStore } from '../stores/tasks';
@@ -29,6 +29,7 @@ import EntryDialog from './EntryDialog.vue';
 import EventDetails from './EventDetails.vue';
 import EventWindow from './EventWindow.vue';
 import ForYou from './ForYou.vue';
+import { useForYou } from './useForYou';
 import { useRuns, useSchedule } from './useSchedule';
 import WeekView from './WeekView.vue';
 
@@ -61,6 +62,14 @@ const toWeek = (day: number) => router.replace({ query: { ...route.query, event:
 const range = () => (inWeek.value ? [week.value, addDays(week.value, span.value)] : [today.value, addDays(today.value, KNOWN_DAYS)]) as [number, number];
 const schedule = useSchedule(range);
 const runs = useRuns(range);
+const forYou = useForYou();
+const phone = useMedia(PHONE);
+/** The schedule. On a phone what waits is above the agenda, which comes with it so that nothing moves. */
+const listed = {
+  ...schedule,
+  data: computed(() => (phone.value && !inWeek.value && !forYou.day.data.value && !forYou.day.error.value ? undefined : schedule.data.value)),
+  loading: computed(() => schedule.loading.value || forYou.day.loading.value),
+};
 // A routine of every day would hide the events of the agenda.
 const shownRuns = computed(() => (inWeek.value ? runs.data.value?.runs : nextRuns(runs.data.value?.runs ?? [])) ?? []);
 const entries = computed(() => [
@@ -153,7 +162,7 @@ function saved(at: number, event?: EditableEvent) {
             </div>
           </InBar>
           <LoadState v-if="runs.error.value" :of="runs" failed="The routines could not be loaded." />
-          <LoadState :of="schedule" failed="The events could not be loaded.">
+          <LoadState :of="listed" failed="The events could not be loaded.">
             <p v-for="p in schedule.data.value?.problems" :key="p.account" class="schedule__problem" role="status">
               <AppIcon name="alert" :size="13" />
               <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings</RouterLink></span>
@@ -169,7 +178,7 @@ function saved(at: number, event?: EditableEvent) {
             </template>
           </LoadState>
         </div>
-        <ForYou v-if="tab === 'agenda'" class="schedule__side" :now="now" />
+        <ForYou v-if="tab === 'agenda'" class="schedule__side" :of="forYou" :now="now" />
         <EventWindow v-if="chosen" :key="chosenKey" :within="calendar" :entries="entries" :pressed="pressed" :stays-within="inWeek" @close="show({})">
           <EventDetails v-bind="details" @close="show({})" @edit="editing.run" @changed="schedule.reload()" />
         </EventWindow>
@@ -240,13 +249,14 @@ function saved(at: number, event?: EditableEvent) {
   flex: 0 0 320px;
   box-sizing: border-box;
 }
-/* What is beside the list comes after it where there is no room, so that the list does not move when it is there. */
+/* Where there is no room beside the list, what waits is above it. */
 @media (max-width: 860px) {
   .schedule.agenda {
     flex-direction: column;
     align-items: stretch;
   }
   .schedule__side {
+    order: -1;
     flex: none;
   }
 }

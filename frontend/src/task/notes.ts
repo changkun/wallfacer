@@ -232,3 +232,7 @@ export function underState(notes: readonly Note[], status: TaskStatus): Note[] {
   const place = (n: Note) => (isReason(n) ? 0 : ['run', 'warn', 'err'].includes(n.tone) ? 1 : 2);
   return [...notes].sort((a, b) => place(a) - place(b)).map((n) => (isReason(n) ? { ...n, tone: 'neutral' } : n));
 }
+
+/** Why a task waits for its person, in the words of the board, as far as the task alone tells. Empty while it only waits. */
+export const reasonOf = (task: Task, now: number): string =>
+  notesOf(task, { now, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn')?.text ?? '';

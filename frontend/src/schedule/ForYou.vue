@@ -1,61 +1,45 @@
 <script setup lang="ts">
-// What the person should look at besides their events, over all their workspaces. It is
-// not there while there is nothing.
-import { computed, ref } from 'vue';
-import { ago, dateTime } from '../lib/format';
-import { call } from '../stores/call';
-import { useOpenPage } from '../stores/openPage';
-import { useWorkspacesStore } from '../stores/workspaces';
-import { useAction } from '../ui/action';
+// What the person should look at besides their events. It is not there while there is
+// nothing. On a phone, where it is above the agenda, several of a kind are one row that
+// opens in its place.
+import { ref } from 'vue';
+import { PHONE, useMedia } from '../lib/useSize';
 import AppIcon from '../ui/AppIcon.vue';
+import ListHead from '../ui/ListHead.vue';
 import LoadState from '../ui/LoadState.vue';
-import { useResource } from '../ui/resource';
-import { useWhileSeen } from '../ui/whileSeen';
+import StateGlyph from '../ui/StateGlyph.vue';
+import type { ForYou } from './useForYou';
+import ForYouItem from './ForYouItem.vue';
 
-defineProps<{ now: number }>();
+const props = defineProps<{ of: ForYou; now: number }>();
+const { day, groups, unread } = props.of;
+const phone = useMedia(PHONE);
 
-const EVERY_MS = 60_000;
-/** So many of a group are there at first, so that all groups are in sight. */
+/** So many of a kind are there at first, so that all kinds are in sight, and one more where that shows all. */
 const FIRST = 3;
-
-const workspaces = useWorkspacesStore();
-const day = useResource((signal) => call('GET /api/day', { signal }));
-useWhileSeen(day.reload, EVERY_MS);
-
-const groups = computed(() => ([
-  { name: 'Waiting', icon: 'alert', items: day.data.value?.waiting ?? [] },
-  { name: 'Proposals', icon: 'notes', items: day.data.value?.to_decide ?? [] },
-  { name: 'Merged', icon: 'check', items: day.data.value?.landed ?? [] },
-] as const).filter(({ items }) => items.length));
-/** The groups that are there as a whole. */
+/** The kinds that are there as a whole. */
 const whole = ref<string[]>([]);
-const shown = <T>(name: string, items: T[]) => (whole.value.includes(name) ? items : items.slice(0, FIRST));
-
-const several = computed(() => workspaces.workspaces.length > 1);
-/** The reason, unless it is only what the group is called. */
-const facts = (group: string, text: string, workspace: string) => [text !== group && text, several.value && workspaces.nameOf(workspace)].filter(Boolean).join(' · ');
-const unread = computed(() => (day.data.value?.unread ?? []).map((id) => workspaces.nameOf(id) || 'a workspace'));
-
-const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
+const shown = <T>(name: string, items: T[]) => (whole.value.includes(name) || items.length <= FIRST + 1 ? items : items.slice(0, FIRST));
+function turn(name: string) {
+  whole.value = whole.value.includes(name) ? whole.value.filter((n) => n !== name) : [...whole.value, name];
+}
 </script>
 
 <template>
-  <!-- The agenda beside it says that the page is loading. -->
-  <aside v-if="day.error.value || groups.length || unread.length" class="for-you" aria-label="For you">
+  <aside v-if="day.error.value || groups.length || unread.length" class="for-you" :class="{ 'for-you--phone': phone }" aria-label="For you">
     <LoadState :of="day" failed="Your items could not be loaded.">
-      <section v-for="{ name, icon, items } in groups" :key="name" :aria-label="name">
-        <h2 class="for-you__name">{{ name }} <span>{{ items.length }}</span></h2>
-        <ul class="for-you__list">
-          <li v-for="{ workspace, title, text, path, at } in shown(name, items)" :key="workspace + path + title">
-            <button type="button" class="for-you__open" @click="opening.run(path, workspace)">
-              <AppIcon class="for-you__mark" :class="icon" :name="icon" :size="13" />
-              <span class="for-you__title">{{ title }}</span>
-              <span class="for-you__when" :title="dateTime(at, now)">{{ ago(at, now) }}</span>
-              <span v-if="facts(name, text, workspace)" class="for-you__facts">{{ facts(name, text, workspace) }}</span>
-            </button>
-          </li>
+      <section v-for="{ kind, items } in groups" :key="kind.id" :aria-label="kind.name">
+        <button v-if="phone && items.length > 1" type="button" class="for-you__fold" :aria-expanded="whole.includes(kind.name)" @click="turn(kind.name)">
+          <ListHead :name="kind.name" :count="items.length" tag="span">
+            <StateGlyph v-if="kind.glyph" :glyph="kind.glyph" label="" /><AppIcon v-else name="notes" :size="15" class="for-you__icon" />
+          </ListHead>
+          <AppIcon :name="whole.includes(kind.name) ? 'chevron-down' : 'chevron-right'" :size="14" class="for-you__icon" />
+        </button>
+        <ListHead v-else-if="!phone" class="for-you__head" :name="kind.name" :count="items.length" />
+        <ul v-if="!phone || items.length === 1 || whole.includes(kind.name)">
+          <ForYouItem v-for="item in phone ? items : shown(kind.name, items)" :key="item.workspace + item.path + item.title" :item="item" :kind="kind" :now="now" :short="phone" />
         </ul>
-        <button v-if="shown(name, items).length < items.length" type="button" class="btn quiet" @click="whole.push(name)">All</button>
+        <button v-if="!phone && shown(kind.name, items).length < items.length" type="button" class="btn quiet" @click="turn(kind.name)">All</button>
       </section>
       <p v-if="unread.length" class="for-you__unread" role="status">
         <AppIcon name="alert" :size="13" /> <span>Items from {{ unread.join(', ') }} could not be loaded.</span>
@@ -70,66 +54,31 @@ const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' })
   flex-direction: column;
   gap: 14px;
 }
-.for-you__name {
-  margin: 0 0 4px;
+.for-you--phone {
+  gap: 0;
+  padding-bottom: 12px;
+}
+.for-you__head {
+  margin-bottom: 4px;
   padding: 0 10px;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
 }
-.for-you__name > span {
-  margin-left: 4px;
-  font-weight: 400;
-  color: var(--ink-3);
-}
-.for-you__list {
+.for-you ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.for-you__open {
-  display: grid;
-  grid-template-columns: 13px 1fr auto;
+.for-you__fold {
+  display: flex;
   align-items: center;
-  column-gap: 10px;
+  justify-content: space-between;
+  gap: 10px;
   width: 100%;
   min-height: var(--touch);
-  padding: 5px 10px;
-  border: none;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  padding: 0 10px;
 }
-.for-you__open:hover {
-  background: var(--bg-hover);
-}
-.for-you__mark {
+.for-you__icon {
+  flex: none;
   color: var(--ink-3);
-}
-.for-you__mark.alert {
-  color: var(--warn-ink);
-}
-.for-you__mark.check {
-  color: var(--ok);
-}
-.for-you__title,
-.for-you__facts {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.for-you__title {
-  font-size: var(--fs-base);
-}
-.for-you__when,
-.for-you__facts {
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-.for-you__facts {
-  grid-column: 2 / -1;
 }
 .for-you__unread {
   display: flex;
