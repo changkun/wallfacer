@@ -54,6 +54,14 @@ func newFile(folder string, content []byte) *File {
 	return f
 }
 
+// In returns the file as a version of another folder: that of a working copy is one of the
+// repository once the work is there.
+func (f *File) In(folder string) *File {
+	other := *f
+	other.Folder, other.Sum = folder, sum(folder, f.content)
+	return &other
+}
+
 func sum(folder string, content []byte) string {
 	all := sha256.New()
 	fmt.Fprintf(all, "%s\n%s", folder, content)

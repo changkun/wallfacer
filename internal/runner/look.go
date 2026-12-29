@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/store"
@@ -28,9 +29,9 @@ func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, e
 }
 
 // lookPaths name the files whose changes a person looks at before the work of the home
-// lands in a folder.
+// lands in a folder. The file with the hooks is always one: it decides what checks the work.
 func (r *Runner) lookPaths(h home, folder string) look.Paths {
-	return r.rules.Of(folder).Paths(r.choicesOf(h).LookAt)
+	return slices.Concat(look.Paths{"/" + hookfile.Name}, r.rules.Of(folder).Paths(r.choicesOf(h).LookAt))
 }
 
 // ToLookAt returns the changes of a task that a person looks at before they land.
@@ -40,7 +41,7 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
 		paths, c := r.lookPaths(h, folder), workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
 		away := c.State() == workcopy.Away
-		if len(paths) == 0 || !away && !onDisk(c.Dir) {
+		if !away && !onDisk(c.Dir) {
 			continue // it has landed there, or is lost, which the landing says
 		}
 		from, err := WorkBegins(ctx, task, folder)
@@ -67,7 +68,7 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 // agent has changed it since.
 func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) error {
 	paths := l.r.lookPaths(l.home, p.folder)
-	if len(paths) == 0 || p.empty || p.published || l.byMerge { // whoever merged it on the host has looked there
+	if p.empty || p.published || l.byMerge { // whoever merged it on the host has looked there
 		return nil
 	}
 	from := p.base
@@ -83,12 +84,36 @@ func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) erro
 	}
 	switch missing := look.Missing(files, task.Landing.LookedAt); {
 	case len(missing) == 0:
-		return nil
+		return l.allowLookedAt(ctx, p, files)
 	case len(task.Landing.LookedAt) == 0:
 		return forPerson(store.ProblemLook, nil, "%s must be reviewed by a person before the merge.", few(namesOf(missing)))
 	default:
 		return forPerson(store.ProblemLook, nil, "%s has changed since your review. Review it again, then accept the work.", few(namesOf(missing)))
 	}
+}
+
+// allowLookedAt allows the hooks of a repository as the work has them, when its person has
+// looked at that change. It does so only on top of a version that they know: the change says
+// nothing about commands that were there before.
+func (l *landing) allowLookedAt(ctx context.Context, p *part, files []look.File) error {
+	if !slices.ContainsFunc(files, func(f look.File) bool { return f.Path == hookfile.Name }) {
+		return nil
+	}
+	before, err := hookfile.Read(ctx, p.folder, p.base)
+	if err != nil {
+		return err
+	}
+	made, err := hookfile.Read(ctx, p.worktree, p.tip)
+	if err != nil || made == nil || made.Fault != "" {
+		return err
+	}
+	made = made.In(p.folder)
+	book := l.r.hookFiles
+	if before != nil && book.To(before) != hookfile.Allowed || book.To(made) != hookfile.Asks {
+		return nil
+	}
+	l.note("Allowed the hooks of " + p.name() + ".")
+	return book.Allow(made)
 }
 
 func namesOf(files []look.File) []string {

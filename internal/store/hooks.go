@@ -227,6 +227,51 @@ func (s *Store) EndHooksFailed(ctx context.Context, id uuid.UUID, report string,
 	})
 }
 
+// HeldHooks are hooks that a repository brings and that the person has not allowed yet, so that
+// a task can go no further.
+//
+//ts:export
+type HeldHooks struct {
+	Moment hooks.Moment `json:"moment"` // at which the task stands
+	Folder string       `json:"folder"` // whose repository has them
+}
+
+// HoldForHooks is EndTurn for a task that waits until its person has answered to the hooks of a
+// repository. Work that was accepted before waits to be accepted again, because its hooks have
+// not run. What the person has written meanwhile has the task go on.
+func (s *Store) HoldForHooks(ctx context.Context, id uuid.UUID, held HeldHooks) (next TaskStatus, err error) {
+	return s.endWork(ctx, id, func(t *Task) bool {
+		if held.Moment != hooks.Made && t.hasNewsIn(TaskStatusWaiting) {
+			return true
+		}
+		t.HeldHooks, t.Landing = &held, nil
+		return false
+	})
+}
+
+// HoldLanding is StopLanding for work whose hooks the person has not allowed yet.
+func (s *Store) HoldLanding(ctx context.Context, id uuid.UUID, folder, why string) error {
+	return s.stopLanding(ctx, id, LandingStop{Problem: ProblemHooks, Text: why}, &HeldHooks{Moment: hooks.Landing, Folder: folder})
+}
+
+// GoOnFromHooks has a task go on that waited for its person to allow hooks, at the moment where
+// it stood, and returns that. Accepted work keeps its place in the line. It returns
+// ErrNotWaiting for a task that does not wait for that.
+func (s *Store) GoOnFromHooks(_ context.Context, id uuid.UUID) (at hooks.Moment, to TaskStatus, err error) {
+	err = s.setStatus(id, func(t *Task) error {
+		if t.Status != TaskStatusWaiting || t.HeldHooks == nil {
+			return ErrNotWaiting
+		}
+		at, to, t.HeldHooks = t.HeldHooks.Moment, TaskStatusInProgress, nil
+		if at == hooks.Landing && t.Landing != nil {
+			to, t.Landing.Stop = TaskStatusCommitting, nil
+		}
+		t.enter(to)
+		return nil
+	})
+	return at, to, err
+}
+
 // CheckAgain puts a task that waits to work on its hooks alone. A person wants it, so how often
 // they have failed counts from here.
 func (s *Store) CheckAgain(_ context.Context, id uuid.UUID) error {
@@ -234,7 +279,7 @@ func (s *Store) CheckAgain(_ context.Context, id uuid.UUID) error {
 		if err := TaskMachine.Validate(t.Status, TaskStatusInProgress); err != nil {
 			return err
 		}
-		t.HookRounds = 0
+		t.HookRounds, t.HeldHooks = 0, nil
 		t.enter(TaskStatusInProgress)
 		return nil
 	})

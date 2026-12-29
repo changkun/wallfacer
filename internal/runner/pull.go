@@ -289,7 +289,7 @@ func (l *landing) propose(ctx context.Context, p *part) error {
 		if e := l.keeps(ctx, task, p); e != nil {
 			kept = e.String()
 		}
-		title, text := shipping.PullText(task, l.commands(p), shipping.Closing(ctx, task, repo, p.folder, p.onto), kept)
+		title, text := shipping.PullText(task, p.commands(), shipping.Closing(ctx, task, repo, p.folder, p.onto), kept)
 		pull, err := l.r.host.Propose(ctx, repo, github.Proposal{
 			Branch: p.branchThere(), Onto: p.onto, Title: title, Text: text,
 		})

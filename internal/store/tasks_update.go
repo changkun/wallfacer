@@ -50,6 +50,9 @@ func (t *Task) enter(status TaskStatus) {
 	}
 	t.Status = status
 	t.followLanding()
+	if status != TaskStatusWaiting && status != TaskStatusInProgress { // work can be put on another commit meanwhile
+		t.HeldHooks = nil
+	}
 	if status == TaskStatusInProgress {
 		t.ScheduledAt = nil
 		t.FailureCategory = ""

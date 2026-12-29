@@ -112,6 +112,7 @@ const (
 	ProblemMerged   LandingProblem = "merged"     // the pull request was, without the last changes
 	ProblemLook     LandingProblem = "look"       // a person has to look at some of the changes first
 	ProblemReview   LandingProblem = "review"     // agents have to look at the work as it is first
+	ProblemHooks    LandingProblem = "hooks"      // a person has to allow the hooks of a repository first
 	ProblemLost     LandingProblem = "lost"       // the worktree or the target is gone
 	ProblemOther    LandingProblem = "other"
 )
@@ -267,8 +268,12 @@ func (s *Store) TakeOut(ctx context.Context, id uuid.UUID) error {
 
 // StopLanding hands a task that lands to its person, with the reason.
 func (s *Store) StopLanding(ctx context.Context, id uuid.UUID, why LandingStop) error {
+	return s.stopLanding(ctx, id, why, nil)
+}
+
+func (s *Store) stopLanding(ctx context.Context, id uuid.UUID, why LandingStop, held *HeldHooks) error {
 	return s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
-		t.Landing.Step, t.Landing.In, t.Landing.Stop = "", nil, &why
+		t.Landing.Step, t.Landing.In, t.Landing.Stop, t.HeldHooks = "", nil, &why, held
 		t.enter(TaskStatusWaiting)
 		return nil
 	})

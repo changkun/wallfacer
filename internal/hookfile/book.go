@@ -129,6 +129,9 @@ func (b *Book) Refuse(folder string) error {
 }
 
 func (b *Book) answer(folder string, change func(answered) answered) error {
+	if b == nil {
+		return errors.New("there is no place to keep which hooks of a repository are allowed")
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	next := maps.Clone(b.folders)
