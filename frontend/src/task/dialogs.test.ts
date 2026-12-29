@@ -1,6 +1,6 @@
 import { setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { alerts, aWorkspace, control, field, fill, key, later, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, key, later, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
@@ -177,12 +177,13 @@ describe('a new task', () => {
 
   it('names the workflow of the workspace, and is given another one or a single agent', async () => {
     openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, workflow: 'crew' } });
-    const s = server({ 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }, { slug: 'title', title: 'Title', every_task: true }] });
+    const s = server({ 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }, { slug: 'impl', title: 'Implementation', builtin: true }, { slug: 'title', title: 'Title', builtin: true, every_task: true }] });
     await open();
     expect(control('Workflow').textContent).toContain('Crew');
     await fill(prompt(), 'Greet');
     await press('Workflow');
-    expect(document.querySelector('[role="listbox"]')!.textContent).not.toContain('Title');
+    // What the others do is the workflow Implement, or done for every task anyway.
+    expect(textsIn(document.querySelector('[role="listbox"]')!)).toMatch(/Single agent Pathfinder$/);
     await press(/^Pathfinder/);
     await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'agent/scout' }]);
