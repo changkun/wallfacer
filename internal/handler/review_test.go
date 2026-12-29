@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -346,7 +347,7 @@ func TestRunReview_BlocksOnUnresolved(t *testing.T) {
 
 // TestRunReview_ThreadsCriteria proves the task's persisted Criteria reaches the
 // verifier input, so review critics are anchored to the same acceptance bar as
-// the test agent (the previously-blocked goal #7).
+// the test agent, and that the author is asked on what it did the work with.
 func TestRunReview_ThreadsCriteria(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
@@ -356,6 +357,9 @@ func TestRunReview_ThreadsCriteria(t *testing.T) {
 	ctx := context.Background()
 	s := h.store
 	task := waitingTaskWithSession(t, s, "the /health endpoint returns 200")
+	if err := s.UpdateTaskEnvironment(ctx, task.ID, store.ExecutionEnvironment{Sandbox: harness.Claude, ModelName: "sonnet"}); err != nil {
+		t.Fatal(err)
+	}
 	fresh, err := s.GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
@@ -366,6 +370,9 @@ func TestRunReview_ThreadsCriteria(t *testing.T) {
 	}
 	if v.lastIn.Criteria != "the /health endpoint returns 200" {
 		t.Errorf("verifier received Criteria %q, want the task's criteria", v.lastIn.Criteria)
+	}
+	if v.lastIn.Author != harness.Claude || v.lastIn.Model != "sonnet" {
+		t.Errorf("the author is %q on %q, want what did the work", v.lastIn.Author, v.lastIn.Model)
 	}
 }
 

@@ -13,12 +13,13 @@ import (
 // ReviewTurn is one answer that a review asks of an agent.
 type ReviewTurn struct {
 	On     harness.ID // it stays on this one, because a review counts who said what
+	Model  string     // of that harness; the one of the settings when it is empty
 	Prompt string
 	Dir    string // where it reads the code around the change
 	// Folders are those whose work is reviewed.
 	Folders []string
 	// Session is the one that did the work. The agent answers in a copy of it. Only for a
-	// harness that can fork.
+	// harness that can fork. With another Model than that of the session, all of it is read anew.
 	Session string
 	// Reads keeps the agent from changing files.
 	Reads    bool
@@ -43,7 +44,7 @@ func (r *Runner) Review(ctx context.Context, turn ReviewTurn) (ReviewAnswer, err
 		ctx, cancel = context.WithTimeout(ctx, turn.Deadline)
 		defer cancel()
 	}
-	out, err := r.ask(ctx, harness.Choice{Harness: turn.On}, agentRun{
+	out, err := r.ask(ctx, harness.Choice{Harness: turn.On, Model: turn.Model}, agentRun{
 		role:    "review",
 		prompt:  turn.Prompt,
 		session: turn.Session, fork: turn.Session != "",

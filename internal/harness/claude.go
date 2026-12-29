@@ -39,7 +39,10 @@ func (claudeHarness) ID() ID { return Claude }
 // for permissions these reach no file outside of the working folder. Any other agent that only
 // reads keeps the shell, with which it could
 // still write: nothing but its own tools for files is taken away. In a copy of a session it
-// has no shell either, because that works in the folder of the task.
+// has no shell either, because that works in the folder of the task. A copy keeps the names of
+// its tools and is refused their use, by a rule for every path and every command: to take a tool
+// away changes what stands before the conversation, and the model would then read none of it
+// from its cache. The rule for Edit holds for every tool that writes files.
 //
 // The `--dangerously-skip-permissions` flag is required when claude runs in a
 // piped non-TTY context: without it claude waits for interactive permission
@@ -63,7 +66,7 @@ func (claudeHarness) Launch(req Request) (Command, error) {
 	}
 	kept := "Write,Edit,MultiEdit,NotebookEdit"
 	if req.SessionID != "" && req.Fork {
-		argv, kept = append(argv, "--fork-session"), kept+",Bash"
+		argv, kept = append(argv, "--fork-session"), "Edit(//**),Bash(**)"
 	}
 	if req.Permission == PermissionReadOnly {
 		argv = append(argv, "--disallowedTools", kept)

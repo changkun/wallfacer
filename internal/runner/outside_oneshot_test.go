@@ -199,7 +199,7 @@ func TestEdge_ReviewTurn(t *testing.T) {
 	b := newBench(t, nil, always(says("fine"), says("fine")))
 	for _, turn := range []runner.ReviewTurn{
 		{On: harness.Claude, Prompt: "p", Dir: b.dir},
-		{On: harness.Claude, Prompt: "p", Dir: b.dir, Reads: true, Session: "sess-1"},
+		{On: harness.Claude, Prompt: "p", Dir: b.dir, Reads: true, Session: "sess-1", Model: "sonnet"},
 	} {
 		res, err := b.Review(context.Background(), turn)
 		if err != nil || res != (runner.ReviewAnswer{Text: "fine", InputTokens: 7, OutputTokens: 3, CostUSD: 0.5}) {
@@ -212,7 +212,8 @@ func TestEdge_ReviewTurn(t *testing.T) {
 			t.Errorf("ran in %q, want %q", got, b.dir)
 		}
 	}
-	const aside = "--resume sess-1 --fork-session --disallowedTools Write,Edit,MultiEdit,NotebookEdit,Bash"
+	// To name a tool alone would take it away, and the whole session would be paid for again.
+	const aside = "--model sonnet --resume sess-1 --fork-session --disallowedTools Edit(//**),Bash(**)"
 	if got := strings.Join(author.Args, " "); !strings.Contains(got, aside) {
 		t.Errorf("the author was started with %q, want %q in it", got, aside)
 	}

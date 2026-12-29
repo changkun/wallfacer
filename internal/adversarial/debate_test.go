@@ -81,7 +81,7 @@ func TestReview_TheAuthorAnswersTheCritic(t *testing.T) {
 		harness.Pi:     {"", "a copy"},
 	} {
 		t.Run(string(on), func(t *testing.T) {
-			turns, _ := review(t, on, adversarial.VerifyInput{MaxRounds: 4})
+			turns, _ := review(t, on, adversarial.VerifyInput{MaxRounds: 4, Model: "of the work"})
 			answers := ofAuthor(turns)
 			if len(turns) != 4 || len(answers) != 2 {
 				t.Fatalf("%d turns with %d of the author, want 4 with 2", len(turns), len(answers))
@@ -89,6 +89,9 @@ func TestReview_TheAuthorAnswersTheCritic(t *testing.T) {
 			for i, a := range answers {
 				if a.On != on || a.Session != want.session || a.Dir != want.dir {
 					t.Errorf("answer %d on %q in session %q and %s, want %q in session %q and %s", i, a.On, a.Session, a.Dir, on, want.session, want.dir)
+				}
+				if inSession := a.Model == "of the work"; inSession != (a.Session != "") {
+					t.Errorf("answer %d on the model %q", i, a.Model)
 				}
 				told := strings.Contains(a.Prompt, "make add return the sum") && strings.Contains(a.Prompt, "+return a")
 				if knows := a.Session != ""; told == knows {

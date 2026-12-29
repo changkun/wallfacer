@@ -26,6 +26,7 @@ type VerifyInput struct {
 	TaskPrompt    string     // task description or intent
 	Criteria      string     // acceptance criteria; empty means no bar
 	Author        harness.ID // did the work
+	Model         string     // that the author did it with
 	SessionID     string     // in which it did
 	DiffPatch     string     // pre-computed git diff
 	Folders       []string   // those whose work it is

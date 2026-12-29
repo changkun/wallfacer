@@ -93,7 +93,7 @@ func (a author) answer(ctx context.Context) (*toposadv.ProposerResult, error) {
 	turn := runner.ReviewTurn{On: a.in.Author, Folders: a.in.Folders, Reads: true, Deadline: answerDeadline}
 	if h, ok := harness.Lookup(a.in.Author); ok && h.Can().Fork {
 		// A session belongs to the folder in which it began.
-		turn.Session, turn.Dir = a.in.SessionID, a.in.Cwd
+		turn.Session, turn.Dir, turn.Model = a.in.SessionID, a.in.Cwd, a.in.Model
 		turn.Prompt = "A reviewer has read the work that you have done in this session."
 	} else {
 		turn.Dir = a.copied

@@ -90,13 +90,13 @@ const (
 	reviewCostCap   = 50000
 )
 
-// authorOf returns the harness that did the work of a task.
-func (b *Board) authorOf(t *store.Task) harness.ID {
+// authorOf returns what did the work of a task.
+func (b *Board) authorOf(t *store.Task) harness.Pick {
 	if t.Environment != nil && t.Environment.Sandbox.IsValid() {
-		return t.Environment.Sandbox
+		return harness.Pick{Harness: t.Environment.Sandbox, Model: t.Environment.ModelName}
 	}
 	on, _ := b.runner.Computer(t.Folders(b.Folders())...).For(harness.Choice{Model: t.EffectiveModel(), Harness: t.Sandbox}, harness.Need{Works: true}) // the review says what is missing
-	return on.Harness
+	return on
 }
 
 // reviewTuning returns the fork count, max rounds, and token cost cap for an review
@@ -208,10 +208,12 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 
 	forks, rounds, costCap := b.reviewTuning()
 
+	author := b.authorOf(&t)
 	input := wadversarial.VerifyInput{
 		TaskPrompt:    promptOf(s, &t),
 		Criteria:      t.Criteria, // anchors critics to the same acceptance bar as the test agent
-		Author:        b.authorOf(&t),
+		Author:        author.Harness,
+		Model:         author.Model,
 		SessionID:     *t.SessionID,
 		DiffPatch:     diff,
 		Folders:       t.Folders(b.Folders()),
