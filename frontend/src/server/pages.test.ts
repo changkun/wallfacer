@@ -1,5 +1,5 @@
 // What the console of a server leaves out: the pages of a person's own computer.
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { enlarged } from '../ui/diagram/enlarged';
 import { aDrawing } from '../../tests/diagrams';
 import { control, FakeSocket, FakeStream, press, settle } from '../../tests/page';
@@ -46,4 +46,12 @@ it('begins another page at its top', async () => {
   pane.scrollTop = 300;
   await press('Members');
   expect(pane.scrollTop).toBe(0);
+});
+
+it('names the menu of the person also where the bar has room for the portrait alone', async () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
+  await open('/o/acme');
+  const button = document.querySelector('header [aria-haspopup="menu"].person-menu')!;
+  expect(button.textContent).not.toContain('Ada');
+  expect(button.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('Ada');
 });

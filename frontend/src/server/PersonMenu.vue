@@ -6,6 +6,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import { useAction } from '../ui/action';
+import { barIsTight } from '../ui/bar';
 import { useNewOrganization } from './newOrganization';
 import { useProfileStore } from './profile';
 
@@ -46,8 +47,11 @@ function select(id: string) {
     v-if="profile.me" :items="items" label="Organizations and account" button-class="btn quiet person-menu"
     :disabled="opening.busy()" @select="select"
   >
-    <PersonMark :name="profile.me.name" :picture="profile.me.picture" />
-    <span class="person-menu__name">{{ profile.me.name }}</span>
+    <span v-if="barIsTight" class="person-menu__alone" role="img" :aria-label="profile.me.name"><PersonMark :name="profile.me.name" :picture="profile.me.picture" /></span>
+    <template v-else>
+      <PersonMark :name="profile.me.name" :picture="profile.me.picture" />
+      <span class="person-menu__name">{{ profile.me.name }}</span>
+    </template>
     <AppIcon name="chevron-down" :size="12" />
   </AppMenu>
 </template>
@@ -60,11 +64,7 @@ function select(id: string) {
   /* The line is as high as its letters, which cuts the ends of some. */
   line-height: 1.4;
 }
-/* A tight bar shows the portrait alone. The name is still that of the button. */
-.topbar--tight .person-menu__name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
+.person-menu__alone {
+  display: flex;
 }
 </style>
