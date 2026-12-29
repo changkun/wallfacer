@@ -106,9 +106,6 @@ var WatcherSettleDelay = 1500 * time.Millisecond
 // DiffCacheTTL is the time-to-live for cached diff entries for non-terminal tasks.
 const DiffCacheTTL = 10 * time.Second
 
-// CommitsBehindCacheTTL is the time-to-live for cached CommitsBehind results.
-const CommitsBehindCacheTTL = 20 * time.Second
-
 // ---------------------------------------------------------------------------
 // Retry / concurrency limits
 // ---------------------------------------------------------------------------

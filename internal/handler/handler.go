@@ -69,9 +69,8 @@ type Handler struct {
 	// releases are those that are being made.
 	releases releases
 
-	diffCache          *diffCache
-	sizeCache          *sizeCache
-	commitsBehindCache *commitsBehindCache
+	diffCache *diffCache
+	sizeCache *sizeCache
 
 	// crier shows a message to the person, also when they do not look. Nil until
 	// SetCrier.
@@ -102,24 +101,23 @@ func (h *Handler) EnvFile() string { return h.envFile }
 // none of them.
 func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir string, reg *metrics.Registry) *Handler {
 	h := &Handler{
-		commandRegistry:    agentsession.NewCommandRegistry(),
-		workspace:          workspaces,
-		boards:             newBoards(),
-		runner:             r,
-		teams:              noTeams{},
-		teamSaid:           pubsub.NewHub[struct{}](),
-		host:               noHost{},
-		configDir:          configDir,
-		retentionDays:      constants.DefaultTombstoneRetentionDays,
-		envFile:            r.EnvFile(),
-		diffCache:          newDiffCache(),
-		sizeCache:          &sizeCache{},
-		commitsBehindCache: newCommitsBehindCache(constants.CommitsBehindCacheTTL),
-		shipped:            shipping.NewStates(nil),
-		hearing:            make(chan struct{}, 1),
-		signIns:            programlogin.NewDesk(),
-		startTime:          time.Now(),
-		reg:                reg,
+		commandRegistry: agentsession.NewCommandRegistry(),
+		workspace:       workspaces,
+		boards:          newBoards(),
+		runner:          r,
+		teams:           noTeams{},
+		teamSaid:        pubsub.NewHub[struct{}](),
+		host:            noHost{},
+		configDir:       configDir,
+		retentionDays:   constants.DefaultTombstoneRetentionDays,
+		envFile:         r.EnvFile(),
+		diffCache:       newDiffCache(),
+		sizeCache:       &sizeCache{},
+		shipped:         shipping.NewStates(nil),
+		hearing:         make(chan struct{}, 1),
+		signIns:         programlogin.NewDesk(),
+		startTime:       time.Now(),
+		reg:             reg,
 	}
 	h.work = work.NewServer(r, h.openTasks)
 	h.wishes = newLazy(func() wishes { return readWishes(h.envFile) })
