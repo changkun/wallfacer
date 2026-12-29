@@ -84,7 +84,7 @@ export const ICONS = {
   sidebar: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
   slash: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M14.5 7.5l-5 9"/>',
   sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
-  spinner: '<path d="M12 2a10 10 0 0 1 10 10"/>',
+  spinner: '<circle cx="12" cy="12" r="9" stroke-width="2.4" opacity="0.22"/><path d="M12 3a9 9 0 0 1 9 9" stroke-width="2.4"/>',
   star: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2l-5-4.9 6.9-1z"/>',
   stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
   strike: '<path d="M16.5 7A4 4 0 0 0 13 5h-2.5a3.5 3.5 0 0 0-3 5M4 12h16M14.5 12a3.5 3.5 0 0 1-1 7H11a4 4 0 0 1-4-2.5"/>',
