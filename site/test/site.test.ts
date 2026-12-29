@@ -95,6 +95,16 @@ describe('both languages', () => {
     const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'wallfacer'));
     expect(idle).toEqual([]);
   });
+  // Without its script the page still has to be right about the switches that are on when it opens.
+  test('list each step once, under who does it with the switches of the page', () => {
+    for (const text of [en, zh]) {
+      const html = pages.get(text.path)!;
+      const on = [...html.matchAll(/name="(\w+)" checked/g)].map((m) => m[1]);
+      expect(on.length).toBeGreaterThan(0);
+      const listed = [...html.matchAll(/<div data-doer="(\w+)"[^>]*>(.*?)<\/div>/g)].flatMap(([, doer, group]) => [...group.matchAll(/data-step="(\w+)"/g)].map((m) => `${m[1]}: ${doer}`));
+      expect(listed.sort()).toEqual(text.autonomy.steps.map((step) => `${step.id}: ${doerOf(step.id, on)}`).sort());
+    }
+  });
   test('say that nobody checks a task when only Submit is on', () => {
     expect([['submit'], ['submit', 'test'], ['submit', 'review'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'wallfacer', 'wallfacer', 'you']);
   });
