@@ -1,21 +1,20 @@
 <script setup lang="ts">
-// The board, and the open task on top, which can be one of the team that is not on this
-// computer.
+// The board, and the open task over it. The board stays as it is below, so that the person finds it
+// where they left it. A task of the team that is not on this computer is a dialog.
 import { computed, onUnmounted, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { taskIn } from '../lib/links';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import { listsWork } from '../task/now';
-import TaskPage from '../task/open/TaskPage.vue';
+import OpenTask from '../task/open/OpenTask.vue';
 import { useTeamStore } from '../team/team';
 import TeamOffer from '../team/TeamOffer.vue';
 import TeamStanding from '../team/TeamStanding.vue';
 import TeamTask from '../team/TeamTask.vue';
-import { reason } from '../ui/action';
-import { useDialogStore } from '../ui/dialog';
 import InBar from '../ui/InBar.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useBoardStore } from './board';
@@ -30,7 +29,6 @@ const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
 const board = useBoardStore();
 const ui = useUiStore();
-const dialog = useDialogStore();
 const team = useTeamStore();
 listsWork();
 
@@ -49,48 +47,25 @@ const list = {
 
 const isEmpty = computed(() => Object.values(board.columns).every((c) => !c.all.length));
 
-// The open task is in the address, so that it can be linked to and the back
-// button closes it.
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
-const openId = computed(() => text(route.query.task));
-const openTask = computed(() => (openId.value ? tasks.find(openId.value) : null));
-/** What else the address names. */
+const isBelow = computed(() => !!taskIn(route));
+
+/** What the address names besides what is open. */
 const others = computed(() => {
   const { task: _task, tab: _tab, team: _team, ...rest } = route.query;
   return rest;
 });
-function close() {
-  void router.replace({ path: route.path, query: others.value });
-}
-const showTab = (tab: string) => router.replace({ path: route.path, query: { ...route.query, tab } });
-watch(openId, async (id) => {
-  if (!id) return;
-  let problem = 'This task is not in this workspace. It may have been deleted.';
-  try {
-    // Asked again when the workspace was switched before the answer came.
-    while (openId.value === id && tasks.find(id) === undefined) await tasks.load(id);
-  } catch (e) {
-    problem = reason(e);
-  }
-  if (openId.value !== id || tasks.find(id)) return;
-  close();
-  await dialog.alert(problem, 'Task not found');
-}, { immediate: true });
 // A task of the team that is on this computer opens with all that is known of it here,
 // also when it has come only now, because the person has taken it.
-const openTeamId = computed(() => text(route.query.team));
+const openTeamId = computed(() => (typeof route.query.team === 'string' ? route.query.team : ''));
 watch(() => openTeamId.value && tasks.tasks.find((t) => t.shared?.id === openTeamId.value && !t.shared.left)?.id, (here) => {
   if (here) void router.replace({ path: route.path, query: { ...others.value, task: here } });
 }, { immediate: true });
-
-// Deleted, or left behind in another workspace, while it was open.
-watch(openTask, (task, before) => { if (!task && before && before.id === openId.value) close(); });
 </script>
 
 <template>
-  <InBar place="tools"><BoardActions /></InBar>
-  <main class="board-host">
-    <ProjectInBar />
+  <InBar v-if="!isBelow" place="tools"><BoardActions /></InBar>
+  <main class="board-host" :class="{ 'is-below': isBelow }" :inert="isBelow || undefined">
+    <ProjectInBar v-if="!isBelow" />
     <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
     <template v-if="tasks.loaded">
       <TeamStanding />
@@ -100,8 +75,8 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
     </template>
   </main>
 
-  <TaskPage v-if="openTask" :key="openTask.id" :task="openTask" :tab="text(route.query.tab)" @update:tab="showTab" @close="close" />
-  <TeamTask v-if="openTeamId && team.board" :id="openTeamId" :key="openTeamId" :board="team.board" @close="close" />
+  <OpenTask />
+  <TeamTask v-if="openTeamId && team.board" :id="openTeamId" :key="openTeamId" :board="team.board" @close="router.replace({ path: route.path, query: others })" />
   <NewTaskDialog :open="ui.newTask" @close="ui.newTask = false" />
   <TrashDialog :open="ui.showTrash" @close="ui.showTrash = false" />
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Everything else that is known of a task: where it comes from, when it was worked on, and what
-// that took. On a phone also what has no room in the line of facts.
+// Everything else that is known of a task: who works on it and in which way, where it comes from,
+// when it was worked on, and what that took.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { aloneIn, USUAL } from '../../agents/definitions';
@@ -11,11 +11,12 @@ import { count, dateTime, tokens } from '../../lib/format';
 import { eventLink, taskLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
-import { PHONE, useMedia } from '../../lib/useSize';
+import { modelMark, modelOfTask } from '../../models/models';
 import NoteName from '../../notes/NoteName.vue';
 import ProjectOf from '../../projects/ProjectOf.vue';
 import { useProjectsStore } from '../../projects/projects';
 import { eventTitle } from '../../schedule/entries';
+import { useConfigStore } from '../../stores/config';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
 import { titleOf } from '../../team/board';
@@ -32,7 +33,7 @@ const workspace = useOpenWorkspaceStore();
 const team = useTeamStore();
 const waitsFor = useDependencies();
 const now = useNow();
-const phone = useMedia(PHONE);
+const config = useConfigStore();
 const projects = useProjectsStore();
 const tasks = useTaskStore();
 
@@ -56,29 +57,23 @@ const reporter = computed(() => {
 });
 const issue = computed(() => issueOutcome(props.task));
 
-/** What stands in the line of facts on a computer. */
-const more = computed(() => {
-  if (!phone.value) return null;
-  const { flow_id: flow, tags, about } = props.task;
-  return {
-    workflow: flow === USUAL ? '' : flow, tags: orderTags(tags ?? []).map((t) => t.label),
-    about: about && { url: about.url, text: originTitle(about, placesOf(workspace.state)) },
-  };
-});
+const model = computed(() => modelMark(config.server, props.task));
+const workflow = computed(() => (props.task.flow_id === USUAL ? '' : props.task.flow_id));
+const tags = computed(() => orderTags(props.task.tags ?? []).map((t) => t.label));
+const about = computed(() => props.task.about && { url: props.task.about.url, text: originTitle(props.task.about, placesOf(workspace.state)) });
 </script>
 
 <template>
   <dl class="details">
-    <template v-if="more">
-      <template v-if="projects.several"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
-      <template v-if="more.workflow"><dt>{{ aloneIn(more.workflow) ? 'Agent' : 'Workflow' }}</dt><dd><WorkflowLink class="link" :workflow="more.workflow" /></dd></template>
-      <template v-if="more.tags.length"><dt>Tags</dt><dd>{{ more.tags.join(', ') }}</dd></template>
-    </template>
-    <template v-if="issue || more?.about">
+    <template v-if="model"><dt>Model</dt><dd :title="modelOfTask(config.server, task)">{{ model.name }}</dd></template>
+    <template v-if="projects.several"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
+    <template v-if="workflow"><dt>{{ aloneIn(workflow) ? 'Agent' : 'Workflow' }}</dt><dd><WorkflowLink class="link" :workflow="workflow" /></dd></template>
+    <template v-if="tags.length"><dt>Tags</dt><dd>{{ tags.join(', ') }}</dd></template>
+    <template v-if="issue || about">
       <dt>{{ task.about?.kind === 'error' ? 'Error' : 'Issue' }}</dt>
       <dd>
-        <a v-if="more?.about?.url" class="link details__line" :href="more.about.url" target="_blank" rel="noopener">{{ more.about.text }}</a>
-        <span v-else-if="more?.about" class="details__line">{{ more.about.text }}</span>
+        <a v-if="about?.url" class="link details__line" :href="about.url" target="_blank" rel="noopener">{{ about.text }}</a>
+        <span v-else-if="about" class="details__line">{{ about.text }}</span>
         {{ issue }}
       </dd>
     </template>

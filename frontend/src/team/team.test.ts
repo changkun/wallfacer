@@ -67,10 +67,12 @@ const column = (name: string) => document.querySelector(`section[aria-label="${n
 const titles = (name: string) => [...column(name).querySelectorAll('[data-card-link]')].map(wordsOf);
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => wordsOf(a.querySelector('[data-card-link]')!) === title)!;
 const says_ = () => document.body.textContent!.replace(/\s+/g, ' ');
+/** The page of a task on this computer. */
+const page = () => document.querySelector('main.open-task')!;
 const dialog = () => document.querySelector('[role="alertdialog"]') ?? [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
 const pick = (name: string | RegExp) => press(name, document.querySelector('[role="listbox"], [role="menu"]')!);
 async function more(name: string) {
-  await press('More actions', dialog());
+  await press('More actions');
   await pick(name);
 }
 async function choose(name: string, option: string | RegExp) {
@@ -229,7 +231,7 @@ describe('a task on this computer', () => {
   it('says who has changed its text, until the person has read it', async () => {
     const { server } = await open(...both({}, { changed_by: 'bo' }), { ...about, 'POST /tasks/mine/seen': null }, '/board?task=mine');
     expect(wordsOf(card('mine'))).toContain('Edited by Bo');
-    expect(wordsOf(dialog())).toContain('Bo edited this task. Automation is paused until you mark it as read.');
+    expect(wordsOf(page())).toContain('Bo edited this task. Automation is paused until you mark it as read.');
     await press('Mark as read');
     expect(server.sent('POST /tasks/mine/seen')).toHaveLength(1);
   });
@@ -257,8 +259,8 @@ describe('a task on this computer', () => {
     const { router } = await open(...both({ status: 'waiting', session_id: 's' }, { left: true }, { owner: 'bo', carried: '' }), { ...about, 'GET /team/tasks/t-mine': aDetail(aBoardTask('mine', { id: 't-mine', owner: 'bo' })) }, '/board?task=mine');
     expect(titles('Waiting')).toEqual(['mine', 'mine']);
     expect(wordsOf(card('mine'))).toContain('Taken over by Bo');
-    expect([...dialog().querySelectorAll('[aria-label="Actions"] button')].map(wordsOf)).toEqual(['Delete']);
-    expect(wordsOf(dialog())).toContain('Bo took over this task. Your work stays here until you delete it.');
+    expect([...document.querySelectorAll('[aria-label="Actions"] button')].map(wordsOf)).toEqual(['Delete']);
+    expect(wordsOf(page())).toContain('Bo took over this task. Your work stays here until you delete it.');
     await press('Open on the team board');
     expect(router.currentRoute.value.query).toEqual({ team: 't-mine' });
   });
@@ -281,10 +283,10 @@ describe('a task on this computer', () => {
   it('takes messages to the team, and shows theirs', async () => {
     const remarks = [{ id: 'r1', person: 'bo', name: 'Bo', sent: hoursAgo(1), text: 'Round to cents.' }];
     const { server } = await open(...both({ remarks }), { ...about, 'POST /tasks/mine/remarks': null }, '/board?task=mine');
-    expect(wordsOf(dialog())).toContain('Round to cents.');
-    await press('Message the team', dialog());
-    await fill(field('Message to the team', dialog()), 'I will.');
-    await press('Send', dialog());
+    expect(wordsOf(page())).toContain('Round to cents.');
+    await press('Message the team', page());
+    await fill(field('Message to the team', page()), 'I will.');
+    await press('Send', page());
     expect(server.sent('POST /tasks/mine/remarks')).toEqual([{ text: 'I will.' }]);
   });
 });

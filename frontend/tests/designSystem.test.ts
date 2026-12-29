@@ -116,7 +116,7 @@ describe('only bars are glass', () => {
       'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue',
       'FootPlace.vue', // the foot of a phone
       'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
-      'TaskPage.vue', // the field for the message, over the end of each tab
+      'TaskPage.vue', // the tabs, and the field for the message over the end of each
     ]);
   });
 
@@ -468,6 +468,7 @@ describe('what a component may set by itself', () => {
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
       'StandingHead.vue .standing',
+      'TaskPage.vue h1',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',

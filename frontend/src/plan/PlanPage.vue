@@ -2,7 +2,9 @@
 // The plan: what is written down to be built, as a list with the open spec beside it, in columns
 // by status, or as a map of what depends on what. All follow the files of the specs.
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import type { SpecTree } from '../api/types';
+import { taskIn } from '../lib/links';
 import { useSse } from '../lib/useSse';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
@@ -15,6 +17,7 @@ import SpecColumns from './SpecColumns.vue';
 import SpecsView from './SpecsView.vue';
 import { useWholeAddress } from './usePlanAddress';
 
+const route = useRoute();
 const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 const tasks = useTaskStore();
@@ -33,7 +36,7 @@ watch(() => workspace.foldersKey, (_now, before) => { if (before) void specs.fet
 </script>
 
 <template>
-  <PlanActions v-model:words="words" :layout="layout" :nothing="nothing" />
+  <PlanActions v-if="!taskIn(route)" v-model:words="words" :layout="layout" :nothing="nothing" />
   <MapPage v-if="layout === 'map'" v-model:words="words" :archived="view.archived" @update:archived="change({ archived: $event })" />
   <SpecColumns v-else-if="layout === 'columns'" v-model:words="words" />
   <SpecsView v-else v-model:words="words" :nothing="nothing" />
