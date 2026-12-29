@@ -8,7 +8,6 @@ import (
 	"log/slog"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
@@ -45,7 +44,7 @@ func (b *Board) sharesSpecs(ctx context.Context, folders []string) (share func()
 // pull requests nothing is pushed past them.
 func pushBranch(ctx context.Context, folder string) {
 	branch, err := cmdexec.Git(folder, "branch", "--show-current").WithContext(ctx).Output()
-	if err != nil || branch == "" || !gitutil.HasOriginRemote(folder) {
+	if err != nil || branch == "" || !gitremote.IsSet(ctx, folder) {
 		return
 	}
 	if err := gitremote.Push(ctx, folder, "HEAD:refs/heads/"+gitbranch.Upstream(ctx, folder, branch)); err != nil {

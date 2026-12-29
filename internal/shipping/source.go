@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -82,7 +81,7 @@ func (p *place) isNews(ctx context.Context, folder string, commits []github.Comm
 // BranchOf returns the branch that the releases of the repository in folder are
 // made from: the main one of the remote, or the present one without a remote.
 func BranchOf(ctx context.Context, folder string) string {
-	if gitutil.HasOriginRemote(folder) {
+	if gitremote.IsSet(ctx, folder) {
 		return gitbranch.OfRemote(ctx, folder)
 	}
 	branch, err := gitbranch.CheckedOut(ctx, folder)
@@ -108,7 +107,7 @@ func (s *Source) askGit(ctx context.Context) error {
 		return err
 	}
 	s.Sent = at
-	if gitutil.HasOriginRemote(s.Folder) {
+	if gitremote.IsSet(ctx, s.Folder) {
 		s.Sent = tip(ctx, s.Folder, "refs/remotes/origin/"+s.Branch)
 	}
 	s.History, err = release.Read(ctx, s.Folder, at, shownReleases)

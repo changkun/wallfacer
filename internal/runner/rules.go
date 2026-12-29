@@ -8,11 +8,10 @@ import (
 	"context"
 	"fmt"
 
-	"latere.ai/x/pkg/gitutil"
-
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -84,7 +83,7 @@ func LandsBy(ctx context.Context, book *rules.Book, choices workspace.Workspace,
 // has nobody to publish to.
 func workspaceWay(ctx context.Context, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
 	chosen := choices.ShippingFor(folder).Land
-	if chosen == shipchoice.LandHere || !gitutil.HasOriginRemote(folder) {
+	if chosen == shipchoice.LandHere || !gitremote.IsSet(ctx, folder) {
 		return shipchoice.LandHere
 	}
 	target, err := Target(ctx, task, folder)
