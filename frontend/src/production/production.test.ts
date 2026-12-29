@@ -117,6 +117,14 @@ test('a task that repairs an error is read before an agent gets it', async () =>
   expect(on('Errors')).toContain('Being fixed in “Total”');
 });
 
+test('a task that repairs an error starts as the last task did', async () => {
+  localStorage.setItem('wallfacer-new-task-start', 'now');
+  const server = await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' }, 'POST /tasks': { id: 't9' } });
+  await press('Fix');
+  await press('Start');
+  expect(server.sent('POST /tasks')).toMatchObject([{ start: true }]);
+});
+
 test('what was changed in the task is not lost without a question', async () => {
   await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
   await press('Fix');

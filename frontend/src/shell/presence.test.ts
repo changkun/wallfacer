@@ -12,11 +12,13 @@ describe('derivePresence', () => {
       ...nobody,
       tasks: [
         at(), at({ id: 't2', title: '', prompt: 'Wave\nto all', sandbox: 'codex' }),
-        at({ id: 't3', status: 'committing' }), at({ id: 't5', status: 'in_progress', hooks: [{ kind: 'review' }] }), at({ id: 't4', status: 'waiting' }),
+        at({ id: 't3', status: 'committing' }), at({ id: 't4', status: 'waiting' }),
+        at({ id: 't5', steps: [{ name: 'Plan', outcome: 'done' }, { name: 'Implementation' }] }),
+        at({ id: 't6', hooks: [{ kind: 'review' }] }),
       ],
     });
     expect(r.map((p) => [p.name, p.doing, p.model])).toEqual([
-      ['Greet', 'Running', 'claude'], ['Wave', 'Running', 'openai'], ['Greet', 'Merging', undefined], ['Greet', 'Reviewing', undefined],
+      ['Greet', 'Running', 'claude'], ['Wave', 'Running', 'openai'], ['Greet', 'Merging', undefined], ['Greet', 'Implementation', 'claude'], ['Greet', 'Reviewing', undefined],
     ]);
     expect(r[1].to).toEqual({ path: '/board', query: { task: 't2' } });
   });

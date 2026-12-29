@@ -24,10 +24,29 @@ defineProps<{ options: Options }>();
   min-width: 0;
   margin-inline: -7px;
 }
-@media (max-width: 720px) {
-  .option-line :deep(.option-line__add) {
+/* One line for a thumb: what has no room is pushed into sight, and the plus stays there. */
+@media (max-width: 860px) {
+  .option-line {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  /* What could not be loaded has a line of its own. */
+  .option-line:has(> [role='alert']) {
+    flex-wrap: wrap;
+  }
+  .option-line > :deep(:not([role='alert'])) {
+    flex: none;
+    max-width: 70%;
+  }
+  .option-line > :deep(.option-line__add) {
+    position: sticky;
+    right: 0;
     width: 40px;
     height: 40px;
+    margin-block: 0;
+    background: var(--bg-card);
   }
 }
 </style>

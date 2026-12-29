@@ -3,11 +3,11 @@
 import type { RouteLocationRaw } from 'vue-router';
 import type { ServerConfig, Task } from '../api/types';
 import { isReviewing } from '../hooks/review';
-import { TASK_STATUS } from '../lib/labels';
 import { OPEN_CHAT, taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { modelOfTask } from '../models/models';
 import { taskName } from '../task/dependencies';
+import { doing } from '../task/now';
 
 export interface PresenceEntry {
   id: string;
@@ -20,9 +20,7 @@ export interface PresenceEntry {
   kind: 'task' | 'chat' | 'self';
 }
 
-type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'hooks' | 'sandbox' | 'model_override' | 'environment'>;
-
-const doing = (task: Working) => (isReviewing(task) ? 'Reviewing' : TASK_STATUS[task.status].label);
+type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'steps' | 'hooks' | 'sandbox' | 'model_override' | 'environment'>;
 
 export function derivePresence({ tasks, chat, me, settings }: {
   tasks: Working[];

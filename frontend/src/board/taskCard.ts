@@ -6,7 +6,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Task } from '../api/types';
 import { ago, cost, dateTime, duration, instant } from '../lib/format';
-import { isReviewing } from '../hooks/review';
 import { standing, waitsForHost } from '../landing/line';
 import { useWay } from '../landing/way';
 import { plainText } from '../lib/plainText';
@@ -28,6 +27,7 @@ import { teamNotes } from '../team/here';
 import { useTeamStore } from '../team/team';
 import { originName, placesOf } from '../task/issues';
 import { notesOf, underState, type Note } from '../task/notes';
+import { doing } from '../task/now';
 import { takenBackBy } from '../task/takeBack';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
@@ -95,11 +95,10 @@ export function useTaskCard(props: TaskCardProps) {
 
   /** What its agent does now, and for how long the task has been at it. */
   const live = computed(() => {
-    const { status, steps, hooks, started_at, updated_at } = props.task;
+    const { status, started_at, updated_at } = props.task;
     if (status !== 'in_progress') return '';
-    const step = hooks?.findLast((r) => !r.outcome) ?? steps?.findLast((s) => !s.outcome);
     const from = instant(started_at ?? updated_at);
-    return [isReviewing(props.task) ? 'Reviewing' : step?.name || 'Implementing', duration(Math.max(0, now.value - from))].join(' · ');
+    return [doing(props.task), duration(Math.max(0, now.value - from))].join(' · ');
   });
   const model = steady(() => (shows('model') ? modelMark(config.server, props.task) : undefined));
 
