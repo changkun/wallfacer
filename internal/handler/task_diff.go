@@ -136,7 +136,7 @@ func worktreeDiff(ctx context.Context, worktree, base string) (string, error) {
 			continue
 		}
 		added, err := diff("--no-index", "--", os.DevNull, name)
-		if gitrun.SaidNo(err) {
+		if gitrun.SaidNo(ctx, err) {
 			err = nil // the two differ
 		}
 		if err != nil {

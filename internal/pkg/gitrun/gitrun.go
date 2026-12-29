@@ -54,8 +54,9 @@ func run(ctx context.Context, dir string, args []string, env ...string) (stdout,
 	return out.String(), said, err
 }
 
-// SaidNo reports whether git answered a question with no, which is the exit code 1.
-func SaidNo(err error) bool {
+// SaidNo reports whether git answered a question with no, which is the exit code 1. On Windows that is
+// also the one of a git that was killed because ctx has ended, and then nothing was answered.
+func SaidNo(ctx context.Context, err error) bool {
 	exit, ok := errors.AsType[*exec.ExitError](err)
-	return ok && exit.ExitCode() == 1
+	return ok && exit.ExitCode() == 1 && ctx.Err() == nil
 }

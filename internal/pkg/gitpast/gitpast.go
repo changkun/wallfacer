@@ -86,7 +86,7 @@ func ask(ctx context.Context, dir string, args []string, given ...string) (answe
 	}
 	whole := hasWholeHistory(dir) // before git looks, in case that more is fetched meanwhile
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
-	if gitrun.SaidNo(err) {
+	if gitrun.SaidNo(ctx, err) {
 		out, err = nil, nil
 	}
 	if err != nil {

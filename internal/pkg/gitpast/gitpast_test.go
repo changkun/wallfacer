@@ -4,6 +4,7 @@
 package gitpast_test
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,6 +93,24 @@ func TestAsk_WithoutAllOfTheHistory(t *testing.T) {
 	git(t, short, "fetch", "-q", "--unshallow")
 	if got, err := ask(t, true, short, "rev-list", "--count", last); err != nil || got != "2\n" {
 		t.Errorf("git counts %q, %v", got, err)
+	}
+}
+
+// ended is a context that ends while git runs.
+type ended struct{ context.Context }
+
+func (ended) Err() error { return context.Canceled }
+
+// On Windows, a git that was killed because nobody waits any more ends with 1, as one that says no.
+func TestAsk_WhenNobodyWaitsAnyMore(t *testing.T) {
+	repo := testrepo.New(t, "a.txt", "a\n")
+	git(t, repo, "config", "alias.killed", "!exit 1")
+	if got, err := gitpast.Ask(ended{t.Context()}, repo, "killed"); err == nil {
+		t.Errorf("a git that was killed answers %q", got)
+	}
+	git(t, repo, "config", "alias.killed", "!echo yes")
+	if got, err := ask(t, true, repo, "killed"); err != nil || got != "yes\n" {
+		t.Errorf("git answers %q, %v", got, err)
 	}
 }
 

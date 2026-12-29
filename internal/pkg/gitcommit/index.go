@@ -74,7 +74,7 @@ func (r repo) indexes(ctx context.Context, folder string) (committed, next index
 // whatever the settings leave out of what git shows.
 func (x index) hasStaged(ctx context.Context) (bool, error) {
 	_, err := x.git(ctx, "", "diff", "--cached", "--quiet", "--no-relative", "--ignore-submodules=none")
-	if gitrun.SaidNo(err) {
+	if gitrun.SaidNo(ctx, err) {
 		return true, nil
 	}
 	return false, err

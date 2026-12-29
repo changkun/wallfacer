@@ -171,7 +171,7 @@ func (c Copy) dropBranch(ctx context.Context, branch string) error {
 		return err
 	}
 	if err := run(ctx, c.repository(), "merge-base", "--is-ancestor", at, workRef); err != nil {
-		if gitrun.SaidNo(err) {
+		if gitrun.SaidNo(ctx, err) {
 			return nil // somebody went on with it
 		}
 		return err

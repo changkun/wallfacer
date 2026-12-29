@@ -91,7 +91,7 @@ func printOf(ctx context.Context, dir string, span []string, path string, untrac
 	}
 	args := gitpatch.Args("diff", append([]string{"--unified=0", "--no-renames", "--binary"}, of...)...)
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
-	if untracked && gitrun.SaidNo(err) {
+	if untracked && gitrun.SaidNo(ctx, err) {
 		err = nil // the two differ
 	}
 	if err != nil {

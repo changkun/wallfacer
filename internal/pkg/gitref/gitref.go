@@ -71,7 +71,7 @@ func Branch(ctx context.Context, dir string) (string, error) {
 // ask runs a command of git that prints nothing and ends with 1 when the answer is that there is none.
 func ask(ctx context.Context, dir string, args ...string) (string, error) {
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).Output()
-	if gitrun.SaidNo(err) {
+	if gitrun.SaidNo(ctx, err) {
 		return "", nil
 	}
 	if err != nil {
