@@ -178,7 +178,7 @@ watch(() => props.target, async (at) => {
   grid-template-columns: 1fr;
   margin: 4px 0;
   padding: 2px 14px;
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   color: var(--ink-3);
 }
 .diff-line.is-target {

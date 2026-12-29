@@ -17,8 +17,8 @@ const changing = ref(false);
     <div class="row start-command">
       <span class="row-title start-command__name">Start command</span>
       <ProgramCommands v-if="workspace.programs.length" class="start-command__set" :programs="workspace.programs" :folders="workspace.folders" />
-      <button v-if="workspace.programs.length" type="button" class="btn quiet at-end" aria-label="Edit start command" @click="changing = true">Edit…</button>
-      <button v-else type="button" class="btn quiet at-end" aria-label="Add start command" @click="changing = true">Add…</button>
+      <button v-if="workspace.programs.length" type="button" class="btn quiet" aria-label="Edit start command" @click="changing = true">Edit…</button>
+      <button v-else type="button" class="btn quiet" aria-label="Add start command" @click="changing = true">Add…</button>
     </div>
   </SettingsCard>
 </template>

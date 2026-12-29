@@ -72,7 +72,7 @@ const took = (s: Step) => (s.broken ? 'Interrupted' : duration(s.ms));
   height: 8px;
   overflow: hidden;
   border-radius: var(--r-pill);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
 }
 .timeline__axis > i {
   position: absolute;
