@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +21,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/production/productiontest"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
 func TestMain(m *testing.M) {
@@ -210,13 +210,9 @@ func TestASourceIsConnectedWhenItAnswers(t *testing.T) {
 	}
 }
 
-// print has a command that prints the file.
+// printing has a command that prints the file.
 func printing(file string) production.Source {
-	line := "cat "
-	if runtime.GOOS == "windows" {
-		line = "type "
-	}
-	return production.Source{Kind: production.Command, Folder: filepath.Dir(file), Command: line + filepath.Base(file)}
+	return production.Source{Kind: production.Command, Folder: filepath.Dir(file), Command: testenv.Show(filepath.Base(file))}
 }
 
 func write(t *testing.T, file string, lines ...string) {

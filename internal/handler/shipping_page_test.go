@@ -529,9 +529,11 @@ func TestShippingChanges_AreGivenInParts(t *testing.T) {
 	setIdentity(t, f.repo)
 	git(t, f.repo, "tag", "v0.1.0")
 	commit := func(n int) (last string) {
-		for i := range n {
-			git(t, f.repo, "commit", "-q", "--allow-empty", "-m", fmt.Sprint("fix: number ", i))
+		subjects := make([]string, n)
+		for i := range subjects {
+			subjects[i] = fmt.Sprint("fix: number ", i)
 		}
+		testrepo.Commit(t, f.repo, subjects...)
 		return testrepo.Tip(t, f.repo, "HEAD")
 	}
 	commit(3)

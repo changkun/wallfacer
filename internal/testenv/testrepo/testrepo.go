@@ -8,6 +8,7 @@ package testrepo
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -42,6 +43,24 @@ func New(t testing.TB, name, content string) string {
 func Init(t testing.TB, dir string) {
 	t.Helper()
 	made(t, "", func(dir string) { initialize(t, dir) }).copyTo(t, dir)
+}
+
+// Commit makes a commit without a change on the branch main for each of the subjects, all of them
+// with one start of git.
+func Commit(t testing.TB, dir string, subjects ...string) {
+	t.Helper()
+	var stream strings.Builder
+	for i, subject := range subjects {
+		fmt.Fprintf(&stream, "commit refs/heads/main\ncommitter a <a@example.com> now\ndata %d\n%s\n", len(subject), subject)
+		if i == 0 {
+			stream.WriteString("from refs/heads/main^0\n")
+		}
+	}
+	cmd := exec.CommandContext(t.Context(), "git", "-C", dir, "fast-import", "--quiet", "--date-format=now")
+	cmd.Stdin = strings.NewReader(stream.String())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("make %d commits: %v\n%s", len(subjects), err, out)
+	}
 }
 
 // Command returns a command line that runs a script in the repository dir and in its

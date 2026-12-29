@@ -47,18 +47,11 @@ func (r repo) commit(subject string) string {
 // many makes n empty commits at once.
 func (r repo) many(n int) {
 	r.t.Helper()
-	var stream strings.Builder
-	for i := range n {
-		fmt.Fprintf(&stream, "commit refs/heads/main\ncommitter a <a@example.com> now\ndata <<E\nfix: %d\nE\n", i)
-		if i == 0 {
-			stream.WriteString("from refs/heads/main^0\n")
-		}
+	subjects := make([]string, n)
+	for i := range subjects {
+		subjects[i] = fmt.Sprint("fix: ", i)
 	}
-	cmd := exec.CommandContext(r.t.Context(), "git", "-C", r.dir, "fast-import", "--quiet", "--date-format=now")
-	cmd.Stdin = strings.NewReader(stream.String())
-	if out, err := cmd.CombinedOutput(); err != nil {
-		r.t.Fatalf("make %d commits: %v\n%s", n, err, out)
-	}
+	testrepo.Commit(r.t, r.dir, subjects...)
 }
 
 // withRemote gives r a remote that has its branch main.
