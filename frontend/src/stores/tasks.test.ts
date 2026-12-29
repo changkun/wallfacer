@@ -54,6 +54,16 @@ describe('the list', () => {
     expect(tasks.find('a')?.status).toBe('in_progress');
   });
 
+  it('takes the list that the stream brought over an older answer', async () => {
+    const { answer, give } = later<Task[]>();
+    serve({ 'GET /tasks': () => answer });
+    const asked = tasks.refresh();
+    tasks.replace([aTask({ id: 'a', status: 'waiting' })]);
+    give([aTask({ id: 'a', status: 'in_progress' })]);
+    await asked;
+    expect(tasks.find('a')?.status).toBe('waiting');
+  });
+
   it('drops the answer of a workspace that is no longer open', async () => {
     const { answer, give } = later<Task[]>();
     serve({ 'GET /tasks': () => answer });

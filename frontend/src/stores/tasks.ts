@@ -40,6 +40,7 @@ export const useTaskStore = defineStore('tasks', () => {
   // is newer, and what was asked in another workspace is of no use.
   let change = 0;
   let workspace = 0;
+  let lastRefresh = 0;
   const changedAt = new Map<string, number>();
   const note = (id: string) => { changedAt.set(id, ++change); };
 
@@ -79,8 +80,13 @@ export const useTaskStore = defineStore('tasks', () => {
     others.value.set(id, null);
   }
 
-  /** The whole list as the server has it now. */
+  /** The whole list as the server has it now. An answer that is still on its way is older. */
   function replace(list: Task[]) {
+    lastRefresh++;
+    show(list);
+  }
+
+  function show(list: Task[]) {
     tasks.value = list.filter((t) => !t.archived).map(asSeen);
     loaded.value = true;
     error.value = '';
@@ -109,7 +115,6 @@ export const useTaskStore = defineStore('tasks', () => {
   // At once, so that no task is shown or changed in a workspace that is not its own.
   watch(() => useOpenWorkspaceStore().id, clear, { flush: 'sync' });
 
-  let lastRefresh = 0;
   async function refresh(): Promise<void> {
     const [mine, asked, here] = [++lastRefresh, change, workspace];
     const current = () => mine === lastRefresh && here === workspace;
@@ -122,7 +127,7 @@ export const useTaskStore = defineStore('tasks', () => {
     }
     if (!current()) return;
     const newer = (id: string) => (changedAt.get(id) ?? 0) > asked;
-    replace([...list.filter((t) => !newer(t.id)), ...tasks.value.filter((t) => newer(t.id))]);
+    show([...list.filter((t) => !newer(t.id)), ...tasks.value.filter((t) => newer(t.id))]);
   }
 
   /** Waits for a request that answers with the task and shows the answer, unless something newer has come. */
