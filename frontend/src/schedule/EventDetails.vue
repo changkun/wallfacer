@@ -31,7 +31,7 @@ const comes = computed(() => !!props.event.occurrence || Date.parse(props.event.
 const router = useRouter();
 const noting = useAction(async () => router.push(noteLink((await noteOf(props.event)).id)), { failed: 'The note was not opened.' });
 
-const repeats = computed(() => (props.event.occurrence ? 'One of a series' : ''));
+const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
 </script>
 
 <template>
@@ -39,19 +39,19 @@ const repeats = computed(() => (props.event.occurrence ? 'One of a series' : '')
     <header class="event__head">
       <h2 class="event__title">{{ title }}</h2>
       <EventActions :event="event" @edit="emit('edit', $event)" @deleted="emit('changed'); emit('close')" />
-      <button type="button" class="icon-btn sm" title="Close" aria-label="Close the event" @click="emit('close')"><AppIcon name="close" :size="14" /></button>
+      <button type="button" class="icon-btn sm" title="Close" aria-label="Close event" @click="emit('close')"><AppIcon name="close" :size="14" /></button>
     </header>
     <ul class="event__facts">
       <li title="When"><AppIcon name="routines" :size="13" /> {{ eventWhen(event, now) }}</li>
-      <li v-if="repeats" title="How often"><AppIcon name="refresh" :size="13" /> {{ repeats }}</li>
-      <li v-if="event.place" title="Where">
+      <li v-if="repeats" title="Repeats"><AppIcon name="refresh" :size="13" /> {{ repeats }}</li>
+      <li v-if="event.place" title="Location">
         <AppIcon name="pin" :size="13" /> <a v-if="isAddress(event.place)" :href="event.place" target="_blank" rel="noopener noreferrer">{{ event.place }}</a><template v-else>{{ event.place }}</template>
       </li>
       <li title="Calendar"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /> {{ calendar?.name ?? 'Unknown calendar' }}</li>
     </ul>
     <div class="event__ways">
-      <a v-if="event.call" class="btn" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join the call</a>
-      <button type="button" class="btn ghost" :disabled="noting.busy()" @click="noting.run()"><AppIcon name="notes" :size="14" /> Open its note</button>
+      <a v-if="event.call" class="btn" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join call</a>
+      <button type="button" class="btn ghost" :disabled="noting.busy()" @click="noting.run()"><AppIcon name="notes" :size="14" /> Open note</button>
     </div>
     <PlanField v-if="comes" :key="`${event.uid}/${event.occurrence}`" :event="event" @saved="emit('changed')" />
     <section v-if="event.people?.length" aria-label="People">

@@ -71,11 +71,11 @@ describe('work', () => {
 describe('what is missing is said', () => {
   const now = at(4, 9, 20);
   it.each<[Partial<EntryForm>, RegExp | '']>([
-    [{}, ''], [{ title: ' ' }, /what it is/], [{ day: '' }, /the day/], [{ to: '' }, /the time/], [{ allDay: true, from: '', to: '' }, ''],
-    [{ allDay: true, lastDay: '2027-01-03' }, /last day/], [{ again: true, until: '2027-01-03' }, /before it begins/],
-    [{ kind: 'task' }, /agent should do/], [{ kind: 'task', prompt: 'x', to: '' }, ''], [{ kind: 'task', prompt: 'x', from: '08:00' }, /still to come/],
+    [{}, ''], [{ title: ' ' }, /a title/], [{ day: '' }, /a date/], [{ to: '' }, /and time/], [{ allDay: true, from: '', to: '' }, ''],
+    [{ allDay: true, lastDay: '2027-01-03' }, /end date/], [{ again: true, until: '2027-01-03' }, /before the start/],
+    [{ kind: 'task' }, /Describe the task/], [{ kind: 'task', prompt: 'x', to: '' }, ''], [{ kind: 'task', prompt: 'x', from: '08:00' }, /in the future/],
     [{ kind: 'task', prompt: 'x', from: '08:00', again: true }, ''], [{ from: '08:00' }, ''],
-    [{ steps: { task: ' ' } }, /agent should do/], [{ steps: { task: ' ' }, from: '08:00', to: '09:00' }, ''], [{ steps: { task: ' ' }, from: '08:00', to: '09:00', again: true }, /agent should do/],
+    [{ steps: { task: ' ' } }, /Describe the task/], [{ steps: { task: ' ' }, from: '08:00', to: '09:00' }, ''], [{ steps: { task: ' ' }, from: '08:00', to: '09:00', again: true }, /Describe the task/],
   ])('%j', (over, want) => {
     if (want) expect(problemOfEntry(form(over), now)).toMatch(want);
     else expect(problemOfEntry(form(over), now)).toBe('');
