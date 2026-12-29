@@ -323,28 +323,39 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failReleaseChecks, nil)
 		return
 	}
+	result, refused := b.makeRelease(ctx, order, choice.Command, strings.TrimSpace(req.Notes+exception))
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	reply.JSON(w, http.StatusOK, result)
+}
+
+// makeRelease makes a release, with a tag that has the notes or with the command of the
+// repository, and has begin the hooks that come after it. The caller has begun it in
+// releases. Hooks that do not begin are a problem in the result, because the release is made.
+func (b *Board) makeRelease(ctx context.Context, order release.Order, command, notes string) (shipping.ReleaseResult, *refusal) {
 	var output string
 	var err error
-	if choice.Command != "" {
-		output, err = release.Command(ctx, order, choice.Command)
+	if command != "" {
+		output, err = release.Command(ctx, order, command)
 	} else {
-		err = release.Tag(ctx, order, strings.TrimSpace(req.Notes+exception))
+		err = release.Tag(ctx, order, notes)
 	}
 	logger.Handler.InfoContext(ctx, "release", "folder", order.Dir, "tag", order.Tag, "commit", order.Commit, "error", err)
-	if remote := b.remoteOf(req.Folder); remote != nil {
+	if remote := b.remoteOf(order.Dir); remote != nil {
 		b.shipped.Forget(shipping.Place{Repo: remote.Repo, Branch: order.Branch})
 	}
 	if err != nil {
-		failMakingRelease(w, r, err, output)
-		return
+		return shipping.ReleaseResult{}, notReleased(err, output)
 	}
 	b.released.Store(new(time.Now()))
 	result := shipping.ReleaseResult{Tag: order.Tag, Output: output}
-	if err := b.runner.Released(background, b.key, order.Dir, order.Tag); err != nil {
+	if err := b.runner.Released(context.WithoutCancel(ctx), b.key, order.Dir, order.Tag); err != nil {
 		logger.Handler.ErrorContext(ctx, "the hooks after a release do not begin", "folder", order.Dir, "tag", order.Tag, "error", err)
 		result.Problem = "The hooks for after a release did not all start."
 	}
-	reply.JSON(w, http.StatusOK, result)
+	return result, nil
 }
 
 // releasedBy returns whether a rule leaves releases to the owners of the organization, and
@@ -394,9 +405,9 @@ func (b *Board) checksFailed(ctx context.Context, order release.Order) bool {
 	})
 }
 
-// failMakingRelease answers a release that was not made. The output of the command,
-// or the answer of the remote, goes along.
-func failMakingRelease(w http.ResponseWriter, r *http.Request, err error, output string) {
+// notReleased says why a release was not made. The output of the command, or the answer of the
+// remote, goes along.
+func notReleased(err error, output string) *refusal {
 	for known, f := range map[error]failure{
 		release.ErrTagForm:     failReleaseVersion,
 		release.ErrTagExists:   failReleaseExists,
@@ -405,21 +416,22 @@ func failMakingRelease(w http.ResponseWriter, r *http.Request, err error, output
 		release.ErrNotReady:    failReleaseFolder,
 	} {
 		if errors.Is(err, known) {
-			fail(w, r, f, nil)
-			return
+			return &refusal{failure: f}
 		}
 	}
-	refused, isRefused := errors.AsType[*gitremote.Refused](err)
+	said := func(f failure, output string) *refusal {
+		return &refusal{failure: f, cause: err, details: map[string]any{"output": strings.TrimSpace(output)}}
+	}
+	remote, isRefused := errors.AsType[*gitremote.Refused](err)
 	switch {
 	case isRefused:
-		failGit(w, r, failReleaseRefused, err, refused.Output)
+		return said(failReleaseRefused, remote.Output)
 	case errors.Is(err, release.ErrNoTag):
-		failGit(w, r, failReleaseNoTag, err, output)
+		return said(failReleaseNoTag, output)
 	case errors.Is(err, release.ErrTagNotSent):
-		failGit(w, r, failReleaseTagHere, err, output)
+		return said(failReleaseTagHere, output)
 	case errors.Is(err, release.ErrCommand):
-		failGit(w, r, failReleaseCommand, err, cmp.Or(output, err.Error()))
-	default:
-		fail(w, r, failRelease, err)
+		return said(failReleaseCommand, cmp.Or(output, err.Error()))
 	}
+	return &refusal{failure: failRelease, cause: err}
 }
