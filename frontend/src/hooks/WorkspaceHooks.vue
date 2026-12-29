@@ -16,12 +16,11 @@ import { useResource } from '../ui/resource';
 import { useUiStore } from '../stores/ui';
 import HookForm from './HookForm.vue';
 import { fromFile, HOOK_FILE } from './hookFiles';
-import { isInstruction, labelOf, listOf, missingIn, ownList, withFound, withList, withoutList, type HooksPatch } from './hooks';
+import { isInstruction, labelOf, listOf, missingIn, momentsOf, ownList, withFound, withList, withoutList, type HooksPatch } from './hooks';
 import RepositoryHooks from './RepositoryHooks.vue';
 
 const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ asks: boolean; save: (patch: HooksPatch) => Promise<unknown> }>();
 
-const MOMENTS = Object.keys(HOOK_MOMENT) as HookMoment[];
 /** The repository whose lists are shown, or empty for those of the workspace. */
 const folder = ref('');
 /** The hook that is open, by its place in the list, which is behind the last one for a new one. */
@@ -47,7 +46,7 @@ const answer = (file: HookFile, what: 'allowed' | 'never') => call('PUT /hooks/t
 /** The repository that the lists shown are for, if it is only one. */
 const only = computed(() => folder.value || (props.workspace.folders.length === 1 ? props.workspace.folders[0] : ''));
 const offers = computed(() => missingIn(props.workspace, found.data.value ?? []).filter((f) => f.folder === only.value));
-const rows = computed(() => MOMENTS.map((moment) => {
+const rows = computed(() => momentsOf(props.workspace).map((moment) => {
   const brought = fromFile(props.workspace, files.data.value?.find((f) => f.folder === only.value), moment);
   // Beside a file, a list of the person is for that repository, also when there is only one.
   const place = brought || ownList(props.workspace, only.value, moment) ? only.value : folder.value;
