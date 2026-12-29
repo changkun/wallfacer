@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sync/errgroup"
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
@@ -49,18 +50,12 @@ func Read(ctx context.Context, folder, dir, from, to string, paths Paths) ([]Fil
 	if to != "" {
 		span = append(span, to)
 	}
-	tracked, err := list(ctx, dir, slices.Concat([]string{"diff", "--name-only", "--no-renames", "-z"}, span, []string{"--"})...)
+	changed, err := changedIn(ctx, dir, from, to)
 	if err != nil {
 		return nil, err
 	}
-	var untracked []string
-	if to == "" {
-		if untracked, err = list(ctx, dir, "ls-files", "-z", "--others", "--exclude-standard"); err != nil {
-			return nil, err
-		}
-	}
 	var files []File
-	for _, path := range paths.Of(append(tracked, untracked...)) {
+	for _, path := range paths.Of(slices.Concat(changed.Tracked, changed.Untracked)) {
 		if !strings.HasSuffix(path, "/") { // a repository inside the working copy, which does not land
 			files = append(files, File{Folder: folder, Path: path})
 		}
@@ -70,7 +65,7 @@ func Read(ctx context.Context, folder, dir, from, to string, paths Paths) ([]Fil
 	for i := range files {
 		f := &files[i]
 		prints.Go(func() (err error) {
-			f.Print, err = printOf(ctx, dir, span, f.Path, slices.Contains(untracked, f.Path))
+			f.Print, err = printOf(ctx, dir, span, f.Path, slices.Contains(changed.Untracked, f.Path))
 			return err
 		})
 	}
@@ -81,12 +76,12 @@ func Read(ctx context.Context, folder, dir, from, to string, paths Paths) ([]Fil
 	return files, nil
 }
 
-func list(ctx context.Context, dir string, args ...string) ([]string, error) {
-	out, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
-	if err != nil {
-		return nil, fmt.Errorf("list what has changed in %s: %w", dir, err)
+func changedIn(ctx context.Context, dir, from, to string) (gitchanges.Files, error) {
+	if to == "" {
+		return gitchanges.Since(ctx, dir, from)
 	}
-	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }), nil
+	between, err := gitchanges.Between(ctx, dir, from, to)
+	return gitchanges.Files{Tracked: between}, err
 }
 
 func printOf(ctx context.Context, dir string, span []string, path string, untracked bool) (string, error) {

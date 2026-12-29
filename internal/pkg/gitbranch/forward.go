@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 )
@@ -187,29 +188,16 @@ func move(ctx context.Context, repo, branch, from, to string, checkedOut func(fo
 // Blocking returns the files that differ between two commits and that the person
 // has changed in folder, or added there, without a commit.
 func Blocking(ctx context.Context, folder, from, to string) ([]string, error) {
-	list := func(args ...string) ([]string, error) {
-		// Without the option git writes what it learned into the index.
-		out, err := cmdexec.Git(folder, append([]string{"--no-optional-locks"}, args...)...).WithContext(ctx).OutputBytes()
-		if err != nil {
-			return nil, fmt.Errorf("git %s in %s: %w", args[0], folder, err)
-		}
-		return names(out), nil
-	}
-	coming, err := list("diff", "--name-only", "-z", "--no-renames", from, to, "--")
+	at, err := hashes(ctx, folder, from, to)
 	if err != nil {
 		return nil, err
 	}
-	changed, err := list("diff", "--name-only", "-z", "--no-renames", "HEAD", "--")
-	if err != nil {
+	coming, err := gitchanges.Between(ctx, folder, at[0], at[1])
+	if err != nil || len(coming) == 0 {
 		return nil, err
 	}
-	// Also those that git ignores: it would write over them.
-	added, err := list("ls-files", "-z", "--others")
-	if err != nil {
-		return nil, err
-	}
-	mine := slices.Concat(changed, added)
-	return slices.DeleteFunc(coming, func(name string) bool { return !slices.Contains(mine, name) }), nil
+	mine, err := gitchanges.Uncommitted(ctx, folder)
+	return slices.DeleteFunc(coming, func(name string) bool { return !slices.Contains(mine, name) }), err
 }
 
 // holder returns the folder that has the branch checked out, or "". It is busy
