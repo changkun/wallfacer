@@ -252,7 +252,7 @@ not repeated after a rebase, and then says "before 3 other changes came in".
   [direnv](https://direnv.net). Any change asks again.
 - **What is shown**: each command and instruction in full, by moment, and what differs from the version
   confirmed last. A file with characters that cannot be seen is refused, as in `shipchoice.Proposal`.
-- **The answers**: *Allow*, or *Never for this repository*; then the list of the workspace counts. They are in
+- **The answers**: *Allow*, or *Ignore*; then the list of the workspace counts. They are in
   `~/.wallfacer/hook-trust.json`, are about this computer and in no backup.
 - **Until then** nothing is skipped in silence. Automation starts no task there, a task at a moment waits, a
   landing leaves the line with the new problem `hooks`. One notice says so, also on a phone. The version
@@ -323,10 +323,10 @@ function, which moves from `internal/preview/proposal.go` to `internal/hooks`.
 ## Screens
 
 **Settings of the workspace**, page *Hooks*, in place of the check in *Shipping* and the preparation in *How
-the app starts*. Four rows: *After checkout*, *When the agent is done*, *Before it lands*, *After it
+the app starts*. Four rows: *After checkout*, *Agent done*, *Before it lands*, *After it
 landed*. Each has its hooks as chips and a `+`; the third also has the switch *Review*. A suggestion is a grey
 chip that one press takes. With several repositories a menu chooses all or one. Hooks of a repository have its
-glyph and are not edited here. Until they are confirmed the row has *Read and allow*, which opens what is in the
+glyph and are not edited here. Until they are confirmed the row has *Allow…*, which opens what is in the
 file below it. The address names the open file, so that a notice and a task that waits can link to it.
 
 **The open task, *Checks* of the overview**, one list ([Task Detail](console-redesign/task-detail.md)):

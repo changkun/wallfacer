@@ -58,13 +58,13 @@ it('shows all that the file has run, and allows it by one press', async () => {
       landing: [{ run: long }],
     },
   }), { hooks: { landing: [{ run: 'mine' }] } });
-  expect(texts(row())).toBe('neutron.yaml Read and allow');
+  expect(texts(row())).toBe('neutron.yaml Allow…');
   expect(at('Before merging')).toBe('Not allowed yet');
   expect(part()).toBeNull();
 
   await press(/^neutron\.yaml/);
   expect(lines()).toEqual([
-    'npm ci Name: Harmless Working directory: web Windows command: del /q * Rerun if changed: package-lock.json, web/.npmrc Time limit: 1h 30m',
+    'npm ci Name: Harmless Working directory: web Windows command: del /q * Watched files: package-lock.json, web/.npmrc Time limit: 1h 30m',
     'Agent Look at every new option. Then write a test. File access: Read and write Model: opus',
     'Agent Only read. File access: Read-only',
     long,
@@ -107,7 +107,7 @@ it('finds the difference of two lists also when only the order is another one', 
 it('leaves the file out for good, and takes it up again', async () => {
   const { server } = await settings(fileOf(), { hooks: { landing: [{ run: 'mine' }] } });
   await press(/^neutron\.yaml/);
-  await press('Never for this repository');
+  await press('Ignore');
   expect(server.sent(ANSWER)).toEqual([{ folder: '/srv/api', hash: 'h1', answer: 'never' }]);
   expect(texts(row())).toBe('neutron.yaml Ignored');
   expect(at('Before merging')).toBe('mine');
@@ -130,8 +130,8 @@ it('says why a file cannot be used, and does not offer to allow it', async () =>
   expect(texts(row())).toBe('neutron.yaml Not valid');
   expect(at('After checkout')).toBe('Not allowed yet');
   await press(/^neutron\.yaml/);
-  expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Never for this repository'); // and not that all of it was removed
-  expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Never for this repository']);
+  expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Ignore'); // and not that all of it was removed
+  expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Ignore']);
 });
 
 it('has a list of the person for one moment in place of that of the file, until it is reset', async () => {
@@ -188,5 +188,5 @@ it('says when the files could not be loaded, and has them after another try', as
   expect(document.querySelector('[aria-label="Before merging"]')).toBeNull();
   server.answers({ 'GET /hooks': { files: [fileOf()] } });
   await press('Try again');
-  expect(texts(row())).toBe('neutron.yaml Read and allow');
+  expect(texts(row())).toBe('neutron.yaml Allow…');
 });

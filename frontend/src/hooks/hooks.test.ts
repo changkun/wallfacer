@@ -115,21 +115,21 @@ it('has the hooks of a new working copy, with the files that make them run again
   await add('After checkout');
   await fill(field('Command'), 'npm ci');
   await press('More options');
-  await fill(field('Rerun if changed'), ' package-lock.json, .npmrc ,');
+  await fill(field('Watched files'), ' package-lock.json, .npmrc ,');
   await press('Save');
   const install = { run: 'npm ci', again: ['package-lock.json', '.npmrc'] };
   expect(saved()).toEqual([{ hooks: { landing: [{ run: 'make check' }], made: [install] } }]);
   expect(hooks('After checkout')).toEqual(['npm ci']);
 
   await press('npm ci');
-  expect((field('Rerun if changed') as HTMLInputElement).value).toBe('package-lock.json, .npmrc');
-  await fill(field('Rerun if changed'), '');
+  expect((field('Watched files') as HTMLInputElement).value).toBe('package-lock.json, .npmrc');
+  await fill(field('Watched files'), '');
   await press('Save');
   expect(saved().at(-1)).toEqual({ hooks: { landing: [{ run: 'make check' }], made: [{ run: 'npm ci' }] } });
 
   await press('make check');
   await press('More options');
-  expect(() => field('Rerun if changed')).toThrow(); // it runs each time
+  expect(() => field('Watched files')).toThrow(); // it runs each time
 });
 
 it('has the hooks for after a merge, whose commands can read secrets', async () => {
@@ -160,13 +160,13 @@ it('has a new task follow a merge, which has the limits of a task', async () => 
 
 it('has the hooks for after a release where a version tag makes one', async () => {
   await settings(['/srv/api']);
-  expect(row('After a release')).toBeNull();
+  expect(row('After release')).toBeNull();
   document.body.innerHTML = '';
   await settings(['/srv/api'], { released: [{ run: 'npm publish' }] }); // they are there, whatever makes a release
-  expect(hooks('After a release')).toEqual(['npm publish']);
+  expect(hooks('After release')).toEqual(['npm publish']);
   document.body.innerHTML = '';
   const { saved } = await settings(['/srv/api'], {}, {}, { release: 'tag' });
-  await add('After a release');
+  await add('After release');
   await fill(field('Command'), 'npm publish');
   await press('Save');
   expect(saved()).toEqual([{ hooks: { released: [{ run: 'npm publish' }] } }]);
@@ -200,7 +200,7 @@ it('takes an instruction for an agent once there is work to look at', async () =
   expect(() => control('Agent', row('After checkout'))).toThrow();
   await press('Cancel');
 
-  await add('When the agent is done');
+  await add('Agent done');
   await fill(field('Command'), 'make test');
   await press('Agent');
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
@@ -211,7 +211,7 @@ it('takes an instruction for an agent once there is work to look at', async () =
   await press('Save');
   const simplify = { ask: 'Simplify it.\nThe tests stay.', changes: true };
   expect(saved()).toEqual([{ hooks: { done: [simplify] } }]);
-  expect(hooks('When the agent is done')).toEqual(['Simplify it.']);
+  expect(hooks('Agent done')).toEqual(['Simplify it.']);
 
   await press('Simplify it.');
   expect(control('Read and write').getAttribute('aria-pressed')).toBe('true');

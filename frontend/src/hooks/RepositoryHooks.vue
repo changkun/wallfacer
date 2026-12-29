@@ -41,7 +41,7 @@ async function answer(what: 'allowed' | 'never') {
     <AppIcon name="file" :size="14" />
     <span class="mono repo-hooks__file">{{ HOOK_FILE }}</span>
     <span v-if="name" class="repo-hooks__name">{{ name }}</span>
-    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Not valid' : 'Read and allow' }}</span>
+    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Not valid' : 'Allow…' }}</span>
     <span v-else class="repo-hooks__state">{{ file.state === 'allowed' ? 'Allowed' : 'Ignored' }}</span>
     <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />
   </button>
@@ -61,7 +61,7 @@ async function answer(what: 'allowed' | 'never') {
     </section>
     <p v-if="answering.error.value" class="repo-hooks__fault" role="alert">{{ answering.error.value }}</p>
     <div class="repo-hooks__foot">
-      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :disabled="answering.busy()" @click="answer('never')">Never for this repository</button>
+      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :disabled="answering.busy()" @click="answer('never')">Ignore</button>
       <button v-if="file.state !== 'allowed' && !file.fault" type="button" class="btn" :class="{ ghost: !asks }" :disabled="answering.busy()" @click="answer('allowed')">Allow</button>
     </div>
   </div>
