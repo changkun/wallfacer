@@ -108,7 +108,7 @@ func (h Hook) Seen(dir string) (string, error) {
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return "", fmt.Errorf("read whether a file has changed: %w", err)
 		}
-		fmt.Fprintf(sum, "%s %t %d\n%s", name, err == nil, len(content), content)
+		_, _ = fmt.Fprintf(sum, "%s %t %d\n%s", name, err == nil, len(content), content) // a sum takes everything
 	}
 	return hex.EncodeToString(sum.Sum(nil)[:8]), nil
 }
