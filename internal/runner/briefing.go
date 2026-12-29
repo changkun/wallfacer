@@ -19,12 +19,16 @@ import (
 // knows the conversation, and everything, for one that does not.
 type briefing struct{ news, all string }
 
+// foldersOfWallfacer follows all that names a folder outside the work. Agents have begun their
+// answers with what they found in these, and the person did not know what they meant.
+const foldersOfWallfacer = "These folders for pages, messages and notes belong to Wallfacer and not to the work. Do not mention them in your answer, nor that you looked into them."
+
 // brief reads what was said to the task and puts it into words, for the first agent and for
 // the others. What another task asks is the affair of the first one: the others get what it
 // answers.
 func (x *taskRun) brief(given []store.Message) {
 	task, folder := x.task, x.store.FilesOf(x.id)
-	beside := paragraphs(page.Of(x.store.DataDir()).Tell(), x.store.Projects().Tell(task.Project), x.r.tellOfSpecs(x.taskRecord), x.r.tellOfOthers(x.taskRecord), x.r.tellOfNotes(x.taskRecord, task))
+	beside := paragraphs(page.Of(x.store.DataDir()).Tell(), x.store.Projects().Tell(task.Project), x.r.tellOfSpecs(x.taskRecord), x.r.tellOfOthers(x.taskRecord), x.r.tellOfNotes(x.taskRecord, task), foldersOfWallfacer)
 	x.first.news, x.first.all = promptsFor(task, folder, beside, given)
 	said := sayMessages(slices.DeleteFunc(slices.Clone(given), func(m store.Message) bool { return m.From.Kind == store.FromTask }), folder)
 	x.others = briefing{news: said, all: paragraphs(folder.Tell(task.Prompt, task.Files), beside, said)}
@@ -52,7 +56,9 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	if w.judges && w.role.Slug != agents.Testing.Slug {
 		verdict = howToJudge
 	}
-	fresh = paragraphs(about.all, x.sayCrew(w), x.sayAnswers(in.Answers), now, handing, verdict)
+	shows, bringUpToDate := x.sayEvidence(w)
+	fresh = paragraphs(about.all, shows, x.sayCrew(w), x.sayAnswers(in.Answers), now, handing, verdict)
+	w.fresh = fresh
 
 	fromOthers := slices.DeleteFunc(slices.Clone(in.Answers), func(a flow.Answer) bool { return w.knows[a.Agent] == a.Text })
 	news := about.news
@@ -65,7 +71,7 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	if prompt = paragraphs(news, x.sayAnswers(fromOthers), now, handing); prompt == "" {
 		prompt = goOnPrompt
 	}
-	prompt = paragraphs(prompt, verdict)
+	prompt = paragraphs(prompt, bringUpToDate, verdict)
 
 	w.knowsNews, w.knowsHanding = true, len(in.HandsTo) > 0
 	for _, a := range in.Answers {

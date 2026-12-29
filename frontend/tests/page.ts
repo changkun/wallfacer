@@ -245,7 +245,7 @@ export function textsIn(el: Element): string {
 
 /** The control with that name, as a person or a screen reader would find it. */
 export function control(name: string | RegExp, within: ParentNode = document): HTMLElement {
-  const found = [...within.querySelectorAll<HTMLElement>('button, a, [role="option"], [role^="menuitem"], [role="switch"]')].find((el) => {
+  const found = [...within.querySelectorAll<HTMLElement>('button, summary, a, [role="option"], [role^="menuitem"], [role="switch"]')].find((el) => {
     const label = (el.getAttribute('aria-label') ?? wordsOf(el)).replace(/\s+/g, ' ').trim();
     return typeof name === 'string' ? label === name : name.test(label);
   });

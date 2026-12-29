@@ -93,6 +93,10 @@ func deepCloneTask(t *Task) Task {
 		scheduledAt := *t.ScheduledAt
 		cp.ScheduledAt = &scheduledAt
 	}
+	if t.QueuedAt != nil {
+		queuedAt := *t.QueuedAt
+		cp.QueuedAt = &queuedAt
+	}
 	if t.LastFetchErrorAt != nil {
 		lastFetchErrorAt := *t.LastFetchErrorAt
 		cp.LastFetchErrorAt = &lastFetchErrorAt

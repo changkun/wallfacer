@@ -29,6 +29,12 @@ async function open<Call extends string>(over: Partial<Note>, answers?: Answers<
   return { ...server, change: (to: Partial<Note>) => (now = { ...now, ...to }) };
 }
 
+it('has the event only by its time and place while the note has its name', async () => {
+  await open({ name: 'Planning', event: { calendar: 'c', uid: 'u', title: 'Planning', start: new Date(2026, 11, 21, 10).toISOString(), end: new Date(2026, 11, 21, 11).toISOString(), place: 'Room 2' } });
+  expect(says('Event')).not.toContain('Planning');
+  expect(says('Event')).toMatch(/ · Room 2$/);
+});
+
 it('says which event the note comes from, and who was there', async () => {
   await open({
     people: ['Anna', 'Bob'],
@@ -40,19 +46,25 @@ it('says which event the note comes from, and who was there', async () => {
   expect(part('Created')).toBeNull();
 });
 
+/** Opens the one with this title. */
+const unfold = (title = 'Add a search') => press(new RegExp(`^${title}`), part('Proposals')!);
+
 describe('a proposal', () => {
-  it('shows for whom it is, what the agent would be told, and the sentence it comes from', async () => {
-    await open({ proposals: [aProposal({ for: 'Bob', prompt: `Add a search to the **list**. ${'It looks at the titles. '.repeat(10)}` })] });
-    expect(says('Proposals')).toContain('For Bob');
+  it('is its title and for whom it is, and opens to what the agent would be told and the sentence it comes from', async () => {
+    await open({ proposals: [aProposal({ for: 'Bob' }), aProposal({ id: 'p2', title: 'New logo' })] });
+    expect(says('Proposals')).toBe('ProposalsAdd a search For BobNew logo');
+    await unfold();
     expect(says('Proposals')).toContain('Add a search to the list.');
-    expect(says('Proposals')).toContain('“We need a search.”');
-    expect(says('Proposals')).not.toContain('Not found');
-    await press('Show all');
     expect(part('Proposals')!.querySelector('strong')!.textContent).toBe('list');
+    expect(says('Proposals')).toContain('“We need a search.”');
+    expect(says('Proposals')).not.toContain('not found');
+    await unfold();
+    expect(says('Proposals')).toBe('ProposalsAdd a search For BobNew logo');
   });
 
   it('says when its sentence was not found, and that something like it is there', async () => {
     await open({ proposals: [aProposal({ found: false, same: { kind: 'task', id: 't7' } })] }, { 'GET /tasks/t7': aTask({ id: 't7', title: 'Search in the list' }) });
+    await unfold();
     expect(says('Proposals')).toContain('Quote not found in the note');
     expect(says('Proposals')).toContain('A similar task exists');
     expect(control('Search in the list').getAttribute('href')).toContain('t7');
@@ -63,6 +75,7 @@ describe('a proposal', () => {
       'GET /tasks/t1': aTask({ id: 't1', title: 'Add a search', status: 'in_progress' }),
     });
     server.answers({ [`POST ${P1}/task`]: () => server.change({ proposals: [aProposal({ task: 't1' })] }) });
+    await unfold();
     await press('Create task');
     expect(server.sent(`POST ${P1}/task`)).toHaveLength(1);
     expect(part('Proposals')).toBeNull();
@@ -71,6 +84,7 @@ describe('a proposal', () => {
 
   it('stays when the task was not made', async () => {
     await open({ proposals: [aProposal()] }, { [`POST ${P1}/task`]: new Refusal(500, 'The task could not be saved.', 'task_not_saved') });
+    await unfold();
     await press('Create task');
     expect(useToastStore().toasts.map((t) => t.message)).toEqual([expect.stringContaining('The task was not created.')]);
     expect(says('Proposals')).toContain('Add a search');
@@ -78,6 +92,7 @@ describe('a proposal', () => {
 
   it('is to do again when its task is gone', async () => {
     await open({ proposals: [aProposal({ task: 't1' })] }, { 'GET /tasks/t1': new Refusal(404, 'There is no such task.') });
+    await unfold();
     expect(says('Proposals')).toContain('Its task was deleted or is not visible to you.');
     expect(part('Created')).toBeNull();
   });
@@ -85,21 +100,23 @@ describe('a proposal', () => {
   it('can be dismissed and taken back', async () => {
     const server = await open({ proposals: [aProposal()] });
     server.answers({ [`PUT ${P1}`]: ({ dismissed }: { dismissed: boolean }) => server.change({ proposals: [aProposal({ dismissed })] }) });
+    await unfold();
     await press('Dismiss');
-    expect(says('Proposals')).toContain('No open proposals.');
+    expect(says('Proposals')).toBe('Proposals1 dismissed');
     await press('1 dismissed');
     await press('Restore “Add a search”');
     expect(server.sent(`PUT ${P1}`)).toEqual([{ dismissed: true }, { dismissed: false }]);
-    expect(control('Create task')).toBeTruthy();
+    expect(control(/^Add a search/, part('Proposals')!)).toBeTruthy();
   });
 
   it('says that an agent may start at once when the workspace gives tasks to agents by itself', async () => {
     await open({ proposals: [aProposal()] });
+    await unfold();
     expect(says('Proposals')).not.toContain('may start');
     const workspace = useOpenWorkspaceStore();
     workspace.state = { ...workspace.state, automation: { ...workspace.state?.automation, autoimplement: true } } as never;
     await settle();
-    expect(says('Proposals')).toContain('New tasks may start automatically');
+    expect(says('Proposals')).toContain('The task may start automatically');
   });
 });
 
@@ -109,6 +126,7 @@ describe('the chat', () => {
 
   it('gets a proposal as the beginning of a message, which is not sent', async () => {
     const server = await open({ proposals: [aProposal()] });
+    await unfold();
     await press('Discuss');
     expect(draft()).toBe('About “Add a search” from the note “Planning” (2026-12-21-planning):\n\nAdd a search to the **list**.');
     expect(useChatWindowStore().open).toBe(true);
@@ -117,12 +135,14 @@ describe('the chat', () => {
 
   it('is asked for a spec, which does not name the note', async () => {
     await open({ proposals: [aProposal({ kind: 'spec' })] });
+    await unfold();
     await press('Create spec');
     expect(draft()).toBe('Write a spec with the title “Add a search”.\n\nAdd a search to the **list**.');
   });
 
   it('is asked for a spec also when the agent proposed a task', async () => {
     await open({ proposals: [aProposal()] });
+    await unfold();
     await press('More for “Add a search”');
     await press('Create spec instead');
     expect(draft()).toContain('Write a spec with the title “Add a search”.');

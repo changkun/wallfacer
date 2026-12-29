@@ -21,6 +21,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -91,6 +93,48 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 			t.Fatalf("%d tasks run at once (%d started), want 1", a.s.CountRegularInProgress(), n)
 		}
 		must(t, a.s.ForceUpdateTaskStatus(t.Context(), want, store.TaskStatusDone))
+	}
+}
+
+// A task that a person starts while there is no room starts as soon as there is: on the next
+// server too, although the workspace starts none by itself, and whatever its date and what it
+// depends on. The first one is first, and one that they took back stays.
+func TestAutomation_StartsWhatAPersonHasQueued(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	create := func(opts store.TaskCreateOptions) uuid.UUID {
+		t.Helper()
+		opts.Prompt = "p"
+		task, err := a.s.CreateTaskWithOptions(t.Context(), opts)
+		must(t, err)
+		return task.ID
+	}
+	busy, open := a.seed(t, store.TaskStatusInProgress, "s"), a.seed(t, store.TaskStatusBacklog, "")
+	first := create(store.TaskCreateOptions{DependsOn: []string{open.String()}, ScheduledAt: new(time.Now().Add(time.Hour))})
+	taken, second := create(store.TaskCreateOptions{}), create(store.TaskCreateOptions{})
+	due := create(store.TaskCreateOptions{ScheduledAt: new(time.Now())}) // starts by itself
+	must(t, errors.Join(a.s.UpdateTaskPosition(t.Context(), due, -200), a.s.UpdateTaskPosition(t.Context(), second, -100)))
+	for _, id := range []uuid.UUID{first, taken, second} {
+		waitForClock(t)
+		wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusOK, `"queued_at":"`)
+	}
+	wantReply(t, a.patch(taken, `{"status":"backlog"}`), http.StatusOK, `"status":"backlog"`)
+	if at := a.task(t, taken).QueuedAt; at != nil {
+		t.Errorf("the task is still queued, at %v", at)
+	}
+
+	next := a.restart(t)
+	next.openStore(t)
+	next.automate(t)
+	for _, step := range []struct{ ends, starts uuid.UUID }{{busy, first}, {first, second}, {second, due}} {
+		if n := next.s.CountRegularInProgress(); n != 1 {
+			t.Fatalf("%d tasks run at once, want 1", n)
+		}
+		must(t, next.s.ForceUpdateTaskStatus(t.Context(), step.ends, store.TaskStatusDone))
+		waittest.For(t, waitLimit, func() bool { return slices.Contains(next.r.RunCalls(), step.starts) })
+	}
+	if got := next.r.RunCalls(); !slices.Equal(got, []uuid.UUID{first, second, due}) {
+		t.Errorf("%v have started, want %s, %s and then %s", got, first, second, due)
 	}
 }
 
@@ -348,6 +392,54 @@ func submitsFinishedWork(t *testing.T, session string) {
 			t.Errorf("a task %s is %s, want it to wait", name, got)
 		}
 	}
+}
+
+// TestAutomation_LeavesWhatWasNotCheckedToThePerson although the test has passed: the task waits,
+// it and the notice say why, and only the person can accept it.
+func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
+	shown := evidence.Entry{Given: 1, Says: "It parses", By: evidence.Output, Run: "tally parse", After: "ok"}
+	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+		wantReply(t, a.do(http.MethodPut, "/automation", `{"autosubmit":true}`), http.StatusOK, "")
+		repo := newRepo(t)
+		for name, test := range map[string]struct {
+			criteria string
+			shows    []evidence.Entry
+			count    evidence.Count
+		}{
+			"all of it":            {"It parses", []evidence.Entry{shown}, evidence.Count{Shown: 1}},
+			"not what it found":    {"It parses", []evidence.Entry{shown, {Says: "It is fast", By: evidence.None}}, evidence.Count{Shown: 1, NotChecked: 1}},
+			"nothing of its agent": {"It parses\nIt is fast", nil, evidence.Count{NotChecked: 2}},
+		} {
+			id := a.seedWith(t, store.TaskStatusBacklog, "sess-1", repo, repo)
+			must(t, a.s.EditTask(t.Context(), id, store.TaskEdit{Criteria: &test.criteria}))
+			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
+			if test.shows != nil {
+				must(t, a.s.KeepEvidence(t.Context(), id, test.shows, nil))
+			}
+			must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, "pass"))
+			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+			time.Sleep(aMoment)
+
+			task := a.task(t, id)
+			if task.Evidence != test.count {
+				t.Errorf("%s: the task has %+v, want %+v", name, task.Evidence, test.count)
+			}
+			if test.count.NotChecked == 0 {
+				if task.Status != store.TaskStatusCommitting {
+					t.Errorf("%s: the task is %s", name, task.Status)
+				}
+				wantTold(t, told())
+				continue
+			}
+			if task.Status != store.TaskStatusWaiting {
+				t.Errorf("%s: the task is %s", name, task.Status)
+			}
+			wantTold(t, told(), notice.Notice{
+				Title: "add a parser", Text: "Some requirements were not checked. Have the agent check them, or merge the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
+			})
+			wantReply(t, a.post(id, "/done", ""), http.StatusOK, "ok")
+		}
+	})
 }
 
 // A test that ended without an answer says nothing about the work. No

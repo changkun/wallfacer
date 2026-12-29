@@ -72,7 +72,7 @@ func Move(ctx context.Context, from, to Place, settle func() error) (Moved, erro
 	}
 	moved := Moved{Specs: count(files), Files: to.inGit(files)}
 	within, _ := to.Within()
-	if _, err := to.Commit(ctx, fmt.Sprintf("%s: add %d specs", within, moved.Specs), files, Change{}); err != nil {
+	if _, err := to.Commit(ctx, to.Person(ctx), fmt.Sprintf("%s: add %d specs", within, moved.Specs), files, Change{}); err != nil {
 		slog.Warn("spec: the specs are in the folder and not committed", "folder", to.Folder, "err", err)
 	}
 	from.clear(ctx, files)
@@ -207,7 +207,7 @@ func (p Place) clear(ctx context.Context, files []string) {
 		}
 		removeEmpty(p, file)
 	}
-	if _, err := p.Commit(ctx, "specs: moved to the repository", files, Change{}); err != nil {
+	if _, err := p.Commit(ctx, p.Person(ctx), "specs: moved to the repository", files, Change{}); err != nil {
 		slog.Warn("spec: that the specs were moved is not among their versions", "folder", p.Folder, "err", err)
 	}
 }

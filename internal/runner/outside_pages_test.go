@@ -33,6 +33,9 @@ func TestEdge_AnAgentWritesAPage(t *testing.T) {
 			if told := b.told(0); strings.Count(told, pages.Tell()) != 1 {
 				t.Errorf("the agent is told %q, want once where pages go", told)
 			}
+			if told := b.told(0); strings.Count(told, "Do not mention them in your answer") != 1 || strings.Index(told, "Do not mention them") < strings.Index(told, pages.Dir()) {
+				t.Errorf("the agent is told %q, want after the folders that they are not for the answer", told)
+			}
 			if files, err := pages.List(); err != nil || len(files) != 1 || files[0].Path != "Release plan.html" {
 				t.Errorf("the workspace has the pages %+v, %v", files, err)
 			}

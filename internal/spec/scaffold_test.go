@@ -5,6 +5,7 @@ package spec
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -92,6 +93,34 @@ func TestScaffold_Defaults(t *testing.T) {
 	}
 	if s, err := ParseFile(path); err != nil || strings.TrimSpace(s.Author) == "" {
 		t.Errorf("the spec has no author (%v):\n%s", err, data)
+	}
+}
+
+// The author of a spec is whom its folder names, wherever the server was started.
+func TestScaffold_AuthorOfTheFolder(t *testing.T) {
+	scaffoldChdir(t)
+	folder := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.name", "Ada"}} {
+		if out, err := exec.Command("git", append([]string{"-C", folder}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	path, err := Scaffold(ScaffoldOptions{Place: In(folder, Usual), Path: "specs/local/foo.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := ParseFile(path); err != nil || s.Author != "Ada" {
+		t.Errorf("the author is %q, %v", s.Author, err)
+	}
+	plain := filepath.Join(folder, "specs", "local", "plain.md")
+	if err := os.WriteFile(plain, []byte("# Plain\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (File{Place: In(folder, Usual), Path: "specs/local/plain.md", Abs: plain}).Adopt(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := ParseFile(plain); err != nil || s.Author != "Ada" {
+		t.Errorf("the author of a document that became a spec is %q, %v", s.Author, err)
 	}
 }
 

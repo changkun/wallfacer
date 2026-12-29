@@ -26,7 +26,7 @@ The marks are the same everywhere in Wallfacer. On the board a card has none whe
 | **Waiting** | Tasks that wait for you: the agent has finished, has a question or did not respond, or the task has failed. |
 | **Done** | Finished and cancelled tasks. Under them stand the archived ones. |
 
-The header of **In progress** names how many tasks may run at the same time. The number is set for all workspaces under Settings › Execution and can differ for each workspace; see [Workspaces](workspaces.md).
+The header of **In progress** names how many tasks may run at the same time; select it to change the number for this workspace. The number for all others is under Settings › Execution; see [Workspaces](workspaces.md).
 
 A column with nothing in it is a narrow strip. A press opens it, and a card can be dropped on it.
 
@@ -49,7 +49,9 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **Starts** | Manually or by the automation, at a date and time, or repeatedly as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 | **Blocked by** | Tasks whose work has to be merged first. |
 
-**More options** has the acceptance criteria, which a test checks, the model, and a budget.
+**More options** holds the requirements, the model, and a budget.
+
+**Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Requirements](#requirements). Tests and reviews go by them too. You can leave the field empty: the agent then lists what your text asks for.
 
 **Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The open task shows what is used, as in "31 of 45 min". Once it is all, the card shows it too, in the color of a warning. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
 
@@ -89,7 +91,7 @@ Whether an agent can look at a picture depends on its model.
 
 Drag it into **In progress**, press **Start** (▷) on its card, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
-A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. A start by the automation also needs room: no more tasks run than the limit allows.
+A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. No more tasks run than the limit allows. A task that you start beyond it is queued: its card says **Starts next**, and it starts when another task ends, before the ones that the automation would start. This also holds after a restart of Wallfacer.
 
 ## What you can do with a task
 
@@ -98,6 +100,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | Task | Actions |
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to top**, **Delete** |
+| in the backlog, starts next | **Remove from queue** in place of **Start** |
 | in progress | **Cancel**, **Delete** |
 | waiting | **Accept**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Remove from queue** |
@@ -107,7 +110,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | archived | **Unarchive**, **Delete** |
 
 - **Accept** accepts the work, so that it goes onto its branch; see [Merging](#merging).
-- **Remove from queue** takes the work out of the queue again. The task waits for you as before.
+- **Remove from queue** takes the work out of the queue again. The task waits for you as before. For a task in the backlog that starts next, it takes back the start.
 - **Resume** goes on in the same session of the agent.
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
@@ -133,7 +136,7 @@ Work that was accepted is not lost and does not fail. If it cannot be merged, th
 | The card says | What you can do |
 |---|---|
 | **Needs a commit message** | No agent could write one. **Accept** asks you for it. |
-| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
+| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit these changes** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
 | **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
@@ -193,13 +196,31 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 | Tab | What it shows |
 |---|---|
 | **Overview** | The text of the task and the last answer of the agent. |
-| **Activity** | What the agent did, step by step, with a summary for each phase of its work. The output can also be read as it came. |
+| **Activity** | What the agent did, step by step, with your messages between the steps and a summary for each phase of its work. The output can also be read as it came. |
 | **Changes** | The commits of the task and all changes against the base branch, file by file. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
-| **Verification** | The result of the test and the rounds of the review. |
+| **Verification** | The [requirements](#requirements) and how the agent checked them, the result of the test and the rounds of the review. |
 | **History** | How long each part of the work took, every event with its time, what the work has cost, and earlier runs and texts. |
 
 A task in the backlog has only **Overview** and **History**.
+
+### Requirements
+
+An agent that has changed files shows how it checked its work. **Verification** has a line for each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
+
+| At the end of the line | What there is |
+|---|---|
+| **Screenshot** | A picture of something that is seen on a screen |
+| **Test** | A command that runs a test, and what it printed. For a fault, ✕ → ✓ means that there is also what it printed before the change |
+| **Output** | Another command, and what it printed |
+| **Not checked** | Nothing. The reason is below the line if the agent has given one |
+| **Before the last change** | The agent has changed files since, and has not checked it again |
+
+Press a line to see the picture or the output.
+
+All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
+
+An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
 ### Writing to the agent
 

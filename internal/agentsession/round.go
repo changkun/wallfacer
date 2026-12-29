@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // A CommitMessageGenerator writes the message of a commit in the workspace of a snapshot.
@@ -91,13 +92,14 @@ func SnapshotSpecs(ctx context.Context, places []spec.Place) []spec.Snapshot {
 // there now.
 func SpecsWritten(ctx context.Context, before spec.Snapshot) (WrittenSpecs, error) {
 	files, err := before.Written(ctx)
-	return WrittenSpecs{Place: before.Place, files: files}, err
+	return WrittenSpecs{Place: before.Place, files: files, by: before.By}, err
 }
 
 // WrittenSpecs are the files of a place that a round has written.
 type WrittenSpecs struct {
 	Place spec.Place
 	files []string
+	by    workcopy.Person
 }
 
 // A Round is a message of the user and the reply to it.
@@ -138,7 +140,7 @@ func (w WrittenSpecs) Commit(ctx context.Context, round Round, generate CommitMe
 		generated = w.generateMessage(ctx, round, slices.Concat(w.files, stale.Specs()), generate)
 	}
 	message := buildPlanCommitMessage(generated, round.Reply, primaryPlanPath(w.files), n, round.Thread)
-	committed, err := w.Place.Commit(ctx, message, w.files, round.Change.And(stale))
+	committed, err := w.Place.Commit(ctx, w.by, message, w.files, round.Change.And(stale))
 	if err != nil || len(committed) == 0 {
 		return 0, err
 	}

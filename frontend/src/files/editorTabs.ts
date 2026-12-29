@@ -2,7 +2,7 @@
 // here and not in the editor, so that nothing is lost when another page is opened.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { basename, parentOf } from '../lib/paths';
+import { basename, movedTo, parentOf } from '../lib/paths';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useDialogStore } from '../ui/dialog';
 import { pageName } from './pages';
@@ -212,6 +212,22 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     all.value.splice(all.value.indexOf(tab), 1);
   }
 
+  const filesIn = (path: string) => tabs.value.filter((t) => movedTo(t.path, path, '') !== null);
+  /** Whether something that is not saved was written in a file, or in one of a folder. */
+  const isEditedIn = (path: string) => filesIn(path).some(edited);
+  /** Closes a file that was deleted, or those of a folder. */
+  const forget = (path: string) => { for (const tab of filesIn(path)) drop(tab.path); };
+
+  /** Keeps what is open, and what was written in it, when a file or a folder gets another name. */
+  function move(from: string, to: string) {
+    const top = activeId.value;
+    for (const tab of filesIn(from)) {
+      tab.path = movedTo(tab.path, from, to)!;
+      if (tab.state === 'loading') void look(tab); // the answer would be for the name before
+    }
+    chosen.value = movedTo(top, from, to) ?? top;
+  }
+
   let restored = false;
   /** Opens the files again that were open when the page was left. */
   function restore() {
@@ -240,6 +256,6 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
 
   return {
     tabs, activeId, wanted, repositories, find, isDirty, labelFor,
-    openFile, lookAgain, setText, save, overwrite, reload, retry, close, drop, restore,
+    openFile, lookAgain, setText, save, overwrite, reload, retry, close, drop, isEditedIn, forget, move, restore,
   };
 });

@@ -384,6 +384,9 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ExplorerStream":      {board: (*handler.Board).ExplorerStream},
 		"ExplorerReadFile":    {board: (*handler.Board).ExplorerReadFile},
 		"ExplorerWriteFile":   {board: (*handler.Board).ExplorerWriteFile, bodyLimit: constants.BodyLimitFile},
+		"ExplorerCreate":      {board: (*handler.Board).ExplorerCreate},
+		"ExplorerRename":      {board: (*handler.Board).ExplorerRename},
+		"ExplorerDelete":      {board: (*handler.Board).ExplorerDelete},
 		"ExplorerFileStream":  {board: (*handler.Board).ExplorerFileStream},
 		"ExplorerTaskPrompts": {board: (*handler.Board).ExplorerTaskPrompts},
 
@@ -428,6 +431,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"GetEvents":         {board: handler.WithTask((*handler.Board).GetEvents)},
 		"SubmitFeedback":    {board: handler.WithTask((*handler.Board).SubmitFeedback), bodyLimit: constants.BodyLimitFeedback, needsFolder: true},
 		"TakeMessageBack":   {board: handler.WithTask((*handler.Board).TakeMessageBack)},
+		"GetEvidence":       {board: handler.WithTask((*handler.Board).GetEvidence)},
+		"ServeEvidence":     {board: handler.WithTask((*handler.Board).ServeEvidence)},
 		"ListTaskComments":  {board: handler.WithTask((*handler.Board).ListTaskComments)},
 		"BeginTaskComment":  {board: handler.WithTask((*handler.Board).BeginTaskComment)},
 		"AnswerTaskComment": {board: handler.WithTask((*handler.Board).AnswerTaskComment)},

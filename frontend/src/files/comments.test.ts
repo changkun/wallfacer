@@ -116,6 +116,27 @@ describe('a comment on code', () => {
     useTaskStore().replace([aTask({ id: 't1', status: 'backlog' })]);
     await settle();
     expect(control('In the backlog').getAttribute('href')).toBe('/board?task=t1');
+    useTaskStore().replace([aTask({ id: 't1', status: 'backlog', queued_at: '2026-12-25T10:00:00Z' })]);
+    await settle();
+    expect(control('Starts next').getAttribute('href')).toBe('/board?task=t1');
+  });
+  it('that a task has answered leads there until its work is merged', async () => {
+    const answer = said('b', 'Changed it to b().', { agent: true, at: '2026-12-25T10:00:00Z' });
+    threads = [on('c1', 'answered', { task: 't1', said: [said('a', 'Rename it.'), answer] })];
+    await open();
+    await press('Show 1 comment on line 3');
+    const link = () => [...cards()[0].querySelectorAll('a')].map((a) => `${a.textContent} ${a.getAttribute('href')}`);
+    const linksWith = async (task: Parameters<typeof aTask>[0]) => {
+      useTaskStore().replace([aTask({ id: 't1', ...task })]);
+      await settle();
+      return link();
+    };
+    expect(link()).toEqual([]);
+    expect(await linksWith({ status: 'waiting' })).toEqual(['Not merged /board?task=t1']);
+    expect(await linksWith({ status: 'waiting', merges: [{ at: '2026-12-25T09:00:00Z' }] })).toEqual(['Not merged /board?task=t1']);
+    expect(await linksWith({ status: 'done', merges: [{ at: '2026-12-25T11:00:00Z' }] })).toEqual([]);
+    // It goes on with something else.
+    expect(await linksWith({ status: 'in_progress', merges: [{ at: '2026-12-25T11:00:00Z' }] })).toEqual([]);
   });
   it('is out of sight while the lines of the file are not those on disk', async () => {
     threads = [on('c1')];

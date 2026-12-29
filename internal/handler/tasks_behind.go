@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -72,10 +73,10 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 
 // worktreesWithRemote returns the worktrees of a task, by repository, whose base
 // branch can move on elsewhere. The others have nothing to fetch.
-func worktreesWithRemote(t *store.Task) map[string]string {
+func worktreesWithRemote(ctx context.Context, t *store.Task) map[string]string {
 	found := map[string]string{}
 	for repo, worktree := range t.WorktreePaths {
-		if gitutil.HasOriginRemote(repo) && !worktreeMissing(worktree) {
+		if gitorigin.IsSet(ctx, repo) && !worktreeMissing(worktree) {
 			found[repo] = worktree
 		}
 	}
@@ -94,7 +95,7 @@ func (b *Board) countBehind(ctx context.Context, t *store.Task, repo string) (in
 // remote. An earlier count will do. It counts what it can: with an error comes
 // the number for the other repositories.
 func (b *Board) commitsBehind(ctx context.Context, t *store.Task) (behind int, err error) {
-	for repo, worktree := range worktreesWithRemote(t) {
+	for repo, worktree := range worktreesWithRemote(ctx, t) {
 		n, countErr := b.commitsBehindCache.cached(repo, worktree, func() (int, error) { return b.countBehind(ctx, t, repo) })
 		if countErr != nil {
 			err = errors.Join(err, countErr)

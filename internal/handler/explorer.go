@@ -278,10 +278,11 @@ func (b *Board) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data) // it fails when the client has gone
 }
 
-// isGitPath reports whether p refers to a path inside a .git directory.
+// isGitPath reports whether p is git's own data or in it. A disk that does not tell capitals
+// apart finds that as ".GIT" as well.
 func isGitPath(p string) bool {
-	return strings.Contains(p, "/.git/") || strings.HasSuffix(p, "/.git") ||
-		strings.Contains(p, "\\.git\\") || strings.HasSuffix(p, "\\.git")
+	return slices.ContainsFunc(strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == '\\' }),
+		func(part string) bool { return strings.EqualFold(part, ".git") })
 }
 
 type writeFileRequest struct {

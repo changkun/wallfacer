@@ -105,7 +105,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     const waiting = things.filter((t) => t.state === 'wait' || t.state === 'failed');
     const first = (all: typeof things, limit: number) => all.slice(0, limit).map((t) => t.row());
     return [
-      group('Needs attention', first(waiting, WAITING), waiting.length),
+      group('Waiting for you', first(waiting, WAITING), waiting.length),
       group('Active', things.filter((t) => t.state === 'run').map((t) => t.row())),
       group('Recent', first(things.filter((t) => !waiting.includes(t) && t.state !== 'run'), RECENT)),
       group('Actions', beginnings.value),
@@ -117,11 +117,20 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     return group(source.label, rows, query.value ? undefined : source.total());
   }
 
+  /**
+   * All that answers the text. Whoever types the beginning of a command wants it, so it is what
+   * Enter runs. The docs have most words, and are the last.
+   */
+  function answersToAll(): PaletteGroup[] {
+    const actions = group('Actions', find(commands.value, query.value, OF_EACH, (c) => ({ name: c.title, text: c.also })));
+    const named = actions.rows.some((r) => r.title.toLowerCase().startsWith(query.value.toLowerCase()));
+    const things = sources.filter((s) => s !== docSource).map((s) => groupOf(s, OF_EACH));
+    return [...(named ? [actions, ...things] : [...things, actions]), groupOf(docSource, OF_EACH)];
+  }
+
   const groups = computed<PaletteGroup[]>(() => {
-    const everything = type.value === 'all';
-    const all = !everything ? sources.filter((s) => s.id === type.value).map((s) => groupOf(s, OF_ONE_TYPE))
-      : !query.value ? overview()
-        : [...sources.map((s) => groupOf(s, OF_EACH)), group('Actions', find(commands.value, query.value, OF_EACH, (c) => ({ name: c.title, text: c.also })))];
+    const all = type.value !== 'all' ? sources.filter((s) => s.id === type.value).map((s) => groupOf(s, OF_ONE_TYPE))
+      : query.value ? answersToAll() : overview();
     return all.filter((g) => g.rows.length > 0);
   });
 

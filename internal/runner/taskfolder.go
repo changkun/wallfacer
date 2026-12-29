@@ -30,6 +30,7 @@ const taskFolderName = ".task"
 //	outbox/      what its agent writes to other tasks, until the server takes it
 //	budget.md    how much of the budget is used, when the task has one
 //	hooks/       what the hooks that failed have printed, one file each
+//	evidence/    what its agent shows for each requirement
 type taskFolder string
 
 func (r *Runner) folderOf(task uuid.UUID) taskFolder {
@@ -42,8 +43,10 @@ func (f taskFolder) outbox() string { return filepath.Join(string(f), "outbox") 
 func (f taskFolder) budget() string { return filepath.Join(string(f), "budget.md") }
 func (f taskFolder) hooks() string  { return filepath.Join(string(f), "hooks") }
 
+func (f taskFolder) evidence() string { return filepath.Join(string(f), "evidence") }
+
 func (f taskFolder) make() error {
-	for _, dir := range []string{f.inbox(), f.outbox()} {
+	for _, dir := range []string{f.inbox(), f.outbox(), f.evidence()} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("make the folder of the task: %w", err)
 		}
@@ -71,7 +74,7 @@ func (f taskFolder) writeMessage(m store.Message, files attachment.Folder) error
 	}
 	text := strings.TrimSpace(files.Tell(m.Said(), m.Files))
 	if len(m.Comments) > 0 {
-		text = paragraphs(text, comments.HowToAnswer)
+		text = paragraphs(text, comments.HowToAnswerInTask)
 	}
 	return wholefile.Write(f.message(m), []byte(head+"\n"+text+"\n"), 0o644)
 }

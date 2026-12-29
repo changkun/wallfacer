@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // addWorkFor is a task for an issue that waits, with one commit.
@@ -50,7 +51,7 @@ func TestLanding_NamesTheIssueThatItCloses(t *testing.T) {
 			if c.about != nil {
 				c.about(&about)
 			}
-			h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
+			h := &host{t: t, origins: map[string]string{repo: testrepo.Publish(t, repo)}}
 			if c.on != "" {
 				on = c.on
 				git(t, repo, "checkout", "-q", "-b", on)
@@ -80,7 +81,7 @@ func TestLanding_NamesTheIssueThatItCloses(t *testing.T) {
 func TestLanding_NamesTheIssueOnce(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
+	h := &host{t: t, origins: map[string]string{repo: testrepo.Publish(t, repo)}}
 	b := serverIn(t, shipsFrom(t, push, repo), nil, h.serve)
 	task := b.addWorkFor(issueIn(repo))
 	wt := task.WorktreePaths[repo]

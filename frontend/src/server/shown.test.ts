@@ -60,8 +60,8 @@ it('shows what everybody works on, whose it is, and what waits for whom', async 
 
   expect(facts('sign out')).toEqual(['Ada', 'App', '1h ago']);
   expect(facts('parser')).toEqual(['Bo', 'Merging', 'Bank', '3h ago']);
-  expect(facts('retry')).toEqual(['Bo', 'Failed', 'Needs Bo', 'Bank']);
-  expect(facts('totals')).toEqual(['Ada', 'Needs you', 'App', '2h ago']);
+  expect(facts('retry')).toEqual(['Bo', 'Failed', 'Waiting for Bo', 'Bank']);
+  expect(facts('totals')).toEqual(['Ada', 'Waiting for you', 'App', '2h ago']);
   expect(facts('Untitled task')).toContain('Cancelled');
   expect([...card('rounding').querySelectorAll<HTMLAnchorElement>('li a')].map((a) => [a.textContent, a.href])).toEqual([
     ['#12', 'https://github.com/acme/app/pull/12'], ['#7', 'https://github.com/acme/lib/pull/7'],
@@ -201,7 +201,7 @@ it('opens a task to write to its person', async () => {
   await begins([shows()], [person('ada'), person('bo'), person('chen')]);
   await press('parser');
   expect(at()).toBe('/o/acme?board=shown&task=parser');
-  expect(state()).toEqual(['Waiting', 'Needs Bo', 'Updated 2h ago']);
+  expect(state()).toEqual(['Waiting', 'Waiting for Bo', 'Updated 2h ago']);
   expect([fact('Assignee'), fact('Workspace'), fact('Pull request')]).toEqual(['Bo', 'Bank', '#12']);
   expect(wordsOf(dialog())).toContain('Visible to everyone in Acme. The agent sees it only if Bo forwards it.');
 
@@ -235,7 +235,7 @@ it('keeps what was written while it does not arrive', async () => {
 it('answers for a task of the one who looks', async () => {
   await open('/o/acme?task=totals');
   await begins([workspace('w1', 'ada', [task('totals', 'waiting', 2, { needs_person: true, remarks: [remark(9, 'Why?', 'bo'), remark(8, 'Because.')] })])], [person('ada'), person('bo')]);
-  expect(state()).toContain('Needs you');
+  expect(state()).toContain('Waiting for you');
   expect(fact('Assignee')).toBe('You');
   expect(said()).toEqual(['Bo New Why?', 'You Because.']);
   expect(field('Reply to the team')).toBeTruthy();

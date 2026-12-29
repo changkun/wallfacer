@@ -14,9 +14,11 @@ import { count, plural } from '../../lib/format';
 import { fileLink } from '../../lib/links';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppSegments from '../../ui/AppSegments.vue';
+import { useFollowedEnd } from '../../ui/followedEnd';
 import LoadingLines from '../../ui/LoadingLines.vue';
-import { startOf } from './events';
+import { runStart, startOf } from './events';
 import { isWorking } from './live';
+import { givenTo, withMessages } from './messagesInWork';
 import OpenSection from './OpenSection.vue';
 import { useTranscript, type View } from './transcript';
 import WorkEnd from './WorkEnd.vue';
@@ -34,11 +36,15 @@ const output = useTranscript(() => props.task, view);
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
 const now = computed(() => {
   if (props.task.status === 'committing') return { what: 'Committing the changes' };
-  return output.now.value === NOT_BEGUN ? startOf(props.events) : output.now.value;
+  const { value: last } = output.now;
+  // Until the agent says something the output ends with the run before.
+  const before = last.since !== undefined && last.since < runStart(props.events);
+  return last === NOT_BEGUN || before ? startOf(props.events) : last;
 });
+const given = computed(() => givenTo(props.task, props.events));
 /** Before the end nobody knows which words of an agent are its answer. */
-const rows = computed(() => (isWorking(props.task) && output.answer.value
-  ? [...output.rows.value, { kind: 'text', label: 'note', summary: output.answer.value } as const] : output.rows.value));
+const rows = computed(() => withMessages(isWorking(props.task) && output.answer.value
+  ? [...output.rows.value, { kind: 'text', label: 'note', summary: output.answer.value }] : output.rows.value, given.value, isWorking(props.task)));
 const matching = computed(() => {
   const asked = words.value.trim().toLowerCase();
   if (!asked) return linesOf(rows.value, { now: isWorking(props.task) ? now.value.row : undefined });
@@ -55,29 +61,23 @@ const empty = computed(() => !output.loading.value && !output.error.value && (vi
 // Someone who reads the end of it goes on reading the end of it; someone who
 // has gone back to an earlier step stays there.
 const host = ref<HTMLElement | null>(null);
-function scroller(): HTMLElement | null {
+/** What it scrolls in, which is a part of the task around it. */
+const pane = ref<HTMLElement | null>(null);
+onMounted(() => {
   let at = host.value?.parentElement ?? null;
   while (at && !/(auto|scroll)/.test(getComputedStyle(at).overflowY)) at = at.parentElement;
-  return at;
-}
+  pane.value = at;
+});
+const end = useFollowedEnd(() => pane.value);
+watch([output.rows, output.answer, output.raw], () => (isWorking(props.task) ? end.toEnd() : end.stay()), { flush: 'post' });
 /** What is on the screen stays there when earlier steps come above it. */
 async function showEarlier() {
-  const el = scroller();
+  const el = pane.value;
   const below = el ? el.scrollHeight - el.scrollTop : 0;
   portions.value++;
   await nextTick();
   if (el) el.scrollTop = el.scrollHeight - below;
 }
-const atEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-let first = true;
-watch([output.rows, output.answer, output.raw], async () => {
-  const el = scroller();
-  if (!el || !isWorking(props.task) || !(first || atEnd(el))) return;
-  first = false;
-  await nextTick();
-  el.scrollTop = el.scrollHeight;
-}, { flush: 'pre' });
-onMounted(() => { first = isWorking(props.task); });
 </script>
 
 <template>

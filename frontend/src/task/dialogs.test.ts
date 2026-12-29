@@ -8,6 +8,7 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import { useToastStore } from '../ui/toast';
 import EditTaskDialog from './EditTaskDialog.vue';
 import NewTaskDialog from './NewTaskDialog.vue';
 import { useNewTaskStore } from './newTask';
@@ -224,6 +225,24 @@ describe('a new task', () => {
     expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Greet', scheduled_at: new Date('2027-01-04T09:30').toISOString() }]);
   });
 
+  it('is called a routine when it repeats, and the notice leads to the routines', async () => {
+    const s = server({ 'POST /routines': {} });
+    const { router } = await open();
+    const title = () => document.querySelector('[role="dialog"] h2')!.textContent;
+    expect(title()).toBe('New task');
+    await fill(prompt(), 'Check the links');
+    await press('Start');
+    await press(/^Repeatedly/);
+    expect(title()).toBe('New routine');
+    await press('Add routine');
+    expect(s.sent('POST /routines')).toHaveLength(1);
+    const [toast] = useToastStore().toasts;
+    expect([toast.message, toast.action?.label]).toEqual(['Routine added.', 'Open routines']);
+    toast.action!.run();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/schedule?tab=routines');
+  });
+
   it('can wait for others', async () => {
     const s = server();
     useTaskStore().replace([aTask({ id: 'a', title: 'First' }), aTask({ id: 'r', title: 'Nightly', kind: 'routine' }), aTask({ id: 'b', title: 'Second', status: 'in_progress' })]);
@@ -304,7 +323,7 @@ describe('a task in the backlog', () => {
       const s = changed({ prompt: 'Greet', criteria: 'It speaks Latin' });
       await open();
       await fill(prompt(), 'Wave');
-      await fill(field('Acceptance criteria'), 'It waves');
+      await fill(field('Requirements'), 'It waves');
       await press('Save');
       expect(says()).toContain('It speaks Latin');
       await press('Use the other');

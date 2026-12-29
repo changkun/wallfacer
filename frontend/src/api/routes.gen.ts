@@ -51,6 +51,7 @@ import type {
   DrawingList,
   EditableEvent,
   EnvConfig,
+  Evidence,
   FileEntry,
   FileSaved,
   FilesFound,
@@ -765,7 +766,7 @@ export interface Routes {
   'POST /agent/undo': {
     answer: ChatPromptUndoResult | ChatUndoResult;
   };
-  /** List available slash commands. */
+  /** List the slash commands, or those that fit the spec that ?spec= names. */
   'GET /agent/commands': {
     answer: ChatCommand[];
   };
@@ -1480,6 +1481,10 @@ export interface Routes {
   'DELETE /tasks/{id}/messages/{message}': {
     answer: StatusAnswer;
   };
+  /** The requirements of a task and what its agents have shown for each: the name of a picture, or a command with what it has printed. One that was not checked has by=none. old is set when files have changed since. */
+  'GET /tasks/{id}/evidence': {
+    answer: Evidence;
+  };
   /** The comments on what a task has changed, with where their lines are now. */
   'GET /tasks/{id}/comments': {
     answer: CommentList;
@@ -1535,7 +1540,7 @@ export interface Routes {
   'POST /tasks/{id}/stop': {
     answer: StatusAnswer;
   };
-  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request. */
+  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged. */
   'POST /tasks/{id}/done': {
     body?: {
       message?: string;
@@ -1545,6 +1550,11 @@ export interface Routes {
       anyway?: RuleExcuse[];
       /** PullRequest has the work go into a pull request, whatever the workspace has chosen. */
       pull_request?: boolean;
+      /**
+       * CommitChanges has the person's own changes committed first that kept the work from
+       * being merged, the files that the task has named.
+       */
+      commit_changes?: boolean;
     };
     answer: StatusAnswer;
   };
@@ -1627,6 +1637,30 @@ export interface Routes {
       content: string;
     };
     answer: FileSaved;
+  };
+  /** Make an empty file or folder in a folder of the workspace. Answers 409 when the name is taken. */
+  'POST /explorer/entry': {
+    body: {
+      workspace: string;
+      folder: string;
+      name: string;
+      /** "file" or "dir", as in a list */
+      type: string;
+    };
+    answer: null;
+  };
+  /** Give a file or folder another name in the same folder. Answers 409 when the name is taken. */
+  'PATCH /explorer/entry': {
+    body: {
+      workspace: string;
+      path: string;
+      name: string;
+    };
+    answer: null;
+  };
+  /** Delete the file or folder at ?path= for good. A folder that is not empty needs ?contents=true. */
+  'DELETE /explorer/entry': {
+    answer: null;
   };
   /** List backlog (and optionally waiting) tasks as virtual entries for the workspace explorer Task Prompts section. */
   'GET /explorer/task-prompts': {
@@ -2297,6 +2331,7 @@ export type OtherRoute = never
   | 'GET /previews/{of}/output'
   | 'GET /git/stream'
   | 'GET /tasks/stream'
+  | 'GET /tasks/{id}/evidence/{file}'
   | 'GET /tasks/{id}/logs'
   | 'GET /tasks/{id}/outputs/{filename}'
   | 'GET /tasks/{id}/hooks/{run}/output'

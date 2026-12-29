@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -36,11 +35,6 @@ func (r *Runner) choicesOf(h home) workspace.Workspace {
 		logger.Runner.Error("read the choices of a workspace; the defaults count, and its work lands on this computer", "workspace", h.id, "error", err)
 	}
 	return w
-}
-
-// shippingFor returns how the work in a folder gets to others.
-func (r *Runner) shippingFor(h home, folder string) shipchoice.Shipping {
-	return r.choicesOf(h).ShippingFor(folder)
 }
 
 // homes returns every open workspace.

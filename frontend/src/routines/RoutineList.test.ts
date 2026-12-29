@@ -6,6 +6,7 @@ import { zoneHere } from '../lib/days';
 import { time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
+import { useToastStore } from '../ui/toast';
 import SchedulePage from '../schedule/SchedulePage.vue';
 
 const clock = (hour: number, minute = 0) => time(new Date(2026, 0, 1, hour, minute).getTime());
@@ -41,6 +42,19 @@ test('a routine shows its name, its workflow, and when it runs', async () => {
   expect(row('An ordinary task')).toBeUndefined();
 });
 
+test('routines are in the order of their names, and stay there when one is paused', async () => {
+  const { tasks } = await open([
+    aRoutine({ id: 'r2', title: 'Weekly report', created_at: '2026-01-01T00:00:00Z' }),
+    aRoutine({ created_at: '2026-01-02T00:00:00Z' }),
+    aRoutine({ id: 'r3', title: '', prompt: 'audit the dependencies', created_at: '2026-01-03T00:00:00Z' }),
+  ]);
+  const names = () => [...document.querySelectorAll('.routines > li')].map((li) => ['audit the dependencies', 'Weekly cleanup', 'Weekly report'].find((n) => li.textContent!.includes(n)));
+  expect(names()).toEqual(['audit the dependencies', 'Weekly cleanup', 'Weekly report']);
+  tasks.put(aRoutine({ created_at: '2026-01-02T00:00:00Z', routine_enabled: false, updated_at: '2026-02-01T00:00:00Z' }));
+  await settle();
+  expect(names()).toEqual(['audit the dependencies', 'Weekly cleanup', 'Weekly report']);
+});
+
 test('the list follows a routine that is changed or added elsewhere', async () => {
   const { tasks } = await open([]);
   expect(document.body.textContent).toContain('No routines yet');
@@ -69,6 +83,34 @@ test('the switch pauses a routine and Run now makes its task', async () => {
   await press(/^Run now/);
   expect(server.sent('POST /routines/r1/trigger')).toHaveLength(1);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+const aRun = (id: string, over: Partial<Task> = {}) => aTask({ id, title: 'Weekly cleanup', status: 'done', tags: ['spawned-by:r1'], ...over });
+test('a routine has its last runs, and each leads to its task', async () => {
+  const { tasks } = await open([aRoutine(), aRun('t1', { created_at: inMinutes(-90) }), aRun('t2', { status: 'failed', created_at: inMinutes(-30) }), aRun('t3', { tags: ['spawned-by:r2'] })]);
+  await press('Weekly cleanup');
+  const runs = () => [...document.querySelectorAll<HTMLAnchorElement>('section[aria-label="Last runs"] a')].map((a) => a.getAttribute('href'));
+  expect(runs()).toEqual(['/board?task=t2', '/board?task=t1']);
+  for (let i = 4; i < 9; i++) tasks.put(aRun(`t${i}`, { created_at: inMinutes(-100 - i) }));
+  await settle();
+  expect(runs()).toHaveLength(5);
+  await press('Show all 7 runs');
+  expect(runs()).toHaveLength(7);
+});
+
+test('the notice of a run leads to its task', async () => {
+  const { tasks, router } = await open([aRoutine(), aRun('t1')]);
+  const runNow = async () => {
+    await press('More for “Weekly cleanup”');
+    await press(/^Run now/);
+    return useToastStore().toasts.at(-1)!;
+  };
+  const first = await runNow();
+  expect([first.message, first.action?.label]).toEqual(['Routine started.', 'Open task']);
+  tasks.put(aRun('t2', { status: 'in_progress' }));
+  first.action!.run();
+  await settle();
+  expect(router.currentRoute.value.fullPath).toBe('/board?task=t2');
 });
 
 test('a press anywhere on a routine opens it', async () => {

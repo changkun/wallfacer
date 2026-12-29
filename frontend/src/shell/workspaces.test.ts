@@ -446,6 +446,7 @@ describe('the settings of a workspace', () => {
       'PUT /api/workspaces/two': (patch: Partial<Workspace>) => (taken ? { ...two, ...patch } : new Refusal(500, 'The disk is full.')),
     });
     const isOn = (team: string) => control(team).getAttribute('aria-checked') === 'true';
+    expect(document.body.textContent).toContain('Issues from1 team');
     await press('Engineering');
     expect(alerts().join()).toContain('The disk is full.');
     expect(isOn('Engineering')).toBe(false);
@@ -457,7 +458,7 @@ describe('the settings of a workspace', () => {
     expect(server.sent('PUT /api/workspaces/two').slice(1)).toEqual([{ linear_teams: ['OLD', 'ENG'] }, { linear_teams: ['ENG'] }]);
     expect(document.body.textContent).not.toContain('OLD');
     await press('Engineering');
-    expect(document.body.textContent).toContain('issues from all teams');
+    expect(document.body.textContent).toContain('Issues fromAll teams');
   });
 
   it('has no word about Linear where it is not connected, and says when the teams could not be read', async () => {

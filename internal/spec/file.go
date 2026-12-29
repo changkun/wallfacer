@@ -122,14 +122,19 @@ func (f File) endTest(status Status) turn {
 // ErrOpenBelow means that a spec below this one is not complete.
 var ErrOpenBelow = errors.New("a spec below this one is not complete")
 
-// CheckFinish returns why the spec cannot be finished now, or nil. One that is complete
+// CanFinish reports whether the status of the spec allows to finish it. One that is complete
 // already can be, because what came of it may be written down later.
+func (s *Spec) CanFinish() bool {
+	return s.Status == StatusValidated || s.Status == StatusTesting || s.Status == StatusComplete
+}
+
+// CheckFinish returns why the spec cannot be finished now, or nil.
 func (f File) CheckFinish() error {
 	s, err := f.Read()
 	if err != nil {
 		return err
 	}
-	if s.Status != StatusValidated && s.Status != StatusTesting && s.Status != StatusComplete {
+	if !s.CanFinish() {
 		return &StatusError{f.Path, s.Status, StatusComplete}
 	}
 	tree, err := f.Tree()
@@ -157,7 +162,7 @@ func (f File) Finish() (Change, error) {
 // Adopt gives a plain document the header of a drafted spec.
 func (f File) Adopt(ctx context.Context) error {
 	defer changing.Lock(f.Folder)()
-	header := ScaffoldOptions{Author: ResolveAuthor(), Now: time.Now()} //nolint:contextcheck // see ResolveAuthor
+	header := ScaffoldOptions{Place: f.Place, Now: time.Now()} //nolint:contextcheck // see authorIn
 	return f.change(ctx, "adopt spec frontmatter", turn{f, func(text string) (string, error) {
 		return withHeader(text, f.Path, header)
 	}})

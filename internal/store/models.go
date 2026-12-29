@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -255,13 +256,15 @@ type Task struct {
 	Prompt          string    `json:"prompt"`
 	// Files are those that came with the prompt. A message has its own.
 	Files []attachment.File `json:"files,omitempty"`
-	// Criteria is user-defined free-form acceptance criteria for the test
-	// verification agent (and review critics). When non-empty it renders into the
-	// test prompt's "Acceptance Criteria" section. Interpreted by the agent, not
-	// a hard gate. omitempty keeps existing task.json files deserializing clean.
-	Criteria      string        `json:"criteria,omitempty"`
-	PromptHistory []string      `json:"prompt_history,omitempty"`
-	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
+	// Criteria are the requirements that the person has written, one in each line or entry of a
+	// list. Those of earlier versions can be any text. See [Task.Given].
+	Criteria string `json:"criteria,omitempty"`
+	// Evidence counts the requirements for which an agent has shown something, and the others. It
+	// is right while the task waits; before, those that nobody has begun with are not in it.
+	// What it has shown is in [Store.Evidence].
+	Evidence      evidence.Count `json:"evidence,omitzero"`
+	PromptHistory []string       `json:"prompt_history,omitempty"`
+	RetryHistory  []RetryRecord  `json:"retry_history,omitempty"`
 	// ExecutionAttempt counts the times that the task was begun, from 1. RetryHistory has only
 	// the last of them.
 	ExecutionAttempt int        `json:"execution_attempt"`
@@ -411,6 +414,11 @@ type Task struct {
 	// depends on has landed. Without one it starts as soon as that is so, and only
 	// while the workspace starts tasks. It is nil once the task has started.
 	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
+
+	// QueuedAt is when a person has started the task while as many ran as may at once. It
+	// starts as soon as there is room, before the ones that nobody has started, whether or not
+	// the workspace starts tasks. It is nil once the task has started or left the backlog.
+	QueuedAt *time.Time `json:"queued_at,omitempty"`
 
 	// FailureCategory is why the task failed last. It is set before the task
 	// becomes TaskStatusFailed, because a retry is decided by it at that moment.

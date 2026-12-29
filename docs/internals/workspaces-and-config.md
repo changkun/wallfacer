@@ -160,7 +160,7 @@ What the agents are told is in templates (`internal/prompts/*.tmpl`), which are 
 
 A `Manager` with a prompt directory reads the file each time it renders a prompt, so a change counts at once. A template that cannot be parsed or executed is logged, and the built-in one is used. `PUT /api/system-prompts/{name}` also tries the template with sample data before it saves it, so a misspelled field is refused.
 
-The manager of the runner has the prompt directory, and tasks, tests and chats are told what it renders. The templates that cannot be replaced, for notes, reviews of pull requests and the draft of an agent, are rendered by `prompts.Default`.
+The manager of the runner has the prompt directory, and tasks, tests and chats are told what it renders. The templates that cannot be replaced, for notes, reviews of pull requests, evidence and the draft of an agent, are rendered by `prompts.Default`.
 
 A variable that a template had in an earlier version keeps its meaning, because somebody's own template may use it: `{{.ActivityLog}}` of `oversight` is what `{{.Record}}` is now, and `{{.Diff}}` of `test_verification` what `{{.Changes}}` is.
 
@@ -178,5 +178,5 @@ A model reads the beginning of a request from its cache as far as it is the same
 
 - A session keeps its model, its tools and its command line from turn to turn. A tool that an agent must not use in a copy of its session is refused by a rule and stays in the list (`claudeHarness.Launch`).
 - Nothing is added to the system prompt. What an agent is told stands in its messages, so a change in it costs only the new message.
-- An agent of a chat is told each instruction once in a session (`agentsession.Instructions`). What changes, such as what is used of a budget, stands at the end of a message.
+- An agent of a chat is told each instruction once in a session (`agentsession.Instructions`), and an agent of a task how to show its [evidence](task-lifecycle.md#evidence). What changes, such as what is used of a budget, stands at the end of a message.
 - An agent that only answers has no tools and runs on the small model of its account. The list of tools of an agent that works is many times longer than such a prompt.

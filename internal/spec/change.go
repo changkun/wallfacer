@@ -117,7 +117,7 @@ func (c Change) And(other Change) Change {
 // commit records the change in git. A failure is logged, because the specs already say what was
 // asked for.
 func (c Change) commit(ctx context.Context, subject string) {
-	if _, err := c.place.Commit(ctx, subject, nil, c); err != nil {
+	if _, err := c.place.Commit(ctx, c.place.Person(ctx), subject, nil, c); err != nil {
 		slog.Warn("commit spec change", "workspace", c.place.Folder, "subject", subject, "err", err)
 	}
 }

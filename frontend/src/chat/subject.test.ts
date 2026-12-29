@@ -1,7 +1,7 @@
 // What is open on the page and goes with a message to the chat.
 import { beforeEach, expect, it } from 'vitest';
 import { h, nextTick, ref } from 'vue';
-import { aChat, serveChats, specTree } from '../../tests/chat';
+import { aChat, attach, serveChats, specTree } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
 import { aSpec } from '../../tests/specs';
 import { control, field, fill, press, settle, show, stores, textIn, wordsOf } from '../../tests/page';
@@ -55,25 +55,28 @@ it('can go without a word of the person', async () => {
   expect(chat.posted()).toMatchObject([{ message: 'About Meeting.' }]);
 });
 
-it('is taken off with one press, and offered in the window from then on', async () => {
+it('is taken off with one press, and attached by the paper clip from then on', async () => {
   const { chat } = await open();
   await press('Chat');
   await press('Remove Meeting');
   await fill(field('Message'), 'Hello');
   await press('Send');
   expect(chat.posted()).toMatchObject([{ message: 'Hello' }]);
-  await press('Attach note');
+  await attach('This note');
   expect(attached()).toBe('Meeting');
+  await press('Attach');
+  expect(() => control('This note')).toThrow();
 });
 
 it('is only offered in a window that is open already', async () => {
   const { note } = await open(ref(''));
   await press('Chat');
-  expect(() => control('Attach note')).toThrow();
+  await press('Attach');
+  expect(() => control('This note')).toThrow();
   note.value = 'Meeting';
   await nextTick();
   expect(attached()).toBe('');
-  expect(control('Attach note')).toBeTruthy();
+  expect(control('This note')).toBeTruthy();
 });
 
 it('stays with a message that was begun when the page shows something else, and not with an empty one', async () => {
@@ -82,7 +85,7 @@ it('stays with a message that was begun when the page shows something else, and 
   note.value = 'Review';
   await settle();
   expect([attached(), message()]).toEqual(['', '']);
-  await press('Attach note');
+  await attach('This note');
   await fill(field('Message'), 'Sum it up');
   note.value = 'Planning';
   await settle();
@@ -94,8 +97,8 @@ it('is the spec on Plan, which one press takes off as well', async () => {
   await useSpecStore().fetchTree();
   useSpecStore().focusSpec('specs/login.md');
   await press('Chat');
-  expect(control('Context of the message').textContent).toContain('Login');
-  await press('Remove spec');
+  expect(attached()).toBe('Login');
+  await press('Remove Login');
   await fill(field('Message'), 'Hello');
   await press('Send');
   expect(chat.posted()[0].message).toBe('Hello');

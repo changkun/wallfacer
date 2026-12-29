@@ -29,7 +29,7 @@ func kept(t *testing.T) (repo string, app spec.Place) {
 	for _, file := range files {
 		spectest.Write(t, filepath.Dir(app.Dir), file, "# "+file+"\n\n- one\n")
 	}
-	if _, err := app.Commit(t.Context(), "specs: write some", files, spec.Change{}); err != nil {
+	if _, err := app.Commit(t.Context(), app.Person(t.Context()), "specs: write some", files, spec.Change{}); err != nil {
 		t.Fatal(err)
 	}
 	return repo, app

@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package store
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/evidence"
+)
+
+// TestEvidence_IsCountedWhenATaskWaits has the requirements that were not checked right by the
+// text that the task has now, whether an agent has shown something for them or not.
+func TestEvidence_IsCountedWhenATaskWaits(t *testing.T) {
+	s, ctx := newTestStore(t), t.Context()
+	made, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "One", Criteria: "It is one\nIt is fast"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(when string, want evidence.Count) {
+		t.Helper()
+		if got := mustTask(t, s, made.ID).Evidence; got != want {
+			t.Errorf("%s it has %+v, want %+v", when, got, want)
+		}
+	}
+	if err := s.ForceUpdateTaskStatus(ctx, made.ID, TaskStatusWaiting); err != nil {
+		t.Fatal(err)
+	}
+	want("without evidence", evidence.Count{NotChecked: 2})
+	if err := s.KeepEvidence(ctx, made.ID, []evidence.Entry{
+		{Given: 1, Says: "It is one", By: evidence.Output, Run: "count", After: "1"}, {Given: 2, Says: "It is fast", By: evidence.Output, Run: "time count", After: "0.1s"},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	want("with all of it", evidence.Count{Shown: 2})
+	if err := s.TakeText(ctx, made.ID, SharedText{Prompt: "One", Criteria: "It is one\nIt is small"}, Shared{Board: "b", ID: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	want("after its team has changed a requirement", evidence.Count{Shown: 1, NotChecked: 1})
+}
+
+// TestEvidence_OfAnEarlierVersion opens a task that waits since before there was evidence.
+func TestEvidence_OfAnEarlierVersion(t *testing.T) {
+	dir := t.TempDir()
+	id := uuid.New()
+	if err := os.Mkdir(filepath.Join(dir, id.String()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := `{"id":"` + id.String() + `","prompt":"One","criteria":"It is one","status":"waiting","last_test_result":"pass"}`
+	if err := os.WriteFile(filepath.Join(dir, id.String(), "task.json"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := newTestFileStore(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := mustTask(t, s, id).Evidence; got != (evidence.Count{NotChecked: 1}) {
+		t.Errorf("it has %+v, want its requirement as not checked", got)
+	}
+}

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/backup"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/specplace"
@@ -88,7 +88,7 @@ func TestKeeper_Versions(t *testing.T) {
 	place := write(t, configDir, folder, "specs/local/a.md", "one\n")
 	for _, text := range []string{"one\n", "two\n"} {
 		spectest.Write(t, filepath.Dir(place.Dir), "specs/local/a.md", text)
-		if files, err := place.Commit(t.Context(), "specs: "+text, []string{"specs/local/a.md"}, spec.Change{}); err != nil || !slices.Equal(files, []string{"specs/local/a.md"}) {
+		if files, err := place.Commit(t.Context(), place.Person(t.Context()), "specs: "+text, []string{"specs/local/a.md"}, spec.Change{}); err != nil || !slices.Equal(files, []string{"specs/local/a.md"}) {
 			t.Fatalf("commit %q: %v, %v", text, files, err)
 		}
 	}
@@ -167,7 +167,7 @@ func TestKeeper_Restored(t *testing.T) {
 	place := write(t, configDir, folder, path, "# A\n")
 	for _, text := range []string{"# A\n", "# B\n"} {
 		spectest.Write(t, filepath.Dir(place.Dir), path, text)
-		if _, err := place.Commit(t.Context(), "write "+text, []string{path}, spec.Change{}); err != nil {
+		if _, err := place.Commit(t.Context(), place.Person(t.Context()), "write "+text, []string{path}, spec.Change{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -184,7 +184,7 @@ func TestKeeper_Restored(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored := specplace.New(there).Of(clone, specplace.Choices{})
-	at, err := gitbranch.Tip(t.Context(), restored.Versioned(), "HEAD")
+	at, err := gitref.Tip(t.Context(), restored.Versioned(), "HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}

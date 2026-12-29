@@ -9,8 +9,8 @@ export type Step = 'validate' | 'dispatch' | 'reopen' | 'open-task' | 'add-heade
 export interface Next {
   /** Null for one that only the person can do. */
   step: Step | null;
-  /** For a tooltip, and in words where there is no step. */
-  why: string;
+  /** For a tooltip, where the button does not say it, and in words where there is no step. */
+  why?: string;
   /** What speaks against it. */
   doubt?: string;
 }
@@ -31,7 +31,7 @@ export function nextFor(spec: Spec, task: TaskRecord | null | undefined, waitsFo
     default:
   }
   // The link to a deleted task is cleared where the task is named.
-  if (linked) return task === null ? null : { step: 'open-task', why: 'See the progress' };
+  if (linked) return task === null ? null : { step: 'open-task' };
   if (!spec.dispatchable) return null;
   return {
     step: 'dispatch', why: spec.is_leaf ? 'Create a task from it (D)' : 'Create tasks from its sub-specs (D)',

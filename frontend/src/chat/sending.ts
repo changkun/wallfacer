@@ -74,7 +74,11 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     await mine.history.reload();
     const { answer } = mine;
     const { value: messages } = mine.history.data;
-    if (answer && !answer.asked && messages) answer.asked = messages.findLastIndex((m) => m.role === 'user') + 1;
+    if (!messages) return;
+    const at = messages.findLastIndex((m) => m.role === 'user');
+    if (answer && !answer.asked) answer.asked = at + 1;
+    // One that asks for a new spec is about that spec from here on.
+    keep(id, { spec: messages[at]?.focused_spec ?? '' });
   }
 
   /** Follows an answer that did not begin here: one that waited, or one of another tab. */
@@ -192,16 +196,16 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     return id;
   }
 
-  /** Puts a message before what is in the field. */
-  function giveBack(id: string, message: Pick<Message, 'text' | 'files'>) {
-    const { text, files } = kept(id);
-    keep(id, { text: [message.text, text].filter(Boolean).join('\n\n'), files: [...message.files ?? [], ...files] });
+  /** Puts a message before what is in the field, which says what both are about if there is something. */
+  function giveBack(id: string, message: Pick<Message, 'text' | 'files'> & { spec?: string }) {
+    const { text, files, writtenFor } = kept(id);
+    keep(id, { text: [message.text, text].filter(Boolean).join('\n\n'), files: [...message.files ?? [], ...files], writtenFor: writtenFor ?? message.spec ?? null });
   }
 
   // --- The messages that wait ---------------------------------------------------------
 
   /** Takes a message back before the agent has it; with `edit` into the field. */
-  async function takeBack(id: string, { id: item, text, files = [] }: WaitingChatMessage, edit: boolean) {
+  async function takeBack(id: string, { id: item, text, files = [], focused_spec: spec = '' }: WaitingChatMessage, edit: boolean) {
     try {
       await call('DELETE /agent/sessions/{id}/messages/{message}', { id, message: item });
     } finally {
@@ -210,7 +214,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     // Without its first message the chat would be left with nothing.
     const { history } = talk(id);
     const only = !history.data.value?.length && !waiting(id).some((m) => m.id !== item) && !kept(id).text;
-    if (edit || only) giveBack(id, { text, files });
+    if (edit || only) giveBack(id, { text, files, spec });
   }
 
   function reset() {

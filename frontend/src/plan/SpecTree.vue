@@ -1,21 +1,22 @@
 <script setup lang="ts">
-// The specs of one folder as a tree. Arrow keys move in it, Enter opens a spec,
-// and Space selects one that can be dispatched.
+// The rows of specs as a tree, one line for each: its name, and its marks at the end. Arrow keys
+// move in it, Enter opens a spec, and Space selects one that can be dispatched.
 import { computed, nextTick, ref, watch } from 'vue';
-import type { SpecProgress, SpecStaleCandidate } from '../api/types';
 import { plural } from '../lib/format';
 import type { Spec } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
-import StateGlyph from '../ui/StateGlyph.vue';
+import GroupHead from '../ui/GroupHead.vue';
+import SpecMarks from './SpecMarks.vue';
 import { nameOf, statusOf } from './specStatus';
 import { isArchived, type TreeRow } from './tree';
+import type { Property } from './view';
 
 const props = defineProps<{
   /** Names the tree. */
   label: string;
   rows: TreeRow[];
-  progress: Record<string, SpecProgress>;
-  staleOf: (spec: Spec) => SpecStaleCandidate | undefined;
+  /** What is shown of each spec. */
+  shown: readonly Property[];
   /** The key of the row whose spec is open. */
   current: string;
   selected: ReadonlySet<string>;
@@ -81,32 +82,22 @@ const describe = (spec: Spec) => {
     <template v-for="row in rows" :key="row.key">
       <li
         class="tree__row" role="treeitem" :data-key="row.key"
-        :class="{ 'tree__row--track': !row.spec, 'is-current': row.key === current, 'is-archived': row.spec && isArchived(row.spec) }"
+        :class="{ 'tree__row--group': row.group, 'is-current': row.key === current, 'is-archived': row.spec && isArchived(row.spec) }"
         :aria-level="row.level" :aria-expanded="row.open ?? undefined" :aria-current="row.key === current ? 'page' : undefined"
         :aria-selected="row.spec?.dispatchable ? selected.has(row.key) : undefined"
         :tabindex="row.key === active ? 0 : -1" :style="{ '--level': Math.max(0, row.level - 2) }"
-        :title="row.spec ? describe(row.spec) : undefined" @click="act(row)" @keydown="onKey($event, row)"
+        :title="row.spec ? `${describe(row.spec)}\n${row.spec.path}` : row.label" @click="act(row)" @keydown="onKey($event, row)"
       >
-        <span class="tree__fold" :class="{ 'is-open': row.open }" @click.stop="row.open === null ? act(row) : emit('toggle', row.key)">
-          <AppIcon v-if="row.open !== null" name="chevron-right" :size="12" />
-        </span>
-        <template v-if="row.spec">
-          <input
-            v-if="row.spec.dispatchable" type="checkbox" class="tree__check" tabindex="-1" :checked="selected.has(row.key)"
-            :aria-label="`Select “${row.label}” to dispatch it`" @click.stop.prevent="emit('select', row, $event.shiftKey)"
-          >
-          <span class="tree__mark" aria-hidden="true">
-            <AppIcon v-if="isArchived(row.spec)" name="archive" :size="12" />
-            <StateGlyph v-else :glyph="statusOf(row.spec).glyph" :share="statusOf(row.spec).share" label="" :size="14" />
+        <span class="tree__lead">
+          <span v-if="row.open !== null" class="tree__fold" :class="{ 'is-open': row.open }" @click.stop="emit('toggle', row.key)"><AppIcon name="chevron-right" :size="12" /></span>
+          <span v-if="row.spec?.dispatchable" class="tree__box" @click.stop="emit('select', row, $event.shiftKey)">
+            <input type="checkbox" tabindex="-1" :checked="selected.has(row.key)" :aria-label="`Select “${row.label}” to dispatch it`">
           </span>
+        </span>
+        <GroupHead v-if="row.group" :of="row.group" :filtered="false" tag="span" />
+        <template v-else-if="row.spec">
           <span class="tree__name">{{ row.label }}</span>
-          <span class="tree__status">{{ statusOf(row.spec).label }}</span>
-          <AppIcon v-if="staleOf(row.spec)" class="tree__stale" name="warning" :size="13" role="img" aria-hidden="false" aria-label="May be stale" />
-          <span v-if="!row.spec.is_leaf && progress[row.spec.path]?.Total" class="tree__count" :title="`${progress[row.spec.path].Complete} of ${plural(progress[row.spec.path].Total, 'spec')} complete`">{{ progress[row.spec.path].Complete }}/{{ progress[row.spec.path].Total }}</span>
-        </template>
-        <template v-else>
-          <span class="tree__name">{{ row.label }}</span>
-          <span class="tree__count">{{ row.count }}</span>
+          <SpecMarks :spec="row.spec" :shown="shown" />
         </template>
       </li>
     </template>
@@ -142,20 +133,26 @@ const describe = (spec: Spec) => {
 .tree__row.is-archived {
   color: var(--ink-3);
 }
-.tree__row--track {
+.tree__row--group {
   margin-top: 4px;
-  color: var(--ink);
-  font-weight: var(--fw-medium);
 }
-.tree__fold {
+/* Before the name: the arrow of what has rows below it, and the box of what can be dispatched. */
+.tree__lead {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  align-self: stretch;
+  min-width: 12px;
+}
+/* The arrow is easier to hit than it is wide. */
+.tree__fold {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* The arrow takes 12px of the row, and is easier to hit than that. */
+  align-self: stretch;
   width: 20px;
   margin: 0 -4px;
-  align-self: stretch;
   color: var(--ink-3);
 }
 .tree__fold svg {
@@ -164,24 +161,27 @@ const describe = (spec: Spec) => {
 .tree__fold.is-open svg {
   transform: rotate(90deg);
 }
-.tree__check {
-  flex: none;
+/* So is the box. */
+.tree__box {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin: 0 -6px 0 -8px;
+  padding: 0 6px 0 8px;
+}
+.tree__fold + .tree__box {
+  margin-left: 0;
+  padding-left: 0;
+}
+.tree__box > input {
+  width: 12px;
+  height: 12px;
   margin: 0;
 }
-/* The state of a spec, and the archive box for one that is archived. */
-.tree__mark {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-}
-.tree__archive {
-  margin: 6px 0 2px 27px;
-  padding-top: 6px;
-  border-top: 1px solid var(--rule);
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
+@media (pointer: coarse) {
+  .tree__row {
+    min-height: 36px;
+  }
 }
 .tree__name {
   flex: 1;
@@ -189,24 +189,5 @@ const describe = (spec: Spec) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* The dot says it to the eye, this to a screen reader. */
-.tree__status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.tree__stale {
-  flex: none;
-  color: var(--warn);
-}
-.tree__count {
-  flex: none;
-  font-size: var(--fs-10);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-3);
 }
 </style>

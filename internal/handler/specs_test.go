@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -22,7 +23,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
-	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func readStatus(t *testing.T, ws, relPath string) spec.Status {
@@ -486,55 +486,20 @@ func TestGetSpecTree_GroupsByFolder(t *testing.T) {
 func TestSpecTreeStream_IncludesIndex(t *testing.T) {
 	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest(http.MethodGet, "/api/specs/stream", nil).WithContext(ctx)
-	w := newSyncResponseWriter()
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		h.SpecTreeStream(w, req)
-	}()
-
-	defer func() {
-		cancel()
-		testwait.Closed(t, done)
-	}()
-
-	// Wait for the initial snapshot — without any README it should
-	// still emit, with the index field omitted (omitempty).
-	deadline := time.After(testwait.Limit)
-	for {
-		select {
-		case <-deadline:
-			t.Fatal("timed out waiting for initial snapshot")
-		default:
+	synctest.Test(t, func(t *testing.T) {
+		rec := newSyncSSERecorder()
+		startStream(t, h.SpecTreeStream, rec, "/api/specs/stream")
+		synctest.Wait()
+		// Without a README it has a snapshot all the same, which leaves the index out.
+		first := rec.body()
+		if strings.Count(first, "event: snapshot") != 1 || strings.Contains(first, `"index"`) {
+			t.Fatalf("the stream begins with %s", first)
 		}
-		if strings.Contains(w.bodyString(), "event: snapshot") {
-			break
+		writeReadmeIn(t, ws, "# My Roadmap\n\nBody.\n")
+		time.Sleep(4 * time.Second) // it looks every 3 seconds
+		next := strings.TrimPrefix(rec.body(), first)
+		if strings.Count(next, "event: snapshot") != 1 || !strings.Contains(next, `"index"`) || !strings.Contains(next, `"My Roadmap"`) {
+			t.Errorf("after the README was written the stream has %s", next)
 		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	initialCount := strings.Count(w.bodyString(), "event: snapshot")
-
-	// Drop a README into the workspace; the next poll tick must
-	// detect the new index and emit a snapshot with it inlined.
-	writeReadmeIn(t, ws, "# My Roadmap\n\nBody.\n")
-
-	deadline = time.After(testwait.Limit)
-	for {
-		select {
-		case <-deadline:
-			t.Fatalf("timed out waiting for index-bearing snapshot;\nbody: %s", w.bodyString())
-		default:
-		}
-		body := w.bodyString()
-		if strings.Count(body, "event: snapshot") > initialCount &&
-			strings.Contains(body, `"index"`) &&
-			strings.Contains(body, `"My Roadmap"`) {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	})
 }

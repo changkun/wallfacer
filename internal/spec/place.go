@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/pkg/relpath"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // Usual is the folder of a repository that has its specs, unless a person chose another one.
@@ -221,6 +222,7 @@ func (p Place) addressesInGit(files []string) []string {
 // A Snapshot is the state of the specs of a place that are not committed, at one moment.
 type Snapshot struct {
 	Place
+	By    workcopy.Person // whose work it was, before an agent could set another person
 	files gitcommit.Snapshot
 }
 
@@ -228,7 +230,7 @@ type Snapshot struct {
 func (p Place) Snapshot(ctx context.Context) (Snapshot, error) {
 	dir, specs := p.versioned()
 	files, err := gitcommit.Take(ctx, dir, specs)
-	return Snapshot{Place: p, files: files}, err
+	return Snapshot{Place: p, By: p.Person(ctx), files: files}, err
 }
 
 // Written returns the files that were written since, and are not committed.
@@ -237,10 +239,14 @@ func (s Snapshot) Written(ctx context.Context) ([]string, error) {
 	return s.addressesInGit(files), err
 }
 
+// Person returns who works on the specs: the person of the workspace folder, also for those that
+// are kept outside of it.
+func (p Place) Person(ctx context.Context) workcopy.Person { return workcopy.PersonOf(ctx, p.Folder) }
+
 // Commit commits files as they are, and a change to the specs without what the person has
 // edited beside it. It returns the files that had changed, and none without a repository.
-func (p Place) Commit(ctx context.Context, message string, files []string, c Change, flags ...string) ([]string, error) {
-	committed, err := gitcommit.FilesAndEdit(ctx, p.Versioned(), message, p.inGit(files), c.edit(), flags...)
+func (p Place) Commit(ctx context.Context, by workcopy.Person, message string, files []string, c Change, flags ...string) ([]string, error) {
+	committed, err := gitcommit.FilesAndEdit(ctx, p.Versioned(), by, message, p.inGit(files), c.edit(), flags...)
 	return p.addressesInGit(committed), err
 }
 

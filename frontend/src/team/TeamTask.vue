@@ -73,7 +73,7 @@ const send = (text: string) => props.board.ask.say(props.id, text);
     <template v-if="task && status" #above-title>
       <div class="team-task__state">
         <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
-        <span v-if="task.needs_person">Needs {{ nameOf(view, task.owner) }}</span>
+        <span v-if="task.needs_person">Waiting for {{ nameOf(view, task.owner) }}</span>
         <time :title="dateTime(task.since, now)">{{ SINCE[COLUMN_OF[task.status]] }} {{ ago(task.since, now) }}</time>
       </div>
     </template>
@@ -100,7 +100,7 @@ const send = (text: string) => props.board.ask.say(props.id, text);
           <div class="card team-task__text"><MarkdownText :text="value.wrote.text" /></div>
           <FileList label="Attachments" :files="value.wrote.files.map((f) => fileOn(board, f))" />
         </OpenSection>
-        <OpenSection v-if="value.wrote.criteria" title="Acceptance criteria">
+        <OpenSection v-if="value.wrote.criteria" title="Requirements">
           <div class="card team-task__text"><MarkdownText :text="value.wrote.criteria" /></div>
         </OpenSection>
         <OpenSection title="Activity">

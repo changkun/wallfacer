@@ -16,7 +16,7 @@ Open the [Schedule](schedule.md), choose the tab **Routines** and press **New ro
 | Files | Every task of the routine gets them; see [Files and pictures](board.md#files-and-pictures). |
 | Tags | Given to every task of the routine. |
 | Runs | **Time of day**, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
-| More options | The acceptance criteria, which a test checks, the model, and a [budget](board.md#writing-a-task) for each task. |
+| More options | The [requirements](board.md#requirements), the model, and a [budget](board.md#writing-a-task) for each task. |
 
 **Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 
@@ -30,9 +30,9 @@ The time is that of the place where you were when you chose it, and stays so whi
 
 The list shows when each routine runs, when it runs next and ran last, and which workflow its tasks run.
 
-- A press on a routine opens its prompt, its name, when it runs and its budget. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
+- A press on a routine opens its prompt, its name, when it runs, its budget and its last runs. A press on a run opens its task. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
 - The switch pauses it, and switches it on again.
-- **Run now**, in the menu at the end of the row, makes a task at once. With an interval, the next run is then one interval later. A time of day stays as it is.
+- **Run now**, in the menu at the end of the row, makes a task at once, which **Open task** in the notice opens. With an interval, the next run is then one interval later. A time of day stays as it is.
 - **Delete**, in the same menu, moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
 
 The card of a routine on the board has the switch and **Run now** too, and an interval can be changed there. Changes show in both places.

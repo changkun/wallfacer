@@ -113,7 +113,7 @@ func TestAtEvent_Prepare(t *testing.T) {
 	}
 	for _, want := range []string{
 		"It was short.", "- Fix the login: it became the task “Fix the login”, which failed", "- Write docs: it became the task “Write docs”, which has not begun",
-		"- Buy a cake: it became the task “Buy a cake”, which has landed on " + today, "- Drop it: it was a task, which was deleted",
+		"- Buy a cake: it became the task “Buy a cake”, which was merged on " + today, "- Drop it: it was a task, which was deleted",
 		"What has landed since:\n\n- “Buy a cake”, " + today + "\n",
 		"Tasks at work, or waiting for this person:\n\n- “Fix the login” failed\n",
 	} {
@@ -123,7 +123,7 @@ func TestAtEvent_Prepare(t *testing.T) {
 	}
 	got := told()
 	wantTexts(t, got, "Planning: The brief is ready /notes/"+n.ID+"?tab=brief")
-	if len(got) == 1 && (got[0].Workspace != a.ws || got[0].Call != e.Call || !strings.Contains(got[0].Text, "60 minutes, ")) {
+	if len(got) == 1 && (got[0].Workspace != a.ws || got[0].Call != e.Call || !strings.Contains(got[0].Text, "In 60 minutes · ")) {
 		t.Errorf("the message is %+v", got[0])
 	}
 

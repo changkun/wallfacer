@@ -14,7 +14,7 @@ affects:
   - frontend/src/ui/diagram/
 effort: large
 created: 2026-09-05
-updated: 2026-12-28
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -88,13 +88,15 @@ names them for one that exists. Closing it asks before changes are lost.
 
 ### Map of the plan
 
-`plan/map/MapPage.vue` is the second view of Plan (`/plan?view=map`): a bar with the switch, the
-search and the archived ones, below it the graph at the left and a panel of 300px at the right,
+`plan/map/MapPage.vue` is the second view of Plan (`/plan?view=map`): the search in the bar over
+the page, whether archived ones are shown in the menu Display, below them the graph at the left and a panel of 300px at the right,
 both as high as the window. Below 1180px the panel goes
 under the graph. The graph is the answer of `GET /api/graph` with the generated
 types, asked for again when a task or a spec changes. `graph.ts` holds what the page makes
 of it without drawing: names, the filter, the neighbors of a node, its next step,
-and the name and color of every state.
+what the drawing has and the key therefore names, and the name and mark of every
+state, which are those of the list. A color is that of the mark (`GLYPH_COLOR`).
+The critical path has only what is open.
 
 `GraphCanvas.vue` draws it as SVG. `layout.ts` puts the nodes into layers, folds
 a long layer into columns, and puts the nodes without any link beside or below;

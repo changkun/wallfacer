@@ -29,6 +29,7 @@ import (
 	"latere.ai/x/wallfacer/internal/inprocess/modeltest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // writeEnvFile writes lines to a temp .env file and returns its path.
@@ -185,7 +186,9 @@ func TestRun_InProcess(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := run()
-			if got.Status != store.TaskStatusWaiting || got.Turns != len(tc.agents) || got.Result == nil || *got.Result != "The command ran." {
+			// The model writes a file and shows nothing for it, so the last agent is asked for that.
+			worked := append(slices.Clone(tc.agents), tc.agents[len(tc.agents)-1])
+			if got.Status != store.TaskStatusWaiting || got.Turns != len(worked) || got.Result == nil || *got.Result != "The command ran." {
 				t.Fatalf("status %s after turn %d with result %v, want the work to wait with its answer", got.Status, got.Turns, got.Result)
 			}
 			if _, err := os.Stat(filepath.Join(repo, "one.txt")); err == nil {
@@ -194,8 +197,8 @@ func TestRun_InProcess(t *testing.T) {
 			// Every agent asks the model twice: 10 and 20 tokens in, 5 and 3 out. The total can
 			// already have the summary of the task, which is written in the background.
 			used := got.UsageBreakdown[store.SandboxActivityImplementation]
-			if each := len(tc.agents); used.InputTokens != 30*each || used.OutputTokens != 8*each {
-				t.Errorf("use = %+v, want that of %d agents", used, each)
+			if each := len(worked); used.InputTokens != 30*each || used.OutputTokens != 8*each {
+				t.Errorf("use = %+v, want that of %d turns", used, each)
 			}
 			written, err := s.TurnEvents(t.Context(), task.ID, 1)
 			if err != nil {
@@ -225,14 +228,14 @@ func TestRun_InProcess(t *testing.T) {
 					t.Errorf("%+v has not come to its end", step)
 				}
 			}
-			if !slices.Equal(took, tc.agents) {
-				t.Errorf("%q worked, want %q", took, tc.agents)
+			if !slices.Equal(took, worked) {
+				t.Errorf("%q worked, want %q", took, worked)
 			}
 
 			if _, err := s.Post(t.Context(), task.ID, store.Message{ID: uuid.New(), Text: "Go on"}); err != nil {
 				t.Fatal(err)
 			}
-			if got = run(); got.Status != store.TaskStatusWaiting || got.Turns != 2*len(tc.agents) {
+			if got = run(); got.Status != store.TaskStatusWaiting || got.Turns != len(worked)+len(tc.agents) {
 				t.Fatalf("status %s after turn %d, want it to wait again", got.Status, got.Turns)
 			}
 			landWork(t, s, r, task.ID, store.TaskStatusDone)
@@ -305,7 +308,7 @@ func TestRun_NothingToRunOn(t *testing.T) {
 				Dynamic: true,
 				Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
 			})
-			initialHash := gitRun(t, repo, "rev-parse", "HEAD")
+			initialHash := testrepo.Tip(t, repo, "HEAD")
 
 			ctx := context.Background()
 			task, err := s.CreateTaskWithOptions(ctx, tc.opts)
@@ -357,7 +360,7 @@ func TestRun_NothingToRunOn(t *testing.T) {
 			if !strings.Contains(errEvents[0]["detail"], tc.detail) {
 				t.Errorf("error event detail = %q, want %q", errEvents[0]["detail"], tc.detail)
 			}
-			if finalHash := gitRun(t, repo, "rev-parse", "HEAD"); finalHash != initialHash {
+			if finalHash := testrepo.Tip(t, repo, "HEAD"); finalHash != initialHash {
 				t.Errorf("default branch moved from %s to %s; a refused run must not commit", initialHash, finalHash)
 			}
 			if _, statErr := os.Stat(filepath.Join(repo, "refused-marker.txt")); statErr == nil {

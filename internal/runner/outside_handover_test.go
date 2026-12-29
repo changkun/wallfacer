@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // twoComputers are those of two people who work on the same two repositories. The remote is
@@ -24,7 +25,7 @@ import (
 func twoComputers(t *testing.T) (hers, his *bench, app, docs string) {
 	t.Helper()
 	app, docs = runner.NewRepo(t), runner.NewRepo(t)
-	return newBench(t, []string{app, docs}, nil), newBench(t, []string{clone(t, publish(t, app)), clone(t, publish(t, docs))}, nil), app, docs
+	return newBench(t, []string{app, docs}, nil), newBench(t, []string{clone(t, testrepo.Publish(t, app)), clone(t, testrepo.Publish(t, docs))}, nil), app, docs
 }
 
 // takesUp makes a task that goes on with what was handed over.
@@ -165,7 +166,7 @@ func TestHandOver_Nothing(t *testing.T) {
 	}
 	commit(t, worktree, "first.txt", "second")
 	commit(t, app, "first.txt", "another")
-	if exec.Command("git", "-C", worktree, "rebase", git(t, app, "rev-parse", "main")).Run() == nil {
+	if exec.Command("git", "-C", worktree, "rebase", testrepo.Tip(t, app, "main")).Run() == nil {
 		t.Fatal("there is no conflict")
 	}
 	_, err := hers.HandOver(t.Context(), task)

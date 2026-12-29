@@ -205,7 +205,7 @@ func TestCopy_HasTheSettingsOfTheFolder(t *testing.T) {
 	git(t, folder, "config", "user.email", "here@example.com")
 	must(t, c.Refresh(t.Context()))
 	same(t, "the address of the repository", strings.Join(workcopy.Identity(t.Context(), c.Dir), " "), "-c user.name=Of The Account -c user.email=here@example.com")
-	same(t, "the identity in the folder", strings.Join(workcopy.Identity(t.Context(), folder), " "), "")
+	same(t, "the identity in the folder", strings.Join(workcopy.Identity(t.Context(), folder), " "), "-c user.name=Of The Account -c user.email=here@example.com")
 }
 
 // A task can install hooks, for example, which are then named in the configuration.

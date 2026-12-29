@@ -320,6 +320,8 @@ export interface BackupSettings {
   /** Fault is why the latest try has failed. It is absent after one that went well. */
   fault?: BackupFault;
   failed_at?: string;
+  /** Restore is the command that puts the last one back, or one that the person names. */
+  restore: string;
 }
 
 /** batchCreateResponse has the created tasks in the order they were sent. */
@@ -984,6 +986,12 @@ export interface CommentThread {
    * changes of a task.
    */
   receiver?: CommentReceiver;
+  /**
+   * Task is the one that was given the comment last, or empty. What its agent did about a
+   * comment on a file of the workspace is in that file once the task is merged. It is not set
+   * for the changes of a task.
+   */
+  task?: string;
   /** Shared is set when a team has the comment. The others are only on this computer. */
   shared?: boolean;
 }
@@ -1033,6 +1041,11 @@ export interface Conversation {
   on?: HarnessID;
   /** Chosen is what a person had chosen for the agent when the conversation began. */
   chosen?: AgentChoice;
+  /**
+   * Told is a hash of what the agent was told about the evidence that it hands in. It is told
+   * again when that is something else by now.
+   */
+  told?: string;
 }
 
 /** A Daily is a time of day, on every day or on some days of the week. */
@@ -1327,6 +1340,20 @@ export interface EventPlan {
 /** EventType identifies the kind of event stored in a task's audit trail. */
 export type EventType = 'error' | 'letter' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
 
+/** evidenceAnswer has the requirements of a task, those that it was given first. */
+export interface Evidence {
+  requirements: Requirement[];
+}
+
+/** Count is how many requirements have something to show, and how many have nothing. */
+export interface EvidenceCount {
+  shown?: number;
+  not_checked?: number;
+}
+
+/** Kind is how a requirement was checked. */
+export type EvidenceKind = 'none' | 'output' | 'picture' | 'test';
+
 /**
  * ExecutionEnvironment captures the runtime environment used for a task execution.
  * It is recorded once at the start of Run() and stored alongside the task for
@@ -1516,7 +1543,7 @@ export interface GoogleAppSettings {
 export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  /** longest dependency chain (node IDs) */
+  /** longest dependency chain of open work (node IDs) */
   critical_path: string[];
   /** node IDs whose prerequisites are unmet */
   blocked: string[];
@@ -1719,6 +1746,12 @@ export interface Landing {
    * workspace has chosen.
    */
   in_pull?: string[];
+  /**
+   * Commit are the changes of the person that kept the work from its target, and that the
+   * person has asked to have committed. It is empty as soon as that is done, so that what
+   * they change afterwards is not.
+   */
+  commit?: UncommittedFiles[];
   /** Returned is how often the agent was told that the work does not land. */
   returned?: number;
   /**
@@ -1772,6 +1805,8 @@ export interface LandingStop {
   text: string;
   /** what git or a command said */
   detail?: string;
+  /** Uncommitted is all that keeps the work from its target, when committing it is enough. */
+  uncommitted?: UncommittedFiles[];
 }
 
 /**
@@ -2337,6 +2372,8 @@ export interface OtherDevices {
    * the one that is used.
    */
   ways: DeviceWay[];
+  /** Command starts the server so that others reach it. It is absent when they can now. */
+  command?: string;
 }
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */
@@ -2825,6 +2862,30 @@ export interface Remark {
   sent: string;
   /** Unread is set until the person whose task it is has seen it. */
   unread?: boolean;
+}
+
+/**
+ * An Entry is a requirement with what shows that it is met. The fields are those of the file
+ * that the agent writes.
+ */
+export interface Requirement {
+  /**
+   * Given is the number that it has among those that the task was given, from 1, and 0 for
+   * one that the agent has found in the task.
+   */
+  given?: number;
+  says: string;
+  by: EvidenceKind;
+  /** File is the name of the picture. */
+  file?: string;
+  /** Run is the command, After what it prints now and Before what it printed before the change. */
+  run?: string;
+  before?: string;
+  after?: string;
+  /** Why is the reason why it was not checked, when there is one. */
+  why?: string;
+  /** Old is set when the files have changed since it was checked. */
+  old?: boolean;
 }
 
 /**
@@ -3913,7 +3974,7 @@ export interface SpecsPlace {
   folder: string;
   /** the directory with the files, which need not be there */
   dir: string;
-  /** how many specs are in the app */
+  /** how many specs are in the app, and 1 when it has only a roadmap */
   kept: number;
   /**
    * Found is set when the repository has a folder with specs that nobody sees, because its
@@ -3935,7 +3996,7 @@ export interface SpeechModel {
 }
 
 /** A Problem is why nothing was written down. */
-export type SpeechProblem = 'failed' | 'limited' | 'no_model' | 'no_program' | 'nobody' | 'not_there' | 'refused' | 'silent' | 'too_long' | 'unfit' | 'unreachable';
+export type SpeechProblem = 'failed' | 'limited' | 'no_address' | 'no_model' | 'no_program' | 'nobody' | 'not_there' | 'refused' | 'silent' | 'too_long' | 'unfit' | 'unreachable';
 
 /** speechProgram is whisper-cli on this computer. */
 export interface SpeechProgram {
@@ -4092,12 +4153,16 @@ export interface Task {
   /** Files are those that came with the prompt. A message has its own. */
   files?: AttachedFile[];
   /**
-   * Criteria is user-defined free-form acceptance criteria for the test
-   * verification agent (and review critics). When non-empty it renders into the
-   * test prompt's "Acceptance Criteria" section. Interpreted by the agent, not
-   * a hard gate. omitempty keeps existing task.json files deserializing clean.
+   * Criteria are the requirements that the person has written, one in each line or entry of a
+   * list. Those of earlier versions can be any text. See [Task.Given].
    */
   criteria?: string;
+  /**
+   * Evidence counts the requirements for which an agent has shown something, and the others. It
+   * is right while the task waits; before, those that nobody has begun with are not in it.
+   * What it has shown is in [Store.Evidence].
+   */
+  evidence?: EvidenceCount;
   prompt_history?: string[];
   retry_history?: RetryRecord[];
   /**
@@ -4285,6 +4350,12 @@ export interface Task {
    */
   scheduled_at?: string;
   /**
+   * QueuedAt is when a person has started the task while as many ran as may at once. It
+   * starts as soon as there is room, before the ones that nobody has started, whether or not
+   * the workspace starts tasks. It is nil once the task has started or left the backlog.
+   */
+  queued_at?: string;
+  /**
    * FailureCategory is why the task failed last. It is set before the task
    * becomes TaskStatusFailed, because a retry is decided by it at that moment.
    * Empty when the task has not failed.
@@ -4404,9 +4475,8 @@ export interface TaskAbout {
 export type TaskAboutKind = 'error' | 'issue';
 
 /**
- * TaskCommit preserves a commit as first observed, before an agent amend,
- * task rebase, or snapshot cleanup can make its object unreachable.
- * Patches live in task blobs, never in the board's Task payload.
+ * TaskCommit is a commit of a task with its patch, which stays when the working copy and with
+ * it the commit itself is gone. Patches live in task blobs, never in the board's Task payload.
  */
 export interface TaskCommit {
   repository: string;
@@ -4415,6 +4485,8 @@ export interface TaskCommit {
   author: string;
   authored_at: string;
   attempt: number;
+  /** Landing is how often work of the task had landed before. */
+  landing?: number;
   turn: number;
   patch: string;
   patch_truncated?: boolean;
@@ -4822,6 +4894,16 @@ export interface TurnUsageRecord {
   stop_reason?: string;
   sandbox?: HarnessID;
   sub_agent?: SandboxActivity;
+}
+
+/**
+ * UncommittedFiles are files in a folder of the person that they have changed since the last
+ * commit.
+ */
+export interface UncommittedFiles {
+  folder: string;
+  /** relative to the folder */
+  files: string[];
 }
 
 /** unreadIssues are those of one tracker that are missing in a list for the same reason. */

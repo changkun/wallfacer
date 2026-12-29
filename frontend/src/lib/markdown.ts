@@ -16,6 +16,9 @@ import { escapeHtml } from './html';
 
 function markdown(html: boolean): MarkdownIt {
   const md = new MarkdownIt({ html, linkify: true, highlight: (code, name) => highlightCode(code, name) ?? '' });
+  // Only an address that is written with its https:// is a link. README.md and main.rs look like
+  // websites as well, and git@github.com like somebody's mail.
+  md.linkify.set({ fuzzyLink: false, fuzzyEmail: false }).add('//', null);
 
   // A diagram is drawn later, from the source in the page; see ui/diagram/diagrams.ts. As in the
   // rest of the text, only one in a file loads pictures of other websites.
@@ -53,7 +56,7 @@ const files = markdown(true).use(anchor, {
 });
 
 interface DocumentOptions {
-  /** The folder of the docs that the file is in; its pictures are next to it. */
+  /** The folder of the docs that the file is in; its pictures are next to it. Those of any other file keep their address. */
   baseDir?: string;
   /**
    * Marks each block with the line it starts on, counted from 1, in
@@ -75,8 +78,9 @@ files.core.ruler.push('source_line', (state) => {
 const image = files.renderer.rules.image!;
 files.renderer.rules.image = (tokens, i, options, env, self) => {
   const src = tokens[i].attrGet('src') ?? '';
-  if (/^(https?:)?\/\/|^\/|^data:/.test(src)) return image(tokens, i, options, env, self);
-  const folder = ((env as DocumentOptions).baseDir ?? '').replace(/\/+$/, '');
+  const { baseDir } = env as DocumentOptions;
+  if (baseDir === undefined || /^(https?:)?\/\/|^\/|^data:/.test(src)) return image(tokens, i, options, env, self);
+  const folder = baseDir.replace(/\/+$/, '');
   const name = src.replace(/^\.?\//, '');
   const alt = escapeHtml(self.renderInlineAsText(tokens[i].children ?? [], options, env));
   const one = (theme: 'light' | 'dark', path: string) => {

@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, FailureCategory, HookMoment, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -13,6 +13,11 @@ export type Glyph = 'todo' | 'ready' | 'part' | 'run' | 'wait' | 'done' | 'faile
 
 export const GLYPH: Record<Glyph, string> = {
   todo: 'Not started', ready: 'Ready', part: 'Partly done', run: 'Running', wait: 'Waiting for you', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
+};
+
+/** The color of a state, wherever it is drawn: as its mark, or as a part of a map. */
+export const GLYPH_COLOR: Record<Glyph, string> = {
+  todo: 'var(--ink-4)', ready: 'var(--ink-3)', part: 'var(--run)', run: 'var(--run)', wait: 'var(--warn)', done: 'var(--ok)', failed: 'var(--err)', cancelled: 'var(--ink-4)',
 };
 
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph: Glyph }> = {
@@ -33,6 +38,9 @@ export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone; glyp
   failed: { label: 'Failed', tone: 'err', glyph: 'failed' },
   stopped: { label: 'Stopped', tone: 'neutral', glyph: 'cancelled' },
 };
+
+/** What an agent shows for a requirement. */
+export const EVIDENCE: Record<EvidenceKind, string> = { picture: 'Screenshot', test: 'Test', output: 'Output', none: 'Not checked' };
 
 export const FAILURE: Record<FailureCategory, string> = {
   timeout: 'Timed out',
@@ -184,6 +192,7 @@ export const SPEECH_PROBLEM: Record<SpeechProblem, string> = {
   nobody: 'Transcription is off.',
   no_program: 'whisper-cli was not found on this computer.',
   no_model: 'No model is selected for whisper-cli, or its file is missing.',
+  no_address: 'The transcription service has no URL.',
   unreachable: 'The service did not respond.',
   refused: 'The service rejected the key.',
   not_there: 'The address or the model was not found.',

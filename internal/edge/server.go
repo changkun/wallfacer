@@ -6,6 +6,7 @@ package edge
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -26,6 +27,7 @@ import (
 // ServerConfig is what the command line says about the server to start.
 type ServerConfig struct {
 	LogFormat string
+	LogLevel  slog.Level // of the least that is printed
 	Addr      string
 	DataDir   string
 	EnvFile   string
@@ -33,6 +35,16 @@ type ServerConfig struct {
 	Awake     *awake.Keeper // keeps the computer awake; nil for one that nothing keeps awake
 	Newer     *newer.Looker // looks for a newer release; nil for a server that asks nobody
 	StartedIn string        // the folder that the person was in, empty when it is not known
+	Commands  Commands      // that the console shows; nil when nobody can type one
+}
+
+// Commands are lines for a terminal that act on this server and not on another one of the
+// computer.
+type Commands interface {
+	// Restore puts a backup in the place of what is there. The file can be empty.
+	Restore(file string) string
+	// OnNetwork starts the server on a port that other computers reach.
+	OnNetwork(port int) string
 }
 
 // ServerComponents holds the initialized server components returned by Start.
@@ -82,7 +94,7 @@ func (sc *ServerComponents) Serve() error {
 		srvErr <- err
 	}()
 
-	logger.Main.Info("listening", "addr", sc.Ln.Addr().String())
+	logger.Main.Info("Wallfacer is running at " + sc.URL)
 
 	select {
 	case err := <-srvErr:

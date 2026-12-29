@@ -2,18 +2,19 @@
 // the other. A task is in one group. Grouping changes no task.
 import { computed } from 'vue';
 import { logoOf, modelName, modelOfTask } from '../models/models';
-import { ALL, useProjectsStore } from '../projects/projects';
+import { useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
 import { personOf, titleOf } from '../team/board';
 import { useTeamStore } from '../team/team';
+import { groupsOf as inGroups, type Column, type Group as GroupOf, type Head } from '../ui/groups';
 import { useBoardStore } from './board';
-import { COLUMNS, statusHead, type Column, type ColumnId, type Head } from './columns';
+import { COLUMNS, statusHead, type ColumnId } from './columns';
 import { ordered } from './order';
 import { columnOf, type Placed } from './placed';
 import { orderTags } from './tagBadge';
 import type { GroupBy } from './view';
 
-export interface Group extends Head, Column<Placed> {}
+export type Group = GroupOf<Placed>;
 
 const STATUSES = Object.keys(COLUMNS) as ColumnId[];
 /** What wants the person first, where tasks of every state stand together. */
@@ -32,7 +33,7 @@ export function useGrouping() {
   /** Those by which this workspace can be grouped now. */
   const choices = computed(() => ([
     ['status', 'Status', true],
-    ['project', 'Project', projects.several && projects.view === ALL],
+    ['project', 'Project', projects.together],
     ['person', 'Person', !!people.value],
     ['tag', 'Tag', board.cards.some((c) => labelTag(c.tags))],
     ['model', 'Model', board.cards.some((c) => c.task)],
@@ -48,7 +49,6 @@ export function useGrouping() {
     const person = view && personOf(view, id);
     return person ? { id, name: id === view.you ? 'You' : titleOf(view, id), person } : { id, name: id ? 'Someone' : 'Nobody' };
   };
-  const projectHead = (id: string): Head => { const name = projects.find(id)?.name ?? 'Project'; return { id, name, tile: name }; };
   function modelHead({ task }: Placed): Head {
     if (!task || task.kind === 'routine') return { id: '', name: 'No model' };
     const model = modelOfTask(config.server, task);
@@ -59,7 +59,7 @@ export function useGrouping() {
     const work = card.task ?? card.team;
     switch (by) {
       case 'status': return statusHead(columnOf(card));
-      case 'project': return projectHead(work.project ?? '');
+      case 'project': return projects.headOf(work.project ?? '');
       case 'person': return personHead(card.team ? card.team.owner : people.value?.you ?? '');
       case 'tag': { const tag = labelTag(card.tags); return tag ? { id: tag, name: tag, tile: tag } : { id: '', name: 'No tag' }; }
       case 'model': return modelHead(card);
@@ -69,25 +69,12 @@ export function useGrouping() {
   /** Those that are there also with nothing in them. */
   function always(by: GroupBy): Head[] {
     if (by === 'status') return STATUSES.filter((id) => id !== 'done' || board.view.finished !== 'none').map(statusHead);
-    if (by === 'project') return projects.open.map((p) => projectHead(p.id));
+    if (by === 'project') return projects.open.map((p) => projects.headOf(p.id));
     return by === 'person' && people.value ? [personHead(people.value.you)] : [];
   }
 
   /** The groups of some cards, by the same heads whatever the filter leaves of them. */
-  function groupsOf(by: GroupBy, cards: Column<Placed>): Group[] {
-    const groups = new Map(always(by).map((h) => [h.id, { ...h, all: [], shown: [] } as Group]));
-    const known = groups.size;
-    const into = (card: Placed) => {
-      const head = headOf(by, card);
-      if (!groups.has(head.id)) groups.set(head.id, { ...head, all: [], shown: [] });
-      return groups.get(head.id)!;
-    };
-    for (const card of cards.all) into(card).all.push(card);
-    for (const card of cards.shown) into(card).shown.push(card);
-    const [fixed, found] = [[...groups.values()].slice(0, known), [...groups.values()].slice(known)];
-    // Those without a value come last.
-    return [...fixed, ...found.sort((a, b) => Number(!a.id) - Number(!b.id) || a.name.localeCompare(b.name))];
-  }
+  const groupsOf = (by: GroupBy, cards: Column<Placed>): Group[] => inGroups(cards, (card) => headOf(by, card), always(by));
 
   /** All cards in one order. */
   const together = computed<Column<Placed>>(() => {

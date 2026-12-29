@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -54,7 +55,7 @@ func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) e
 	}
 	err := l.r.commitWorktrees(ctx, task, worktrees, task.Landing.Message)
 	if errors.Is(err, errNoMessage) {
-		return forPerson(store.ProblemMessage, err, "No commit message could be generated. Write one, then accept the work again.")
+		return forPerson(store.ProblemMessage, err, "No commit message could be generated. Write one, then %s.", l.mergeAgain())
 	}
 	if refused, ok := errors.AsType[*commitRefused](err); ok {
 		return forPerson(store.ProblemCommit, refused.err, "Git rejected the commit in %s.", filepath.Base(refused.repo))
@@ -217,11 +218,11 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 	}
 
 	for _, c := range staged {
-		identity := workcopy.Identity(ctx, c.worktree)
-		if foldercopy.Is(c.worktree) { // which has a made-up name, in case that the person has none
-			identity = gitutil.GlobalIdentityOverrides(ctx)
+		from := c.worktree
+		if foldercopy.Is(from) { // which has a made-up name, in case that the person has none
+			from = c.repo
 		}
-		args := append(append([]string{"-C", c.worktree}, identity...), "commit", "-m", msg)
+		args := append(append([]string{"-C", c.worktree}, workcopy.Identity(ctx, from)...), "commit", "-m", msg)
 		if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
 			return &commitRefused{c.repo, gitFailure("git commit", c.repo, err, out)}
 		}
@@ -319,7 +320,8 @@ func parseCommitMessage(answer string) (any, error) { return commitMessageIn(ans
 // prefix a conversational preamble ("here is the commit message:") and wrap
 // the message in a markdown code fence. When the whole message is fenced, its
 // contents are extracted; otherwise surrounding whitespace and backticks are
-// trimmed.
+// trimmed. Git takes everything up to the first empty line for the subject, so
+// there is always one after the first line.
 func sanitizeCommitMessage(raw string) string {
 	msg := strings.TrimSpace(raw)
 	if block, ok := extractFencedBlock(msg); ok {
@@ -328,9 +330,10 @@ func sanitizeCommitMessage(raw string) string {
 	// Strip wrapping inline-code backticks only from a single-line message; a
 	// multi-line body may legitimately contain a fenced snippet ending in ```.
 	if !strings.Contains(msg, "\n") {
-		msg = strings.Trim(msg, "`")
+		return strings.TrimSpace(strings.Trim(msg, "`"))
 	}
-	return strings.TrimSpace(msg)
+	subject, body, _ := strings.Cut(msg, "\n")
+	return strings.TrimRight(subject, " \t\r") + "\n\n" + strings.TrimLeft(body, "\r\n")
 }
 
 // extractFencedBlock returns the contents of a markdown code fence that wraps
@@ -406,7 +409,7 @@ var errLeftBranch = errors.New("the worktree has left its branch, which has othe
 // task's branch is merged. A branch with commits that the worktree does not
 // have is left alone.
 func returnToBranch(ctx context.Context, repo, worktree, branch string) error {
-	if current, err := cmdexec.Git(worktree, "symbolic-ref", "--short", "HEAD").WithContext(ctx).Output(); err == nil && current == branch {
+	if current, err := gitref.Branch(ctx, worktree); err == nil && current == branch {
 		return nil
 	}
 	if err := cmdexec.Git(worktree, "merge-base", "--is-ancestor", branch, "HEAD").WithContext(ctx).Run(); err != nil {

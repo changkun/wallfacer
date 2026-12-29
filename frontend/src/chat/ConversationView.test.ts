@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { aChat, message, said, serveChats, specTree, used } from '../../tests/chat';
+import { aChat, attach, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { aFile, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, wordsOf, type Said } from '../../tests/page';
@@ -22,6 +22,9 @@ beforeEach(() => {
   pinia = stores();
   useConfigStore().server = settingsWith();
 });
+/** What goes with the next message. */
+const attached = () => [...document.querySelectorAll('[aria-label="Attached"]')].map(wordsOf);
+const question = () => document.querySelector<HTMLElement>('.talk h2')!;
 const page = (at = '/chat') => show(ChatPage, { pinia, at });
 async function write(text: string) {
   await fill(box(), text);
@@ -134,11 +137,11 @@ describe('writing a message', () => {
     await write('/');
     await key(box(), 'ArrowDown');
     await compose('Enter', { isComposing: true });
-    expect(textIn(box())).not.toContain('break-down');
+    expect(textIn(box())).not.toContain('explain');
     await write('/');
     await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
-    expect(textIn(box())).toBe('/break-down ');
+    expect(textIn(box())).toBe('/explain ');
     await write('see @tok');
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('see @app/token.go ');
@@ -165,30 +168,77 @@ describe('writing a message', () => {
     expect(textIn(box())).toBe('look at @app/rail.go ');
     await write('the rail');
     await press('Use a command');
+    await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
     expect(textIn(box())).toMatch(/^\/[\w-]+ the rail$/);
   });
 
-  it('is begun by a way that needs words, in an empty chat', async () => {
-    const server = serveChats([]);
-    await page();
-    await press('Draft a spec');
-    expect(textIn(box())).toBe('/create ');
+  it('is for a new spec after a press, with a label in place of the command', async () => {
+    const server = serveChats([], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })) });
+    useSpecStore().focusedSpecPath = 'specs/x.md';
+    await page('/plan');
+    await press('New spec');
+    // Not the spec that is open, and neither the other ways to begin nor the commands are there.
+    expect(attached()).toEqual(['New spec']);
+    expect(textIn(box())).toBe('');
+    expect(document.body.textContent).toContain('What should be built?');
+    expect(question().style.visibility).toBe('hidden');
     expect(document.activeElement).toBe(box());
+    for (const name of ['Explain this project', 'Use a command']) expect(() => control(name)).toThrow();
+    await drop(box(), { files: [aFile('a.txt')] });
+    await key(box(), 'Enter');
     expect(server.posted()).toEqual([]);
+    expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
+
+    await press('Remove New spec');
+    expect(question().style.visibility).toBe('');
+    expect(attached()).toEqual(['Token rotation']);
+    expect(document.body.textContent).toContain('Message the agent…');
+    await write('/create ');
+    expect(attached()).toEqual(['New spec']);
+    await write('Limits for each person');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ message: '/create Limits for each person' }]);
+    expect(server.posted()[0].focused_spec).toBeUndefined();
+    expect(log()).toContain('New spec: Limits for each person');
+    expect(document.querySelector('nav')!.textContent).toContain('New spec: Limits for each person');
   });
 
-  it('is sent by any other way with one press, and keeps what was typed', async () => {
+  it('makes the chat one about the new spec, which it does not name twice', async () => {
+    serveChats([aChat('a')], {
+      'GET /specs/tree': specTree(aSpec('specs/limits.md', { title: 'Limits' })),
+      'GET /agent/messages': [message('user', '/create Limits', { focused_spec: 'specs/limits.md' })],
+    });
+    await page();
+    await write('/create Limits');
+    await press('Send');
+    expect(useChatStore().kept('a').spec).toBe('specs/limits.md');
+    expect(log()).toContain('New spec: Limits');
+    expect(log()).not.toContain('Context');
+    expect(attached()).toEqual(['Limits']);
+  });
+
+  it('has its label again when it was refused', async () => {
+    serveChats([aChat('a')], { 'POST /agent/messages': new Refusal(500, 'The disk is full.') });
+    await page();
+    await write('/create Limits');
+    await press('Send');
+    expect(textIn(box())).toBe('Limits');
+    expect(control('Remove New spec')).toBeTruthy();
+  });
+
+  it('is sent by any other way with one press, and by none while somebody writes', async () => {
     const server = serveChats([]);
     await page();
     await write('and one more');
+    expect(() => control('Explain this project')).toThrow();
+    await write('');
     await press('Explain this project');
     expect(server.posted()).toMatchObject([{ message: '/explain' }]);
     // The command is called what the button said, in the chat and in the list.
     expect(log()).toContain('Explain this project');
     expect(log()).not.toContain('/explain');
     expect(document.querySelector('nav')!.textContent).toContain('Explain this project');
-    expect(textIn(box())).toBe('and one more');
   });
 
   it('is begun in the ways that fit the spec that it is about', async () => {
@@ -202,8 +252,7 @@ describe('writing a message', () => {
     });
     await page();
     expect(control(/^Review my changes/).textContent).toContain('3 files');
-    await press('Context of the message');
-    await press('Token rotation');
+    await attach('Token rotation');
     expect(asked).toEqual(['', 'specs/x.md']);
   });
 
@@ -222,6 +271,25 @@ describe('writing a message', () => {
     await write('/break-down');
     await key(box(), 'Enter');
     expect(server.posted()).toMatchObject([{ message: '/break-down', focused_spec: 'specs/x.md' }]);
+  });
+
+  it('offers the commands that fit what the chat is about', async () => {
+    const server = serveChats([aChat('a'), aChat('t', 'Prompt of Export', { mode: 'task', task_id: 't1' })], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'X' })) });
+    const offered = async () => {
+      await write('/');
+      const names = [...document.querySelectorAll('[role="option"] b')].map((b) => b.textContent);
+      await write('');
+      return names;
+    };
+    await page();
+    expect(await offered()).toEqual(['/create', '/explain']);
+    // Which ones fit the state of a spec is for the server to say.
+    server.answers({ 'GET /agent/commands': [{ name: 'summarize', label: 'Summarize', description: '', usage: '/summarize', on_spec: true, needs_text: false }] });
+    await attach('X');
+    expect(await offered()).toEqual(['/summarize']);
+    expect(server.calls.filter((c) => c.call === 'GET /agent/commands').at(-1)!.query).toEqual({ spec: 'specs/x.md' });
+    await press('Prompt of Export');
+    expect(await offered()).toEqual(['/explain']);
   });
 
   it('says why no commands are offered', async () => {
@@ -255,8 +323,7 @@ describe('what a message is about', () => {
     expect(textIn(box())).toBe('/break-down');
     answer = { status: 'accepted' };
     server.state.messages.a = [message('user', '/break-down', { focused_spec: 'specs/x.md' })];
-    await press('Context of the message');
-    await press('Token rotation');
+    await attach('Token rotation');
     await press('Send');
     expect(server.posted()[1]).toMatchObject({ message: '/break-down', focused_spec: 'specs/x.md' });
     expect(log()).toContain('Context: Token rotation');
@@ -264,6 +331,18 @@ describe('what a message is about', () => {
 });
 
 describe('the specs to choose from', () => {
+  it('are found by their names', async () => {
+    serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' }), aSpec('specs/y.md', { title: 'Rails' })) });
+    await page();
+    await press('Attach');
+    await press('Spec…');
+    await fill(field('Find a spec'), 'rot');
+    await key(field('Find a spec'), 'Enter');
+    expect(attached()).toEqual(['Token rotation']);
+    await press('Remove Token rotation');
+    expect(attached()).toEqual([]);
+  });
+
   it('have a spec that an answer has just written', async () => {
     const nodes = [aSpec('specs/x.md', { title: 'Token rotation' })];
     const server = serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
@@ -272,37 +351,35 @@ describe('the specs to choose from', () => {
     await key(box(), 'Enter');
     nodes.push(aSpec('specs/y.md', { title: 'Rails' }));
     await server.finish();
-    await press('Context of the message');
-    expect(control('Rails')).toBeTruthy();
+    await attach('Rails');
+    expect(attached()).toEqual(['Rails']);
   });
 
   it('are those of the workspace that is open now', async () => {
     let nodes = [aSpec('specs/x.md', { title: 'Token rotation' })];
     serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
     await page();
-    await press('Context of the message');
-    await press('Token rotation');
+    await attach('Token rotation');
     nodes = [aSpec('specs/z.md', { title: 'Elsewhere' })];
     openWorkspace('two', ['/v']);
     await settle();
-    expect(control('Context of the message').textContent).toContain('Whole workspace');
-    await press('Context of the message');
-    expect(control('Elsewhere')).toBeTruthy();
-    expect(() => control('Token rotation')).toThrow();
+    expect(attached()).toEqual([]);
+    await press('Attach');
+    await press('Spec…');
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Elsewhere']);
   });
 
   it('are chosen for one new chat, not for the next', async () => {
     const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })) });
     await page();
     await press('New chat');
-    await press('Context of the message');
-    await press('Token rotation');
+    await attach('Token rotation');
     await write('Hello');
     await press('Send');
     expect(server.posted()).toMatchObject([{ focused_spec: 'specs/x.md' }]);
-    expect(control('Context of the message').textContent).toContain('Token rotation');
+    expect(attached()).toEqual(['Token rotation']);
     await press('New chat');
-    expect(control('Context of the message').textContent).toContain('Whole workspace');
+    expect(attached()).toEqual([]);
   });
 });
 
@@ -525,6 +602,32 @@ describe('the page', () => {
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).toContain('The chats could not be loaded.');
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).not.toContain('No chats yet');
   });
+});
+
+it('stays at its end while an answer grows, though the browser tells late of the scrolling', async () => {
+  let resized = () => {};
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(tell: () => void) { resized = tell; }
+    observe() { /* The test says when. */ }
+    disconnect() { /* Nothing goes on. */ }
+  });
+  const server = serveChats([aChat('a')]);
+  server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Hi.')];
+  await page();
+  const talk = document.querySelector('[role="log"]')!.parentElement!;
+  let height = 0;
+  Object.defineProperties(talk, { scrollHeight: { get: () => height }, clientHeight: { value: 100 } });
+  const grows = (to: number) => { height = to; resized(); };
+  grows(500);
+  height = 900; // the tasks of the answer
+  talk.dispatchEvent(new Event('scroll'));
+  grows(900);
+  expect(talk.scrollTop).toBe(900);
+  talk.scrollTop = 300;
+  talk.dispatchEvent(new Event('scroll'));
+  grows(1200);
+  expect(talk.scrollTop).toBe(300);
 });
 
 describe('a chat that goes on elsewhere', () => {

@@ -512,7 +512,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/agent/commands", Name: "GetAgentCommands",
-		Description: "List available slash commands.",
+		Description: "List the slash commands, or those that fit the spec that ?spec= names.",
 		Tags:        []string{"agent"},
 	},
 	{
@@ -1131,6 +1131,17 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/evidence", Name: "GetEvidence",
+		Description: "The requirements of a task and what its agents have shown for each: the name of a picture, or a command with what it has printed. One that was not checked has by=none. old is set when files have changed since.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/evidence/{file}", Name: "ServeEvidence",
+		Description: "A picture that an agent has shown for a requirement.",
+		Tags:        []string{"tasks", "files"},
+		KeyInURL:    true,
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/comments", Name: "ListTaskComments",
 		Description: "The comments on what a task has changed, with where their lines are now.",
 		Tags:        []string{"comments"},
@@ -1172,7 +1183,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/done", Name: "CompleteTask",
-		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request.",
+		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged.",
 		Tags:        []string{"tasks"},
 	},
 	{
@@ -1293,6 +1304,21 @@ var Routes = []Route{
 	{
 		Method: http.MethodPut, Pattern: InWorkspace + "/explorer/file", Name: "ExplorerWriteFile",
 		Description: "Write file contents to a workspace.",
+		Tags:        []string{"explorer"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/explorer/entry", Name: "ExplorerCreate",
+		Description: "Make an empty file or folder in a folder of the workspace. Answers 409 when the name is taken.",
+		Tags:        []string{"explorer"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: InWorkspace + "/explorer/entry", Name: "ExplorerRename",
+		Description: "Give a file or folder another name in the same folder. Answers 409 when the name is taken.",
+		Tags:        []string{"explorer"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/explorer/entry", Name: "ExplorerDelete",
+		Description: "Delete the file or folder at ?path= for good. A folder that is not empty needs ?contents=true.",
 		Tags:        []string{"explorer"},
 	},
 	{

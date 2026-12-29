@@ -10,6 +10,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -76,5 +77,5 @@ func Before(ctx context.Context, dir, merged, head string) (string, error) {
 
 // first goes back a number of commits along the branch.
 func first(ctx context.Context, dir, commit string, back int) (string, error) {
-	return Tip(ctx, dir, fmt.Sprintf("%s~%d", commit, back))
+	return gitref.Tip(ctx, dir, fmt.Sprintf("%s~%d", commit, back))
 }

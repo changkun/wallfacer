@@ -85,6 +85,12 @@ function reviewed(task: Task): Note | null {
   }
 }
 
+/** The requirements for which its agent shows nothing. */
+function unchecked({ evidence }: Task): Note | null {
+  const n = evidence?.not_checked ?? 0;
+  return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
+}
+
 /** Whether the task waits because its agent was ended in the middle of the work. */
 export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'waiting' && !!task.failure_category;
 
@@ -117,7 +123,9 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
-      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
+      // Who starts a task has decided about its date and what it is blocked by.
+      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral', title: 'Starts when another task ends' });
+      else notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
       if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
@@ -131,7 +139,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: `Need your review before the merge: ${look.map((f) => f.path).join(', ')}` });
-      notes.push(awaits(task), paused(task, turnsAlone));
+      notes.push(unchecked(task), awaits(task), paused(task, turnsAlone));
       break;
     case 'done':
       if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Reverted', tone: 'pub' } : { text: 'Reverting', tone: 'run' });

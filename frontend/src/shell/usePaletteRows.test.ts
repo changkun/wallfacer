@@ -21,7 +21,7 @@ describe('the search before anything is typed', () => {
       busy: 'two',
     });
     expect(groups()).toEqual({
-      'Needs attention': ['Sum the hours', 'Fix the rail'],
+      'Waiting for you': ['Sum the hours', 'Fix the rail'],
       Active: ['Columns', 'Sign out'],
       Recent: ['Ship the sheet', 'Names of the parts'],
       Actions: ['New task', 'New chat', 'Open folder…'],
@@ -46,7 +46,7 @@ describe('the search before anything is typed', () => {
 
   it('says how many there are when it shows only the first', async () => {
     await openSearch({ tasks: Array.from({ length: 9 }, (_, i) => task(`waiting${i}`, `Task ${i}`, 'waiting', i + 1)) });
-    expect(groups()['Needs attention · 6 of 9']).toEqual(['Task 8', 'Task 7', 'Task 6', 'Task 5', 'Task 4', 'Task 3']);
+    expect(groups()['Waiting for you · 6 of 9']).toEqual(['Task 8', 'Task 7', 'Task 6', 'Task 5', 'Task 4', 'Task 3']);
   });
 
   it('asks for the chats each time it opens', async () => {
@@ -138,10 +138,20 @@ describe('the search for a text', () => {
     await look('alpha');
     expect(Object.entries(groups())).toEqual([
       ['Tasks', ['Alpha task']], ['Chats', ['Alpha chat']], ['Specs', ['Alpha']], ['Files', ['alpha.css']],
-      ['Routines', ['Alpha routine']], ['Docs', ['Board']], ['Actions', ['Open workspace Alpha space']],
+      ['Routines', ['Alpha routine']], ['Actions', ['Open workspace Alpha space']], ['Docs', ['Board']],
     ]);
     await choose('Chats');
     expect(groups()).toEqual({ Chats: ['Alpha chat'] });
+  });
+
+  it('finds a file by its own name and path, not by the folder of the workspace', async () => {
+    await openSearch({ answers: { 'GET /files': { files: ['app/docs/map.css', 'app/main.go'] } } });
+    await look('app');
+    expect(groups().Files).toBeUndefined();
+    await look('docs');
+    expect(groups().Files).toEqual(['map.css']);
+    await look('app/');
+    expect(groups().Files).toEqual(['map.css', 'main.go']);
   });
 
   it.each([
@@ -165,6 +175,18 @@ describe('the search for a text', () => {
     await fill(field(), 'new chat');
     await key(field(), 'Enter');
     expect(router.currentRoute.value.path).toBe('/chat');
+  });
+
+  it('runs the command whose name begins with the text, whatever else has its words', async () => {
+    await openSearch({
+      tasks: [task('aaaaaaaa', 'Open folder in the menu', 'waiting', 4)],
+      answers: { 'GET /api/docs-search': [{ slug: 'guide/workspaces', title: 'Workspaces', snippet: 'Open folder… opens the window' }] },
+    });
+    await look('Open fol');
+    expect(Object.keys(groups())).toEqual(['Actions', 'Tasks', 'Docs']);
+    expect(selected()).toBe('Open folder…');
+    await look('folder');
+    expect(Object.keys(groups())).toEqual(['Tasks', 'Actions', 'Docs']);
   });
 
   it('goes on to choosing a folder, also for the words "new workspace"', async () => {

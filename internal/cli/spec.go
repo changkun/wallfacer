@@ -325,15 +325,16 @@ func newSpec(configDir string, o spec.ScaffoldOptions) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	ctx := context.Background()
 	if place.Outside() {
-		if err := specplace.New(configDir).Ready(context.Background(), place); err != nil {
+		if err := specplace.New(configDir).Ready(ctx, place); err != nil {
 			return "", err
 		}
 	}
 	o.Place, o.Path = place, place.Address(o.Path)
 	file, err := spec.Scaffold(o)
 	if err == nil && place.Outside() {
-		_, err = place.Commit(context.Background(), "specs: add "+o.Path, []string{o.Path}, spec.Change{})
+		_, err = place.Commit(ctx, place.Person(ctx), "specs: add "+o.Path, []string{o.Path}, spec.Change{})
 	}
 	return file, err
 }
