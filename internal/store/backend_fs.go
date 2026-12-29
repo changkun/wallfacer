@@ -160,8 +160,8 @@ func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, er
 		if te.IsDir() {
 			continue
 		}
-		traceFile, ok := parseNumberedTraceFile(te.Name())
-		if !ok || int64(traceFile.seq) <= compactMaxID {
+		seq, ok := parseNumberedTraceFile(te.Name())
+		if !ok || int64(seq) <= compactMaxID {
 			continue
 		}
 		raw, err := wholefile.Read(filepath.Join(tracesDir, te.Name()))
@@ -175,8 +175,8 @@ func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, er
 			continue
 		}
 		events = append(events, evt)
-		if int64(traceFile.seq) > maxSeq {
-			maxSeq = int64(traceFile.seq)
+		if int64(seq) > maxSeq {
+			maxSeq = int64(seq)
 		}
 	}
 
@@ -229,11 +229,11 @@ func (b *FilesystemBackend) CompactEvents(taskID uuid.UUID, events []TaskEvent) 
 		if entry.IsDir() {
 			continue
 		}
-		traceFile, ok := parseNumberedTraceFile(entry.Name())
+		seq, ok := parseNumberedTraceFile(entry.Name())
 		if !ok {
 			continue
 		}
-		if int64(traceFile.seq) > maxID {
+		if int64(seq) > maxID {
 			continue // beyond the compaction boundary
 		}
 		if err := os.Remove(filepath.Join(tracesDir, entry.Name())); err != nil && !os.IsNotExist(err) {
