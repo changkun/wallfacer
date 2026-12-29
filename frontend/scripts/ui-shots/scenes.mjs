@@ -237,19 +237,7 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
 });
 
 /** Has the server say that the workspace has no task. */
-const withoutTasks = (page) => page.routeWebSocket('**/api/live*', (socket) => {
-  const server = socket.connectToServer();
-  let stream;
-  socket.onMessage((message) => {
-    const { open, path } = JSON.parse(message);
-    if (path?.endsWith('/tasks/stream')) stream = open;
-    server.send(message);
-  });
-  server.onMessage((message) => {
-    const isList = typeof message !== 'string' && message.readUInt32BE(0) === stream && message.includes('event: snapshot');
-    socket.send(isList ? Buffer.concat([message.subarray(0, 4), Buffer.from('event: snapshot\ndata: []\n\n')]) : message);
-  });
-});
+const withoutTasks = withEvents({ '/tasks/stream': { snapshot: () => [] } });
 
 /** Has the server say that the workspace has neither a task nor a spec. */
 const withoutWork = async (page) => {
@@ -724,7 +712,8 @@ export const SCENES = {
   'chat-commands': { at: '/chat?view=chat', open: write('/') },
   'chat-attach': { at: '/chat?view=chat', open: adds('Attach') },
   'chat-attach-spec': { at: '/chat?view=chat', open: steps(adds('Attach'), (page) => page.getByRole('menuitem', { name: 'Spec…' }).click()) },
-  'chat-model': { at: '/chat?view=chat', open: press(/^Model:/) },
+  // A phone shows the model once somebody writes.
+  'chat-model': { at: '/chat?view=chat', open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
   'chat-list': { at: '/chat', narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
@@ -743,7 +732,7 @@ export const SCENES = {
   'note-record': { at: '/notes', open: steps(openNote(/^Plan the week/), press('Record')) },
   'note-recording': {
     at: '/notes', before: takesSound,
-    open: steps(openNote(/^Plan the week/), press('Record'), press('Start recording'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
+    open: steps(openNote(/^Plan the week/), press('Record'), press('Start'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
   },
   'note-listening': { at: '/notes', before: withSound({ ...LONG, state: 'listening', done: 0.4 }), open: openNote(/^Plan the week/) },
   'note-not-heard': { at: '/notes', before: withSound({ ...LONG, state: 'failed', problem: 'refused' }), open: openNote(/^Plan the week/) },
@@ -764,7 +753,7 @@ export const SCENES = {
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, showSource) },
-  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete page')) },
+  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
   'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
   'agent-template': { at: '/agents/new/agent?template=bugs' },
@@ -792,12 +781,12 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
-  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automations: None'), (page) => page.getByRole('switch', { name: 'Start a task at the start' }).click()) },
+  'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automation: None'), (page) => page.getByRole('switch', { name: 'Task' }).click()) },
   'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
-  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Edit this event')) },
+  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
-  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Repeats')) },
+  'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Daily')) },
   routines: { at: '/schedule?tab=routines' },
   'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },
   'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },

@@ -30,7 +30,7 @@ const begin = () => chat.begin({ text: 'Make a web page that shows ' });
 <template>
   <section class="pages" aria-labelledby="files-pages">
     <h2 id="files-pages">Pages</h2>
-    <button type="button" class="pages__row pages__row--new" @click="begin"><AppIcon name="add" :size="14" /> New page</button>
+    <button type="button" class="pages__row pages__row--new" aria-label="New page" @click="begin"><AppIcon name="add" :size="14" /> New</button>
     <LoadState :of="pages.list" failed="The pages could not be loaded." :lines="0">
       <button
         v-for="page in all ? pages.pages : pages.pages.slice(0, FEW)" :key="pages.pathOf(page)" type="button" class="pages__row" :class="{ on: tabs.activeId === pages.pathOf(page) }"
@@ -40,7 +40,7 @@ const begin = () => chat.begin({ text: 'Make a web page that shows ' });
         <span v-if="pages.repositoryOf(page)" class="pages__in">{{ pages.repositoryOf(page) }}</span>
         <time :title="dateTime(page.modified, now)">{{ ago(page.modified, now) }}</time>
       </button>
-      <button v-if="rest > 0" type="button" class="btn quiet" @click="all = !all">{{ all ? 'Show fewer' : `Show ${rest} more` }}</button>
+      <button v-if="rest > 0" type="button" class="btn quiet" @click="all = !all">{{ all ? 'Less' : 'More' }}</button>
     </LoadState>
   </section>
 </template>

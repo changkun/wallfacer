@@ -120,7 +120,7 @@ describe('the plan', () => {
   it('offers the move where others cannot see the spec', async () => {
     const server = await open(inApp(1));
     expect(page()).toContain('This spec is only on this computer.');
-    await press('Move to repository…');
+    await press('Move…');
     await press('Move 1 spec');
     expect(server.sent('POST /api/workspaces/one/move-specs')).toEqual([{ repository: WEB, folder: 'specs' }]);
     expect(page()).not.toContain('only on this computer');
@@ -128,6 +128,6 @@ describe('the plan', () => {
   it('says that the repository has specs that nobody sees', async () => {
     await open(inApp(1, { found: true }));
     expect(page()).toContain('The specs in web/specs are hidden');
-    expect(control('Move to repository…')).toBeTruthy();
+    expect(control('Move…')).toBeTruthy();
   });
 });

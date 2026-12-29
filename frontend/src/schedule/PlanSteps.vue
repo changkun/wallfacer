@@ -31,10 +31,10 @@ const text = computed(() => draft.value ?? props.steps.task);
 
 <template>
   <div class="plan-steps">
-    <AppSwitch :on="!!steps.prepare" :busy="busy" label="Write a brief before" @change="emit('change', { prepare: $event || undefined })" />
-    <AppSwitch :on="!!steps.notes" :busy="busy" label="Create a note at the start" @change="emit('change', { notes: $event || undefined })" />
-    <AppSwitch :on="!!steps.write_up" :busy="busy" label="Summarize the note afterwards" @change="emit('change', { write_up: $event || undefined })" />
-    <AppSwitch v-if="!withoutTask" :on="text !== undefined" :busy="busy" label="Start a task at the start" @change="setTask" />
+    <AppSwitch :on="!!steps.prepare" :busy="busy" label="Brief" title="Before" @change="emit('change', { prepare: $event || undefined })" />
+    <AppSwitch :on="!!steps.notes" :busy="busy" label="Note" title="At start" @change="emit('change', { notes: $event || undefined })" />
+    <AppSwitch :on="!!steps.write_up" :busy="busy" label="Summary" title="After" @change="emit('change', { write_up: $event || undefined })" />
+    <AppSwitch v-if="!withoutTask" :on="text !== undefined" :busy="busy" label="Task" title="At start" @change="setTask" />
     <template v-if="!withoutTask && text !== undefined">
       <MarkdownField class="plan-steps__task" :model-value="text" :rows="3" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="write" />
       <button v-if="draft !== undefined && draft !== steps.task" type="button" class="btn sm plan-steps__save" :disabled="busy || !draft.trim()" @click="emit('change', { task: draft })">Save</button>
@@ -54,5 +54,14 @@ const text = computed(() => draft.value ?? props.steps.task);
 }
 .plan-steps__save {
   justify-self: end;
+}
+/* A switch is 40px high there. */
+@media (max-width: 860px) {
+  .plan-steps {
+    row-gap: 0;
+  }
+  .plan-steps__save {
+    margin-top: 8px;
+  }
 }
 </style>

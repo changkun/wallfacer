@@ -73,9 +73,9 @@ export function around(graph: Graph, id: string) {
   return [
     { label: 'Blocked by', nodes: pick('to', ['spec_dep', 'task_dep']) },
     { label: 'Blocks', nodes: pick('from', ['spec_dep', 'task_dep']) },
-    { label: 'Part of', nodes: pick('to', ['containment']) },
-    { label: 'Parts', nodes: pick('from', ['containment']) },
-    { label: 'Created from', nodes: pick('to', ['dispatch']) },
+    { label: 'Parent', nodes: pick('to', ['containment']) },
+    { label: 'Sub-specs', nodes: pick('from', ['containment']) },
+    { label: 'Spec', nodes: pick('to', ['dispatch']) },
     { label: 'Task', nodes: pick('from', ['dispatch']) },
   ].filter((group) => group.nodes.length);
 }

@@ -5,7 +5,6 @@ import { computed, reactive } from 'vue';
 import type { GraphNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW_SPEC } from '../chat/commands';
-import { plural } from '../lib/format';
 import { OPEN_CHAT, taskLink } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
@@ -47,9 +46,9 @@ const groups = computed(() => {
   const steps = nextSteps(graph.value, tasks.find, taskActions.named).map(({ node }) => stepOf(node));
   const ready = ({ node }: Step) => node.kind === 'task' && node.status === 'backlog';
   return [
-    { name: 'Waiting for you', steps: steps.filter((s) => s.node.kind === 'task' && !ready(s)) },
-    { name: 'Ready to start', steps: steps.filter(ready) },
-    { name: 'Specs in progress', steps: steps.filter((s) => s.node.kind === 'spec') },
+    { name: 'Waiting', steps: steps.filter((s) => s.node.kind === 'task' && !ready(s)) },
+    { name: 'Ready', steps: steps.filter(ready) },
+    { name: 'Specs', steps: steps.filter((s) => s.node.kind === 'spec') },
   ].filter((g) => g.steps.length);
 });
 const all = reactive(new Set<string>());
@@ -63,7 +62,7 @@ usePageHeading(() => headed.value);
     <h1 v-if="headed">Next steps</h1>
     <LoadState :of="answer" failed="The next steps could not be loaded." :is-empty="() => !groups.length && !withoutSpecs">
       <template #empty>
-        <p class="next__none">Nothing to do. <RouterLink class="link" :to="OPEN_CHAT">Plan in the chat</RouterLink></p>
+        <p class="next__none">Nothing to do. <RouterLink class="link" :to="OPEN_CHAT">Open chat</RouterLink></p>
       </template>
       <section v-for="{ name, steps } in groups" :key="name" :aria-label="name">
         <h2>{{ name }}</h2>
@@ -74,11 +73,11 @@ usePageHeading(() => headed.value);
             <span class="next__step"><button v-if="label" type="button" class="btn quiet" :disabled="taskActions.busy({ id: node.ref }) || specSteps.busy()" @click="run?.()">{{ label }}</button></span>
           </li>
         </ul>
-        <button v-if="steps.length > FEW && !all.has(name)" type="button" class="btn quiet next__more" @click="all.add(name)">Show {{ plural(steps.length - FEW, 'more', 'more') }}</button>
+        <button v-if="steps.length > FEW && !all.has(name)" type="button" class="btn quiet next__more" @click="all.add(name)">More</button>
       </section>
       <div v-if="withoutSpecs" class="next__first">
         <p>A spec describes a feature for agents to build.</p>
-        <button type="button" class="btn" @click="chat.begin({ text: NEW_SPEC })">New spec</button>
+        <button type="button" class="btn" aria-label="New spec" @click="chat.begin({ text: NEW_SPEC })">New</button>
       </div>
     </LoadState>
   </main>

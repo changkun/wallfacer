@@ -65,7 +65,7 @@ it('names the rows in words and leaves out those without use', async () => {
   expect(rowsOf('By activity').map((r) => r[0])).toEqual(['Implementation', 'Test summary', 'Not recorded', 'Total']);
   expect(rowsOf('By status').map((r) => r[0])).toEqual(['Done', 'Chats', 'Total']);
   expect(rowsOf('By folder').map((r) => r[0])).toEqual(['shop', 'No folder', 'Total']);
-  expect(rowsOf('Failures')).toEqual([['The agent reported an error', '1', '$0.25']]);
+  expect(rowsOf('Failures')).toEqual([['Agent error', '1', '$0.25']]);
   expect(rowsOf('Top tasks')).toEqual([['Add a cart', 'Done', '$1.25']]);
   expect(control('Add a cart').getAttribute('href')).toContain('task=task-1');
 });

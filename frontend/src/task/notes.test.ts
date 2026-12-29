@@ -48,7 +48,7 @@ describe('the notes on a card', () => {
     expect(notes({}, on('done'))).toEqual(['ok: Unblocked']);
     expect(notes({}, on('never', 'open'))).toEqual(['err: Blocker cancelled']);
     expect(notes({}, on('unknown', 'open'))).toEqual([]);
-    expect(notesOf(aTask(), { now, ...on('open', 'done') } as Around)[0].title).toBe('T0');
+    expect(notesOf(aTask(), { now, ...on('open', 'done', 'open') } as Around)[0].title).toBe('T0, T2');
     expect(notes({ status: 'done' }, on('open'))).toEqual([]);
   });
 
@@ -72,10 +72,10 @@ describe('the notes on a card', () => {
 
   it('say that a conflict is resolved, and with which branch', () => {
     const inbox = [toTask('m1', 'it does not fit', { from: { kind: 'wallfacer' }, about: 'conflict', turn: 4 })];
-    const resolves = (over: Partial<Task>) => notes({ status: 'in_progress', inbox, ...over });
-    expect(resolves({ targets: { '/srv/app': 'trunk' }, landing: { accepted_at: '' } })).toEqual(['run: Resolving conflict']);
+    const resolves = (over: Partial<Task>) => notesOf(aTask({ status: 'in_progress', inbox, ...over }), { now, dependencies: [] }).map((n) => [n.text, n.title]);
+    expect(resolves({ targets: { '/srv/app': 'trunk' }, landing: { accepted_at: '' } })).toEqual([['Resolving conflict', 'With trunk']]);
     // As after a sync, when nothing is merged afterwards.
-    expect(resolves({ targets: { '/srv/app': 'main', '/srv/web': 'trunk' } })).toEqual(['run: Resolving conflict']);
+    expect(resolves({ targets: { '/srv/app': 'main', '/srv/web': 'trunk' } })).toEqual([['Resolving conflict', 'With main and trunk']]);
     expect(resolves({ inbox: [{ ...inbox[0]!, about: 'check' }] })).toEqual([]);
   });
 

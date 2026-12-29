@@ -50,7 +50,7 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
         <AppIcon class="proposed__fold" name="chevron-right" :size="14" />
         <span class="proposed__title">{{ task.title }}</span>
         <span class="proposed__do">
-          <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add to board</button>
+          <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add</button>
           <button type="button" class="btn sm" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
         </span>
       </summary>
@@ -81,8 +81,8 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
   align-items: center;
   gap: 4px 8px;
   box-sizing: border-box;
-  min-height: 44px;
-  padding: 6px 8px 6px 12px;
+  min-height: 40px;
+  padding: 3px 8px 3px 12px;
   border-radius: inherit;
   font-size: var(--fs-base);
   color: var(--ink);

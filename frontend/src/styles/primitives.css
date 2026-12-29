@@ -195,7 +195,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   flex: none;
 }
 .btn.lg {
-  height: 36px;
+  height: max(36px, var(--touch));
   padding: 0 16px;
 }
 .btn.sm {
