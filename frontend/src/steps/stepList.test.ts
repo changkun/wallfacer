@@ -167,7 +167,7 @@ describe('many steps in a row', () => {
 describe('the tools of many steps', () => {
   const step = (label: string): ActivityRow => ({ kind: 'tool', label });
   it('are told in short', () => {
-    const steps: ActivityRow[] = [...['Read', 'Read', 'Edit'].map(step), { kind: 'text', label: 'note', summary: 'x' }, ...['Bash', 'Grep', 'Glob', 'LS', 'Task', 'WebFetch'].map(step)];
+    const steps: ActivityRow[] = [...['Read', 'Read', 'Edit'].map(step), { kind: 'thinking', label: 'Thinking' }, { kind: 'text', label: 'note', summary: 'x' }, ...['Bash', 'Grep', 'Glob', 'LS', 'Task', 'WebFetch'].map(step)];
     expect(stepsInShort(steps)).toBe('9 steps: Read ×2, Edit, Bash, Grep, Glob, LS, …');
     expect(stepsInShort(steps.slice(0, 1))).toBe('1 step: Read');
   });

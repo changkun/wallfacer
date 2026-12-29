@@ -26,6 +26,6 @@ export function toolsOf(steps: ActivityRow[]): string {
 
 /** "6 steps: Read ×3, Edit, Bash", for steps that are folded away. */
 export function stepsInShort(steps: ActivityRow[]): string {
-  const n = steps.filter((r) => r.kind === 'tool' || r.kind === 'thinking').length || steps.length;
+  const n = steps.filter((r) => r.kind === 'tool').length || steps.length;
   return [plural(n, 'step'), toolsOf(steps)].filter(Boolean).join(': ');
 }
