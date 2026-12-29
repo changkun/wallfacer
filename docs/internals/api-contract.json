@@ -1991,7 +1991,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/pr",
       "name": "TaskPRStatus",
-      "description": "The open GitHub pull request of the task's branch, or null, and whether one can be asked for; repository is empty when there can be none.",
+      "description": "The open GitHub pull request of the task's branch, or null, in each repository that it has changed, and whether one can be asked for.",
       "tags": [
         "tasks",
         "github"

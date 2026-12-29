@@ -9,7 +9,7 @@ import { useRulesStore } from '../../rules/rules';
 import type { Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import { mainActionFor, TASK_ACTIONS, useTaskActions, type TaskAction } from '../../task/actions';
-import { loadPull } from '../../task/pull';
+import { loadPulls } from '../../task/pull';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu from '../../ui/AppMenu.vue';
 import AppSwitch from '../../ui/AppSwitch.vue';
@@ -46,10 +46,11 @@ async function act(what: TaskAction) {
 }
 const routine = useRoutineActions();
 
-// The pull request is an extra: without GitHub there is none, and no message.
-const pull = useResource(async (signal) => (task.value?.branch_name ? (await loadPull(props.node.ref, signal)).pull_request : null), {
+// Pull requests are an extra: without GitHub there are none, and no message.
+const pulls = useResource(async (signal) => (task.value?.branch_name ? (await loadPulls(props.node.ref, signal)).repositories : []), {
   reloadOn: [() => task.value?.branch_name, () => task.value?.status],
 });
+const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_request) ? pulls.data.value : []));
 </script>
 
 <template>
@@ -58,9 +59,13 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
     <p v-else-if="graph.blocked.has(node.id)" class="node__quiet">It waits for work that is not done.</p>
-    <p v-if="pull.data.value" class="node__quiet">
-      <a v-if="pull.data.value.html_url" class="link" :href="pull.data.value.html_url" target="_blank" rel="noopener">Pull request #{{ pull.data.value.number }} <AppIcon name="external" :size="11" /></a>
-      <template v-else>Pull request #{{ pull.data.value.number }}</template> is {{ pull.data.value.state }}.
+    <p v-for="of in shownPulls" :key="of.repository" class="node__quiet">
+      <template v-if="of.pull_request">
+        <a class="link" :href="of.pull_request.html_url" target="_blank" rel="noopener">Pull request #{{ of.pull_request.number }} <AppIcon name="external" :size="11" /></a>
+        <template v-if="shownPulls.length > 1"> in {{ of.repository }}</template> is {{ of.pull_request.state }}.
+      </template>
+      <template v-else-if="of.unknown">The pull request in {{ of.repository }} could not be looked up.</template>
+      <template v-else>There is no pull request in {{ of.repository }}.</template>
     </p>
 
     <div class="node__actions">

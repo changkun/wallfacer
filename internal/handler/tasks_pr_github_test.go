@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -73,7 +75,7 @@ func newTaskPRFixture(t *testing.T, routes map[string]http.HandlerFunc) *taskPRF
 	f.connected = f.connection(f.gh.Connected("me"))
 	f.h.SetGitHub(f.connected)
 
-	repo := f.clone(t, "o/r")
+	repo := f.changed(t, "o/r")
 	f.id = f.seed(t, store.TaskStatusWaiting, "")
 	ctx := context.Background()
 	must(t, f.s.UpdateTaskWorktrees(ctx, f.id, map[string]string{repo: repo}, "task/parser"))
@@ -90,6 +92,14 @@ func (f *taskPRFixture) clone(t *testing.T, name string) string {
 	t.Helper()
 	repo := newRepo(t)
 	git(t, repo, "remote", "add", "origin", f.gh.URL+"/"+name+".git")
+	return repo
+}
+
+// changed is clone with a file that a task has added.
+func (f *taskPRFixture) changed(t *testing.T, name string) string {
+	t.Helper()
+	repo := f.clone(t, name)
+	must(t, os.WriteFile(filepath.Join(repo, "parser.go"), []byte("package parser\n"), 0o600))
 	return repo
 }
 
@@ -122,16 +132,18 @@ func TestTaskPR_StatusReturnsTheOpenPull(t *testing.T) {
 	rec := f.get(f.id, "/pr")
 	wantReply(t, rec, http.StatusOK, "")
 	got := decode[struct {
-		Repository  string    `json:"repository"`
-		Offered     bool      `json:"offered"`
-		PullRequest *taskPull `json:"pull_request"`
+		Repositories []struct {
+			Repository  string    `json:"repository"`
+			PullRequest *taskPull `json:"pull_request"`
+		} `json:"repositories"`
+		Offered bool `json:"offered"`
 	}](t, rec)
-	if got.Repository != "o/r" || got.Offered {
-		t.Errorf("answer = %+v, want one of o/r and no offer of another", got)
+	if len(got.Repositories) != 1 || got.Repositories[0].Repository != "o/r" || got.Offered {
+		t.Fatalf("answer = %+v, want one of o/r and no offer of another", got)
 	}
 	want := taskPull{Number: 7, Title: "Parser", State: "open", Author: "me", HTMLURL: "https://github.com/o/r/pull/7"}
-	if got.PullRequest == nil || *got.PullRequest != want {
-		t.Errorf("pull_request = %+v, want %+v", got.PullRequest, want)
+	if pull := got.Repositories[0].PullRequest; pull == nil || *pull != want {
+		t.Errorf("pull_request = %+v, want %+v", pull, want)
 	}
 }
 
@@ -144,11 +156,13 @@ func TestTaskPR_StatusWithoutPull(t *testing.T) {
 	f.gh.Handle("GET /api/v3/repos/o/r/pulls", func(w http.ResponseWriter, r *http.Request) { none(w, r) })
 	offered := func(id uuid.UUID, want bool) {
 		t.Helper()
-		wantReply(t, f.get(id, "/pr"), http.StatusOK, fmt.Sprintf(`{"repository":"o/r","branch":"task/x","offered":%t,"pull_request":null}`, want))
+		wantReply(t, f.get(id, "/pr"), http.StatusOK, fmt.Sprintf(`{"repositories":[{"repository":"o/r","branch":"task/x","pull_request":null,"unknown":false}],"offered":%t}`, want))
 	}
-	waits := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, addWorktree(t, f.repo, "task/x"))
+	worktree := addWorktree(t, f.repo, "task/x")
+	must(t, os.WriteFile(filepath.Join(worktree, "parser.go"), []byte("package parser\n"), 0o600))
+	waits := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, worktree)
 	offered(waits, true)
-	offered(f.seedWith(t, store.TaskStatusInProgress, "", f.repo, f.repo), false)
+	offered(f.seedWith(t, store.TaskStatusInProgress, "", f.repo, worktree), false)
 	f.choose(t, shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone})
 	offered(waits, true)
 	f.choose(t, byPull)
@@ -177,7 +191,7 @@ func TestTaskPR_IsAskedForWithTheWork(t *testing.T) {
 	}
 }
 
-// Where there can be no pull request, the answer names no repository, and
+// Where there can be no pull request, or nothing is changed, the answer names no repository, and
 // GitHub is not asked. The person needs no connection to learn that.
 func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
 	t.Parallel()
@@ -186,11 +200,12 @@ func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
 	fresh := f.seed(t, store.TaskStatusBacklog, "")
 	elsewhere := f.onBranch(t, newRepo(t), "task/x")
 	noBranch := f.onBranch(t, f.clone(t, "o/r"), "")
-	for _, id := range []uuid.UUID{fresh, elsewhere, noBranch} {
-		wantReply(t, f.get(id, "/pr"), http.StatusOK, `{"repository":"","branch":"","offered":false,"pull_request":null}`)
+	unchanged := f.onBranch(t, f.clone(t, "o/r"), "task/x")
+	for _, id := range []uuid.UUID{fresh, elsewhere, noBranch, unchanged} {
+		wantReply(t, f.get(id, "/pr"), http.StatusOK, `{"repositories":[],"offered":false}`)
 	}
 	f.h.SetGitHub(nil)
-	wantReply(t, f.get(f.id, "/pr"), http.StatusOK, `{"repository":"","branch":"","offered":false,"pull_request":null}`)
+	wantReply(t, f.get(f.id, "/pr"), http.StatusOK, `{"repositories":[],"offered":false}`)
 }
 
 // The route needs a known task and a connected account. It asks GitHub for nothing otherwise.
@@ -249,27 +264,44 @@ func TestTaskPR_GitHubErrorsKeepTheirMeaning(t *testing.T) {
 	}
 }
 
-// A task with several repositories always means the same one: the first of them,
-// by path, that is on GitHub.
-func TestTaskPR_ChoosesTheFirstRepositoryOnGitHub(t *testing.T) {
+// A task has a pull request for each repository that it has changed, and one that GitHub does
+// not know hides none of the others.
+func TestTaskPR_OneForEachChangedRepository(t *testing.T) {
 	t.Parallel()
-	f := newTaskPRFixture(t, nil)
-	folders := map[string]string{}
-	for _, name := range []string{"o/one", "o/two", "o/three"} {
-		folders[f.clone(t, name)] = name
-	}
+	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
+		"GET /repos/o/open/pulls": reply(http.StatusOK, openPull), "GET /repos/o/none/pulls": reply(http.StatusOK, `[]`),
+		"GET /repos/o/kept/pulls": reply(http.StatusOK, `[]`), "GET /repos/o/away/pulls": reply(http.StatusNotFound, ``),
+	})
 	elsewhere := newRepo(t)
 	git(t, elsewhere, "remote", "add", "origin", "https://gitlab.com/o/r.git")
-	worktrees := map[string]string{elsewhere: elsewhere}
-	for folder := range folders {
+	must(t, os.WriteFile(filepath.Join(elsewhere, "parser.go"), []byte("package parser\n"), 0o600))
+	kept := f.clone(t, "o/kept") // everything in it is on a branch of somebody else already
+	worktrees := map[string]string{elsewhere: elsewhere, kept: kept}
+	for _, folder := range []string{f.changed(t, "o/open"), f.changed(t, "o/none"), f.changed(t, "o/away"), f.clone(t, "o/unchanged")} {
 		worktrees[folder] = folder
 	}
 	id := f.seed(t, store.TaskStatusWaiting, "")
 	must(t, f.s.UpdateTaskWorktrees(t.Context(), id, worktrees, "task/parser"))
-	want := folders[slices.Min(slices.Collect(maps.Keys(folders)))]
-	f.routes = map[string]http.HandlerFunc{"GET /repos/" + want + "/pulls": reply(http.StatusOK, openPull)}
-	for range 5 {
-		wantReply(t, f.get(id, "/pr"), http.StatusOK, `"repository":"`+want+`"`)
+	must(t, f.s.SetPull(t.Context(), id, kept, store.PullRef{Branch: "theirs"}))
+
+	type row struct {
+		Repository  string    `json:"repository"`
+		Branch      string    `json:"branch"`
+		PullRequest *struct{} `json:"pull_request"`
+		Unknown     bool      `json:"unknown"`
+	}
+	got := map[string]string{}
+	for _, of := range decode[struct {
+		Repositories []row `json:"repositories"`
+	}](t, f.get(id, "/pr")).Repositories {
+		got[of.Repository] = fmt.Sprintf("%s, open %t, unknown %t", of.Branch, of.PullRequest != nil, of.Unknown)
+	}
+	want := map[string]string{
+		"o/open": "task/parser, open true, unknown false", "o/none": "task/parser, open false, unknown false",
+		"o/kept": "theirs, open false, unknown false", "o/away": "task/parser, open false, unknown true",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("rows = %v, want %v", got, want)
 	}
 }
 

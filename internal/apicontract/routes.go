@@ -1223,7 +1223,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/pr", Name: "TaskPRStatus",
-		Description: "The open GitHub pull request of the task's branch, or null, and whether one can be asked for; repository is empty when there can be none.",
+		Description: "The open GitHub pull request of the task's branch, or null, in each repository that it has changed, and whether one can be asked for.",
 		Tags:        []string{"tasks", "github"},
 	},
 	{

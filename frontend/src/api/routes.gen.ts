@@ -160,7 +160,7 @@ import type {
   TaskPromptChange,
   TaskPromptEntry,
   TaskPull,
-  TaskPullRequest,
+  TaskPullRequests,
   TaskRecord,
   TaskSearchResult,
   TaskShipping,
@@ -1570,9 +1570,9 @@ export interface Routes {
   'GET /tasks/{id}/shipping': {
     answer: TaskShipping;
   };
-  /** The open GitHub pull request of the task's branch, or null, and whether one can be asked for; repository is empty when there can be none. */
+  /** The open GitHub pull request of the task's branch, or null, in each repository that it has changed, and whether one can be asked for. */
   'GET /tasks/{id}/pr': {
-    answer: TaskPullRequest;
+    answer: TaskPullRequests;
   };
   /** Per-turn token usage breakdown for a task. */
   'GET /tasks/{id}/turn-usage': {

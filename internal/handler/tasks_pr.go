@@ -5,6 +5,7 @@ package handler
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"net/http"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -20,20 +22,28 @@ import (
 var failTaskNotOnGitHub = newFailure(http.StatusConflict, "task_not_on_github",
 	"The task has no branch in a repository on GitHub, so it can have no pull request.")
 
-// taskPullRequest answers for the branch of a task.
+// taskPullRequests answers for the branches of a task.
 //
-//ts:export TaskPullRequest
-type taskPullRequest struct {
-	// Repository is "owner/name", or empty when there can be no pull request:
-	// the task has no branch, or none of its folders comes from GitHub.
-	Repository string `json:"repository"`
-	// Branch is the branch of the task in that repository.
-	Branch string `json:"branch"`
+//ts:export TaskPullRequests
+type taskPullRequests struct {
+	// Repositories are those on GitHub that the task has changed. There are none when there
+	// can be no pull request.
+	Repositories []taskPullRequest `json:"repositories"`
 	// Offered is whether the work can go into a pull request that it would not go into by
 	// itself.
 	Offered bool `json:"offered"`
+}
+
+// taskPullRequest answers for the branch of a task in one repository.
+//
+//ts:export TaskPullRequest
+type taskPullRequest struct {
+	Repository string `json:"repository"` // "owner/name"
+	Branch     string `json:"branch"`
 	// PullRequest is the open pull request, if there is one.
 	PullRequest *taskPull `json:"pull_request"`
+	// Unknown is whether GitHub did not answer for this repository, while it did for another.
+	Unknown bool `json:"unknown"`
 }
 
 // taskPull is an open pull request as a task shows it.
@@ -69,7 +79,7 @@ func (h *Handler) repoOnGitHub(folder string) (github.Repo, bool) {
 }
 
 // TaskPRStatus answers GET …/tasks/{id}/pr with the open pull request of the task's branch in
-// the first of its repositories that is on GitHub. That there is none, or can be none, is an
+// each repository on GitHub that it has changed. That there is none, or can be none, is an
 // answer like any other.
 func (b *Board) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	ctx := r.Context()
@@ -78,23 +88,57 @@ func (b *Board) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	folders := b.foldersOnGitHub(task)
-	if len(folders) == 0 {
-		reply.JSON(w, http.StatusOK, taskPullRequest{})
+	folders, err := b.changedOnGitHub(ctx, task)
+	if err != nil {
+		fail(w, r, failTaskDiff, err)
 		return
 	}
-	repo, _ := b.repoOnGitHub(folders[0])
-	answer := taskPullRequest{Repository: repo.String(), Branch: cmp.Or(task.Pulls[folders[0]].Branch, task.BranchName)}
-	pull, err := b.github.PullOf(ctx, repo, answer.Branch)
-	switch {
-	case err != nil:
-		failGitHub(w, r, err)
+	answer := taskPullRequests{Repositories: make([]taskPullRequest, len(folders))}
+	waits := task.Status == store.TaskStatusWaiting && !task.WaitsForHost()
+	var unanswered []error
+	for i, folder := range folders {
+		of, err := b.pullOf(ctx, task, folder)
+		if err != nil {
+			unanswered = append(unanswered, err)
+		}
+		answer.Repositories[i] = of
+		answer.Offered = answer.Offered || waits && of.PullRequest == nil && !of.Unknown && !b.lands(ctx, task, folder).ByPull()
+	}
+	if len(folders) > 0 && len(unanswered) == len(folders) {
+		failGitHub(w, r, unanswered[0])
 		return
-	case pull != nil:
-		answer.PullRequest = new(newTaskPull(*pull))
-	default:
-		answer.Offered = task.Status == store.TaskStatusWaiting && !task.WaitsForHost() &&
-			slices.ContainsFunc(folders, func(folder string) bool { return !b.lands(ctx, task, folder).ByPull() })
+	}
+	for _, err := range unanswered {
+		logger.Handler.Warn("look up a pull request", "task", id, "error", err)
 	}
 	reply.JSON(w, http.StatusOK, answer)
+}
+
+// changedOnGitHub returns those of foldersOnGitHub that the task has changed, or has a pull
+// request in.
+func (b *Board) changedOnGitHub(ctx context.Context, task *store.Task) ([]string, error) {
+	folders := b.foldersOnGitHub(task)
+	if len(folders) == 0 {
+		return nil, nil
+	}
+	task, patches, err := readPatches(ctx, b.store, task)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(folders, func(folder string) bool {
+		_, pull := task.Pulls[folder]
+		return !pull && !slices.ContainsFunc(patches, func(p taskPatch) bool { return p.workspace == folder })
+	}), nil
+}
+
+// pullOf asks GitHub for the open pull request of a task's branch in one of its folders.
+func (b *Board) pullOf(ctx context.Context, task *store.Task, folder string) (taskPullRequest, error) {
+	repo, _ := b.repoOnGitHub(folder)
+	of := taskPullRequest{Repository: repo.String(), Branch: cmp.Or(task.Pulls[folder].Branch, task.BranchName)}
+	pull, err := b.github.PullOf(ctx, repo, of.Branch)
+	of.Unknown = err != nil
+	if pull != nil {
+		of.PullRequest = new(newTaskPull(*pull))
+	}
+	return of, err
 }

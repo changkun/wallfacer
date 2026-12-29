@@ -10,7 +10,7 @@ import TaskShipping from './TaskShipping.vue';
 
 const stage = (name: ShippingStageName, state: ShippingStageState, of?: string) => ({ name, state, of });
 const aWay = (over: Partial<Way>): Way => ({ folder: '/code/tally', repository: 'tally', branch: 'main', commit: '', place: 0, pull: null, stages: [], ...over });
-const NONE = { repository: 'o/r', branch: 'task/1', offered: true, pull_request: null };
+const NONE = { repositories: [{ repository: 'o/r', branch: 'task/1', pull_request: null, unknown: false }], offered: true };
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });

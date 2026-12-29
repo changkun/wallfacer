@@ -3,21 +3,21 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../../api/types';
-import type { TaskPullRequest } from '../../api/types.gen';
+import type { TaskPullRequests } from '../../api/types.gen';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
 import { useTaskActions } from '../actions';
 import { notConnected } from '../issues';
-import { loadPull } from '../pull';
+import { loadPulls } from '../pull';
 
 const props = defineProps<{ task: Task }>();
 
-const NONE: TaskPullRequest = { repository: '', branch: '', offered: false, pull_request: null };
-const pull = useResource<TaskPullRequest | 'not connected'>(async (signal) => {
+const NONE: TaskPullRequests = { repositories: [], offered: false };
+const pull = useResource<TaskPullRequests | 'not connected'>(async (signal) => {
   if (!props.task.branch_name) return NONE;
   try {
-    return await loadPull(props.task.id, signal);
+    return await loadPulls(props.task.id, signal);
   } catch (e) {
     if (notConnected(e)) return 'not connected';
     throw e;

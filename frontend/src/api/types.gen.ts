@@ -4457,22 +4457,29 @@ export interface TaskPull {
   html_url: string;
 }
 
-/** taskPullRequest answers for the branch of a task. */
+/** taskPullRequest answers for the branch of a task in one repository. */
 export interface TaskPullRequest {
-  /**
-   * Repository is "owner/name", or empty when there can be no pull request:
-   * the task has no branch, or none of its folders comes from GitHub.
-   */
+  /** "owner/name" */
   repository: string;
-  /** Branch is the branch of the task in that repository. */
   branch: string;
+  /** PullRequest is the open pull request, if there is one. */
+  pull_request: TaskPull | null;
+  /** Unknown is whether GitHub did not answer for this repository, while it did for another. */
+  unknown: boolean;
+}
+
+/** taskPullRequests answers for the branches of a task. */
+export interface TaskPullRequests {
+  /**
+   * Repositories are those on GitHub that the task has changed. There are none when there
+   * can be no pull request.
+   */
+  repositories: TaskPullRequest[];
   /**
    * Offered is whether the work can go into a pull request that it would not go into by
    * itself.
    */
   offered: boolean;
-  /** PullRequest is the open pull request, if there is one. */
-  pull_request: TaskPull | null;
 }
 
 /**

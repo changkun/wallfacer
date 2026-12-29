@@ -174,6 +174,25 @@ test('a task offers what its card on the board offers', async () => {
   expect(server.sent('PATCH /tasks/t1')).toEqual([{ status: 'in_progress' }]);
 });
 
+const pullIn = (repository: string, number?: number, unknown = false) => ({
+  repository, unknown, branch: 'task/1',
+  pull_request: number ? { number, title: 'Page', state: 'open' as const, author: 'me', draft: false, html_url: `https://github.com/${repository}/pull/${number}` } : null,
+});
+test.each([
+  ['each repository that it has changed', [pullIn('o/app', 7), pullIn('o/server', 9), pullIn('o/docs'), pullIn('o/site', undefined, true)], [
+    'Pull request #7 in o/app is open.', 'Pull request #9 in o/server is open.',
+    'There is no pull request in o/docs.', 'The pull request in o/site could not be looked up.',
+  ], ['https://github.com/o/app/pull/7', 'https://github.com/o/server/pull/9']],
+  ['its only repository', [pullIn('o/app', 7)], ['Pull request #7 is open.'], ['https://github.com/o/app/pull/7']],
+  ['none', [pullIn('o/app'), pullIn('o/server')], [], []],
+])('a task shows its pull requests: %s', async (_, repositories, text, links) => {
+  await open({ 'GET /tasks/t1/pr': { repositories, offered: true } }, [{ ...backlog, status: 'waiting', branch_name: 'task/1' }, finished, routine]);
+  await select('Add the page');
+  const rows = [...details().querySelectorAll('p')].map((p) => p.textContent!.replace(/\s+/g, ' ').trim());
+  expect(rows.filter((row) => row.includes('ull request'))).toEqual(text);
+  expect([...details().querySelectorAll('a')].map((a) => a.href)).toEqual(links);
+});
+
 test('a routine can be run, and is not offered a start', async () => {
   const { server } = await open({ 'POST /routines/t3/trigger': {} });
   await select('Audit the packages');

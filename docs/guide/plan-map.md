@@ -48,7 +48,7 @@ For a spec:
 - Undispatching asks too, and says whether a task is cancelled by it.
 - **Open** shows its text, **Open in Plan** goes to its page, and the chat button in the bar opens the chat about it.
 
-For a task, the same actions are offered as on its card on the [board](board.md), and its pull request is linked when there is one. A [routine](routines.md) can be run and switched off and on.
+For a task, the same actions are offered as on its card on the [board](board.md), and its pull request is linked when there is one, in each repository that the task has changed. A [routine](routines.md) can be run and switched off and on.
 
 **Next steps** lists everything that waits for you, tasks first.
 
