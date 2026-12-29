@@ -108,6 +108,11 @@ describe('the open task', () => {
     expect(inBar()).toBe(document.querySelector('h1')!.textContent);
   });
 
+  it('says below its name that it starts next', async () => {
+    await open({ status: 'backlog', turns: 0, queued_at: '2026-12-25T11:00:00Z' });
+    expect(textsIn(document.querySelector('.open-task__notes')!)).toBe('Starts next');
+  });
+
   it('has what helps to decide in one line below its name, and everything else one press away', async () => {
     await open({ model_override: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
     expect(facts()).toEqual(['Claude', '$0.40']);
