@@ -66,19 +66,19 @@ async function dispatchSelected() {
         <StatusFilter />
         <button type="button" class="icon-btn sm list__fold" title="Hide list" aria-label="Hide list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
-      <RouterLink v-else class="list__next" :to="NEXT">Next steps <AppIcon name="chevron-right" :size="13" /></RouterLink>
+      <RouterLink v-else class="list__next" :to="NEXT"><AppIcon name="list" :size="14" /> Next steps <AppIcon class="list__on" name="chevron-right" :size="14" /></RouterLink>
       <OutdatedSpecs v-model="outdated" />
       <MissingHeaders />
     </div>
 
     <div class="list__body">
       <section v-for="section in sections" :key="nameOf(section)" class="list__folder">
-        <h2 v-if="nameOf(section)" :title="section.folders[0].workspace"><AppIcon name="folder" :size="13" /> {{ nameOf(section) }}</h2>
+        <h2 v-if="nameOf(section)" :title="section.folders[0].workspace"><AppIcon name="folder" :size="14" /> {{ nameOf(section) }}</h2>
         <template v-for="folder in section.folders" :key="folder.workspace">
           <button
             v-if="folder.roadmap" type="button" class="list__roadmap" :class="{ 'is-current': isRoadmap(folder) }"
             :aria-current="isRoadmap(folder) ? 'page' : undefined" @click="router.push(link(folder.roadmap.path, folder.workspace))"
-          ><AppIcon name="docs" :size="12" /> Roadmap <small v-if="section.folders.length > 1">{{ folderName.get(folder.workspace) }}</small></button>
+          ><AppIcon name="docs" :size="14" /> Roadmap <small v-if="section.folders.length > 1">{{ folderName.get(folder.workspace) }}</small></button>
         </template>
         <SpecTree
           v-if="section.rows.length" :label="nameOf(section) ? `Specs of ${nameOf(section)}` : 'Specs'" :rows="section.rows" :shown="marks" :current="current" :selected="keys"
@@ -102,54 +102,50 @@ async function dispatchSelected() {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding-top: var(--under-bar);
 }
 .list__head {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-bottom: 1px solid var(--rule);
+  padding: 8px 8px 0;
 }
 .list__line {
   display: flex;
   align-items: center;
-  gap: 6px;
 }
 .list__body {
   flex: 1;
   min-height: 0;
-  padding: 8px 8px calc(24px + var(--foot-room));
+  padding: 4px 8px calc(24px + var(--foot-room));
   scroll-padding-bottom: var(--foot-room);
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
-.list__folder {
-  padding-top: 6px;
+.list__folder + .list__folder {
+  padding-top: 16px;
 }
 .list__folder h2 {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 8px 0 4px;
-  padding: 0 8px 0 9px;
-  font-size: var(--fs-sm);
+  gap: 8px;
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 8px;
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .list__roadmap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
-  min-height: max(28px, var(--touch));
+  min-height: var(--h-control);
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
   background: none;
-  color: var(--ink);
+  color: var(--ink-2);
   font: inherit;
-  font-weight: var(--fw-medium);
   text-align: left;
   cursor: pointer;
 }
@@ -158,14 +154,15 @@ async function dispatchSelected() {
 }
 .list__roadmap.is-current {
   background: var(--bg-active);
+  color: var(--ink);
 }
+.list__folder h2 svg,
 .list__roadmap svg,
 .list__roadmap small {
   color: var(--ink-3);
 }
 .list__roadmap small {
   font-size: var(--fs-sm);
-  font-weight: 400;
 }
 .list__none {
   margin: 0;
@@ -176,26 +173,19 @@ async function dispatchSelected() {
 .list__foot {
   display: flex;
   gap: 6px;
-  padding: 10px 10px calc(10px + var(--foot-room));
-  border-top: 1px solid var(--rule);
+  padding: 8px 8px calc(10px + var(--foot-room));
 }
 .list__foot .btn:first-child {
   flex: 1;
 }
-@media (pointer: coarse) {
-  .list__roadmap {
-    min-height: max(36px, var(--touch));
-  }
-}
 .list__next {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 40px;
+  gap: 8px;
+  min-height: var(--h-control);
   padding: 0 8px;
   border-radius: var(--r-sm);
   color: var(--ink);
-  font-weight: var(--fw-medium);
   text-decoration: none;
 }
 .list__next:hover {
@@ -204,14 +194,16 @@ async function dispatchSelected() {
 .list__next svg {
   color: var(--ink-3);
 }
+.list__on {
+  margin-left: auto;
+}
 /* The list is the page. */
 @media (max-width: 900px) {
   .list {
-    background: none;
+    padding-top: var(--under-bar);
   }
   .list__head {
-    gap: 0;
-    padding: 4px 8px;
+    padding-top: 4px;
   }
 }
 </style>

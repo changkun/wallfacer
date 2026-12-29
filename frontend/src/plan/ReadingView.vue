@@ -17,7 +17,7 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import AtFoot from '../ui/AtFoot.vue';
 import { barIsTight, useBarCommands } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
-import { bringIntoView, vMarker } from '../ui/motion';
+import { bringIntoView } from '../ui/motion';
 import BelowLine from './BelowLine.vue';
 import CommentMargin from './CommentMargin.vue';
 import ContentsButton from './ContentsButton.vue';
@@ -210,9 +210,9 @@ function send(text: string) {
 
     <aside v-if="wide && side" class="reading__side">
       <div class="reading__top frost">
-        <div v-marker class="tabs">
-          <button v-if="hasContents" type="button" class="tab" :class="{ on: side === 'contents' }" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
-          <button v-if="at" type="button" class="tab" :class="{ on: side === 'comments' }" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments</button>
+        <div class="tabs">
+          <button v-if="hasContents" type="button" class="tab" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
+          <button v-if="at" type="button" class="tab" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments</button>
           <button type="button" class="icon-btn sm reading__close" title="Hide this column" aria-label="Hide this column" @click="beside('')"><AppIcon name="close" :size="12" /></button>
         </div>
         <div v-if="side === 'comments' && (unsent.length || resolved.length)" class="reading__all">
@@ -263,10 +263,11 @@ function send(text: string) {
 .reading.has-side {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 28px;
+  gap: 40px;
 }
 .reading__text {
   min-width: 0;
+  max-width: 760px;
   overflow-wrap: break-word;
 }
 .reading__text :deep(:is(h1, h2, h3, h4)) {
@@ -296,6 +297,13 @@ function send(text: string) {
   z-index: 1;
   flex: none;
 }
+/* Its words stand at the edge of the column. */
+.reading__top > .tabs {
+  margin-left: -10px;
+}
+.reading__top > .tabs > [aria-pressed="true"] {
+  color: var(--ink);
+}
 .reading__close {
   margin-left: auto;
 }
@@ -313,14 +321,13 @@ function send(text: string) {
 }
 .reading__contents {
   position: sticky;
-  top: 34px;
+  top: var(--h-control);
   max-height: calc(100dvh - 140px);
   margin-left: -6px;
   overflow-y: auto;
 }
 .reading__none {
   margin: 4px 0;
-  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .reading__write {

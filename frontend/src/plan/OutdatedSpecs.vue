@@ -44,25 +44,22 @@ async function ask() {
     <button type="button" class="outdated__row" title="The code has changed since" :aria-pressed="only" @click="only = !only">
       <StateGlyph :glyph="SPEC_STATUS.stale.glyph" label="" :size="14" />
       <span class="outdated__text">{{ plural(found, 'outdated spec') }}</span>
-      <AppIcon :name="only ? 'close' : 'chevron-right'" :size="13" />
+      <AppIcon :name="only ? 'close' : 'chevron-right'" :size="14" />
     </button>
-    <button v-if="only && unanswered" type="button" class="btn quiet outdated__all" title="Mark as up to date" :disabled="keepAll.busy()" @click="ask">Dismiss</button>
+    <button v-if="only && unanswered" type="button" class="btn quiet outdated__dismiss" title="Mark as up to date" :disabled="keepAll.busy()" @click="ask">Dismiss</button>
   </div>
 </template>
 
 <style scoped>
 .outdated {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  position: relative;
 }
 .outdated__row {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
-  min-height: max(30px, var(--touch));
+  min-height: var(--h-control);
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
@@ -75,18 +72,26 @@ async function ask() {
 .outdated__row:hover {
   background: var(--bg-hover);
 }
+.outdated__row[aria-pressed="true"] {
+  background: var(--bg-active);
+}
 .outdated__text {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink);
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* Its words begin where the mark of the row does. */
-.outdated__all {
-  margin-left: calc(8px - var(--beside));
+/* In the row, before its cross. */
+.outdated__dismiss {
+  position: absolute;
+  inset: 0 26px 0 auto;
+  margin-block: auto;
 }
 .outdated__failed {
   margin: 0;
+  padding: 4px 8px;
   font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--err-ink);

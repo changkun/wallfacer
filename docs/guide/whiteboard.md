@@ -64,7 +64,7 @@ You can go on drawing meanwhile. If you did, both versions are there: the one of
 
 ## Saving
 
-The drawing is saved by itself, a second after you stop, and every ten seconds while you go on. Beside its name you see when that was. `Cmd+S` or `Ctrl+S` saves at once.
+The drawing is saved by itself, a second after you stop, and every ten seconds while you go on. The bar says **Saved** beside its name then, and the tooltip of the name says when it was. `Cmd+S` or `Ctrl+S` saves at once.
 
 When a save fails, the bar says **Not saved**, and a line above the drawing says why. It is tried again by itself, and **Retry** does so at once. What you drew is kept in this browser until the server has it, also when you leave the page or close the window. The next time you open the drawing in this browser, it is added.
 
@@ -86,7 +86,7 @@ A link to a video or to a page of a website that allows it can be embedded in th
 
 ## Keys
 
-While the focus is in the drawing, keys belong to Excalidraw: `p` takes the pen and does not open Plan. Its help, the button with the question mark, lists them. `Esc` closes a dialog.
+While the focus is in the drawing, keys belong to Excalidraw: `p` takes the pen and does not open Plan. **Shortcuts** in the menu **⋯** lists them. `Esc` closes a dialog.
 
 The drawing follows the theme of the console.
 

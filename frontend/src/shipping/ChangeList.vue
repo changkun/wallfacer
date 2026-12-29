@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// What came with a release, or what no release has yet: the newest first, and more of it with
-// each press.
+// What came with a release, or what no release has yet: the newest first, a few of them until
+// the person wants more, so that what stands below the list is seen as well.
 import { computed, ref, watch } from 'vue';
 import type { RecordOnly, ShippingChanges } from '../api/types.gen';
 import { call } from '../stores/call';
@@ -17,6 +17,7 @@ const props = withDefaults(defineProps<{
   /** For how many there is room until they are here. */ lines?: number;
 }>(), { release: '', known: undefined, lines: 4 });
 
+const AT_FIRST = 8;
 const AT_ONCE = 30;
 const read = (from: string, signal?: AbortSignal) => call('GET /shipping/changes', { query: { folder: props.folder, release: props.release, from, only: props.only }, signal });
 const first = useResource(
@@ -25,8 +26,8 @@ const first = useResource(
 );
 
 const rest = ref<ShippingChanges[]>([]);
-const asMany = ref(AT_ONCE);
-watch(() => [props.folder, props.release, props.only], () => { asMany.value = AT_ONCE; });
+const asMany = ref(AT_FIRST);
+watch(() => [props.folder, props.release, props.only], () => { asMany.value = AT_FIRST; });
 watch(() => first.data.value?.changes[0]?.commit, () => { rest.value = []; });
 const all = computed(() => [...first.data.value?.changes ?? [], ...rest.value.flatMap((r) => r.changes)]);
 const next = computed(() => (rest.value.at(-1) ?? first.data.value)?.next ?? '');
@@ -46,7 +47,7 @@ async function showMore() {
   <LoadState :of="first" failed="The changes could not be loaded." :lines="lines">
     <ul v-if="all.length" class="changes"><ChangeRows :changes="all.slice(0, asMany)" :folder="folder" :url="url" /></ul>
     <p v-else class="changes__none">{{ next ? 'None among the newest' : 'None' }}</p>
-    <button v-if="next || all.length > asMany" type="button" class="btn quiet at-edge changes__more" :disabled="loading.busy()" @click="showMore">More</button>
+    <button v-if="next || all.length > asMany" type="button" class="btn quiet at-edge" :disabled="loading.busy()" @click="showMore">More</button>
   </LoadState>
 </template>
 
@@ -60,9 +61,6 @@ async function showMore() {
   margin: 0;
   color: var(--ink-3);
   font-size: var(--fs-base);
-  line-height: 36px;
-}
-.changes__more {
-  margin-top: 8px;
+  line-height: var(--h-control);
 }
 </style>

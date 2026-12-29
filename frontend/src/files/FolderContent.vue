@@ -36,7 +36,7 @@ async function named(name: string) {
 <template>
   <div class="folder-content">
     <div v-if="making" class="folder-content__new">
-      <AppIcon :name="making === 'dir' ? 'folder' : 'file'" :size="16" />
+      <AppIcon :name="making === 'dir' ? 'folder' : 'file'" :size="14" />
       <RenameField
         name="" :label="making === 'dir' ? 'Folder name' : 'File name'" :failed="making === 'dir' ? 'The folder was not created.' : 'The file was not created.'"
         :rename="named" @done="done"
@@ -63,7 +63,7 @@ async function named(name: string) {
 }
 .folder-content__new > svg {
   flex: none;
-  margin-top: calc((max(28px, var(--touch)) - 16px) / 2);
+  margin-top: calc((max(28px, var(--touch)) - 14px) / 2);
   color: var(--ink-3);
 }
 .folder-content__note {

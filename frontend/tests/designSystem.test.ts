@@ -485,7 +485,6 @@ describe('what a component may set by itself', () => {
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
-      'StandingHead.vue .standing',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',
@@ -542,7 +541,6 @@ describe('what a component may set by itself', () => {
   it('no control is a capsule: only switches and bars that measure something are round', () => {
     expect(where('--r-pill')).toEqual([
       'AppSwitch.vue .app-switch__track',
-      'KindBar.vue .kind-bar > span',
       'TaskTimeline.vue .timeline__axis',
       'TaskTimeline.vue .timeline__axis > i',
     ]);

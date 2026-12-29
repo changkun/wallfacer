@@ -15,7 +15,7 @@ import { renameDrawing, type Drawing } from './drawings';
 import { REQUESTS, type Request } from './requests';
 
 /** What the page does with the drawing, and not its bar. */
-export type Act = 'shapes' | 'find' | 'background' | 'picture' | 'download' | 'clear' | 'delete';
+export type Act = 'shapes' | 'find' | 'background' | 'shortcuts' | 'picture' | 'download' | 'clear' | 'delete';
 
 const props = defineProps<{
   drawing: Drawing;
@@ -24,6 +24,8 @@ const props = defineProps<{
   state: SaveState | '';
   /** When it was saved; 0 when nothing was drawn yet. */
   savedAt: number;
+  /** It was, since it was opened. */
+  savedHere: boolean;
   empty: boolean;
   selected: number;
   shapes: boolean;
@@ -43,8 +45,9 @@ const saved = computed(() => {
   if (props.state === 'saving') return 'Saving…';
   if (props.state === 'failed') return 'Not saved';
   if (props.editing === false) return ''; // nothing is drawn by hand
-  return props.state && props.savedAt ? `Saved ${ago(props.savedAt, now.value)}` : '';
+  return props.state && props.savedHere ? 'Saved' : '';
 });
+const when = computed(() => (props.savedAt ? `Saved ${ago(props.savedAt, now.value)}, ${dateTime(props.savedAt, now.value)}` : undefined));
 
 const renaming = ref(false);
 const file = ref<HTMLInputElement | null>(null);
@@ -55,6 +58,7 @@ const actions = computed<MenuItem<Pick>[]>(() => [
   { id: 'shapes', label: 'Shapes', icon: 'layers', checked: props.shapes },
   { id: 'find', label: 'Find', icon: 'search', disabled: props.empty },
   { id: 'background', label: 'Background', icon: 'contrast' },
+  ...(props.editing === undefined ? [{ id: 'shortcuts' as const, label: 'Shortcuts', icon: 'keyboard' as const }] : []),
   ...(requestsInMenu.value ? REQUESTS.map(({ id, label, icon }, i) => ({ id, label, icon, separated: !i, disabled: props.empty })) : []),
   ...(props.selected ? REQUESTS.map(({ id, label, icon }, i) => ({ id: `${id} selection` as const, label: `${label} from selection`, icon, separated: !i && !requestsInMenu.value })) : []),
   { id: 'rename', label: 'Rename', icon: 'edit', separated: true },
@@ -85,9 +89,9 @@ function onFile() {
       :rename="(to) => renameDrawing(drawing.id, to).then(() => emit('renamed'))" @done="renaming = false"
     />
     <AppMenu v-else :items="others" label="Drawings" align="start" button-class="btn quiet" @select="(id) => (id === NEW ? emit('create') : emit('open', id))">
-      <span :title="drawing.name">{{ drawing.name }}</span><AppIcon name="chevron-down" :size="12" />
+      <span class="drawing-name" :title="[drawing.name, when].filter(Boolean).join('\n')">{{ drawing.name }}</span><AppIcon name="chevron-down" :size="12" />
     </AppMenu>
-    <span class="saved" :class="{ failed: state === 'failed' }" role="status" :title="savedAt ? dateTime(savedAt, now) : undefined">{{ saved }}</span>
+    <span class="saved" :class="{ failed: state === 'failed' }" role="status" :title="when">{{ saved }}</span>
   </InBar>
   <InBar place="tools">
     <template v-if="!barIsTight">
@@ -100,12 +104,16 @@ function onFile() {
 </template>
 
 <style scoped>
+.drawing-name {
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
 .saved {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--ink-3);
-  font-size: var(--fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

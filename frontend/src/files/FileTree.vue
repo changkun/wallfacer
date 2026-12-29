@@ -129,7 +129,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
         @click="choose(row)" @dblclick="!row.isFolder && choose(row, { keep: true, focus: true })" @keydown="onKey($event, row)"
         @pointerenter="pointed = row.id" @contextmenu.prevent="menu = row.id"
       >
-        <AppIcon v-if="row.isFolder" class="file-row__turn" :class="{ open: row.open }" name="chevron-right" :size="12" />
+        <AppIcon v-if="row.isFolder" class="file-row__turn" :class="{ open: row.open }" name="chevron-right" :size="14" />
         <AppIcon class="file-row__icon" :name="row.isFolder ? 'folder' : fileIcon(row.name)" :size="14" />
         <span class="file-row__name">{{ row.name }}</span>
         <span v-if="hasMenu(row)" class="file-row__more" @dblclick.stop>
@@ -160,14 +160,14 @@ function onKey(e: KeyboardEvent, row: FileRow) {
 
 <style scoped>
 .file-tree {
-  padding: 0 6px 12px;
+  padding: 0 8px 12px;
 }
 .file-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   /* A file stands under the icon of its folder, which has an arrow in front. */
-  padding: 0 8px 0 calc(6px + var(--level) * 14px + 18px);
+  padding: 0 8px 0 calc(8px + var(--level) * 14px + 22px);
   border-radius: var(--r-sm);
   font-size: var(--fs-base);
   color: var(--ink-2);
@@ -175,10 +175,10 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   user-select: none;
 }
 .file-row:not(.file-row--naming) { /* while it is named, an error can stand below */
-  height: max(26px, var(--touch));
+  height: var(--h-control);
 }
 .file-row[aria-expanded] {
-  padding-left: calc(6px + var(--level) * 14px);
+  padding-left: calc(8px + var(--level) * 14px);
 }
 .file-row--root {
   font-weight: var(--fw-medium);
@@ -225,6 +225,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
 }
 .file-row__turn,
 .file-row__icon {
+  flex: none;
   color: var(--ink-3);
 }
 .file-row__name {
@@ -234,8 +235,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   white-space: nowrap;
 }
 .file-note {
-  padding: 4px 8px 4px calc(24px + var(--level) * 14px);
-  font-size: var(--fs-sm);
+  padding: 4px 8px 4px calc(30px + var(--level) * 14px);
   color: var(--ink-3);
 }
 .file-note__loading {
@@ -243,10 +243,5 @@ function onKey(e: KeyboardEvent, row: FileRow) {
 }
 .file-note[role='alert'] {
   color: var(--err-ink);
-}
-@media (pointer: coarse) {
-  .file-row:not(.file-row--naming) {
-    height: max(36px, var(--touch));
-  }
 }
 </style>

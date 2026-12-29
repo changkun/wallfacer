@@ -800,7 +800,7 @@ export const SCENES = {
   'shipping-released': { at: '/shipping', before: allReleased },
   'shipping-several': { at: '/shipping', before: fourRepositories },
   'shipping-without-github': { at: '/shipping', before: withoutGitHub },
-  'shipping-releases': { at: '/shipping?tab=releases', before: onItsWay, open: press('v0.4.0') },
+  'shipping-releases': { at: '/shipping?tab=releases', before: onItsWay, open: press('Changes of v0.4.0') },
   'shipping-untested': { at: '/shipping', before: withoutGitHub, open: chooseIn('Commits', 'Untested') },
   'shipping-unset': { at: '/shipping', before: notSetUp },
   'shipping-setup': { at: '/shipping', before: notSetUp, open: press('Set up…') },

@@ -35,12 +35,12 @@ const answering = ref('');
         <li v-for="review in newest" :key="review.id">
           <div class="said">
             <header class="said__head">
-              <StateGlyph :size="14" :glyph="GLYPH_OF[says(review).dot]" label="" />
+              <StateGlyph :glyph="GLYPH_OF[says(review).dot]" label="" />
               <span class="said__who"><b>{{ review.author }}</b> {{ says(review).text }}</span>
               <a class="reach said__about" :href="review.url || undefined" target="_blank" rel="noopener" :title="dateTime(review.at, now)">{{ ago(review.at, now) }}</a>
               <span v-if="told(review)" class="said__about">Sent to the agent</span>
             </header>
-            <button type="button" class="btn quiet" :aria-label="`Reply to ${review.author}`" @click="answering = review.id">Reply</button>
+            <button type="button" class="btn quiet at-end" :aria-label="`Reply to ${review.author}`" @click="answering = review.id">Reply</button>
             <MarkdownText v-if="review.text" class="said__text" :text="review.text" />
           </div>
           <AnswerField
@@ -53,7 +53,7 @@ const answering = ref('');
                 <a class="reach said__where" :href="comment.url" target="_blank" rel="noopener"><code>{{ comment.path }}{{ comment.line ? `:${comment.line}` : '' }}</code></a>
                 <span v-if="comment.resolved" class="said__about">Resolved</span>
               </p>
-              <button v-if="!comment.resolved" type="button" class="btn quiet" :aria-label="`Reply to the comment on ${comment.path}`" @click="answering = comment.thread">Reply</button>
+              <button v-if="!comment.resolved" type="button" class="btn quiet at-end" :aria-label="`Reply to the comment on ${comment.path}`" @click="answering = comment.thread">Reply</button>
               <MarkdownText class="said__text" :text="comment.text" />
             </div>
             <AnswerField
@@ -87,8 +87,8 @@ const answering = ref('');
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 8px;
-  min-height: 28px;
+  gap: 0 10px;
+  min-height: var(--h-control);
   margin: 0;
 }
 .said__who b {
@@ -116,10 +116,10 @@ a[href].said__about:hover,
 }
 /* Below the name, which stands after the dot. */
 li > .said > .said__text {
-  margin-left: 16px;
+  margin-left: 26px;
 }
 .comment {
-  margin: max(4px, var(--touch) * 0.4) 0 0 16px;
+  margin: 4px 0 0 26px;
 }
 .comment--resolved {
   opacity: 0.6;
@@ -140,7 +140,7 @@ li > .said > .said__text {
     margin-left: calc(-1 * var(--beside));
   }
   li > .said > .btn {
-    margin-left: calc(16px - var(--beside));
+    margin-left: calc(26px - var(--beside));
   }
 }
 </style>

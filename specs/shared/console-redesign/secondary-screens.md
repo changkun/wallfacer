@@ -108,7 +108,8 @@ exists they are in the line and cannot be pressed. Closing it asks before change
 `plan/map/MapPage.vue` is the third view of Plan (`/plan?view=map`): what the person can do now
 and what follows from it. That is an order, so it is a list first (`WorkChain.vue`), and a
 drawing of it only where there is room: a phone has the list alone, a wider window has the
-drawing at the left and the list in a panel of 340px at the right, both as high as the window.
+drawing at the left and the list in a panel of 340px at the right, both as high as the window and
+on the ground of the page, without a card.
 Below 1180px the panel goes under the drawing.
 
 The data are the answer of `GET /api/graph` with the generated types, asked for again when a task
@@ -157,8 +158,8 @@ Each drawing has a canvas of its own (`OpenDrawing.vue`), so nothing of one can 
 the other. `canvas.ts` puts
 Excalidraw, a React component, into one element of the page and loads it when the
 whiteboard is opened. `excalidraw.css` gives it the colors and letters of the
-console, and hides its menu and its hints: the menu of the page has the same commands
-(`DrawingBar.vue`). On a phone the canvas is in the view mode of Excalidraw until the
+console, and hides its menu, its hints and its button for help: the menu of the page has the same
+commands (`DrawingBar.vue`), the help as Shortcuts, which a phone without keys does not have. On a phone the canvas is in the view mode of Excalidraw until the
 person presses **Edit**, and the drawing is fitted into it whenever its size or the drawing
 changes. Its library belongs to the browser and is shared by its windows.
 
@@ -191,7 +192,9 @@ when another workspace is opened. The next canvas of that workspace adds the
 drafts to the drawing. Only when the browser has no room for a draft does it ask
 before the window is closed.
 
-Beside the name of the drawing the bar says **Saved**, **Saving…** or **Not saved**. A failed save has its
+Beside the name of the drawing the bar says **Saving…** or **Not saved**, and **Saved** once
+something was saved in this visit. Who only looks at a drawing reads nothing there; the tooltip of
+the name says when the last save was. A failed save has its
 reason above the canvas and is tried again after 2 seconds, then after longer
 times up to 30. A drawing that the server refuses is sent again only after a
 change or by **Retry**. A failed load shows the reason and no canvas, since

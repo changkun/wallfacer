@@ -14,7 +14,7 @@ watch(open, (on) => setStored(props.kept, on ? '1' : '0'));
 <template>
   <section class="panel-section" :aria-label="title">
     <button type="button" class="panel-section__head" :aria-expanded="open" @click="open = !open">
-      <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" />
+      <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="14" />
       {{ title }}
       <span class="count">{{ count(props.count) }}</span>
     </button>
@@ -28,22 +28,26 @@ watch(open, (on) => setStored(props.kept, on ? '1' : '0'));
   display: flex;
   flex-direction: column;
   max-height: 45%;
-  border-top: 1px solid var(--rule);
+  padding: 8px 8px 0;
 }
 .panel-section__head {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: max(34px, var(--touch));
-  padding: 0 14px 0 12px;
+  gap: 8px;
+  height: var(--h-control);
+  padding: 0 8px;
   border: none;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   cursor: pointer;
+}
+.panel-section__head:hover {
+  background: var(--bg-hover);
 }
 .panel-section__head > svg {
   color: var(--ink-3);
@@ -52,11 +56,7 @@ watch(open, (on) => setStored(props.kept, on ? '1' : '0'));
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-.panel-section__head > .count {
-  margin-left: auto;
-}
 .panel-section__body {
   overflow-y: auto;
-  padding: 0 6px 8px;
 }
 </style>

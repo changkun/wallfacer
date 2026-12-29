@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router';
 import { watchThemeReinit } from '../ui/diagram/diagrams';
 import { SPECS } from '../lib/links';
 import { basename } from '../lib/paths';
+import { NARROW, useMedia } from '../lib/useSize';
 import { useFileComments } from '../comments/fileComments';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
@@ -17,6 +18,7 @@ import LoadState from '../ui/LoadState.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import PaneRail from '../ui/PaneRail.vue';
 import { usePaneWidth } from '../ui/paneWidth';
+import { vSideList } from '../ui/sideList';
 import CommentNotices from './CommentNotices.vue';
 import MoveSpecs from './MoveSpecs.vue';
 import NextSteps from './NextSteps.vue';
@@ -40,6 +42,8 @@ const specs = useSpecStore();
 usePlanAddress();
 const pane = usePaneWidth({ width: 'wallfacer-spec-sidebar-width', folded: 'wallfacer-spec-tree-collapsed' }, 280);
 const { width, folded, fold } = pane;
+/** The list and what is open in it take turns. */
+const narrow = useMedia(NARROW);
 
 useFileComments();
 useOrganizationsNow();
@@ -62,7 +66,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
 <template>
   <div class="plan under-bar" :class="{ 'has-page': open }">
     <template v-if="!nothing">
-      <SpecList v-show="!folded" v-model:words="words" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
+      <SpecList v-show="!folded" v-model:words="words" v-side-list="!narrow" class="plan__list" :class="{ 'side-list': !narrow }" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
       <PaneEdge v-show="!folded" class="plan__edge" :edge="pane.edge" />
       <PaneRail class="plan__rail" :pane="pane" />
     </template>
@@ -94,9 +98,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   overflow: hidden;
 }
 .plan__list {
-  flex: none;
   width: var(--list-width);
-  border-right: 1px solid var(--rule);
 }
 .plan__page {
   flex: 1;
@@ -119,13 +121,13 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
 .plan__comments {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1160px;
+  max-width: 1116px;
   margin: 0 auto;
   padding: 0 28px 32px;
 }
 /* As wide as the text, where that has a column beside it. */
 .plan__page:has(.has-side) > .plan__comments {
-  padding-right: calc(28px + 288px);
+  padding-right: calc(28px + 300px);
 }
 /* Shows the list or the page, whichever the address asks for. */
 @media (max-width: 900px) {
@@ -138,7 +140,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
   .plan:not(.has-page) .plan__list {
     display: flex !important;
     width: 100%;
-    border-right: none;
   }
   .plan__comments {
     padding: 0 14px 24px;

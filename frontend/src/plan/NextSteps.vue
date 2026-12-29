@@ -56,11 +56,11 @@ usePageHeading(() => headed.value && onePane.value);
         <button type="button" class="btn quiet lead next__step" :title="step.hint" :aria-label="`${step.label} “${nameOf(spec)}”`" :disabled="actions.busy()" @click="step.run(spec)">{{ step.label }}</button>
       </li>
     </ul>
-    <button v-if="rows.length > FEW && !all" type="button" class="btn quiet next__more" @click="all = true">More</button>
+    <button v-if="rows.length > FEW && !all" type="button" class="btn quiet at-edge" @click="all = true">More</button>
     <div v-if="waiting" class="next__row next__board">
       <StateGlyph glyph="wait" label="" />
       <RouterLink class="next__name" :to="BOARD">{{ plural(waiting, 'waiting task') }}</RouterLink>
-      <AppIcon name="chevron-right" :size="13" />
+      <AppIcon name="chevron-right" :size="14" />
     </div>
     <p v-if="!rows.length && !waiting && !withoutSpecs && tasks.loaded" class="next__none">Nothing to do. <RouterLink class="link" :to="OPEN_CHAT">Open chat</RouterLink></p>
     <div v-if="withoutSpecs" class="next__first">
@@ -72,14 +72,17 @@ usePageHeading(() => headed.value && onePane.value);
 
 <style scoped>
 .next {
-  max-width: 760px;
+  box-sizing: border-box;
+  max-width: 816px;
+  margin: 0 auto;
   padding: 24px 28px 40px;
 }
 h1,
 h2 {
-  margin: 0 0 6px;
+  margin: 0 0 2px;
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
+  line-height: var(--h-control);
 }
 ul {
   margin: 0;
@@ -91,9 +94,9 @@ ul {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: max(36px, var(--touch));
+  min-height: var(--h-control);
   margin: 0 -10px;
-  padding: 0 4px 0 10px;
+  padding: 0 10px;
   border-radius: var(--r-sm);
 }
 .next__row:hover {
@@ -125,16 +128,8 @@ ul {
 .next__step {
   position: relative;
 }
-/* Its row ends in a sign where the others end in a button. */
-.next__board {
-  margin-top: 8px;
-  padding-right: 13px;
-}
 .next__board svg:last-child {
   color: var(--ink-3);
-}
-.next__more {
-  margin-left: 7px;
 }
 .next__first {
   max-width: 56ch;
@@ -154,9 +149,11 @@ ul {
     padding: 14px 18px 24px;
   }
   h1 {
+    margin-bottom: 8px;
     font-size: var(--fs-2xl);
     font-weight: var(--fw-strong);
     letter-spacing: var(--ls-title);
+    line-height: 1.25;
   }
 }
 </style>

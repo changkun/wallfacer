@@ -50,11 +50,11 @@ async function send() {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-/* The name of a task can be longer than the foot of a phone. */
-.send-comments > :not(:last-child) {
+/* The name of a task is as long as it likes, and gives way. */
+.send-comments > .btn {
   flex: none;
 }
-.send-comments > .app-select {
+.send-comments > :last-child:not(.btn) {
   min-width: 0;
 }
 </style>
