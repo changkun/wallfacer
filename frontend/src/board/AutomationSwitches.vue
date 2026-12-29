@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // What Wallfacer does by itself in the open workspace, each with its switch.
 import { ref } from 'vue';
-import type { AutomationSwitches } from '../api/types.gen';
+import type { AutomationSwitches, ReleaseRhythm } from '../api/types.gen';
+import { RHYTHM } from '../lib/labels';
 import { call } from '../stores/call';
+import AppSelect from '../ui/AppSelect.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useRulesStore } from '../rules/rules';
@@ -15,6 +17,7 @@ const automation = useAutomation();
 const stopped = useStopped();
 const rules = useRulesStore();
 const rows = useRows();
+const RHYTHMS = (Object.keys(RHYTHM) as ReleaseRhythm[]).map((value) => ({ value, label: RHYTHM[value] }));
 
 async function set(body: Partial<AutomationSwitches>) {
   const before = workspace.state;
@@ -22,7 +25,7 @@ async function set(body: Partial<AutomationSwitches>) {
   // Into the state that was changed: another one that the stream has told meanwhile is as new.
   if (before) before.automation = now;
 }
-const saving = useAction((id: Automation, on: boolean) => set({ [id]: on }), { failed: 'The setting was not saved.', key: (id) => id });
+const saving = useAction((id: Automation, to: boolean | ReleaseRhythm) => set({ [id]: to }), { failed: 'The setting was not saved.', key: (id) => id });
 
 /** Whether the switch for issues was pressed while there was no label yet. */
 const asked = ref(false);
@@ -41,8 +44,15 @@ function press(id: Automation, on: boolean) {
 <template>
   <ul class="automation-switches">
     <li v-for="a in rows" :key="a.id">
+      <label v-if="a.id === 'release'" class="automation-switches__one" :title="a.does">
+        <span class="automation-switches__name">{{ a.label }}</span>
+        <AppSelect
+          small :model-value="automation.release ? workspace.state!.automation.release : 'off'" :options="RHYTHMS" :aria-label="a.label"
+          :disabled="!!rules.against(a.id) || saving.busy(a.id)" @update:model-value="saving.run(a.id, $event)"
+        />
+      </label>
       <AppSwitch
-        class="automation-switches__one" :on="automation[a.id]" :label="a.label" :title="a.does" :disabled="!!rules.against(a.id)"
+        v-else class="automation-switches__one" :on="automation[a.id]" :label="a.label" :title="a.does" :disabled="!!rules.against(a.id)"
         :busy="saving.busy(a.id) || a.id === 'issues' && labelling.busy()" @change="press(a.id, $event)"
       />
       <div v-if="stopped.has(a.id) || rules.against(a.id) || a.id === 'issues' && (asked || automation.issues)" class="automation-switches__more">
@@ -68,12 +78,23 @@ function press(id: Automation, on: boolean) {
 }
 .automation-switches__one {
   display: flex;
+  align-items: center;
   width: 100%;
   min-height: max(32px, var(--touch));
   padding: 0 14px;
 }
 .automation-switches__one:hover:not(:disabled) {
   background: var(--bg-hover);
+}
+/* The words of the choice end where the switches do. */
+label.automation-switches__one {
+  padding-right: 8px;
+}
+label.automation-switches__one:has(:enabled) {
+  cursor: pointer;
+}
+.automation-switches__name {
+  flex: 1;
 }
 .automation-switches__more {
   padding: 0 14px 6px;

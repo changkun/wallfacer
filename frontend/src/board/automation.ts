@@ -1,5 +1,5 @@
 // The parts of the work that Wallfacer can do by itself. Each workspace has its
-// own switches. watcher is what the server calls the part that does it, in the health it tells.
+// own switches; that of releases has a rhythm. watcher is what the server calls the part that does it, in the health it tells.
 import { computed } from 'vue';
 import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -12,6 +12,7 @@ export const AUTOMATION = [
   { id: 'review', label: 'Review', does: 'Review what an agent has done', watcher: 'auto-review' },
   { id: 'autosubmit', label: 'Merge', does: 'Merge finished tasks', watcher: 'auto-submit' },
   { id: 'repair', label: 'Fix', does: 'Fix failed checks', watcher: 'host' },
+  { id: 'release', label: 'Release', does: 'Release what has passed its checks', watcher: 'release' },
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];
 
@@ -27,7 +28,8 @@ export function useAutomation() {
   const rules = useRulesStore();
   const rows = useRows();
   return computed<Record<Automation, boolean>>(() => {
-    const on = (id: Automation) => !!workspace.state?.automation[id] && !rules.against(id) && rows.value.some((row) => row.id === id);
+    const chosen = (id: Automation) => ![undefined, false, 'off'].includes(workspace.state?.automation[id]);
+    const on = (id: Automation) => chosen(id) && !rules.against(id) && rows.value.some((row) => row.id === id);
     return Object.fromEntries(AUTOMATION.map(({ id }) => [id, on(id)])) as Record<Automation, boolean>;
   });
 }

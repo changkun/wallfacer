@@ -343,8 +343,8 @@ const rests = opens((state) => ({
 }));
 // Everything that can start a task by itself is connected, and issues with a label do.
 const everySwitch = opens((state) => ({
-  ...state, automation: { ...state.automation, issues: true, issue_label: 'ready for agent' },
-  automation_rows: ['issues', 'errors', ...state.automation_rows.filter((id) => !['issues', 'errors'].includes(id)), 'repair'],
+  ...state, automation: { ...state.automation, issues: true, issue_label: 'ready for agent', release: 'week' },
+  automation_rows: ['issues', 'errors', ...state.automation_rows.filter((id) => !['issues', 'errors'].includes(id)), 'repair', 'release'],
 }));
 const onGitHub = issuesOf(opens);
 // The server says that the app of the task has ended, with what it printed.

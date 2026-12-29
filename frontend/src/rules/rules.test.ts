@@ -33,13 +33,15 @@ describe('the automation', () => {
   const on = switched('autoimplement', 'autosubmit');
 
   it('shows a switch that a rule holds back as off, with whose rule it is', async () => {
-    openWorkspace('one', ['/srv/app'], { automation: on });
-    underRules({ alone: 'start' }, { idle: ['autosubmit', 'autotest', 'review'] });
+    openWorkspace('one', ['/srv/app'], { automation: { ...on, release: 'week' }, automation_rows: ['autoimplement', 'autosubmit', 'release'] });
+    underRules({ alone: 'start' }, { idle: ['autosubmit', 'autotest', 'release', 'review'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     const submit = control('Merge') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
     expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
+    const release = control('Release') as HTMLButtonElement;
+    expect([release.disabled, wordsOf(release)]).toEqual([true, 'Off']);
     const implement = control('Start') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 

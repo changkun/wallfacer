@@ -84,7 +84,7 @@ For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull re
 
 An issue in Linear is closed by Wallfacer itself, under your name, once the work is on the default branch at the remote: after a push, when the pull request is merged, or when you push what was merged on this computer. This can take a minute. The issue gets the first state of its team for what is completed. Work that goes to another branch leaves it open. When Linear cannot be reached, Wallfacer tries again until it can, also after a restart.
 
-Issues with a certain label can [become tasks by themselves](automation.md#creating-tasks-from-issues).
+Issues with a certain label can [become tasks by themselves](automation.md#issues).
 
 An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under **Details**. For an issue in Linear it also says there that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
@@ -156,7 +156,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **The pull request was closed** | Someone closed it without merging. **Create pull request** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
-| **Changed after it was approved** | The [automation](automation.md#merging) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
+| **Changed after it was approved** | The [automation](automation.md#merge) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
 After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
@@ -232,7 +232,7 @@ An agent that has changed files shows how it checked each requirement: those tha
 | **Not checked** | Nothing. The reason is below the line if the agent has given one |
 | **Before the last change** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
-These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
+These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merge) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 

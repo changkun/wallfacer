@@ -149,7 +149,7 @@ Tested: by an agent, `make check`
 Reviewed: by agents, 2 findings
 ```
 
-The name is the one that git has for you. **Accepted-by: automation** means that no person did. There is a line for the test and the review only if they saw the work as it was merged. If you looked at [files that need you](automation.md#files-that-a-person-always-looks-at), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
+The name is the one that git has for you. **Accepted-by: automation** means that no person did. There is a line for the test and the review only if they saw the work as it was merged. If you looked at [files that need you](automation.md#files-that-need-your-review), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
@@ -186,7 +186,7 @@ Errors that began before you connected the source are counted under **older**. Y
 
 When an address is down, that stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
 
-The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix it**, or by themselves with [**Errors**](automation.md#creating-tasks-from-errors).
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. They become tasks when you press **Fix it**, or by themselves with [**Errors**](automation.md#errors).
 
 ### A command as a source
 

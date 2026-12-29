@@ -92,7 +92,7 @@ Use this moment for your tests and for whatever the agent should put right befor
 
 **An agent** gets the task and the changes and follows your instructions, for example "Check that every new option is documented". What it finds goes to the agent of the task, like the output of a command. If it may change files, it works before the commands, and its changes become part of the work. The agent of the task then tests the work again. So does what a command changes, such as a formatter. The history of the task names the files.
 
-Each hook has a line in the [checks](board.md#checks) of the task. The [automation](automation.md#merging) leaves work alone that a hook has not passed. You can still merge it.
+Each hook has a line in the [checks](board.md#checks) of the task. The [automation](automation.md#merge) leaves work alone that a hook has not passed. You can still merge it.
 
 A hook that has passed runs again only when files have changed since, also before merging.
 
@@ -173,7 +173,7 @@ The hooks in the file replace those of the workspace for each moment that it nam
 
 The file counts as it is on the branch that the work is merged into, not as a task has changed it. When a task changes the file, you see this change before the work is merged, and accepting it allows the new version. In a folder without git the file counts as it is in your folder.
 
-You allow the commands, not what they start: `make check` runs the `Makefile` of the task, which its agent can change. If you want to see such changes before they are merged, add the file to [those that a person always looks at](automation.md#files-that-a-person-always-looks-at).
+You allow the commands, not what they start: `make check` runs the `Makefile` of the task, which its agent can change. If you want to see such changes before they are merged, add the file to [those that a person always looks at](automation.md#files-that-need-your-review).
 
 ## Branches
 

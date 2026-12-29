@@ -3,7 +3,7 @@ import type { WorkspaceState } from '../api/types';
 import type { AutomationSwitches } from '../api/types.gen';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useToastStore } from '../ui/toast';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, switched } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, switched, textsIn, wordsOf } from '../../tests/page';
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => ({ automation: switched(...which) });
@@ -112,6 +112,21 @@ describe('the automation', () => {
     await press('Errors');
     expect(server.sent('PUT /automation')).toEqual([{ errors: true }]);
     expect(control('Errors').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('ends with how often releases are made, where there is one to follow', async () => {
+    openWorkspace('one', ['/srv/app'], { automation_rows: ['autoimplement', 'autosubmit', 'release'] });
+    const server = serve({ 'PUT /automation': { ...switched(), release: 'day' } });
+    await show(AutomationMenu, { pinia });
+    await press('Automation: off');
+    expect([...document.querySelectorAll('.automation-switches li')].map(textsIn)).toEqual(['Start', 'Merge', 'Release Off']);
+    document.querySelector<HTMLElement>('.automation-switches label')!.click();
+    await settle();
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Off', 'Merge', 'Daily', 'Weekly']);
+    await press('Daily');
+    expect(server.sent('PUT /automation')).toEqual([{ release: 'day' }]);
+    expect(wordsOf(control('Release'))).toBe('Daily');
+    expect(control('Automation: on')).toBeTruthy();
   });
 
   describe('takes tasks from issues', () => {

@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, HookOutcome, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, HookOutcome, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, ReleaseRhythm, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -221,6 +221,9 @@ export const BACKUP_FAULT: Record<BackupFault, string> = {
   full: 'The disk is full.',
   failed: 'See the server log.',
 };
+
+/** When releases are made by themselves: with each merge, once a day, or once a week. */
+export const RHYTHM: Record<ReleaseRhythm, string> = { off: 'Off', merge: 'Merge', day: 'Daily', week: 'Weekly' };
 
 /** How long the sound of a note stays. */
 export const SOUND_KEEP: Record<SoundKeep, string> = { not: 'Until transcribed', week: '7 days', month: '30 days', note: 'Until deleted' };
