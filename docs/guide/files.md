@@ -10,9 +10,11 @@ Files shows what is in the folders of your workspace. You can read and change ev
 
 The address names the file, so you can send a link to it.
 
+To ask an agent about the open file, press the chat button in the bar. The [chat](chat.md#what-goes-with-a-message) opens with the file attached.
+
 ## Changing a file
 
-A file that you only look at has a tab in italics, whose place the next one takes. A double click, or a change to the file, keeps the tab.
+The open files have their tabs in the bar, and **Save** is at its right. A file that you only look at has a tab in italics, whose place the next one takes. A double click, or a change to the file, keeps the tab.
 
 **Save**, or `⌘S` (`Ctrl+S`), writes the file. In a git repository each save also makes a commit. When an agent has changed the file while you were writing, nothing is overwritten: **See the differences** compares both texts, **Reload** takes the one on disk, and **Overwrite** keeps yours. A file that you have not changed follows the disk.
 

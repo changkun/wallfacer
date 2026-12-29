@@ -112,10 +112,10 @@ A new spec that a chat writes belongs to the project of the chat, unless it is b
 
 ### On the screen
 
-- The bar over a page shows the project between the workspace and the page, with a menu: all projects, each one, **New
+- The bar over a page shows the project beside the name of the page, with a menu: all projects, each one, **New
   project…** and **Edit this project…**. It is there with two projects or more, and only on the pages that it changes:
-  Board, Plan, Chat and Notes. The others are about the workspace. In a narrow window it is above the columns of the
-  board, because the controls of the board need the bar.
+  Board, Plan, Chat and Notes. The others are about the workspace. On a phone it is above the content of the
+  page, because what is open and its tools need the bar.
 - **New project…** is also in the menu of workspaces and in the command palette, which is where the first one comes from.
 - The view is remembered for each workspace in the browser. A link to a task, a chat or a note opens it whatever
   the view is.

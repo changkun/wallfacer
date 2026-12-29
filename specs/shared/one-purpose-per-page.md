@@ -60,7 +60,7 @@ that nothing has to be learned twice.
 | Schedule | What happens when? | New entry |
 | Notes | What was said? | Record, or write |
 | Files | What is in the folder? | Open a file |
-| Whiteboard | How do I draw it for an agent? | Ask an agent |
+| Whiteboard | How do I draw it for an agent? | The chat, with the drawing attached |
 | Agents | Who works on a task, in which order? | Try it |
 
 The first four follow the way of work from a wish to the people who use it, and
@@ -158,11 +158,11 @@ folder is still read.
   drawn from data in the program and ask no other site for anything. What one
   adds to the library of the drawing program stands above them, in the same
   panel, and the button for its own library goes.
-- **Ask an agent** asks for a spec, for tasks, or for something else. It opens a
-  chat with the beginning of the message and two files: a picture of the drawing,
-  or of what is selected, and an outline in words with its texts and what its
+- **The chat button of the bar** opens the chat with the drawing attached, for any
+  question. "Write a spec" and "Propose tasks" in the menu of the drawing begin the
+  message too. When the person sends it, the agent gets two files: a picture of the
+  drawing, or of what is selected, and an outline in words with its texts and what its
   arrows connect, so that an agent whose model reads no pictures has them too.
-  The person sends the message.
 - The menu of the drawing program keeps what works here. Opening and saving
   files is in the menu of the page, because a file becomes a drawing of its own;
   a picture is saved from the menu of the drawing program.

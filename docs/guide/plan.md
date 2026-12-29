@@ -87,7 +87,7 @@ The page offers the steps that fit the status:
 
 | Status | Steps |
 |---|---|
-| Vague | Open the chat, archive |
+| Vague | Archive. The page says what is missing |
 | Drafted | **Validate**, break down, archive |
 | Validated | **Dispatch**, break down |
 | Validated, with a task | **Open task**, undispatch, break down |

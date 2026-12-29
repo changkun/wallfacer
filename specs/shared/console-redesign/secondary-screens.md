@@ -116,8 +116,8 @@ from `routines/schedule.ts`. For a spec the server names the actions, and
 from the spec store, kept up by the stream of `/api/specs/stream`; the graph is
 asked for again when one changes. The graph does not name the folder of a spec, so
 where two folders have the same path, the first is meant. The text of a spec is an
-`AppDialog`, and a task opens as `TaskDialog` over the page. The page has no chat
-button; Discuss gives the spec the focus and opens the chat.
+`AppDialog`, and a task opens as `TaskDialog` over the page. A spec that is selected
+has the focus, so the chat button of the bar opens the chat about it.
 
 ### Whiteboard
 
@@ -152,7 +152,7 @@ when another workspace is opened. The next canvas of that workspace adds the
 drafts to the drawing. Only when the browser has no room for a draft does it ask
 before the window is closed.
 
-The top bar says **Saved**, **Saving…** or **Not saved**. A failed save has its
+Beside the name of the drawing the bar says **Saved**, **Saving…** or **Not saved**. A failed save has its
 reason above the canvas and is tried again after 2 seconds, then after longer
 times up to 30. A drawing that the server refuses is sent again only after a
 change or by **Try again**. A failed load shows the reason and no canvas, since

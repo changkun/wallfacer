@@ -12,7 +12,7 @@ affects:
   - frontend/src/styles/topbar.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-28
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -28,7 +28,7 @@ panels docked beside it, and the dialogs that every page can open.
 flowchart LR
   L[AppLayout] --> R["AppRail<br/>workspace, branches, search,<br/>pages, account"]
   L --> M["page card"]
-  M --> T["Topbar<br/>where you are, controls of the page,<br/>chat, terminal, shortcuts"]
+  M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal, shortcuts"]
   M --> D["DockWorkspace<br/>page and terminal"]
   L --> O["dialogs, search, chat window, notices"]
 ```
@@ -61,17 +61,47 @@ From top to bottom:
   without one, too. It is marked while one of its pages is on screen.
 
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
-crumb, the title of the browser tab and the search.
+name in the bar, the title of the browser tab and the search.
 
 Below 860 px the rail is a drawer that the top bar opens.
 
 ## Top bar
 
 It is `--h-topbar` high and frosted: the page begins at the upper edge of the card
-and scrolls beneath it. On the left stands the workspace and the page. In the
-middle a page may put its own controls: it registers a component with
-`ui.setTopbarActions`, which is taken away when the page is left. On the right
-are the chat window, the terminal and the list of shortcuts.
+and scrolls beneath it. It is one line, and the only bar of a page. `ui/PageBar.vue`
+draws it, here and on the console of a server. From left to right:
+
+| Place | What is there |
+|---|---|
+| Name | The page, as `nav.ts` calls it. Not the workspace, which the rail names. |
+| `beside` | What is open in the page: a drawing, the files, a chat, the tabs, the project |
+| `tools` | What can be done with the page or with what is open |
+| After a hairline | The chat window, the terminal and the list of shortcuts, the same on every page |
+
+A page puts its parts there with `<InBar place="…">`, a `Teleport` that needs no
+registration: the part belongs to the page, and goes with it. Where there is no bar,
+or no room (`off`), the part stands where the page has it.
+
+- **The name is the `h1`** unless the page has a heading of its own, which says so
+  with `usePageHeading`. `PageFrame` drops a title that is the name in the bar, and
+  then puts its actions into the bar. A heading that names something else, such as a
+  spec or a note, stays in the page with its actions.
+- **Below 560px the bar is tight** (`barIsTight`): what is open takes the place of
+  the name, `.topbar__word` hides the word beside an icon, and what has no room goes
+  into the "…" menu of the page. The bar measures itself, since the rail and a wide
+  window decide as well.
+- `.topbar__yields` marks the one part that gets narrower, such as a search.
+
+`shell/pages.test.ts` opens each page and holds it to one heading, and the rules
+"the name of the page stands twice" and "a second bar" are in `inspect.mjs`.
+
+### The chat button
+
+It is the one way from a page to the chat. A page with something open that can go
+with a message calls `useSubject` (`chat/subject.ts`), and the button then opens the
+window with that attached. It is a chip below the text of the message that one press
+removes. In a window that is open already, the field offers to attach it. So no page
+has a button of its own with the icon of the chat.
 
 ## Search
 
@@ -194,4 +224,5 @@ windows.
   buttons of its own.
 - The panel of the search has the same height with every text and type, so that
   the rows stay where the eye is.
-- The crumb is derived from the workspace and `nav.ts`. Pages do not write it.
+- The name in the bar comes from `nav.ts`. Pages do not write it, and the workspace is
+  not there, because the rail names it on every page.

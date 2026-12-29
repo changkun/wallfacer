@@ -14,7 +14,7 @@ All that was there before is now in a project called **General**. You can rename
 
 ## Seeing one or all
 
-The bar over the board, the plan, the chat and the notes shows which project you see. Press it to see another one, or **All projects**. On a phone it is above the columns of the board. The other pages are about the whole workspace.
+The bar over the board, the plan, the chat and the notes shows which project you see. Press it to see another one, or **All projects**. On a phone it is above the columns of the board and above the lists. The other pages are about the whole workspace.
 
 - What you make belongs to the project that you see. When you see all, it belongs to the first one. The form of a task lets you choose.
 - What comes from something else goes along with it: a task from a chat, a note or a spec, and each run of a routine.

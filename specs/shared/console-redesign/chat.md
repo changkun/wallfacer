@@ -37,6 +37,7 @@ person. It stands on plain modules:
 | `kept.ts` | the part of a chat that is in the storage of the browser |
 | `chatList.ts` | names, groups and finds chats |
 | `about.ts` | what the next message is about, and which chat the window shows |
+| `subject.ts` | what is open on the page and can go with a message |
 
 One reader follows an answer, however many places show it. An answer is new
 until a place that is in sight has shown it: the window stays alive while it is
@@ -60,7 +61,8 @@ storage before it is sent, so that two tabs do not send it twice.
 
 ## What a message is about
 
-`AboutLine.vue` names it in the box of the field. A chat about the prompt of a task is
+`AboutLine.vue` offers the choice among the tools of the field, and a spec that was
+chosen is a chip above them (`SubjectLine.vue`). A chat about the prompt of a task is
 about nothing else. Otherwise it is a spec or the whole workspace: the choice of
 the person, else the spec that Plan shows, else the one the
 chat was about last. A command that needs a spec is not sent without one. The
@@ -68,6 +70,11 @@ specs are loaded again when an answer ends, since it may have written one.
 
 While Plan shows the prompt of a task, the window shows the chat about it. That
 chat is made with its first message.
+
+A drawing, a file or a note that is open goes with a message as a chip of the same
+kind. It is taken when the message is sent, so that the agent gets it as it is then. When
+the page shows something else, a message that was begun keeps what was attached, and an
+empty one does not. A message that could not be sent is in the field again.
 
 Other screens hand a text to the window with `useChatWindowStore().say()`. It
 goes to the last chat about the spec that has the focus, or to a new one.
@@ -86,8 +93,8 @@ goes to the last chat about the spec that has the focus, or to a new one.
   Settings › Appearance, since it is chosen once. The field has the menus for `@`
   and `/`; `mentions.ts` gives the files to other forms too.
 - `WaitingList.vue`: the messages that wait.
-- `ChatTitle.vue`: the name, the usage and the actions. A new chat has none of
-  them, so it has no head. In the window and on Plan
+- `ChatTitle.vue`: the name, the usage and the actions, in the bar on the Chat page. A
+  new chat has none of them. In the window and on Plan
   the name also opens the other chats.
 - `ChatList.vue`: the chats by age, and the archive.
 

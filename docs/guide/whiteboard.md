@@ -6,12 +6,13 @@ The Whiteboard is a large sheet to draw on: boxes and arrows for a design, the s
 
 ## Several drawings
 
-A workspace can have any number of drawings. The name at the top left opens the list of them, with **New drawing** at its top. The page opens with the one that was changed last.
+A workspace can have any number of drawings. The name of the drawing in the bar opens the list of them, with **New drawing** at its top. The page opens with the one that was changed last.
 
-**…** at the top right has what can be done with the open drawing:
+**…** at the right of the bar has what can be done with the open drawing:
 
 | | |
 |---|---|
+| **Write a spec**, **Propose tasks** | [Asks an agent](#give-it-to-an-agent) |
 | **Rename** | Gives it another name |
 | **Download as a file** | A file that ends in `.excalidraw`. Excalidraw opens it, on its website too |
 | **Open a file…** | Makes a new drawing of such a file |
@@ -21,7 +22,7 @@ The menu in the drawing itself, at its top left, saves a picture as PNG or SVG.
 
 ## Shapes
 
-**Shapes** opens a panel with symbols that are ready: servers, databases and queues, people and documents, the steps of a process, and the parts of a screen. Press one, and it is put where there is room, or drag it to its place. The field above finds them by name.
+**Shapes**, in the bar or in **…** on a phone, opens a panel with symbols that are ready: servers, databases and queues, people and documents, the steps of a process, and the parts of a screen. Press one, and it is put where there is room, or drag it to its place. The field above finds them by name.
 
 You can add shapes of your own. They stand above the others.
 
@@ -30,17 +31,18 @@ You can add shapes of your own. They stand above the others.
 
 Your own shapes are kept in the browser. They are the same in every workspace, and another browser has its own.
 
-## Ask an agent
+## Give it to an agent
 
-**Ask an agent** opens a new chat with the drawing attached and the beginning of a message:
+Press the chat button in the bar, or `c`. The [chat window](chat.md) opens with the drawing attached, and you write what you want to know. Remove the drawing with the **×** beside its name to ask about something else.
+
+Two requests in **…** begin the message for you:
 
 | | |
 |---|---|
 | **Write a spec** | For what is in the drawing |
 | **Propose tasks** | To build what is in the drawing. You start them from the answer |
-| **Ask something else** | You write the question |
 
-Nothing is sent before you press Enter, so you can add what the drawing does not say. If something is selected, only that is attached.
+Nothing is sent before you press Enter, so you can add what the drawing does not say. If something is selected, only that is attached. The agent gets the drawing as it is when you send the message.
 
 The agent gets two files: a picture, and a text with the words in the drawing and what its arrows connect. The text is for models that read no pictures. Arrows are understood best when they end at a shape.
 

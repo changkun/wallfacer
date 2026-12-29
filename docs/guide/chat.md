@@ -3,7 +3,7 @@
 In a chat you talk with an agent that reads the code of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
 
 - the **Chat** page, with the list of all chats of the workspace;
-- the **chat window** over every other page: the chat button in the top bar or the key `c` opens and closes it;
+- the **chat window** over every other page: the chat button in the bar or the key `c` opens and closes it;
 - the start page of [Plan](plan.md), while the workspace has no specs.
 
 A chat goes on when you leave the page, and every place shows the same messages.
@@ -26,7 +26,7 @@ Without an account that is ready there is a button instead that leads to the set
 
 ## Chats
 
-**New chat** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. The heading of the page is the name; **Rename** and **Archive** are in the menu beside it and on the row in the list, and **Delete all messages** is in the menu.
+**New chat** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and on the row in the list, and **Delete all messages** is in the menu.
 
 The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list lies over the chat and closes when you choose one.
 
@@ -42,6 +42,12 @@ In the line below the text you choose the model for the next message. An account
 - `/` at the beginning of a message offers the commands below.
 - The buttons `@` and `/` below the text do the same.
 - Drop files on the text, paste a picture, or press the paper clip to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
+
+### What goes with a message
+
+When a drawing, a file or a note is open, the chat button opens the window with it attached. Its name is below the text, and the **×** beside it takes it off again. In a window that is open already, press **Attach drawing**, **Attach file** or **Attach note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
+
+On [Plan](plan.md) the message is about the spec that is open. Its name is below the text too: press it to choose another one, or **×** to ask about the whole workspace.
 
 ### Formatting a text
 

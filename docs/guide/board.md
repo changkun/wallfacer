@@ -240,7 +240,7 @@ Once the work is on its way, the task shows how far it is: its pull request with
 
 ## Finding a task
 
-The field in the top bar filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
+The field in the bar over the page filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
 **Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
 
@@ -256,13 +256,13 @@ An `@` at the start of the filter takes you to the search too.
 
 ## Automation
 
-The button in the top bar opens the switches **Implement**, **Test**, **Review**, **Submit** and **Catch up**, and with GitHub **Repair** and **Revise**. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
+The button in the bar over the page opens the switches **Implement**, **Test**, **Review**, **Submit** and **Catch up**, and with GitHub **Repair** and **Revise**. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
 
 ## Archive and trash
 
 **Archive** takes a finished or cancelled task off the board, and **Archive all** does so for the whole column; while a filter is on, only for the tasks shown. Archived tasks stand under **Archived tasks** at the end of the Done column, and the search finds them.
 
-**Delete** moves a task to the trash; the button in the top bar opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
+**Delete** moves a task to the trash; the button in the bar over the page opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
 
 ## See also
 

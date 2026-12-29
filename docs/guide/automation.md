@@ -4,7 +4,7 @@ Wallfacer can take over the steps between the backlog and the pushed commit, one
 
 ## The switches
 
-The button with the bolt in the top bar of the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the workspace, and all are off at first.
+The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the workspace, and all are off at first.
 
 | Switch | What Wallfacer does by itself |
 |---|---|
