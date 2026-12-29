@@ -48,6 +48,9 @@ func (r *Runner) describeSome(ctx context.Context, s *store.Store) {
 // account, or with one that is at its limit, the agents fail for all of them.
 func (r *Runner) describe(s *store.Store, id uuid.UUID) bool {
 	defer r.holdHome(id)()
+	if r.taskStore(id) != s {
+		return false // the workspace has closed since, and its tasks have their turn when it is opened
+	}
 	t := r.recordIn(s, id)
 	task, err := t.read()
 	if err != nil {

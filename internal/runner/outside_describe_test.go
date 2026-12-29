@@ -258,6 +258,27 @@ func TestDescribe_WithoutAProgram(t *testing.T) {
 	}
 }
 
+// TestDescribe_WorkspaceThatCloses checks that a task keeps its try when its workspace closes
+// before its turn has come.
+func TestDescribe_WorkspaceThatCloses(t *testing.T) {
+	t.Parallel()
+	d := newDescribing(t, []rule{
+		{Match: "the first", Replies: []reply{says("Fix the sum")}},
+		{Match: "the second", Replies: []reply{{Hold: true, Stdout: says("Fix the login").Stdout}}},
+	})
+	first := d.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: "the first"})
+	d.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: "the second"})
+	start(t, d.DescribeTasks)
+	testwait.Until(t, func() bool { return len(d.asked("the second")) == 1 }, "an agent was started")
+	d.tasks.leave() // its agent keeps it open, and nothing else does
+	d.release()
+	d.passed()
+	d.next()
+	if got := d.task(first); got.Undescribed || got.Title != "Fix the sum" {
+		t.Errorf("the first task has the title %q, marked %t", got.Title, got.Undescribed)
+	}
+}
+
 // TestDescribe_AfterTheLimit checks that a task is tried again when the account was at its limit.
 func TestDescribe_AfterTheLimit(t *testing.T) {
 	t.Parallel()
