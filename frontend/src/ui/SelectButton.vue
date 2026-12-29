@@ -93,7 +93,7 @@ defineExpose({ anchor: computed(() => (props.row ? value.value : button.value)) 
     padding-inline: 12px;
   }
   .select-button.small {
-    padding-right: 8px;
+    padding-inline: 11px;
   }
 }
 .select-button__value {
