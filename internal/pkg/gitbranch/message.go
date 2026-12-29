@@ -26,20 +26,21 @@ func Reword(ctx context.Context, worktree string, others []string, reword func(m
 	if err != nil {
 		return err
 	}
-	sign, err := signs(ctx, worktree)
-	if err != nil {
-		return err
-	}
 	messages := make([]string, len(list))
 	for i, c := range list {
 		messages[i] = c.message
 	}
 	reword(messages)
-	replaced := map[string]string{}
+	replaced, sign := map[string]string{}, false
 	for i, c := range list {
 		moved := slices.ContainsFunc(c.parents, func(p string) bool { return replaced[p] != "" })
 		if messages[i] == c.message && !moved {
 			continue
+		}
+		if len(replaced) == 0 {
+			if sign, err = signs(ctx, worktree); err != nil {
+				return err
+			}
 		}
 		if replaced[c.hash], err = c.again(ctx, worktree, messages[i], replaced, sign); err != nil {
 			return err

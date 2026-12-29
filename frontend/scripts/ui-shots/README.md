@@ -36,6 +36,7 @@ On each screen and in each window:
 - Text has enough contrast with what is behind it.
 - Text is set in one of the three weights of the design.
 - Text that is cut off can be read in full somewhere, for example in a tooltip.
+- No letter is cut off below its line.
 - No id is used twice, and only the bars that a page scrolls beneath blur what lies under them.
 
 A finding names the scene, the window and the element. To work on one screen:

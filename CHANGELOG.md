@@ -146,7 +146,11 @@ Before you update:
   and the open files beside them. They stood beside the board until now, behind a small button.
   New are the comments on code. A place such as `main.go:12` in an answer, a file in the changes of a
   commit, and a file that a spec is behind open there, the address names the file, and the
-  search finds files too. A picture is shown as one.
+  search finds files too. A picture is shown as one, and a Markdown file as it reads, with
+  **Source** beside it.
+
+- **Files and folders are made, renamed and deleted in the list**, in the menu of a row or with a
+  right click. F2 renames and Delete deletes.
 
 - **Artifacts is a part of Files, and is called Pages.** Pages that agents make for you, such as
   slides, a report or a chart, stand above the list, and **New page** begins a request for one in
@@ -733,6 +737,9 @@ Before you update:
 
 ### A plainer console
 
+- **The logo is new**: a letter n with a golden ball in its door, dark on light pages and light on
+  dark ones, also in the tab of the browser and on the home screen of a phone.
+
 - **A new chat shows your work.** Below the message field are the tasks that need you and those
   that agents work on, and a press opens one.
 
@@ -1194,6 +1201,11 @@ Before you update:
 
 - The installation script finds the newest release also when many people share one
   address on the internet. GitHub answered it with the error 403 after 60 requests an hour.
+
+### Website
+
+- **The website has the colors of the console** and says in plain words what the app does. On a
+  phone the parts of the console open one by one.
 
 ## v0.8.0 - 2026-12-27
 

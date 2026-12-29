@@ -1,6 +1,6 @@
 # Board
 
-The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own, so an agent never touches your checkout or the base branch before you accept the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
+The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own, so an agent never touches your checkout or the base branch before you merge the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
 
 ![The four columns of the board](images/board.png)
 
@@ -221,7 +221,7 @@ An agent that has changed files shows how it checked its work. **Verification** 
 
 Press a line to see the picture or the output.
 
-All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
+All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 

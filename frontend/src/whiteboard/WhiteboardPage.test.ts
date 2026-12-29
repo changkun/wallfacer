@@ -354,7 +354,7 @@ describe('an agent', () => {
   it('writes a spec of it, with a message that the person sends', async () => {
     await start();
     await more();
-    expect(items()[0]).toBe('Create spec About the whole drawing');
+    expect(items()[0]).toBe('Create spec');
     await press(/^Create spec/);
     await quiet();
     expect(useChatWindowStore().open).toBe(true);
@@ -369,7 +369,7 @@ describe('an agent', () => {
     board.select('box');
     await nextTick();
     await more();
-    expect(items()[0]).toBe('Create spec About the selection');
+    expect(items()[0]).toBe('Create spec Selection only');
     await press(/^Propose tasks/);
     await quiet();
     expect(wordsOf(attached()!)).toBe('Sign-in1 shape of it');

@@ -77,7 +77,7 @@ useShortcuts({
 
     <div class="spec-page__top">
       <template v-if="spec">
-        <SpecFacts :spec="spec" :task="linked ? task : null" :stale="stale">
+        <SpecFacts :spec="spec" :task="linked ? task : null">
           <template #task>
             <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Remove link</button>
           </template>

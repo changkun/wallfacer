@@ -21,8 +21,9 @@ dispatched_task_id: null
 
 `PlanPage.vue` has two views (`view.ts`): this list with its page (`SpecsView.vue`), and the
 map of what depends on what ([Secondary Screens](secondary-screens.md#map-of-the-plan)). The
-address decides: `?view=map` is the map, a spec or a prompt is in the list, and an address
-without either shows the view that was chosen last. Both are the two layouts in the menu
+address decides: `?view=map` is the map, `?view=list` the list, and a spec or a prompt is in the
+list. An address without any of them, such as that of the navigation, gets the view that was
+chosen last in place of itself (`useWholeAddress`), so that Back leads from one view to the other. Both are the two layouts in the menu
 Display (`PlanDisplay.vue`), which is the one of the board (`ui/DisplayMenu.vue`) and stands at
 the same place in both.
 
@@ -53,10 +54,11 @@ that could not be loaded shows an error with **Try again**.
 
 ## What comes next
 
-While the address names nothing, the page beside the list is `NextSteps.vue`: the steps that the
+While the address names no spec and no prompt, the page beside the list is `NextSteps.vue`: the steps that the
 map marks as next (`nextSteps` in `map/graph.ts`), in three groups, with the button for each. A
 task that waits has no **Done** there, because whether work is good is seen in the task. In a
-workspace without specs the same page says what a spec is and begins one in the chat.
+workspace without specs the same page says what a spec is and begins one in the chat; it has no
+heading then, and while there are no tasks either, there is neither a list nor the menu Display.
 
 ## List
 

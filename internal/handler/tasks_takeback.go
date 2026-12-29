@@ -108,7 +108,7 @@ func (b *Board) failuresOf(ctx context.Context, id uuid.UUID, folders []string, 
 		if remote == nil {
 			continue
 		}
-		broken, fails := b.brokenBranch(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(folder)}, folder, tasks)
+		broken, fails := b.brokenBranch(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(ctx, folder)}, folder, tasks)
 		if note := broken.note; fails && !note.Others && len(note.Tasks) == 1 && note.Tasks[0].ID == id {
 			news = append(news, shipping.NewsOfFailure(broken.failure))
 		}

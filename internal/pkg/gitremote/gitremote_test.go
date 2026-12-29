@@ -30,13 +30,8 @@ func git(t *testing.T, dir string, args ...string) string {
 // withRemote returns a repository and the bare one that it pushes to.
 func withRemote(t *testing.T) (repo, remote string) {
 	t.Helper()
-	repo, remote = testrepo.New(t, "a.txt", "a\n"), t.TempDir()
-	git(t, remote, "init", "-q", "--bare", "-b", "main")
-	git(t, repo, "remote", "add", "origin", remote)
-	if err := gitremote.Push(t.Context(), repo, "HEAD:refs/heads/main"); err != nil {
-		t.Fatal(err)
-	}
-	return repo, remote
+	repo = testrepo.New(t, "a.txt", "a\n")
+	return repo, testrepo.Publish(t, repo)
 }
 
 func TestRefs(t *testing.T) {

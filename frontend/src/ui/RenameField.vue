@@ -12,13 +12,19 @@ const props = defineProps<{
   /** What did not happen, as in "The chat was not renamed." */
   failed: string;
   rename: (to: string) => Promise<unknown>;
+  /** The name of a file: what comes after its last dot mostly stays, so that is not chosen. */
+  file?: boolean;
 }>();
 const emit = defineEmits<{ done: [] }>();
 
 const before = props.name;
 const name = ref(before);
 const field = ref<HTMLInputElement | null>(null);
-onMounted(() => { field.value?.focus(); field.value?.select(); });
+onMounted(() => {
+  const end = props.file ? before.lastIndexOf('.') : 0;
+  field.value?.focus();
+  field.value?.setSelectionRange(0, end > 0 ? end : before.length);
+});
 
 const saving = useAction((to: string) => props.rename(to), { failed: props.failed, inline: true });
 let left = false;

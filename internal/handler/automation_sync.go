@@ -76,7 +76,7 @@ func (b *Board) canBeRebased(ctx context.Context, t *store.Task) bool {
 // has answered is in fetched, so that the other tasks of the repository do not ask it
 // again.
 func (h *Handler) fetchBases(ctx context.Context, s *store.Store, t *store.Task, fetched map[string]error) bool {
-	for repo, worktree := range worktreesWithRemote(t) {
+	for repo, worktree := range worktreesWithRemote(ctx, t) {
 		err, asked := fetched[repo]
 		if !asked {
 			err = gitremote.Fetch(ctx, repo)

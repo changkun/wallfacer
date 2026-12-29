@@ -87,7 +87,7 @@ const budget = computed(() => usedOf(props.task));
 const budgeted = (part: 'time' | 'cost') => budget.value.some((p) => p.of === part);
 
 // It is a branch of the working copy, which git finds nowhere else until it is pushed for a pull request.
-const pushed = computed(() => !!props.task.branch_name && Object.values(props.task.pulls ?? {}).some((p) => !p.merged));
+const pushed = computed(() => (Object.values(props.task.pulls ?? {}).some((p) => !p.merged) ? props.task.branch_name : undefined));
 
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
 // It matters only where another folder can have a spec at the same path.
@@ -131,7 +131,7 @@ const reporter = computed(() => {
           <template v-if="budget.length"><dt>Budget</dt><dd><span v-for="p in budget" :key="p.of" class="side__line" :class="{ 'side__over': p.over }">{{ p.text }}</span></dd></template>
           <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
           <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
-          <template v-if="pushed"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy branch name" /></dd></template>
+          <template v-if="pushed"><dt>Branch</dt><dd class="side__copy"><span :title="pushed">{{ pushed }}</span><CopyButton :text="pushed" label="Copy branch name" /></dd></template>
           <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
           <template v-if="task.about?.url"><dt>{{ issue ? 'Issue' : 'Fixes' }}</dt><dd>
             <a class="link" :href="task.about.url" target="_blank" rel="noopener">{{ issue ? `${issue} ` : '' }}{{ task.about.title }}</a>

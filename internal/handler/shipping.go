@@ -312,7 +312,7 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(background, releaseLimit)
 	defer cancel()
-	order := release.Order{Dir: req.Folder, Branch: shipping.BranchOf(req.Folder), Commit: req.Commit, Tag: req.Version}
+	order := release.Order{Dir: req.Folder, Branch: shipping.BranchOf(ctx, req.Folder), Commit: req.Commit, Tag: req.Version}
 	if b.checksFailed(ctx, order) {
 		fail(w, r, failReleaseChecks, nil)
 		return

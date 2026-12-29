@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // A task that is merged while its changes are read is read again: the worktree
@@ -18,7 +19,7 @@ import (
 func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 	t.Parallel()
 	repo := setupRepo(t)
-	base := gitRun(t, repo, "rev-parse", "HEAD")
+	base := testrepo.Tip(t, repo, "HEAD")
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task/x", wt)
 	must := func(err error) {
@@ -48,7 +49,7 @@ func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 
 	time.Sleep(time.Millisecond) // the clock of the store may be a coarse one
 	must(s.UpdateTaskBaseCommitHashes(ctx, task.ID, map[string]string{repo: base}))
-	must(s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{repo: gitRun(t, repo, "rev-parse", "HEAD")}))
+	must(s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{repo: testrepo.Tip(t, repo, "HEAD")}))
 	now, patches, err := readPatches(ctx, s, before)
 	must(err)
 	if len(patches) != 1 || !strings.Contains(patches[0].diff, "+merged line") {
