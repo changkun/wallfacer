@@ -36,7 +36,7 @@ const problem = computed(() => {
   const { task } = props;
   const why = labelOf(FAILURE, task.failure_category, FAILURE.unknown) || FAILURE.unknown;
   if (isCutOff(task)) {
-    return { title: why, text: 'What the agent did so far stays.', detail: '' };
+    return { title: why, text: 'Its changes so far are kept.', detail: '' };
   }
   if (task.status !== 'failed') return null;
   const detail = entriesOf(props.events).find((e) => e.tone === 'err' && e.body)?.body ?? '';
@@ -68,23 +68,23 @@ const answer = computed(() => {
 
     <TaskRemarks v-if="talks" :class="task.remarks?.length ? 'overview__others' : 'overview__quietly'" :task="task" @pass="emit('write')" />
 
-    <OpenSection v-if="answer" class="overview__answer" title="What the agent said" :note="answer.at ? ago(answer.at, now) : ''">
-      <template #tools><CopyButton :text="answer.text" label="Copy the answer" word /></template>
-      <p v-if="answer.cut" class="overview__quiet">The agent was cut off before it had finished its answer.</p>
+    <OpenSection v-if="answer" class="overview__answer" title="Result" :note="answer.at ? ago(answer.at, now) : ''">
+      <template #tools><CopyButton :text="answer.text" label="Copy result" word /></template>
+      <p v-if="answer.cut" class="overview__quiet">The answer is incomplete.</p>
       <div class="card overview__text"><AgentText :text="answer.text" /></div>
     </OpenSection>
 
     <OpenSection class="overview__prompt" title="Prompt">
       <template #tools>
-        <button type="button" class="btn quiet" :aria-pressed="raw" @click="raw = !raw">{{ raw ? 'Formatted' : 'As written' }}</button>
-        <CopyButton :text="task.prompt" label="Copy the prompt" word />
+        <button type="button" class="btn quiet" :aria-pressed="raw" @click="raw = !raw">{{ raw ? 'Formatted' : 'Raw' }}</button>
+        <CopyButton :text="task.prompt" label="Copy prompt" word />
       </template>
       <pre v-if="raw" class="card overview__text overview__raw">{{ task.prompt }}</pre>
       <div v-else class="card overview__text"><MarkdownText :text="task.prompt" /></div>
-      <FileList label="Files that came with the prompt" :files="filesHere(task)" />
+      <FileList label="Attachments" :files="filesHere(task)" />
     </OpenSection>
 
-    <OpenSection v-if="task.criteria" class="overview__prompt" title="What a test should check">
+    <OpenSection v-if="task.criteria" class="overview__prompt" title="Acceptance criteria">
       <div class="card overview__text"><MarkdownText :text="task.criteria" /></div>
     </OpenSection>
   </div>

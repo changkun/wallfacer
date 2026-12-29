@@ -28,16 +28,16 @@ const verdict = computed(() => {
   const { review_outcome: outcome, review_unresolved: open, review_reason: why, review_headline: headline } = props.task;
   if (running.value) return { state: 'Running', tone: 'run', more: '' };
   switch (outcome) {
-    case 'clean': return { state: 'Nothing found', tone: 'ok', more: '' };
+    case 'clean': return { state: 'Passed', tone: 'ok', more: '' };
     case 'attacks': return { state: plural(open ?? 0, 'problem'), tone: 'err', more: headline ?? '' };
-    case 'unfinished': return { state: 'Not finished', tone: 'warn', more: why ?? '' };
+    case 'unfinished': return { state: 'Incomplete', tone: 'warn', more: why ?? '' };
     default: return debate.data.value?.forks?.length ? null : { state: 'Not reviewed', tone: 'neutral', more: '' };
   }
 });
 
 const END: Record<string, string> = {
-  'steady-state': 'The critics had nothing to add.', 'max-turn': 'All rounds were used.', 'cost-cap': 'It reached its limit of tokens.',
-  'malformed-output': 'An answer could not be read.', interrupted: 'It was interrupted.',
+  'steady-state': 'No further findings', 'max-turn': 'All rounds used', 'cost-cap': 'Token limit reached',
+  'malformed-output': 'A reply could not be read', interrupted: 'Interrupted',
 };
 const facts = computed(() => {
   const { outcome } = debate.data.value ?? {};
@@ -61,7 +61,7 @@ const who = computed(() => {
       <template #default="{ value }">
         <div v-if="verdict?.more" class="card debate__text"><MarkdownText :text="verdict.more" /></div>
         <p v-if="facts" class="debate__quiet" :title="who">{{ facts }}</p>
-        <p v-if="value.truncated" class="debate__quiet">A part of the record could not be read, so later rounds are missing.</p>
+        <p v-if="value.truncated" class="debate__quiet">Later rounds could not be loaded.</p>
         <details v-for="fork in value.forks" :key="fork.index" class="card debate" :open="running || value.forks.length === 1 ? true : undefined">
           <summary>
             <AppIcon name="chevron-right" :size="12" />
@@ -70,7 +70,7 @@ const who = computed(() => {
           </summary>
           <ol>
             <li v-for="(r, i) in fork.rounds" :key="i">
-              <div class="debate__who"><strong>{{ r.role === 'critic' ? 'Critic' : 'Author of the work' }}</strong> <span>Round {{ r.round }}, {{ time(r.ts) }}</span></div>
+              <div class="debate__who"><strong>{{ r.role === 'critic' ? 'Critic' : 'Author' }}</strong> <span>Round {{ r.round }}, {{ time(r.ts) }}</span></div>
               <MarkdownText :text="r.body" />
             </li>
           </ol>

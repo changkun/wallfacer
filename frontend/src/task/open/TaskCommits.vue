@@ -36,7 +36,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
               <time class="commit__quiet" :title="`${c.author}, ${dateTime(c.authored_at, now)}`">{{ ago(c.authored_at, now) }}</time>
             </summary>
             <div class="commit__files">
-              <p v-if="c.patch_truncated" class="commit__quiet">The changes are too long to be shown whole.</p>
+              <p v-if="c.patch_truncated" class="commit__quiet">Diff shortened because of its size.</p>
               <DiffFileView v-for="f in parseDiff(c.patch)" :key="f.path" :file="f" />
             </div>
           </details>

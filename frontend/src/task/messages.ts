@@ -18,5 +18,5 @@ export const isAsked = (task: Pick<Task, 'inbox'>) => unreadOf(task).some((m) =>
 /** Why the agent does not read what other tasks ask, or nothing. `most` is the limit of the workspace; 0 is none. */
 export function pause(task: Pick<Task, 'inbox' | 'status' | 'alone'>, most: number): string {
   if (!most || task.status !== 'waiting' || (task.alone ?? 0) < most || !isAsked(task)) return '';
-  return `Paused after ${plural(task.alone!, 'turn')} without you`;
+  return `Paused after ${plural(task.alone!, 'turn')}`;
 }

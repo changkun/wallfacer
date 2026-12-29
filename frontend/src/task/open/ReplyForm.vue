@@ -39,12 +39,12 @@ const isRead = computed(() => takesMessages(props.task));
 // A comment that is still being written does not open it: it would grow over the words.
 const open = computed(() => used.value || !!text.value || files.value.length > 0 || given.value.length > 0 || !!field.value?.problem);
 const problem = computed(() => {
-  if (!isRead.value) return 'The task was cancelled, so no agent reads this. What you wrote is kept.';
+  if (!isRead.value) return 'This task was cancelled. Retry it to send messages.';
   if (field.value?.problem) return field.value.problem;
-  return text.value.trim() || files.value.length || comments.value.length ? '' : 'Write something first.';
+  return text.value.trim() || files.value.length || comments.value.length ? '' : 'Enter a message.';
 });
 // Work that has landed is not changed by a message; what the agent does next lands after it.
-const placeholder = computed(() => (props.task.status === 'done' ? 'Tell the agent what else to do' : 'Tell the agent what to change'));
+const placeholder = computed(() => (props.task.status === 'done' ? 'Ask for more changes' : 'Reply to the agent'));
 defineExpose({ focus: () => field.value?.focus() });
 const sending = useAction(() => replies.send(props.task.id), { failed: 'The message was not sent.', inline: true });
 async function send() {
@@ -70,7 +70,7 @@ function onKeydown(e: KeyboardEvent) {
     <p v-if="threads.failed(about)" class="reply__error" role="alert">
       The comments could not be loaded. {{ threads.failed(about) }} <button type="button" class="btn quiet" @click="threads.load(about)">Try again</button>
     </p>
-    <ul v-if="open && comments.length" class="reply__comments" aria-label="Comments that go with the message">
+    <ul v-if="open && comments.length" class="reply__comments" aria-label="Attached comments">
       <li v-for="c in comments" :key="c.id">
         <button type="button" class="reply__comment" @click="emit('goto', c.id)">
           <span class="reply__place" :title="c.path">{{ basename(c.path) }}{{ c.line ? `:${c.line}` : '' }}</span>

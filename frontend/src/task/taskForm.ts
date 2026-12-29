@@ -73,15 +73,15 @@ export function paragraphs(text: string): string[] {
 
 /** Why the form cannot be sent yet, or ''. */
 export function problemOf(form: TaskForm): string {
-  if (!form.prompt.trim()) return 'Write what the agent should do.';
-  if (form.begin === 'at' && Number.isNaN(Date.parse(form.at))) return 'Choose the day and the time it may start.';
-  if (form.begin === 'repeat' && !form.daily && !form.every) return 'Choose how often it should run.';
-  if (form.begin === 'repeat' && form.daily && !form.daily.at) return 'Choose the time at which it should run.';
+  if (!form.prompt.trim()) return 'Describe the task.';
+  if (form.begin === 'at' && Number.isNaN(Date.parse(form.at))) return 'Choose a date and time.';
+  if (form.begin === 'repeat' && !form.daily && !form.every) return 'Choose how often it runs.';
+  if (form.begin === 'repeat' && form.daily && !form.daily.at) return 'Choose a time.';
   if (form.split && form.begin !== 'repeat' && paragraphs(form.prompt).length > MOST_AT_ONCE) {
-    return `At most ${MOST_AT_ONCE} tasks can be added at once.`;
+    return `You can add up to ${MOST_AT_ONCE} tasks at once.`;
   }
-  if (Number(form.minutes) < 0 || Number(form.cost) < 0) return 'A budget cannot be below zero.';
-  if (!Number.isInteger(Number(form.minutes))) return 'The minutes of the budget must be a whole number.';
+  if (Number(form.minutes) < 0 || Number(form.cost) < 0) return 'The budget cannot be negative.';
+  if (!Number.isInteger(Number(form.minutes))) return 'Enter whole minutes.';
   return '';
 }
 

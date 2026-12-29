@@ -84,26 +84,26 @@ onMounted(() => { first = isWorking(props.task); });
   <div ref="host">
     <OpenSection title="Steps">
       <template #tools>
-        <input v-if="view === 'steps' && output.rows.value.length > 5" v-model="words" type="search" class="field transcript__filter" placeholder="Filter the steps" aria-label="Filter the steps">
-        <AppSegments v-model="view" label="How the output is shown" :options="VIEWS" />
-        <a class="btn quiet" :href="withAuthToken(inWorkspace(`/tasks/${task.id}/logs`))" :download="`task-${task.id.slice(0, 8)}.log`" title="Save the whole output as a file"><AppIcon name="download" :size="12" /> Log</a>
+        <input v-if="view === 'steps' && output.rows.value.length > 5" v-model="words" type="search" class="field transcript__filter" placeholder="Filter steps" aria-label="Filter steps">
+        <AppSegments v-model="view" label="View" :options="VIEWS" />
+        <a class="btn quiet" :href="withAuthToken(inWorkspace(`/tasks/${task.id}/logs`))" :download="`task-${task.id.slice(0, 8)}.log`" title="Download the full log"><AppIcon name="download" :size="12" /> Log</a>
       </template>
 
       <div v-if="output.error.value" class="transcript__error" role="alert">
-        <AppIcon name="alert" /> <span>The output could not be read. {{ output.error.value }}</span>
+        <AppIcon name="alert" /> <span>The output could not be loaded. {{ output.error.value }}</span>
         <button type="button" class="btn quiet" @click="output.reload()">Try again</button>
       </div>
-      <p v-if="output.cut.value" class="transcript__quiet">Some output was too long to keep, so steps are missing.</p>
+      <p v-if="output.cut.value" class="transcript__quiet">Some steps are missing because the output was too long.</p>
       <LoadingLines v-if="output.loading.value && !isWorking(task)" />
-      <p v-if="empty && !isWorking(task)" class="transcript__quiet">There is no output of this task.</p>
+      <p v-if="empty && !isWorking(task)" class="transcript__quiet">No output.</p>
 
       <template v-if="view === 'raw' && output.raw.value">
-        <p v-if="output.shortened.value" class="transcript__quiet">This is the end of the output. The whole of it is in the log.</p>
+        <p v-if="output.shortened.value" class="transcript__quiet">Showing the end of the output. Download the log for all of it.</p>
         <pre class="transcript__raw">{{ output.raw.value }}</pre>
       </template>
 
       <template v-else-if="view === 'steps' && (output.rows.value.length || output.answer.value)">
-        <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(rows.length)}` : 'No step contains this.' }}</p>
+        <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(rows.length)}` : 'No matching steps.' }}</p>
         <button v-if="earlier" type="button" class="btn quiet transcript__earlier" @click="showEarlier">Show {{ plural(Math.min(earlier, PORTION), 'earlier step') }}</button>
         <StepList v-if="shown.length" :lines="shown" :folders="folders" @open="router.push(fileLink($event.path))" />
         <div v-if="output.answer.value && !isWorking(task) && !words.trim()" class="card transcript__answer"><AgentText :text="output.answer.value" /></div>
