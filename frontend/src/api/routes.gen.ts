@@ -51,6 +51,7 @@ import type {
   DrawingList,
   EditableEvent,
   EnvConfig,
+  Evidence,
   FileEntry,
   FileSaved,
   FilesFound,
@@ -1464,6 +1465,10 @@ export interface Routes {
   'DELETE /tasks/{id}/messages/{message}': {
     answer: StatusAnswer;
   };
+  /** The requirements of a task and what its agents have shown for each: the name of a picture, or a command with what it has printed. One that was not checked has by=none. old is set when files have changed since. */
+  'GET /tasks/{id}/evidence': {
+    answer: Evidence;
+  };
   /** The comments on what a task has changed, with where their lines are now. */
   'GET /tasks/{id}/comments': {
     answer: CommentList;
@@ -2281,6 +2286,7 @@ export type OtherRoute = never
   | 'GET /previews/{of}/output'
   | 'GET /git/stream'
   | 'GET /tasks/stream'
+  | 'GET /tasks/{id}/evidence/{file}'
   | 'GET /tasks/{id}/logs'
   | 'GET /tasks/{id}/outputs/{filename}'
   | 'GET /tasks/{id}/hooks/{run}/output'

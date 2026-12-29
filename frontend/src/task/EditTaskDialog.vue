@@ -74,7 +74,7 @@ const mayLeave = () => !changed.value || dialog.confirm({
     <ChangedElsewhere v-if="other" ref="choice" of="task" class="edit-task__other" @mine="choose(false)" @other="choose(true)">
       <MarkdownText v-if="other.prompt !== undefined" :text="other.prompt" />
       <template v-if="other.criteria !== undefined">
-        <h3>Acceptance criteria</h3>
+        <h3>Requirements</h3>
         <MarkdownText :text="other.criteria || 'None'" />
       </template>
     </ChangedElsewhere>

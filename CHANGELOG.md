@@ -748,7 +748,7 @@ Before you update:
   **Delete** are in its menu.
 
 - **Buttons, settings and error messages use the usual words**: Merge, Revert, Accept, Sync, Retry,
-  Blocked by, Acceptance criteria, Assignee, Default model, Summarize. An error says what happened
+  Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
   and what to do.
 
 - **A setting is a name and its value**, without a line that explains it. The switches of the

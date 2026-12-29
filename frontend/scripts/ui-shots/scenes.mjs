@@ -492,6 +492,8 @@ export const SCENES = {
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-verification': { at: task(TASK.signIn, 'verification') },
+  'task-requirements': { at: task(TASK.csv, 'verification'), open: (page) => page.getByText('Names with commas').first().click() },
+  'task-requirements-picture': { at: task(TASK.running, 'verification'), open: (page) => page.getByText('The page says which project').first().click() },
   'task-history': { at: task(TASK.signIn, 'events') },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
