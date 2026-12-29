@@ -62,7 +62,7 @@ const TABS = [
   { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
 ];
 /** Tabs of earlier versions, which old links name, and where their content is now. */
-const FORMER: Record<string, string> = { verification: 'overview', events: 'activity' };
+const FORMER: Record<string, string> = { verification: 'overview', events: 'activity', timeline: 'activity' };
 // A task that no agent has worked on has nothing to show on the others.
 const untouched = computed(() => props.task.kind === 'routine'
   || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));

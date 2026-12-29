@@ -617,7 +617,7 @@ type OversightPhase struct {
 	// Timestamp is when the first thing that belongs to it was done, or when its turn began where
 	// the output has no times.
 	Timestamp time.Time `json:"timestamp"`
-	Turn      int       `json:"turn,omitempty"` // the one it begins in; summaries of earlier versions have none
+	Turn      int       `json:"turn,omitzero"` // the one it begins in; summaries of earlier versions have none
 	Title     string    `json:"title"`
 	Summary   string    `json:"summary"`
 }

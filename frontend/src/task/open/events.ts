@@ -29,6 +29,7 @@ export interface Entry {
 /** An answer of an agent, and what it was about. */
 export interface Answer {
   id: number;
+  at: string;
   text: string;
   test: boolean;
   /** It says how a merge was made possible or what another task was told, not what became of the work. */
@@ -118,7 +119,7 @@ export function answersOf(events: TaskEvent[], steps: Steps = []): Answer[] {
     if (e.event_type === 'message') given.push(d);
     if (e.event_type === 'state_change' && d.from === 'in_progress') given = [];
     if (e.event_type !== 'output' || fromInside(e) || !text(d.result)) continue;
-    answers.push({ id: e.id, text: text(d.result), test, aside: given.some(startsAside) && given.every(isAside), cut: d.stop_reason === 'max_tokens' || d.stop_reason === 'pause_turn' });
+    answers.push({ id: e.id, at: e.created_at, text: text(d.result), test, aside: given.some(startsAside) && given.every(isAside), cut: d.stop_reason === 'max_tokens' || d.stop_reason === 'pause_turn' });
   }
   return answers;
 }

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf, type Answers } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
@@ -89,7 +89,7 @@ describe('the open task', () => {
   });
 
   it('has the facts that a person needs at a glance beside the tabs, and the others one press away', async () => {
-    await open({ model: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
+    await open({ model_override: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
     const names = (within: string) => [...document.querySelectorAll(`${within} dt`)].map((dt) => dt.textContent);
     const [all, more] = [names('.side'), names('.side__facts')];
     expect(all.filter((name) => !more.includes(name))).toEqual(['Model', 'Cost', 'Tags']);
@@ -448,7 +448,7 @@ describe('messages to the agent', () => {
   });
 
   it('take what the app prints', async () => {
-    openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, programs: [{ name: 'web', folder: '/srv/app', within: '', prepare: '', start: 'make dev', variables: '' }] } });
+    openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, programs: [{ name: 'web', folder: '/srv/app', within: '', start: 'make dev', variables: '' }] } });
     usePreviews().all = [{ of: 't1', started_at: '2026-12-25T10:00:00Z', programs: [{ name: 'web', phase: 'ended', end: 'itself', code: 2, framed: false }] }];
     await open({ worktree_paths: { '/srv/app': '/copy' } }, {}, 'preview');
     FakeStream.of('/previews/').print('Error: no such module\n');
@@ -715,6 +715,13 @@ describe('the overview', () => {
   it('is what an old link to the verification leads to', async () => {
     await open({ status: 'in_progress' }, {}, 'verification');
     expect(tabs()[0]).toBe('*Overview');
+  });
+
+  it('is not what an old link to the events or the timeline leads to', async () => {
+    for (const tab of ['events', 'timeline']) {
+      await open({ status: 'waiting' }, {}, tab);
+      expect(tabs()).toContain('*Activity');
+    }
   });
 
   it('has what a check found, and the line above the title only what needs the person', async () => {
