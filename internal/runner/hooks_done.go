@@ -115,7 +115,7 @@ func (x *taskRun) lookOver(ctx context.Context) error {
 		}
 	}
 	if len(all) > 0 || task.HookRounds > 0 {
-		x.check("that the hooks have passed", x.store.HooksPassed(x.ctx, x.id))
+		x.hooksPassed()
 	}
 	return nil
 }
@@ -205,7 +205,7 @@ func (x *taskRun) runDue(ctx context.Context, d due) (hookEnd, error) {
 		return hookEnd{}, err
 	}
 	if how, known := x.knows(task, run); known {
-		return hookEnd{HookEnd: store.HookEnd{Outcome: how}}, nil
+		return hookEnd{Outcome: how}, nil
 	}
 	if d.Kind() == hooks.Instruction {
 		return x.ask(ctx, task, d.Hook, run)
@@ -240,7 +240,7 @@ func (x *taskRun) command(ctx context.Context, task *store.Task, d due, run stor
 	home := x.r.homeOf(x.id)
 	giveBack, err := x.r.hooking.place(ctx, func() int { return x.r.mostHooks(home) })
 	if err != nil {
-		return hookEnd{HookEnd: store.HookEnd{Outcome: hooks.Stopped}}, nil
+		return hookEnd{Outcome: hooks.Stopped}, nil
 	}
 	defer giveBack()
 	defer x.span("hook", d.Label())()
@@ -269,7 +269,7 @@ func (x *taskRun) ask(ctx context.Context, task *store.Task, hook hooks.Hook, ru
 		defer cancel()
 		end := i.follow(ctx, live)
 		if !hook.Changes {
-			if err := was.putBack(x.ctx); err != nil {
+			if err := x.putBack(was); err != nil {
 				logger.Runner.Error("what an agent has changed that should only read stays", "task", x.id, "error", err)
 			}
 			return end

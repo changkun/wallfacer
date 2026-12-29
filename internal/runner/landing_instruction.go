@@ -55,7 +55,7 @@ func (l *landing) followInstruction(ctx context.Context, hook hooks.Hook) error 
 	i := &instruction{taskRecord: l.taskRecord, r: l.r, task: task, hook: hook, turn: task.Turns + 1, meter: &meter{task: l.taskRecord}}
 	run.Answers = []store.HookAnswer{{Turn: i.turn}}
 	end, err := l.r.keepHook(l.taskRecord, run, func(live io.Writer) hookEnd { return i.follow(ctx, live) })
-	if err := errors.Join(err, was.putBack(l.taskRecord.ctx)); err != nil {
+	if err := errors.Join(err, l.putBack(was)); err != nil {
 		return err
 	}
 	switch end.Outcome {

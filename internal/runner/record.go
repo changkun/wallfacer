@@ -100,6 +100,14 @@ func (t taskRecord) workChanged() {
 	t.check("that the work has changed", t.store.WorkChanged(t.ctx, t.id))
 }
 
+// hooksPassed stores that no hook has anything against the work.
+func (t taskRecord) hooksPassed() {
+	t.check("that the hooks have passed", t.store.HooksPassed(t.ctx, t.id))
+}
+
+// putBack undoes what an agent has changed that should only read, also after it was stopped.
+func (t taskRecord) putBack(was asItWas) error { return was.putBack(t.ctx) }
+
 // cutOff stores that the agent has ended without a word.
 func (t taskRecord) cutOff() {
 	t.check("that an agent was cut off", t.store.CutOff(t.ctx, t.id))
