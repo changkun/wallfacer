@@ -22,6 +22,8 @@ const (
 	// Run has an agent begin with it at once, however many there are. The task never was in
 	// the backlog.
 	Run
+	// WhenReady has an agent begin with it as soon as it can, see [Work.StartWhenReady].
+	WhenReady
 	// Accept puts the work that the task was made with into the line.
 	Accept
 )
@@ -63,6 +65,8 @@ func (h held) settle(ctx context.Context, task store.Task, by store.Trigger, the
 		if err := h.start(ctx, id, by, nil); !lacksRoom(err) {
 			return err
 		}
+	case WhenReady:
+		return h.startWhenReady(ctx, id, by)
 	case Accept:
 		return h.lands(&task, by, h.w.ws.Tasks.AcceptUnstarted(ctx, id, by))
 	}

@@ -442,6 +442,12 @@ type Task struct {
 	// the workspace starts tasks. It is nil once the task has started or left the backlog.
 	QueuedAt *time.Time `json:"queued_at,omitempty"`
 
+	// StartsWhenReady is who has started the task while something that it depends on had not
+	// landed, and is empty otherwise. It starts once that has landed and there is room, in the
+	// name of the one who did, whether or not the workspace starts tasks. Like QueuedAt it ends
+	// with the start.
+	StartsWhenReady Trigger `json:"starts_when_ready,omitempty"`
+
 	// FailureCategory is why the task failed last. It is set before the task
 	// becomes TaskStatusFailed, because a retry is decided by it at that moment.
 	// Empty when the task has not failed.
@@ -634,6 +640,7 @@ const (
 	TriggerSystem      Trigger = "system"       // internal system action
 	TriggerIssue       Trigger = "issue"        // an issue has the label for it
 	TriggerError       Trigger = "error"        // an error in production is new
+	TriggerChat        Trigger = "chat"         // the agent of a chat did it by itself
 )
 
 // NewStateChangeData builds the canonical payload for a state_change event.

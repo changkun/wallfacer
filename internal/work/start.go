@@ -4,6 +4,7 @@
 package work
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/google/uuid"
@@ -46,6 +47,7 @@ func (h held) start(ctx context.Context, id uuid.UUID, by store.Trigger, when fu
 	if task.QueuedAt != nil {
 		by = store.TriggerUser // the automation only waited for the room
 	}
+	by = cmp.Or(task.StartsWhenReady, by) // or for what comes before the task
 	h.moved(ctx, task, store.TaskStatusInProgress, by)
 	h.w.server.agents.RunBackground(id)
 	return nil
@@ -68,7 +70,8 @@ func (h held) queue(ctx context.Context, task *store.Task) error {
 	return nil
 }
 
-// Unqueue has a task stay in the backlog that a person has started while there was no room.
+// Unqueue has a task stay in the backlog that was started while there was no room, or while it
+// had to wait for others.
 func (w *Work) Unqueue(ctx context.Context, id uuid.UUID) error {
 	return w.alone(func(h held) error {
 		task, err := h.task(ctx, id)
@@ -77,7 +80,7 @@ func (w *Work) Unqueue(ctx context.Context, id uuid.UUID) error {
 			return err
 		case task.Status != store.TaskStatusBacklog:
 			return &StatusError{task.Status}
-		case task.QueuedAt == nil:
+		case task.QueuedAt == nil && task.StartsWhenReady == "":
 			return nil
 		}
 		if err := h.w.ws.Tasks.SetQueued(ctx, id, false); err != nil {

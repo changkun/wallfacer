@@ -48,7 +48,7 @@ func (t *Task) enter(status TaskStatus) {
 		t.beginAgain()
 	}
 	t.Status = status
-	t.QueuedAt = nil
+	t.QueuedAt, t.StartsWhenReady = nil, ""
 	t.followLanding()
 	if status != TaskStatusWaiting && status != TaskStatusInProgress { // work can be put on another commit meanwhile
 		t.HeldHooks = nil
@@ -71,15 +71,27 @@ func (t *Task) enter(status TaskStatus) {
 }
 
 // SetQueued puts a task of the backlog behind the ones that people have started before it, or
-// takes it out of their queue, see [Task.QueuedAt].
+// has it start neither from their queue nor when it is ready, see [Task.QueuedAt].
 func (s *Store) SetQueued(_ context.Context, id uuid.UUID, queued bool) error {
 	return s.mutateTask(id, func(t *Task) error {
 		if t.Status != TaskStatusBacklog {
 			return ErrEditTask
 		}
-		if t.QueuedAt = nil; queued {
+		if t.QueuedAt, t.StartsWhenReady = nil, ""; queued {
 			t.QueuedAt = new(time.Now())
 		}
+		return nil
+	})
+}
+
+// SetStartsWhenReady has a task of the backlog start by itself once it can, see
+// [Task.StartsWhenReady].
+func (s *Store) SetStartsWhenReady(_ context.Context, id uuid.UUID, by Trigger) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if t.Status != TaskStatusBacklog {
+			return ErrEditTask
+		}
+		t.StartsWhenReady = by
 		return nil
 	})
 }
