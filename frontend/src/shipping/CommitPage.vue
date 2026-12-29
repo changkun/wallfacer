@@ -118,6 +118,7 @@ const own = computed(() => {
 .change__files {
   flex: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   min-width: 0;
 }
