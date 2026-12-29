@@ -27,11 +27,14 @@ async function add(start: boolean) {
 
 <template>
   <AppDialog :open="open" title="New task" size="wide" :initial-focus="text" @close="emit('close')">
-    <WhoField v-if="team.board" v-model="task.who" class="new-task__who" :board="team.board" />
-    <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" @submit="add(!!task.names.start)" />
-    <TeamTaskFields v-else-if="team.board" ref="forOthers" v-model="task.forOthers" :board="team.board" @submit="add(!!task.names.start)" />
+    <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" @submit="add(false)">
+      <template v-if="team.board" #who><WhoField v-model="task.who" :board="team.board" /></template>
+    </TaskForm>
+    <TeamTaskFields v-else-if="team.board" ref="forOthers" v-model="task.forOthers" :board="team.board" @submit="add(false)">
+      <template #who><WhoField v-model="task.who" :board="team.board" /></template>
+    </TeamTaskFields>
     <template #foot>
-      <button v-if="!task.untouched" type="button" class="btn ghost" @click="task.clear(); text()?.focus()">Clear</button>
+      <button v-if="!task.untouched" type="button" class="btn quiet at-edge" @click="task.clear(); text()?.focus()">Clear</button>
       <p class="new-task__error" role="alert">{{ task.error }}</p>
       <BeginButtons :names="task.names" :problem="problem" :busy="task.busy" @add="add" />
     </template>
@@ -39,9 +42,6 @@ async function add(start: boolean) {
 </template>
 
 <style scoped>
-.new-task__who {
-  margin-bottom: 10px;
-}
 .new-task__error {
   flex: 1;
   margin: 0;

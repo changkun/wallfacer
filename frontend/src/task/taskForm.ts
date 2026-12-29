@@ -94,8 +94,7 @@ export function beginningsOf(form: TaskForm, find: Parameters<typeof dependencie
   if (form.begin === 'repeat') return { add: 'Add routine', start: '' };
   const n = form.split ? paragraphs(form.prompt).length : 1;
   const now = form.begin === 'manual' && dependencies({ depends_on: form.dependsOn }, find).every((d) => d.state === 'done');
-  const start = n > 1 ? `Start ${n} tasks` : 'Start';
-  return { add: n > 1 ? `Add ${n} to backlog` : 'Add to backlog', start: now ? start : '' };
+  return { add: n > 1 ? `Add ${n} tasks` : 'Add task', start: now ? 'Add and start' : '' };
 }
 
 const says = (value: unknown) => !(value === null || value === '' || value === 0 || (typeof value === 'object' && !Object.keys(value).length));

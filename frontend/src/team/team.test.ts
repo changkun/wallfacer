@@ -20,6 +20,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import TaskDialogs from '../task/TaskDialogs.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import { keepFocus } from '../ui/keptFocus';
 import Toaster from '../ui/Toaster.vue';
 import OpenBoardDialog from './OpenBoardDialog.vue';
 
@@ -322,6 +323,23 @@ describe('a new task', () => {
     useUiStore().newTask = true;
     await settle();
     expect(textIn(field('Prompt', dialog()))).toBe('');
+  });
+
+  it('keeps the focus on Assignee, which stands in another form for somebody else', async () => {
+    keepFocus();
+    await open([], aView([]));
+    useUiStore().newTask = true;
+    await settle();
+    const assignee = control('Assignee', dialog());
+    // The DOM of the tests does not know how a control got the focus.
+    vi.spyOn(assignee, 'matches').mockImplementation((what) => what === ':focus-visible' || Element.prototype.matches.call(assignee, what));
+    assignee.focus();
+    await key(assignee, 'ArrowDown');
+    await key(document.activeElement!, 'End');
+    await key(document.activeElement!, 'Enter');
+    await vi.waitFor(() => expect(document.activeElement).toBe(control('Assignee', dialog())));
+    expect(field('Description', dialog())).toBeTruthy();
+    expect(assignee.isConnected).toBe(false);
   });
 });
 

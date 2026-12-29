@@ -19,9 +19,13 @@ export function intervalOf(routine: Pick<Task, 'routine_interval_seconds'>): num
 /** What the server is told about when a routine runs. */
 export type RoutineTimes = { daily: Daily } | { interval_minutes: number | null };
 
-/** "Every hour" or "Weekdays at 09:00". */
+/** "Every hour" or "Weekdays at 09:00", and '' while there is no time. */
+export const timesInWords = (times: { daily: Daily | null; every: number | null }) => {
+  if (times.daily) return times.daily.at && daily(times.daily);
+  return times.every ? interval(times.every) : '';
+};
 export const timesText = (routine: Pick<Task, 'routine_interval_seconds' | 'routine_daily'>) =>
-  (routine.routine_daily ? daily(routine.routine_daily) : interval(intervalOf(routine)));
+  timesInWords({ daily: routine.routine_daily ?? null, every: intervalOf(routine) });
 
 /** idleBy names whose rule keeps routines from running by themselves, if any. */
 export function nextRun(routine: Pick<Task, 'routine_enabled' | 'routine_next_run'>, now: number, idleBy: string): string {

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-// Chooses the tasks that a task waits for: a chip for each, and a list of those that
-// there are.
-import { computed, ref } from 'vue';
+// Chooses the tasks that a task waits for: a control that says how many there are, and a
+// list of those that there are.
+import { computed, ref, type ComponentPublicInstance } from 'vue';
 import type { TaskStatus } from '../api/types';
+import { plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import AppIcon from '../ui/AppIcon.vue';
 import SearchList from '../ui/SearchList.vue';
+import SelectButton from '../ui/SelectButton.vue';
 
 const props = defineProps<{
   modelValue: string[];
@@ -15,20 +17,26 @@ const props = defineProps<{
   tasks: { id: string; name: string; status: TaskStatus }[];
 }>();
 const emit = defineEmits<{ 'update:modelValue': [string[]] }>();
+const open = defineModel<boolean>('open', { default: false });
 
-const open = ref(false);
 const words = ref('');
-const anchor = ref<HTMLElement | null>(null);
+const trigger = ref<ComponentPublicInstance | null>(null);
+const button = computed(() => trigger.value?.$el as HTMLElement | undefined ?? null);
+const text = computed(() => (props.chosen.length ? `Blocked by ${plural(props.chosen.length, 'task')}` : 'Blocked by'));
 
 // Work that is under way first: that is what one waits for.
 const ORDER = ['in_progress', 'committing', 'waiting', 'failed', 'backlog', 'done'];
+interface Row { key: string; name: string; status?: TaskStatus }
+const all = computed((): Row[] => {
+  const listed = props.tasks.filter((t) => ORDER.includes(t.status)).map(({ id, name, status }) => ({ key: id, name, status }))
+    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
+  // One that was deleted or cancelled since can still be taken away.
+  const others = props.chosen.filter((c) => !listed.some((t) => t.key === c.id)).map(({ id, name }) => ({ key: id, name }));
+  return [...others, ...listed];
+});
 const found = computed(() => {
   const wanted = words.value.toLowerCase().split(/\s+/).filter(Boolean);
-  return props.tasks
-    .filter((t) => ORDER.includes(t.status))
-    .map(({ id, name, status }) => ({ key: id, name, status }))
-    .filter((t) => wanted.every((w) => t.name.toLowerCase().includes(w)))
-    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
+  return all.value.filter((t) => wanted.every((w) => t.name.toLowerCase().includes(w)));
 });
 
 function toggle(id: string) {
@@ -38,44 +46,21 @@ function toggle(id: string) {
 </script>
 
 <template>
-  <div ref="anchor" class="field chips-field">
-    <span v-for="d in chosen" :key="d.id" class="chip" :title="d.name">
-      <span class="chip__text">{{ d.name }}</span>
-      <button type="button" class="chip__remove" :aria-label="`Remove “${d.name}”`" @click="toggle(d.id)"><AppIcon name="close" :size="11" /></button>
-    </span>
-    <button type="button" class="dependency-add" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open">
-      <AppIcon name="add" :size="12" /> {{ chosen.length ? 'Add another' : 'Choose tasks' }}
-    </button>
-  </div>
-  <SearchList v-model:open="open" v-model:words="words" :anchor="anchor" :items="found" :chosen="modelValue" label="Find a task" placeholder="Find a task" list-label="Tasks" @choose="toggle($event.key)">
+  <SelectButton
+    ref="trigger" inline icon="lock" :text="text" :usual="!chosen.length" :open="open" :title="chosen.map((c) => c.name).join(', ') || undefined"
+    @click="open = !open" @keydown.down.prevent="open = true"
+  />
+  <SearchList v-model:open="open" v-model:words="words" :anchor="button" :items="found" :chosen="modelValue" label="Find a task" placeholder="Find a task" list-label="Tasks" @choose="toggle($event.key)">
     <template #row="{ item }">
       <AppIcon name="check" :size="14" :class="{ off: !modelValue.includes(item.key) }" />
       <span class="dependency__name">{{ item.name }}</span>
-      <span class="dependency__quiet">{{ TASK_STATUS[item.status].label }}</span>
+      <span v-if="item.status" class="dependency__quiet">{{ TASK_STATUS[item.status].label }}</span>
     </template>
     <p v-if="!found.length" class="dependency__quiet dependency__none">{{ words ? 'No matching tasks.' : 'No other tasks.' }}</p>
   </SearchList>
 </template>
 
-<style scoped src="./chips.css"></style>
 <style scoped>
-.dependency-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 5px;
-  border: none;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--ink-3);
-  font: inherit;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-.dependency-add:hover {
-  color: var(--ink);
-}
 .off {
   visibility: hidden;
 }

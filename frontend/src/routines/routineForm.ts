@@ -13,7 +13,7 @@ export interface RoutineForm {
 export const emptyRoutine = (project: string): RoutineForm => ({ title: '', task: { ...emptyForm(project), begin: 'repeat' } });
 
 export function routineFormOf(routine: Task): RoutineForm {
-  return { title: routine.title ?? '', task: { ...formOf(routine), begin: 'repeat', every: intervalOf(routine), daily: routine.routine_daily ?? null } };
+  return { title: routine.title ?? '', task: { ...formOf(routine), workflow: routine.routine_spawn_flow ?? '', begin: 'repeat', every: intervalOf(routine), daily: routine.routine_daily ?? null } };
 }
 
 /** What was changed: the text and the budget, the times, and the project. Null for what stayed as it was. */

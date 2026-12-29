@@ -273,7 +273,8 @@ describe('the text of a task', () => {
     expect(textIn(field('Description'))).toBe('Do **parser**');
     expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
     await fill(field('Description'), 'Do it');
-    await press('Choose tasks');
+    await press('Add option');
+    await press('Blocked by', document.querySelector('[role="menu"]')!);
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['lexer Backlog'.replace(' ', '')]);
     await pick(/^lexer/);
     await press('Save');
