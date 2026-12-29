@@ -95,7 +95,6 @@ func TestRules_WhatTheSwitchesDo(t *testing.T) {
 	}{
 		{rules.AloneNothing, [2]store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting}},
 		{rules.AloneStart, [2]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting}},
-		{rules.AloneJudge, [2]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting}},
 		{"", [2]store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusCommitting}},
 	} {
 		a.says(t, rules.Rules{Alone: step.alone})

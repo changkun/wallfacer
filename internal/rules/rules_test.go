@@ -4,6 +4,7 @@
 package rules_test
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"reflect"
 	"slices"
@@ -180,15 +181,26 @@ func TestExceptionFor_WhatTheRecordSays(t *testing.T) {
 }
 
 func TestMay_WithoutAPerson(t *testing.T) {
-	acts := []rules.Act{rules.Start, rules.Judge, rules.Accept}
+	acts := []rules.Act{rules.Start, rules.Accept}
 	for alone, want := range map[rules.Alone][]bool{
-		"": {true, true, true}, rules.AloneJudge: {true, true, false}, rules.AloneStart: {true, false, false}, rules.AloneNothing: {false, false, false},
+		"": {true, true}, rules.AloneStart: {true, false}, rules.AloneNothing: {false, false},
 	} {
 		for i, act := range acts {
 			if got := (rules.Rules{Alone: alone}).May(act); got != want[i] {
 				t.Errorf("with %q the automation may do %d: %t", alone, act, got)
 			}
 		}
+	}
+}
+
+// What an organization has chosen earlier, or chooses from an earlier version, still holds.
+func TestRules_AnEarlierChoiceOfTheAutomation(t *testing.T) {
+	var is rules.Rules
+	if err := json.Unmarshal([]byte(`{"alone":"judge"}`), &is); err != nil || is.Alone != rules.AloneStart {
+		t.Errorf("the automation may %q, %v, want it to start tasks", is.Alone, err)
+	}
+	if _, err := is.Tidy(); err != nil {
+		t.Errorf("the rules cannot be kept: %v", err)
 	}
 }
 

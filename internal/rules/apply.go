@@ -128,7 +128,6 @@ type Act int
 // The acts, each more than the one before.
 const (
 	Start  Act = iota + 1 // the work on a task, also again
-	Judge                 // a test or a review, or bringing work up to date
 	Accept                // work that is good enough
 )
 
@@ -139,8 +138,6 @@ func (r Rules) May(act Act) bool {
 		return false
 	case AloneStart:
 		return act <= Start
-	case AloneJudge:
-		return act <= Judge
 	}
 	return true
 }

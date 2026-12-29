@@ -81,9 +81,17 @@ type Alone string
 // What it may do.
 const (
 	AloneNothing Alone = "nothing"
-	AloneStart   Alone = "start" // tasks, also those that repair something
-	AloneJudge   Alone = "judge" // tests, reviews and keeping up to date as well, and all else but accepting
+	AloneStart   Alone = "start" // tasks, also those that repair something, and all else but accepting
 )
+
+// UnmarshalText reads a value that owners could choose earlier. It was more than AloneStart by
+// tests and reviews that switches started, which are hooks before the merge now.
+func (a *Alone) UnmarshalText(text []byte) error {
+	if *a = Alone(text); *a == "judge" {
+		*a = AloneStart
+	}
+	return nil
+}
 
 // Rule names one of the rules.
 //
@@ -160,7 +168,7 @@ func (r Rules) Tidy() (Rules, error) {
 	r.Accounts, r.Firm = distinct(r.Accounts), slices.DeleteFunc(distinct(r.Firm), func(of Rule) bool { return slices.Contains(retired, of) })
 	known := slices.Contains([]Land{"", ByPull, ByMerger, ByPush}, r.Land) &&
 		slices.Contains([]Review{"", ByAgent, ByPerson}, r.Review) &&
-		slices.Contains([]Alone{"", AloneNothing, AloneStart, AloneJudge}, r.Alone) &&
+		slices.Contains([]Alone{"", AloneNothing, AloneStart}, r.Alone) &&
 		!slices.ContainsFunc(r.Firm, func(of Rule) bool { return !slices.Contains(excusable, of) }) &&
 		!slices.ContainsFunc(r.Accounts, func(a account.ID) bool { return !a.IsKnown() })
 	switch {
