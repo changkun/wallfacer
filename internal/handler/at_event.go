@@ -62,13 +62,15 @@ func (b *Board) takeNotes(ctx context.Context, e calendar.Event) error {
 }
 
 // writeUpEvent has the note of an event written up. While the event is still recorded or
-// its sound is written down, [Board.writeUpHeard] does it later.
+// its sound is written down, [Board.writeUpHeard] does it later. When that has already told
+// the person what became of the sound, there is nothing to add.
 func (b *Board) writeUpEvent(ctx context.Context, e calendar.Event) error {
 	n, err := b.Notes().ForEvent(e)
 	if err != nil {
 		return err
 	}
-	if n, err = b.Notes().Plan(n.ID); err != nil || n.Sound.Busy() {
+	told := n.WriteUp.State == notes.Planned && n.Sound.State == notes.SoundFailed && n.Sound.Problem != speech.Nobody
+	if n, err = b.Notes().Plan(n.ID); err != nil || told || n.Sound.Busy() {
 		return err
 	}
 	return b.writeUpPlanned(ctx, n)

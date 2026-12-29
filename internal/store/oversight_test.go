@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestSaveAndGetOversight(t *testing.T) {
@@ -97,7 +99,7 @@ func TestSaveAndGetTestOversight(t *testing.T) {
 		},
 	}
 
-	content, err := json.Marshal(oversight)
+	content, err := json.Marshal(oversight, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
 	}
