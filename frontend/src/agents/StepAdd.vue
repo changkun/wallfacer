@@ -37,7 +37,8 @@ const items = computed(() => props.agents.map((a) => ({ id: a.slug, label: a.tit
   width: 12px;
   height: 12px;
 }
-:deep(.step-add:is(:hover, .on):not(:disabled)) {
+:deep(.step-add:hover:not(:disabled)),
+:deep(.step-add.on:not(:disabled)) {
   border-color: var(--ink-3);
   color: var(--ink);
 }

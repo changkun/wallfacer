@@ -166,6 +166,11 @@ li:hover > .shapes__remove,
 .shapes__remove:focus-visible {
   opacity: 1;
 }
+@media (hover: none) {
+  .shapes__remove {
+    opacity: 1;
+  }
+}
 .shapes__remove:hover {
   color: var(--err-ink);
 }
