@@ -62,6 +62,16 @@ describe('the open task', () => {
     expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
   });
 
+  it('names its branch once it is at the host, where git finds it', async () => {
+    const branch_name = 'task/5b1c9a52';
+    const pull = { id: 'P7', number: 7, url: '' };
+    for (const [pulls, shown] of [[undefined, undefined], [{ '/srv/app': pull }, branch_name], [{ '/srv/app': { ...pull, merged: 'c1' } }, undefined]] as const) {
+      document.body.replaceChildren();
+      await open({ branch_name, pulls });
+      expect(fact('Branch')).toBe(shown);
+    }
+  });
+
   it('shows the files that came with its prompt', async () => {
     await open({ files: [aKept('f1', 'server.log')] }, {}, 'overview');
     expect(document.querySelector('[aria-label="Attachments"] a')!.getAttribute('href')).toBe('/api/o/local/w/one/tasks/t1/files/server.log');
