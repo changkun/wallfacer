@@ -3,12 +3,12 @@ import type { View } from '../lib/display';
 
 export type GroupBy = 'status' | 'project' | 'person' | 'tag' | 'model' | 'none';
 export type OrderBy = 'hand' | 'newest' | 'changed' | 'cost' | 'impact';
-export type Property = 'model' | 'project' | 'tags' | 'person' | 'size' | 'checks' | 'time' | 'cost' | 'spec' | 'text';
+export type Property = 'model' | 'project' | 'tags' | 'person' | 'size' | 'time' | 'cost' | 'spec' | 'text' | 'notes';
 export type BoardView = View<GroupBy, OrderBy, Property>;
 
 export const STANDARD: BoardView = {
   layout: 'board', group: 'status', rows: 'none', order: 'hand', finished: 'all', empty: false,
-  shown: ['model', 'project', 'tags', 'person', 'size', 'checks', 'time'],
+  shown: ['model', 'project', 'tags', 'person', 'size', 'time'],
 };
 
 export const ORDERS: { value: OrderBy; label: string }[] = [
@@ -18,6 +18,6 @@ export const ORDERS: { value: OrderBy; label: string }[] = [
 
 export const PROPERTIES: { value: Property; label: string }[] = [
   { value: 'model', label: 'Model' }, { value: 'project', label: 'Project' }, { value: 'tags', label: 'Tags' }, { value: 'person', label: 'Person' },
-  { value: 'size', label: 'Size' }, { value: 'checks', label: 'Checks' }, { value: 'time', label: 'Time' }, { value: 'cost', label: 'Cost' },
-  { value: 'spec', label: 'Spec' }, { value: 'text', label: 'Text' },
+  { value: 'size', label: 'Size' }, { value: 'time', label: 'Time' }, { value: 'cost', label: 'Cost' },
+  { value: 'spec', label: 'Spec' }, { value: 'text', label: 'Text' }, { value: 'notes', label: 'All notes' },
 ];

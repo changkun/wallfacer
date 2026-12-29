@@ -65,6 +65,7 @@ describe('the board', () => {
         coming: [work('w', { pull: pull(7, { ready: true }) }), work('w', { repository: 'web', pull: pull(9, { conflict: true }) })],
       }),
     });
+    useBoardStore().change({ shown: ['notes'] });
     await board([{ id: 'w', status: 'waiting', branch_name: 'task/w' }, { id: 'v', status: 'waiting', branch_name: 'task/v' }]);
     expect(server.calls.map((c) => c.call).filter((c) => /behind|shipping/.test(c)).sort()).toEqual(['GET /shipping', 'GET /tasks/behind']);
     expect(column('Waiting').textContent).toContain('2 commits behind');

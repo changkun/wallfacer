@@ -69,7 +69,15 @@ describe('a card', () => {
     expect(text(host, '.task-card__excerpt')).toEqual(['Done It says hello.']);
   });
 
-  it('says first why it is in its state, then what needs the eye, and marks only that', async () => {
+  it('says one thing, which is why it is in its state or else what needs the eye', async () => {
+    const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
+    const place = { worktree_paths: { '/r': '/w' } };
+    expect(text((await card({ status: 'failed', failure_category: 'agent_error', ...checked, ...place }, { behind: 3 })).host, '.task-notes > li')).toEqual(['The agent reported an error']);
+    expect(text((await card({ status: 'waiting', ...checked, ...place }, { behind: 3 })).host, '.task-notes > li')).toEqual(['Review found 1 problem']);
+  });
+
+  it('says all of it when that is asked for: why it is in its state, what needs the eye, and the rest', async () => {
+    showAlso('notes');
     const lines = (host: ParentNode) => [...host.querySelectorAll('.task-notes > li')].map((li) => (li.querySelector('svg') ? '*' : '') + li.textContent!.trim());
     const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
     expect(lines((await card({ status: 'failed', failure_category: 'agent_error', ...checked })).host)).toEqual(['The agent reported an error', '*Review found 1 problem', 'Test passed']);
@@ -132,15 +140,13 @@ describe('a card', () => {
     expect(over.textContent).toContain('$5.40');
   });
 
-  it('shows the size of its change, its model and its checks, unless the person has put them out of sight', async () => {
-    const { host } = await card({ status: 'waiting', last_test_result: 'pass', sandbox: undefined }, { size: { added: 84, removed: 2, files: 3 } });
+  it('shows the size of its change and its model, unless the person has put them out of sight', async () => {
+    const { host } = await card({ status: 'waiting', sandbox: undefined }, { size: { added: 84, removed: 2, files: 3 } });
     const named = () => [...host.querySelectorAll('[role="img"]')].map((el) => el.getAttribute('aria-label'));
     expect(named()).toEqual(['Waiting', 'GPT-5', '84 lines added, 2 removed in 3 files']);
-    expect(host.textContent).toContain('Test passed');
     useBoardStore().change({ shown: [] });
     await settle();
     expect(named()).toEqual(['Waiting']);
-    expect(host.textContent).not.toContain('Test passed');
   });
 
   it('says what its agent does now, and for how long', async () => {

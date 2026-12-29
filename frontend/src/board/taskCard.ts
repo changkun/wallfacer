@@ -78,9 +78,11 @@ export function useTaskCard(props: TaskCardProps) {
       implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
     }),
   ]);
-  const notes = computed(() => underState(shows('checks') ? all.value : all.value.filter((n) => !n.check), props.task.status));
+  // One of them is read, four are not: the first is why the task needs somebody, and the open task has the others.
+  const every = computed(() => shows('notes'));
+  const notes = computed(() => underState(all.value, props.task.status).slice(0, every.value ? undefined : 1));
   // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.
-  const late = computed(() => (waitsForHost(props.task) ? 0 : props.behind ?? 0));
+  const late = computed(() => (!every.value && notes.value.length || waitsForHost(props.task) ? 0 : props.behind ?? 0));
 
   /** Who wrote it, when that is somebody else. */
   const reporter = computed(() => {
@@ -90,7 +92,7 @@ export function useTaskCard(props: TaskCardProps) {
   });
 
   const running = computed(() => previews.of(props.task.id));
-  const app = computed(() => running.value && leastOf(running.value));
+  const app = computed(() => (running.value && (every.value || !(notes.value.length || late.value)) ? leastOf(running.value) : undefined));
 
   /** What its agent does now, and for how long the task has been at it. */
   const live = computed(() => {
