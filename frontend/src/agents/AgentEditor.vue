@@ -16,7 +16,7 @@ import BarMenu from '../ui/BarMenu.vue';
 import AppSegments from '../ui/AppSegments.vue';
 import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
-import { bodyOf, FILES, type AgentForm } from './agentForm';
+import { NO_MODEL, bodyOf, FILES, type AgentForm } from './agentForm';
 import DefinitionPage from './DefinitionPage.vue';
 import { alone } from './definitions';
 import { useDraft } from './draft';
@@ -107,7 +107,7 @@ const menu = computed(() => [
         </section>
         <section>
           <h2>Model</h2>
-          <ModelField framed v-model="model" label="Model" none="Same as the task" />
+          <ModelField framed v-model="model" label="Model" :none="NO_MODEL" />
         </section>
       </div>
       <section v-if="usedBy?.length">

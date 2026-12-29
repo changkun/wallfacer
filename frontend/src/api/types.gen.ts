@@ -1682,6 +1682,11 @@ export interface IssueList {
   issues: IssueNote[];
   /** Unread has those that could not be read. */
   unread: UnreadIssues[];
+  /**
+   * Unconnected are the trackers that could have more for the workspace once the person
+   * connects them, or connects them again.
+   */
+  unconnected: IssueTracker[];
 }
 
 /** issueNote is an issue as the list shows it. */

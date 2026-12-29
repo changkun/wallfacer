@@ -40,13 +40,13 @@ func definitionKinds(h *Board, dir string) []definitionRoutes {
 			kind: "flow", create: h.CreateFlow, update: h.UpdateFlow, del: h.DeleteFlow, get: h.GetFlow, list: h.ListFlows,
 			dir:     filepath.Join(dir, "flows"),
 			valid:   `"name":"First","steps":[{"agent_slug":"impl"}]`,
-			changed: `"name":"Second","steps":[{"agent_slug":"impl"},{"agent_slug":"test"}]`, changedText: `"name":"Second"`,
+			changed: `"name":"Second","steps":[{"agent_slug":"impl"},{"agent_slug":"judge"}]`, changedText: `"name":"Second"`,
 		},
 	}
 }
 
 // newDefinitionHandler returns a handler that stores agents and flows under the
-// returned folder.
+// returned folder, in which there is one agent already, see makeJudge.
 func newDefinitionHandler(t *testing.T) (*Board, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -62,7 +62,16 @@ func newDefinitionHandler(t *testing.T) (*Board, string) {
 	// The runner also watches the folders and reloads them on a goroutine of its
 	// own. These tests are about the requests, so the watchers are stopped.
 	r.Shutdown()
-	return newHandler(t, s, r, dir, nil, nil), dir
+	h := newHandler(t, s, r, dir, nil, nil)
+	makeJudge(t, h)
+	return h, dir
+}
+
+// makeJudge makes an agent for the second step of a flow. The program has only one that can be
+// a step.
+func makeJudge(t *testing.T, h *Board) {
+	t.Helper()
+	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"judge","title":"The Judge"}`), http.StatusCreated, "")
 }
 
 // TestRegistryRoute_Lifecycle creates, changes, reads and deletes one agent and
@@ -110,7 +119,7 @@ func TestRegistryRoute_InvalidDefinitions(t *testing.T) {
 			{`{"slug":"x-1","name":"N"}`, "flow_steps_missing"},
 			{`{"slug":"x-1","name":"N","steps":[{}]}`, "flow_step_agent_unknown"},
 			{`{"slug":"x-1","name":"N","steps":[{"agent_slug":"nobody"}]}`, "flow_step_agent_unknown"},
-			{`{"slug":"x-1","name":"N","steps":[{"agent_slug":"impl","run_in_parallel_with":["test"]}]}`, "flow_parallel_invalid"},
+			{`{"slug":"x-1","name":"N","steps":[{"agent_slug":"impl","run_in_parallel_with":["judge"]}]}`, "flow_parallel_invalid"},
 		},
 	}
 	for _, k := range kinds {
@@ -130,6 +139,10 @@ func TestRegistryRoute_InvalidDefinitions(t *testing.T) {
 		})
 	}
 	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "implement"), http.StatusConflict, "flow_built_in")
+	// No screen can copy a built-in agent, so the refusal does not offer it.
+	for method, route := range map[string]http.HandlerFunc{http.MethodPut: h.UpdateAgent, http.MethodDelete: h.DeleteAgent} {
+		wantResponse(t, callRoute(t, route, method, "/", `{"slug":"impl","title":"Mine"}`, "slug", "impl"), http.StatusConflict, "Add an agent of your own instead.")
+	}
 }
 
 // TestRegistryRoute_AgentHarness stores an agent for every harness that can run
@@ -159,9 +172,9 @@ func TestRegistryRoute_AgentModel(t *testing.T) {
 func TestRegistryRoute_ParallelSteps(t *testing.T) {
 	t.Parallel()
 	h, _ := newDefinitionHandler(t)
-	body := `{"slug":"both","name":"Both","steps":[{"agent_slug":"impl","run_in_parallel_with":["test"]},{"agent_slug":"test"}]}`
+	body := `{"slug":"both","name":"Both","steps":[{"agent_slug":"impl","run_in_parallel_with":["judge"]},{"agent_slug":"judge"}]}`
 	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", body), http.StatusCreated, "")
-	wantResponse(t, callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "both"), http.StatusOK, `"run_in_parallel_with":["test"]`)
+	wantResponse(t, callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "both"), http.StatusOK, `"run_in_parallel_with":["judge"]`)
 }
 
 // TestRegistryRoute_StepsNameUserAgents gives the steps of a flow the title of

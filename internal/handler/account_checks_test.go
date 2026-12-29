@@ -88,7 +88,7 @@ func TestAccount_ForgetsATestThatTellsNothing(t *testing.T) {
 
 	a.r.CheckAccountFn = func(context.Context, account.ID, string, string) (runner.AccountCheck, error) {
 		must(t, os.WriteFile(a.env, []byte("ANTHROPIC_API_KEY=another\n"), 0o600))
-		return runner.AccountCheck{Answer: "PASS", Verdict: "pass"}, nil
+		return runner.AccountCheck{Answer: "PASS", Verdict: hooks.Passed}, nil
 	}
 	a.testAccount(t, `{"account":"claude"}`)
 	a.wantCheck(t, "claude", "", "after a change during the test")

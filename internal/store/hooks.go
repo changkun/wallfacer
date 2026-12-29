@@ -229,7 +229,7 @@ func (s *Store) EndHook(_ context.Context, id uuid.UUID, run string, end HookEnd
 		}
 	}
 	if end.Verdict != nil {
-		content, err := json.Marshal(end.Verdict)
+		content, err := json.Marshal(end.Verdict, jsonopt.Write)
 		if err == nil {
 			err = s.backend.SaveBlob(id, verdictKey(run), content)
 		}

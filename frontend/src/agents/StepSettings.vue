@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// The settings of an agent in a workflow, below its row: when it works, what it gets, whether it
-// judges the work, and what happens when it fails.
+// The settings of an agent in a workflow, below its row: what it has when it is not one of the
+// person's own, when it works, what it gets, whether it judges the work, and what happens when it fails.
 import { computed, nextTick } from 'vue';
 import type { Agent } from '../api/types';
 import { agentLink } from '../lib/links';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
+import WorkSource from './WorkSource.vue';
 import { agentOf, besides, changedStep, joined, leading, MOST_ROUNDS, moved, removed, sourcesFor, stageBefore, type Coordination, type Step } from './workflow';
 
 const props = defineProps<{
@@ -14,11 +15,13 @@ const props = defineProps<{
   /** Its definition, if there still is one. */
   agent?: Agent;
   how: Coordination;
+  /** The workflow cannot be changed, so there is only what the agent is. */
+  fixed?: boolean;
 }>();
 const stages = defineModel<Step[][]>({ required: true });
 
 const slug = computed(() => props.step.agent);
-const inOrder = computed(() => props.how === 'sequence');
+const inOrder = computed(() => props.how === 'sequence' && !props.fixed);
 const isFirst = computed(() => stages.value[0][0].agent === slug.value);
 const before = computed(() => sourcesFor(stages.value, slug.value));
 const beside = computed(() => besides(stages.value, slug.value));
@@ -50,6 +53,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
 
 <template>
   <div class="rows step" role="group" :aria-label="agentOf(step)">
+    <WorkSource v-if="agent?.builtin" />
     <template v-if="inOrder">
       <div v-if="before.length" class="row">
         <span class="row-main row-title" title="The task is always included">Input</span>
@@ -80,15 +84,15 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
         <AppSwitch class="row-end" :on="step.optional" label="Optional" hide-label @change="change({ optional: $event })" />
       </div>
     </template>
-    <div class="row step__tools">
-      <RouterLink v-if="agent" class="btn quiet at-edge" :to="agentLink(slug)" aria-label="Open agent">Open</RouterLink>
+    <div v-if="!fixed" class="row">
+      <RouterLink v-if="agent && !agent.builtin" class="btn quiet at-edge" :to="agentLink(slug)" aria-label="Open agent">Open</RouterLink>
       <span class="row-end">
         <template v-if="inOrder">
           <button type="button" class="icon-btn sm" aria-label="Move earlier" title="Move earlier" :disabled="!canMove(-1)" @click="move(-1, $event)"><AppIcon name="up" :size="13" /></button>
           <button type="button" class="icon-btn sm" aria-label="Move later" title="Move later" :disabled="!canMove(1)" @click="move(1, $event)"><AppIcon name="down" :size="13" /></button>
         </template>
         <button v-else-if="!isFirst" type="button" class="btn quiet" @click="stages = leading(stages, slug)">Make first</button>
-        <button type="button" class="btn quiet" @click="stages = removed(stages, slug)">Remove</button>
+        <button type="button" class="btn quiet at-end" @click="stages = removed(stages, slug)">Remove</button>
       </span>
     </div>
   </div>
@@ -99,7 +103,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
   border-top: 1px solid var(--rule);
 }
 /* Its words begin where the name of the agent does. */
-.step > .row {
+.step > :deep(.row) {
   padding-left: 48px;
 }
 .step .row-end {
@@ -110,12 +114,8 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
 .step > .step__of {
   padding-left: 64px;
 }
-/* The last words end where the switches do. */
-.step__tools .btn:last-child {
-  margin-right: calc(-1 * var(--beside));
-}
 @media (max-width: 720px) {
-  .step > .row {
+  .step > :deep(.row) {
     padding-left: 14px;
   }
   .step > .step__of {

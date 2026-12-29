@@ -87,7 +87,7 @@ async function show(at: string) {
 <template>
   <PageFrame :title="pull.data.value?.title ?? `Pull request #${place.number}`" :description="pull.data.value?.author">
     <template #actions>
-      <a v-if="pull.data.value" class="btn quiet" :href="pull.data.value.url" target="_blank" rel="noopener">#{{ place.number }} on GitHub</a>
+      <a v-if="pull.data.value" class="btn quiet at-edge" :href="pull.data.value.url" target="_blank" rel="noopener">#{{ place.number }} on GitHub</a>
     </template>
     <LoadState :of="pull" failed="The pull request could not be loaded.">
       <template #default="{ value }">

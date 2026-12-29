@@ -270,7 +270,7 @@ func (h *Handler) visibleWorkspace(r *http.Request, id string) (workspace.Worksp
 type workspaceList struct {
 	Workspaces   []workspaceDTO `json:"workspaces"`
 	FolderWindow bool           `json:"folder_window"`        // whether POST /api/workspaces/pick-folder can open a window
-	StartedIn    *startedIn     `json:"started_in,omitempty"` // not there once one of the workspaces has it
+	StartedIn    *startedIn     `json:"started_in,omitzero"` // not there once one of the workspaces has it
 }
 
 // startedIn is the repository in which the person started the server.

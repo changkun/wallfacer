@@ -50,10 +50,4 @@ async function send() {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-.send-comments > .btn {
-  flex: none;
-}
-.send-comments > .btn:not(.sm) {
-  flex: 1;
-}
 </style>

@@ -1,11 +1,7 @@
 // The issues that a task can begin with, on GitHub and in Linear.
-import { ApiError } from '../api/client';
 import type { TaskRecord, WorkspaceState } from '../api/types';
-import type { IssueNote, TaskAbout, UnreadIssues } from '../api/types.gen';
-
-const UNCONNECTED = new Set(['github_no_app', 'github_not_connected', 'github_connection_ended']);
-/** Whether GitHub was not asked because the person has not connected it. */
-export const notConnected = (e: unknown) => e instanceof ApiError && UNCONNECTED.has(e.code);
+import type { IssueList, IssueNote, TaskAbout, UnreadIssues } from '../api/types.gen';
+import { TRACKER } from '../lib/labels';
 
 /** Where the open workspace can have issues: on the pages of its repositories, and in Linear. */
 export interface Places {
@@ -28,6 +24,9 @@ export function issueName({ tracker, source, id, url }: Pick<TaskAbout, 'tracker
 
 /** What a task is for in a word: the number of its issue, or that it is an error in production. */
 export const originName = (about: TaskAbout, places: Places) => (about.kind === 'issue' ? issueName(about, places) : 'Production error');
+
+/** The same with its title, which says enough of an error. */
+export const originTitle = (about: TaskAbout, places: Places) => (about.kind === 'issue' ? `${issueName(about, places)} ${about.title}` : about.title);
 
 /** What becomes of the issue of a task when its work lands, or has become of it, or ''. */
 export function issueOutcome({ about, issue_outcome: outcome, status }: Pick<TaskRecord, 'about' | 'issue_outcome' | 'status'>): string {
@@ -94,5 +93,9 @@ export function choices(issues: IssueNote[], words: string, places: Places): Cho
 
 /** What is missing in a list, and why. */
 export function missing({ tracker, sources, message }: UnreadIssues): string {
-  return `Issues from ${sources.length ? sources.join(', ') : tracker === 'linear' ? 'Linear' : 'GitHub'} could not be loaded. ${message}`;
+  return `Issues from ${sources.length ? sources.join(', ') : TRACKER[tracker]} could not be loaded. ${message}`;
 }
+
+/** Whether a tracker is connected that could have issues for the workspace. */
+export const isAnyConnected = ({ unconnected }: IssueList, { pages, linear }: Places) =>
+  (!!pages.length && !unconnected.includes('github')) || (linear && !unconnected.includes('linear'));

@@ -6,6 +6,7 @@ import { aThread, commentsOnTask, said } from '../../../tests/comments';
 import { atFoot, fieldAtFoot } from '../../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
+import { SEARCH, withProjects } from '../../../tests/projects';
 import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import type { CommentThread, EventType, HookRun, Remark } from '../../api/types.gen';
@@ -928,11 +929,42 @@ describe('on a phone', () => {
   });
 
   it('has only the title and the tabs above what is read, and the facts go with it', async () => {
-    await open({ tags: ['ui'] });
-    expect(facts()).toEqual(['Claude', 'ui']);
+    await open();
+    expect(facts()).toEqual(['Claude']);
     expect(document.querySelector('#open-task-panel [aria-label="Facts"]')).not.toBeNull();
     await press('Activity');
     expect(facts()).toEqual([]);
+  });
+
+  const ISSUE = { kind: 'issue' as const, source: 'acme/app', id: '12', title: 'The wrong week', url: 'https://github.com/acme/app/issues/12', closes: true };
+  const crew = { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }], 'GET /api/agents': [] };
+
+  it('has the model, the spec, the time and the cost at the beginning, and the rest among the details', async () => {
+    const usage = { input_tokens: 1000, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 1.5 };
+    const over = { about: ISSUE, spec_source_path: 'specs/week.md', flow_id: 'crew-2', tags: ['ui', 'priority:high', 'impact:4'], budget: { minutes: 45 }, worked_ms: 31 * 60_000, usage };
+    await withProjects(SEARCH);
+    await open(over, crew);
+    expect(facts()).toEqual(['Claude', 'week', '31 of 45 min', '$1.50']);
+    expect([fact('Workflow'), fact('Tags'), fact('Issue')]).toEqual(['The crew', 'high, impact 4, ui', 'acme/app#12 The wrong week Closes when merged into the default branch']);
+    expect(control('acme/app#12 The wrong week').getAttribute('href')).toBe(ISSUE.url);
+    expect(fact('Project')).toContain('General');
+
+    // On a computer they are all in the line, so the details leave them out.
+    document.body.replaceChildren();
+    windowIs(1440);
+    await open(over, crew);
+    expect(facts().slice(1)).toEqual(['Claude', 'The crew', 'acme/app#12 The wrong week', 'week', 'high', 'impact 4', 'ui', '31 of 45 min', '$1.50']);
+    expect([fact('Project'), fact('Workflow'), fact('Tags'), fact('Issue')]).toEqual([undefined, undefined, undefined, 'Closes when merged into the default branch']);
+  });
+
+  it('shows at the beginning that an issue could not be closed', async () => {
+    await open({ status: 'done', about: ISSUE, issue_outcome: { at: new Date().toISOString(), problem: 'GitHub rejected the request.' } });
+    expect([facts(), fact('Issue')]).toEqual([['Claude', 'acme/app#12 The wrong week'], 'acme/app#12 The wrong week Stays open. GitHub rejected the request.']);
+  });
+
+  it('names the error that a task repairs among the details', async () => {
+    await open({ about: { kind: 'error', source: 's1', id: '4108', title: 'no memory left', url: '' } });
+    expect([facts(), fact('Error')]).toEqual([['Claude'], 'no memory left']);
   });
 
   it('has everything else that can be done in one menu beside the title', async () => {
