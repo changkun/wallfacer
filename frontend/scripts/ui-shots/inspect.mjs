@@ -94,7 +94,7 @@ export function inspect({ foreign }) {
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
     const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex > 0 && style(p).boxShadow !== 'none')) && !p.contains(el));
-    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost, .foot-button') || style(p).position === 'sticky') && !p.contains(el));
+    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost, .foot-button, .pane-edge') || style(p).position === 'sticky') && !p.contains(el));
     if (hit && !floats && !(bar && comesOut(el, bar)) && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
       say('a control is covered', el, `by ${describe(hit)}`);
     }
