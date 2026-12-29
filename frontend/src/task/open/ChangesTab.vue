@@ -80,7 +80,7 @@ function comment(file: DiffFile, line: DiffLine) {
 <template>
   <div v-if="behind.length && actions.offered(task).includes('sync')" class="changes__behind">
     <AppIcon name="warning" /> <span>{{ behindText }}</span>
-    <button type="button" class="btn quiet" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')"><AppIcon name="refresh" :size="12" /> Sync</button>
+    <button type="button" class="btn quiet at-end" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
   </div>
   <TaskCommits v-if="!phone" :task="task" />
   <OpenSection :title="landedBefore ? 'Unmerged' : 'Files'" :note="note">
@@ -117,11 +117,8 @@ function comment(file: DiffFile, line: DiffLine) {
 .changes__behind {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
-  border-radius: var(--r-lg);
-  background: var(--tint-amber);
+  gap: 8px;
+  min-height: var(--h-control);
 }
 .changes__behind > svg {
   color: var(--warn-ink);

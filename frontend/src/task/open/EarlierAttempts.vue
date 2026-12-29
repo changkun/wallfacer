@@ -29,8 +29,8 @@ const attempts = computed(() => (props.task.retry_history ?? []).map((a, i, all)
 <template>
   <details v-for="a in attempts" :key="a.n" class="attempt">
     <summary>
-      <AppIcon class="attempt__opens" name="chevron-right" :size="12" />
       <span class="attempt__name">Attempt {{ a.n }} <span class="attempt__ended">{{ a.ended }}</span></span>
+      <AppIcon class="attempt__opens" name="chevron-right" :size="12" />
       <span class="attempt__facts"><span v-for="f in a.facts" :key="f">{{ f }}</span><time>{{ dateTime(a.at, now) }}</time></span>
     </summary>
     <div class="attempt__body">
@@ -44,9 +44,10 @@ const attempts = computed(() => (props.task.retry_history ?? []).map((a, i, all)
 .attempt > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 4px 6px;
+  gap: 6px;
+  min-height: max(var(--h-control), var(--touch));
+  margin-inline: -8px;
+  padding: 4px 8px;
   border-radius: var(--r-sm);
   color: var(--ink-3);
   list-style: none;
@@ -60,12 +61,12 @@ const attempts = computed(() => (props.task.retry_history ?? []).map((a, i, all)
 }
 .attempt__opens {
   flex: none;
+  color: var(--ink-4);
 }
 .attempt[open] > summary > .attempt__opens {
   rotate: 90deg;
 }
 .attempt__name {
-  flex: 1;
   min-width: 0;
   color: var(--ink-2);
 }
@@ -77,14 +78,15 @@ const attempts = computed(() => (props.task.retry_history ?? []).map((a, i, all)
   display: flex;
   flex: none;
   gap: 12px;
+  margin-left: auto;
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 .attempt__body {
-  padding: 0 0 12px 20px;
+  padding: 0 0 12px;
 }
 .attempt__result {
-  padding: 6px;
+  padding: 6px 0;
 }
 @media (max-width: 480px) {
   .attempt__facts > span {

@@ -39,6 +39,8 @@ const shown = () => [...document.querySelectorAll('details[open] > :not(summary)
 test('what has no proof is a line, and what the agent has shown is one that opens and is never called passed', async () => {
   await open({ requirements: [PICTURE, TEST, OUTPUT, NONE] });
   expect(rows()).toEqual(['One line for each week Outdated', 'It works with a bank account There is no test account. Not checked', '2 proven']);
+  // Its parts are read out as words of their own.
+  expect(wordsOf(document.querySelectorAll('.check__says')[1])).toBe('It works with a bank account There is no test account. Not checked');
   await press('2 proven');
   expect(rows().slice(-2)).toEqual(['The theme stays after a reload Screenshot', 'export keeps names with commas Test']);
   expect(wordsOf(document.body)).not.toMatch(/passed/i);

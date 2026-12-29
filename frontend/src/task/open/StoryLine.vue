@@ -27,10 +27,9 @@ const glyphOf = ({ state }: Entry) => (state && ['waiting', 'done', 'failed', 'c
   </div>
   <component :is="entry.body ? 'details' : 'div'" v-else class="happened" :data-tone="entry.tone" :open="entry.tone === 'err' || undefined">
     <component :is="entry.body ? 'summary' : 'div'" class="happened__line">
-      <AppIcon v-if="entry.body" class="happened__opens" name="chevron-right" :size="12" />
-      <StateGlyph v-else-if="glyphOf(entry)" :glyph="glyphOf(entry)!" label="" :size="12" />
-      <i v-else class="happened__dot" />
+      <StateGlyph v-if="!entry.body && glyphOf(entry)" :glyph="glyphOf(entry)!" label="" :size="14" />
       <span class="happened__what">{{ entry.task ? `${entry.text} ` : entry.text }}<RouterLink v-if="entry.task" class="link" :to="taskLink(entry.task.id)">{{ entry.task.name }}</RouterLink></span>
+      <AppIcon v-if="entry.body" class="happened__opens" name="chevron-right" :size="12" />
       <time :datetime="entry.at" :title="dateTime(entry.at, now)">{{ time }}</time>
     </component>
     <pre v-if="entry.printed" class="happened__text happened__printed">{{ entry.body }}</pre>
@@ -45,7 +44,7 @@ const glyphOf = ({ state }: Entry) => (state && ['waiting', 'done', 'failed', 'c
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
-  padding: 14px 6px 10px;
+  padding: 14px 0 10px;
 }
 .message__text {
   max-width: 85%;
@@ -61,9 +60,10 @@ const glyphOf = ({ state }: Entry) => (state && ['waiting', 'done', 'failed', 'c
 .happened__line {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 0 6px;
+  gap: 6px;
+  min-height: max(var(--h-control), var(--touch));
+  margin-inline: -8px;
+  padding: 0 8px;
   border-radius: var(--r-sm);
   color: var(--ink-3);
   list-style: none;
@@ -77,21 +77,14 @@ summary.happened__line {
 summary.happened__line:hover {
   background: var(--bg-hover);
 }
-.happened__line > :first-child {
-  flex: none;
-}
 .happened[open] > summary > .happened__opens {
   rotate: 90deg;
 }
-.happened__dot {
-  width: 4px;
-  height: 4px;
-  margin: 0 4px;
-  border-radius: 50%;
-  background: var(--ink-4);
+.happened__opens {
+  flex: none;
+  color: var(--ink-4);
 }
 .happened__what {
-  flex: 1;
   min-width: 0;
 }
 .happened[data-tone="err"] .happened__what {
@@ -99,11 +92,12 @@ summary.happened__line:hover {
 }
 .happened time {
   flex: none;
+  margin-left: auto;
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 .happened__text {
-  padding: 2px 6px 10px 26px;
+  padding: 2px 0 10px;
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }

@@ -102,6 +102,7 @@ function choose(id: 'again' | 'prepare' | 'change') {
   align-items: center;
   gap: 5px;
   min-width: 0;
+  min-height: var(--touch);
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }
