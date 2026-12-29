@@ -82,7 +82,7 @@ An agent can answer with a diagram. A press on it shows it large. There you move
 
 ## Commands
 
-These work anywhere:
+These work anywhere. A chat about a spec does not offer `/begin`:
 
 | Command | What it does |
 |---|---|
