@@ -35,9 +35,9 @@ func lead(present ...parts.Present) parts.Lead {
 }
 
 func part(state parts.State, name string, after ...string) parts.Present {
-	return parts.Present{State: state, Part: parts.Part{
-		Name: name, Do: "Do " + name, Done: []string{name + " holds"}, After: after, Review: "one", Agent: "implement",
-	}}
+	return parts.Present{
+		State: state, Name: name, Do: "Do " + name, Done: []string{name + " holds"}, After: after, Review: "one", Agent: "implement",
+	}
 }
 
 func taken(t *testing.T, content string, lead parts.Lead) parts.Plan {
