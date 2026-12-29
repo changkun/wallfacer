@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
 // The runs after a release belong to the workspace, which keeps the last ones also after a
@@ -19,9 +20,8 @@ import (
 func TestReleased(t *testing.T) {
 	dir := t.TempDir()
 	open := func() *store.Store {
-		s, err := store.NewFileStore(dir)
+		s, err := storetest.NewFileStore(t, dir)
 		must(t, err)
-		t.Cleanup(s.Close)
 		return s
 	}
 	ctx := t.Context()
