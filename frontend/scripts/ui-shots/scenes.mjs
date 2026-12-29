@@ -287,7 +287,7 @@ const specsApart = workspacesAre((w) => {
 const specsTaken = async (page) => {
   await specsInApp(page);
   await page.route('**/move-specs', (route) => route.fulfill({
-    status: 409, json: { error: { code: 'specs_files_taken', message: 'The repository has other files with the same names. Choose another folder, or rename the files.', details: { files: ['docs/specs/README.md', 'docs/specs/core/sync.md'] } } },
+    status: 409, json: { error: { code: 'specs_files_taken', message: 'The repository has other files with the same names. Choose another folder, or rename the files.', details: { files: ['specs/core/output.md', 'specs/core/sync.md'] } } },
   }));
 };
 /** The workspace has two repositories, and what runs in a new working copy, when the agent is done and before work is merged. */
@@ -825,7 +825,7 @@ export const SCENES = {
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press('In the app')) },
   'workspace-specs-move': { at: '/board', before: specsInApp, open: steps(settingsOf, press('In the app'), item('Move to repository…')) },
-  'workspace-specs-taken': { at: '/board', before: specsTaken, open: steps(settingsOf, press('In the app'), item('Move to repository…'), press('Move 3 specs')) },
+  'workspace-specs-taken': { at: '/board', before: specsTaken, open: steps(settingsOf, press('In the app'), item('Move to repository…'), press('Move 3 specs')), refused: 409 },
   'workspace-folder-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press(/^Remove .*-cli$/)) },
   'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
   'workspace-hooks-checkout': { at: '/board', before: hooked(false), open: steps(settingsOf, press(/^npm ci/)) },
