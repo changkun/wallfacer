@@ -79,7 +79,7 @@ export function useTalks(workspace: () => string, changed: (key: string) => stri
         const now = changed(key);
         const messages = await call('GET /agent/messages', { query: { thread: key, from: have.at(-1)?.timestamp }, signal });
         loaded = now;
-        return joined(have, messages ?? []);
+        return joined(have, messages);
       }))!;
       const isBehind = () => !!changed(key) && changed(key) !== loaded;
       talks.set(key, reactive({ history: markRaw(history), sent: null, answer: null, unread: false, stopping: false, isBehind }) as Talk);

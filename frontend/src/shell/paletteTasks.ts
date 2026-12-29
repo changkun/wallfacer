@@ -66,7 +66,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
     state: stateOf(task), context: context(task), snippet, more: more(task), run: () => router.push(taskLink(task.id)),
   });
 
-  const inside = (task: Task) => [task.prompt ?? '', task.id.slice(0, 8)];
+  const inside = (task: Task) => [task.prompt, task.id.slice(0, 8)];
   function rowHere(task: Task, query: string): PaletteRow {
     return row(task, nameScore(taskName(task), query) ? undefined : excerpt(inside(task), query));
   }

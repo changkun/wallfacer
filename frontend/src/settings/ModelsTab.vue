@@ -59,7 +59,7 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
         </span>
         <span class="row-end">
           <AppSelect
-            :model-value="value.secret_store ?? 'file'" :options="STORES" aria-label="Where keys are kept" :disabled="choosing.busy('secret_store')"
+            :model-value="value.secret_store" :options="STORES" aria-label="Where keys are kept" :disabled="choosing.busy('secret_store')"
             @update:model-value="choosing.run({ secret_store: $event as 'file' | 'keyring' })"
           />
         </span>

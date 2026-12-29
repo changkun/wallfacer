@@ -35,7 +35,7 @@ function useAnswer<T>(query: Ref<string>, wanted: (text: string) => boolean, ask
       try {
         const answer = await ask(text, asking.signal);
         if (asking.signal.aborted) return;
-        found.value = answer ?? [];
+        found.value = answer;
         state.value = 'idle';
       } catch (e) {
         // The panel says what was not searched.

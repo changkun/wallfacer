@@ -28,7 +28,7 @@ function open(folders: Set<string>) {
       refresh: (data) => {
         const { paths } = data as FoldersChanged;
         // The server names a folder behind a link by its real path.
-        tell(paths?.every((path) => folders.has(path)) ? paths : null);
+        tell(paths.every((path) => folders.has(path)) ? paths : null);
       },
     },
   });

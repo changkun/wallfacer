@@ -110,7 +110,7 @@ const since = computed(() => {
 });
 const age = computed(() => ago(since.value.at, now.value));
 
-const spent = computed(() => props.task.usage?.cost_usd ?? 0);
+const spent = computed(() => props.task.usage.cost_usd);
 // A budget is on the card once it is used up. The open task shows it from the beginning.
 const exceeded = computed(() => (['in_progress', 'waiting', 'failed'].includes(props.task.status) ? usedOf(props.task).filter((p) => p.over) : []));
 
