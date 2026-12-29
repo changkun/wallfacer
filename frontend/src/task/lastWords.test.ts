@@ -13,6 +13,7 @@ it('is the question of an answer, wherever its choices stand', () => {
 it('is the last sentence of one that asks nothing now', () => {
   expect(said('What does `slow_down` mean? It adds five seconds.', 'Added `docs/backup.md` with four steps. I followed them **once** with a file of my own.')).toBe('I followed them once with a file of my own.');
   expect(said('## Done', '- Read tabs\n- The tests pass')).toBe('The tests pass');
+  expect(said('Done! I changed `slug.py`, so that commas go. The function now:', '1. Removes commas\n2. Joins spaces', 'All cases pass:\n- Commas\n- Spaces')).toBe('I changed slug.py, so that commas go.');
   expect(said('The line goes away after `tally stop`.', '**PASS**')).toBe('The line goes away after tally stop.');
   expect(said('It is there.', '```sh\nwhat? is this?\n```')).toBe('It is there.');
 });
