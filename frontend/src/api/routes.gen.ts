@@ -1514,7 +1514,7 @@ export interface Routes {
   'POST /tasks/{id}/stop': {
     answer: StatusAnswer;
   };
-  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request. */
+  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged. */
   'POST /tasks/{id}/done': {
     body?: {
       message?: string;
@@ -1524,6 +1524,11 @@ export interface Routes {
       anyway?: RuleExcuse[];
       /** PullRequest has the work go into a pull request, whatever the workspace has chosen. */
       pull_request?: boolean;
+      /**
+       * CommitChanges has the person's own changes committed first that kept the work from
+       * being merged, the files that the task has named.
+       */
+      commit_changes?: boolean;
     };
     answer: StatusAnswer;
   };

@@ -133,7 +133,7 @@ Work that was accepted is not lost and does not fail. If it cannot be merged, th
 | The card says | What you can do |
 |---|---|
 | **Needs a commit message** | No agent could write one. **Accept** asks you for it. |
-| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
+| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit these changes** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
 | **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |

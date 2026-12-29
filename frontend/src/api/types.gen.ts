@@ -1674,6 +1674,12 @@ export interface Landing {
    * workspace has chosen.
    */
   in_pull?: string[];
+  /**
+   * Commit are the changes of the person that kept the work from its target, and that the
+   * person has asked to have committed. It is empty as soon as that is done, so that what
+   * they change afterwards is not.
+   */
+  commit?: UncommittedFiles[];
   /** Returned is how often the agent was told that the work does not land. */
   returned?: number;
   /**
@@ -1727,6 +1733,8 @@ export interface LandingStop {
   text: string;
   /** what git or a command said */
   detail?: string;
+  /** Uncommitted is all that keeps the work from its target, when committing it is enough. */
+  uncommitted?: UncommittedFiles[];
 }
 
 /**
@@ -4746,6 +4754,16 @@ export interface TurnUsageRecord {
   stop_reason?: string;
   sandbox?: HarnessID;
   sub_agent?: SandboxActivity;
+}
+
+/**
+ * UncommittedFiles are files in a folder of the person that they have changed since the last
+ * commit.
+ */
+export interface UncommittedFiles {
+  folder: string;
+  /** relative to the folder */
+  files: string[];
 }
 
 /** unreadIssues are those of one tracker that are missing in a list for the same reason. */

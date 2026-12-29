@@ -28,7 +28,7 @@ export type TaskAction =
   | 'restore' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 /** What the person has said about an action before it is done. */
-type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean }>;
+type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean; commit_changes?: boolean }>;
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Edit the prompt in a chat' },
@@ -190,7 +190,7 @@ export function useTaskActions() {
   }
 
   /** Accepts the work, or shows what the person looks at before it is accepted. */
-  async function accept(task: Task, body: Excused<{ message?: string; pull_request?: boolean }>): Promise<void> {
+  async function accept(task: Task, body: Excused<{ message?: string; pull_request?: boolean; commit_changes?: boolean }>): Promise<void> {
     await orAnyway(async (b) => {
       try {
         await call('POST /tasks/{id}/done', { id: task.id, body: b });

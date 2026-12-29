@@ -38,7 +38,7 @@ export const useUiStore = defineStore('ui', () => {
   const editTaskId = ref<string | null>(null);
   // The task whose work the person accepts, the changes to look at before, and what they have
   // said about it so far.
-  const lookFirst = shallowRef<{ task: string; files: LookFile[]; body: { message?: string; pull_request?: boolean; anyway?: RuleExcuse[] } } | null>(null);
+  const lookFirst = shallowRef<{ task: string; files: LookFile[]; body: { message?: string; pull_request?: boolean; commit_changes?: boolean; anyway?: RuleExcuse[] } } | null>(null);
   // The task that the person leaves to somebody else.
   const handOverTaskId = ref<string | null>(null);
   // The board of the team for which a folder is asked.

@@ -174,6 +174,17 @@ func digest(dir, path string) [sha256.Size]byte {
 	return sha256.Sum256(data)
 }
 
+// Uncommitted returns the ones of the given files that [Files] would commit: those that have
+// changed, without the ones that git ignores.
+func Uncommitted(ctx context.Context, dir string, paths []string) ([]string, error) {
+	r, ok := open(ctx, dir)
+	if !ok || len(paths) == 0 {
+		return nil, nil
+	}
+	changes, err := r.changes(ctx, paths)
+	return pathsOf(changes), err
+}
+
 // Files commits the given files as they are on disk, including deleted ones,
 // and returns the ones that had changed. Without a change, and outside a
 // repository, it commits nothing. The commit is from the person who works in dir.

@@ -1167,7 +1167,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/done", Name: "CompleteTask",
-		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request.",
+		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged.",
 		Tags:        []string{"tasks"},
 	},
 	{
