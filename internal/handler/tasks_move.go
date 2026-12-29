@@ -62,7 +62,11 @@ func (b *Board) move(ctx context.Context, id uuid.UUID, after *store.Task) error
 		return err
 	}
 	if d := b.desk.Load(); d != nil && t.IsOn(d.Board()) {
-		if after != nil && !after.IsOn(d.Board()) {
+		// Of what is here, this computer knows before the board does that work on it has begun.
+		if t.Status != store.TaskStatusBacklog {
+			return store.ErrMoveTask
+		}
+		if after != nil && (!after.IsOn(d.Board()) || after.Status != store.TaskStatusBacklog) {
 			return store.ErrMoveAfter
 		}
 		if err := d.Move(ctx, t, after); err != nil {

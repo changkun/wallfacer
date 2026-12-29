@@ -536,9 +536,13 @@ func TestTeamBoard_Move(t *testing.T) {
 	ada.news <- struct{}{}
 	order(first[1], first[0], first[2])
 
-	begun := ada.makes(t, "begun", store.TaskStatusWaiting)
+	// Work on a task here has begun, and the board does not know yet.
+	begun := ada.createTask(t, "begun")
 	ada.card(id, "begun", anyCard)
+	o.Down(true)
+	must(t, ada.s.ForceUpdateTaskStatus(t.Context(), begun, store.TaskStatusWaiting))
 	wantReply(t, ada.post(mine["one"], "/move", toJSON(t, map[string]any{"after": begun})), http.StatusConflict, "is no longer in the backlog")
+	wantReply(t, ada.post(begun, "/move", `{"after":null}`), http.StatusConflict, "is no longer in the backlog")
 }
 
 // Whoever has written a task takes it back while nobody has it.
