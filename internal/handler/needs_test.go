@@ -42,9 +42,19 @@ func (a *api) listens(t *testing.T, settings string) (told func() []notice.Notic
 // them. Its clock is not the real one.
 func waits(t *testing.T, test func(t *testing.T, a *api, told func() []notice.Notice)) {
 	t.Helper()
+	waitsUnder(t, nil, test)
+}
+
+// waitsUnder is waits where something is set up before the server begins to work by itself, as
+// the rules of an organization are.
+func waitsUnder(t *testing.T, first func(t *testing.T, a *api), test func(t *testing.T, a *api, told func() []notice.Notice)) {
+	t.Helper()
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		a := newManagedAPI(t, t.TempDir())
+		if first != nil {
+			first(t, a)
+		}
 		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"name":"parser"}`), http.StatusOK, "")
 		told := a.listens(t, `{"notify_waiting":true}`)
 		a.automate(t)
