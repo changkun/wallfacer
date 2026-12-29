@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // What the open workspace spent in the period, and on what.
 import { computed } from 'vue';
+import type { StatsResponse } from '../api/types.gen';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { cost, count, tokens } from '../lib/format';
 import { taskLink } from '../lib/links';
+import { call } from '../stores/call';
 import LoadState from '../ui/LoadState.vue';
-import type { Spending } from './answers';
 import DayChart from './DayChart.vue';
 import FigureTable, { type FigureRow } from './FigureTable.vue';
 import FigureTiles from './FigureTiles.vue';
@@ -16,9 +17,9 @@ import Trend from './Trend.vue';
 
 const props = defineProps<{ days: number }>();
 
-const spending = useOfPeriod<Spending>('/stats', () => props.days);
+const spending = useOfPeriod((given) => call('GET /stats', given), () => props.days);
 
-const tilesOf = (s: Spending) => [
+const tilesOf = (s: StatsResponse) => [
   { name: 'Cost', value: cost(s.total_cost_usd) },
   { name: 'Input tokens', value: tokens(s.total_input_tokens), exact: count(s.total_input_tokens) },
   { name: 'Output tokens', value: tokens(s.total_output_tokens), exact: count(s.total_output_tokens) },
@@ -34,12 +35,12 @@ const breakdowns = computed(() => {
     { title: 'By folder', of: 'Folder', rows: byFolder(s) },
   ] : [];
 });
-const costly = (s: Spending): FigureRow[] => s.top_tasks.filter((t) => t.cost_usd > 0).map((t) => ({
+const costly = (s: StatsResponse): FigureRow[] => s.top_tasks.filter((t) => t.cost_usd > 0).map((t) => ({
   key: t.id, name: t.title, about: t.title, to: taskLink(t.id), cells: [labelOf(STATUS_NAMES, t.status), cost(t.cost_usd)],
 }));
 const STATUS_NAMES = Object.fromEntries(Object.entries(TASK_STATUS).map(([key, s]) => [key, s.label]));
 const toneOf = (label: string) => Object.values(TASK_STATUS).find((s) => s.label === label)?.tone ?? 'neutral';
-const nothing = (s: Spending) => usedNothing(totalOf(s)) && !chats(s).length;
+const nothing = (s: StatsResponse) => usedNothing(totalOf(s)) && !chats(s).length;
 </script>
 
 <template>

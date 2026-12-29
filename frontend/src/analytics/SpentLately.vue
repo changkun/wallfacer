@@ -3,11 +3,11 @@
 // Analytics. It is asked for when it is shown, and a failure shows nothing: the page
 // behind it gives the reason.
 import { cost, plural } from '../lib/format';
-import type { Spending } from './answers';
+import { call } from '../stores/call';
 import { useOfPeriod, useUsualPeriod } from './period';
 
 const usual = useUsualPeriod();
-const spending = useOfPeriod<Spending>('/stats', () => usual.value);
+const spending = useOfPeriod((given) => call('GET /stats', given), () => usual.value);
 </script>
 
 <template>

@@ -2,10 +2,9 @@
 // period stay while the next is loaded, but not once that has failed: they
 // would stand under its name.
 import { computed, type Ref } from 'vue';
-import { api } from '../api/client';
 import { useResource, type Resource } from '../ui/resource';
 import { useConfigStore } from '../stores/config';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 /** The period that holds while the person has chosen none, in days; 0 is all time. */
 export function useUsualPeriod() {
@@ -18,11 +17,15 @@ export interface OfPeriod<T> {
   figures: T;
 }
 
-export function useOfPeriod<T>(path: string, days: () => number): Resource<OfPeriod<T>> {
+/** The figures of a period. ask gets them from the server, and hands on to call() what it is given. */
+export function useOfPeriod<T>(
+  ask: (given: { query: { days: number }; signal: AbortSignal }) => Promise<T>,
+  days: () => number,
+): Resource<OfPeriod<T>> {
   const workspace = useOpenWorkspaceStore();
   const resource = useResource<OfPeriod<T>>(async (signal) => {
     const asked = days();
-    return { days: asked, figures: await api<T>('GET', inWorkspace(`${path}?days=${asked}`), undefined, signal) };
+    return { days: asked, figures: await ask({ query: { days: asked }, signal }) };
   }, { reloadOn: [days], forgetOn: [() => workspace.id] });
   const data = computed(() => {
     const loaded = resource.data.value;
