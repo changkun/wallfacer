@@ -1,11 +1,11 @@
 // What a card says about its task beyond the column it stands in: why it waits,
 // what came of a test, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
-import type { Task, TaskUsage } from '../api/types';
+import type { Task, TaskStatus, TaskUsage } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
-import { FAILURE, LANDING_PROBLEM, labelOf, type Tone } from '../lib/labels';
+import { FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
 import { pause, senderName, unreadOf } from './messages';
@@ -19,6 +19,8 @@ export interface Note {
   text: string;
   tone: Tone;
   title?: string;
+  /** What a test, a review or the host of the code has said about the work. */
+  check?: boolean;
 }
 
 export interface Around {
@@ -142,11 +144,23 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       notes.push({ text: 'Cancelled', tone: 'pub' });
       break;
   }
-  if (task.status !== 'backlog' && task.status !== 'in_progress') notes.push(tested(task), reviewed(task));
+  if (task.status !== 'backlog' && task.status !== 'in_progress') notes.push(...[tested(task), reviewed(task)].map((n) => n && { ...n, check: true }));
   notes.push(unread(task));
   if (pull) {
     const { dot, text } = pull.fact;
-    notes.push({ text: `#${pull.pull.number} · ${text}`, tone: dot === 'none' ? 'neutral' : dot, title: `Pull request #${pull.pull.number}` });
+    notes.push({ text: `#${pull.pull.number} · ${text}`, tone: dot === 'none' ? 'neutral' : dot, title: `Pull request #${pull.pull.number}`, check: true });
   }
   return notes.filter((n) => n !== null);
+}
+
+/**
+ * The notes as they stand on a card, where the state of the task is said already, by its
+ * brick or by its column: first why it is in that state, which needs no mark of its own,
+ * then what needs the eye, and then the rest.
+ */
+export function underState(notes: readonly Note[], status: TaskStatus): Note[] {
+  const { tone } = TASK_STATUS[status];
+  const isReason = (n: Note) => !n.check && n.tone === tone && tone !== 'neutral';
+  const place = (n: Note) => (isReason(n) ? 0 : ['run', 'warn', 'err'].includes(n.tone) ? 1 : 2);
+  return [...notes].sort((a, b) => place(a) - place(b)).map((n) => (isReason(n) ? { ...n, tone: 'neutral' } : n));
 }
