@@ -862,6 +862,21 @@ var Routes = []Route{
 		Tags:        []string{"shipping", "github"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/hooks", Name: "ListReleasedHooks",
+		Description: "The runs of the hooks after the releases of the repository in ?folder=, the oldest first.",
+		Tags:        []string{"shipping"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/hooks/{run}/output", Name: "ServeReleasedHookOutput",
+		Description: "What a run of a hook after a release has printed, as text. While it runs, it is followed.",
+		Tags:        []string{"shipping"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/hooks/{run}/again", Name: "RunReleasedHookAgain",
+		Description: "Run a hook again on the release after which it ran.",
+		Tags:        []string{"shipping"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/checks", Name: "ShippingChecks",
 		Description: "The checks of a commit in a folder of the workspace, those that failed first. pull is the number of its pull request, if any.",
 		Tags:        []string{"shipping", "github"},
@@ -1190,7 +1205,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/again", Name: "RunHookAgain",
-		Description: "Runs a hook of a waiting task again that ran when its agent was done.",
+		Description: "Runs a hook of a task again: of a waiting one, if it ran when the agent was done, or else if it ran after the work had landed.",
 		Tags:        []string{"tasks"},
 	},
 	{
