@@ -407,7 +407,7 @@ func TestLandingReview_InTheWordsOfThePerson(t *testing.T) {
 
 // A debate is a review like any other: it is asked for before the merge, its faults go to the agent
 // of the task, and what the agent does about them is talked about again. The agent answers in a copy
-// of its session, in which it changes nothing.
+// of its session, in which it changes nothing. However much a reviewer uses, the debate goes on.
 func TestLandingReview_ADebate(t *testing.T) {
 	t.Parallel()
 	if !adversarial.Supported {
@@ -415,9 +415,10 @@ func TestLandingReview_ADebate(t *testing.T) {
 	}
 	const nothing = "# Critic 1 - round 1 attacks\n\naspect: functional-logic\n"
 	fault := says(nothing + "\n## c1-1 [work.txt:1]\n\nclaim: the name is cut at a comma\n\nexpected violation: a, b becomes a\n\nreproduction:\n```\nread it\n```\n")
+	fault.Stdout = strings.Replace(fault.Stdout, `"input_tokens":7`, `"input_tokens":9000000`, 1)
 	repo := runner.NewRepo(t)
 	b := ships(t, here, among(
-		rule{Match: "# Diff\n\n```diff", Replies: []reply{fault, says(nothing), says(nothing)}},
+		rule{Match: "The change is not repeated in this message.", Replies: []reply{fault, says(nothing), says(nothing)}},
 		rule{Match: "A reviewer has read the work", Replies: []reply{says("agree c1-1: the name needs quotes")}},
 		rule{Match: "A review has found this", Replies: []reply{edits("quoted", "quoted.txt", "yes")}},
 		rule{Replies: []reply{edits("done", "work.txt", "a, b")}},
@@ -438,6 +439,9 @@ func TestLandingReview_ADebate(t *testing.T) {
 	var defended, heard bool
 	for _, l := range b.taskLaunches() {
 		prompt := strings.Join(l.Args, " ") + l.Input
+		if strings.Contains(prompt, "The change is not repeated in this message.") && (!strings.Contains(prompt, "diff --stat ") || strings.Contains(prompt, "+a, b")) {
+			t.Errorf("a reviewer is told\n%s\nwant how it sees the change, and not the change", prompt)
+		}
 		if strings.Contains(prompt, "A reviewer has read the work that you have done in this session.") {
 			defended = slices.Contains(l.Args, "--fork-session") && slices.Contains(l.Args, "--disallowedTools") && strings.Contains(prompt, "the name is cut at a comma")
 		}

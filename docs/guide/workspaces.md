@@ -116,7 +116,7 @@ Other agents can review the work before it is merged. Under **Before merging**, 
 A reviewer gets the task, its requirements and the changes, and can read the project and run commands. What it changes is not kept. It passes the work when every requirement is met and it has found no problem.
 
 - **Options** has the model of each reviewer. Without a choice, one reviewer uses the [model for reviews](configuration.md#models). Of several, each uses another of your connected accounts, as far as there are enough, and the first one another than the agent that did the work.
-- A debate goes back and forth once, and stops at about 50,000 tokens. **Rounds** and **Token limit** change that.
+- A debate goes back and forth once. **Rounds** changes that.
 - In a workspace with several folders, a repository can have a choice of its own under **Repository**.
 
 If the work does not pass, its agent gets the problems, puts them right, and the work is reviewed again. After three attempts it waits for you. It also waits when a reviewer could not answer and its vote would have decided. **Merge** on work that did not pass a review merges it: the last word is yours.
@@ -183,7 +183,7 @@ hooks:
 | `model` | **Model** |
 | `minutes` | **Time limit** |
 
-A review is an entry `review: one`, `review: consensus` or `review: debate` under `landing`. It can have `reviewers`, a list of models, `all: true` for a consensus, and `rounds` and `tokens` for a debate. If the file has none, the review of the workspace stays, so nobody can switch it off with a change of the file.
+A review is an entry `review: one`, `review: consensus` or `review: debate` under `landing`. It can have `reviewers`, a list of models, `all: true` for a consensus, and `rounds` for a debate. If the file has none, the review of the workspace stays, so nobody can switch it off with a change of the file.
 
 The file cannot name an **Environment file**, because that is different on each computer. A hook that needs one belongs into your own settings.
 

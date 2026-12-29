@@ -125,10 +125,9 @@ type Hook struct {
 	Reviewers []string `json:"reviewers,omitempty"`
 	// All has a consensus pass only when all reviewers pass the work, and not most of them.
 	All bool `json:"all,omitzero"`
-	// Rounds is how often a debate goes from a reviewer to the agent and back at most, and
-	// Tokens how many it may use, about. 0 is what is usual.
+	// Rounds is how often a debate goes from a reviewer to the agent and back at most. 0 is
+	// what is usual.
 	Rounds int `json:"rounds,omitzero"`
-	Tokens int `json:"tokens,omitzero"`
 	// Changes lets the agent change files. It is for an instruction, and not possible at
 	// [Landing]: nobody has seen what is about to be published then.
 	Changes bool `json:"changes,omitzero"`
@@ -257,7 +256,7 @@ var (
 	ErrMethod  = errors.New("a review has a method that there is not")
 	ErrReview  = errors.New("a review is not the only one before the merge")
 	ErrSeats   = errors.New("a review has reviewers that its method cannot have")
-	ErrRounds  = errors.New("a review has a limit that cannot be kept")
+	ErrRounds  = errors.New("a review has a number of rounds that is not possible")
 	ErrEarly   = errors.New("a hook has a file with variables while agents see its output")
 	ErrPath    = errors.New("a hook has a file with variables whose folder is not known")
 )
@@ -329,7 +328,7 @@ func (h Hook) tidy() (Hook, error) {
 	if h.Kind() == Review {
 		return h.tidyReview()
 	}
-	h.Reviewers, h.All, h.Rounds, h.Tokens = nil, false, 0, 0
+	h.Reviewers, h.All, h.Rounds = nil, false, 0
 	h.Within = path.Clean(filepath.ToSlash(strings.TrimSpace(h.Within)))
 	if h.Kind() == Instruction {
 		h.Within, h.Windows, h.Again, h.Variables = ".", "", nil, ""
@@ -369,7 +368,7 @@ func (h Hook) tidyReview() (Hook, error) {
 		return h, ErrBoth
 	case len(h.Reviewers) > mostReviewers, h.Review == OneReviewer && len(h.Reviewers) > 1:
 		return h, ErrSeats
-	case h.Rounds < 0 || h.Rounds > mostRounds || h.Tokens < 0:
+	case h.Rounds < 0 || h.Rounds > mostRounds:
 		return h, ErrRounds
 	case h.Minutes < 0 || h.Minutes > mostMinutes:
 		return h, ErrMinutes
@@ -385,7 +384,7 @@ func (h Hook) tidyReview() (Hook, error) {
 	case Consensus:
 		tidy.All = h.All
 	case Debate:
-		tidy.Rounds, tidy.Tokens = h.Rounds, h.Tokens
+		tidy.Rounds = h.Rounds
 	}
 	return tidy, nil
 }
@@ -415,8 +414,8 @@ var (
 		"Only one review can run, before the merge.")
 	failSeats = failure.New(http.StatusUnprocessableEntity, "reviewers_invalid",
 		fmt.Sprintf("Choose between 1 and %d reviewers.", mostReviewers))
-	failRounds = failure.New(http.StatusUnprocessableEntity, "review_limit_invalid",
-		fmt.Sprintf("Enter between 1 and %d rounds, and a token limit of 0 or more.", mostRounds))
+	failRounds = failure.New(http.StatusUnprocessableEntity, "review_rounds_invalid",
+		fmt.Sprintf("Enter between 1 and %d rounds.", mostRounds))
 	failEarly = failure.New(http.StatusUnprocessableEntity, "hook_variables_too_early",
 		"An environment file can only be used after merging or after a release.")
 	failPath = failure.New(http.StatusUnprocessableEntity, "hook_variables_path_invalid",

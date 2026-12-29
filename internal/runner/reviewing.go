@@ -15,8 +15,6 @@ import (
 	"strings"
 	"sync"
 
-	"latere.ai/x/pkg/cmdexec"
-
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agents"
@@ -24,7 +22,6 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
-	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/store"
@@ -169,7 +166,7 @@ func (v *reviewers) judge(ctx context.Context, hook hooks.Hook, run store.HookRu
 	var found review.Verdict
 	err := fmt.Errorf("there is no method %q", hook.Review)
 	if ok {
-		found, err = judge(ctx, hook, v.work(ctx, run.Trees), v)
+		found, err = judge(ctx, hook, v.work(ctx), v)
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return hookEnd{store.HookEnd{Outcome: hooks.Stopped, Answers: run.Answers}, errStopped}
@@ -192,11 +189,10 @@ func (v *reviewers) judge(ctx context.Context, hook hooks.Hook, run store.HookRu
 }
 
 // work is what the reviewers get to know.
-func (v *reviewers) work(ctx context.Context, files trees) review.Work {
+func (v *reviewers) work(ctx context.Context) review.Work {
 	w := review.Work{
 		Task: v.store.FilesOf(v.id).Tell(v.task.Prompt, v.task.Files), Criteria: strings.TrimSpace(v.task.Criteria), Requirements: v.requirements(),
 		Dir: v.dir(), Changes: sayChanges(ctx, v.task),
-		Patch: func(ctx context.Context) (string, error) { return patchOf(ctx, v.task, files) },
 	}
 	if v.task.Result != nil {
 		w.Report = strings.TrimSpace(*v.task.Result)
@@ -217,26 +213,6 @@ func (v *reviewers) requirements() (all []string) {
 		all = append(all, e.Says)
 	}
 	return all
-}
-
-// patchOf returns what a task has changed, up to the given files.
-func patchOf(ctx context.Context, task *store.Task, files trees) (string, error) {
-	var all []string
-	for _, folder := range slices.Sorted(maps.Keys(files)) {
-		base, err := WorkBegins(ctx, task, folder)
-		if err != nil {
-			return "", err
-		}
-		out, err := cmdexec.Git(task.WorktreePaths[folder], gitpatch.Args("diff", base, files[folder], "--")...).WithContext(ctx).OutputBytes()
-		if err != nil {
-			return "", fmt.Errorf("read the changes of %s: %w", folder, err)
-		}
-		if len(files) > 1 {
-			all = append(all, "# "+filepath.Base(folder))
-		}
-		all = append(all, string(out))
-	}
-	return strings.Join(all, "\n"), nil
 }
 
 // Seats implements [review.Agents].
@@ -282,7 +258,7 @@ func said(out *agentOutput) review.Answer {
 	if out == nil {
 		return review.Answer{}
 	}
-	return review.Answer{Text: strings.TrimSpace(out.Answer), Model: out.Model, Usage: out.Usage}
+	return review.Answer{Text: strings.TrimSpace(out.Answer), Model: out.Model}
 }
 
 // why is the error of an agent as a sentence for the person.

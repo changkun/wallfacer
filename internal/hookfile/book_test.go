@@ -211,8 +211,8 @@ func TestBook_At_TheReviewStays(t *testing.T) {
 			t.Errorf("%s: %q runs although the person has switched it off", text, got)
 		}
 	}
-	f := of(t, "hooks: {landing: [{review: debate, rounds: 2, tokens: 9, reviewers: [opus]}]}")
-	if h := f.Hooks[hooks.Landing]; f.Fault != "" || len(h) != 1 || h[0].Rounds != 2 || h[0].Tokens != 9 || !slices.Equal(h[0].Reviewers, []string{"opus"}) {
+	f := of(t, "hooks: {landing: [{review: debate, rounds: 2, reviewers: [opus]}]}")
+	if h := f.Hooks[hooks.Landing]; f.Fault != "" || len(h) != 1 || h[0].Rounds != 2 || !slices.Equal(h[0].Reviewers, []string{"opus"}) {
 		t.Errorf("the file is read as %+v, %s", h, f.Fault)
 	}
 	if f := of(t, "hooks: {done: [{review: one}]}"); f.Fault != "neutron.yaml, done, hook 1: Only one review can run, before the merge." {

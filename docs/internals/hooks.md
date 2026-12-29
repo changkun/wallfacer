@@ -101,7 +101,9 @@ Other agents judge the work, and neither what starts them nor what follows knows
 
 **Silence is no vote.** A reviewer without an answer never counts for the work. When the vote would have been decided with it, the run is `impossible` and no agent hears of it.
 
-**A debate** is run by the engine of Topos in a folder that is removed at its end. Each reviewer in turn names faults, the agent that did the work answers, and the reviewer looks again, `Rounds` times. The author answers in a copy of its session, if its harness can copy one, on the model that it worked with, and without the tools that write. Any other harness is told the task, the change and what was said. A fault that the author admits stands, because nobody has put it right. `answerForm` has the form of its answers, from which `debate.verdict` knows what became of each fault.
+**A debate** is run by the engine of Topos in a folder that is removed at its end. Each reviewer in turn names faults, the agent that did the work answers, and the reviewer looks again, `Rounds` times. The author answers in a copy of its session, if its harness can copy one, on the model that it worked with, and without the tools that write. Any other harness is told the task, how to see the change and what was said. A fault that the author admits stands, because nobody has put it right. `answerForm` has the form of its answers, from which `debate.verdict` knows what became of each fault.
+
+**No review ends because of what it uses.** The engine could stop at a number of tokens (`CostCap`), and gets none. Nobody gets the change as text either, in no method: `sayChanges` names the commands that show it, because a long one would be cut and its end overlooked.
 
 **Each reviewer has a turn of the task**, so its steps, its cost (`SandboxActivityReview`) and *Stop* are those of any agent, and the reviewers take places among the agents that may work at once. They begin without the conversation of the agent that did the work, and may only read. What one of them changes all the same is undone (`asItWas.putBack`).
 

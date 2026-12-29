@@ -45,7 +45,7 @@ func TestSwitchesForTestsAndReviewsBecomeAReview(t *testing.T) {
 		},
 		"another length": {
 			`"review":true`, "WALLFACER_REVIEW_FORKS=2\nWALLFACER_REVIEW_ROUNDS=5\nWALLFACER_REVIEW_COST_CAP=90000\n",
-			[]hooks.Hook{debate(hooks.Hook{Reviewers: []string{"", ""}, Rounds: 2, Tokens: 90000})},
+			[]hooks.Hook{debate(hooks.Hook{Reviewers: []string{"", ""}, Rounds: 2})},
 		},
 		"more than there can be": {
 			`"review":true`, "WALLFACER_REVIEW_FORKS=30\nWALLFACER_REVIEW_ROUNDS=90\nWALLFACER_REVIEW_COST_CAP=many\n",
