@@ -103,7 +103,7 @@ func (f File) Archive(ctx context.Context, mayArchive func(path string, s *Spec)
 		}
 		turns = append(turns, t.with(map[string]any{"status": string(StatusArchived)}))
 	}
-	c := Change{place: f.Place, turns: turns, moved: placed(files, ArchivePath)}
+	c := f.moving(ctx, turns, placed(files, ArchivePath))
 	if err := c.write(); err != nil {
 		return err
 	}
@@ -138,7 +138,7 @@ func (f File) Unarchive(ctx context.Context) error {
 			return err
 		}
 	}
-	c := Change{place: f.Place, turns: turns, moved: placed(files, LogicalPath)}
+	c := f.moving(ctx, turns, placed(files, LogicalPath))
 	if err := c.write(); err != nil {
 		return err
 	}

@@ -32,9 +32,10 @@ var changing keylock.Locks[string]
 // It works on the texts of any version of the specs. First it is made to the files, and then its commit makes it to the last commit. What the user has edited and not committed is
 // in the first and not in the second.
 type Change struct {
-	place Place
-	turns []turn
-	moved map[string]string // where files go, by where they are, both as addresses
+	place  Place
+	turns  []turn
+	moved  map[string]string // where files go, by where they are, both as addresses
+	beside []string          // what else has links to those, as paths in [Place.Versioned]
 }
 
 // A turn is what becomes of the text of one spec.
@@ -128,11 +129,11 @@ func (c Change) edit() gitcommit.Edit {
 	if len(c.turns) == 0 {
 		return gitcommit.Edit{}
 	}
-	paths := []string{Usual} // for the links in all of them
+	paths := append(c.place.inGit([]string{Usual}), c.beside...) // for the links in all of them
 	if len(c.moved) == 0 {
-		paths = append(c.Specs(), roadmap)
+		paths = c.place.inGit(append(c.Specs(), roadmap))
 	}
-	return gitcommit.Edit{Paths: c.place.inGit(paths), Moved: c.movedInGit(), Texts: func(texts map[string]string) map[string]string {
+	return gitcommit.Edit{Paths: paths, Moved: c.movedInGit(), Texts: func(texts map[string]string) map[string]string {
 		after, err := c.in(texts)
 		if err != nil {
 			slog.Debug("spec: not every spec of the change is committed", "workspace", c.place.Folder, "err", err)
@@ -179,8 +180,8 @@ func CommitAll(ctx context.Context, changes []Change, verb string) {
 }
 
 // texts reads what the change can write, after the files have moved: the specs that it changes
-// and the roadmap, and every text below specs/ when links have to follow. The keys are the paths
-// that the files had before, in [Place.Versioned].
+// and the roadmap, and every text that can have a link to it when links have to follow. The keys
+// are the paths that the files had before, in [Place.Versioned].
 func (c Change) texts() (map[string]string, error) {
 	var files []string
 	if len(c.moved) > 0 {
@@ -197,7 +198,7 @@ func (c Change) texts() (map[string]string, error) {
 	}
 	before := inverse(c.movedInGit())
 	texts := make(map[string]string, len(files))
-	for _, file := range c.place.inGit(files) {
+	for _, file := range append(c.place.inGit(files), c.beside...) {
 		text, err := wholefile.Read(filepath.Join(c.place.Versioned(), filepath.FromSlash(file)))
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", file, err)

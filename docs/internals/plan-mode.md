@@ -164,7 +164,7 @@ The console can also ask for complete specs that are out of date without a task.
 
 `File.Archive` moves a spec and everything below it to `specs/.archive/` in one commit. It is refused while a task of one of them is open. `Unarchive` looks for that commit. It moves back what the commit archived and is still in the archive, and reads the status and the date that each spec had from the commit before. It does not revert the commit: that would have a conflict as soon as one of its files changed, and only the draft of one spec could come back. If the commit is not found, the spec comes back as a draft.
 
-Both change the links that the move would break, in the same commit (`links`): those in the Markdown files below `specs/` that lead to a moved file, and those that stand in one. A link that led nowhere before stays as it is, and so does what is in code. `depends_on` is not changed, because it names a spec by the path that it keeps. Links from outside `specs/` are not changed either.
+Both change the links that the move would break, in the same commit (`links`): those that lead to a moved file, in all Markdown files of the workspace folder, and those that stand in one. Outside of the specs, `git ls-files` says which files these are, so nothing that git ignores is read, and in a folder without git only the specs follow. A link that led nowhere before stays as it is, and so does what is in code. `depends_on` is not changed, because it names a spec by the path that it keeps.
 
 An undo in the chat reverts a commit, and keeps edits that the user has not committed. If they do not fit on top of it, the revert stays, the edits are kept in git's stash, and the answer is 409 with this information.
 

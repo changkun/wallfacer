@@ -5,6 +5,8 @@ package spec
 
 import (
 	"cmp"
+	"context"
+	"log/slog"
 	"net/url"
 	"os"
 	"path"
@@ -12,7 +14,10 @@ import (
 	"regexp"
 	"strings"
 
+	"latere.ai/x/pkg/cmdexec"
+
 	"latere.ai/x/wallfacer/internal/pkg/mdlink"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // links keeps the links in texts right after files have moved: those that lead to a moved file,
@@ -20,6 +25,50 @@ import (
 type links struct {
 	dir   string
 	moved map[string]string // from the old path to the new one
+}
+
+// moving returns the change that also moves files of the place, by address. The links to them follow
+// in the whole workspace folder.
+func (p Place) moving(ctx context.Context, turns []turn, moved map[string]string) Change {
+	c := Change{place: p, turns: turns, moved: moved}
+	if len(moved) > 0 && !p.Outside() {
+		c.beside = links{dir: p.Folder, moved: c.movedInGit()}.beside(ctx, p.InGit(Usual))
+	}
+	return c
+}
+
+// beside lists the Markdown files that are not among the specs and have a link to a moved file. What
+// git ignores is left out: a folder of packages can have thousands of texts, and none is the
+// person's. Without git nothing says what is, and only the specs follow.
+func (l links) beside(ctx context.Context, specs string) []string {
+	out, err := cmdexec.Git(l.dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ":(icase)*.md").
+		WithContext(ctx).OutputBytes()
+	if err != nil {
+		slog.DebugContext(ctx, "spec: the texts beside the specs are not known", "folder", l.dir, "err", err)
+		return nil
+	}
+	var files []string
+	for file := range strings.SplitSeq(string(out), "\x00") {
+		if file != "" && !strings.HasPrefix(file, specs+"/") && l.isIn(ctx, file) {
+			files = append(files, file)
+		}
+	}
+	return files
+}
+
+// isIn reports whether a file has a link to a moved one. A symbolic link has none: written, it would
+// become a file of its own. Neither has one that git knows and the person has deleted.
+func (l links) isIn(ctx context.Context, file string) bool {
+	abs := filepath.Join(l.dir, filepath.FromSlash(file))
+	if info, err := os.Lstat(abs); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	text, err := wholefile.Read(abs)
+	if err != nil {
+		slog.WarnContext(ctx, "spec: links in a file are not looked at", "file", abs, "err", err)
+		return false
+	}
+	return l.in(string(text), file) != string(text)
 }
 
 // in returns the text of a file, which was at a path, with its links as they have to be now.
