@@ -274,6 +274,8 @@ type Task struct {
 	// Steps are the turns of the agents in the present attempt, the first one first. A task
 	// that is in progress has those that work now among them.
 	Steps []StepRun `json:"steps,omitempty"`
+	// Hooks are the last run of each hook in each folder, the last one last, see [HookRun].
+	Hooks []HookRun `json:"hooks,omitempty"`
 	// Conversations are, by the short name of an agent, where it goes on. SessionID is the one
 	// of the agent that has changed the files last.
 	Conversations     map[string]Conversation        `json:"conversations,omitempty"`

@@ -442,13 +442,16 @@ func (s *Store) ResetTaskForRetry(_ context.Context, id uuid.UUID, newPrompt str
 }
 
 // startOver changes a task that begins again. The turns count from 1 again, so the output of the
-// ones that are given up goes: it would stand among that of the next run.
+// ones that are given up goes: it would stand among that of the next run. That of the hooks
+// goes with the work that they ran on.
 func (s *Store) startOver(id uuid.UUID, fn func(t *Task) error) error {
 	if err := s.mutateTask(id, fn); err != nil {
 		return err
 	}
-	keys, err := s.backend.ListBlobs(id, turnPrefix)
-	for _, key := range keys {
+	turns, err := s.backend.ListBlobs(id, turnPrefix)
+	ofHooks, listErr := s.backend.ListBlobs(id, hookPrefix)
+	err = errors.Join(err, listErr)
+	for _, key := range slices.Concat(turns, ofHooks) {
 		err = errors.Join(err, s.backend.DeleteBlob(id, key))
 	}
 	if err != nil {
@@ -505,7 +508,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.FailureCategory = ""
 	t.Result = nil
 	t.StopReason = nil
-	t.Steps = nil
+	t.Steps, t.Hooks = nil, nil
 	t.Turns = 0
 	t.TruncatedTurns = nil
 	t.CommitHashes = nil

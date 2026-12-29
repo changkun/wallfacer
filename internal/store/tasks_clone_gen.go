@@ -22,6 +22,7 @@ func deepCloneTask(t *Task) Task {
 	cp.PromptHistory = slices.Clone(t.PromptHistory)
 	cp.RetryHistory = slices.Clone(t.RetryHistory)
 	cp.Steps = slices.Clone(t.Steps)
+	cp.Hooks = slices.Clone(t.Hooks)
 	cp.Exceptions = slices.Clone(t.Exceptions)
 	cp.Told = slices.Clone(t.Told)
 	cp.Inbox = slices.Clone(t.Inbox)

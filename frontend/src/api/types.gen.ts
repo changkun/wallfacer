@@ -1571,6 +1571,45 @@ export interface HealthResponse {
   uptime_seconds: number;
 }
 
+/** Hook is a command that runs at a moment. */
+export interface Hook {
+  run: string;
+  /** Name is for the person. Without one a hook is called by its command. */
+  name?: string;
+  /**
+   * Within is the folder below the repository in which the command runs, with slashes, or
+   * empty.
+   */
+  within?: string;
+  /** Windows is the command there, where it is another one. */
+  windows?: string;
+  /** Minutes is how long the hook may take. 0 is the usual limit. */
+  minutes?: number;
+}
+
+/** Moment is a point in the life of a task at which hooks run. */
+export type HookMoment = 'landing';
+
+/** Outcome is how a run of a hook has ended. */
+export type HookOutcome = 'failed' | 'impossible' | 'passed' | 'stopped';
+
+/** HookRun is one run of a hook for a task. */
+export interface HookRun {
+  id: string;
+  /** what the hook was called at that time */
+  name: string;
+  moment: HookMoment;
+  /** what ran, see [hooks.Hook.Of] */
+  of: string;
+  folder: string;
+  /** Trees are the files that it ran on, as the tree of git, by folder. */
+  trees: Record<string, string>;
+  started: string;
+  ended?: string;
+  /** Outcome is empty while the hook runs. */
+  outcome?: HookOutcome;
+}
+
 /** An Invitation is a link that lets one person join an organization. */
 export interface Invitation {
   id: string;
@@ -4039,6 +4078,8 @@ export interface Task {
    * that is in progress has those that work now among them.
    */
   steps?: StepRun[];
+  /** Hooks are the last run of each hook in each folder, the last one last, see [HookRun]. */
+  hooks?: HookRun[];
   /**
    * Conversations are, by the short name of an agent, where it goes on. SessionID is the one
    * of the agent that has changed the files last.
