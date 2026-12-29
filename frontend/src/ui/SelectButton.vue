@@ -87,7 +87,8 @@ withDefaults(defineProps<{
 .select-button:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
-.select-button:is(.small, .inline):is(:hover, [aria-expanded='true']) {
+.select-button:is(.small, .inline):hover,
+.select-button:is(.small, .inline)[aria-expanded='true'] {
   border-color: transparent;
   background: var(--bg-hover);
   color: var(--ink);

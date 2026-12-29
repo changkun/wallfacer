@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { cp } from 'node:fs/promises';
+import { hoverForPointers } from './scripts/hover.ts';
 
 // Libraries do things that the policy of the pages forbids, and the browser
 // reports each try. Some run text as a script to find the global object, and
@@ -28,6 +29,7 @@ const drawingFonts = {
 const wfProxy = process.env.WF_PROXY || 'http://localhost:8080';
 
 export default defineConfig({
+  css: { postcss: { plugins: [hoverForPointers] } },
   plugins: [vue(), withinPolicy, drawingFonts],
   // Pre-bundle the Vue ecosystem together so esbuild's lazy __esm init keeps
   // @vue/shared's helpers (isFunction, etc.) initialized before vue-router's
@@ -56,7 +58,7 @@ export default defineConfig({
     // happy-dom would report each time.
     environmentOptions: { happyDOM: { settings: { device: { prefersReducedMotion: 'reduce' }, handleDisabledFileLoadingAsSuccess: true } } },
     globals: false,
-    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'scripts/*.test.ts'],
     setupFiles: ['./tests/setup.ts'],
   },
 });

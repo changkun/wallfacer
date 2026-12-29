@@ -315,13 +315,13 @@ describe('what a component may set by itself', () => {
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
-  it('small buttons, tabs and segments are drawn 32px high for a finger, and pressed 40px high', () => {
+  it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 40px high', () => {
     const phone = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media \(max-width: 860px\) \{([\s\S]*?\n)\}/g)].map((m) => m[1]!).join('\n');
     const tokens = Object.assign({}, ...blocks(phone(tokensCss)).map((b) => b.tokens)) as Record<string, string>;
-    expect([tokens['--h-control-sm'], tokens['--touch']]).toEqual(['32px', '40px']);
+    expect([tokens['--h-control-sm'], tokens['--h-button'], tokens['--touch']]).toEqual(['30px', '36px', '40px']);
 
     const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
-    const small = ':is(.btn:is(.sm, .quiet), .topbar .btn, .tab, .seg-btn)::after';
+    const small = ':is(.btn, .tab, .seg-btn)::after';
     const area = css.split('}').find((rule) => rule.includes(small))!;
     expect(area).toContain('height: max(100%, var(--touch))');
     expect(area).toContain('width: max(100% + var(--between, 0px), var(--least, 0px))');

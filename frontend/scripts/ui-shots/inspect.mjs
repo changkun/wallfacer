@@ -42,6 +42,15 @@ export function inspect({ foreign }) {
   const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0;
   const outside = (el) => !foreign || !el.closest(foreign);
 
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgba = (color) => {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = color;
+    canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
+
   // A dialog takes all presses, so only what is on top of the page counts.
   const dialogs = [...document.querySelectorAll('[aria-modal="true"]')].filter(visible);
   const top = dialogs.at(-1) ?? document.body;
@@ -99,6 +108,40 @@ export function inspect({ foreign }) {
     if (oneLine && !row.matches('.row-stacks') && !row.querySelector('textarea') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
   }
 
+  //    A button is a lying shape: its words have more room beside them than above, and are in
+  //    its middle. One that is only as wide as its words and as high as a finger is a block.
+  for (const button of all.filter((e) => e.matches('button, a, [role=button]') && shown(e))) {
+    const { height, width, top: from, left, right } = button.getBoundingClientRect();
+    const s = style(button);
+    const drawn = rgba(s.backgroundColor)[3] > 0 || (parseFloat(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 0);
+    const words = document.createTreeWalker(button, NodeFilter.SHOW_TEXT, (n) => (n.data.trim().length > 2 && visible(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
+    const range = document.createRange();
+    const lines = [];
+    while (words.nextNode()) { range.selectNodeContents(words.currentNode); lines.push(...range.getClientRects()); }
+    if (!drawn || !lines.length || height > 48 || width > 320 || Math.max(...lines.map((r) => r.top)) >= Math.min(...lines.map((r) => r.bottom))) continue;
+    const content = [...lines, ...[...button.querySelectorAll('svg, img')].filter(visible).map((e) => e.getBoundingClientRect())];
+    const above = (height - Math.max(...lines.map((r) => r.height))) / 2;
+    const beside = Math.min(Math.min(...content.map((r) => r.left)) - left, right - Math.max(...content.map((r) => r.right)));
+    if (beside + 0.5 < above) say('a button is a block: more room above its words than beside them', button, `(${above.toFixed(1)}px and ${beside.toFixed(1)}px)`);
+    const off = (lines[0].top + lines[0].bottom) / 2 - (from + height / 2);
+    if (Math.abs(off) > 1.5) say('the words of a button are not in its middle', button, `(${off.toFixed(1)}px)`);
+  }
+
+  //    A small picture is on the middle of the words beside it.
+  for (const picture of all.filter((e) => e.matches('svg, img') && shown(e) && !e.closest('.cm-editor, .excalidraw, .mermaid-diagram'))) {
+    const mark = [picture, ...parents(picture)].find((e) => e.nextSibling && [...e.parentElement.childNodes].some((n) => n !== e && n.textContent.trim()));
+    const box = mark?.getBoundingClientRect();
+    if (!box || box.height > 28 || box.width > 28) continue;
+    let next = mark.nextSibling;
+    while (next && !next.textContent.trim()) next = next.nextSibling;
+    if (!next || (next.nodeType === Node.ELEMENT_NODE && !visible(next))) continue;
+    const range = document.createRange(); range.selectNodeContents(next);
+    const line = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0 && r.height < 30);
+    if (!line || line.left < box.right - 1 || line.left > box.right + 14) continue;
+    const off = (box.top + box.bottom) / 2 - (line.top + line.bottom) / 2;
+    if (Math.abs(off) > 1.6 && Math.abs(off) < 12) say('a picture is not on the middle of the words beside it', next.nodeType === Node.ELEMENT_NODE ? next : mark.parentElement, `(${off.toFixed(1)}px)`);
+  }
+
   //    What is said about a control has room: it does not hang out of its row, over the next one.
   for (const said of all.filter((e) => e.matches('[role=alert]') && shown(e))) {
     const end = said.getBoundingClientRect().bottom;
@@ -116,14 +159,6 @@ export function inspect({ foreign }) {
 
   // 3. Text can be read against what is behind it, and what is cut off can be
   //    read in full somewhere.
-  const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-  const rgba = (color) => {
-    canvas.clearRect(0, 0, 1, 1);
-    canvas.fillStyle = color;
-    canvas.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data;
-    return [r, g, b, a / 255];
-  };
   const over = ([r, g, b, a], [R, G, B]) => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
   const light = ([r, g, b]) => [r, g, b].map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
     .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);

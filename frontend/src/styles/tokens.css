@@ -43,6 +43,7 @@
      them: 10px card, 4px padding, 6px row; 6px track, 2px padding, 4px thumb. */
   --r-xs: 4px; /* inside a control, and the small marks of a state */
   --r-sm: 6px; /* controls, rows, notes */
+  --r-md: 8px; /* a button on a phone, which is higher */
   --r-lg: 10px; /* cards and menus */
   --r-xl: 12px; /* dialogs and the page */
   --r-float: 16px; /* the bar at the foot of a phone */
@@ -73,6 +74,7 @@
      control is drawn lower than that, and is pressed around it too (primitives.css). */
   --h-control: 28px;
   --h-control-sm: 24px;
+  --h-button: 28px;
   --touch: 0px; /* the least height of what a finger presses, on a phone */
 
   /* Chrome geometry */
@@ -166,7 +168,8 @@
 @media (max-width: 860px) {
   :root {
     --h-control: 40px;
-    --h-control-sm: 32px;
+    --h-control-sm: 30px;
+    --h-button: 36px;
     --touch: 40px;
   }
 }
