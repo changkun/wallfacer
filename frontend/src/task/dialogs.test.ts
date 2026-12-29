@@ -1,6 +1,7 @@
 import { setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { alerts, aWorkspace, control, field, fill, key, later, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, key, later, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
+import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
@@ -364,6 +365,39 @@ describe('a new task', () => {
     toast.action!.run();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/schedule?tab=routines');
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => windowIs(390));
+
+    it('is written at the foot, and sent from there', async () => {
+      const s = server();
+      await open();
+      expect(fieldAtFoot()).toBe(prompt());
+      expect(document.activeElement).toBe(prompt());
+      await fill(prompt(), 'Fix the export');
+      await press('Clear');
+      expect(textIn(prompt())).toBe('');
+      await fill(prompt(), 'Fix the rail');
+      await press('Add task', atFoot()[0]);
+      expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Fix the rail' }]);
+      expect(closed).toBe(1);
+    });
+
+    it('says above the field why it was not added', async () => {
+      server({ 'POST /tasks': new Refusal(400, 'The model is not known.') });
+      await open();
+      await fill(prompt(), 'Fix the rail');
+      await press('Add task');
+      expect(atFoot()[0].querySelector('[role="alert"]')!.textContent).toBe('The task was not added. The model is not known.');
+    });
+
+    it('leaves the prompt of a task that exists in the page', async () => {
+      server();
+      await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 'a', status: 'backlog', prompt: 'Fix the rail' }) } });
+      expect(atFoot()).toEqual([]);
+      expect(textIn(prompt())).toBe('Fix the rail');
+    });
   });
 
   it('can wait for others', async () => {

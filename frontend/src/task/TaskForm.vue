@@ -6,7 +6,7 @@ import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import { fileOf, unsent } from '../attachments/files';
 import { fileSource } from '../chat/mentions';
-import { plural } from '../lib/format';
+import { PHONE, useMedia } from '../lib/useSize';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
 import ProjectSelect from '../projects/ProjectSelect.vue';
@@ -14,6 +14,8 @@ import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import type { MenuItem } from '../ui/AppMenu.vue';
+import AtFoot from '../ui/AtFoot.vue';
 import { isSubmit } from '../ui/shortcuts';
 import BudgetField from './BudgetField.vue';
 import DependencyPicker from './DependencyPicker.vue';
@@ -24,6 +26,7 @@ import { useOptions } from './options';
 import { taskTexts } from './readyTexts';
 import RequirementsField from './RequirementsField.vue';
 import ScheduleField from './ScheduleField.vue';
+import SplitChoice from './SplitChoice.vue';
 import TagField from './TagField.vue';
 import { paragraphs, type Beginning, type TaskForm } from './taskForm';
 import WorkflowField from './WorkflowField.vue';
@@ -34,6 +37,8 @@ const props = defineProps<{
   taskId?: string;
   /** It is a routine, which always repeats. One that exists keeps its workflow and its tags. */
   routine?: boolean;
+  /** On a phone the prompt is written at the foot of the window, with what is in the slot `send`. */
+  atFoot?: boolean;
 }>();
 const emit = defineEmits<{ submit: [] }>();
 
@@ -76,6 +81,9 @@ const options = useOptions(() => {
 const had = new Set(form.value.files.map((f) => f.id));
 const fileAt = (file: AttachedFile) => (props.taskId && had.has(file.id) ? fileOf(`/tasks/${props.taskId}`, file) : unsent(file));
 
+const FROM_ISSUE: MenuItem[] = [{ id: 'issue', label: 'Issue…', icon: 'issue' }];
+const issues = ref<InstanceType<typeof IssuePicker> | null>(null);
+const phone = useMedia(PHONE);
 const prompt = ref<InstanceType<typeof FilesField> | null>(null);
 defineExpose({
   focus: () => prompt.value?.focus(),
@@ -92,11 +100,21 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="task-form" @keydown="onKeydown">
-    <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" bare quiet :at="fileAt" :rows="6" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]">
-      <IssuePicker v-if="fromIssue" v-model:about="form.about" v-model:prompt="form.prompt" />
-      <label v-if="splits" class="task-form__split"><input v-model="form.split" type="checkbox"> Create {{ plural(splits, 'task') }}, one per paragraph</label>
-    </FilesField>
+  <div class="task-form" :class="{ 'task-form--foot': phone && atFoot }" @keydown="onKeydown">
+    <AtFoot v-slot="{ there }" :stays="!atFoot">
+      <slot v-if="there" name="error" />
+      <FilesField
+        ref="prompt" v-model="form.prompt" v-model:files="form.files" bare quiet :at="fileAt" :rows="there ? 1 : 6" label="Prompt" placeholder="Describe the task"
+        :sources="[fileSource, taskTexts]" :more="there && fromIssue ? FROM_ISSUE : []" @attach="issues?.show()"
+      >
+        <template v-if="there && splits" #with><SplitChoice v-model="form.split" :into="splits" /></template>
+        <template #default="{ resting }">
+          <IssuePicker v-if="fromIssue" ref="issues" v-model:about="form.about" v-model:prompt="form.prompt" />
+          <SplitChoice v-if="!there && splits" v-model="form.split" :into="splits" class="task-form__split" />
+          <slot v-if="there && !resting" name="send" />
+        </template>
+      </FilesField>
+    </AtFoot>
     <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
     <RequirementsField v-if="options.shows('criteria')" v-model="form.criteria" v-model:open="options.open.criteria" :sources="[fileSource]" />
 

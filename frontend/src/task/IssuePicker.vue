@@ -8,6 +8,7 @@ import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import { useIsAtFoot } from '../ui/foot';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import SearchList from '../ui/SearchList.vue';
@@ -20,6 +21,13 @@ const workspace = useOpenWorkspaceStore();
 const places = computed(() => placesOf(workspace.state));
 
 const open = ref(false);
+function show() {
+  taking.clearError();
+  open.value = true;
+}
+/** There it is one of what the field can add, and is opened by whoever draws that menu. */
+const atFoot = useIsAtFoot();
+defineExpose({ show });
 const words = ref('');
 const anchor = ref<HTMLElement | null>(null);
 
@@ -57,7 +65,7 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
 <template>
   <span ref="anchor" class="issue-picker">
     <button v-if="pasted" type="button" class="btn quiet" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Loading…' : 'Import issue' }}</button>
-    <button v-else type="button" class="btn quiet" aria-haspopup="listbox" :aria-expanded="open" @click="taking.clearError(); open = !open"><AppIcon name="issue" :size="14" /> From issue</button>
+    <button v-else-if="!atFoot" type="button" class="btn quiet" aria-haspopup="listbox" :aria-expanded="open" @click="open ? open = false : show()"><AppIcon name="issue" :size="14" /> From issue</button>
   </span>
   <p v-if="taking.error.value && !open" class="issue-picker__error" role="alert">{{ taking.error.value }}</p>
   <SearchList v-model:open="open" v-model:words="words" wide :anchor="anchor" :items="found" label="Find an issue" placeholder="Search, #123 or link" list-label="Issues" @choose="taking.run($event.key)">
