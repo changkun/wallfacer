@@ -12,7 +12,7 @@ affects:
   - frontend/src/chat/
   - frontend/src/comments/CommentForm.vue
   - frontend/src/agents/AgentEditor.vue
-  - frontend/src/settings/SystemPromptsEditor.vue
+  - frontend/src/settings/PromptRow.vue
 effort: large
 created: 2026-12-25
 updated: 2026-12-29
