@@ -32,7 +32,10 @@ const saving = useAction(async (id: Automation, on: boolean) => {
     <li v-for="a in possible" :key="a.id">
       <span>
         <span class="row-title">{{ a.label }}</span>
-        <span v-if="stopped.has(a.id)" class="state state-warn" :title="stopped.get(a.id)">Stopped by an error, tries again soon</span>
+        <details v-if="stopped.has(a.id)">
+          <summary class="state state-warn">Stopped by an error, tries again soon</summary>
+          <p>{{ stopped.get(a.id) }}</p>
+        </details>
         <span v-else class="row-help">{{ rules.against(a.id) ? `Off by a rule of ${rules.against(a.id)}` : a.help }}</span>
       </span>
       <AppSwitch :on="automation[a.id]" :label="a.label" hide-label :busy="saving.busy(a.id)" :disabled="!!rules.against(a.id)" @change="saving.run(a.id, $event)" />
@@ -63,5 +66,14 @@ const saving = useAction(async (id: Automation, on: boolean) => {
 }
 .automation-switches .row-title {
   white-space: normal;
+}
+.automation-switches summary {
+  cursor: pointer;
+}
+.automation-switches details p {
+  margin: 4px 0 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
 }
 </style>

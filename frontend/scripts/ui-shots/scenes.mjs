@@ -430,7 +430,7 @@ export const SCENES = {
   'card-menu': { at: '/board', open: press('More for “Report of the month”') },
   'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: press(/^Automation/) },
-  'automation-stopped': { at: '/board', before: rests, open: press(/^Automation/) },
+  'automation-stopped': { at: '/board', before: rests, open: steps(press(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },

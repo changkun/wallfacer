@@ -917,6 +917,9 @@ Before you update:
 - A page that is open follows when somebody edits, adds or removes the file of an agent or a
   workflow, as it did when that was changed in Wallfacer.
 
+- The error that has stopped a part of the automation opens with a press. It was only in a tooltip,
+  which a phone and the keyboard do not reach.
+
 - After a switch to another workspace, its comments no longer show the error of the one before.
 
 - A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the

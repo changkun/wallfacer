@@ -69,7 +69,11 @@ describe('the automation', () => {
     await press('Automation: a part has stopped');
     const steps = () => [...document.querySelectorAll('.automation-switches li')].map((li) => li.textContent).filter((t) => t!.includes('Stopped'));
     expect(steps()).toEqual([expect.stringMatching(/^Submit\s*Stopped by an error, tries again soon/)]);
-    expect(document.querySelector('[title="disk full"]')?.textContent).toContain('Stopped');
+    const why = document.querySelector('details')!;
+    expect(why.open).toBe(false);
+    why.querySelector('summary')!.click();
+    expect(why.open).toBe(true);
+    expect(why.textContent).toMatch(/disk full$/);
     // One that is off does nothing, so it has not stopped either.
     await now(rests('auto-sync'));
     expect(steps()).toEqual([]);
