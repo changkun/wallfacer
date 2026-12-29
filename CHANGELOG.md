@@ -301,13 +301,14 @@ Before you update:
   passed. The card says how many. You can merge it all the same, or tell the agent what is missing.
 
 - **Hooks run at three moments of every task**: **After checkout**, such as `npm ci`, before the
-  agent starts; **When the agent is done**, such as `make test`; and **Before merging**, such as
+  agent starts; **Agent done**, such as `make test`; and **Before merging**, such as
   `make check`. When one fails, the agent reads why and goes on working.
 
 - **Hooks also run after a merge and after a release**, for example to deploy or to publish. They
   run in a new copy of what was merged, one merge after the other. Passwords and keys come from a
   file that you name, and are hidden in the output. A failed hook leaves the task done: the card
-  names the hook, and **Run again** repeats it. Instead of a command, a new task can begin there.
+  names the hook, and **Run again** repeats it. A release waits until the hooks that follow it are
+  allowed. Instead of a command, a new task can begin there.
 
 - **A hook is a command, or an agent with instructions of yours**, such as "Check that every new
   option is documented". A workspace can have several, and a repository can have others. They are
