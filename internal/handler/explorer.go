@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/relpath"
-	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/page"
@@ -378,7 +377,7 @@ func (b *Board) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 		}
 		entries = append(entries, taskPromptEntry{
 			TaskID:    t.ID.String(),
-			Title:     cmp.Or(t.Title, sanitize.Truncate(t.Prompt, 80)),
+			Title:     t.Label(),
 			Status:    string(t.Status),
 			UpdatedAt: t.UpdatedAt.UTC(),
 		})
