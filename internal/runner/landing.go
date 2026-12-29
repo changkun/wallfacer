@@ -674,7 +674,7 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 	case hooks.Stopped:
 		return end.err
 	case hooks.Impossible:
-		return forPerson(store.ProblemCheck, end.err, "The check `%s` did not finish in %s.", line, p.name())
+		return forPerson(store.ProblemCheck, end.err, "The check `%s` could not run in %s.", line, p.name())
 	}
 	onto := p.name()
 	if !p.plain {

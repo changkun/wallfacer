@@ -131,7 +131,11 @@ func Publish(t testing.TB, dir string) (origin string) {
 // that they have from now on, as git config does.
 func Configure(t testing.TB, dir string, settings ...string) {
 	t.Helper()
-	file := filepath.Join(dir, ".git", "config")
+	repo := filepath.Join(dir, ".git")
+	if link, err := os.ReadFile(repo); err == nil { // the copy of a task has a file that names its repository
+		repo = strings.TrimSpace(strings.TrimPrefix(string(link), "gitdir: "))
+	}
+	file := filepath.Join(repo, "config")
 	content, err := os.ReadFile(file)
 	must(t, err)
 	lines := strings.SplitAfter(string(content), "\n")
