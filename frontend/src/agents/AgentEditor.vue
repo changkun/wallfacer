@@ -18,6 +18,7 @@ import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { bodyOf, FILES, type AgentForm } from './agentForm';
 import { alone } from './definitions';
+import MarkField from './MarkField.vue';
 import NameFields from './NameFields.vue';
 import { shortNameFor } from './shortName';
 import TryDialog from './TryDialog.vue';
@@ -83,7 +84,9 @@ const trying = ref(false);
 
 <template>
   <PageFrame :title="form.title">
-    <template #name><NameFields v-model:name="form.title" v-model:description="form.description" placeholder="Name of the agent" about="What it does, for a list" /></template>
+    <template #name><NameFields v-model:name="form.title" v-model:description="form.description" placeholder="Name of the agent" about="What it does, in one line">
+      <template #mark><MarkField v-model="form.icon" :name="form.title" /></template>
+    </NameFields></template>
     <template #actions>
       <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save the changes first' : undefined" @click="trying = true">Try it</button>
       <button type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>

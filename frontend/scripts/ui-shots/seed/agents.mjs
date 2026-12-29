@@ -5,6 +5,7 @@ import { join } from 'node:path';
 const AGENTS = {
   planner: `slug: planner
 title: Planner
+icon: plan
 description: Reads the code and writes down the steps, without changing a file.
 prompt_tmpl: |-
   Read the code that the task is about. Write a plan of at most seven steps.
@@ -14,6 +15,7 @@ capabilities:
 `,
   'second-reader': `slug: second-reader
 title: Second reader
+icon: search
 description: Reads the changes as somebody who has not seen the task.
 prompt_tmpl: |-
   Read the changes in the working copy. Say what you do not understand, and

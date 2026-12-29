@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Makes an agent: the person says what it should be good at, and an agent writes the first
-// draft of it. Or they fill in the form themselves.
+// draft of it. Or they begin with a template, or with an empty form.
 import { ref, shallowRef } from 'vue';
 import { ApiError } from '../api/client';
 import type { AnswerProblem } from '../api/types.gen';
@@ -11,12 +11,14 @@ import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { drafted, newAgent, type AgentForm } from './agentForm';
 import AgentEditor from './AgentEditor.vue';
+import TemplateCards from './TemplateCards.vue';
+import { formOfTemplate, type Template } from './templates';
 
-defineProps<{ taken: ReadonlySet<string> }>();
+const props = defineProps<{ taken: ReadonlySet<string>; template?: Template }>();
 const emit = defineEmits<{ saved: [slug: string] }>();
 
 const purpose = ref('');
-const start = shallowRef<AgentForm | null>(null);
+const start = shallowRef<AgentForm | null>(props.template ? formOfTemplate(props.template) : null);
 
 const writing = useAction(async () => {
   try {
@@ -40,6 +42,7 @@ const byHand = () => { start.value = { ...newAgent(), prompt: purpose.value.trim
       </button>
       <button type="button" class="btn quiet" :disabled="writing.busy()" @click="byHand">Fill it in myself</button>
     </div>
+    <TemplateCards class="new-agent__templates" />
   </PageFrame>
 </template>
 
@@ -48,6 +51,9 @@ const byHand = () => { start.value = { ...newAgent(), prompt: purpose.value.trim
   margin: 12px 0 0;
   font-size: var(--fs-base);
   color: var(--err-ink);
+}
+.new-agent__templates {
+  margin-top: 36px;
 }
 .new-agent__ways {
   display: flex;

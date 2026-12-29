@@ -12,7 +12,7 @@ import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { isWorking } from '../task/open/live';
 import AppIcon from '../ui/AppIcon.vue';
-import { USUAL } from './definitions';
+import { hasRun, workflowOfTask } from './usage';
 
 const props = defineProps<{
   workflow: string;
@@ -25,7 +25,7 @@ const FIRST = 8;
 const tasks = useTaskStore();
 const now = useNow();
 const all = computed(() => tasks.tasks
-  .filter((t) => t.kind !== 'routine' && t.steps?.length && (t.flow_id || USUAL) === props.workflow)
+  .filter((t) => hasRun(t) && workflowOfTask(t) === props.workflow)
   .sort((a, b) => instant(b.created_at) - instant(a.created_at)));
 const every = ref(false);
 const listed = computed(() => (every.value ? all.value : all.value.slice(0, FIRST)));

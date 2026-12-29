@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The workflows and the agents, and the one that the address names.
+// The workflows and the agents, or the one that the address names.
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { AGENTS, agentLink, agentsIn, newLink, workflowLink } from '../lib/links';
@@ -7,12 +7,14 @@ import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
-import PageList from '../ui/PageList.vue';
 import { useResource } from '../ui/resource';
+import AppIcon from '../ui/AppIcon.vue';
+import AgentsOverview from './AgentsOverview.vue';
 import AgentView from './AgentView.vue';
 import DefinitionProblems from './DefinitionProblems.vue';
 import { USUAL, useDefinitions } from './definitions';
 import NewAgent from './NewAgent.vue';
+import { templateOf } from './templates';
 import { copyOf, newWorkflow, workflowOf } from './workflow';
 import WorkflowView from './WorkflowView.vue';
 
@@ -30,29 +32,15 @@ const own = computed(() => agents.value.filter((a) => !a.every_task));
 const usual = computed(() => workspace.state?.workspace.workflow || USUAL);
 const taken = { agent: computed(() => new Set(agents.value.map((a) => a.slug))), workflow: computed(() => new Set(flows.value.map((f) => f.slug))) };
 
-/** What the address names; the page itself shows the workflow of new tasks. */
-const asked = computed(() => {
-  const { what, slug, from } = agentsIn(route.path);
-  if (what) return { what, slug, from };
-  return { what: 'workflow' as const, slug: (flows.value.find((f) => f.slug === usual.value) ?? flows.value[0])?.slug };
-});
+/** What the address names, and nothing for the page itself. */
+const asked = computed(() => agentsIn(route.path));
+const template = computed(() => templateOf(route.query.template));
 const from = computed(() => asked.value.from);
 const named = computed(() => asked.value.slug ?? from.value);
 const flow = computed(() => (asked.value.what === 'workflow' ? flows.value.find((f) => f.slug === named.value) : undefined));
 const agent = computed(() => (asked.value.what === 'agent' ? agents.value.find((a) => a.slug === named.value) : undefined));
 
-const groups = computed(() => [
-  {
-    name: 'Workflows', add: { id: 'new workflow', label: 'New workflow', to: newLink('workflow') },
-    entries: flows.value.map((f) => ({ id: `workflow ${f.slug}`, label: f.name || f.slug, to: workflowLink(f.slug), note: f.slug === usual.value ? 'Default' : undefined })),
-  },
-  {
-    name: 'Agents', add: { id: 'new agent', label: 'New agent', to: newLink('agent') },
-    entries: own.value.map((a) => ({ id: `agent ${a.slug}`, label: a.title || a.slug, to: agentLink(a.slug) })),
-  },
-  { name: 'For every task', entries: agents.value.filter((a) => a.every_task).map((a) => ({ id: `agent ${a.slug}`, label: a.title || a.slug, to: agentLink(a.slug) })) },
-]);
-const open = computed(() => (asked.value.slug ? `${asked.value.what} ${asked.value.slug}` : `new ${asked.value.what}`));
+const open = computed(() => [asked.value.what, asked.value.slug ?? 'new', from.value, template.value?.id].join(' '));
 
 async function saved(what: 'workflow' | 'agent', slug: string) {
   await reload();
@@ -66,29 +54,37 @@ async function deleted() {
 </script>
 
 <template>
-  <PageList label="Agents and workflows" choice="Agent or workflow" :groups="groups" :open="open">
-    <template v-if="!all.data.value" #instead><LoadState :of="all" failed="The agents and workflows could not be loaded." /></template>
-    <div v-if="problems.error.value" class="definitions"><LoadState :of="problems" failed="Whether every file of an agent or a workflow could be used is not known." /></div>
-    <DefinitionProblems v-else-if="problems.data.value?.length" class="definitions" :problems="problems.data.value" :busy="all.loading.value || problems.loading.value" @again="reload" />
+  <div class="agents">
+    <RouterLink v-if="asked.what" class="btn quiet agents__back" :to="AGENTS"><AppIcon name="chevron-left" :size="14" /> Agents and workflows</RouterLink>
+    <LoadState v-if="problems.error.value" class="agents__problems" :of="problems" failed="Whether every file of an agent or a workflow could be used is not known." />
+    <DefinitionProblems v-else-if="problems.data.value?.length" class="agents__problems" :problems="problems.data.value" :busy="all.loading.value || problems.loading.value" @again="reload" />
 
-    <template v-if="all.data.value">
-      <WorkflowView
-        v-if="asked.what === 'workflow' && (flow || !named)" :key="`${open} ${from}`"
-        :start="!flow ? newWorkflow() : from ? copyOf(flow) : workflowOf(flow)" :builtin="flow?.builtin && !from" :agents="own" :taken="taken.workflow.value" :usual="flow?.slug === usual"
-        @saved="saved('workflow', $event)" @copy="router.push(newLink('workflow', asked.slug))" @deleted="deleted"
-      />
-      <AgentView
-        v-else-if="agent" :key="`${open} ${from}`" :slug="agent.slug" :name="agent.title" :copy="!!from" :taken="taken.agent.value" :flows="flows"
-        @saved="saved('agent', $event)" @copy="router.push(newLink('agent', agent.slug))" @deleted="deleted"
-      />
-      <NewAgent v-else-if="asked.what === 'agent' && !named" :taken="taken.agent.value" @saved="saved('agent', $event)" />
-      <PageFrame v-else :title="asked.what === 'agent' ? 'This agent is gone' : 'This workflow is gone'" description="Its file has been deleted or renamed." />
-    </template>
-  </PageList>
+    <div v-if="!all.data.value" class="agents__problems"><LoadState :of="all" failed="The agents and workflows could not be loaded." :lines="8" /></div>
+    <AgentsOverview v-else-if="!asked.what" :agents="agents" :flows="flows" :usual="usual" />
+    <WorkflowView
+      v-else-if="asked.what === 'workflow' && (flow || !named)" :key="`${open} ${from}`"
+      :start="!flow ? newWorkflow() : from ? copyOf(flow) : workflowOf(flow)" :builtin="flow?.builtin && !from" :agents="own" :taken="taken.workflow.value" :usual="flow?.slug === usual"
+      @saved="saved('workflow', $event)" @copy="router.push(newLink('workflow', asked.slug))" @deleted="deleted"
+    />
+    <AgentView
+      v-else-if="agent" :key="`${open} ${from}`" :slug="agent.slug" :name="agent.title" :copy="!!from" :taken="taken.agent.value" :flows="flows"
+      @saved="saved('agent', $event)" @copy="router.push(newLink('agent', agent.slug))" @deleted="deleted"
+    />
+    <NewAgent v-else-if="asked.what === 'agent' && !named" :key="`${open} ${from}`" :template="template" :taken="taken.agent.value" @saved="saved('agent', $event)" />
+    <PageFrame v-else :title="asked.what === 'agent' ? 'This agent is gone' : 'This workflow is gone'" description="Its file has been deleted or renamed." />
+  </div>
 </template>
 
 <style scoped>
-.definitions {
+.agents {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.agents__back {
+  margin: 16px 0 -8px 20px;
+}
+.agents__problems {
   margin: 16px 28px 0;
 }
 </style>

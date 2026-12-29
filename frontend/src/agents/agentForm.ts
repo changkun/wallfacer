@@ -9,6 +9,8 @@ export type Files = 'change' | 'read' | 'none';
 export interface AgentForm {
   title: string;
   description: string;
+  /** The name of its icon, or '' for the first letter of its name. */
+  icon: string;
   model: string;
   /** A program that its file names, until another model is chosen. */
   harness: string;
@@ -26,11 +28,11 @@ export function filesOf({ capabilities: has }: Pick<Agent | AgentDraft, 'capabil
 }
 
 export function newAgent(): AgentForm {
-  return { title: '', description: '', model: '', harness: '', files: 'change', prompt: '' };
+  return { title: '', description: '', icon: '', model: '', harness: '', files: 'change', prompt: '' };
 }
 export function formOf(agent: Agent): AgentForm {
   return {
-    title: agent.title, description: agent.description ?? '', model: agent.model ?? '', harness: agent.harness ?? '',
+    title: agent.title, description: agent.description ?? '', icon: agent.icon ?? '', model: agent.model ?? '', harness: agent.harness ?? '',
     files: filesOf(agent), prompt: agent.prompt_tmpl ?? '',
   };
 }
@@ -43,7 +45,7 @@ export function bodyOf(form: AgentForm, slug: string, from?: Agent) {
   const asks: string[] = form.files === 'change' ? [WRITE] : form.files === 'read' ? [READ] : [];
   const capabilities = [...asks, ...has.filter((c) => c !== READ && c !== WRITE)];
   return {
-    slug, title: form.title.trim(), description: form.description.trim(), model: form.model, harness: form.harness,
+    slug, title: form.title.trim(), description: form.description.trim(), icon: form.icon, model: form.model, harness: form.harness,
     prompt_tmpl: form.prompt, prompt_template_name: from && !from.builtin ? from.prompt_template_name ?? '' : '',
     multiturn: from?.multiturn ?? false, capabilities,
   } satisfies BodyOf<'PUT /api/agents/{slug}'>;

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Agent, Flow, FlowStep } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -42,7 +42,14 @@ async function open<Call extends string>(at = '/agents', answers?: Answers<Call>
   return { ...await show({ components: { AgentsPage, Toaster }, template: '<AgentsPage /><Toaster />' }, { pinia, at }), server };
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
-const list = () => document.querySelector('nav[aria-label="Agents and workflows"]')!;
+const overview = () => document.querySelector('main[aria-label="Agents and workflows"]')!;
+const section = (name: string) => document.querySelector(`section[aria-label="${name}"]`)!;
+const cardsOf = (name: string) => [...section(name).querySelectorAll('h3')].map(wordsOf);
+/** Back to all of them, and on to one. */
+async function goTo(name: RegExp) {
+  await press('Agents and workflows');
+  if (document.querySelector('main[aria-label="Agents and workflows"]')) await press(name, overview());
+}
 const drawing = () => document.querySelector('[aria-label="Drawing of the workflow"]')!;
 const menu = () => document.querySelector('[role="menu"]')!;
 const heading = () => textIn(field('Name'));
@@ -57,15 +64,78 @@ async function answer(yes: boolean) {
   return message;
 }
 
-test('workflows and agents are listed by what they are called, and those of every task apart', async () => {
+test('workflows and the agents of the person are cards, and those that come with Wallfacer are not', async () => {
   await open();
-  const groups = [...list().querySelectorAll('section')].map((s) => [wordsOf(s.querySelector('h2')!), ...[...s.querySelectorAll('.page-list__name')].map(wordsOf)]);
-  expect(groups).toEqual([
-    ['Workflows', 'ImplementDefault', 'Review twice', 'Team'],
-    ['Agents', 'Implementation', 'Pathfinder', 'Careful critic', 'Spare'],
-    ['For every task', 'Title'],
-  ]);
+  expect(cardsOf('Workflows')).toEqual(['Implement', 'Review twice', 'Team']);
+  expect(cardsOf('Your agents')).toEqual(['Pathfinder', 'Careful critic', 'Spare']);
   expect(text()).not.toMatch(/review-twice|\bimpl\b|\bscout\b|opencode/);
+});
+
+test('a card says who works in the workflow and who can send the work back', async () => {
+  await open('/agents', { 'GET /api/flows': [REVIEW, TEAM, { ...REVIEW, slug: 'judged', steps: [step('impl', 'Implementation'), step('critic', 'Careful critic', { back_to: 'impl', at_most: 3 })] }] });
+  expect([...section('Workflows').querySelectorAll('svg[role="img"].flow')].map((d) => d.getAttribute('aria-label'))).toEqual([
+    'Pathfinder, then Implementation and Careful critic',
+    'Implementation, Pathfinder hand work to each other',
+    'Implementation, then Careful critic. Careful critic can send the work back',
+  ]);
+});
+
+test('a card makes its workflow the one for new tasks', async () => {
+  const { server } = await open('/agents', { 'PUT /api/workspaces/w1': {}, 'GET /api/workspaces': { workspaces: [] } });
+  expect(section('Workflows').textContent).toContain('Default');
+  expect(() => control('Use “Implement”')).toThrow();
+  await press('Use “Review twice”');
+  expect(server.sent('PUT /api/workspaces/w1')).toEqual([{ workflow: 'review-twice' }]);
+});
+
+test('a card counts the runs and says how they ended', async () => {
+  useTaskStore().replace([
+    aTask({ id: 'r1', status: 'done', flow_id: 'team', steps: [{ agent: 'scout', turn: 1, outcome: 'not_passed' }, { agent: 'scout', turn: 2, outcome: 'done' }] }),
+    aTask({ id: 'r2', status: 'failed', flow_id: 'team', steps: [{ agent: 'impl', turn: 1, outcome: 'failed' }] }),
+    aTask({ id: 'r3', status: 'backlog', flow_id: 'team', steps: [] }),
+  ]);
+  await open();
+  const card = (of: string, name: RegExp) => control(name, section(of)).closest('li')!;
+  expect(wordsOf(card('Workflows', /^Team/))).toContain('2 runs');
+  expect(card('Workflows', /^Team/).querySelector('.runs')!.getAttribute('aria-label')).toBe('The last 2 runs: 1 done, 1 failed');
+  // The last thing that it did in the task counts.
+  expect(card('Your agents', /^Pathfinder/).querySelector('.runs')!.getAttribute('aria-label')).toBe('The last 1 run: 1 done');
+  expect(wordsOf(card('Your agents', /^Spare/))).not.toContain('run');
+});
+
+test('a template opens as a whole agent, and nothing is saved before the person does it', async () => {
+  const { server, router } = await open();
+  await press(/^Bug hunter/, section('Templates'));
+  expect(heading()).toBe('Bug hunter');
+  expect(control('Only reads').getAttribute('aria-pressed')).toBe('true');
+  expect(textIn(field('Instructions')).length).toBeGreaterThan(400);
+  expect(server.sent('POST /api/agents')).toHaveLength(0);
+  await press('Save');
+  expect(server.sent('POST /api/agents')[0]).toMatchObject({ slug: 'bug-hunter', icon: 'bug', capabilities: ['workspace.read'] });
+  expect(router.currentRoute.value.path).toBe('/agents/agent/bug-hunter');
+});
+
+test('a template that was used is not offered again', async () => {
+  await open('/agents', { 'GET /api/agents': [...AGENTS, agent('bug-hunter', 'Bug hunter')] });
+  expect(cardsOf('Templates')).not.toContain('Bug hunter');
+  expect(cardsOf('Templates')).toContain('Reviewer');
+});
+
+test('without agents of their own a person sees where to begin', async () => {
+  const { router } = await open('/agents', { 'GET /api/agents': [AGENTS[0]] });
+  expect(wordsOf(section('Your agents'))).toContain('No agents of your own yet');
+  await press('New agent');
+  expect(router.currentRoute.value.path).toBe('/agents/new/agent');
+});
+
+test('the icon of an agent is chosen in its form', async () => {
+  const { server } = await open('/agents/agent/scout');
+  await press('Icon');
+  expect(control('First letter of the name').getAttribute('aria-pressed')).toBe('true');
+  await press('Magnifier');
+  expect(document.querySelector('[aria-label="Icons"]')).toBeNull();
+  await press('Save');
+  expect(server.sent('PUT /api/agents/scout')[0]).toMatchObject({ icon: 'search' });
 });
 
 test('a list that could not be loaded is not called empty', async () => {
@@ -79,23 +149,14 @@ test('files that could not be used are named with the reason', async () => {
   expect(alerts()[0]).toContain('Workflow nightly.yaml line 3: did not find expected key');
 });
 
-test('the page begins with the workflow of new tasks, and the address names any other', async () => {
+test('a card opens its workflow, and the way back leads to all of them', async () => {
   const { router } = await open('/agents');
-  expect(document.querySelector('h1')!.textContent).toBe('Implement');
-  await press(/^Review twice/, list());
+  await press(/^Review twice/, overview());
   expect(router.currentRoute.value.path).toBe('/agents/workflow/review-twice');
   expect(heading()).toBe('Review twice');
-  await press(/^Team/, list());
+  await goTo(/^Team/);
   expect(control('How the agents share the work').textContent).toContain('and hand it on to each other');
   expect(textIn(field('How often in a row'))).toBe('4');
-});
-
-test('where the page is narrow, a choice has the names, and what makes a new one', async () => {
-  windowIs(390);
-  const { router } = await open('/agents/workflow/team');
-  await press('Agent or workflow');
-  await press(/^New agent/, document.querySelector('[role="listbox"]')!);
-  expect(router.currentRoute.value.path).toBe('/agents/new/agent');
 });
 
 test('what is gone is said to be gone', async () => {
@@ -151,7 +212,7 @@ test('a workflow goes back to a fixed order for good', async () => {
 
 test('a new workflow is put together on the drawing and saved under a short name', async () => {
   const { server, router } = await open();
-  await press('New workflow', list());
+  await press('New workflow');
   expect(control('Save').title).toBe('Give the workflow a name.');
   await fill(field('Name'), 'Scout first');
   await press('Put an agent in here', drawing());
@@ -176,7 +237,7 @@ test('the order changes with the agent that is chosen', async () => {
 });
 
 test('a copy that the server refuses stays with the reason', async () => {
-  await open('/agents', { 'POST /api/flows': new Refusal(409, 'There is already a file for this workflow, and it cannot be read.', 'flow_file_taken') });
+  await open('/agents/workflow/implement', { 'POST /api/flows': new Refusal(409, 'There is already a file for this workflow, and it cannot be read.', 'flow_file_taken') });
   await press('Make a copy');
   expect(heading()).toBe('Implement (copy)');
   await fill(field('Name'), 'Mine');
@@ -192,19 +253,19 @@ test('a changed workflow is not left without a question', async () => {
   await settle();
   expect(await answer(false)).toBe('What you changed in this workflow is lost.');
   expect(router.currentRoute.value.path).toBe('/agents/workflow/review-twice');
-  await press(/^Team/, list());
+  await goTo(/^Team/);
   await answer(false);
   expect(heading()).toBe('Review three times');
-  await press(/^Team/, list());
+  await press('Agents and workflows');
   await answer(true);
-  expect(heading()).toBe('Team');
+  expect(cardsOf('Workflows')).toContain('Review twice');
 });
 
 test('a workflow is deleted after a question, and a built-in one cannot be', async () => {
   const { server, router } = await open('/agents/workflow/implement');
   await press('More for the workflow');
   expect(() => control('Delete', menu())).toThrow();
-  await press(/^Review twice/, list());
+  await goTo(/^Review twice/);
   await press('More for the workflow');
   await press('Delete', menu());
   expect(await answer(true)).toContain('one agent does the work from then on');
@@ -248,7 +309,7 @@ test('a run is put on the drawing', async () => {
 
 test('an agent has a page, and gets another model in the place of the program in its file', async () => {
   const { server, router } = await open();
-  await press(/^Pathfinder/, list());
+  await press(/^Pathfinder/, overview());
   expect(router.currentRoute.value.path).toBe('/agents/agent/scout');
   expect(textIn(field('Instructions'))).toBe('Look first.');
   expect(control(/^Model:/).title).toContain('Other providers');
@@ -282,7 +343,7 @@ test('an agent that a workflow uses is not deleted', async () => {
   expect(wordsOf([...document.querySelectorAll('section')].find((s) => s.textContent!.startsWith('Used in'))!)).toContain('Review twice, Team');
   await press('More for the agent');
   expect(control(/^Delete/, menu()).getAttribute('aria-disabled')).toBe('true');
-  await press(/^Spare/, list());
+  await goTo(/^Spare/);
   await press('More for the agent');
   await press('Delete', menu());
   await answer(true);

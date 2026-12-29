@@ -8,13 +8,26 @@ const description = defineModel<string>('description', { required: true });
 
 <template>
   <div class="name-fields">
-    <h1><input v-model="name" type="text" class="name-fields__name" aria-label="Name" :placeholder="placeholder" autocomplete="off"></h1>
-    <input v-model="description" type="text" class="name-fields__about" :aria-label="about" :placeholder="about" autocomplete="off">
+    <div v-if="$slots.mark" class="name-fields__mark"><slot name="mark" /></div>
+    <div class="name-fields__texts"><h1><input v-model="name" type="text" class="name-fields__name" aria-label="Name" :placeholder="placeholder" autocomplete="off"></h1>
+    <input v-model="description" type="text" class="name-fields__about" :aria-label="about" :placeholder="about" autocomplete="off"></div>
   </div>
 </template>
 
 <style scoped>
-.name-fields > h1 {
+.name-fields {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.name-fields__mark {
+  flex: none;
+}
+.name-fields__texts {
+  flex: 1;
+  min-width: 0;
+}
+.name-fields h1 {
   margin: 0;
   font-size: inherit;
 }
