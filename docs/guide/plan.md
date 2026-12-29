@@ -15,7 +15,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, both are behind a button above the text.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
-In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **What comes next** above the list to [what you can go on with](#what-comes-next).
+In a window narrower than 900 pixels, the list and the open page take turns: the arrow at the top left leads back to the list, and **What comes next** above the list to [what you can go on with](#what-comes-next).
 
 In a workspace without specs, **Write a spec** opens the chat with `/create`. Add what it is about and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
 
