@@ -1,6 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
+import { h } from 'vue';
+import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
+import Topbar from '../shell/Topbar.vue';
 import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
 import { date, time } from '../lib/format';
@@ -454,6 +456,13 @@ test('a narrow screen has three days of the week, from the one that was asked fo
   expect(asked()).toEqual(['2027-01-09', '2027-01-12']);
   await press('Today');
   expect(router.currentRoute.value.query.day).toBe(dateField(today));
+});
+
+test.each([[1200, true], [700, false]])('the days of the week are in a bar of %i pixels: %s', async (width, inBar) => {
+  windowIs(width);
+  serve({ 'GET /api/schedule': { calendars: CALENDARS, events: [], problems: [] } satisfies Schedule, 'GET /api/flows': [], 'GET /routines/runs': { runs: [] } });
+  await show({ render: () => [h(Topbar), h(SchedulePage)] }, { pinia, at: '/schedule?tab=week' });
+  expect(document.querySelector('header')!.contains(control(/^(The week after|Later days)$/))).toBe(inBar);
 });
 
 test('the agenda goes on with the next day that has something, and says when nothing follows', async () => {

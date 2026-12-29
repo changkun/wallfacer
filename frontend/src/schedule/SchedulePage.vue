@@ -16,6 +16,8 @@ import RoutineList from '../routines/RoutineList.vue';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import { barWidth } from '../ui/bar';
+import InBar from '../ui/InBar.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
@@ -33,6 +35,8 @@ const TABS = [{ id: 'agenda', label: 'Agenda' }, { id: 'week', label: 'Week' }, 
 const DAYS = 14;
 /** Calendars are read 60 days ahead. */
 const KNOWN_DAYS = 61;
+/** From this width on the bar has room for the week beside the tabs. */
+const WEEK_IN_BAR = 860;
 const CALENDARS = '/settings?tab=calendars';
 
 const route = useRoute();
@@ -112,21 +116,23 @@ function saved(event?: EditableEvent) {
 </script>
 
 <template>
-  <PageFrame title="Schedule" width="full" :fill="inWeek">
+  <PageFrame width="full" :fill="inWeek">
     <template #actions>
-      <button v-if="route.query.tab === 'routines'" type="button" class="btn" @click="routine = 'new'"><AppIcon name="add" :size="13" /> New routine</button>
-      <button v-else type="button" class="btn" @click="writing = {}"><AppIcon name="add" :size="13" /> New entry</button>
+      <button v-if="route.query.tab === 'routines'" type="button" class="btn quiet" aria-label="New routine" @click="routine = 'new'"><AppIcon name="add" :size="14" /> <span class="topbar__word">New routine</span></button>
+      <button v-else type="button" class="btn quiet" aria-label="New entry" @click="writing = {}"><AppIcon name="add" :size="14" /> <span class="topbar__word">New entry</span></button>
     </template>
-    <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS">
+    <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS" of-page>
       <RoutineList v-if="tab === 'routines'" @open="routine = $event" />
       <div v-else class="schedule" :class="tab">
         <div class="schedule__list">
-          <div v-if="tab === 'week'" class="schedule__week">
-            <button type="button" class="icon-btn sm" :title="few ? 'Earlier days' : 'The week before'" :aria-label="few ? 'Earlier days' : 'The week before'" @click="toWeek(addDays(week, -span))"><AppIcon name="chevron-left" :size="15" /></button>
-            <button type="button" class="icon-btn sm" :title="few ? 'Later days' : 'The week after'" :aria-label="few ? 'Later days' : 'The week after'" @click="toWeek(addDays(week, span))"><AppIcon name="chevron-right" :size="15" /></button>
-            <span>{{ date(week, now) }} to {{ date(addDays(week, span - 1), now) }}</span>
-            <button v-if="week !== weekOf(today)" type="button" class="btn quiet" @click="toWeek(today)">Today</button>
-          </div>
+          <InBar v-if="tab === 'week'" place="beside" :off="barWidth < WEEK_IN_BAR">
+            <div class="schedule__week">
+              <button type="button" class="icon-btn sm" :title="few ? 'Earlier days' : 'The week before'" :aria-label="few ? 'Earlier days' : 'The week before'" @click="toWeek(addDays(week, -span))"><AppIcon name="chevron-left" :size="15" /></button>
+              <button type="button" class="icon-btn sm" :title="few ? 'Later days' : 'The week after'" :aria-label="few ? 'Later days' : 'The week after'" @click="toWeek(addDays(week, span))"><AppIcon name="chevron-right" :size="15" /></button>
+              <span>{{ date(week, now) }} to {{ date(addDays(week, span - 1), now) }}</span>
+              <button v-if="week !== weekOf(today)" type="button" class="btn quiet" @click="toWeek(today)">Today</button>
+            </div>
+          </InBar>
           <LoadState v-if="runs.error.value" :of="runs" failed="The runs of routines could not be loaded." />
           <LoadState :of="schedule" failed="The events could not be loaded.">
             <p v-for="p in schedule.data.value?.problems" :key="p.account" class="schedule__problem" role="status">
@@ -183,8 +189,11 @@ function saved(event?: EditableEvent) {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 8px;
-  font-weight: var(--fw-medium);
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.schedule__list > .schedule__week {
+  margin: 0 0 8px;
 }
 .schedule__week > span {
   margin: 0 8px 0 4px;
