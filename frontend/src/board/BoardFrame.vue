@@ -53,6 +53,7 @@ function goTo(i: number) {
   gap: var(--sp-4);
   padding: var(--sp-4) var(--sp-5) var(--sp-5);
   overflow-x: auto;
+  overscroll-behavior-y: contain;
 }
 .board__jump {
   display: none;

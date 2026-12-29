@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { useRoute } from 'vue-router';
-import { control, press, show, stores } from '../../tests/page';
+import { control, press, show, stores, windowIs } from '../../tests/page';
 import PageList from './PageList.vue';
 
 const to = (id: string) => ({ path: '/book', query: { page: id } });
@@ -36,10 +36,13 @@ it('opens another part at its top, and the way back leads to the last one', asyn
 });
 
 it('has the same names in a choice for a narrow page', async () => {
+  windowIs(390);
   const { host } = await show(Book, { pinia: stores(), at: '/book?page=one' });
+  expect(list()).toBeNull();
   await press('Page of the book');
   const options = document.querySelector('[role="listbox"]')!;
   await press(/^Three/, options);
   expect(host.textContent).toContain('open: three');
-  expect(control('Page of the book').textContent).toContain('Three');
+  await press('Page of the book');
+  expect(control(/^Three/, document.querySelector('[role="listbox"]')!).getAttribute('aria-selected')).toBe('true');
 });

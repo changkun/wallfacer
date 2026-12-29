@@ -7,10 +7,12 @@ import { shortPath } from '../lib/workspaceName';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppIcon from '../ui/AppIcon.vue';
+import { usePageHeading } from '../ui/bar';
 import FolderChooser from './FolderChooser.vue';
 import WorkspacesProblem from './WorkspacesProblem.vue';
 import { useOpenFolder } from './openFolder';
 
+usePageHeading(() => true);
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
 const openFolder = useOpenFolder();

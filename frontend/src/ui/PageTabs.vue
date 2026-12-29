@@ -1,13 +1,17 @@
 <script setup lang="ts" generic="K extends string">
 // The tabs of a page and what the open one holds. The address names the open
-// tab, so a link can lead to it and a reload stays on it.
+// tab, so a link can lead to it and a reload stays on it. Those of a whole page
+// are in the bar beside its name.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import InBar from './InBar.vue';
 import { vMarker } from './motion';
 
 const props = defineProps<{
   label: string;
   tabs: readonly { id: K; label: string }[];
+  /** They are those of the whole page. */
+  ofPage?: boolean;
 }>();
 
 const route = useRoute();
@@ -45,12 +49,14 @@ async function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="list" v-marker class="tabs page-tabs" role="tablist" :aria-label="label" @keydown="onKey">
-    <button
-      v-for="t in tabs" :key="t.id" type="button" class="tab" :class="{ on: t.id === open.id }" role="tab"
-      :aria-selected="t.id === open.id" :tabindex="t.id === open.id ? 0 : -1" @click="select(t.id)"
-    >{{ t.label }}</button>
-  </div>
+  <InBar place="beside" :off="!ofPage">
+    <div ref="list" v-marker class="tabs page-tabs" :class="{ 'page-tabs--bar': ofPage }" role="tablist" :aria-label="label" @keydown="onKey">
+      <button
+        v-for="t in tabs" :key="t.id" type="button" class="tab" :class="{ on: t.id === open.id }" role="tab"
+        :aria-selected="t.id === open.id" :tabindex="t.id === open.id ? 0 : -1" @click="select(t.id)"
+      >{{ t.label }}</button>
+    </div>
+  </InBar>
   <div role="tabpanel" class="page-panel" :aria-label="open.label"><slot :tab="open.id" /></div>
 </template>
 
@@ -60,5 +66,16 @@ async function onKey(e: KeyboardEvent) {
   margin: 0 0 16px -10px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+.page-tabs--bar {
+  min-width: 0;
+  margin: 0;
+  overflow-y: hidden;
+}
+.page-tabs--bar > .tab {
+  height: 28px;
+}
+.topbar--tight .page-tabs--bar > .tab {
+  padding-inline: 7px;
 }
 </style>

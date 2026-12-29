@@ -1,104 +1,135 @@
 /* --- Topbar ---
    One 46px row at the top of the main card, over the page that scrolls beneath
-   it: crumb left, actions right. The
-   trail yields to the controls: every crumb segment stays on one line and
-   ellipsises, the actions never shrink. */
+   it: the name of the page, what is open in it, its tools, and what is at hand
+   everywhere. It is never two rows: what is open gives way first, and in a tight
+   bar the controls are icons without their words. */
 .topbar {
   height: var(--h-topbar);
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 0 12px 0 16px;
   position: relative;
   border-radius: calc(var(--r-xl) - 1px) calc(var(--r-xl) - 1px) 0 0;
   border-bottom: 1px solid var(--rule);
 }
-.topbar .topbar-menu {
+.topbar .topbar__menu {
   display: none;
 }
-.crumb {
+.topbar__name {
+  flex: none;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.topbar__name > a {
+  color: inherit;
+  text-decoration: none;
+}
+.topbar__name > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.topbar__beside,
+.topbar__tools {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: var(--fs-base);
-  color: var(--ink-2);
 }
-.crumb > * {
+.topbar__beside {
+  flex: 1 1 auto;
+}
+.topbar__beside:has(> .seg) {
+  flex-shrink: 0;
+}
+.topbar__tools {
+  flex: none;
+  justify-content: flex-end;
+}
+/* What can be narrower than it wants, such as a search, which has all the room of a tight bar. */
+.topbar__tools:has(> .topbar__yields) {
+  flex-shrink: 1;
+}
+.topbar .topbar__tools > .topbar__yields {
+  flex: 0 1 auto;
   min-width: 0;
+}
+.topbar__always {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* A hairline after what belongs to the page. */
+.topbar:has(> :is(.topbar__beside, .topbar__tools):not(:empty)) > .topbar__always {
+  padding-left: 9px;
+  border-left: 1px solid var(--rule);
+}
+/* Controls in the bar have one height. */
+.topbar .btn:not(.sm) {
+  height: 28px;
+  padding: 0 9px;
+  font-size: var(--fs-base);
+}
+/* The name of what is open gives way, and its tooltip has the rest. */
+.topbar__beside > .btn {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.topbar__beside > .btn > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.crumb > :first-child,
-.crumb .sep {
-  flex: none;
-}
-.crumb .sep {
-  color: var(--ink-4);
-}
-.crumb__project {
-  margin: 0 -8px;
-}
-.crumb .leaf {
-  color: var(--ink);
-  font-weight: var(--fw-medium);
-  max-width: 420px;
-  text-decoration: none;
-}
-.crumb a.leaf:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.topbar-actions {
-  margin-left: auto;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.topbar-page-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.topbar-page-actions:not(:empty) {
-  padding-right: 6px;
-  margin-right: 2px;
-  border-right: 1px solid var(--rule);
-}
-/* A page's search field sits in the actions row at a fixed comfortable width. */
-.topbar-page-actions .task-search-wrapper {
-  width: 280px;
+/* The words of a control that its icon and its name in aria-label stand for. */
+.topbar--tight .topbar__word {
+  display: none;
 }
 
 @media (max-width: 860px) {
   .topbar {
     padding: 0 8px;
-    gap: 4px;
+    gap: 6px;
     border-radius: 0;
   }
-  .topbar .topbar-menu {
+  .topbar .topbar__menu {
     display: inline-flex;
   }
-  /* The page is named in the navigation, and its controls need the room. */
-  .topbar:has(.topbar-page-actions) .crumb,
-  .topbar .topbar-help {
+  .topbar .topbar__help {
     display: none;
   }
-  .topbar-actions,
-  .topbar-page-actions {
-    gap: 2px;
-  }
-  .topbar:has(.topbar-page-actions) .topbar-actions,
-  .topbar-page-actions {
-    flex: 1;
-    min-width: 0;
-  }
-  .topbar-page-actions .task-search-wrapper {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-  }
+}
+.topbar--tight,
+.topbar--tight > :is(.topbar__beside, .topbar__tools) {
+  gap: 2px;
+}
+.topbar--tight > .topbar__always {
+  gap: 0;
+}
+.topbar--tight:has(> .topbar__tools > .topbar__yields) > .topbar__beside {
+  flex-grow: 0;
+}
+.topbar--tight > .topbar__tools:has(> .topbar__yields),
+.topbar--tight > .topbar__tools > .topbar__yields {
+  flex-grow: 1;
+}
+.topbar--tight > .topbar__name {
+  margin-right: 8px;
+}
+.topbar--tight:has(> :is(.topbar__beside, .topbar__tools):not(:empty)) > .topbar__always {
+  margin-left: 2px;
+  padding-left: 2px;
+}
+/* What is open names the page as well, and needs the room. */
+.topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__name:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

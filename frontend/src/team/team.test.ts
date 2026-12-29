@@ -25,8 +25,8 @@ import OpenBoardDialog from './OpenBoardDialog.vue';
 
 const Page = {
   components: { BoardPage, TaskDialogs, ConfirmDialog, Toaster, WorkspaceDialog, WorkspaceMenu, OpenBoardDialog },
-  setup() { useLiveTasks(); return { ui: useUiStore() }; },
-  template: '<WorkspaceMenu :collapsed="false" /><component :is="ui.topbarActions" /><BoardPage /><TaskDialogs /><WorkspaceDialog /><OpenBoardDialog /><ConfirmDialog /><Toaster />',
+  setup() { useLiveTasks(); },
+  template: '<WorkspaceMenu :collapsed="false" /><BoardPage /><TaskDialogs /><WorkspaceDialog /><OpenBoardDialog /><ConfirmDialog /><Toaster />',
 };
 
 let pinia: ReturnType<typeof stores>;

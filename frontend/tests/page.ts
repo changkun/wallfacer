@@ -5,7 +5,7 @@ import { createHead } from '@unhead/vue/client';
 import { afterEach, expect, vi } from 'vitest';
 import { createApp, h, nextTick, type App, type Component } from 'vue';
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router';
 import type { WorkspaceState } from '../src/api/types';
 import { useConnection } from '../src/lib/connection';
 import { inWorkspace, useOpenWorkspaceStore } from '../src/stores/openWorkspace';
@@ -190,11 +190,11 @@ export function stores() {
   return pinia;
 }
 
-/** Shows a component at an address. */
-export async function show(component: Component, options: { pinia: ReturnType<typeof stores>; props?: Record<string, unknown>; at?: string }) {
+/** Shows a component at an address. Without routes there is one page, which is empty. */
+export async function show(component: Component, options: { pinia: ReturnType<typeof stores>; props?: Record<string, unknown>; at?: string; routes?: readonly RouteRecordRaw[] }) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/:rest(.*)*', component: { template: '<div />' } }],
+    routes: options.routes ?? [{ path: '/:rest(.*)*', component: { template: '<div />' } }],
   });
   await router.push(options.at ?? '/board');
   const host = document.body.appendChild(document.createElement('div'));
@@ -207,6 +207,16 @@ export async function show(component: Component, options: { pinia: ReturnType<ty
   apps.push(app);
   await settle();
   return { host, router };
+}
+
+let restoreWidth = () => {};
+/** The window is this wide to the end of the test, and so is everything in it. */
+export function windowIs(width: number) {
+  restoreWidth();
+  const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+  restoreWidth = () => spy.mockRestore();
+  const limit = (query: string) => Number(/^\(max-width: (\d+)px\)$/.exec(query)?.[1] ?? -1);
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: width <= limit(query), addEventListener() {}, removeEventListener() {} }));
 }
 
 /** Lets answers arrive and the page follow them. */
@@ -297,6 +307,7 @@ afterEach(() => {
   document.body.innerHTML = '';
   localStorage.clear();
   vi.unstubAllGlobals();
+  restoreWidth();
   const found = warnings;
   warnings = [];
   expect(found).toEqual([]);

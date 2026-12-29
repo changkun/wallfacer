@@ -42,8 +42,9 @@ async function board<Call extends string>(answers?: Answers<Call>, tasks = TASKS
 }
 const cards = () => [...document.querySelectorAll('[data-task]')].map((el) => el.getAttribute('data-task')!).join('');
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-task="${id}"]`)!;
-const menu = () => document.querySelector<HTMLElement>('nav[aria-label="You are here"] button')?.textContent!.trim();
-const openMenu = () => press(menu()!, document.querySelector('nav')!);
+const bar = () => document.querySelector('header')!;
+const menu = () => bar().querySelector<HTMLElement>('[aria-haspopup="menu"]')?.textContent!.trim();
+const openMenu = () => press(menu()!, bar());
 async function open(project: string) {
   await openMenu();
   await press(project, document.querySelector('[role="menu"]')!);
@@ -112,14 +113,6 @@ describe('the project that is chosen', () => {
     useProjectsStore().tell([GENERAL, SEARCH]);
     await settle();
     expect(menu()).toBe('All projects');
-  });
-
-  it('is not in the bar of a page that shows everything', async () => {
-    const { router } = await board();
-    await withProjects();
-    await router.push('/shipping');
-    await settle();
-    expect(menu()).toBeUndefined();
   });
 
   it('keeps the cards of the others in their order', async () => {

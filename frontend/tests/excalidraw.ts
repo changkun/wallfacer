@@ -97,7 +97,7 @@ export const react = { createElement: (type: unknown, props: unknown) => ({ type
 export const reactDom = {
   createRoot: (host: HTMLElement) => {
     const board = new Board(host);
-    return { render: (el: { props: Props }) => board.open(el.props), unmount: () => { board.closed = true; } };
+    return { render: (el: { props: Props }) => board.open(el.props), unmount: () => { Object.assign(board, { closed: true, shapes: [] }); } };
   },
 };
 const part = Object.assign(() => null, { DefaultItems: {}, Hints: {}, Center: { Heading: null } });

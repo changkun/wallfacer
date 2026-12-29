@@ -1,5 +1,5 @@
-// The pages of the console: one source for the rail, the crumb in the top bar,
-// the window's title and the search, so a page has one name everywhere.
+// The pages of the console: one source for the rail, the top bar, the window's
+// title and the search, so a page has one name everywhere.
 import type { RouteLocation } from 'vue-router';
 import type { IconName } from '../ui/icons';
 import { AGENTS, BOARD, CHAT, FILES, NOTES, PLAN, SHIPPING } from '../lib/links';
@@ -41,7 +41,10 @@ export const PAGES: NavItem[] = [...WAY_PAGES, ...SHELF_PAGES, ...MENU_PAGES];
 const OF_PROJECTS = [BOARD, PLAN, CHAT, NOTES];
 export const showsProjects = (path: string) => OF_PROJECTS.includes(path);
 
-/** The page an address belongs to; a page of the docs belongs to Docs, and one of the settings without an entry of its own to Settings. */
+/** The page that an address is on or below. */
+export const pageAt = (path: string): NavItem | undefined => PAGES.find((i) => path === i.to || path.startsWith(`${i.to}/`));
+
+/** The entry of the navigation that an address belongs to: Analytics has one, and is one of the settings. */
 export function pageOf({ path, query }: Pick<RouteLocation, 'path' | 'query'>): NavItem | undefined {
-  return PAGES.find((i) => i.to === `${path}?tab=${query.tab}`) ?? PAGES.find((i) => path === i.to || path.startsWith(`${i.to}/`));
+  return PAGES.find((i) => i.to === `${path}?tab=${query.tab}`) ?? pageAt(path);
 }

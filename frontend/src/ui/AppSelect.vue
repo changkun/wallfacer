@@ -24,12 +24,14 @@ const props = withDefaults(defineProps<{
   title?: string;
   /** Shown when no option has the value. */
   placeholder?: string;
+  /** What the button says in place of the option that is chosen. */
+  text?: string;
   disabled?: boolean;
   /** Fills the width of its container. */
   block?: boolean;
   /** Without a frame, for the content of a page: words and an arrow. */
   small?: boolean;
-}>(), { ariaLabel: 'Select', placeholder: 'Select…', block: false });
+}>(), { ariaLabel: 'Select', placeholder: 'Select…', text: undefined, block: false });
 const emit = defineEmits<{ 'update:modelValue': [T] }>();
 
 const open = ref(false);
@@ -99,7 +101,7 @@ watch([open, at], async () => {
 <template>
   <span class="app-select" :class="{ 'app-select--block': block }">
     <SelectButton
-      ref="trigger" :text="options[selected]?.label" :placeholder="placeholder" :aria-label="ariaLabel" :title="title" :open="open" :list="id"
+      ref="trigger" :text="text ?? options[selected]?.label" :placeholder="placeholder" :aria-label="ariaLabel" :title="title" :open="open" :list="id"
       :disabled="disabled" :small="small" @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"
     />
     <!-- Outside the page's boxes, so that no card or dialog cuts the list off,

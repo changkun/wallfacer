@@ -2,28 +2,28 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import type { Workspace } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDockStore } from '../terminal/dock';
-import { control, openWorkspace, press, show, stores } from '../../tests/page';
+import { control, openWorkspace, press, show, stores, wordsOf } from '../../tests/page';
 import Topbar from './Topbar.vue';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
 describe('the top bar', () => {
-  it('names the workspace and the page', async () => {
+  it('names the page, and not the workspace, which the rail names', async () => {
     openWorkspace();
     useWorkspacesStore().workspaces = [{ id: 'one', name: 'demo', folders: ['/srv/demo'] } as Workspace];
     const { host, router } = await show(Topbar, { pinia, at: '/plan' });
-    expect(host.querySelector('.crumb')!.textContent).toBe('demo›Plan');
+    expect(wordsOf(host)).toBe('Plan');
+    expect(host.querySelector('h1')!.textContent).toBe('Plan');
     await router.push('/schedule');
     await nextTick();
-    expect(host.querySelector('.crumb')!.textContent).toBe('demo›Schedule');
+    expect(host.querySelector('h1')!.textContent).toBe('Schedule');
   });
 
   it('leads from what is below a page back to it', async () => {
-    const { router } = await show(Topbar, { pinia, at: '/shipping' });
+    const { host, router } = await show(Topbar, { pinia, at: '/shipping' });
     expect(() => control('Shipping')).toThrow();
     await router.push('/shipping/review?number=8');
     await nextTick();
@@ -31,20 +31,8 @@ describe('the top bar', () => {
     expect(router.currentRoute.value.fullPath).toBe('/shipping');
     await router.push('/settings?tab=analytics');
     await nextTick();
-    expect(document.querySelector('.crumb')!.textContent).toContain('Analytics');
-    expect(() => control('Analytics'), 'a page of the settings is below none').toThrow();
-  });
-
-  it('shows the controls of the page while it is there', async () => {
-    const ui = useUiStore();
-    const { host } = await show(Topbar, { pinia });
-    const controls = { template: '<i class="mine" />' };
-    ui.setTopbarActions(controls);
-    await nextTick();
-    expect(host.querySelector('.mine')).not.toBeNull();
-    ui.clearTopbarActions(controls);
-    await nextTick();
-    expect(host.querySelector('.mine')).toBeNull();
+    expect(wordsOf(host), 'the page has the name of its part').toBe('Settings');
+    expect(() => control('Settings'), 'a page of the settings is below none').toThrow();
   });
 
   it('opens and closes the terminal and the chat', async () => {

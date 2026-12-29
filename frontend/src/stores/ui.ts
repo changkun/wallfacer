@@ -1,7 +1,6 @@
-// What is open around the page: the dialogs and panels that any screen can ask
-// for, and the controls the page on screen puts in the top bar.
+// What is open around the page: the dialogs and panels that any screen can ask for.
 import { defineStore } from 'pinia';
-import { ref, shallowRef, type Component } from 'vue';
+import { ref, shallowRef } from 'vue';
 import type { TeamBoardHere } from '../api/types';
 import type { LookFile, RuleExcuse } from '../api/types.gen';
 
@@ -45,14 +44,6 @@ export const useUiStore = defineStore('ui', () => {
   // The board of the team for which a folder is asked.
   const openBoard = shallowRef<TeamBoardHere | null>(null);
 
-  // The page registers its controls when it mounts and clears them when it
-  // goes. Shallow, so that Vue does not make the component itself reactive.
-  const topbarActions = shallowRef<Component | null>(null);
-  function setTopbarActions(c: Component | null) { topbarActions.value = c; }
-  function clearTopbarActions(c?: Component) {
-    if (!c || topbarActions.value === c) topbarActions.value = null;
-  }
-
   // Tasks that have just been dispatched from a spec; the card of each shows
   // that once, also when the person comes to the board later.
   const dispatchedIds = ref<Set<string>>(new Set());
@@ -69,7 +60,6 @@ export const useUiStore = defineStore('ui', () => {
     showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive, editWorkspaceId, showSystemPrompts,
     switchingWorkspace, railOpen,
     newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showTrash,
-    topbarActions, setTopbarActions, clearTopbarActions,
     dispatchedIds, markDispatched, consumeDispatched,
   };
 });

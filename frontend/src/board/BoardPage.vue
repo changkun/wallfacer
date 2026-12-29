@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // The board, and the open task on top, which can be one of the team that is not on this
 // computer.
-import { computed, markRaw, onMounted, onUnmounted, toRef, watch } from 'vue';
+import { computed, onUnmounted, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import ProjectMenu from '../projects/ProjectMenu.vue';
-import { useProjectsStore } from '../projects/projects';
+import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -16,6 +15,7 @@ import TeamStanding from '../team/TeamStanding.vue';
 import TeamTask from '../team/TeamTask.vue';
 import { reason } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
+import InBar from '../ui/InBar.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useBoardStore } from './board';
 import BoardActions from './BoardActions.vue';
@@ -31,12 +31,8 @@ const board = useBoardStore();
 const ui = useUiStore();
 const dialog = useDialogStore();
 const team = useTeamStore();
-const projects = useProjectsStore();
 
-const controls = markRaw(BoardActions);
-onMounted(() => ui.setTopbarActions(controls));
 onUnmounted(() => {
-  ui.clearTopbarActions(controls);
   // The Back button leaves the page with a dialog open, which must not come back with it.
   ui.newTask = false;
   ui.showTrash = false;
@@ -90,11 +86,11 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 </script>
 
 <template>
+  <InBar place="tools"><BoardActions /></InBar>
   <main class="board-host">
+    <ProjectInBar class="board-host__project" />
     <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
     <template v-if="tasks.loaded">
-      <!-- In a narrow window the controls of the board take the place of the bar where it is otherwise. -->
-      <div v-if="projects.several" class="board-host__project"><ProjectMenu /></div>
       <TeamStanding />
       <UnreadTasks />
       <div v-if="isEmpty && !workspace.state?.workspace.team_board" class="board-host__offer"><TeamOffer /></div>
@@ -123,13 +119,6 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
   padding: var(--sp-3) var(--sp-5) 0;
 }
 .board-host__project {
-  display: none;
-}
-@media (max-width: 860px) {
-  .board-host__project {
-    display: block;
-    flex: none;
-    padding: var(--sp-3) var(--sp-4) 0;
-  }
+  padding: var(--sp-3) var(--sp-4) 0;
 }
 </style>

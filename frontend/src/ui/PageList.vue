@@ -1,11 +1,14 @@
 <script setup lang="ts" generic="K extends string">
 // A page of many parts: their names at its side, in groups, and the open one beside them.
-// Where the page is narrow, a choice above the open part has the names instead. What the
+// Where the page is narrow, its name in the bar opens a list of them instead. What the
 // caller listens to or sets as an attribute goes to the part that scrolls.
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router';
 import AppIcon from './AppIcon.vue';
 import AppSelect from './AppSelect.vue';
+import { nameInBar } from './bar';
+import InBar from './InBar.vue';
+import { useSize } from '../lib/useSize';
 
 const props = defineProps<{
   /** The name of the list. */
@@ -32,15 +35,24 @@ const reader = ref<HTMLElement | null>(null);
 defineExpose({ reader });
 
 const entries = computed(() => props.groups.flatMap((g) => [...g.entries, ...g.add ? [g.add] : []].map((e) => ({ ...e, group: g.name }))));
-const choices = computed(() => entries.value.map((e) => ({ value: e.id, label: e.label, hint: e.group })));
+const choices = computed(() => entries.value.map((e) => ({ value: e.id, label: e.label, group: e.group })));
 // Another part begins at its top, however far the last one was read.
 watch(() => props.open, () => reader.value?.scrollTo?.({ top: 0 }), { flush: 'post' });
+
+/** Beside the names, the open part would be narrower than on a phone. */
+const NARROW = 620;
+const root = ref<HTMLElement | null>(null);
+const size = useSize(root);
+const narrow = computed(() => size.width > 0 && size.width <= NARROW);
 const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
 </script>
 
 <template>
-  <div class="page-list under-bar">
-    <nav class="page-list__names" :aria-label="label">
+  <InBar v-if="narrow && choices.length" place="beside">
+    <AppSelect class="page-list__choice" small :aria-label="choice" :text="nameInBar || undefined" placeholder="Choose a page" :model-value="open" :options="choices" @update:model-value="go" />
+  </InBar>
+  <div ref="root" class="page-list under-bar">
+    <nav v-if="!narrow" class="page-list__names" :aria-label="label">
       <slot name="instead">
         <section v-for="g in groups" :key="g.name" :aria-label="g.name">
           <h2 class="eyebrow page-list__group">
@@ -57,10 +69,7 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
     </nav>
 
     <div ref="reader" class="page-list__open" tabindex="-1" v-bind="$attrs">
-      <AppSelect
-        v-if="choices.length" class="page-list__choice" block :aria-label="choice" placeholder="Choose a page"
-        :model-value="open" :options="choices" @update:model-value="go"
-      />
+      <div v-if="narrow && $slots.instead" class="page-list__instead"><slot name="instead" /></div>
       <slot />
     </div>
   </div>
@@ -72,7 +81,6 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
   min-height: 0;
   display: flex;
   background: var(--bg);
-  container: page-list / inline-size;
 }
 .page-list__names {
   flex: none;
@@ -139,17 +147,11 @@ const go = (id: K) => router.push(entries.value.find((e) => e.id === id)!.to);
   padding-top: var(--under-bar);
   scroll-padding-top: var(--under-bar);
 }
-.page-list__choice {
-  display: none;
+.page-list__choice :deep(button) {
+  color: var(--ink);
+  font-weight: var(--fw-medium);
 }
-/* Beside the names, the open part would be narrower than on a phone. */
-@container page-list (max-width: 620px) {
-  .page-list__names {
-    display: none;
-  }
-  .page-list__choice {
-    display: block;
-    margin: 12px 14px 0;
-  }
+.page-list__instead {
+  padding: 12px 14px 0;
 }
 </style>

@@ -1,25 +1,41 @@
 <script setup lang="ts">
-// The frame of a page that is not a canvas of its own: one heading, its
-// controls, and one of two widths. "reading" is for forms and lists, "full" for
-// tables and graphs. On a narrow screen the controls go under the heading. With
-// "fill" the page is at least as high as the window, and the panel of its tabs takes
-// what the heading leaves. A page whose name is changed in its place has the fields for
-// that in the slot "name". What a person has to see before the heading is in "before".
-withDefaults(defineProps<{ title: string; description?: string; width?: 'reading' | 'full'; fill?: boolean }>(), { width: 'reading' });
+// The frame of a page that is not a canvas of its own: its heading, its controls, and one
+// of two widths. "reading" is for forms and lists, "full" for tables and graphs. The bar
+// names the page, so there is a heading only for something else, such as the open agent;
+// without one the controls are in the bar. One that comes with what is loaded has its room
+// while the title is still the name of the page and something is said below it. On a narrow
+// screen the controls go under the heading. With "fill" the page is at least as high as the
+// window, and the panel of its tabs takes what the heading leaves. A page whose name is
+// changed in its place has the fields for that in the slot "name". What a person has to see
+// before the heading is in "before".
+import { computed, useSlots } from 'vue';
+import { nameInBar, usePageHeading } from './bar';
+import InBar from './InBar.vue';
+
+const props = withDefaults(defineProps<{ title?: string; description?: string; width?: 'reading' | 'full'; fill?: boolean }>(), {
+  title: '', description: '', width: 'reading',
+});
+const slots = useSlots();
+const heading = computed(() => (props.title === nameInBar.value ? '' : props.title));
+const comes = computed(() => !!props.description && props.title === nameInBar.value);
+const hasHead = computed(() => !!(heading.value || slots.name || (props.title && props.description)));
+usePageHeading(() => !!slots.name || !!heading.value.trim());
 </script>
 
 <template>
-  <main class="page" :class="[`page--${width}`, { 'page--fill': fill }]">
+  <main class="page" :class="[`page--${width}`, { 'page--fill': fill, 'page--headless': !hasHead }]">
     <slot name="before" />
-    <header class="page__head">
+    <header v-if="hasHead" class="page__head">
       <div class="page__name">
         <slot name="name">
-          <h1 class="page__title">{{ title }}</h1>
+          <h1 v-if="heading.trim()" class="page__title">{{ heading }}</h1>
+          <p v-else-if="heading || comes" class="page__title" aria-hidden="true">&nbsp;</p>
           <p v-if="description" class="page__about">{{ description }}</p>
         </slot>
       </div>
       <div v-if="$slots.actions" class="page__actions"><slot name="actions" /></div>
     </header>
+    <InBar v-else-if="$slots.actions" place="tools"><slot name="actions" /></InBar>
     <slot />
   </main>
 </template>
@@ -31,6 +47,9 @@ withDefaults(defineProps<{ title: string; description?: string; width?: 'reading
   width: 100%;
   margin: 0 auto;
   padding: 24px var(--page-side) 40px;
+}
+.page--headless {
+  padding-top: 16px;
 }
 .page--reading {
   max-width: 860px;
@@ -76,6 +95,9 @@ withDefaults(defineProps<{ title: string; description?: string; width?: 'reading
   .page {
     --page-side: 14px;
     padding: 16px var(--page-side) 32px;
+  }
+  .page--headless {
+    padding-top: 12px;
   }
 }
 </style>

@@ -43,6 +43,10 @@ function choose(id: string) {
   color: inherit;
   font-size: inherit;
 }
+/* It comes first beside the name of the page, also where it comes later than the rest. */
+.topbar__beside > .project-menu {
+  order: -1;
+}
 .project-menu > span {
   overflow: hidden;
   text-overflow: ellipsis;

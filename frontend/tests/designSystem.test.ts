@@ -111,11 +111,9 @@ describe('only bars are glass', () => {
   it('and is on the bars that a page scrolls beneath, nowhere else', () => {
     const users = walk(resolve(root, 'src'), '.vue').filter((f) => /\bfrost\b/.test(read(rel(f)).split(/<style[^>]*>/)[0])).map((f) => f.split('/').at(-1)).sort();
     expect(users).toEqual([
-      'BoardColumn.vue', 'ChatList.vue', 'ChatPage.vue', 'ChatWindow.vue', 'ConversationView.vue', 'OfflineBar.vue', 'ReadingView.vue',
+      'BoardColumn.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue', 'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
       'RecordingLine.vue', // the line that says that this window records
-      'ServerApp.vue',
       'TaskDialog.vue', // the field for the message, over the end of each tab
-      'Topbar.vue',
     ]);
   });
 
