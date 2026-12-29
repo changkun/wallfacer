@@ -62,7 +62,7 @@ async function answer(what: 'allowed' | 'never') {
     </section>
     <p v-if="answering.error.value" class="repo-hooks__fault" role="alert">{{ answering.error.value }}</p>
     <div class="repo-hooks__foot">
-      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :disabled="answering.busy()" @click="answer('never')">Ignore</button>
+      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :class="{ 'at-end': file.fault }" :disabled="answering.busy()" @click="answer('never')">Ignore</button>
       <button v-if="file.state !== 'allowed' && !file.fault" type="button" class="btn" :class="{ ghost: !asks }" :disabled="answering.busy()" @click="answer('allowed')">Allow</button>
     </div>
   </div>
@@ -70,11 +70,8 @@ async function answer(what: 'allowed' | 'never') {
 
 <style scoped>
 .repo-hooks {
-  gap: 8px;
   width: 100%;
-  min-height: var(--touch);
   background: none;
-  font-size: var(--fs-base);
   text-align: left;
 }
 .repo-hooks__file {
@@ -89,6 +86,7 @@ async function answer(what: 'allowed' | 'never') {
 .repo-hooks__state {
   flex: none;
   margin-left: auto;
+  margin-right: -8px; /* nearer to the arrow, which is of the same thing */
   color: var(--ink-3);
 }
 .repo-hooks__state--asks {
@@ -101,15 +99,15 @@ async function answer(what: 'allowed' | 'never') {
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
-  border-top: 0;
+  padding-block: 4px 16px;
   font-size: var(--fs-base);
   scroll-margin-top: 40px; /* the row */
 }
 h4 {
   margin: 0 0 4px;
   color: var(--ink-2);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
+  font-size: var(--fs-base);
+  font-weight: 400;
 }
 ol {
   margin: 0;

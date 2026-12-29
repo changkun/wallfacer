@@ -434,7 +434,7 @@ describe('what a component may set by itself', () => {
       'StoryLine.vue .happened__printed',
       'TaskPrompt.vue .prompt__raw',
       'WorkLine.vue code',
-      'WorkspaceHooks.vue .hook.mono, .hook-offer',
+      'WorkspaceHooks.vue .hook.mono, .btn.quiet.hook-offer',
       'base.css code, pre, samp',
       'markdown-field.css .md-code',
       'markdown-field.css .md-field .cm-line.md-block',
