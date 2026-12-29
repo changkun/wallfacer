@@ -17,10 +17,10 @@ import (
 // the workspace it works in.
 var (
 	failInvalidID = newFailure(http.StatusBadRequest, "invalid_id",
-		"The request does not name a task or routine. Reload the page and try again.")
+		"The task or routine was not found. Reload the page.")
 	failNoStreaming          = failures.NoStreaming
 	failFolderNotInWorkspace = newFailure(http.StatusBadRequest, "folder_not_in_workspace",
-		"This folder does not belong to the workspace. Reload the page and try again.")
+		"This folder is not in the workspace. Reload the page.")
 )
 
 // PathID reads the id in the address of a request. It answers the request

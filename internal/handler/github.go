@@ -17,31 +17,31 @@ import (
 
 var (
 	failGitHubUnavailable = newFailure(http.StatusBadGateway, "github_unavailable",
-		"GitHub did not answer as expected. Try again in a few minutes.")
+		"GitHub is not responding. Try again in a few minutes.")
 	failGitHubNotSetUp = newFailure(http.StatusServiceUnavailable, "github_not_set_up",
-		"This server has no connection to GitHub.")
+		"GitHub is not connected.")
 	failGitHubNotConnected = newFailure(http.StatusUnauthorized, "github_not_connected",
-		"Your account is not connected to GitHub. Connect it in the settings.")
+		"GitHub is not connected. Connect it in Settings › GitHub.")
 	failGitHubConnection = newFailure(http.StatusUnauthorized, "github_connection_ended",
-		"GitHub no longer accepts the connection to your account. Connect GitHub again in the settings.")
+		"The GitHub connection has expired. Reconnect it in Settings › GitHub.")
 	failGitHubRateLimit = newFailure(http.StatusTooManyRequests, "github_rate_limit",
-		"GitHub takes no more requests from your account for now. Try again later.")
+		"GitHub's request limit is reached. Try again later.")
 	failGitHubForbidden = newFailure(http.StatusForbidden, "github_forbidden",
-		"The connection to GitHub may not do this in the repository. Choose the repository in the settings, or ask its owner for access.")
+		"Wallfacer has no access to do this in the repository. Add the repository in Settings › GitHub, or ask its owner.")
 	failGitHubNotFound = newFailure(http.StatusNotFound, "github_not_found",
-		"GitHub has no such repository, or the connection does not reach it. Choose the repository in the settings.")
+		"The repository was not found on GitHub, or Wallfacer has no access to it. Add it in Settings › GitHub.")
 	failGitHubRefused = newFailure(http.StatusConflict, "github_refused",
-		"GitHub did not accept this. A pull request needs a pushed branch with commits that the base branch lacks.")
+		"GitHub rejected the request. A pull request needs a pushed branch with new commits.")
 	failGitHubNoApp = newFailure(http.StatusConflict, "github_no_app",
-		"No GitHub App is set. Enter the client ID of one in the settings first.")
+		"No GitHub App is set up. Enter its client ID in Settings › GitHub.")
 	failGitHubAppRefused = newFailure(http.StatusConflict, "github_app_refused",
-		"GitHub gives no code for this app. Check its client ID, and that the device flow is switched on in its settings on GitHub.")
+		"GitHub rejected this app. Check its client ID, and that device flow is enabled in its settings on GitHub.")
 	failGitHubNotRead = newFailure(http.StatusInternalServerError, "github_connection_not_read",
-		"The connection to GitHub could not be read. The server log has the reason.")
+		"The GitHub connection could not be read. See the server log.")
 	failGitHubNotDisconnected = newFailure(http.StatusInternalServerError, "github_not_disconnected",
-		"The connection to GitHub could not be removed. The server log has the reason.")
+		"GitHub could not be disconnected. See the server log.")
 	failGitHubAppAddress = newFailure(http.StatusBadRequest, "github_app_address",
-		"The address of a GitHub Enterprise Server begins with https:// and has nothing after the name of the machine.")
+		"Enter the address of a GitHub Enterprise Server, such as https://github.example.com.")
 )
 
 // SetGitHub gives the handler the connection to GitHub. Without one, nothing here

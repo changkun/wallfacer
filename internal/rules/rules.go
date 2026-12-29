@@ -125,13 +125,13 @@ var (
 
 var (
 	failRepository = failure.New(http.StatusUnprocessableEntity, "rule_repository_invalid",
-		"One of the repositories cannot be read. Write it as github.com/acme/tally, or github.com/acme/* for all of an owner.")
+		"Enter repositories as github.com/acme/tally, or github.com/acme/* for all repositories of an owner.")
 	failValue = failure.New(http.StatusUnprocessableEntity, "rule_invalid",
-		"One of the rules has a value that does not exist. Choose one of those that are offered.")
+		"A rule has an unknown value. Choose one from the list.")
 	failApart = failure.New(http.StatusUnprocessableEntity, "rules_exclude_each_other",
-		"Another person can only look at work in a pull request, so it cannot land by a push.")
+		"Review by another person needs a pull request, so work cannot land with a direct push.")
 	failPath = failure.New(http.StatusUnprocessableEntity, "rule_path_invalid",
-		"One of the paths names nothing. Write them as in a .gitignore file, for example migrations/ or *.sql, without .. and without !.")
+		"One of the patterns is not valid. Use the format of .gitignore, such as migrations/ or *.sql, without .. or !.")
 )
 
 // Failure returns the answer to an error of [Rules.Tidy], and false for any other.

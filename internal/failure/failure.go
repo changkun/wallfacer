@@ -86,17 +86,17 @@ func (f Failure) wrong() string {
 // What every server can answer.
 var (
 	Internal = New(http.StatusInternalServerError, "internal",
-		"The request could not be completed. The server log has the reason.")
+		"Something went wrong. See the server log.")
 	BodyTooLarge = New(http.StatusRequestEntityTooLarge, "body_too_large",
 		"The request is too large.")
 	InvalidBody = New(http.StatusBadRequest, "invalid_body",
-		"The request is not in the expected form.")
+		"The request is not valid.")
 	SignInRequired = New(http.StatusUnauthorized, "sign_in_required",
 		"Sign in to do this.")
 	ForeignOrigin = New(http.StatusForbidden, "foreign_origin",
-		"This request came from another website and was refused.")
+		"This request came from another website and was blocked.")
 	NoStreaming = New(http.StatusInternalServerError, "streaming_unsupported",
-		"Live updates do not work over this connection. Reload the page to see changes.")
+		"Live updates are not available. Reload the page to see changes.")
 )
 
 // Answer answers a request with f. The cause is the developer's account of what

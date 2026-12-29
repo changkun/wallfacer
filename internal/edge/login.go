@@ -18,7 +18,7 @@ var (
 	// /login and the org switch answer with this when the authorization-code
 	// sign-in cannot complete on this instance.
 	failRedirectSignInOff = failure.New(http.StatusServiceUnavailable, "redirect_sign_in_unavailable",
-		"Sign-in by browser redirect is off because Wallfacer is not running on its configured port. Sign in with a device code from the account menu, or restart Wallfacer when that port is free.")
+		"Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.")
 	failSignInNotConfigured = failure.New(http.StatusServiceUnavailable, "sign_in_not_configured",
 		"Sign-in is not set up on this server.")
 )

@@ -218,7 +218,7 @@ describe('the text', () => {
   });
 
   it('says what is wrong when the file is gone', async () => {
-    files[`${WS}/specs/gone.md`] = new Refusal(404, 'This file or folder does not exist any more. Reload the list of files.', 'file_not_found');
+    files[`${WS}/specs/gone.md`] = new Refusal(404, 'This file or folder no longer exists. Reload the list.', 'file_not_found');
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/gone.md');
     expect(alerts()[0]).toContain('The spec could not be opened. There is no file at this path.');
     expect(alerts()[0]).not.toContain('list of files');

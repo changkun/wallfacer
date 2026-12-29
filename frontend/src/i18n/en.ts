@@ -11,5 +11,5 @@ export const en: Record<string, string> = {
   'auth.device.error.expired': 'The code expired. Try again.',
   'auth.device.error.generic': 'Sign-in failed. Try again.',
   'auth.device.error.unreachable': 'latere.ai cannot be reached now. Try again.',
-  'auth.redirect_unavailable': 'Sign-in by browser redirect is off because Wallfacer is not running on its configured port. Sign in with a device code from the account menu, or restart Wallfacer when that port is free.',
+  'auth.redirect_unavailable': 'Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.',
 };

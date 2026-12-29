@@ -15,7 +15,7 @@ import (
 )
 
 var failTaskMoveAfter = newFailure(http.StatusConflict, "task_move_after_gone",
-	"The task it should follow is not in the backlog any more. Choose another place.")
+	"The task before it is no longer in the backlog. Choose another place.")
 
 // MoveTask answers POST …/tasks/{id}/move: it puts a backlog task right after
 // another one, or first when after is null.

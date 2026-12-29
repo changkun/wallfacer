@@ -27,9 +27,9 @@ type usageResponse struct {
 
 var (
 	failAnalyticsDays = newFailure(http.StatusUnprocessableEntity, "analytics_days_invalid",
-		"The number of days has to be a whole number from 0 to 3650. Use 0 for all time.")
+		"Enter a number of days from 0 to 3650. Use 0 for all time.")
 	failAnalyticsWorkspace = newFailure(http.StatusBadRequest, "analytics_folder_without_tasks",
-		"No task has worked in this folder. Choose another one.")
+		"No tasks have used this folder. Choose another one.")
 )
 
 // analyticsDays reads the days parameter of the analytics requests: how many

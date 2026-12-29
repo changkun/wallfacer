@@ -14,29 +14,29 @@ import (
 
 var (
 	failEventOnlyRead = failure.New(http.StatusConflict, "event_only_read",
-		"The events of this calendar can only be read here. Change them in the calendar itself.")
+		"This calendar is read-only here. Change the event in the calendar itself.")
 	failEventFixed = failure.New(http.StatusConflict, "event_fixed",
-		"This event has other people in it or is of a special kind. Change it in its calendar.")
+		"This event has guests or a special type. Change it in its calendar.")
 	failEventChanged = failure.New(http.StatusConflict, "event_changed",
-		"This event was changed elsewhere in the meantime. Open it again to see how it is now.")
+		"This event was changed elsewhere. Open it again to see the current version.")
 	failEventUnknown = failure.New(http.StatusBadGateway, "event_unknown",
-		"The calendar did not say whether it made the change. Look at the schedule before you try again.")
+		"The calendar did not confirm the change. Check the schedule before you try again.")
 	failEventUnreachable = failure.New(http.StatusBadGateway, "event_calendar_unreachable",
-		"The calendar does not answer. Nothing was changed. Try again later.")
+		"The calendar is not responding. The event was not changed. Try again later.")
 	failEventNotAllowed = failure.New(http.StatusConflict, "event_calendar_not_allowed",
-		"The calendar does not let Wallfacer in any more. The settings under Calendars say why.")
+		"Wallfacer no longer has access to this calendar. Reconnect it in Settings › Calendars.")
 	failEventCalendar = failure.New(http.StatusBadGateway, "event_calendar_failed",
-		"The calendar answered with an error. The server log has the reason.")
+		"The calendar returned an error. See the server log.")
 	failEventNotFound = failure.New(http.StatusNotFound, "event_not_found",
-		"This event does not exist or was deleted.")
+		"This event was not found. It may have been deleted.")
 	failEventNoTitle = failure.New(http.StatusUnprocessableEntity, "event_title_missing",
-		"The event has no title. Write what it is about.")
+		"Enter a title.")
 	failEventEndsEarly = failure.New(http.StatusUnprocessableEntity, "event_ends_early",
-		"The event ends before it begins. Choose another time.")
+		"The event ends before it starts. Change the time.")
 	failEventRepeat = failure.New(http.StatusUnprocessableEntity, "event_repeat",
-		"The event cannot be repeated like this. Choose a time, days of the week and a time zone.")
+		"The event cannot repeat like this. Choose a time, weekdays and a time zone.")
 	failEventReminder = failure.New(http.StatusUnprocessableEntity, "event_reminder",
-		"A reminder comes a week before the event at the earliest, and not after it has begun.")
+		"A reminder can be at most a week before the event, and not after it starts.")
 )
 
 // GetEvent handles GET /api/schedule/events/{id}: an event as it can be changed, with how

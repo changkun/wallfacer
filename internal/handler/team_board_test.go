@@ -538,7 +538,7 @@ func TestTeamBoard_Move(t *testing.T) {
 
 	begun := ada.makes(t, "begun", store.TaskStatusWaiting)
 	ada.card(id, "begun", anyCard)
-	wantReply(t, ada.post(mine["one"], "/move", toJSON(t, map[string]any{"after": begun})), http.StatusConflict, "is not in the backlog any more")
+	wantReply(t, ada.post(mine["one"], "/move", toJSON(t, map[string]any{"after": begun})), http.StatusConflict, "is no longer in the backlog")
 }
 
 // Whoever has written a task takes it back while nobody has it.

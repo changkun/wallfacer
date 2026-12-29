@@ -30,7 +30,7 @@ var (
 	failChatTwoSubjects = newFailure(http.StatusUnprocessableEntity, "chat_two_subjects",
 		"A message can be about a spec or about a task, but not about both.")
 	failChatModel = newFailure(http.StatusBadRequest, "chat_model_unusable",
-		"The model chosen for the chat is not ready. Connect its account in Settings > Models, then try again.")
+		"The model chosen for the chat is not ready. Connect its account in Settings › Models, then try again.")
 	failChatAboutTask = newFailure(http.StatusConflict, "chat_about_task",
 		"This chat is about a task. Start a new chat to work on specs.")
 	failChatAboutSpecs = newFailure(http.StatusConflict, "chat_about_specs",

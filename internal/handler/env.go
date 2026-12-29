@@ -343,21 +343,21 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 
 var (
 	failSettingsNumber = newFailure(http.StatusUnprocessableEntity, "settings_number_out_of_range",
-		"A number is outside the range of its setting. Enter a whole number within the range.")
+		"Enter a whole number within the allowed range.")
 	failSettingsRemove = newFailure(http.StatusUnprocessableEntity, "settings_remove_unknown",
 		"Only a saved token or key can be removed.")
 	failSettingsURL = newFailure(http.StatusUnprocessableEntity, "settings_url_invalid",
-		"This address cannot be used. Enter the full address of a public server, starting with https://.")
+		"Enter the full URL of a public server, starting with https://.")
 	failSettingsSecretStore = newFailure(http.StatusUnprocessableEntity, "settings_secret_store_unknown",
-		"Keys are kept in the settings file or in the keychain of your system. Choose one of the two.")
+		"Choose the settings file or the system keyring.")
 	failSettingsDay = newFailure(http.StatusUnprocessableEntity, "settings_day_invalid",
-		"This is not a time of day. Enter one like 08:30.")
+		"Enter a time such as 08:30.")
 	failSettingsAwake = newFailure(http.StatusServiceUnavailable, "settings_awake",
-		"This computer cannot be kept awake by Wallfacer. Change when it goes to sleep in the settings of the system.")
+		"Wallfacer cannot keep this computer awake. Change its sleep settings in the system.")
 	failSettingsNotRead = newFailure(http.StatusInternalServerError, "settings_not_read",
-		"The settings could not be read. Check that the file can be read and, if your keys are in the keychain of your system, that it is unlocked.")
+		"The settings could not be read. Check the permissions of the settings file, and that the system keyring is unlocked.")
 	failSettingsNotSaved = newFailure(http.StatusInternalServerError, "settings_not_saved",
-		"The settings could not be saved. Check that the settings file can be written, then try again.")
+		"The settings could not be saved. Check the permissions of the settings file.")
 )
 
 // noMaximum is the upper limit of a number that has none of its own. It keeps

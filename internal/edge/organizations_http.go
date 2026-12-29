@@ -19,15 +19,15 @@ import (
 
 var (
 	failServerAddress = failure.New(http.StatusUnprocessableEntity, "server_address_invalid",
-		"This is not the address of a server. It looks like https://wallfacer.example.com.")
+		"Enter a server address such as https://wallfacer.example.com.")
 	failServerNoSignIn = failure.New(http.StatusConflict, "server_without_sign_in",
-		"Nobody can sign in at this address, so nobody can confirm this computer there. Check the address, or ask whoever runs the server to turn on the sign-in.")
+		"This server has no sign-in, so the computer cannot be confirmed there. Check the address, or ask its administrator to set up a sign-in.")
 	failServerAway = failure.New(http.StatusBadGateway, "server_unreachable",
-		"The server does not answer. Check the address and your connection.")
+		"The server is not responding. Check the address and your connection.")
 	failOrganizationKept = failure.New(http.StatusInternalServerError, "organization_not_left",
-		"This computer has not left the organization.")
+		"Leaving the organization failed.")
 	failSwitchKept = failure.New(http.StatusInternalServerError, "servers_not_switched",
-		"The choice was not saved, so nothing has changed.")
+		"The setting was not saved.")
 )
 
 // connectionState is what a person has to know about the connection to a server.

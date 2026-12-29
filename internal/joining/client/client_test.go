@@ -97,7 +97,7 @@ func TestAwait_GetsOverAFault(t *testing.T) {
 }
 
 func TestAwait_EndsWithTheCode(t *testing.T) {
-	over := answering(t, says(http.StatusGone, `{"error":{"code":"join_over","message":"Nobody confirmed the code in time."}}`))
+	over := answering(t, says(http.StatusGone, `{"error":{"code":"join_over","message":"The code has expired."}}`))
 	if _, err := over.Await(t.Context(), joining.Offer{Seconds: 60}); !errors.Is(err, ErrLate) {
 		t.Errorf("the server says that it is over: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestAwait_EndsWithTheCode(t *testing.T) {
 	if _, err := waiting.Await(t.Context(), joining.Offer{Seconds: 1}); !errors.Is(err, ErrLate) {
 		t.Errorf("the time is over: %v", err)
 	}
-	refused := answering(t, says(http.StatusBadRequest, `{"error":{"code":"invalid_body","message":"The request is not in the expected form."}}`))
+	refused := answering(t, says(http.StatusBadRequest, `{"error":{"code":"invalid_body","message":"The request is not valid."}}`))
 	if _, err := refused.Await(t.Context(), joining.Offer{Seconds: 60}); err == nil || errors.Is(err, ErrLate) {
 		t.Errorf("the server refuses it: %v", err)
 	}

@@ -220,7 +220,7 @@ func (r *sessionRegistry) shownSession() (*terminalSession, bool) {
 }
 
 var failTerminalDisabled = failure.New(http.StatusForbidden, "terminal_disabled",
-	"The terminal is switched off on this server. Switch it on in the settings file to use it.")
+	"The terminal is turned off on this server. Turn it on in the settings file.")
 
 // HandleTerminalWS relays between a WebSocket connection and shells on this computer.
 func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) {

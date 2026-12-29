@@ -27,31 +27,31 @@ import (
 
 var (
 	failWorkspaceLimit = newFailure(http.StatusUnprocessableEntity, "workspace_limit_out_of_range",
-		"A limit has to be a whole number, 0 or more. Leave it empty to use the limit of the settings.")
+		"Enter a whole number, 0 or more. Leave it empty to use the default.")
 	failWorkspaceNotFound = newFailure(http.StatusNotFound, "workspace_not_found",
-		"This workspace does not exist or was deleted.")
+		"This workspace was not found. It may have been deleted.")
 	failWorkspaceNoFolder = newFailure(http.StatusBadRequest, "workspace_without_folder",
-		"A workspace needs at least one folder. Choose one.")
+		"Choose at least one folder.")
 	failWorkspaceFolderGone = newFailure(http.StatusBadRequest, "workspace_folder_invalid",
-		"A folder of the workspace is not on this computer, or its path is not complete. Choose another folder.")
+		"A folder of the workspace was not found on this computer. Choose another one.")
 	failShippingFolder = newFailure(http.StatusUnprocessableEntity, "shipping_folder_not_in_workspace",
-		"This repository is not in the workspace any more, so it has no choices of its own.")
+		"This repository is no longer in the workspace.")
 	failFolderPath = newFailure(http.StatusBadRequest, "folder_path_invalid",
-		"Enter the full path of the folder. It starts with /, with ~ or with the letter of a drive.")
+		"Enter the full path of the folder, such as ~/code/tally.")
 	failFolderNotFound = newFailure(http.StatusBadRequest, "folder_not_found",
-		"There is no folder at this path. Check how it is written.")
+		"No folder found at this path.")
 	failFolderIsFile = newFailure(http.StatusBadRequest, "folder_is_file",
-		"This path leads to a file. Enter the path of the folder that holds it.")
+		"This is a file. Enter the path of a folder.")
 	failFolderNotReadable = newFailure(http.StatusForbidden, "folder_not_readable",
-		"This folder cannot be read. Choose another one, or allow Wallfacer to read it.")
+		"This folder cannot be read. Check its permissions, or choose another one.")
 	failWorkspaceNotRead = newFailure(http.StatusInternalServerError, "workspace_not_read",
-		"The workspaces could not be read. The server log has the reason.")
+		"The workspaces could not be read. See the server log.")
 	failWorkspaceNotSaved = newFailure(http.StatusInternalServerError, "workspace_not_saved",
-		"The change to the workspace could not be saved. The server log has the reason.")
+		"The workspace could not be saved. See the server log.")
 	failWorkspaceNotOpened = newFailure(http.StatusInternalServerError, "workspace_not_opened",
-		"The workspace could not be opened. The server log has the reason.")
+		"The workspace could not be opened. See the server log.")
 	failWorkspaceNotDeleted = newFailure(http.StatusInternalServerError, "workspace_not_deleted",
-		"The workspace could not be deleted. The server log has the reason.")
+		"The workspace could not be deleted. See the server log.")
 )
 
 // failWorkspace answers a request whose change to a workspace was refused. had

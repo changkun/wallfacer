@@ -20,13 +20,13 @@ import (
 
 var (
 	failFilesInUse = newFailure(http.StatusConflict, "task_files_in_use",
-		"An agent, a review or a preview works with the files of this task now. Try again when it has ended.")
+		"The files of this task are in use by an agent, a review or a preview. Try again later.")
 	failFilesOnlyHere = newFailure(http.StatusConflict, "task_files_only_here",
-		"This task works in a copy of a folder without Git, so its files could not be brought back.")
+		"This task works in a copy of a folder without Git. Its files could not be restored after deleting them.")
 	failFilesNested = newFailure(http.StatusConflict, "task_files_nested",
-		"The agent has made a Git repository inside the working copy, and its files could not be brought back.")
+		"The working copy contains another Git repository. Its files could not be restored after deleting them.")
 	failStorage = newFailure(http.StatusInternalServerError, "storage_unreadable",
-		"The working copies of the tasks could not be read.")
+		"The working copies could not be read.")
 )
 
 // storage is what the working copies of the tasks take on the disk.

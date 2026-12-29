@@ -13,13 +13,13 @@ import (
 
 var (
 	failGitHubRepository = newFailure(http.StatusBadRequest, "github_repository_invalid",
-		"Name the repository as owner/name.")
+		"Enter the repository as owner/name.")
 	failGitHubPullIncomplete = newFailure(http.StatusBadRequest, "github_pull_incomplete",
-		"A pull request needs a title, its branch and the branch to merge it into.")
+		"A pull request needs a title, a branch and a base branch.")
 	failGitHubCommentNumber = newFailure(http.StatusBadRequest, "github_comment_number_missing",
-		"Give the number of the pull request or issue to comment on.")
+		"Enter the number of a pull request or issue.")
 	failPullCommentEmpty = newFailure(http.StatusBadRequest, "github_comment_empty",
-		"The comment is empty. Write something first.")
+		"Enter a comment.")
 )
 
 // splitRepo parses "owner/name". It answers the request when it returns false.

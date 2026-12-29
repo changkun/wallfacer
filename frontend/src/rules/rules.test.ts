@@ -118,7 +118,7 @@ describe('the settings of a workspace', () => {
     const dialog = await settings('one');
     expect(dialog.textContent).toContain('Rules of Acme');
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
-      expect.stringMatching(/^Work lands with a pull request \(no exceptions\) ?Work in app lands by a pull request, in place of what is chosen under Shipping\.$/), 'Commits record who accepted the work',
+      expect.stringMatching(/^Work lands with a pull request \(no exceptions\) ?In app, work lands by a pull request, overriding the Shipping setting\.$/), 'Commits record who accepted the work',
     ]);
   });
 

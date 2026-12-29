@@ -31,10 +31,10 @@ it('connects with a key, and then says whose it is', async () => {
 });
 
 it('keeps what was typed when Linear does not accept it', async () => {
-  await open(NOBODY, { 'PUT /api/linear': new Refusal(400, 'Linear does not accept this key.') });
+  await open(NOBODY, { 'PUT /api/linear': new Refusal(400, 'Linear rejected this API key.') });
   await fill(field('API key'), 'lin_api_1');
   await press('Connect');
-  expect(alerts()).toEqual(['Linear was not connected. Linear does not accept this key.']);
+  expect(alerts()).toEqual(['Linear was not connected. Linear rejected this API key.']);
   expect((field('API key') as HTMLInputElement).value).toBe('lin_api_1');
 });
 

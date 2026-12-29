@@ -110,7 +110,7 @@ describe('the open task', () => {
     await open({ status: 'done', about, issue_outcome: { at } });
     expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Closed$/);
     document.body.replaceChildren();
-    await open({ status: 'done', about, issue_outcome: { at, problem: 'Linear did not accept this.' } });
+    await open({ status: 'done', about, issue_outcome: { at, problem: 'Linear rejected the request.' } });
     expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Stays open\. Linear did not accept this\.$/);
   });
 

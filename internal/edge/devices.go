@@ -21,15 +21,15 @@ import (
 
 var (
 	failDeviceCode = failure.New(http.StatusForbidden, "device_code_wrong",
-		"This code is wrong or has ended. Show a new one in the settings on your computer.")
+		"This code is wrong or has expired. Create a new one in the settings on your computer.")
 	failDeviceNotFound = failure.New(http.StatusNotFound, "device_not_found",
-		"This device is not connected any more.")
+		"This device is no longer connected.")
 	failDevicesNotRead = failure.New(http.StatusInternalServerError, "devices_not_read",
-		"The other devices could not be read. The server log has the reason.")
+		"The devices could not be loaded. See the server log.")
 	failDevicesNotSaved = failure.New(http.StatusInternalServerError, "devices_not_saved",
-		"This could not be saved. The server log has the reason.")
+		"The change could not be saved. See the server log.")
 	failDeviceAddress = failure.New(http.StatusBadRequest, "device_address_wrong",
-		"This is not the address of a server. It begins with http:// or https:// and ends with the name or the port.")
+		"Enter a server address such as https://wallfacer.example.com, without a path.")
 )
 
 // cookieLasts is how long a browser keeps the key of a device; none keeps it longer.

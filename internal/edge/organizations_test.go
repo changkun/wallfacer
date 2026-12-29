@@ -253,7 +253,7 @@ func TestOrganizations_JoiningFails(t *testing.T) {
 			t.Errorf("the person is told %q, want %q", now.Failure, want)
 		}
 	}
-	fails("Nobody confirmed the code in time.")
+	fails("The code has expired.")
 	refused.Store(true)
 	fails("Ada has left.")
 	wantResponse(t, s.ask(http.MethodDelete, "/api/organizations/joining"), http.StatusOK, `"organizations":[]`)

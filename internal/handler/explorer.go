@@ -33,25 +33,25 @@ const maxFileWriteSize = 2 << 20
 
 var (
 	failFilePathMissing = newFailure(http.StatusBadRequest, "file_path_missing",
-		"No file or folder was named. Choose one in the list of files.")
+		"Choose a file or folder.")
 	failFileOutside = newFailure(http.StatusBadRequest, "file_outside_workspace",
-		"This file is outside the folder of the workspace, so it cannot be opened here.")
+		"This file is outside the workspace and cannot be opened here.")
 	failFileNotFound = newFailure(http.StatusNotFound, "file_not_found",
-		"This file or folder does not exist any more. Reload the list of files.")
+		"This file or folder no longer exists. Reload the list.")
 	failFileNotFolder = newFailure(http.StatusBadRequest, "file_not_folder",
-		"This is a file. Open a folder to see what is in it.")
+		"This is a file, not a folder.")
 	failFileIsFolder = newFailure(http.StatusBadRequest, "file_is_folder",
-		"This is a folder. Open one of the files in it.")
+		"This is a folder. Open a file in it.")
 	failFileUnreadable = newFailure(http.StatusInternalServerError, "file_unreadable",
-		"This file or folder could not be read. Check its permissions, then try again.")
+		"This file or folder could not be read. Check its permissions and try again.")
 	failFileTooLarge = newFailure(http.StatusRequestEntityTooLarge, "file_too_large",
-		"This file is too large for this editor. Open it in another one.")
+		"This file is too large to edit here. Open it in another editor.")
 	failFileProtected = newFailure(http.StatusBadRequest, "file_protected",
-		"The files in which git keeps its own data cannot be changed here.")
+		"Files in the .git folder cannot be changed here.")
 	failFileFolderMissing = newFailure(http.StatusBadRequest, "file_folder_missing",
-		"The folder of this file does not exist. Create the folder first.")
+		"The folder of this file does not exist. Create it first.")
 	failFileNotSaved = newFailure(http.StatusInternalServerError, "file_not_saved",
-		"The file could not be saved. Check its permissions and the free space on the disk, then try again.")
+		"The file could not be saved. Check its permissions and the free disk space.")
 	failFilePromptStatus = newFailure(http.StatusUnprocessableEntity, "file_prompt_status_invalid",
 		"Prompts are listed for tasks in the backlog and for waiting ones only.")
 )

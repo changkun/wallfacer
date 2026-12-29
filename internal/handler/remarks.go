@@ -18,7 +18,7 @@ import (
 )
 
 var failRemark = newFailure(http.StatusBadRequest, "task_remark_invalid",
-	"Write a message of at most 2,000 characters.")
+	"Enter a message of at most 2,000 characters.")
 
 // TakeRemark puts what a member of an organization says about a task on it, and reports
 // whether it is there now. It has to be one that they see.

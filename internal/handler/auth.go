@@ -18,11 +18,11 @@ import (
 
 var (
 	failNoSignIn = newFailure(http.StatusNotFound, "sign_in_unknown",
-		"Wallfacer cannot sign in to this account.")
+		"Signing in to this account is not supported.")
 	failNoProgram = newFailure(http.StatusConflict, "sign_in_not_installed",
-		"The program that signs in is not on this computer. Install it, then try again.")
+		"The command line tool of this account is not installed. Install it and try again.")
 	failSignInNotStarted = newFailure(http.StatusInternalServerError, "sign_in_not_started",
-		"The sign-in could not be started. The server log has the reason.")
+		"The sign-in could not be started. See the server log.")
 )
 
 // accountSignIn is with what the agents of an account get in to it, and how far a sign-in is

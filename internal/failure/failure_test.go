@@ -17,7 +17,7 @@ func TestAnswer(t *testing.T) {
 	r := httptest.NewRequest("GET", "/", nil)
 	w := httptest.NewRecorder()
 	failure.Internal.Answer(w, r, errors.New("the disk is full"))
-	const want = `{"error":{"code":"internal","message":"The request could not be completed. The server log has the reason.","details":{"reason":"the disk is full"}}}`
+	const want = `{"error":{"code":"internal","message":"Something went wrong. See the server log.","details":{"reason":"the disk is full"}}}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusInternalServerError || got != want {
 		t.Errorf("%d %s", w.Code, got)
 	}
@@ -33,7 +33,7 @@ func TestAnswer(t *testing.T) {
 func TestAnswerWith_KeepsTheCauseOutOfTheSentence(t *testing.T) {
 	w := httptest.NewRecorder()
 	failure.InvalidBody.AnswerWith(w, httptest.NewRequest("GET", "/", nil), errors.New("open /home/me/.wallfacer: no such file"), map[string]any{"task": "x"})
-	const want = `{"error":{"code":"invalid_body","message":"The request is not in the expected form.","details":{"reason":"open /home/me/.wallfacer: no such file","task":"x"}}}`
+	const want = `{"error":{"code":"invalid_body","message":"The request is not valid.","details":{"reason":"open /home/me/.wallfacer: no such file","task":"x"}}}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusBadRequest || got != want {
 		t.Errorf("%d %s", w.Code, got)
 	}

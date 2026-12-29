@@ -17,17 +17,17 @@ import (
 
 var (
 	failSlackAddress = failure.New(http.StatusBadRequest, "slack_address_wrong",
-		"This is not a webhook address of Slack. It begins with https://hooks.slack.com/services/.")
+		"Enter a Slack webhook URL. It starts with https://hooks.slack.com/services/.")
 	failSlackRefused = failure.New(http.StatusUnprocessableEntity, "slack_address_refused",
-		"Slack takes no messages at this address. Copy it again, or make a new one.")
+		"Slack rejected this webhook URL. Copy it again, or create a new one.")
 	failSlackUnavailable = failure.New(http.StatusBadGateway, "slack_unavailable",
-		"Slack did not answer as expected. Try again in a few minutes.")
+		"Slack is not responding. Try again in a few minutes.")
 	failSlackNotRead = failure.New(http.StatusInternalServerError, "slack_connection_not_read",
-		"The connection to Slack could not be read. The server log has the reason.")
+		"The Slack connection could not be read. See the server log.")
 	failSlackNotSaved = failure.New(http.StatusInternalServerError, "slack_not_saved",
-		"The address could not be saved. The server log has the reason.")
+		"The webhook URL could not be saved. See the server log.")
 	failSlackNotDisconnected = failure.New(http.StatusInternalServerError, "slack_not_disconnected",
-		"The connection to Slack could not be removed. The server log has the reason.")
+		"Slack could not be disconnected. See the server log.")
 )
 
 // tellAway has the person told over connection while they are away. What it returns has to

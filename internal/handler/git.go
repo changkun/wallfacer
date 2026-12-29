@@ -37,29 +37,29 @@ import (
 
 var (
 	failGitFolder = newFailure(http.StatusBadRequest, "git_folder_not_in_workspace",
-		"This folder does not belong to the workspace.")
+		"This folder is not in the workspace.")
 	failGitNoRepository = newFailure(http.StatusBadRequest, "git_no_repository",
 		"This folder is not a git repository.")
 	failGitBranchName = newFailure(http.StatusBadRequest, "git_branch_name_invalid",
-		"This is not a valid branch name. Leave out spaces, two dots in a row and a dash at the start.")
+		"Enter a valid branch name, without spaces, two dots in a row or a dash at the start.")
 	failGitUnfinished = newFailure(http.StatusConflict, "git_operation_in_progress",
-		"A rebase, merge, cherry-pick or revert is not finished in this folder. Finish or abort it first.")
+		"A rebase, merge, cherry-pick or revert is in progress in this folder. Finish or abort it first.")
 	failGitLanding = newFailure(http.StatusConflict, "git_work_lands",
-		"The work of a task is landing in this repository now. Try again when it has.")
+		"Work is landing in this repository. Try again in a moment.")
 	failGitConflict = newFailure(http.StatusConflict, "git_rebase_conflict",
-		"The local commits conflict with the remote ones, so nothing was changed. Rebase by hand to resolve the conflict.")
+		"The local commits conflict with the remote ones. Nothing was changed. Rebase by hand to resolve the conflict.")
 	failGitRebase = newFailure(http.StatusInternalServerError, "git_rebase_failed",
-		"Git could not rebase the branch, so nothing was changed. The answer of git says why.")
+		"The rebase failed. Nothing was changed.")
 	failGitFetch = newFailure(http.StatusInternalServerError, "git_fetch_failed",
-		"Git could not fetch from the remote repository. Check the connection and the access to it.")
+		"The fetch failed. Check your connection and your access to the remote repository.")
 	failGitPush = newFailure(http.StatusInternalServerError, "git_push_failed",
-		"Git could not push the branch. The answer of git says why.")
+		"The push failed.")
 	failGitListBranches = newFailure(http.StatusInternalServerError, "git_branches_failed",
-		"Git could not list the branches of this repository.")
+		"The branches could not be listed.")
 	failGitCheckout = newFailure(http.StatusConflict, "git_checkout_failed",
-		"Git did not switch the branch. The answer of git says why.")
+		"The branch was not switched.")
 	failGitCreateBranch = newFailure(http.StatusConflict, "git_create_branch_failed",
-		"Git did not create the branch. The answer of git says why.")
+		"The branch was not created.")
 )
 
 // gitReport is what git printed about an operation that went through.

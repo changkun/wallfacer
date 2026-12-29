@@ -62,7 +62,7 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 	if c := got["claude"]; !c.Ready || c.Missing != "" || c.Model != "opus" || len(c.Models) == 0 || c.Reads {
 		t.Errorf("claude = %+v", c)
 	}
-	if o := got["openai"]; o.Ready || o.Missing != "OpenAI is not connected. Sign in or add an API key in Settings > Models." || o.Install.Name != "" {
+	if o := got["openai"]; o.Ready || o.Missing != "OpenAI is not connected. Sign in or add an API key in Settings › Models." || o.Install.Name != "" {
 		t.Errorf("openai = %+v, want that it is not connected", o)
 	}
 	if o := got["others"]; o.Ready || !strings.Contains(o.Missing, "OpenCode is not on this computer") || o.Install.Page != "https://opencode.ai/docs/" {

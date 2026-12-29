@@ -14,15 +14,15 @@ import (
 
 var (
 	failPromptNotFound = newFailure(http.StatusNotFound, "prompt_not_found",
-		"There is no prompt with this name.")
+		"This prompt was not found.")
 	failPromptInvalid = newFailure(http.StatusUnprocessableEntity, "prompt_invalid",
-		"The prompt has a mistake in one of its placeholders. Correct it and save again.")
+		"A placeholder in the prompt is not valid. Correct it and save again.")
 	failPromptUnreadable = newFailure(http.StatusInternalServerError, "prompt_unreadable",
-		"Your version of a prompt could not be read. The server log has the reason.")
+		"Your version of the prompt could not be read. See the server log.")
 	failPromptNotSaved = newFailure(http.StatusInternalServerError, "prompt_not_saved",
-		"The prompt could not be saved. The server log has the reason.")
+		"The prompt could not be saved. See the server log.")
 	failPromptNotChanged = newFailure(http.StatusNotFound, "prompt_not_changed",
-		"This prompt already is the original one.")
+		"This prompt is already the default.")
 )
 
 // failPrompt answers a request whose prompt could not be used. An error that is

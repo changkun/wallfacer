@@ -371,7 +371,7 @@ test('when no draft came, the reason is said and the words stay', async () => {
   await open('/agents/new/agent', { 'POST /agents/draft': new Refusal(502, 'The agent was not drafted.', 'agent_not_drafted', { problem: 'no_agent' }) });
   await fill(field('What it should be good at'), 'finds missing checks');
   await press('Write it for me');
-  expect(alerts()[0]).toBe('The agent was not written. The model is not connected. Choose another one in Settings > Models.');
+  expect(alerts()[0]).toBe('The agent was not written. The model is not connected. Choose another one in Settings › Models.');
   await press('Fill it in myself');
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });

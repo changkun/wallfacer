@@ -20,7 +20,7 @@ const HOLDER: Record<RuleHolder, string> = {
 const notes = computed(() => {
   const all: Partial<Record<RuleName, string>> = {};
   for (const [rule, holder] of Object.entries(holders.data.value ?? {})) all[rule as RuleName] = HOLDER[holder];
-  const here = Object.entries(props.of.lands).map(([folder, way]) => `Work in ${basename(folder)} lands ${LANDS[way]}, in place of what is chosen under Shipping.`);
+  const here = Object.entries(props.of.lands).map(([folder, way]) => `In ${basename(folder)}, work lands ${LANDS[way]}, overriding the Shipping setting.`);
   if (here.length) all.land = [...here, all.land ?? ''].join(' ').trim();
   return all;
 });

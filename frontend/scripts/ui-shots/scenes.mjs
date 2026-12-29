@@ -664,7 +664,7 @@ export const SCENES = {
   'projects-board': { at: '/board', before: inProjects() },
   'project-board': { at: '/board', before: inProjects(WEB) },
   'project-empty': { at: '/board', before: inProjects(EMPTY) },
-  'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit this project…')) },
+  'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit project…')) },
   'project-new-task': { at: '/board', before: inProjects(WEB), open: keys('n') },
   'project-of-task': { at: task(TASK.csv), before: inProjects() },
   'project-chats': { at: '/chat', before: inProjects(), open: chatList },

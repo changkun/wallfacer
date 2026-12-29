@@ -187,13 +187,13 @@ func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.
 	case t.Stopped():
 	case errors.Is(err, agentsession.ErrNotStarted):
 		slog.Error("agent did not start", "thread", t.threadID, "error", err)
-		reply.Fail("agent_launch_failed", "The agent could not start. Settings > Models shows what is missing.", err.Error())
+		reply.Fail("agent_launch_failed", "The agent could not start. Settings › Models shows what is missing.", err.Error())
 	case err != nil || reply.ExitCode != 0:
 		slog.Error("agent exited non-zero", "thread", t.threadID, "code", reply.ExitCode, "error", err,
 			"stderr", sanitize.Truncate(string(reply.Stderr), agentStderrLogRunes))
 		if !reply.Failed {
 			reply.Fail("agent_exit_failed",
-				"The agent stopped before completing its reply. Check its account in Settings > Models, then try again.",
+				"The agent stopped before completing its reply. Check its account in Settings › Models, then try again.",
 				fmt.Sprintf("exit code %d: %v", reply.ExitCode, err))
 		}
 	}

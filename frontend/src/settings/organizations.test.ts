@@ -75,9 +75,9 @@ it('says why it cannot join, and keeps the address', async () => {
 
 it('has the address for another try when nobody has confirmed the code, or the person gives up', async () => {
   await open(joined([], { joining: JOINING }));
-  now = joined([], { joining: { ...JOINING, failure: 'Nobody confirmed the code in time.' } });
+  now = joined([], { joining: { ...JOINING, failure: 'The code has expired.' } });
   await after(2000);
-  expect(alerts()).toEqual(['Nobody confirmed the code in time.']);
+  expect(alerts()).toEqual(['The code has expired.']);
   expect(address().value).toBe('https://team.example.com');
   await press('Join');
   expect(text()).toContain('BCDF-GHJK');

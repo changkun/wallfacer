@@ -12,7 +12,7 @@ async function shipping(org: 'acme' | 'chess', first: OrganizationShipping['ship
   const server = await open(`/o/${org}?tab=shipping`, {
     'GET /api/o/{org}/shipping': () => ({ shipping: kept }),
     'PUT /api/o/{org}/shipping': (body: OrganizationShipping) => {
-      if (refused) return new Refusal(422, 'The command for a release needs {version} where the version goes.', 'shipping_command_without_version');
+      if (refused) return new Refusal(422, 'The release command needs {version}.', 'shipping_command_without_version');
       kept = body.shipping;
       return null;
     },
@@ -45,7 +45,7 @@ it('says why a suggestion was not taken, and keeps what was written', async () =
   await press(/^Check/);
   await fill(field('Command that has to pass before a merge'), 'make test');
   await press('Suggest to members');
-  expect(alerts().join()).toContain('The command for a release needs {version} where the version goes.');
+  expect(alerts().join()).toContain('The release command needs {version}.');
   expect(textIn(field('Command that has to pass before a merge'))).toBe('make test');
   expect(words()).toContain('Unsaved changes');
 });

@@ -45,7 +45,7 @@ export const ACCOUNTS: AccountSettings[] = [
   {
     id: 'cursor',
     program: { title: 'Uses your Cursor CLI sign-in', begin: 'To sign in, run cursor-agent login in a terminal' },
-    fields: [{ id: 'cursor_api_key', label: 'API key', name: 'API key', help: 'From Cursor: Settings > API Keys', kind: 'secret' }],
+    fields: [{ id: 'cursor_api_key', label: 'API key', name: 'API key', help: 'From Cursor: Settings › API Keys', kind: 'secret' }],
   },
   {
     id: 'others',

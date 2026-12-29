@@ -15,29 +15,29 @@ import (
 
 var (
 	failLinearNotSetUp = newFailure(http.StatusServiceUnavailable, "linear_not_set_up",
-		"This server has no connection to Linear.")
+		"Linear is not connected.")
 	failLinearKey = newFailure(http.StatusBadRequest, "linear_key_refused",
-		"Linear does not accept this key.")
+		"Linear rejected this API key.")
 	failLinearUnavailable = newFailure(http.StatusBadGateway, "linear_unavailable",
-		"Linear did not answer as expected. Try again in a few minutes.")
+		"Linear is not responding. Try again in a few minutes.")
 	failLinearNotConnected = newFailure(http.StatusUnauthorized, "linear_not_connected",
-		"Your account is not connected to Linear. Connect it in the settings.")
+		"Linear is not connected. Connect it in Settings › Linear.")
 	failLinearEnded = newFailure(http.StatusUnauthorized, "linear_connection_ended",
-		"Linear no longer accepts your key. Enter another one in the settings.")
+		"Linear rejected the saved API key. Enter a new one in Settings › Linear.")
 	failLinearRateLimit = newFailure(http.StatusTooManyRequests, "linear_rate_limit",
-		"Linear takes no more requests from your account for now. Try again later.")
+		"Linear's request limit is reached. Try again later.")
 	failLinearForbidden = newFailure(http.StatusForbidden, "linear_forbidden",
-		"Your key for Linear may not do this. It has to be allowed to read and to write.")
+		"The Linear API key needs read and write access.")
 	failLinearNotFound = newFailure(http.StatusNotFound, "linear_not_found",
-		"Linear has no such issue or team, or your account does not see it.")
+		"The issue or team was not found in Linear, or your account has no access to it.")
 	failLinearRefused = newFailure(http.StatusConflict, "linear_refused",
-		"Linear did not accept this.")
+		"Linear rejected the request.")
 	failLinearNotRead = newFailure(http.StatusInternalServerError, "linear_connection_not_read",
-		"The connection to Linear could not be read. The server log has the reason.")
+		"The Linear connection could not be read. See the server log.")
 	failLinearNotSaved = newFailure(http.StatusInternalServerError, "linear_not_saved",
-		"The key could not be saved. The server log has the reason.")
+		"The API key could not be saved. See the server log.")
 	failLinearNotDisconnected = newFailure(http.StatusInternalServerError, "linear_not_disconnected",
-		"The connection to Linear could not be removed. The server log has the reason.")
+		"Linear could not be disconnected. See the server log.")
 )
 
 // SetLinear gives the handler the connection to Linear. Without one, nothing here asks

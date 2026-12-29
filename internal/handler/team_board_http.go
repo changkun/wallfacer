@@ -30,35 +30,35 @@ import (
 
 var (
 	failTeamAway = newFailure(http.StatusServiceUnavailable, "team_server_unavailable",
-		"The server of your team does not answer. Try again in a moment.")
+		"The team server is not responding. Try again in a moment.")
 	failTeamOld = newFailure(http.StatusConflict, "team_server_outdated",
-		"The server of your team has an older version, which has no shared boards. Update it, then try again.")
+		"The team server is too old for shared boards. Update it and try again.")
 	failNoTeamBoard = newFailure(http.StatusNotFound, "team_board_not_shown",
-		"This workspace shows no board of a team.")
+		"This workspace has no team board.")
 	failTeamBoardShown = newFailure(http.StatusConflict, "team_board_shown",
-		"This workspace shows a board of a team already.")
+		"This workspace already has a team board.")
 	failTeamBoardNotFound = newFailure(http.StatusNotFound, "team_board_not_found",
-		"This board does not exist any more, or you have no access to it.")
+		"This board no longer exists, or you have no access to it.")
 	failTeamTaskNotFound = newFailure(http.StatusNotFound, "team_task_not_found",
-		"This task is not on the board any more.")
+		"This task is no longer on the board.")
 	failTeamFolderNoHost = newFailure(http.StatusConflict, "team_board_folder_without_host",
-		"A folder of this workspace has no remote at a host. A team can share a board only when all of its folders are repositories that the others can get.")
+		"A folder of this workspace has no remote repository. A team board needs one for every folder.")
 	failTeamBoardKey = newFailure(http.StatusConflict, "team_board_key_refused",
-		"A small reference could not be pushed to one of the repositories. It shows who has access to the code, so a board needs it. Check that you can push there, then try again.")
+		"Wallfacer could not push to one of the repositories, which a team board needs to check access. Check your push access and try again.")
 	failTeamFoldersMissing = newFailure(http.StatusConflict, "team_board_folders_missing",
-		"Some repositories of this board are not on this computer yet. Choose the folder of each.")
+		"Some repositories of this board are missing on this computer. Choose a folder for each.")
 	failTeamFolderOther = newFailure(http.StatusConflict, "team_board_folder_of_other_repository",
-		"This folder is not a copy of a repository of the board.")
+		"This folder is not a clone of a repository of this board.")
 	failTeamFolders = newFailure(http.StatusConflict, "team_board_folders_fixed",
-		"The team shares this board for the repositories that it has now. Choose folders of the same ones.")
+		"The repositories of a team board cannot be changed here. Choose folders of the same ones.")
 	failHandOver = newFailure(http.StatusConflict, "task_not_handed_over",
-		"The work on this task could not be pushed, so the task is still yours. The server log has the reason.")
+		"The work could not be pushed, so the task was not handed over. See the server log.")
 	failHandOverHalf = newFailure(http.StatusConflict, "task_work_half_done",
-		"The agent has left a rebase or a merge half way. Ask it to finish that, then hand the task over.")
+		"The working copy has an unfinished rebase or merge. Ask the agent to finish it, then hand over the task.")
 	failHandOverNested = newFailure(http.StatusConflict, "task_work_nested",
-		"The agent has made a Git repository inside the working copy, and its files would get lost. Ask it to remove the .git folder there, then hand the task over.")
+		"The working copy contains another Git repository, whose files would be lost. Ask the agent to remove its .git folder, then hand over the task.")
 	failHandOverLanded = newFailure(http.StatusConflict, "task_work_landed",
-		"The work on this task is landing or has landed, so it cannot be handed over.")
+		"This work is landing or has landed, so the task cannot be handed over.")
 )
 
 // failTeam answers a request for which the server of the team was asked. What that has

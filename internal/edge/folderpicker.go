@@ -37,7 +37,7 @@ func folderPickerArgs(goos, prompt string) (name string, args []string, ok bool)
 
 var (
 	failNoFolderPicker = failure.New(http.StatusNotImplemented, "folder_picker_unavailable",
-		"The folder window of your system cannot be opened here. Enter the path of the folder.")
+		"The system folder dialog is not available here. Enter the path of the folder.")
 )
 
 // pickedFolder is the folder the user chose, or Cancelled without one.

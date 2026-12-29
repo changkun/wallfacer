@@ -31,7 +31,7 @@ func InProcess(id ID) bool {
 // ToposCredentialRequired is the one user-facing sentence for an in-process run
 // that has no model credential. The runner stores it as the result of the task
 // it refuses.
-const ToposCredentialRequired = "This needs an API key for Claude: add one in Settings > Models."
+const ToposCredentialRequired = "This needs an API key for Claude: add one in Settings › Models."
 
 // toposHarness is the native, in-process latere.ai harness. It is a registry
 // citizen so the config/UI selector, default resolution, and per-task pinning

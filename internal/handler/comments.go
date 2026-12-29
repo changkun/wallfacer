@@ -25,7 +25,7 @@ import (
 
 var (
 	failCommentEmpty = newFailure(http.StatusBadRequest, "comment_empty",
-		"The comment is empty. Write something first.")
+		"Enter a comment.")
 	failCommentFolder = newFailure(http.StatusConflict, "comment_folder_gone",
 		"The repository of this file is not here any more. Reload the page.")
 	failCommentNotFound = newFailure(http.StatusNotFound, "comment_not_found",

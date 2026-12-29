@@ -32,7 +32,7 @@ func limitBody(limit int64) func(http.Handler) http.Handler {
 
 var (
 	failUnauthorized = failure.New(http.StatusUnauthorized, "unauthorized",
-		"Access needs a sign-in or the server key. Reload the page, or open it with ?token= followed by the key.")
+		"Sign in, or open the page with ?token= followed by the server key.")
 )
 
 // refuseForeignOrigin validates the Origin/Referer header against the expected host.

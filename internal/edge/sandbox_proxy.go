@@ -111,11 +111,11 @@ func allowedLLMEndpoint(list []llmEndpoint, method, tail string) bool {
 
 var (
 	failProxyDisabled = failure.New(http.StatusServiceUnavailable, "sandbox_proxy_disabled",
-		"This server passes no requests on to a model provider.")
+		"The model proxy is turned off on this server.")
 	failProxyUnchecked = failure.New(http.StatusServiceUnavailable, "sandbox_proxy_without_sign_in",
-		"This server cannot check who asks, so it passes nothing on. Set up its sign-in.")
+		"The model proxy needs a sign-in. Set one up on this server.")
 	failProxyEndpoint = failure.New(http.StatusNotFound, "sandbox_proxy_endpoint_unknown",
-		"This request is not one that is passed on to the provider.")
+		"The model proxy does not support this request.")
 	failProxyNoKey = failure.New(http.StatusServiceUnavailable, "sandbox_proxy_without_key",
 		"This server has no key for the provider.")
 	failProxyUpstream = failure.New(http.StatusBadGateway, "sandbox_proxy_provider_unreachable",
@@ -123,7 +123,7 @@ var (
 	failProxyToken = failure.New(http.StatusUnauthorized, "sandbox_proxy_token_invalid",
 		"The request needs a valid token of this sandbox.")
 	failProxyScope = failure.New(http.StatusForbidden, "sandbox_proxy_token_forbidden",
-		"The token is not for this kind of request.")
+		"The token does not allow this request.")
 )
 
 // LLMAnthropic handles /internal/sandbox-proxy/llm/anthropic/... for

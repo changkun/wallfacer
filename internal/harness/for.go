@@ -370,7 +370,7 @@ func (e *NotReadyError) Error() string {
 	if missing, ok := errors.AsType[*NotInstalledError](e.Err); ok {
 		return e.Account.Label + " cannot be used yet: " + missing.Advice()
 	}
-	return e.Account.Label + " is not connected. Sign in or add an API key in Settings > Models."
+	return e.Account.Label + " is not connected. Sign in or add an API key in Settings › Models."
 }
 
 // inKeyring is a line of the settings of codex that has it keep its sign-in in the store of

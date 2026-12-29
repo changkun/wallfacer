@@ -21,9 +21,9 @@ var (
 	failInternal = failures.Internal
 
 	failNoWorkspace = newFailure(http.StatusServiceUnavailable, "no_workspace",
-		"This workspace has no folder to work in. Add one to it first.")
+		"This workspace has no folder. Add one first.")
 	failTaskNotFound = newFailure(http.StatusNotFound, "task_not_found",
-		"This task does not exist or was deleted.")
+		"This task was not found. It may have been deleted.")
 )
 
 // fail answers a request with f. cause is the developer's account of what went

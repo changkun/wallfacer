@@ -34,9 +34,9 @@ const orgsTimeout = 10 * time.Second
 
 var (
 	failOrgsUnavailable = failure.New(http.StatusBadGateway, "organizations_unavailable",
-		"The sign-in service did not answer. Wait a moment, then switch again.")
+		"The sign-in service is not responding. Try again in a moment.")
 	failNotInOrg = failure.New(http.StatusForbidden, "organization_not_member",
-		"You are not a member of this organization. Ask one of its administrators for an invitation.")
+		"You are not a member of this organization. Ask an administrator for an invitation.")
 )
 
 // orgEntry is an organization of the signed-in user.

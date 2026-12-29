@@ -27,35 +27,35 @@ var (
 	failProjectLead = failure.New(http.StatusForbidden, "project_lead_required",
 		"Only the lead of the project and the owner of the board can do this.")
 	failBoardFull = failure.New(http.StatusConflict, "board_full",
-		"This is full, so nothing can be added.")
+		"The board is full. Nothing was added.")
 	failBoardNoRoom = failure.New(http.StatusConflict, "board_files_full",
-		"The files on this board take up all the room there is. Remove some from other tasks first.")
+		"The board has no space left for files. Remove some from other tasks first.")
 	failTaskText = failure.New(http.StatusBadRequest, "task_text_invalid",
-		"Write what is to be done, in at most 50,000 characters. A title has at most 200, a tag at most 50.")
+		"Enter a description of at most 50,000 characters. A title can have 200, a tag 50.")
 	failTaskTaken = failure.New(http.StatusConflict, "task_taken",
-		"Somebody else has this task.")
+		"Someone else already took this task.")
 	failTaskNotYours = failure.New(http.StatusForbidden, "task_not_yours",
-		"This task is up to somebody else.")
+		"This task is assigned to someone else.")
 	failTaskAtWork = failure.New(http.StatusConflict, "task_at_work",
-		"The work on this task has begun or is over, so this is not possible any more.")
+		"The work on this task has already started or finished.")
 	failTaskElsewhere = failure.New(http.StatusConflict, "task_elsewhere",
-		"Another one of your computers works on this task. Do this there.")
+		"This task is running on another one of your computers. Do this there.")
 	failTaskMoved = failure.New(http.StatusConflict, "task_changed_since",
-		"Somebody has changed this task in the meantime. Read the new text, then change it again.")
+		"Someone changed this task while you were editing.")
 	failNoPlace = failure.New(http.StatusConflict, "task_to_follow_gone",
-		"The task it should follow is not in the backlog any more. Choose another place.")
+		"The task before it is no longer in the backlog. Choose another place.")
 	failCannotSee = failure.New(http.StatusConflict, "person_cannot_see_board",
-		"This person does not see the board. They need access to all of its repositories.")
+		"This person has no access to the board. They need access to all of its repositories.")
 	failCircle = failure.New(http.StatusConflict, "tasks_wait_for_each_other",
-		"These tasks would wait for each other.")
+		"These tasks would block each other.")
 	failProject = failure.New(http.StatusBadRequest, "project_invalid",
-		"The project has no name, or its name or its goal is too long.")
+		"The project needs a name, or its name or goal is too long.")
 	failNote = failure.New(http.StatusBadRequest, "note_invalid",
-		"The note is too long to be shared.")
+		"The note is too long to share.")
 	failOvertaken = failure.New(http.StatusConflict, "changed_since",
-		"Somebody has changed this in the meantime.")
+		"Someone else changed this while you were editing.")
 	failNotShared = failure.New(http.StatusForbidden, "note_not_shared_by_you",
-		"Somebody else has shared this note. They, the lead of its project and the owner of the board can stop that.")
+		"Only the person who shared this note, the lead of its project and the owner of the board can stop sharing it.")
 )
 
 // boardReasons are the answers to what the boards refuse.

@@ -14,43 +14,43 @@ import (
 
 var (
 	failNotFound = failure.New(http.StatusNotFound, "not_found",
-		"This does not exist, or you have no access to it.")
+		"This was not found, or you have no access to it.")
 	failNotOwner = failure.New(http.StatusForbidden, "owner_required",
 		"Only an owner of the organization can do this.")
 	failLastOwner = failure.New(http.StatusConflict, "last_owner",
-		"The organization needs an owner. Make somebody else an owner first.")
+		"An organization needs at least one owner. Make another member an owner first.")
 	failName = failure.New(http.StatusBadRequest, "name_invalid",
 		"Enter a name of at most 80 characters.")
 	failRole = failure.New(http.StatusBadRequest, "role_unknown",
-		"This role does not exist. A member is an owner or a member.")
+		"Choose the role owner or member.")
 	failLastIdentity = failure.New(http.StatusConflict, "last_identity",
-		"This is the only way you sign in. Add another one first.")
+		"This is your only sign-in method. Add another one first.")
 	failServiceUnknown = failure.New(http.StatusNotFound, "sign_in_service_unknown",
-		"This server does not offer this way to sign in.")
+		"This server does not support this sign-in method.")
 	failServiceUnavailable = failure.New(http.StatusBadGateway, "sign_in_service_unavailable",
-		"The sign-in service does not answer. Try again in a moment.")
+		"The sign-in service is not responding. Try again in a moment.")
 	failInvitationOver = failure.New(http.StatusNotFound, "invitation_over",
-		"This invitation was used, withdrawn or is older than seven days. Ask for a new one.")
+		"This invitation was used, revoked or has expired. Ask for a new one.")
 	failTooManyInvitations = failure.New(http.StatusConflict, "too_many_invitations",
-		"The organization has 200 open invitations, and that is the limit. Withdraw one that nobody needs.")
+		"The limit of 200 open invitations is reached. Revoke one first.")
 	failTooManyOrganizations = failure.New(http.StatusConflict, "too_many_organizations",
-		"You own 50 organizations, and that is the limit. Make somebody else the owner of one, then leave it.")
+		"The limit of 50 organizations is reached. Transfer one to another owner first.")
 	failCodeOver = failure.New(http.StatusNotFound, "join_code_over",
-		"No computer waits with this code. A code works for ten minutes. Start again on the computer.")
+		"This code is wrong or has expired. Start again on the computer.")
 	failTooManyCodes = failure.New(http.StatusTooManyRequests, "too_many_codes",
-		"You entered too many codes that do not work. Try again in ten minutes.")
+		"Too many wrong codes. Try again in ten minutes.")
 	failJoinOver = failure.New(http.StatusGone, "join_over",
-		"Nobody confirmed the code in time. Start again.")
+		"The code has expired. Start again.")
 	failTooManyJoins = failure.New(http.StatusServiceUnavailable, "too_many_joins",
-		"Too many computers wait for a confirmation. Try again in ten minutes.")
+		"Too many computers are waiting for confirmation. Try again in ten minutes.")
 	failRemark = failure.New(http.StatusBadRequest, "message_invalid",
-		"Write a message of at most 2,000 characters.")
+		"Enter a message of at most 2,000 characters.")
 	failNotShown = failure.New(http.StatusNotFound, "task_not_shown",
-		"This task is not shown any more, so nobody got the message.")
+		"This task is no longer available. The message was not sent.")
 	failNotArrived = failure.New(http.StatusGatewayTimeout, "message_not_arrived",
-		"The computer that has the task does not answer, so the message may not have arrived. Try again in a moment.")
+		"The computer with this task is not responding. The message may not have arrived. Try again in a moment.")
 	failRulesChanged = failure.New(http.StatusConflict, "rules_changed",
-		"Somebody else has changed the rules meanwhile. Load the page again and repeat your change.")
+		"Someone else changed the rules. Reload the page and make your change again.")
 	failTokenInvalid = failure.New(http.StatusUnauthorized, "edge_token_invalid",
 		"This computer is no longer connected. Sign in again.")
 )

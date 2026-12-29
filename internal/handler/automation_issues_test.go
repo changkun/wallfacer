@@ -68,7 +68,7 @@ func TestCloseIssues(t *testing.T) {
 		"it is on GitHub":      {about: func(a *store.About) { a.Tracker, a.Source, a.ID = "", "o/r", "7" }, state: "started"},
 		"the task is an error": {about: func(a *store.About) { a.Kind = store.AboutError }, state: "started"},
 		"Linear does not know it": {about: func(a *store.About) { a.ID = "ENG-8" }, state: "started", asked: 1,
-			says: "The issue ENG-8 stays open. Linear has no such issue"},
+			says: "The issue ENG-8 stays open. The issue or team was not found in Linear"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -174,10 +174,10 @@ func TestCloseIssues_RefusedForGood(t *testing.T) {
 		alone bool // nobody is connected
 		says  string
 	}{
-		"a key that only reads":  {field: "issueUpdate", how: lineartest.Forbidden, says: "Your key for Linear may not do this. It has to be allowed to read and to write."},
-		"a key that has ended":   {how: lineartest.WrongKey, says: "Linear no longer accepts your key. Enter another one in the settings."},
-		"no key":                 {alone: true, says: "Your account is not connected to Linear. Connect it in the settings."},
-		"a change that is wrong": {field: "issueUpdate", how: lineartest.Refusal{Status: 200, Type: "invalid input", Code: "INPUT_ERROR"}, says: "Linear did not accept this."},
+		"a key that only reads":  {field: "issueUpdate", how: lineartest.Forbidden, says: "The Linear API key needs read and write access."},
+		"a key that has ended":   {how: lineartest.WrongKey, says: "Linear rejected the saved API key. Enter a new one in Settings › Linear."},
+		"no key":                 {alone: true, says: "Linear is not connected. Connect it in Settings › Linear."},
+		"a change that is wrong": {field: "issueUpdate", how: lineartest.Refusal{Status: 200, Type: "invalid input", Code: "INPUT_ERROR"}, says: "Linear rejected the request."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

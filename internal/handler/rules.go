@@ -21,17 +21,17 @@ import (
 
 var (
 	failRuleLand = newFailure(http.StatusConflict, "rule_land",
-		"Your organization changes this branch only through pull requests, so nothing was pushed.")
+		"Your organization requires a pull request for this branch. Nothing was pushed.")
 	failRuleReview = newFailure(http.StatusConflict, "rule_review",
-		"In your organization agents review changes before they are merged. Have these reviewed first.")
+		"Your organization requires a review by an agent before a merge. Start a review first.")
 	failRulePerson = newFailure(http.StatusConflict, "rule_person",
-		"In your organization another person approves changes before they are merged. Nobody has approved this pull request yet.")
+		"Your organization requires approval by another person. This pull request is not approved yet.")
 	failRuleRelease = newFailure(http.StatusConflict, "rule_release",
-		"In your organization only owners make releases. Ask one of them.")
+		"Your organization allows only owners to release.")
 	failRuleFirm = newFailure(http.StatusConflict, "rule_firm",
-		"An owner of your organization allows no exception from this rule.")
+		"Your organization allows no exceptions to this rule.")
 	failRuleReason = newFailure(http.StatusUnprocessableEntity, "rule_reason",
-		"Say in one or two short sentences why the rule does not count here. The commit has your reason.")
+		"Enter a short reason. It is recorded in the commit.")
 )
 
 // against is the refusal of what a rule about some folders does not allow, with whose rule it

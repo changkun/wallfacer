@@ -20,25 +20,25 @@ import (
 
 var (
 	failBackupNotRead = failure.New(http.StatusInternalServerError, "backup_not_read",
-		"The settings for backups could not be read. The server log has the reason.")
+		"The backup settings could not be read. See the server log.")
 	failBackupNotSaved = failure.New(http.StatusInternalServerError, "backup_not_saved",
-		"The change could not be saved. The server log has the reason.")
+		"The backup settings could not be saved. See the server log.")
 	failBackupNoFolder = failure.New(http.StatusUnprocessableEntity, "backup_no_folder",
-		"There is no folder at this path on the computer that runs Wallfacer.")
+		"This folder does not exist on the computer that runs Wallfacer.")
 	failBackupNoRight = failure.New(http.StatusUnprocessableEntity, "backup_no_right",
-		"Wallfacer may not write into this folder. Choose another one, or change who may write into it.")
+		"Wallfacer has no write access to this folder. Change its permissions or choose another one.")
 	failBackupInside = failure.New(http.StatusUnprocessableEntity, "backup_inside",
-		"This folder is part of what is saved. Choose one outside of it.")
+		"This folder is part of the backup. Choose one outside of it.")
 	failBackupNotChosen = failure.New(http.StatusConflict, "backup_not_chosen",
-		"Choose a folder for the backups first.")
+		"Choose a backup folder first.")
 )
 
 // noBackup is what the person is told when there is no daily backup.
 var noBackup = map[backup.Fault]string{
-	backup.Gone:   "Its folder is not there. Connect its disk, or choose another folder",
-	backup.Denied: "Wallfacer may not write into its folder",
+	backup.Gone:   "Backup folder not found. Connect its disk, or choose another folder",
+	backup.Denied: "No write access to the backup folder",
 	backup.Full:   "The disk is full",
-	backup.Failed: "The server log has the reason",
+	backup.Failed: "See the server log",
 }
 
 // tellNoBackup tells the person that they have no backup of this day.

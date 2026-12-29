@@ -18,13 +18,13 @@ import (
 
 var (
 	failNoTeam = newFailure(http.StatusConflict, "server_not_joined",
-		"This workspace belongs to no organization that this computer has joined. Choose one in its settings, under Team.")
+		"This workspace has no organization that this computer has joined. Choose its owner in the workspace settings, under Team.")
 	failOrganizationUnknown = newFailure(http.StatusUnprocessableEntity, "organization_not_joined",
-		"This computer has not joined this organization, or has left it. Choose another one.")
+		"This computer is not connected to this organization. Choose another one.")
 	failOrganizationNeeded = newFailure(http.StatusConflict, "workspace_organization_needed",
-		"This computer has joined several organizations. Say to which one the new workspace belongs, or that it is only yours.")
+		"Choose the owner of the new workspace: one of your organizations, or only you.")
 	failOrganizationFixed = newFailure(http.StatusConflict, "workspace_organization_fixed",
-		"This workspace shows a board of its organization. Leave the board first, then the workspace can belong to another one.")
+		"The owner cannot be changed while the workspace has a team board. Leave the board first.")
 )
 
 // Teams are the organizations that this computer has joined. They come and go while it runs.

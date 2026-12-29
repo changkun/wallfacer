@@ -40,39 +40,39 @@ const (
 
 var (
 	failSourceKind = newFailure(http.StatusUnprocessableEntity, "production_source_kind_unknown",
-		"There is no such source of errors. It is an address, Sentry or a command.")
+		"Choose a URL, Sentry or a command.")
 	failSourceAddress = newFailure(http.StatusUnprocessableEntity, "production_address_invalid",
-		"Enter a full address that begins with https://. Without encryption, only an app without a key can be asked.")
+		"Enter a full URL that starts with https://. http:// works only without a token.")
 	failSourceOrganization = newFailure(http.StatusUnprocessableEntity, "production_organization_invalid",
-		"Enter the name of the organization as it is in the address of its pages, such as acme.")
+		"Enter the organization slug, such as acme, or the full URL of the organization.")
 	failSourceKey = newFailure(http.StatusUnprocessableEntity, "production_key_missing",
-		"Enter the key with which the errors can be read.")
+		"Enter an auth token.")
 	failSourceCommand = newFailure(http.StatusUnprocessableEntity, "production_command_missing",
-		"Enter the command that prints the errors.")
+		"Enter a command.")
 	failSourceFolder = newFailure(http.StatusUnprocessableEntity, "production_folder_invalid",
-		"The command runs in a folder of the workspace. Choose one of them.")
+		"Choose a folder of the workspace.")
 	failSourcesMany = newFailure(http.StatusConflict, "production_sources_too_many",
-		"This workspace has as many sources as it can. Remove one first.")
+		"This workspace has the maximum number of sources. Remove one first.")
 	failSourceNoAnswer = newFailure(http.StatusBadGateway, "production_no_answer",
-		"It does not answer as it should, so it was not connected.")
+		"The source is not responding as expected. It was not connected.")
 	failSourceRefused = newFailure(http.StatusBadGateway, "production_key_refused",
-		"The key was refused. It has to be allowed to read the errors of this organization.")
+		"The auth token was rejected. It needs read access to the issues and events of this organization.")
 	failSourceNotFound = newFailure(http.StatusBadGateway, "production_not_found",
-		"There is no such organization, or the key may not see it.")
+		"The organization was not found, or the auth token has no access to it.")
 	failSourceLimited = newFailure(http.StatusBadGateway, "production_limited",
-		"The service takes no more questions for a while. Try again later.")
+		"The service's request limit is reached. Try again later.")
 	failSourceNotRead = newFailure(http.StatusBadGateway, "production_not_read",
-		"The answer is not a list of errors as Wallfacer reads it.")
+		"The output is not a valid list of errors.")
 	failSourceFailed = newFailure(http.StatusBadGateway, "production_command_failed",
-		"The command failed, so it was not connected.")
+		"The command failed. The source was not connected.")
 	failSourceSlow = newFailure(http.StatusBadGateway, "production_command_slow",
-		"The command did not end within 30 seconds, so it was not connected.")
+		"The command took longer than 30 seconds. The source was not connected.")
 	failSourceNoCommand = newFailure(http.StatusBadGateway, "production_command_not_started",
 		"The command could not be started.")
 	failErrorUnknown = newFailure(http.StatusNotFound, "production_error_not_found",
-		"This error is not there any more.")
+		"This error is no longer available.")
 	failProductionStored = newFailure(http.StatusInternalServerError, "production_not_stored",
-		"What Wallfacer knows about production could not be read or saved. The server log has the reason.")
+		"The production data could not be read or saved. See the server log.")
 )
 
 // sourceFailures has the answers for a source that does not say what is wrong.

@@ -14,47 +14,47 @@ import (
 
 var (
 	failSpeechNotRead = failure.New(http.StatusInternalServerError, "speech_not_read",
-		"The settings for recordings could not be read. The server log has the reason.")
+		"The recording settings could not be read. See the server log.")
 	failSpeechNotSaved = failure.New(http.StatusInternalServerError, "speech_not_saved",
-		"The change could not be saved. The server log has the reason.")
+		"The recording settings could not be saved. See the server log.")
 	failSpeechChoice = failure.New(http.StatusUnprocessableEntity, "speech_choice_invalid",
-		"This is not one of the choices.")
+		"This option is not available.")
 	failSpeechLanguage = failure.New(http.StatusUnprocessableEntity, "speech_language_invalid",
-		"This is not a language. Choose one of the list.")
+		"This language is not supported. Choose one from the list.")
 	failSpeechNoProgram = failure.New(http.StatusUnprocessableEntity, "speech_no_program",
-		"There is no program at this path. It begins at the root of the disk and ends in whisper-cli.")
+		"No program found at this path. Enter the full path of whisper-cli.")
 	failSpeechNoModel = failure.New(http.StatusUnprocessableEntity, "speech_no_model",
-		"There is no model at this path. It is a file whose name begins with ggml and ends in .bin.")
+		"No model found at this path. Its file name starts with ggml and ends in .bin.")
 	failSpeechAddress = failure.New(http.StatusUnprocessableEntity, "speech_address_invalid",
-		"This is not the address of a service. It begins with https://, or with http:// when it is on this computer.")
+		"Enter a URL that starts with https://, or with http:// for this computer.")
 	failSpeechModelName = failure.New(http.StatusUnprocessableEntity, "speech_model_missing",
-		"Enter the name of the model that the service should use.")
+		"Enter the name of a model.")
 )
 
 // The answers to somebody who speaks in place of typing.
 var dictationFailures = map[speech.Problem]failure.Failure{
 	speech.Nobody: failure.New(http.StatusConflict, "dictation_nobody",
-		"Nothing is chosen that writes down what you say. Choose it in the settings, under Recording."),
+		"Transcription is not set up. Set it up in Settings › Recording."),
 	speech.NoProgram: failure.New(http.StatusConflict, "dictation_no_program",
-		"The program whisper-cli is not where it was. Correct it in the settings, under Recording."),
+		"The program whisper-cli was not found. Check its path in Settings › Recording."),
 	speech.NoModel: failure.New(http.StatusConflict, "dictation_no_model",
-		"No model is chosen, or its file is gone. Choose one in the settings, under Recording."),
+		"The transcription model is missing. Choose one in Settings › Recording."),
 	speech.Unreachable: failure.New(http.StatusBadGateway, "dictation_unreachable",
-		"The service that writes down what you say does not answer. Try again later."),
+		"The transcription service is not responding. Try again later."),
 	speech.Refused: failure.New(http.StatusUnprocessableEntity, "dictation_refused",
-		"The service does not accept the key. Enter it again in the settings, under Recording."),
+		"The transcription service rejected the API key. Enter it again in Settings › Recording."),
 	speech.NotThere: failure.New(http.StatusUnprocessableEntity, "dictation_not_there",
-		"The service does not know this address or this model. Correct it in the settings, under Recording."),
+		"The transcription service or its model was not found. Check Settings › Recording."),
 	speech.Limited: failure.New(http.StatusTooManyRequests, "dictation_limited",
-		"The service takes no more for now, or the account is used up."),
+		"The transcription service has reached its limit. Try again later, or check your account."),
 	speech.TookLong: failure.New(http.StatusGatewayTimeout, "dictation_too_long",
-		"It took too long to write down what you said."),
+		"The transcription timed out. Try again."),
 	speech.Unfit: failure.New(http.StatusUnprocessableEntity, "dictation_unfit",
-		"The service does not take this sound. Check the model in the settings, under Recording."),
+		"The transcription service does not support this audio. Check the model in Settings › Recording."),
 	speech.Silent: failure.New(http.StatusUnprocessableEntity, "dictation_silent",
-		"Nothing was heard. Check that the right microphone is chosen and not muted."),
+		"No speech detected. Check that the right microphone is selected and not muted."),
 	speech.Failed: failure.New(http.StatusInternalServerError, "dictation_failed",
-		"What you said could not be written down. The server log has the reason."),
+		"The transcription failed. See the server log."),
 }
 
 // speechRoutes answers the console about who writes down what is said.

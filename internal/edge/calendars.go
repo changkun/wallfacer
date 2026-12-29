@@ -22,31 +22,31 @@ import (
 
 var (
 	failCalendarsNotRead = failure.New(http.StatusInternalServerError, "calendars_not_read",
-		"The list of your calendars could not be read. The server log has the reason.")
+		"The calendars could not be read. See the server log.")
 	failCalendarsNotSaved = failure.New(http.StatusInternalServerError, "calendars_not_saved",
-		"The change could not be saved. The server log has the reason.")
+		"The change could not be saved. See the server log.")
 	failCalendarNotFound = failure.New(http.StatusNotFound, "calendar_account_not_found",
-		"This calendar is not connected any more. Reload the page.")
+		"This calendar is no longer connected. Reload the page.")
 	failCalendarConnected = failure.New(http.StatusConflict, "calendar_connected",
-		"This calendar is connected already.")
+		"This calendar is already connected.")
 	failCalendarNoMac = failure.New(http.StatusConflict, "calendar_no_mac",
-		"This computer is no Mac, so it has no calendar of one.")
+		"Apple Calendar is only available on a Mac.")
 	failCalendarNoApp = failure.New(http.StatusConflict, "calendar_no_app",
-		"No Google app is set. Enter the client ID of one first.")
+		"No Google app is set up. Enter its client ID first.")
 	failCalendarAddress = failure.New(http.StatusUnprocessableEntity, "calendar_address_invalid",
-		"This is not the address of a calendar. It begins with https:// or webcal://.")
+		"Enter a calendar URL that starts with https:// or webcal://.")
 	failCalendarUnreachable = failure.New(http.StatusBadGateway, "calendar_unreachable",
-		"Nothing answers at this address as expected. Check it, then try again.")
+		"The calendar could not be loaded. Check the URL and try again.")
 	failCalendarRefused = failure.New(http.StatusUnprocessableEntity, "calendar_refused",
-		"There is no calendar at this address, or it is not shared any more. Copy the address again.")
+		"The calendar was not found, or it is no longer shared. Copy the URL again.")
 	failCalendarNoFile = failure.New(http.StatusUnprocessableEntity, "calendar_no_file",
-		"This address leads to a page and not to a calendar. Copy the address that ends in .ics or is named iCal.")
+		"This URL is a web page, not a calendar. Copy the one that ends in .ics or is named iCal.")
 	failCalendarTooLarge = failure.New(http.StatusUnprocessableEntity, "calendar_too_large",
-		"This calendar is larger than 20 MB, which is too much to read again and again.")
+		"This calendar is larger than 20 MB, the limit.")
 	failCalendarLocal = failure.New(http.StatusUnprocessableEntity, "calendar_local_network",
-		"This address leads into your local network. Only calendars on the internet and on this computer are read.")
+		"Calendars in the local network are not supported.")
 	failCalendarLimited = failure.New(http.StatusTooManyRequests, "calendar_limited",
-		"The service takes no more requests for now. Try again later.")
+		"Too many requests to the calendar service. Try again later.")
 )
 
 // connectedCalendars answers the console about the calendars that the person has

@@ -122,7 +122,7 @@ type boardManifestResponse struct {
 }
 
 var failTaskBoard = newFailure(http.StatusInternalServerError, "task_board_unreadable",
-	"The board as an agent sees it could not be put together. The server log has the reason.")
+	"The board could not be read. See the server log.")
 
 // BoardManifest returns the board as a task that starts now would see it.
 func (b *Board) BoardManifest(w http.ResponseWriter, r *http.Request) {

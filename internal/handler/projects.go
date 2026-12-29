@@ -24,27 +24,27 @@ import (
 
 var (
 	failProjectNotFound = newFailure(http.StatusNotFound, "project_not_found",
-		"This project does not exist any more. Reload the page.")
+		"This project no longer exists. Reload the page.")
 	failProjectLead = newFailure(http.StatusForbidden, "project_not_led",
-		"Somebody else leads this project. They and the owner of the board can change it.")
+		"Only the lead of this project and the owner of the board can change it.")
 	failProjectClosed = newFailure(http.StatusConflict, "project_closed",
-		"This project is closed. Open it again or choose another one.")
+		"This project is closed. Reopen it, or choose another one.")
 	failProjectName = newFailure(http.StatusUnprocessableEntity, "project_name_invalid",
-		"Give the project a name of one line, with no more than 80 characters.")
+		"Enter a name of at most 80 characters.")
 	failProjectGoal = newFailure(http.StatusUnprocessableEntity, "project_goal_too_long",
-		"The goal is longer than 2000 characters. Say it in fewer words.")
+		"The goal can have at most 2,000 characters.")
 	failProjectTaken = newFailure(http.StatusConflict, "project_name_taken",
-		"Another project of this workspace has this name. Choose a different one.")
+		"A project with this name already exists.")
 	failProjectFirst = newFailure(http.StatusConflict, "project_is_first",
-		"The first project of a workspace cannot be closed. You can rename it.")
+		"The first project cannot be closed. You can rename it.")
 	failProjectHasWork = newFailure(http.StatusConflict, "project_has_open_tasks",
-		"This project has open tasks. Finish, cancel or move them, then close it.")
+		"This project has open tasks. Finish, cancel or move them first.")
 	failProjectNotSaved = newFailure(http.StatusInternalServerError, "project_not_saved",
-		"The project could not be saved. The details say why.")
+		"The project could not be saved.")
 	failProjectsNotRead = newFailure(http.StatusInternalServerError, "projects_not_read",
-		"The projects could not be read. The details say why.")
+		"The projects could not be loaded.")
 	failChatFollowsTask = newFailure(http.StatusConflict, "chat_follows_task",
-		"This chat is about a task and belongs to the project of the task. Move the task.")
+		"This chat belongs to a task. Move the task instead.")
 )
 
 // projectRefusal is why a project cannot be used, or become what was asked for.

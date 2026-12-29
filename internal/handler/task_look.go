@@ -21,7 +21,7 @@ var (
 	failLookFirst = newFailure(http.StatusConflict, "task_look_first",
 		"A person looks at some of these changes before they land. Look at them, and accept the work then.")
 	failLookPath = newFailure(http.StatusUnprocessableEntity, "look_path_invalid",
-		"One of the paths names nothing. Write them as in a .gitignore file, for example migrations/ or *.sql, without .. and without !.")
+		"One of the patterns is not valid. Use the format of .gitignore, such as migrations/ or *.sql, without .. or !.")
 )
 
 // tasksToLookAt has the waiting tasks with changes that a person looks at before they

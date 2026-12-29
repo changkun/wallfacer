@@ -87,7 +87,7 @@ func TestADailyBackupThatFailsReachesAnOpenPage(t *testing.T) {
 	if err := json.Unmarshal(listenTo(t, srv.URL+"/api/notices/stream", "notice")(), &n, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
-	if n.Title != "The daily backup failed" || n.Text != "Its folder is not there. Connect its disk, or choose another folder" || n.Path != "/settings?tab=backup" {
+	if n.Title != "The daily backup failed" || n.Text != "Backup folder not found. Connect its disk, or choose another folder" || n.Path != "/settings?tab=backup" {
 		t.Errorf("the person is told %+v", n)
 	}
 	var now backupSettings

@@ -28,7 +28,7 @@ var (
 	failTaskHarnessUnknown = newFailure(http.StatusUnprocessableEntity, "task_harness_unknown",
 		"The task names an agent or an activity that does not exist. Choose one of those listed.")
 	failTaskModelUnusable = newFailure(http.StatusBadRequest, "task_model_unusable",
-		"The model chosen for the task is not ready. Connect its account in Settings > Models, then try again.")
+		"The model chosen for the task is not ready. Connect its account in Settings › Models, then try again.")
 	failTaskFlowUnknown = newFailure(http.StatusUnprocessableEntity, "task_flow_unknown",
 		"The task names a workflow that does not exist. Choose one of those listed.")
 	failTaskNotSaved = newFailure(http.StatusInternalServerError, "task_not_saved",

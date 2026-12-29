@@ -107,14 +107,14 @@ func (o *organizations) finish(ctx context.Context, server client.Server, offer 
 	case isUntold: // that this computer was there before, which harms nobody
 		logger.Main.InfoContext(ctx, "a server still names this computer twice", "server", untold.Server, "error", untold.Err)
 	case errors.Is(err, client.ErrLate):
-		return "Nobody confirmed the code in time."
+		return "The code has expired."
 	case isRefusal:
 		return refusal.Message
 	case ctx.Err() != nil: // the person has given up, or this program ends
 		return ""
 	case err != nil:
 		logger.Main.WarnContext(ctx, "this computer has not joined an organization", "server", server, "error", err)
-		return "This computer could not join. The log says why."
+		return "The computer could not be connected. See the server log."
 	}
 	o.look(ctx)
 	return ""

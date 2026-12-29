@@ -16,9 +16,9 @@ import (
 
 var (
 	failDocNotFound = newFailure(http.StatusNotFound, "doc_not_found",
-		"The documentation has no such page.")
+		"This page was not found.")
 	failDocAssetNotFound = newFailure(http.StatusNotFound, "doc_asset_not_found",
-		"The documentation has no such picture.")
+		"This picture was not found.")
 )
 
 // Docs serves the documentation that ships in the binary: the pages, their

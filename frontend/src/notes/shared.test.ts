@@ -72,10 +72,10 @@ it('saves what was typed before it is shared', async () => {
 });
 
 it('says why it is not shared', async () => {
-  await open({}, { [`POST ${HERE}/share`]: new Refusal(503, 'The server of your team does not answer.', 'team_server_unavailable') });
+  await open({}, { [`POST ${HERE}/share`]: new Refusal(503, 'The team server is not responding.', 'team_server_unavailable') });
   await choices();
   await press(/^Share with the team/);
-  expect(toasts()).toEqual([expect.stringContaining('The server of your team does not answer.')]);
+  expect(toasts()).toEqual([expect.stringContaining('The team server is not responding.')]);
   expect(side()).toBeNull();
 });
 

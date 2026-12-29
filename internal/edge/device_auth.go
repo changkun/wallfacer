@@ -100,9 +100,9 @@ func (a *accountRoutes) AuthDeviceCancel(w http.ResponseWriter, r *http.Request)
 
 var (
 	failSignInCodeUnavailable = failure.New(http.StatusServiceUnavailable, "sign_in_code_unavailable",
-		"This server does not offer to sign in with a code.")
+		"This server does not support signing in with a code.")
 	failSignInCodeNotGiven = failure.New(http.StatusBadGateway, "sign_in_code_not_given",
-		"The sign-in service gave no code. Check the network, then try again.")
+		"The sign-in service did not return a code. Check the network and try again.")
 )
 
 func deviceUnavailable(w http.ResponseWriter, r *http.Request) {
@@ -227,12 +227,12 @@ func signInFailed(err error) pollResponse {
 	if refused, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
 		switch refused.ErrorCode {
 		case "expired_token":
-			return pollResponse{Status: deviceExpired, Error: "The code was not entered in time. Start again."}
+			return pollResponse{Status: deviceExpired, Error: "The code has expired. Start again."}
 		case "access_denied":
-			return pollResponse{Status: deviceDenied, Error: "The sign-in was refused."}
+			return pollResponse{Status: deviceDenied, Error: "The sign-in was denied."}
 		}
 	}
-	return pollResponse{Status: deviceFailed, Error: "The sign-in did not work. The server log has the reason."}
+	return pollResponse{Status: deviceFailed, Error: "The sign-in failed. See the server log."}
 }
 
 func (d *deviceAuth) poll(w http.ResponseWriter, _ *http.Request) {

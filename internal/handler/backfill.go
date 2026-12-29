@@ -11,7 +11,7 @@ import (
 )
 
 var failBackfillLimit = newFailure(http.StatusUnprocessableEntity, "task_backfill_limit_invalid",
-	"The number of tasks has to be a whole number. Enter 0 for all of them.")
+	"Enter a whole number of tasks, or 0 for all.")
 
 // backfilled says which tasks the work was started for.
 type backfilled struct {

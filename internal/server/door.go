@@ -18,7 +18,7 @@ import (
 )
 
 var failStandsBy = failure.New(http.StatusServiceUnavailable, "server_stands_by",
-	"This server stands by, because another one serves or its database is away. Try again in a moment.")
+	"This server is on standby. Try again in a moment.")
 
 // Why a process stands by, beside [postgres.ErrAnother].
 var (

@@ -120,9 +120,9 @@ type accountTestResponse struct {
 
 var (
 	failAccountUnknown = newFailure(http.StatusUnprocessableEntity, "settings_account_unknown",
-		"There is no such account. Choose one of those listed.")
+		"This account was not found. Choose one from the list.")
 	failAccountNotTested = newFailure(http.StatusInternalServerError, "settings_not_tested",
-		"The test could not be prepared. The server log has the reason.")
+		"The test could not be started. See the server log.")
 )
 
 const accountQuestion = "This is a check whether you can be reached. Reply with PASS."
