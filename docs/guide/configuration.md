@@ -134,7 +134,12 @@ What the open workspace spent, and how long its tasks took. This page is about o
 
 ### GitHub
 
-Connects your GitHub account. No other sign-in is needed for it.
+Connects your GitHub account through a GitHub app of your own, which you create once.
+
+1. Under **GitHub app**, press **Create a GitHub app with device flow**. It opens the form on GitHub with the permissions filled in. Switch on **Enable Device Flow** there, keep **Expire user authorization tokens** on, and create the app.
+2. Enter the **Client ID** of the app, and what follows `/apps/` in its address as its name. For a GitHub Enterprise Server, enter its address too. Press **Save**.
+
+Then connect your account:
 
 1. Press **Connect**. The page shows a code.
 2. Press **Open GitHub**, enter the code there and allow the app. It can be another device.
@@ -143,12 +148,6 @@ Connects your GitHub account. No other sign-in is needed for it.
 **Disconnect** deletes the connection from this computer. The app stays allowed on GitHub until you remove it on the page that is offered then.
 
 What Wallfacer does on GitHub carries your name, and it reaches only what both you and the app may reach. The connection is kept where the [API keys](#key-storage) are, in the keyring or in the file `github.secret`. Agents do not get it.
-
-**GitHub app** is for a GitHub Enterprise Server, and for an app of your own. **Create app** opens the form on GitHub with the permissions filled in. After you have saved it there:
-
-1. Switch on **Enable Device Flow** in the settings of the app. Keep **Expire user authorization tokens** on.
-2. Enter its **Client ID** here, and what follows `/apps/` in the address of the app as its name.
-3. For a GitHub Enterprise Server, enter its address.
 
 Another app needs a new connection. An app that was registered before Wallfacer could read issues has to be given **Issues: Read-only** under **Permissions & events** in its settings on GitHub, and GitHub asks whoever installed it to allow that. Everything else works without it.
 

@@ -4,7 +4,7 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import type { FileEntry } from '../api/types';
-import { basename, folderNames, pathIn } from '../lib/paths';
+import { basename, folderNames, movedTo, parentOf, pathIn } from '../lib/paths';
 import { reason } from '../ui/action';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -30,8 +30,13 @@ export interface FileRow {
   problem: string;
 }
 
+/** The row that gets another name, or the folder in which something new gets its first one. */
+export interface Naming { row: string; make?: 'file' | 'dir' }
+
 // Git's own data; the server refuses to change it.
 const shown = (entry: FileEntry) => entry.name !== '.git';
+
+const idOf = (root: string, path: string) => `${root}\n${path}`;
 
 export const useFileTreeStore = defineStore('fileTree', () => {
   const workspace = useOpenWorkspaceStore();
@@ -40,6 +45,10 @@ export const useFileTreeStore = defineStore('fileTree', () => {
   const open = reactive(new Set<string>());
   /** The list is to have the focus as soon as it is there. */
   const wanted = ref(false);
+  /** The id of the row that the person was at last. */
+  const at = ref('');
+  /** The name that is being written in the list. */
+  const naming = ref<Naming | null>(null);
 
   const asked = new Map<string, number>();
   async function load(root: string, folder: string) {
@@ -71,7 +80,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
   const rows = computed(() => {
     const list: FileRow[] = [];
     function add(root: string, path: string, name: string, isFolder: boolean, level: number, parent: string, place: number, of: number) {
-      const id = `${root}\n${path}`;
+      const id = idOf(root, path);
       const isOpen = isFolder && open.has(path);
       const content = isOpen ? entries.get(path) : undefined;
       const problem = isOpen ? problems.get(path) ?? '' : '';
@@ -107,6 +116,27 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     }
   }
 
+  /** Asks in the list for the name of something new: in the folder that the person is at, or in that of the file. */
+  function begin(make: 'file' | 'dir', row = rows.value.find((r) => r.id === at.value) ?? rows.value[0]) {
+    if (!row) return;
+    const folder = row.isFolder ? row.path : parentOf(row.path);
+    reveal(row.root, pathIn(folder, ''));
+    naming.value = { row: idOf(row.root, folder), make };
+  }
+
+  /** A folder has another name. What was open in it stays open. */
+  function move(from: string, to: string) {
+    for (const path of [...open]) {
+      const now = movedTo(path, from, to);
+      if (now === null) continue;
+      open.delete(path);
+      open.add(now);
+      const content = entries.get(path);
+      if (content) entries.set(now, content);
+      entries.delete(path);
+    }
+  }
+
   /** Reads the open folders again, or those of them that are named. */
   function lookAgain(folders: string[] | null) {
     for (const row of openRows.value) if (!folders || folders.includes(row.path)) void load(row.root, row.path);
@@ -117,5 +147,8 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     return `${names.value.get(root) ?? basename(root)}${path.slice(root.replace(/[\\/]+$/, '').length)}`;
   }
 
-  return { rows, wanted, openFolders: computed(() => openRows.value.map((row) => row.path)), toggle, reveal, lookAgain, load, placeOf };
+  return {
+    rows, wanted, at, naming, begin, move,
+    openFolders: computed(() => openRows.value.map((row) => row.path)), toggle, reveal, lookAgain, load, placeOf,
+  };
 });

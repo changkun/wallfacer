@@ -151,7 +151,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.speech = speechRoutes{choice}
 	e.backups = backupRoutes{backup.NewKeeper(
 		backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cmp.Or(cfg.Version, "dev"), e.agenda.tellNoBackup,
-	)}
+	), cfg.Commands}
 	e.organizations = joined
 	joined.on.load(filepath.Join(configDir, "coordination-opt-in"), settings.lookup("WALLFACER_COORDINATION"))
 	joined.start(ctx, &links{
@@ -181,7 +181,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	r.Previews().Avoid(port)
 	e.account.strayRedirect = strayRedirect(signIn, cfg.Addr, port)
 
-	e.devices = deviceRoutes{known: device.Open(filepath.Join(configDir, "devices.json")), at: ln.Addr()}
+	e.devices = deviceRoutes{known: device.Open(filepath.Join(configDir, "devices.json")), at: ln.Addr(), commands: cfg.Commands}
 	mux := e.Routes(reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey, Version: cfg.Version}, docsFS, vueDist)
 	loop(e.backups.keeper.Run)
 	loop(away.Run) // a message can lead to where the server listens

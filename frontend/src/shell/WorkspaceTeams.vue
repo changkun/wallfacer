@@ -2,6 +2,7 @@
 // The teams in Linear whose issues a workspace offers for a task.
 import { computed } from 'vue';
 import type { Workspace } from '../api/types';
+import { plural } from '../lib/format';
 import { call } from '../stores/call';
 import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -24,24 +25,31 @@ const choose = (key: string, on: boolean) => emit('save', { linear_teams: on ? [
     <template #default="{ value }">
       <div class="card">
         <div class="rows">
+          <div class="row">
+            <span class="row-main"><span class="row-title">Issues from</span></span>
+            <span class="row-end workspace-teams__which">{{ chosen.length ? plural(chosen.length, 'team') : 'All teams' }}</span>
+          </div>
           <div v-for="team in [...value.teams, ...others]" :key="team.key" class="row">
             <span class="row-main"><span class="row-title">{{ team.name }}</span></span>
             <span class="row-end"><span class="workspace-teams__key">{{ team.key }}</span><AppSwitch :on="chosen.includes(team.key)" :label="team.name" hide-label :busy="busy" @change="choose(team.key, $event)" /></span>
           </div>
         </div>
       </div>
-      <p v-if="!chosen.length" class="workspace-teams__none">None selected: new tasks offer issues from all teams.</p>
     </template>
   </LoadState>
 </template>
 
 <style scoped>
+.workspace-teams__which {
+  font-size: var(--fs-base);
+  color: var(--ink-2);
+}
 .workspace-teams__key {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .workspace-teams__none {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }

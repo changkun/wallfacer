@@ -115,6 +115,18 @@ test('a template opens as a whole agent, and nothing is saved before the person 
   expect(router.currentRoute.value.path).toBe('/agents/agent/bug-hunter');
 });
 
+test('an agent without files has who can still read them named, by the model that it has', async () => {
+  await open('/agents/agent/spare');
+  const readers = () => document.querySelector('.agent__reads')?.textContent;
+  expect(readers()).toBe('Cursor and Other providers can still read files');
+  await press('Read-only');
+  expect(readers()).toBeUndefined();
+  await press('None');
+  await press(/^Model/);
+  await press(/^Opus/);
+  expect(readers()).toBeUndefined();
+});
+
 test('a template that was used is not offered again', async () => {
   await open('/agents', { 'GET /api/agents': [...AGENTS, agent('bug-hunter', 'Bug hunter')] });
   expect(cardsOf('Templates')).not.toContain('Bug hunter');
