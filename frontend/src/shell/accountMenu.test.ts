@@ -140,7 +140,7 @@ describe('a newer version in the menu', () => {
 
   it('is not there without one', async () => {
     await menu({});
-    expect(button().querySelector('.nav-dot')).toBeNull();
+    expect(button().querySelector('.page-sign')).toBeNull();
     await press('Settings and docs. Not signed in');
     expect(panel()!.textContent).not.toContain('Update');
   });

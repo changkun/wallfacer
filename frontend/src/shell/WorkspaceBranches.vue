@@ -80,7 +80,7 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
       />
       <div v-if="offered(f).length" class="branch-offers">
         <button
-          v-for="o in offered(f)" :key="o.id" type="button" class="branch-offer" :title="o.title" :aria-label="o.title"
+          v-for="o in offered(f)" :key="o.id" type="button" class="btn sm branch-offer" :title="o.title" :aria-label="o.title"
           :disabled="operation.busy(f.path)" @click="operation.run(f, o.id)"
         >
           <AppIcon :name="isAt(f, o) ? 'spinner' : OPERATIONS[o.id].icon" :size="14" />
@@ -118,28 +118,14 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
   flex-basis: 100%;
   padding: 2px 6px 6px;
 }
-.branch-offer {
+.btn.branch-offer {
   /* Two stand side by side. A third one, which has the longest word, gets a line of its own. */
   flex: 1 1 88px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  min-width: 0;
-  padding: 0 6px 0 9px;
-  border: none;
-  border-radius: var(--r-sm);
   background: var(--gold);
   color: var(--gold-fg);
-  font: var(--fw-medium) var(--fs-base) / 1 var(--font-sans);
-  cursor: pointer;
-  transition: background var(--dur-hover);
 }
-.branch-offer:hover {
+.btn.branch-offer:hover {
   background: color-mix(in srgb, var(--gold) 86%, var(--gold-fg));
-}
-.branch-offer:disabled {
-  cursor: default;
 }
 .branch-offer__what {
   flex: 1;
@@ -162,11 +148,11 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
   flex-direction: column;
   padding: 0 2px 4px;
 }
-.branches--folded .branch-offer {
+.branches--folded .btn.branch-offer {
   flex: none;
   flex-direction: column;
-  justify-content: center;
   gap: 3px;
+  min-width: 0;
   height: auto;
   padding: 6px 0;
 }

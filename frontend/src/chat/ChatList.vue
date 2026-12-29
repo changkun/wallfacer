@@ -95,7 +95,7 @@ async function remove(chat: ChatSession) {
     </div>
     <footer v-if="archived.length" class="chats__archive">
       <button type="button" class="btn quiet" :aria-expanded="showArchive" @click="showArchive = !showArchive">
-        <AppIcon name="archive" :size="13" /> Archived <span class="count">{{ archived.length }}</span>
+        <AppIcon :name="showArchive ? 'chevron-down' : 'chevron-right'" :size="12" /> Archived <span class="count">{{ archived.length }}</span>
       </button>
       <ul v-if="showArchive">
         <li v-for="chat in archived" :key="chat.id" class="chats__row">
@@ -128,9 +128,7 @@ async function remove(chat: ChatSession) {
 }
 .chats__new.chats__new {
   flex: 1;
-  width: auto;
   min-width: 0;
-  padding: 0 8px;
 }
 .chats__scroll {
   flex: 1;

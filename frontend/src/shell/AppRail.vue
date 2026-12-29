@@ -3,54 +3,33 @@
 // work, and the menu with Settings, Docs and the account. Below the phone
 // breakpoint it is a drawer.
 import { computed, ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
-import LogoMark from '../ui/LogoMark.vue';
-import StateGlyph from '../ui/StateGlyph.vue';
 import { vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
-import { useChatStore } from '../chat/chats';
-import { logoOf, modelName } from '../models/models';
-import { useAuthStore } from '../stores/auth';
-import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { usePrefsStore } from '../stores/prefs';
-import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import AccountMenu from './AccountMenu.vue';
 import RailLink from './RailLink.vue';
+import RunningList from './RunningList.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 import { SHELF_PAGES, WAY_PAGES, pageOf } from './nav';
-import { workIsListed } from '../task/now';
-import { derivePresence, type PresenceEntry } from './presence';
-import { useNewTasks } from './useNewTasks';
-import { useWaits } from './waits';
+import { usePageSigns } from './pageSigns';
 
 const props = defineProps<{ collapsed: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const route = useRoute();
-const config = useConfigStore();
-const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
-const auth = useAuthStore();
 const ui = useUiStore();
 const prefs = usePrefsStore();
 
 const page = computed(() => pageOf(route)?.id);
-const hasNewTasks = useNewTasks();
-const waits = useWaits();
-const chats = useChatStore();
+const signs = usePageSigns();
 const folded = computed(() => props.collapsed && !ui.railOpen);
-const presence = computed(() => derivePresence({
-  tasks: workIsListed.value ? [] : tasks.tasks,
-  chat: chats.running ? { id: chats.running, name: chats.nameOf(chats.running) } : null,
-  me: auth.me,
-  settings: config.server,
-}).filter((p) => !folded.value || p.to));
-const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.server, p.model)].filter(Boolean).join(', ');
 
 const rail = ref<HTMLElement | null>(null);
 const closeDrawer = () => { ui.railOpen = false; };
@@ -85,31 +64,14 @@ watch(() => route.fullPath, closeDrawer);
         </button>
       </div>
       <div class="rail-group">
-        <RailLink v-for="item in WAY_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded">
-          <span v-if="waits[item.id]" class="nav-count" :title="waits[item.id]!.text" :aria-label="waits[item.id]!.text">{{ waits[item.id]!.count }}</span>
-          <span v-else-if="item.id === 'board' && hasNewTasks" class="nav-dot" title="New tasks" aria-label="New tasks" />
-        </RailLink>
+        <RailLink v-for="item in WAY_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded" :sign="signs[item.id]" />
       </div>
       <div class="rail-group">
         <RailLink v-for="item in SHELF_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded" />
       </div>
     </nav>
 
-    <div v-if="presence.length" class="rail-presence" role="group" aria-label="Running">
-      <div class="eyebrow rail-eyebrow" aria-hidden="true">Running</div>
-      <component
-        :is="p.to ? RouterLink : 'div'" v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item" :class="{ 'rail-presence-item--self': p.kind === 'self' }"
-        :title="p.doing ? `${p.name}\n${detail(p)}` : p.name" :aria-label="p.doing ? `${p.name}. ${detail(p)}` : undefined"
-        @click="p.kind === 'chat' && chats.choose(p.id)"
-      >
-        <StateGlyph class="rail-presence-glyph" :glyph="p.kind === 'self' ? 'ready' : 'run'" label="" :size="14" />
-        <span class="rail-presence-text">
-          <span class="rail-presence-name">{{ p.name }}</span>
-          <span v-if="p.doing" class="rail-presence-doing">{{ p.doing }}</span>
-        </span>
-        <LogoMark v-if="p.model" class="rail-presence-logo" :name="logoOf(config.server, p.model)" plain :size="13" />
-      </component>
-    </div>
+    <RunningList :folded="folded" />
 
     <div class="rail-foot">
       <AccountMenu :collapsed="folded" />

@@ -107,11 +107,13 @@ summary.step__line:hover {
   background: none;
   font: inherit;
   text-align: left;
+  text-decoration: underline var(--ink-4);
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 .step__file:hover {
   color: var(--ink);
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 .step__line > code {
   flex: 1 1 0;
