@@ -69,7 +69,7 @@ func TestWriteUserFlow_KeepsAllOfIt(t *testing.T) {
 	dir := t.TempDir()
 	f := Flow{
 		Slug: "mesh-flow", Name: "Mesh", Description: "All of it", Dynamic: true, Topology: TopologyMesh, MaxHandoffDepth: 3,
-		Steps: []Step{{AgentSlug: "planner"}, {AgentSlug: "judge", Optional: true, InputFrom: "planner", BackTo: "planner", AtMost: 2}, {AgentSlug: "other", RunInParallelWith: []string{"judge"}}},
+		Steps: []Step{{AgentSlug: "planner"}, {AgentSlug: "judge", Optional: true, InputFrom: "planner", BackTo: "planner", AtMost: 2}, {AgentSlug: "other", TaskOnly: true, RunInParallelWith: []string{"judge"}}},
 	}
 	if err := WriteUserFlow(dir, f); err != nil {
 		t.Fatal(err)

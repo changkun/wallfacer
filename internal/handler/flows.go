@@ -86,6 +86,7 @@ type StepResponse struct {
 	AgentName         string   `json:"agent_name,omitempty"`
 	Optional          bool     `json:"optional,omitzero"`
 	InputFrom         string   `json:"input_from,omitempty"`
+	TaskOnly          bool     `json:"task_only,omitzero"`
 	RunInParallelWith []string `json:"run_in_parallel_with,omitempty"`
 	BackTo            string   `json:"back_to,omitempty"`
 	AtMost            int      `json:"at_most,omitzero"`
@@ -117,6 +118,7 @@ func describeFlow(f flow.Flow, known *agents.Registry) FlowResponse {
 			AgentName:         agent.Title,
 			Optional:          s.Optional,
 			InputFrom:         s.InputFrom,
+			TaskOnly:          s.TaskOnly,
 			RunInParallelWith: s.RunInParallelWith,
 			BackTo:            s.BackTo,
 			AtMost:            s.AtMost,
@@ -172,6 +174,7 @@ type flowStepWriteInput struct {
 	AgentSlug         string   `json:"agent_slug"`
 	Optional          bool     `json:"optional"`
 	InputFrom         string   `json:"input_from"`
+	TaskOnly          bool     `json:"task_only"`
 	RunInParallelWith []string `json:"run_in_parallel_with"`
 	BackTo            string   `json:"back_to"`
 	AtMost            int      `json:"at_most"`
