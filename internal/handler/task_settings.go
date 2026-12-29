@@ -69,7 +69,7 @@ type taskText struct {
 	Kind           store.TaskKind `json:"kind,omitzero"`
 	Flow           string         `json:"flow,omitzero"`
 	Tags           []string       `json:"tags,omitzero"`
-	ScheduledAt    *time.Time     `json:"scheduled_at,omitzero"`
+	ScheduledAt    *time.Time     `json:"scheduled_at,omitempty"`
 	DependsOn      []string       `json:"depends_on,omitzero"` // IDs of tasks
 	Project        string         `json:"project,omitzero"`    // empty for the first one
 }
