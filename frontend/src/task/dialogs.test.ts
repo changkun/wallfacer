@@ -189,7 +189,7 @@ describe('a new task', () => {
     openai.click();
     await settle();
     await press('Other providers');
-    const find = field('Find a model, or enter its name');
+    const find = field('Search or enter a model');
     await fill(find, 'google/gemini-3');
     await key(find, 'Enter');
     expect(control(/^Model:/).title).toBe('Model: google/gemini-3');

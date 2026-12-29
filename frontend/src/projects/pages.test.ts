@@ -120,7 +120,7 @@ describe('the specs', () => {
     const Facts = { components: { SpecFacts, Toaster }, setup: () => ({ specs: useSpecStore() }), template: '<SpecFacts :spec="specs.tree[1]" :task="null" /><Toaster />' };
     await show(Facts, { pinia });
     await choose('Project', 'Search');
-    expect(alerts().join()).toContain('It was not moved. This project is closed.');
+    expect(alerts().join()).toContain('The project was not changed. This project is closed.');
     now = aTree({ '/srv/app': [aSpec('specs/local/a.md'), aSpec('specs/local/b.md', { title: 'Export' })] });
     await choose('Project', 'General');
     expect(server.sent('POST /projects/first/work')).toEqual([{ specs: [{ folder: '/srv/app', path: 'specs/local/b.md' }] }]);
@@ -189,9 +189,9 @@ describe('the search', () => {
     await fill(searchField(), 'project');
     expect(groups().Actions).toEqual(['New project…']);
     await withProjects();
-    expect(groups().Actions).toEqual(expect.arrayContaining(['Show the project General', 'Show the project Reports', 'New project…']));
+    expect(groups().Actions).toEqual(expect.arrayContaining(['Show project General', 'Show project Reports', 'New project…']));
     expect(groups().Actions).not.toContain('Show all projects');
-    rowOf('Show the project Reports').click();
+    rowOf('Show project Reports').click();
     await settle();
     expect(useProjectsStore().view).toBe('p1');
     expect(router.currentRoute.value.path).toBe('/board');

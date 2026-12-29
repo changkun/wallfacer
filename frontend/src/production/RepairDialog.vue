@@ -39,18 +39,18 @@ async function add() {
   if (!problem.value && await adding.run()) emit('added');
 }
 const mayLeave = () => !before.value || JSON.stringify(form.value) === before.value || dialog.confirm({
-  title: 'Leave without adding the task?', message: 'What you have changed in it is lost.', confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
+  title: 'Discard this task?', message: 'Your changes are lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 </script>
 
 <template>
-  <AppDialog open title="A task that repairs it" :description="note.fault.title" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
-    <LoadState :of="details" failed="What is known about the error could not be loaded.">
+  <AppDialog open title="Fix error" :description="note.fault.title" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
+    <LoadState :of="details" failed="The error details could not be loaded.">
       <TaskForm ref="fields" v-model="form" @submit="add" />
     </LoadState>
     <template #foot>
       <p class="repair__error" role="alert">{{ adding.error.value }}</p>
-      <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add the task' }}</button>
+      <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add task' }}</button>
     </template>
   </AppDialog>
 </template>

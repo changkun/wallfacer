@@ -44,22 +44,22 @@ async function connect() {
 
 <template>
   <form class="source-form" aria-label="Connect a source" @submit.prevent="connect">
-    <AppSegments v-model="kind" label="Kind of source" :options="KINDS" @update:model-value="connecting.clearError()" />
+    <AppSegments v-model="kind" label="Source type" :options="KINDS" @update:model-value="connecting.clearError()" />
     <label v-if="kind === 'address'">
-      <span>Address of the app</span>
+      <span>App URL</span>
       <input v-model="form.address" class="field" type="text" inputmode="url" placeholder="https://…" autocomplete="off" spellcheck="false">
-      <small>It is down when it does not answer twice in a row, or answers with an error.</small>
+      <small>Reported as down when it fails to respond twice in a row, or returns an error.</small>
     </label>
     <template v-else-if="kind === 'sentry'">
       <label>
         <span>Organization</span>
         <input v-model="form.organization" class="field" type="text" placeholder="acme" autocomplete="off" spellcheck="false">
-        <small>Its name, or the address of its page. With an address, a server of your own works too.</small>
+        <small>The organization slug. For a self-hosted Sentry, its full URL.</small>
       </label>
       <label>
-        <span>Key</span>
+        <span>Auth token</span>
         <input v-model="form.key" class="field" type="password" autocomplete="off">
-        <small>In Sentry: your settings, Personal tokens, with the permission to read issues and events. It is kept with your keys.</small>
+        <small>Create one in Sentry under Personal Tokens, with read access to issues and events.</small>
       </label>
       <div class="source-form__two">
         <label><span>Project</span><input v-model="form.project" class="field" type="text" placeholder="All" autocomplete="off" spellcheck="false"></label>
@@ -70,15 +70,15 @@ async function connect() {
       <label>
         <span>Command</span>
         <input v-model="form.command" class="field mono" type="text" placeholder="./scripts/errors.sh" autocomplete="off" spellcheck="false">
-        <small>It prints one line of JSON for each error, with an <code>id</code> and a <code>title</code>. <RouterLink to="/docs/guide/shipping">The guide</RouterLink> has the rest.</small>
+        <small>Prints one line of JSON per error, with an <code>id</code> and a <code>title</code>. <RouterLink to="/docs/guide/shipping">See the guide</RouterLink></small>
       </label>
-      <label v-if="folders.length > 1"><span>Runs in</span><AppSelect v-model="form.folder" aria-label="Runs in" block :options="folders" /></label>
+      <label v-if="folders.length > 1"><span>Folder</span><AppSelect v-model="form.folder" aria-label="Folder" block :options="folders" /></label>
     </template>
     <div v-if="connecting.error.value" class="source-form__error" role="alert">
       <p>{{ connecting.error.value }}</p>
       <pre v-if="said" tabindex="0">{{ said }}</pre>
     </div>
-    <button type="submit" class="btn" :disabled="!ready || connecting.busy()">{{ connecting.busy() ? 'Asking…' : 'Connect' }}</button>
+    <button type="submit" class="btn" :disabled="!ready || connecting.busy()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
   </form>
 </template>
 

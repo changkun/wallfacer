@@ -163,24 +163,24 @@ After a release, the Shipping page can also show the errors of your app. Open th
 
 | Source | What you enter | What counts as an error |
 |---|---|---|
-| **Address** | The address of your app, or of its health check | It does not answer, or answers with an error, twice in a row |
-| **Sentry** | Your organization and a key that can read issues and events; a project and an environment if you want only those | The unresolved issues of the last 14 days |
+| **URL** | The URL of your app, or of its health check | It does not answer, or answers with an error, twice in a row |
+| **Sentry** | Your organization and an auth token that can read issues and events; a project and an environment if you want only those | The unresolved issues of the last 14 days |
 | **Command** | A command line, and the folder it runs in | [What it prints](#a-command-as-a-source) |
 
-Wallfacer asks each source once before it keeps it. The key stays on your computer, and no agent gets it. For a Sentry of your own, enter the address of your organization's page in place of its name.
+Wallfacer asks each source once before it keeps it. The token stays on your computer, and no agent gets it. For a self-hosted Sentry, enter the full URL of your organization.
 
 ![An error on the Shipping page, with the release and the task that it came with](images/production.png)
 
 A new error stands at the top of the page. One that somebody repairs is in the tab **Errors**, where **Sources…** also changes what is asked.
 
-Each error names the release that it came with. If Wallfacer finds the line of code in your repository, it names the task that wrote this line as well: "Since v0.8.0, probably from …". Otherwise the opened row lists the tasks of that release.
+Each error names the release that it came with. If Wallfacer finds the line of code in your repository, it names the task that wrote this line as well: "Since v0.8.0, probably caused by …". Otherwise the opened row lists the tasks of that release.
 
 - **Fix it** opens the form for a new task with everything that is known about the error. Read it before you add it: a part of the text comes from the error, and that can hold what a stranger has typed.
 - **Take back** undoes the task that the error is probably from. See [Taking work back](#taking-work-back).
-- **Not now** hides the error until it happens in a newer release.
-- **Open its page** leads to the error at its source.
+- **Ignore** hides the error until it happens in a newer release.
+- **Open error** leads to the error at its source.
 
-After that, the row says how far the repair is: a task is for it, it is repaired and not released yet, and then either that the error is gone or that it happened again. In the first hour after a release it says neither, because people can still have the version before.
+After that, the row shows the state of the fix: being fixed, fixed but not released yet, and then either not seen since or back after the fix. In the first hour after a release it shows neither, because people can still have the version before.
 
 Errors that began before you connected the source are counted under **older**. You are not told of them.
 

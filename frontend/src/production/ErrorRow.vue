@@ -16,7 +16,7 @@ const emit = defineEmits<{ changed: [] }>();
 const now = useNow();
 const repairing = ref(false);
 
-const fact = computed(() => (props.old && !props.note.aside ? { dot: 'none' as const, text: 'Older than its source here' } : errorFact(props.note, now.value)));
+const fact = computed(() => (props.old && !props.note.aside ? { dot: 'none' as const, text: 'Older error' } : errorFact(props.note, now.value)));
 const waits = computed(() => waitsForMe(props.note) && !props.old);
 const often = computed(() => {
   const { count: times, people, first, last } = props.note.fault;
@@ -29,7 +29,7 @@ const puttingAside = useAction(async () => {
   const { source, fault } = props.note;
   await call('POST /production/sources/{source}/errors/{error}/aside', { source, error: fault.id });
   emit('changed');
-}, { failed: 'The error is still in the list.' });
+}, { failed: 'The error was not ignored.' });
 </script>
 
 <template>
@@ -42,16 +42,16 @@ const puttingAside = useAction(async () => {
       <div class="error-row">
         <p>{{ often }}</p>
         <p v-if="note.fault.at.length"><code v-for="place in note.fault.at" :key="place">{{ place }}</code></p>
-        <p v-if="note.since && note.repair">It came {{ originOf(note) }}.</p>
+        <p v-if="note.since && note.repair">Seen {{ originOf(note) }}</p>
         <p v-if="note.tasks.length">
-          {{ note.likely ? 'Written in' : 'The release has' }}
+          {{ note.likely ? 'Probably caused by' : 'In this release:' }}
           <template v-for="(task, i) in note.tasks" :key="task.id">{{ i ? ', ' : '' }}<RouterLink :to="taskLink(task.id)">{{ task.title }}</RouterLink></template>
         </p>
-        <p v-if="note.repair">Repaired in <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
+        <p v-if="note.repair">Fix: <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
         <div class="error-row__actions">
-          <a v-if="note.fault.url" class="btn quiet" :href="note.fault.url" target="_blank" rel="noopener">Open its page</a>
+          <a v-if="note.fault.url" class="btn quiet" :href="note.fault.url" target="_blank" rel="noopener">Open error</a>
           <TakeBackButton v-if="culprit" :id="culprit.id" @done="$emit('changed')" />
-          <button v-if="waits" type="button" class="btn quiet" title="Until it happens in a newer release" :disabled="puttingAside.busy()" @click="puttingAside.run()">Not now</button>
+          <button v-if="waits" type="button" class="btn quiet" title="Ignore until it happens in a newer release" :disabled="puttingAside.busy()" @click="puttingAside.run()">Ignore</button>
         </div>
       </div>
     </template>

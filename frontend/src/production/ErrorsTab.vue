@@ -22,7 +22,7 @@ const silent = computed(() => props.state.sources.filter((s) => s.problem || !s.
 const well = computed(() => (props.state.errors.length ? '' : allIsWell(props.state)));
 const asked = computed(() => {
   const times = props.state.sources.flatMap((s) => (s.known_at ? Date.parse(s.known_at) : []));
-  return times.length ? `Asked ${ago(Math.min(...times), now.value)}` : '';
+  return times.length ? `Checked ${ago(Math.min(...times), now.value)}` : '';
 });
 </script>
 
@@ -35,9 +35,9 @@ const asked = computed(() => {
   </div>
   <p v-for="s in silent" :key="s.source.id" class="errors__silent">
     <StateGlyph glyph="wait" label="" />
-    <span>{{ nameOf(s.source) }}: {{ s.problem ? PRODUCTION_PROBLEM[s.problem] : 'There is no answer yet.' }} {{ s.problem && s.known_at ? `The list is from ${ago(s.known_at, now)}.` : '' }}</span>
+    <span>{{ nameOf(s.source) }}: {{ s.problem ? PRODUCTION_PROBLEM[s.problem] : 'Not checked yet.' }} {{ s.problem && s.known_at ? `Showing data from ${ago(s.known_at, now)}.` : '' }}</span>
   </p>
-  <ShippingSection v-if="errors.length" title="In repair">
+  <ShippingSection v-if="errors.length" title="Known errors">
     <ErrorRow v-for="note in errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('changed')" />
   </ShippingSection>
   <template v-if="state.older.length">

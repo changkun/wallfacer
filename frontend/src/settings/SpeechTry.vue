@@ -16,7 +16,7 @@ const { state, seconds, press } = useDictation((text) => { heard.value = text; }
 const says = computed(() => {
   if (state.value === 'listening') return `Recording… Stops after ${LONGEST} seconds.`;
   if (state.value === 'writing') return 'Transcribing…';
-  if (props.problem) return `${SPEECH_PROBLEM[props.problem]} Recordings are kept until then.`;
+  if (props.problem) return SPEECH_PROBLEM[props.problem];
   if (!store.listen) return 'No microphone access. Allow it in your browser settings.';
   return heard.value ? `“${heard.value}”` : 'Record a sentence to test the transcription. It is not saved.';
 });

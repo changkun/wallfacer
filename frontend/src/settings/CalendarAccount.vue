@@ -29,7 +29,7 @@ const onlyRead = computed(() => calendars.value.some((c) => c.only_read));
 const about = computed(() => {
   const { kind, name, of, reading, read_at } = props.account;
   const read = reading ? 'Syncing…' : read_at ? `Synced ${ago(read_at, now.value)}` : 'Not synced yet';
-  return [CALENDAR_KIND[kind], of !== name && of, read].filter(Boolean).join(' · ');
+  return [CALENDAR_KIND[kind] !== name && CALENDAR_KIND[kind], of !== name && of, read].filter(Boolean).join(' · ');
 });
 
 const change = (body: BodyOf<'PATCH /api/calendars/accounts/{id}'>) => call('PATCH /api/calendars/accounts/{id}', { id: props.account.id, body });

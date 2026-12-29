@@ -52,28 +52,28 @@ async function shut(closed: boolean) {
 </script>
 
 <template>
-  <AppDialog :open="!!projects.editing" :title="!project ? 'New project' : mayChange ? 'Edit the project' : project.name" :initial-focus="() => field" @close="close">
+  <AppDialog :open="!!projects.editing" :title="!project ? 'New project' : mayChange ? 'Edit project' : project.name" :initial-focus="() => field" @close="close">
     <div v-if="project && !mayChange" class="project">
-      <p v-if="leads" class="project__lead">{{ titleOf(view!, leads) }} leads it.</p>
+      <p v-if="leads" class="project__lead">Lead: {{ titleOf(view!, leads) }}</p>
       <MarkdownText v-if="project.goal" :text="project.goal" />
-      <p v-else class="project__lead">Nobody has written yet what should come out of it.</p>
+      <p v-else class="project__lead">No goal set.</p>
     </div>
     <form v-else id="project" class="project" @submit.prevent="save">
       <label class="project__part"><span>Name</span><input ref="field" v-model="name" type="text" class="field" maxlength="80" autocomplete="off"></label>
       <div class="project__part">
-        <span>What should come out of it</span>
-        <MarkdownField v-model="goal" :rows="3" small label="What should come out of it" placeholder="Its agents read this" />
+        <span>Goal, shared with agents</span>
+        <MarkdownField v-model="goal" :rows="3" small label="Goal, shared with agents" placeholder="Export the week as CSV and PDF" />
       </div>
       <div v-if="leads" class="project__part">
-        <span>Who leads it</span>
-        <AppSelect v-model="lead" :options="people" aria-label="Who leads it" />
+        <span>Lead</span>
+        <AppSelect v-model="lead" :options="people" aria-label="Lead" />
       </div>
     </form>
     <template v-if="mayChange" #foot>
-      <button v-if="project?.closed" type="button" class="btn ghost" :disabled="busy" @click="shut(false)">Open again</button>
-      <button v-else-if="project && project.id !== FIRST" type="button" class="btn ghost" :disabled="busy" @click="shut(true)">Close the project</button>
+      <button v-if="project?.closed" type="button" class="btn ghost" :disabled="busy" @click="shut(false)">Reopen</button>
+      <button v-else-if="project && project.id !== FIRST" type="button" class="btn ghost" :disabled="busy" @click="shut(true)">Close project</button>
       <p class="project__error" role="alert">{{ saving.error.value || shutting.error.value }}</p>
-      <button type="submit" form="project" class="btn" :disabled="!name.trim() || busy">{{ busy ? 'Saving…' : project ? 'Save' : 'Add the project' }}</button>
+      <button type="submit" form="project" class="btn" :disabled="!name.trim() || busy">{{ busy ? 'Saving…' : project ? 'Save' : 'Create project' }}</button>
     </template>
   </AppDialog>
 </template>

@@ -46,7 +46,7 @@ const rows = computed<ModelRow[]>(() => {
   const nothing: ModelRow = props.none ? { key: '', label: props.none } : { key: '', label: 'Default', note: standardNote.value, logo: logoOf(config.server, standard.value) };
   return [nothing, ...newestModels(config.server, model.value, props.rules)];
 });
-const find = computed(() => (page.value === 'others' ? 'provider/model' : 'Find a model, or enter its name'));
+const find = computed(() => (page.value === 'others' ? 'provider/model' : 'Search or enter a model'));
 
 function choose({ key, opens }: ModelRow) {
   words.value = '';
@@ -66,7 +66,7 @@ function choose({ key, opens }: ModelRow) {
   ><LogoMark :name="logoOf(config.server, model)" plain :size="framed ? 15 : 18" /><template v-if="framed"><span class="model-field__name">{{ name }}</span><AppIcon name="chevron-down" :size="14" /></template></button>
   <SearchList
     v-model:open="open" v-model:words="words" :anchor="anchor" :items="rows" :bare="page === 'newest'" :current="model"
-    label="Find a model, or enter its name" :placeholder="find" list-label="Models" @choose="choose"
+    label="Search or enter a model" :placeholder="find" list-label="Models" @choose="choose"
   >
     <template #group="{ item }"><LogoMark :name="logoOf(config.server, item.key)" plain :size="14" /> {{ item.group }}</template>
     <template #row="{ item }">

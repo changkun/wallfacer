@@ -79,8 +79,8 @@ it('has a model for each kind of work, which is saved at once', async () => {
   await press('Same as the task');
   await press(/^Small model/);
   await press('Older versions');
-  await fill(fieldNamed('Find a model, or enter its name'), 'claude/a-model-of-mine');
-  await key(fieldNamed('Find a model, or enter its name'), 'Enter');
+  await fill(fieldNamed('Search or enter a model'), 'claude/a-model-of-mine');
+  await key(fieldNamed('Search or enter a model'), 'Enter');
   expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { test_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
   expect(control(/^Default model/).title).toContain('Opus 4.6');
   expect(control(/^Small model/).title).toContain('a-model-of-mine');

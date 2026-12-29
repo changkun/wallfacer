@@ -134,7 +134,7 @@ export function labelOf<K extends string>(table: Record<K, string>, value: strin
   return value ? (table as Record<string, string>)[value] ?? otherwise : '';
 }
 
-export const PRODUCTION_KIND: Record<ProductionKind, string> = { address: 'Address', sentry: 'Sentry', command: 'Command' };
+export const PRODUCTION_KIND: Record<ProductionKind, string> = { address: 'URL', sentry: 'Sentry', command: 'Command' };
 
 /** Why a source of errors in production could not be read. */
 export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
@@ -148,7 +148,7 @@ export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
   no_command: 'The command could not be started.',
 };
 
-export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'Address', mac: 'Apple Calendar', google: 'Google' };
+export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'URL', mac: 'Apple Calendar', google: 'Google' };
 
 /** Why an event of a calendar that can be written to is not changed here. */
 export const EVENT_FIXED: Record<EventFixed, string> = {

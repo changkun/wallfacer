@@ -174,7 +174,7 @@ describe('an open task', () => {
     await show(Page, { pinia, at: '/board?task=a' });
     await choose('Project', 'Reports', side());
     expect(server.sent('POST /projects/p1/work')).toEqual([{ tasks: ['a'] }]);
-    expect(alerts().join()).toContain('It was not moved. This project is closed.');
+    expect(alerts().join()).toContain('The project was not changed. This project is closed.');
     expect(control('Project', side()).textContent).toContain('General');
 
     server.answers({ 'POST /projects/p1/work': null });
@@ -190,10 +190,10 @@ describe('the dialog', () => {
     await withProjects();
     await openMenu();
     await press('New project…');
-    expect((control('Add the project') as HTMLButtonElement).disabled).toBe(true);
+    expect((control('Create project') as HTMLButtonElement).disabled).toBe(true);
     await fill(field('Name'), ' Search ');
-    await fill(field('What should come out of it'), 'Find anything');
-    await press('Add the project');
+    await fill(field('Goal, shared with agents'), 'Find anything');
+    await press('Create project');
     expect(server.sent('POST /projects')).toEqual([{ name: 'Search', goal: 'Find anything' }]);
     expect(dialog()).toBeNull();
     expect(menu()).toBe('Search');
@@ -205,7 +205,7 @@ describe('the dialog', () => {
     await openMenu();
     await press('New project…');
     await fill(field('Name'), 'Reports');
-    await press('Add the project');
+    await press('Create project');
     expect(alerts().join()).toContain('Another project has this name.');
     expect(textIn(field('Name'))).toBe('Reports');
   });
@@ -217,14 +217,14 @@ describe('the dialog', () => {
     ]);
     await withProjects();
     await open('Reports');
-    const edit = async () => { await openMenu(); await press('Edit this project…'); };
+    const edit = async () => { await openMenu(); await press('Edit project…'); };
     await edit();
-    expect([textIn(field('Name')), textIn(field('What should come out of it'))]).toEqual(['Reports', 'A **PDF** each month']);
+    expect([textIn(field('Name')), textIn(field('Goal, shared with agents'))]).toEqual(['Reports', 'A **PDF** each month']);
     await fill(field('Name'), 'Printing');
     await press('Save');
     expect(menu()).toBe('Printing');
     await edit();
-    await press('Close the project');
+    await press('Close project');
     expect(server.sent('PATCH /projects/p1').at(-1)).toEqual({ closed: true });
     // The work of a closed one is seen only when it is asked for.
     expect([menu(), cards()]).toEqual(['All projects', 'ac']);
@@ -234,7 +234,7 @@ describe('the dialog', () => {
     expect(cards()).toBe('e');
     expect(useProjectsStore().forNew).toBe('');
     await edit();
-    await press('Open again');
+    await press('Reopen');
     expect(server.sent('PATCH /projects/p1').at(-1)).toEqual({ closed: false });
   });
 
@@ -243,13 +243,13 @@ describe('the dialog', () => {
     await withProjects();
     await open('General');
     await openMenu();
-    await press('Edit this project…');
-    expect(() => control('Close the project')).toThrow();
+    await press('Edit project…');
+    expect(() => control('Close project')).toThrow();
     await press('Close');
     await open('Reports');
     await openMenu();
-    await press('Edit this project…');
-    await press('Close the project');
+    await press('Edit project…');
+    await press('Close project');
     expect(alerts().join()).toContain('The project was not changed. 2 tasks of this project are open.');
     expect(dialog()).toBeTruthy();
   });
@@ -270,13 +270,13 @@ describe('a project of a team', () => {
   it('is changed by its lead, who can leave it to somebody', async () => {
     const server = await team('ada');
     await openMenu();
-    await press('Edit this project…');
-    expect(wordsOf(control('Who leads it'))).toBe('You');
+    await press('Edit project…');
+    expect(wordsOf(control('Lead'))).toBe('You');
     await fill(field('Name'), 'Month end');
     await press('Save');
     await openMenu();
-    await press('Edit this project…');
-    await choose('Who leads it', 'Chen');
+    await press('Edit project…');
+    await choose('Lead', 'Chen');
     await press('Save');
     expect(server.sent(`PATCH ${at}`)).toHaveLength(2);
     expect(server.sent(`POST ${at}/lead`)).toEqual([{ person: 'chen' }]);
@@ -285,27 +285,27 @@ describe('a project of a team', () => {
   it('is only read by the others', async () => {
     await team('chen');
     await openMenu();
-    await press('About this project…');
-    expect(words()).toContain('Chen leads it.');
+    await press('Project details…');
+    expect(words()).toContain('Lead: Chen');
     expect(words()).toContain('A PDF each month');
     expect(() => field('Name')).toThrow();
-    expect(() => control('Close the project')).toThrow();
+    expect(() => control('Close project')).toThrow();
     // Chen has left, and nobody else leads it than the owner of the board.
     useTeamStore().tell({ state: 'here', view: aView([], { projects: [onBoard('chen')], people: [aPerson('ada'), aPerson('bo'), aPerson('chen', { sees: false, gone: true })] }) });
     await settle();
-    expect(words()).toContain('Bo leads it.');
+    expect(words()).toContain('Lead: Bo');
   });
 
   it('is up to the owner of the board, too, as is all other work', async () => {
     await team('chen', 'ada');
     await openMenu();
-    await press('Edit this project…');
-    expect(wordsOf(control('Who leads it'))).toBe('Chen');
+    await press('Edit project…');
+    expect(wordsOf(control('Lead'))).toBe('Chen');
     await press('Close');
     await open('General');
     await openMenu();
-    await press('Edit this project…');
-    expect(() => control('Who leads it')).toThrow();
+    await press('Edit project…');
+    expect(() => control('Lead')).toThrow();
     expect(field('Name')).toBeTruthy();
   });
 
@@ -313,20 +313,20 @@ describe('a project of a team', () => {
     await team('chen');
     await open('Search');
     await openMenu();
-    await press('Edit this project…');
+    await press('Edit project…');
     expect(field('Name')).toBeTruthy();
-    expect(() => control('Who leads it')).toThrow();
+    expect(() => control('Lead')).toThrow();
     await press('Close');
     await open('General');
     await openMenu();
-    expect(control('About this project…')).toBeTruthy();
+    expect(control('Project details…')).toBeTruthy();
   });
 
   it('stays with its lead when the server says no', async () => {
     await team('ada', 'bo', { [`POST ${at}/lead`]: new Refusal(403, 'Only the lead can do that.') });
     await openMenu();
-    await press('Edit this project…');
-    await choose('Who leads it', 'Chen');
+    await press('Edit project…');
+    await choose('Lead', 'Chen');
     await press('Save');
     expect(alerts()).toEqual(['The project was not saved. Only the lead can do that.']);
   });

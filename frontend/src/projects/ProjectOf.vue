@@ -12,7 +12,7 @@ const projects = useProjectsStore();
 const moving = useAction(async (to: string) => {
   await projects.take(to, props.work);
   emit('moved', to);
-}, { failed: 'It was not moved.' });
+}, { failed: 'The project was not changed.' });
 const now = computed({ get: () => props.project ?? '', set: (to) => { void moving.run(to); } });
 </script>
 

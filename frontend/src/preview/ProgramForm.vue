@@ -104,12 +104,12 @@ fieldset.is-wrong {
 label,
 .program-form__line {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: 116px minmax(0, 1fr);
   align-items: center;
   gap: 2px 8px;
 }
 .program-form__line {
-  grid-template-columns: 88px auto minmax(80px, 1fr);
+  grid-template-columns: 116px auto minmax(80px, 1fr);
 }
 label > span,
 .program-form__line > span:first-child {

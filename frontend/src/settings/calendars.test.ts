@@ -43,7 +43,7 @@ it('connects the calendar at an address, and forgets the address', async () => {
   await fill(field('URL'), ' https://calendar.example.com/secret.ics ');
   await connect('calendar URL');
   expect(server.sent('POST /api/calendars/addresses')).toEqual([{ address: 'https://calendar.example.com/secret.ics', name: '' }]);
-  expect(text()).toContain('Address · calendar.example.com · Synced 5m ago');
+  expect(text()).toContain('URL · calendar.example.com · Synced 5m ago');
   expect(textIn(field('URL'))).toBe('');
 });
 
@@ -81,11 +81,13 @@ it('says what to do when macOS does not allow it, and asks again', async () => {
 
 it('offers no Mac on another computer', async () => {
   await open(NOTHING);
-  expect(text()).not.toContain('of this Mac');
+  expect(text()).not.toContain('Apple Calendar');
 });
 
 it('offers the Mac again when it cannot be read any more', async () => {
-  await open({ ...NOTHING, mac: true, accounts: [problem(MAC, 'not_permitted')] });
+  await open({ ...NOTHING, mac: true, accounts: [{ ...problem(MAC, 'not_permitted'), name: 'Apple Calendar' }] });
+  // Its name is its kind, which is there once.
+  expect(text()).not.toContain('Apple Calendar · ');
   expect(text()).toContain('macOS denied access.');
   expect(text()).toContain('Showing events from the last sync.');
   expect(offered('Apple Calendar')).toBe(true);

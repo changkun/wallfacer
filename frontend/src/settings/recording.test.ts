@@ -97,27 +97,27 @@ it('says how to get the program, and why a path is not taken', async () => {
 
 it('saves a service, and never shows its key', async () => {
   const { server } = await open({ by: 'service' });
-  await fill(field('Address'), ' https://speech.example.com ');
+  await fill(field('API base URL'), ' https://speech.example.com ');
   await fill(field('Model'), 'm');
-  await fill(field('Key'), 'sk-1');
+  await fill(field('API key'), 'sk-1');
   await press('Save');
   expect(server.sent('PUT /api/speech/service')).toEqual([{ address: 'https://speech.example.com', model: 'm', key: 'sk-1' }]);
-  expect(textIn(field('Key'))).toBe('');
-  expect(field('Key').getAttribute('placeholder')).toBe('Saved');
+  expect(textIn(field('API key'))).toBe('');
+  expect(field('API key').getAttribute('placeholder')).toBe('Saved');
   await fill(field('Model'), 'm2');
   await press('Save');
   expect(server.sent('PUT /api/speech/service').at(-1)).toEqual({ address: 'https://speech.example.com', model: 'm2' });
-  await press('Forget it');
+  await press('Remove');
   expect(chosen()).toEqual([true, false, false]);
 });
 
 it('says why a service is not saved, and keeps what was typed', async () => {
   await open({ by: 'service', service: SERVICE }, { 'PUT /api/speech/service': new Refusal(422, 'This is not the address of a service.') });
-  await fill(field('Address'), 'http://speech.example.com');
+  await fill(field('API base URL'), 'http://speech.example.com');
   await press('Save');
   expect(alerts()).toEqual(['The service was not saved. This is not the address of a service.']);
   await press('Discard');
-  expect(textIn(field('Address'))).toBe(SERVICE.address);
+  expect(textIn(field('API base URL'))).toBe(SERVICE.address);
   expect(alerts()).toEqual([]);
 });
 

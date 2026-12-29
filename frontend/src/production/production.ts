@@ -44,13 +44,13 @@ export function downOf(state: State): { note: ErrorNote; source: Source }[] {
   });
 }
 
-/** With what an error came: "since v0.8.0 of tally, probably from “Weekly report”". Nothing when that is not known. */
+/** With what an error came: "since v0.8.0 of tally, probably caused by “Weekly report”". Nothing when that is not known. */
 export function originOf(note: ErrorNote): string {
   const { since, tasks, likely } = note;
   if (!since) return '';
   const came = since.tag ? `since ${since.tag}${since.repository ? ` of ${since.repository}` : ''}` : `since “${since.landing}”`;
-  if (likely && since.landing !== tasks[0]?.title) return `${came}, probably from “${tasks[0]!.title}”`;
-  return tasks.length > 1 ? `${came}, which has ${plural(tasks.length, 'task')}` : came;
+  if (likely && since.landing !== tasks[0]?.title) return `${came}, probably caused by “${tasks[0]!.title}”`;
+  return tasks.length > 1 ? `${came}, with ${plural(tasks.length, 'task')}` : came;
 }
 
 /** Whether somebody has to do something about it: nobody works on it, or the repair did not help. */
@@ -64,15 +64,15 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** How an error stands. */
 export function errorFact(note: ErrorNote, now: number): Fact {
   const { repair, aside, fault } = note;
-  if (aside) return { dot: 'none', text: 'Put aside' };
+  if (aside) return { dot: 'none', text: 'Ignored' };
   if (!repair) return { dot: 'err', text: sentence(originOf(note)) || `First ${ago(fault.first, now)}` };
   const version = repair.tag ? ` in ${repair.tag}` : '';
   switch (repair.stage) {
-    case 'in_work': return { dot: 'run', text: `“${repair.task.title}” is for it` };
-    case 'landed': return { dot: 'warn', text: 'Repaired, not released yet' };
-    case 'released': return { dot: 'run', text: `Repaired${version}, released ${ago(repair.at, now)}` };
-    case 'gone': return { dot: 'ok', text: `Gone since ${repair.tag || ago(repair.at, now)}` };
-    case 'back': return { dot: 'err', text: `Happened again after the repair${version}` };
+    case 'in_work': return { dot: 'run', text: `Being fixed in “${repair.task.title}”` };
+    case 'landed': return { dot: 'warn', text: 'Fixed, not released yet' };
+    case 'released': return { dot: 'run', text: `Fixed${version}, released ${ago(repair.at, now)}` };
+    case 'gone': return { dot: 'ok', text: `Not seen since ${repair.tag || ago(repair.at, now)}` };
+    case 'back': return { dot: 'err', text: `Back after the fix${version}` };
   }
 }
 
@@ -81,5 +81,5 @@ export function allIsWell(state: State): string {
   const down = downOf(state).map((d) => d.source);
   const answering = state.sources.filter((s) => s.source.kind === 'address' && s.known_at && !s.problem && !down.includes(s.source)).map((s) => nameOf(s.source));
   const others = state.sources.some((s) => s.source.kind !== 'address' && s.known_at);
-  return [answering.length && `${answering.join(' and ')} ${answering.length > 1 ? 'answer' : 'answers'}.`, others && 'There are no new errors.'].filter(Boolean).join(' ');
+  return [answering.length && `${answering.join(' and ')} ${answering.length > 1 ? 'are' : 'is'} up.`, others && 'No new errors.'].filter(Boolean).join(' ');
 }

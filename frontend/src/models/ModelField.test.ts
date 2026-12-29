@@ -50,12 +50,12 @@ it('has older versions behind a row, where one is found by its name, and a way b
   const model = await open();
   await press(/^Model:/);
   await press('Older versions');
-  const find = field('Find a model, or enter its name');
+  const find = field('Search or enter a model');
   expect(document.activeElement).toBe(find);
   await press('Older versions');
   expect(control('Opus')).toBeTruthy();
   await press('Older versions');
-  await fill(field('Find a model, or enter its name'), '4.6');
+  await fill(field('Search or enter a model'), '4.6');
   await press('Opus 4.6');
   expect(model.value).toBe('claude-opus-4-6');
   await press(/^Model:/);
