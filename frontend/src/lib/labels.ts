@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, FailureCategory, HookMoment, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -46,6 +46,9 @@ export const FAILURE: Record<FailureCategory, string> = {
   model_credential_missing: 'No access to the model',
   unknown: 'Unknown reason',
 };
+
+/** When a hook runs, in the order of a task. */
+export const HOOK_MOMENT: Record<HookMoment, string> = { landing: 'Before merging' };
 
 /** What is done with accepted work until it is on its branch. */
 export const LANDING_STEP: Record<LandingStep, string> = {

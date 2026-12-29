@@ -261,7 +261,7 @@ export interface Routes {
       shipping?: Shipping | null;
       shipping_of?: Record<string, Shipping>;
       /** of all moments */
-      hooks: Hooks;
+      hooks?: Hooks;
       hooks_of?: Record<string, Hooks>;
       recorded?: boolean | null;
       /** all of them */

@@ -10,6 +10,7 @@ import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
+import WorkspaceHooks from '../hooks/WorkspaceHooks.vue';
 import WorkspaceAccepting from './WorkspaceAccepting.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspacePrograms from './WorkspacePrograms.vue';
@@ -135,6 +136,8 @@ async function remove() {
       <template v-if="workspace.folders.length">
         <h3 class="workspace-heading">Start command</h3>
         <WorkspacePrograms :workspace="workspace" :save="(programs) => workspaces.update(workspace!.id, { programs })" />
+        <h3 class="workspace-heading">Hooks</h3>
+        <WorkspaceHooks :workspace="workspace" :save="(patch) => workspaces.update(workspace!.id, patch)" />
         <h3 class="workspace-heading">Shipping</h3>
         <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
         <h3 class="workspace-heading">Accepting work</h3>

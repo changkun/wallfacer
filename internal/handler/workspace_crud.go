@@ -316,7 +316,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		// ShippingOf replaces the choices of all repositories that differ, and so does HooksOf.
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
-		Hooks       hooks.Hooks                    `json:"hooks"` // of all moments
+		Hooks       hooks.Hooks                    `json:"hooks,omitzero"` // of all moments
 		HooksOf     map[string]hooks.Hooks         `json:"hooks_of"`
 		Recorded    *bool                          `json:"recorded"`
 		LookAt      look.Paths                     `json:"look_at,omitzero"` // all of them
