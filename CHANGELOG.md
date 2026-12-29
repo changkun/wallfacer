@@ -282,15 +282,14 @@ before you merge it.
 
 ### Comments
 
-- **An agent answers each comment where you wrote it.** Write comments on lines of a spec, of
-  code or of a change. They go to the chat about the spec or to the task that wrote the code,
-  also when it is done. See
+- **An agent answers each comment where you wrote it.** Write on lines of a spec, of code or of
+  a change, and send all comments with one button. They go to the chat about the spec or to the
+  task that wrote the code, also when it is done. See
   [Comments](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md).
 
 - **Comments on a change stay after you have sent them.** Before, they were deleted.
 
-- **Comments on specs need no server and no account.** You need both only to share them. Nobody
-  can change a shared one afterwards.
+- **Comments on specs need no server and no account.** You need both only to share them.
 
 ### Shipping
 
@@ -348,23 +347,27 @@ before you merge it.
 
 ### Plan and specs
 
+- **Plan begins with your specs.** While none is open, **Next steps** lists those that you can
+  go on with, each with the button for its step. Tasks that wait for you are one row that leads
+  to the board.
+
 - **View shows the specs as a list, in columns by status, or as the map** that was Mission
-  Control. While no spec is open, the page has the next steps: tasks that wait for you or can
-  start, and specs to go on with.
+  Control. The map begins with the order of the work: what runs, what waits for you, and what
+  comes after it. You choose **Open**, **Waiting** or **Done**, and the critical path is no
+  longer marked.
 
-- **A finished spec whose code has changed is called Outdated**, and no longer stale. **Code
-  changed** shows what is different, **Reopen** makes it a draft, and **Dismiss** confirms that
-  it is still right.
+- **A finished spec whose code has changed is called Outdated**, and no longer stale, in the
+  list, the columns and the map. **Code changed** shows what is different, **Reopen** makes it
+  a draft, and **Dismiss** confirms that it is still right.
 
-- **Specs no longer need a folder in your repository.** Without `specs/` they are kept in the
-  app, and **Move…** in the settings of the workspace commits them to a folder of your choice.
-  Repositories that have `specs/` stay as they are, and Wallfacer no longer creates
-  `specs/README.md`.
+- **Specs no longer need a folder in your repository.** Without `specs/` the app keeps them,
+  and **Move…** in the settings of the workspace commits them to a folder. Repositories with
+  `specs/` stay as they are, and Wallfacer no longer creates `specs/README.md`.
 
 - **`/dispatch`, `/status` and `/validate` work at once and cost nothing.**
 
 - **`/condense` clears the archive.** It keeps the ideas of archived specs in `specs/ideas.md`
-  and deletes their files, and **Undo** brings them back.
+  and deletes their files; **Undo** brings them back.
 
 - **A spec that depends on a missing file is not dispatched.** Its task started without waiting
   before.
@@ -456,7 +459,8 @@ before you merge it.
   **Midnight** a dark blue sidebar and **Wine** a dark red one. Paper, Amber, Rose and Copper
   are gone; whoever had one of them sees Graphite.
 
-- **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms.
+- **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms. The
+  text below a diagram no longer jumps when it is drawn.
 
 ### Settings
 
