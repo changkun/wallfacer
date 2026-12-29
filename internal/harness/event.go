@@ -35,8 +35,8 @@ type Event struct {
 	// that does not change, and the cause in the words of the system.
 	Code   string `json:"code,omitempty"`
 	Detail string `json:"detail,omitempty"`
-	// Turn is the number of the turn that begins, for [KindTurn]. The one that is under way has
-	// none.
+	// Turn is the number of the turn that the next events are of, for [KindTurn]. Without one, what
+	// follows is of agents that work now.
 	Turn int `json:"turn,omitzero"`
 	// Tokens is an estimate of what the agent has thought so far, for [KindThinking]. An event
 	// that has it comes while the agent still thinks, and the next one replaces it.
@@ -234,6 +234,16 @@ type Listener struct {
 func Listen(program ID, to io.Writer) *Listener {
 	h, _ := Lookup(program.OrDefault()) // without one there is no event
 	return &Listener{program: h, to: to}
+}
+
+// BeginTurn writes the line that says of which turn the next events are, see [Event].
+func BeginTurn(to io.Writer, turn int) error {
+	line, err := json.Marshal(Event{Kind: KindTurn, Turn: turn}, jsonopt.Answer)
+	if err != nil {
+		return err
+	}
+	_, err = to.Write(append(line, '\n'))
+	return err
 }
 
 // Follow is [Listen] for a program that runs now: its events have the time at which they came.

@@ -6,7 +6,6 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/url"
@@ -19,7 +18,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 )
 
@@ -44,8 +42,9 @@ type logQuery struct {
 // turns up to this one, and ?last= for one that shows only so many bytes of the end.
 //
 // With ?format=events it is what the agents did, one event a line in a form that is the
-// same for every program. Each turn begins with a line of its number, and the present one
-// with a line that has none, see [harness.KindTurn].
+// same for every program. Each turn begins with a line of its number. After a line without one
+// comes what is written now: agents that work at the same time take turns there, each after a line
+// of its number, see [harness.KindTurn].
 func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := b.store
 	task, err := s.GetTask(r.Context(), id)
@@ -96,7 +95,7 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 	if q.events {
-		if err := writeTurnLine(w, 0); err != nil {
+		if err := harness.BeginTurn(w, 0); err != nil {
 			return
 		}
 	}
@@ -144,7 +143,7 @@ func (q logQuery) write(ctx context.Context, w io.Writer, turns []int, read read
 	}
 	for i, turn := range turns {
 		if q.events {
-			if err := writeTurnLine(w, turn); err != nil {
+			if err := harness.BeginTurn(w, turn); err != nil {
 				return wrote, err
 			}
 		}
@@ -181,16 +180,6 @@ func endOf(ctx context.Context, turns []int, size int, read readTurn) (rest []in
 		return turns[i:], over
 	}
 	return turns, 0
-}
-
-// writeTurnLine writes the line before the events of a turn, with 0 for the present one.
-func writeTurnLine(w io.Writer, turn int) error {
-	line, err := json.Marshal(harness.Event{Kind: harness.KindTurn, Turn: turn}, jsonopt.Answer)
-	if err != nil {
-		return err
-	}
-	_, err = w.Write(append(line, '\n'))
-	return err
 }
 
 // chunkReader is the minimal reader the live-chunk relay needs. Both the live

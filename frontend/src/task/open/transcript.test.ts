@@ -19,6 +19,8 @@ const last = () => streams.at(-1)!;
 /** The line before a turn; the one that is under way has no number. */
 const turn = (n?: number) => `${JSON.stringify({ kind: 'turn', turn: n })}\n`;
 const says = (text: string) => `${JSON.stringify({ kind: 'assistant', text })}\n`;
+/** What an agent begins with, each time that it is asked. */
+const begins = (session: string) => `${JSON.stringify({ kind: 'system_init', session_id: session })}\n`;
 const tool = (n: number) => `${JSON.stringify({ kind: 'tool_start', tool: { name: `tool-${n}`, input: { path: `f${n}` } } })}\n`;
 
 let scope = effectScope();
@@ -130,6 +132,33 @@ describe('the output of the agents', () => {
     last().onText(tool(2) + turn() + tool(3));
     vi.advanceTimersByTime(200);
     expect(names(t)).toEqual(['tool-0', 'Turn 2', 'tool-1', 'tool-2', 'Turn 3', 'tool-3']);
+  });
+
+  it('has the steps of agents who work at the same time in a turn for each', () => {
+    const t = open({ status: 'in_progress', turns: 1 });
+    last().onText(turn(1) + tool(0) + turn() + turn(3) + begins('b') + tool(1) + turn(2) + begins('a') + tool(2) + turn(3) + tool(3) + turn(2) + tool(4));
+    vi.advanceTimersByTime(200);
+    expect(names(t)).toEqual(['tool-0', 'Turn 2', 'tool-2', 'tool-4', 'Turn 3', 'tool-1', 'tool-3']);
+    expect(t.now.value.row?.label).toBe('tool-4');
+  });
+
+  it('has what one of them did once, when it has ended and the others still work', () => {
+    const t = open({ status: 'in_progress', turns: 1 });
+    last().onText(turn(1) + tool(0));
+    last().onLost();
+    // Of the third turn there is what is kept, and what was written while it went on.
+    last().onText(turn(1) + tool(0) + turn(3) + begins('b') + tool(1) + turn() + turn(3) + begins('b') + turn(2) + begins('a') + tool(2) + turn(3) + tool(1) + turn(2) + tool(3));
+    vi.advanceTimersByTime(200);
+    expect(names(t)).toEqual(['tool-0', 'Turn 2', 'tool-2', 'tool-3', 'Turn 3', 'tool-1']);
+    last().onLost();
+    expect(last().url).toContain('&after=1'); // the second one is not kept yet
+  });
+
+  it('has all of an agent that is asked again in the same turn', () => {
+    const t = open({ status: 'in_progress', turns: 2 });
+    last().onText(turn(1) + tool(0) + turn(2) + begins('a') + tool(1) + turn() + turn(2) + begins('b') + tool(2));
+    vi.advanceTimersByTime(200);
+    expect(names(t)).toEqual(['tool-0', 'Turn 2', 'tool-1', 'tool-2']);
   });
 
   it('can be read as it is, the end of it when it is long', async () => {

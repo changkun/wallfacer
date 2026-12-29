@@ -4,14 +4,17 @@
 package runner_test
 
 import (
+	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/review"
@@ -207,6 +210,55 @@ func TestReview_ByHand(t *testing.T) {
 	}
 	b.atLanding(one)
 	wantDone(t, b.land(task))
+}
+
+// What reviewers do at the same time can be told apart while they work: every step comes after the
+// number of the turn that it is of.
+func TestReview_StepsOfSeveralAtOnce(t *testing.T) {
+	t.Parallel()
+	reads := func(session string) reply {
+		looks := strings.ReplaceAll(started+asked, `"s1"`, strconv.Quote(session))
+		return held(reply{Stdout: strings.ReplaceAll(looks, "Let me look.", session+" looks.") + says(passes).Stdout})
+	}
+	b := ships(t, here, among(reviewers(reads("one"), reads("two"), reads("three"))), runner.NewRepo(t))
+	b.atLanding(hooks.Hook{Review: hooks.Consensus, Reviewers: []string{"opus", "sonnet", "haiku"}})
+	task := b.addWork("work.txt", "edit")
+	if err := b.store.CheckAgain(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.ReviewBackground(task.ID, hooks.Consensus)
+	runner.WaitUntil(t, "the reviewers work", func() bool { return len(b.running()) == 3 && b.TaskEventsReader(task.ID) != nil })
+
+	turnOf := map[string]int{}
+	events, seen := b.TaskEventsReader(task.ID), []byte(nil)
+	for len(turnOf) < 3 {
+		chunk, err := events.ReadChunk(t.Context())
+		if err != nil {
+			t.Fatalf("after %q: %v", seen, err)
+		}
+		seen = append(seen, chunk...)
+		turn, began := 0, map[string]int{}
+		for e := range harness.ReadEvents(seen) {
+			switch e.Kind {
+			case harness.KindTurn:
+				turn = e.Turn
+			case harness.KindSystemInit:
+				began[e.SessionID] = turn
+			case harness.KindAssistantText:
+				turnOf[strings.TrimSuffix(e.Text, " looks.")] = turn
+			}
+		}
+		for session, turn := range turnOf {
+			if began[session] != turn {
+				t.Fatalf("the reviewer %s began in turn %d and goes on in %d", session, began[session], turn)
+			}
+		}
+	}
+	if turns := slices.Sorted(maps.Values(turnOf)); !slices.Equal(turns, []int{1, 2, 3}) {
+		t.Errorf("the reviewers are in the turns %v", turns)
+	}
+	b.release()
+	b.settle()
 }
 
 // The automation has no last word: work that a review has not passed is reviewed again before it

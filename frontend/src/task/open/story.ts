@@ -187,9 +187,13 @@ export function storyOf(all: Told): Item[] {
 
   const ofHook = (block: Block) => !!task.steps?.some((s) => s.turn === block.number && isOfHook(s));
 
+  /** Whether the agent of a turn is at work: it is the last one, or works at the same time as that. */
+  const atWork = (block: Block) => working && (block === blocks.at(-1)
+    || (!!block.at && !block.end && order.slice(order.indexOf(block)).every(isBlock)));
+
   function addTurn(block: Block, i: number) {
     const start = block.at ?? block.rows.find((r) => r.from)?.from ?? 0;
-    const goesOn = working && i === blocks.length - 1;
+    const goesOn = atWork(block);
     // The summary is about the work. What a hook has come to stands with the checks, so its steps need not be open.
     const { phases, written } = ofHook(block) ? { phases: [], written: goesOn ? 0 : Infinity } : summaryOf(block, i);
     if (ofHook(block)) phaseOpen = undefined;
@@ -224,8 +228,9 @@ export function storyOf(all: Told): Item[] {
   const costs = costOfTurns(usage, attemptStart(task), task.steps);
   const sections = story.filter((s) => s.kind === 'section');
   for (const s of sections) {
-    if ((!working || s !== sections.at(-1)) && s.at > 0 && s.until > s.at) s.ms = s.until - s.at;
     const turns = [...sectionsOf].filter(([, of]) => of.has(s));
+    const goesOn = turns.some(([block, of]) => atWork(block) && [...of].at(-1) === s);
+    if (!goesOn && s.at > 0 && s.until > s.at) s.ms = s.until - s.at;
     if (turns.every(([, of]) => of.size === 1)) s.cost = turns.reduce((sum, [b]) => sum + (costs.get(b.number) ?? 0), 0) || undefined;
   }
   return story;

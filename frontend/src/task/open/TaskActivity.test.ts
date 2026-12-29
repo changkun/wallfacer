@@ -321,6 +321,21 @@ describe('the end of the steps', () => {
     expect(textsIn(panel())).toMatch(/Thinking.*249 tokens/);
   });
 
+  it('has the step that goes on once, in whose part of the work it is', async () => {
+    const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, ...[1, 2].map((n) => ({ agent: 'hook-review', name: `Review ${n}`, turn: n + 1 }))];
+    const began = [started(), ...span(1, '10:00:10', '10:05:00'), ...[2, 3].flatMap((n) => span(n, '10:06:00'))];
+    await open({ ...going, steps }, { 'GET /tasks/{id}/events': historyOf(began) });
+    await prints(
+      { kind: 'turn', turn: 1 }, tool('Edit'), { kind: 'turn' }, { kind: 'turn', turn: 2 }, { kind: 'system_init', session_id: 'a' }, tool('Read'),
+      { kind: 'turn', turn: 3 }, { kind: 'system_init', session_id: 'b' }, { kind: 'assistant', text: 'I run the tests.' }, { kind: 'turn', turn: 2 }, tool('Grep'),
+    );
+    expect(headings().slice(-2)).toEqual(['▾ Review 1', '▾ Review 2']);
+    const reviews = [...document.querySelectorAll('.part')].slice(-2).map((p) => textsIn(p.querySelector('.part__body')!));
+    expect(reviews[0]).toContain('Read');
+    expect(reviews[1]).toContain('I run the tests.');
+    expect(says().match(/Grep/g)).toHaveLength(1);
+  });
+
   it('says how many tokens the task has used so far, with those of the turns before', async () => {
     await open(going, { 'GET /tasks/t1/events': historyOf([started()]) });
     const now = () => textsIn(document.querySelector('.work-line')!);

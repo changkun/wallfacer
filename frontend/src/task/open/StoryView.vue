@@ -25,6 +25,8 @@ const all = defineModel<boolean | undefined>('all');
 const clock = useNow();
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
 const sections = computed(() => props.story.filter((s) => s.kind === 'section'));
+/** The part of the work with the step that goes on. */
+const present = computed(() => sections.value.find((s) => s.parts.some((p) => 'rows' in p && !!props.now?.row && p.rows.includes(props.now.row))) ?? sections.value.at(-1));
 
 const pressed = ref(new Map<string, boolean>());
 watch(all, () => { pressed.value = new Map(); });
@@ -56,7 +58,7 @@ const times = computed(() => {
     <li v-for="(item, i) in story" :key="item.key">
       <StorySection
         v-if="item.kind === 'section'" :of="task.id" :section="item" :open="isOpen(item)" :time="times[i]" :folders="folders"
-        :now="item === sections.at(-1) ? now : undefined" :above="above ?? ((more) => more())" @toggle="toggle(item)"
+        :now="item === present ? now : undefined" :above="above ?? ((more) => more())" @toggle="toggle(item)"
       />
       <StoryLine v-else-if="item.kind === 'entry'" :of="task.id" :entry="item.entry" :time="times[i]" />
       <div v-else class="story__answer">

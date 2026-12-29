@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 )
 
@@ -30,7 +31,39 @@ type taskAgents struct {
 
 // taskLogs are the live logs of a task: what the programs of its agents print, and what the
 // agents do.
-type taskLogs struct{ printed, events *livelog.Log }
+type taskLogs struct {
+	printed *livelog.Log
+	events  *turnsLog
+}
+
+// turnsLog is a log of what several agents do at the same time, each in a turn of its own. It has
+// a line with the number of the turn wherever another agent goes on.
+type turnsLog struct {
+	*livelog.Log
+
+	mu   sync.Mutex
+	last int // the turn of the last line
+}
+
+// of returns where the agent of a turn writes. Each write is a whole line.
+func (l *turnsLog) of(turn int) io.Writer { return turnWriter{l, turn} }
+
+type turnWriter struct {
+	log  *turnsLog
+	turn int
+}
+
+func (w turnWriter) Write(line []byte) (int, error) {
+	w.log.mu.Lock()
+	defer w.log.mu.Unlock()
+	if w.turn != w.log.last {
+		if err := harness.BeginTurn(w.log.Log, w.turn); err != nil {
+			return 0, err
+		}
+		w.log.last = w.turn
+	}
+	return w.log.Log.Write(line)
+}
 
 // workingAgent is one of them, and how it is stopped at the moment.
 type workingAgent struct {
@@ -49,7 +82,7 @@ func (w *workingAgents) join(taskID uuid.UUID, a *workingAgent) (live taskLogs, 
 	}
 	t := w.tasks[taskID]
 	if t == nil {
-		t = &taskAgents{printed: livelog.New(), events: livelog.New()}
+		t = &taskAgents{printed: livelog.New(), events: &turnsLog{Log: livelog.New()}}
 		w.tasks[taskID] = t
 	}
 	t.agents = append(t.agents, a)

@@ -134,6 +134,15 @@ test('reviewers who work at once stand by their numbers, and no phase of the wor
   expect(told(events.slice(0, 5), all.slice(0, 2), { over: { steps, status: 'in_progress' }, work, working: true }).at(-1)).toMatch(/^- Review/);
 });
 
+test('reviewers who still work are open, each with their steps, and one who has ended is folded', () => {
+  const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, ...[1, 2, 3].map((n) => ({ agent: 'hook-review', name: `Review ${n}`, turn: n + 1 }))];
+  const events = [...span(10, 60, 1), to(70, 'waiting', 'in_progress'), ...[2, 3, 4].map((n) => span(71, 71, n)[0]), span(71, 80, 3)[1]];
+  const all = [turn(1, 'Built it.', did('a', 11)), turn(2, '', did('b', 72)), turn(3, 'Passed', did('c', 73)), turn(4, '', did('d', 74))];
+  const more = { over: { steps, status: 'in_progress' as const }, work: summary(65, phase(11, 'Build', 1)), working: true };
+  expect(told(events, all, more)).toEqual(['+ Build: a', 'Agent: Built it.', 'Resumed', '- Review 1: b', '+ Review 2: c, Passed', '- Review 3: d']);
+  expect(story(events, all, more).flatMap((s) => (s.kind === 'section' ? [!!s.ms] : []))).toEqual([true, false, true, false]);
+});
+
 test('a reviewer who is asked again in a debate has all of it in one turn', () => {
   const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, { agent: 'hook-review', name: 'Review', turn: 2 }];
   const debate = [...span(10, 60, 1), ...span(60, 70, 2), ...span(80, 90, 2)];

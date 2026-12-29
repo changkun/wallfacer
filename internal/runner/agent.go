@@ -499,7 +499,7 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 		return nil, errStopped
 	}
 
-	opts.Live, opts.Events = live.printed, live.events
+	opts.Live, opts.Events = live.printed, live.events.of(opts.Turn)
 	opts.Breaker = r.launchCB
 	opts.Launched = func(h executor.Handle) {
 		agent.setStop(func() { _ = h.Kill() }) // never an error
