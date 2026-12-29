@@ -18,7 +18,9 @@ useOrganizationsNow();
 
 const has = (o: OrganizationHere) => workspaces.workspaces.filter((w) => w.organization === o.id).length;
 const about = (o: OrganizationHere) => [shortAddress(o.server), o.person, plural(has(o), 'workspace')].filter(Boolean).join(' · ');
-const sync = (here: OrganizationsHere) => (here.organizations.length ? 'Sync boards, rules and comments' : 'Share comments on specs');
+const sync = (here: OrganizationsHere) => (here.organizations.length
+  ? { word: 'Sync', name: 'Sync boards, rules and comments' }
+  : { word: 'Share comments', name: 'Share comments on specs' });
 const PROBLEM: Partial<Record<OrganizationHere['state'], string>> = {
   'signed-out': 'Disconnected. The sign-in is missing on this computer. Join again.',
   refused: 'Disconnected. This computer was removed on the server. Join again.',
@@ -56,15 +58,15 @@ async function leave(o: OrganizationHere) {
       </div>
       <div class="row">
         <span class="row-main">
-          <span class="row-title">{{ sync(here) }}</span>
+          <span class="row-title" :title="sync(here).name">{{ sync(here).word }}</span>
           <span v-if="!here.organizations.length" class="row-help">Everyone who can read the repository can see them.</span>
         </span>
         <span class="row-end">
-          <AppSwitch :on="here.on" :label="sync(here)" hide-label :busy="connecting.busy()" @change="connecting.run($event)" />
+          <AppSwitch :on="here.on" :label="sync(here).name" hide-label :busy="connecting.busy()" @change="connecting.run($event)" />
         </span>
       </div>
     </SettingsCard>
-    <JoinOrganization :another="here.organizations.length > 0" :joining="here.joining" :computer="here.computer" />
+    <JoinOrganization :joining="here.joining" :computer="here.computer" />
   </LoadState>
 </template>
 

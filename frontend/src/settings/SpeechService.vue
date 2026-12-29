@@ -24,12 +24,12 @@ function discard() {
 </script>
 
 <template>
-  <SettingsCard title="Transcription service">
+  <SettingsCard title="Service">
     <template v-if="service.address" #state>
       <button type="button" class="btn quiet danger" :disabled="forgetting.busy()" @click="forgetting.run()">Remove</button>
     </template>
     <label class="row row-stacks">
-      <span class="row-main"><span class="row-title">API base URL</span></span>
+      <span class="row-main"><span class="row-title">URL</span></span>
       <input v-model="typed.address" class="row-end field" type="text" inputmode="url" aria-label="API base URL" placeholder="https://api.openai.com" autocomplete="off" spellcheck="false">
     </label>
     <label class="row row-stacks">
@@ -37,7 +37,7 @@ function discard() {
       <input v-model="typed.model" class="row-end field" type="text" aria-label="Model" placeholder="gpt-transcribe" autocomplete="off" spellcheck="false">
     </label>
     <label class="row row-stacks">
-      <span class="row-main"><span class="row-title">API key</span></span>
+      <span class="row-main"><span class="row-title">Key</span></span>
       <input v-model="typed.key" class="row-end field" type="password" aria-label="API key" :placeholder="service.has_key ? 'Saved' : 'Not set'" autocomplete="off" spellcheck="false">
     </label>
     <template v-if="isChanged" #foot>

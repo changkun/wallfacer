@@ -80,48 +80,6 @@ server/RulesForm.vue: Record approval in commits
 server/RulesForm.vue: Show member spending to owners
 server/routes.ts: Connect a computer
 server/routes.ts: Page not found
-settings/AboutTab.vue: Check for updates daily
-settings/AboutTab.vue: New agents are paused
-settings/AboutTab.vue: Tasks in open workspaces
-settings/AccountAccess.vue: Continue in your browser
-settings/AppearanceTab.vue: Send chat messages with
-settings/BackupTab.vue: Last backup failed
-settings/BackupTab.vue: To restore, stop Wallfacer and run
-settings/CalendarGoogleApp.vue: Create a client
-settings/ConnectDevice.vue: Connect a device
-settings/ConnectDevice.vue: Scan with your phone
-settings/ConnectDevice.vue: To connect over the network, stop Wallfacer and run
-settings/ExecutionTab.vue: Parallel tasks per workspace
-settings/ExecutionTab.vue: Parallel tests per workspace
-settings/GithubApp.vue: App name in its URL
-settings/GithubApp.vue: Create a GitHub app with device flow
-settings/GithubApp.vue: GitHub Enterprise Server
-settings/GithubTab.vue: remove the app on GitHub
-settings/LinearTab.vue: Create a key with read and write access
-settings/LinearTab.vue: delete the key in Linear
-settings/ModelsTab.vue: Model for tests
-settings/ModelsTab.vue: Model for titles and summaries
-settings/NotificationsTab.vue: Errors and outages in production
-settings/NotificationsTab.vue: Failing checks on GitHub
-settings/NotificationsTab.vue: Notify me about
-settings/NotificationsTab.vue: Tasks waiting for you
-settings/SlackRow.vue: Create Slack app
-settings/SlackRow.vue: delete the app in Slack
-settings/SpeechProgram.vue: Download a model
-settings/SpeechService.vue: API base URL
-settings/StorageTab.vue: In other workspaces
-settings/SystemPromptsEditor.vue: Reset to default
-settings/SystemPromptsEditor.vue: Reset to default?
-settings/SystemPromptsEditor.vue: Write a title
-settings/accountFields.ts: API base URL
-settings/accountFields.ts: Sign in with Claude
-settings/accountFields.ts: Sign in with OpenAI
-settings/accountFields.ts: Token from claude setup-token
-settings/accountFields.ts: Uses your Cursor CLI sign-in
-settings/accountFields.ts: Uses your OpenCode or Pi providers
-settings/accountState.ts: Uses an API key from your environment
-settings/accountState.ts: Uses the saved API key
-settings/accountState.ts: Uses the saved token
 shell/WorkspaceDialog.vue: Share notes with agents
 shell/WorkspaceLimits.vue: Turns without you before a pause
 shell/WorkspaceReview.vue: Record approval in commits

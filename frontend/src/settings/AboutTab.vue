@@ -57,10 +57,10 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Check for updates daily</span>
+            <span class="row-title" title="Checks once a day">Updates</span>
             <span v-if="!version" class="row-help">Not available in development builds</span>
           </span>
-          <AppSwitch class="row-end" :on="value.look_for_updates" label="Check for updates daily" hide-label :disabled="!version" :busy="switching.busy()" @change="switching.run($event)" />
+          <AppSwitch class="row-end" :on="value.look_for_updates" label="Updates" hide-label :disabled="!version" :busy="switching.busy()" @change="switching.run($event)" />
         </div>
       </template>
     </LoadState>
@@ -78,15 +78,15 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
   <SettingsCard title="Status">
     <LoadState :of="runtime" :lines="3" failed="The status could not be loaded.">
       <template #default="{ value }">
-        <div class="row"><span class="row-title">Running agents</span><span class="row-end">{{ count(value.active_containers) }}</span></div>
+        <div class="row"><span class="row-title">Agents</span><span class="row-end">{{ count(value.active_containers) }}</span></div>
         <div v-if="value.container_circuit.state !== 'closed'" class="row">
           <span class="row-main">
-            <span class="row-title">New agents are paused</span>
+            <span class="row-title">Paused</span>
             <span class="row-help">Starting an agent failed {{ plural(value.container_circuit.failures, 'time') }} in a row. Wallfacer retries automatically.</span>
           </span>
         </div>
-        <div v-if="tasks" class="row"><span class="row-title">Tasks in open workspaces</span><span class="row-end about-tasks">{{ tasks }}</span></div>
-        <div class="row"><span class="row-title">Memory usage</span><span class="row-end">{{ bytes(value.go_heap_alloc_bytes) }}</span></div>
+        <div v-if="tasks" class="row"><span class="row-title" title="In open workspaces">Tasks</span><span class="row-end about-tasks">{{ tasks }}</span></div>
+        <div class="row"><span class="row-title">Memory</span><span class="row-end">{{ bytes(value.go_heap_alloc_bytes) }}</span></div>
       </template>
     </LoadState>
   </SettingsCard>
