@@ -70,7 +70,7 @@ A note is summarized once. It can be done again when it failed, or when there is
 
 ## What there is to do
 
-The entries under **To do** in the summary are proposals. Each has **Create** at its end, and nothing happens until you press it. It adds a task to the backlog of the [board](board.md). For something large or unclear, it opens the [chat](chat.md) with a message that asks for a [spec](plan.md) instead; read it and send it.
+The entries under **To do** in the summary are proposals. Each has **Task** or **Spec** at its end, and nothing happens until you press it. **Task** adds a task to the backlog of the [board](board.md). **Spec**, for something large or unclear, opens the [chat](chat.md) with a message that asks for a [spec](plan.md); read it and send it.
 
 The entry then has the state of its task or spec, and later the branch or the release in which the work is. A press on it opens the task or the spec. A task shows in its details which note it comes from. A spec appears in the note once one with the title of the entry exists.
 
@@ -79,7 +79,7 @@ Press an entry that is still open to see its prompt and the sentence it is from.
 | Button | What it does |
 |---|---|
 | **Discuss** | Opens the chat with the proposal as a message that is not sent yet. |
-| **Create spec**, **Create task** | Makes the other one of the two. |
+| **Spec**, **Task** | Makes the other one of the two. |
 | **Dismiss** | Strikes the entry through. **Restore** brings it back. |
 
 The words of an entry cannot be changed in the note. Change them in the task once it is there.

@@ -103,7 +103,10 @@ withDefaults(defineProps<{
   background: none;
   color: var(--ink-3);
 }
-@media (max-width: 720px) {
+@media (max-width: 860px) {
+  .select-button:not(.small, .inline) {
+    padding-inline: 12px;
+  }
   .select-button.inline {
     font-size: var(--fs-base);
   }

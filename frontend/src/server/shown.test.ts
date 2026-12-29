@@ -32,7 +32,7 @@ const column = (name: string) => document.querySelector(`section[aria-label="${n
 const titles = (name: string) => [...column(name).querySelectorAll('h3')].map((h) => h.textContent);
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => a.querySelector('h3')!.textContent === title)!;
 /** What a card says beside its title: whose it is, the notes, and what stands at its foot. */
-const facts = (title: string) => [...card(title).querySelectorAll('.team-card__person, li, .task-card__facts > *, .task-card__age')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
+const facts = (title: string) => [...card(title).querySelectorAll('.team-card__person, li, .task-card__facts > *, .task-card__waited')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
 const choice = (name: string) => document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)!;
 async function choose(name: string, option: RegExp) {
   choice(name).click();
@@ -58,14 +58,21 @@ it('shows what everybody works on, whose it is, and what waits for whom', async 
   expect(titles('Waiting')).toEqual(['retry', 'totals']);
   expect(titles('Done')).toEqual(['Untitled task', 'rounding']);
 
-  expect(facts('sign out')).toEqual(['Ada', 'App', '1h ago']);
-  expect(facts('parser')).toEqual(['Bo', 'Merging', 'Bank', '3h ago']);
-  expect(facts('retry')).toEqual(['Bo', 'Failed', 'Waiting for Bo', 'Bank', '5h ago']);
-  expect(facts('totals')).toEqual(['Ada', 'Waiting for you', 'App', '2h ago']);
+  expect(facts('sign out')).toEqual(['Ada', 'App']);
+  expect(facts('parser')).toEqual(['Bo', 'Merging', 'Bank']);
+  expect(facts('retry')).toEqual(['Bo', 'Failed', 'Waiting for Bo', 'Bank', '5h']);
+  expect(facts('totals')).toEqual(['Ada', 'Waiting for you', 'App', '2h']);
   expect(facts('Untitled task')).toContain('Cancelled');
   expect([...card('rounding').querySelectorAll<HTMLAnchorElement>('li a')].map((a) => [a.textContent, a.href])).toEqual([
     ['#12', 'https://github.com/acme/app/pull/12'], ['#7', 'https://github.com/acme/lib/pull/7'],
   ]);
+});
+
+it('names the workspace of a task only where there are several', async () => {
+  await open('/o/acme');
+  await begins([workspace('w1', 'ada', [task('totals', 'done', 2)], 'App')], [person('ada')]);
+  expect(facts('totals')).toEqual(['Ada']);
+  expect(control('totals').title).toMatch(/^totals\nUpdated /);
 });
 
 it('has its columns while nobody has a task', async () => {

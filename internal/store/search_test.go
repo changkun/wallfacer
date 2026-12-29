@@ -76,6 +76,22 @@ func TestSearchTasks_NoMatch(t *testing.T) {
 	}
 }
 
+// TestSearchTasks_ShortText checks that a few letters are found at the beginning of a word only,
+// also when the text has them in the middle of another one before.
+func TestSearchTasks_ShortText(t *testing.T) {
+	s := newTestStore(t)
+	for _, prompt := range []string{"are there three rapid ones", "rapid calls of the api"} {
+		if _, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: prompt, Kind: TaskKindTask}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for text, want := range map[string]int{"re": 0, "api": 1, "rapi": 2} {
+		if got, err := s.SearchTasks(bg(), nil, text); err != nil || len(got) != want {
+			t.Errorf("%q finds %d tasks, %v, want %d", text, len(got), err, want)
+		}
+	}
+}
+
 func TestSearchTasks_SnippetTruncation(t *testing.T) {
 	s := newTestStore(t)
 	// Build a very long prompt with the match in the middle.

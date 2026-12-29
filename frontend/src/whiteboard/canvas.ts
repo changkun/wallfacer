@@ -6,7 +6,7 @@ import type { RemoteExcalidrawElement } from '@excalidraw/excalidraw/data/reconc
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types';
 import { ref, type Ref } from 'vue';
 import type { Draft } from './drafts';
-import { withoutDeleted, type Shape, type Versions } from './merge';
+import { ofBoth, type Shape, type Versions } from './merge';
 import { openStock, storedLibrary, type Ready, type Stock } from './stock';
 
 /** A drawing as Excalidraw writes it into a file. */
@@ -23,8 +23,12 @@ export interface Canvas {
   settings: () => string;
   /** The drawing as it is saved. */
   text: () => string;
-  /** Adds what another window has saved; common is what both started from. */
-  add: (theirs: Scene, common: Versions, takeSettings: boolean) => void;
+  /**
+   * Adds what another window or an agent has saved; common is what both started from. What an
+   * agent did can be undone here, where nobody else can do that. It returns the settings that
+   * the canvas has then.
+   */
+  add: (theirs: Scene, common: Versions, more: { settings: boolean; undoable: boolean }) => string;
   stock: Stock;
   /** Whether the console is dark, and the drawing with it. */
   dark: Readonly<Ref<boolean>>;
@@ -36,6 +40,17 @@ export interface Canvas {
   selected: () => string[];
   /** Everything that is drawn, or of these shapes what is still there. */
   drawn: (only?: readonly string[]) => readonly ExcalidrawElement[];
+  /** Shows the drawing as a whole, to look at and not to change, or with its tools. */
+  look: (on: boolean) => void;
+  /** The color behind the drawing. */
+  ground: Readonly<Ref<string>>;
+  paint: (color: string) => void;
+  /** Opens the field that looks for a text in the drawing. */
+  find: () => void;
+  /** Opens the dialog that saves a picture. */
+  savePicture: () => void;
+  /** Takes everything off the canvas, which can be undone. */
+  clear: () => void;
   /** That as a picture. */
   picture: (only?: readonly string[]) => Promise<Blob>;
   close: () => void;
@@ -46,22 +61,23 @@ const PICTURE = 2400;
 /** The room that is left beside a shape. */
 const BETWEEN = 40;
 
+const settingsOf = ({ viewBackgroundColor, gridModeEnabled, gridSize, gridStep }: AppState) => JSON.stringify([viewBackgroundColor, gridModeEnabled, gridSize, gridStep]);
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' as const : 'light' as const);
 
-export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts: Draft[], changed: () => void): Promise<Canvas> {
+export async function openCanvas(host: HTMLElement, saved: Scene, drafts: Draft[], changed: () => void): Promise<Canvas> {
   // The build puts the fonts of Excalidraw into /fonts/.
   window.EXCALIDRAW_ASSET_PATH = '/';
   const [{ createElement }, { createRoot }, excalidraw] = await Promise.all([
     import('react'), import('react-dom/client'), import('@excalidraw/excalidraw'), import('@excalidraw/excalidraw/index.css'),
   ]);
-  const { CaptureUpdateAction, Excalidraw, MainMenu, WelcomeScreen, reconcileElements, restoreElements, serializeAsJSON } = excalidraw;
+  const { CaptureUpdateAction, Excalidraw, reconcileElements, restoreElements, serializeAsJSON } = excalidraw;
 
   function together(common: Versions, mine: readonly ExcalidrawElement[], theirs: readonly ExcalidrawElement[], state: AppState) {
-    const left = withoutDeleted(common, mine, theirs);
+    const left = ofBoth(common, mine, theirs);
     return reconcileElements(left.mine as OrderedExcalidrawElement[], left.theirs as RemoteExcalidrawElement[], state);
   }
 
-  let start: Scene = saved ?? { elements: [] };
+  let start = saved;
   for (const { drawing, common } of drafts) {
     const draft = JSON.parse(drawing) as Scene;
     start = {
@@ -70,28 +86,21 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
     };
   }
 
-  // React's types for JSX do not fit the menu's parts when they are made by hand.
+  // React's types for JSX do not fit a component that is made by hand.
   const h = createElement as unknown as (type: unknown, props?: unknown, ...children: unknown[]) => never;
-  const { DefaultItems: item, Separator } = MainMenu;
-  // Without the links to Excalidraw's own services, and without files: a drawing
-  // is saved by itself, and its own menu opens and saves files.
-  const menu = h(MainMenu, null,
-    h(item.SearchMenu), h(item.CommandPalette), h(Separator), h(item.SaveAsImage), h(Separator),
-    h(item.ChangeCanvasBackground), h(Separator), h(item.ClearCanvas), h(item.Help));
-  const { Center, Hints } = WelcomeScreen;
-  const welcome = h(WelcomeScreen, null,
-    h(Hints.MenuHint), h(Hints.ToolbarHint), h(Hints.HelpHint),
-    h(Center, null, h(Center.Heading, null, 'Draw, or drag in a shape. Changes are saved automatically.')));
 
   let api!: ExcalidrawImperativeAPI;
   let draw!: () => void;
   const stock = openStock(excalidraw, () => api);
   const counts = ref({ all: 0, selected: 0 });
+  const ground = ref('');
   function count() {
-    const { selectedElementIds } = api.getAppState();
+    const { selectedElementIds, viewBackgroundColor } = api.getAppState();
+    ground.value = viewBackgroundColor;
     const all = api.getSceneElements();
     counts.value = { all: all.length, selected: all.filter((e) => selectedElementIds[e.id]).length };
   }
+  let looking = false;
   const root = createRoot(host);
   const ready = new Promise<void>((done) => {
     const props: ExcalidrawProps = {
@@ -102,7 +111,7 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
       onLibraryChange: stock.changed,
       UIOptions: { canvasActions: { toggleTheme: false, loadScene: false, saveToActiveFile: false, export: false } },
     };
-    draw = () => root.render(h(Excalidraw, { ...props, theme: theme() }, menu, welcome));
+    draw = () => root.render(h(Excalidraw, { ...props, theme: theme(), viewModeEnabled: looking }));
   });
   draw();
   const dark = ref(theme() === 'dark');
@@ -122,7 +131,23 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
   }
   document.addEventListener('keydown', onEscape, true);
 
+  /** All of it, and never larger than it was drawn. */
+  function fit() {
+    if (looking && api.getSceneElements().length) api.scrollToContent(undefined, { fitToContent: true });
+  }
+  // Excalidraw learns its size at the same time, and needs it for this.
+  const sizes = new ResizeObserver(() => { requestAnimationFrame(fit); });
+  sizes.observe(host);
+  function look(on: boolean) {
+    if (looking === on) return;
+    looking = on;
+    draw();
+    fit();
+  }
+
   function close() {
+    looking = false;
+    sizes.disconnect();
     themes.disconnect();
     stock.close();
     document.removeEventListener('keydown', onEscape, true);
@@ -176,22 +201,29 @@ export async function openCanvas(host: HTMLElement, saved: Scene | null, drafts:
 
   await ready;
   return {
-    stock, dark, put, counts, selected, drawn, picture,
+    stock, dark, put, counts, selected, drawn, picture, look, ground,
     shapes: () => api.getSceneElementsIncludingDeleted(),
-    settings: () => {
-      const { viewBackgroundColor, gridModeEnabled, gridSize, gridStep } = api.getAppState();
-      return JSON.stringify([viewBackgroundColor, gridModeEnabled, gridSize, gridStep]);
-    },
+    settings: () => settingsOf(api.getAppState()),
     text: () => serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), 'local'),
-    add(theirs, common, takeSettings) {
+    add(theirs, common, { settings, undoable }) {
       api.addFiles(Object.values(theirs.files ?? {}) as BinaryFileData[]);
-      const color = takeSettings && theirs.appState?.viewBackgroundColor;
+      const state = api.getAppState(); // it does not change at once
+      const color = settings ? theirs.appState?.viewBackgroundColor : undefined;
       api.updateScene({
-        elements: together(common, api.getSceneElementsIncludingDeleted(), restoreElements(theirs.elements, null), api.getAppState()),
+        elements: together(common, api.getSceneElementsIncludingDeleted(), restoreElements(theirs.elements, null, { repairBindings: true }), state),
         ...(color ? { appState: { viewBackgroundColor: color } } : {}),
-        captureUpdate: CaptureUpdateAction.NEVER,
+        captureUpdate: undoable ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
       });
+      fit();
+      return settingsOf({ ...state, ...(color ? { viewBackgroundColor: color } : {}) });
     },
+    paint: (color) => api.updateScene({ appState: { viewBackgroundColor: color }, captureUpdate: CaptureUpdateAction.IMMEDIATELY }),
+    find: () => { api.toggleSidebar({ name: 'default', tab: 'search', force: true }); },
+    savePicture: () => api.updateScene({ appState: { openDialog: { name: 'imageExport' } } }),
+    clear: () => api.updateScene({
+      elements: api.getSceneElementsIncludingDeleted().map((e) => excalidraw.newElementWith(e as ExcalidrawElement, { isDeleted: true })),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    }),
     close,
   };
 }

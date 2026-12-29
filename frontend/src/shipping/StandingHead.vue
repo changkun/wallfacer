@@ -1,11 +1,10 @@
 <script setup lang="ts">
-// How a repository that makes releases stands: how much is ready to go out, and below it when
-// the last release was, or why nothing can be released. With nothing to release it is one
-// quiet line.
+// How a repository stands: how much is ready to go out, and below it when the last release was,
+// or why nothing can be released. With nothing to release it is one quiet line.
 import { computed } from 'vue';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import { answerOf, whyNot } from './answer';
+import { amountOf, answerOf, releases, whyNot } from './answer';
 import type { Repository } from './facts';
 
 const props = defineProps<{ repository: Repository }>();
@@ -21,7 +20,8 @@ const last = computed(() => newest.value && `Last release ${newest.value.tag}, $
   <template v-else>
     <h1 class="standing" :title="answer.hint">{{ answer.text }}</h1>
     <p v-if="why" class="standing__about">{{ why }}</p>
-    <p v-else class="standing__about"><span v-if="last" :title="dateTime(newest!.at, now)">{{ last }}</span><template v-else>No release yet</template></p>
+    <p v-else-if="last" class="standing__about"><span :title="dateTime(newest!.at, now)">{{ last }}</span></p>
+    <p v-else class="standing__about">{{ releases(repository) ? 'No release yet' : `${amountOf(repository.waiting)} on ${repository.branch}` }}</p>
   </template>
 </template>
 

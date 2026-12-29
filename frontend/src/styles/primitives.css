@@ -471,6 +471,11 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .field::placeholder {
   color: var(--ink-3);
 }
+@media (max-width: 860px) {
+  .field {
+    padding-inline: 12px;
+  }
+}
 .field:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }

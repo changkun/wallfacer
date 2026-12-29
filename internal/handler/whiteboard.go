@@ -15,9 +15,9 @@ import (
 	"latere.ai/x/wallfacer/internal/whiteboard"
 )
 
-// The server stores what was drawn as it arrives and never reads it. Several windows may
-// draw in one drawing; a save that starts from an older version is refused (see saveFile),
-// and the window brings both together.
+// The server stores what was drawn as it arrives. Several windows may draw in one drawing; a
+// save that starts from an older version is refused (see saveFile), and the window brings both
+// together, or saves its own version beside the other. An agent has a whiteboard.Copy.
 
 var (
 	failDrawingNotFound = newFailure(http.StatusNotFound, "drawing_not_found",
@@ -139,27 +139,42 @@ func (b *Board) GetDrawing(w http.ResponseWriter, r *http.Request) {
 // SaveDrawing saves the drawing in the body. If-Match names the version that it started
 // from; the answer is 409 when another one was saved since.
 func (b *Board) SaveDrawing(w http.ResponseWriter, r *http.Request) {
-	path, err := b.drawings().File(r.PathValue("id"))
-	if err != nil {
-		failDrawing(w, r, err, failDrawingNotSaved)
-		return
-	}
-	data, ok := failures.ReadBody(w, r)
+	data, ok := readDrawing(w, r)
 	if !ok {
 		return
 	}
-	// A drawing without a shape is a JSON object all the same.
-	if len(data) == 0 {
-		fail(w, r, failDrawingEmpty, nil)
-		return
-	}
-	if err = os.MkdirAll(filepath.Dir(path), 0o755); err == nil {
-		err = saveFile(path, data, r.Header.Get("If-Match"))
-	}
+	err := b.drawings().Save(r.PathValue("id"), func(file string) error { return saveFile(file, data, r.Header.Get("If-Match")) })
 	if err != nil {
 		failDrawing(w, r, err, failDrawingNotSaved)
 		return
 	}
 	w.Header().Set("ETag", fileVersion(data))
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
+}
+
+// SaveDrawingBeside saves the drawing in the body as another version of the one in the address,
+// with a name of its own. A window does so when it cannot bring both together. If-Match names the
+// version that the one in the body goes on from.
+func (b *Board) SaveDrawingBeside(w http.ResponseWriter, r *http.Request) {
+	data, ok := readDrawing(w, r)
+	if !ok {
+		return
+	}
+	from := r.Header.Get("If-Match")
+	d, err := b.drawings().SaveBeside(r.PathValue("id"), data, func(old []byte) bool { return from != "" && from == fileVersion(old) })
+	if err != nil {
+		failDrawing(w, r, err, failDrawingNotSaved)
+		return
+	}
+	reply.JSON(w, http.StatusCreated, d)
+}
+
+func readDrawing(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	data, ok := failures.ReadBody(w, r)
+	// A drawing without a shape is a JSON object all the same.
+	if ok && len(data) == 0 {
+		fail(w, r, failDrawingEmpty, nil)
+		return nil, false
+	}
+	return data, ok
 }

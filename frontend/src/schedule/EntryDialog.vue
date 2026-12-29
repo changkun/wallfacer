@@ -28,7 +28,7 @@ import { emptyEntry, entryFormOf, eventOf, firstTime, isOver, planOf, problemOfE
 import { useEntryOptions, type EntryOption } from './entryOptions';
 import EntryWhen from './EntryWhen.vue';
 import RepeatField from './RepeatField.vue';
-import { NO_REMINDER, reminders } from './reminders';
+import { NO_REMINDER, reminders, shortReminder } from './reminders';
 
 const props = defineProps<{
   /** The event that is changed, with what is planned for it or all of its series; without one, the dialog makes a new entry. */
@@ -115,7 +115,7 @@ const phone = useMedia('(max-width: 720px)');
       <textarea v-if="options.shows('text')" ref="text" v-model="form.text" class="field" rows="3" aria-label="Description" placeholder="Description" @blur="options.open.text = false" />
       <OptionLine :options="options">
         <AutomationField v-if="!task && !over" v-model="form.steps" />
-        <AppSelect v-if="!task && !over" v-model="form.remind" :options="reminders(form.allDay)" :text="form.remind === NO_REMINDER ? 'Reminder' : undefined" aria-label="Reminder" title="Reminder" inline icon="bell" :usual="form.remind === NO_REMINDER" />
+        <AppSelect v-if="!task && !over" v-model="form.remind" :options="reminders(form.allDay)" :text="form.remind === NO_REMINDER ? 'Reminder' : phone ? shortReminder(form.remind) : undefined" aria-label="Reminder" title="Reminder" inline icon="bell" :usual="form.remind === NO_REMINDER" />
         <RepeatField v-if="!event?.occurrence && !event?.other_repeat" v-model:again="form.again" v-model:days="form.days" v-model:until="form.until" :from="task ? undefined : form.day" />
         <WorkflowField v-if="task" v-model="form.workflow" inline />
         <CalendarField v-else-if="!event && writable(calendars ?? []).length > 1" v-model="form.calendar" :calendars="calendars ?? []" :day="form.day" />

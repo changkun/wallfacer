@@ -2,10 +2,12 @@
 // Which of the drawings of a workspace is open, and how one comes to be and goes.
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useChatWindowStore } from '../chat/chatWindow';
 import { drawingLink, WHITEBOARD } from '../lib/links';
 import { useAction } from '../ui/action';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
+import { useToastStore } from '../ui/toast';
 import { createDrawing, listDrawings, openFile, type Drawing } from './drawings';
 import OpenDrawing from './OpenDrawing.vue';
 
@@ -29,6 +31,27 @@ async function show(made: Drawing) {
 }
 const creating = useAction(async () => show(await createDrawing()), { failed: 'The drawing was not created.' });
 const opening = useAction(async (file: File) => show(await openFile(file)), { failed: 'The file was not opened.' });
+const toasts = useToastStore();
+const told = new Set<string>();
+/** What the person drew is in a drawing of its own, because somebody else has changed the same one. */
+function tell(made: Drawing) {
+  if (told.has(made.id)) return;
+  told.add(made.id);
+  const of = drawings.value.find((d) => d.id === made.beside)?.name ?? '';
+  toasts.pushWithAction(`Your changes to “${of}” are in “${made.name}”.`, 'Open', () => { void router.push(linkTo(made.id)); });
+}
+async function beside(made: Drawing) {
+  tell(made);
+  await list.reload();
+}
+const chat = useChatWindowStore();
+/** An agent may have made a drawing. When it changed one that the person has drawn in, the chat says where that is. */
+async function answered() {
+  const before = drawings.value;
+  await list.reload();
+  if (!chat.open) drawings.value.filter((d) => d.beside && !before.some(({ id }) => id === d.id)).forEach(tell);
+}
+
 /** The last one makes room for an empty one with the same address, which has to be opened anew. */
 const deletions = ref(0);
 async function deleted() {
@@ -43,6 +66,7 @@ async function deleted() {
     <OpenDrawing
       v-if="open" :key="`${open.id} ${deletions}`" :drawing="open" :drawings="drawings"
       @open="(id) => router.push(linkTo(id))" @create="creating.run()" @file="opening.run" @renamed="list.reload()" @deleted="deleted"
+      @beside="beside" @answered="answered"
     />
   </LoadState>
 </template>

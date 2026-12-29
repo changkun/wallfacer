@@ -244,6 +244,25 @@ describe('the search for a text', () => {
     expect(says('Sweep')).toMatch(/…ly says reads and tal…$/);
   });
 
+  it('finds and marks up to three letters only where a word begins', async () => {
+    const tasks = [task('aaaaaaaa', 'Are there three addresses', 'backlog', 4), task('bbbbbbbb', 'There is a report', 'backlog', 5), task('cccccccc', 'Hours', 'backlog', 3, { prompt: 'Are they there? Then retry.' })];
+    await openSearch({ tasks });
+    /** The words that have a mark, and where in them it is. */
+    const marked = (title: string) => [...rowOf(title).querySelectorAll('mark')].map((mark) => {
+      const line = document.createRange();
+      line.setStartBefore(mark);
+      line.setEndAfter(mark.parentElement!.lastChild!);
+      return `${mark.textContent}|${line.toString().slice(mark.textContent!.length).split(' ')[0]}`;
+    });
+    await fill(field(), 're');
+    expect(groups().Tasks).toEqual(['There is a report', 'Hours']);
+    expect([marked('There is a report'), marked('Hours')]).toEqual([['re|port'], ['re|try.']]);
+    await fill(field(), 'addr');
+    expect(marked('Are there three addresses')).toEqual(['addr|esses']);
+    await fill(field(), 'here');
+    expect(groups().Tasks).toEqual(['There is a report', 'Are there three addresses', 'Hours']);
+  });
+
   it('adds archived tasks and the text of the docs from the server', async () => {
     await openSearch({ answers: {
       'GET /tasks/search': [
@@ -257,6 +276,8 @@ describe('the search for a text', () => {
     expect(groups()).toMatchObject({ Tasks: ['Fix the rail', 'Sweep'], Routines: ['Rail check'], Docs: ['Usage Guide'] });
     expect(says('Sweep')).toMatch(/^Sweep · Archived · .*the rail <b> & more$/);
     expect(rowOf('Sweep').querySelector('mark')?.textContent).toBe('rail');
+    const mark = rowOf('Sweep').querySelector('.palette-icon svg')!;
+    expect([mark.getAttribute('aria-label'), mark.getAttribute('style')]).toEqual(['Done', 'color: var(--ink-4);']); // in grey, for what is put away
     expect(rowOf('Usage Guide').querySelector('.palette-snippet')?.textContent).toBe('about the rail');
     expect(says('Rail check')).toBe('Rail check · Every hour · Paused');
   });

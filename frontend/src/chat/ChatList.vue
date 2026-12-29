@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The chats of the workspace by their last message, and the archived ones.
+// The chats of the workspace by their last message, each with what came of it, and the archived ones.
 import { computed, ref } from 'vue';
 import type { ChatSession } from '../api/types';
 import { dateTime } from '../lib/format';
@@ -14,14 +14,16 @@ import { useGlide } from '../ui/motion';
 import RenameField from '../ui/RenameField.vue';
 import { byAge, newestFirst } from './chatList';
 import { useChatStore } from './chats';
+import { useOutcomes } from './outcome';
 import { NEW } from './talks';
 
-defineProps<{ /** It is the page, whose bar has the button for a new chat, and none is open beside it. */ alone?: boolean }>();
+defineProps<{ /** It is the page, and none is open beside it. What can be done with a chat is in the menu of the open one. */ alone?: boolean }>();
 const emit = defineEmits<{ close: []; chosen: [] }>();
 
 const chats = useChatStore();
 const dialog = useDialogStore();
 const now = useNow();
+const outcomes = useOutcomes();
 const groups = computed(() => byAge(chats.shown, now.value));
 const list = ref<HTMLElement | null>(null);
 useGlide(list, 'chat', () => groups.value.map((g) => g.chats.map((c) => c.id).join()).join('|'));
@@ -55,7 +57,6 @@ async function remove(chat: ChatSession) {
 <template>
   <nav class="chats" aria-label="Chats">
     <div ref="list" v-scrollfade class="chats__scroll">
-      <slot />
       <header v-if="!alone" class="chats__head frost">
         <button type="button" class="btn quiet block chats__new" aria-label="New chat" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New</button>
         <button type="button" class="icon-btn" aria-label="Hide chats" title="Hide chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
@@ -71,11 +72,11 @@ async function remove(chat: ChatSession) {
               />
               <template v-else>
                 <button type="button" class="chats__name" :aria-current="(!alone && chat.id === chats.open) || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="choose(chat.id)">
-                  <span>{{ chats.nameOf(chat.id) }}</span>
+                  <span class="chats__words"><span>{{ chats.nameOf(chat.id) }}</span><small v-if="outcomes.has(chat.id)">{{ outcomes.get(chat.id) }}</small></span>
                   <AppIcon v-if="chats.isAnswering(chat.id)" name="spinner" :size="13" /><span v-if="chats.isAnswering(chat.id)" class="chats__hidden">Answering</span>
                   <span v-else-if="chats.known(chat.id)?.unread" class="chats__unread"><span class="chats__hidden">Unread</span></span>
                 </button>
-                <span class="chats__tools">
+                <span v-if="!alone" class="chats__tools">
                   <button type="button" class="icon-btn sm" :aria-label="`Rename “${chats.nameOf(chat.id)}”`" title="Rename" @click="renaming = chat.id"><AppIcon name="edit" :size="13" /></button>
                   <button
                     type="button" class="icon-btn sm" :aria-label="`Archive “${chats.nameOf(chat.id)}”`" :title="chats.isAnswering(chat.id) ? 'Stop the answer first' : 'Archive'"
@@ -98,7 +99,7 @@ async function remove(chat: ChatSession) {
       </button>
       <ul v-if="showArchive">
         <li v-for="chat in archived" :key="chat.id" class="chats__row">
-          <span class="chats__name chats__name--old" :title="chats.nameOf(chat.id)"><span>{{ chats.nameOf(chat.id) }}</span></span>
+          <span class="chats__name chats__name--old" :title="chats.nameOf(chat.id)"><span class="chats__words"><span>{{ chats.nameOf(chat.id) }}</span></span></span>
           <button type="button" class="icon-btn sm" :aria-label="`Restore “${chats.nameOf(chat.id)}”`" title="Restore" :disabled="restoring.busy(chat.id)" @click="restoring.run(chat)"><AppIcon name="restore" :size="13" /></button>
           <button type="button" class="icon-btn sm danger" :aria-label="`Delete “${chats.nameOf(chat.id)}”`" title="Delete" :disabled="deleting.busy(chat.id)" @click="remove(chat)"><AppIcon name="trash" :size="13" /></button>
         </li>
@@ -186,12 +187,20 @@ async function remove(chat: ChatSession) {
 .chats__name--old {
   cursor: default;
 }
-.chats__name > span:first-child {
+.chats__words {
   flex: 1;
   min-width: 0;
+}
+.chats__words > * {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.chats__words > small {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  line-height: 16px;
 }
 .chats__unread {
   flex: none;

@@ -22,7 +22,7 @@ const culprit = computed(() => culpritOf(props.note));
 
 <template>
   <ShippingRow :dot="fact.dot" :name="`${nameOf(source)} is down`" :fact="fact.text" more="Details">
-    <button v-if="waits" type="button" class="btn quiet lead" @click="repairing = true">Fix</button>
+    <button v-if="waits" type="button" class="btn quiet lead" title="Opens a new task for it" @click="repairing = true">Fix</button>
     <template #below>
       <p>{{ note.fault.title }}<template v-if="note.since">, possibly {{ originOf(note) }}</template></p>
       <p v-if="note.repair">Fix: <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>

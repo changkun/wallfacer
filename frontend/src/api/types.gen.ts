@@ -1065,6 +1065,11 @@ export interface Drawing {
   name: string;
   /** Changed is when something was last drawn, or when it was made. */
   changed?: string;
+  /**
+   * Beside is the ID of the drawing whose other version this one is: an agent or another
+   * window had changed that one, too.
+   */
+  beside?: string;
 }
 
 /** drawingList has the drawings of a workspace, the one that was changed last first. */

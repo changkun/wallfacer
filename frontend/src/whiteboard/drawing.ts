@@ -1,12 +1,14 @@
 // An open drawing and its place on the server. It is saved soon
 // after each change, over the version that it was made from; what another
 // window has saved meanwhile is added to it, so that neither loses a shape.
+// Where one drawing cannot have both, the drawing of this window is saved beside the other.
 import { onBeforeUnmount, ref, shallowRef, type Ref } from 'vue';
 import { ApiError, request } from '../api/client';
 import { reason } from '../ui/action';
 import { openCanvas, type Canvas, type Scene } from './canvas';
-import { draftsOf, dropDrafts, keepDraft } from './drafts';
-import { hasOther, versionsOf, type Versions } from './merge';
+import { draftsOf, dropDrafts, dropNamed, keepDraft, type Draft } from './drafts';
+import type { Drawing } from './drawings';
+import { disagree, hasOther, versionsOf, type Versions } from './merge';
 
 /** Saves when nothing has changed for a second, and during long work every ten. */
 const QUIET = 1000;
@@ -21,8 +23,22 @@ interface SavedNote { address: string; version: string }
 
 export type SaveState = 'saved' | 'saving' | 'failed';
 
-/** The address stays the same, also after the tab has gone to another workspace. */
-export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
+/** What is in the file of a drawing, or null when that is none. */
+function sceneOf(text: string): Scene | null {
+  if (!text) return { elements: [] };
+  try {
+    const scene = JSON.parse(text) as Partial<Scene> | null;
+    return Array.isArray(scene?.elements) ? scene as Scene : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The address stays the same, also after the tab has gone to another workspace. savedBeside is
+ * called with the drawing that has what this window could not add to the other version.
+ */
+export function useDrawing(host: Ref<HTMLElement | null>, address: string, savedBeside: (made: Drawing) => void) {
   const phase = ref<'loading' | 'ready' | 'failed'>('loading');
   const problem = ref('');
   const state = ref<SaveState>('saved');
@@ -52,8 +68,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
 
   async function read(): Promise<{ drawing: Scene | null; at: string }> {
     const res = await request('GET', address);
-    const text = await res.text();
-    return { drawing: text ? JSON.parse(text) as Scene : null, at: res.headers.get('ETag') ?? '' };
+    return { drawing: sceneOf(await res.text()), at: res.headers.get('ETag') ?? '' };
   }
 
   function put(text: string, more: RequestInit = {}) {
@@ -64,13 +79,60 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
   let turn = Promise.resolve();
   const inTurn = (work: () => Promise<void>) => (turn = turn.then(work));
 
-  /** Adds what others have saved. */
-  async function catchUp() {
-    const theirs = await read();
-    if (left || !canvas || theirs.at === version) return;
-    canvas.add(theirs.drawing ?? { elements: [] }, common, canvas.settings() === settings);
-    version = theirs.at;
-    common = versionsOf(theirs.drawing?.elements ?? []);
+  /** Where the server has kept what this window had saved, the text goes on from it. */
+  async function saveBeside(text: string, from = '') {
+    const res = await request('POST', `${address}/beside`, { headers: { 'Content-Type': 'application/json', ...(from ? { 'If-Match': from } : {}) }, body: text });
+    savedBeside(await res.json() as Drawing);
+  }
+
+  /** Adds what others have saved, or an agent in its answer. */
+  async function catchUp(answer = false) {
+    const { drawing, at } = await read();
+    if (left || !canvas || at === version) return;
+    if (!drawing) {
+      // What is on the screen takes the place of a file that is damaged.
+      version = at;
+      common = {};
+      later();
+      return;
+    }
+    let from = common;
+    // An agent has not seen what was drawn since it began.
+    const apart = answer ? isDirty() : disagree(common, canvas.shapes(), drawing.elements);
+    if (apart) {
+      from = versionsOf(canvas.shapes());
+      const names = added;
+      await saveBeside(canvas.text(), version);
+      dropDrafts(address, names);
+      if (left) return;
+      added = [];
+    }
+    // While it was saved beside, the person may have gone on.
+    const isMine = hasOther(canvas.shapes(), from);
+    const takes = apart || canvas.settings() === settings;
+    const has = canvas.add(drawing, from, { settings: takes, undoable: answer });
+    version = at;
+    // Excalidraw completes the shapes of an agent, which is no change to save.
+    common = versionsOf(isMine ? drawing.elements : canvas.shapes());
+    if (takes) settings = has;
+  }
+
+  /** The drafts that can be added to the drawing. Any other one is saved beside it. */
+  async function addable(drawing: Scene, { names, drafts }: { names: string[]; drafts: Draft[] }) {
+    const some: { names: string[]; drafts: Draft[] } = { names: [], drafts: [] };
+    const there = [drawing.elements];
+    for (const [i, draft] of drafts.entries()) {
+      const shapes = sceneOf(draft.drawing)?.elements ?? [];
+      if (there.some((other) => disagree(draft.common, shapes, other))) {
+        await saveBeside(draft.drawing);
+        dropNamed([names[i]!]);
+      } else {
+        some.names.push(names[i]!);
+        some.drafts.push(draft);
+        there.push(shapes);
+      }
+    }
+    return some;
   }
 
   async function saveNow(): Promise<void> {
@@ -94,7 +156,8 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
           if (left || tries === 4 || !(e instanceof ApiError && e.code === 'drawing_changed')) throw e;
           await catchUp();
           if (left) return;
-          Object.assign(sent, { text: canvas.text(), common: versionsOf(canvas.shapes()), settings: canvas.settings() });
+          Object.assign(sent, { text: canvas.text(), common: versionsOf(canvas.shapes()), settings: canvas.settings(), added });
+          if (!isDirty()) break;
         }
       }
       ({ common, settings } = sent);
@@ -139,7 +202,8 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
     problem.value = '';
     try {
       const { drawing, at } = await read();
-      const { names, drafts } = draftsOf(address);
+      if (!drawing) throw new Error('Its file is damaged.');
+      const { names, drafts } = await addable(drawing, draftsOf(address));
       if (left || !host.value) return;
       const opened = await openCanvas(host.value, drawing, drafts, onChange);
       if (left) {
@@ -148,7 +212,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
       }
       canvas = shown.value = opened;
       version = at;
-      common = versionsOf(drawing?.elements ?? []);
+      common = versionsOf(drawing.elements);
       settings = canvas.settings();
       added = names;
       phase.value = 'ready';
@@ -164,7 +228,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
     if (e.data.address === address && e.data.version !== version) lookAgain();
   }
   // Nothing is shown when it fails: the drawing stays, and the next save tells.
-  const lookAgain = () => void inTurn(async () => { try { await catchUp(); } catch { /* see above */ } });
+  const lookAgain = (answer = false) => void inTurn(async () => { try { await catchUp(answer); } catch { /* see above */ } });
 
   function onVisibility() {
     if (document.visibilityState !== 'hidden') lookAgain();
@@ -221,5 +285,5 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string) {
     canvas?.close();
   });
 
-  return { phase, problem, state, savedAt, canvas: shown, open, save, forget };
+  return { phase, problem, state, savedAt, canvas: shown, open, save, forget, /** Takes what an agent has drawn. */ takeAnswer: () => lookAgain(true) };
 }
