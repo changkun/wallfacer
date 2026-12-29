@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 302,
+  "route_count": 304,
   "routes": [
     {
       "method": "GET",
@@ -1318,6 +1318,24 @@
       "description": "Hide an error until it happens in a newer release.",
       "tags": [
         "production"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/hooks",
+      "name": "ListHookFiles",
+      "description": "The hooks that the repositories of the workspace bring in neutron.yaml, whether the person has allowed them, and those of the version that they allowed last.",
+      "tags": [
+        "workspaces"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/o/{org}/w/{workspace}/hooks/trust",
+      "name": "AnswerHookFile",
+      "description": "Allow a version of the hooks that a repository brings, or never any of them. 409 when the file has changed since it was read.",
+      "tags": [
+        "workspaces"
       ]
     },
     {

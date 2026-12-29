@@ -120,6 +120,13 @@ func (b *Board) findReadyTasks(ctx context.Context, s *store.Store) []uuid.UUID 
 			ids = append(ids, t.ID)
 		}
 	}
+	switch {
+	case len(ids) == 0:
+		b.startsHeld.Store(nil)
+	case b.holdsNewWork(ctx): // it would only wait with its place taken
+		b.incAutoimplementAction("auto_promoter", "skipped_hooks")
+		return queued
+	}
 	scores := s.CriticalPathScores(ids)
 	// The store lists by position and then by age, which decides between equals.
 	slices.SortStableFunc(ids, func(a, b uuid.UUID) int { return cmp.Compare(scores[b], scores[a]) })

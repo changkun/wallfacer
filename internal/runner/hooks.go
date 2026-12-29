@@ -51,7 +51,7 @@ func (r *Runner) runHook(ctx context.Context, t taskRecord, hook hooks.Hook, on 
 		return hookEnd{}, err
 	}
 	if task.HasPassed(run) {
-		return hookEnd{HookEnd: store.HookEnd{Outcome: hooks.Passed}}, nil
+		return hookEnd{Outcome: hooks.Passed}, nil
 	}
 	return r.keepHook(t, run, func(live io.Writer) hookEnd { return execHook(ctx, hook, on, live) })
 }

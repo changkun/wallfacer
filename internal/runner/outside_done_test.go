@@ -267,7 +267,7 @@ func TestDone_AnAgentReads(t *testing.T) {
 		return `{"requirements": [{"given": 1, "by": "output", "run": "cat work.txt", "after": "` + word + `"}]}`
 	}
 	b := whenDone(t, []hooks.Hook{{Ask: "Look for spelling mistakes.", Name: "Spelling"}, {Run: command + " unit", Name: "Unit tests"}},
-		[]reply{refuses, says("All is well.\n\n**PASS**")}, []reply{showing("wrote it", shown("teh"), map[string]string{"work.txt": "teh"}), showing("spelled it", shown("the"), map[string]string{"work.txt": "the"})}, repo)
+		[]reply{refuses, says("All is well.\n\n**PASS**")}, []reply{showing("wrote it", shown("thee"), map[string]string{"work.txt": "thee"}), showing("spelled it", shown("the"), map[string]string{"work.txt": "the"})}, repo)
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "write the word", Criteria: "It is English"})
 	task = b.run(task)
 

@@ -1,18 +1,23 @@
 <script setup lang="ts">
 // What runs by itself at the moments of a task: a list for all repositories of a workspace, and
-// one of its own for each that is different. A press on a hook opens it below its row.
+// one of its own for each that is different. A press on a hook opens it below its row. A repository
+// can bring its hooks in a file, which are read here and changed there.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
-import type { FoundHook, Hook, HookMoment } from '../api/types.gen';
+import type { FoundHook, Hook, HookFile, HookMoment } from '../api/types.gen';
 import { HOOK_MOMENT } from '../lib/labels';
 import { folderNames } from '../lib/paths';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
+import { useUiStore } from '../stores/ui';
 import HookForm from './HookForm.vue';
+import { fromFile, HOOK_FILE } from './hookFiles';
 import { isInstruction, labelOf, listOf, missingIn, ownList, withFound, withList, withoutList, type HooksPatch } from './hooks';
+import RepositoryHooks from './RepositoryHooks.vue';
 
 const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ asks: boolean; save: (patch: HooksPatch) => Promise<unknown> }>();
 
@@ -32,14 +37,25 @@ const places = computed(() => [
 const found = useResource(async (signal) => (props.asks ? (await call('GET /hooks/proposals', { signal })).hooks : []), {
   reloadOn: [() => props.asks, () => props.workspace.folders.join('\n')],
 });
+const files = useResource<HookFile[]>(async (signal) => (props.asks ? (await call('GET /hooks', { signal })).files : []), {
+  reloadOn: [() => props.asks, () => props.workspace.folders.join('\n')],
+});
+const ui = useUiStore();
+const names = computed(() => (props.workspace.folders.length > 1 ? folderNames(props.workspace.folders) : null));
+/** The files are read again also when the server refuses the answer, because there is another version then. */
+const answer = (file: HookFile, what: 'allowed' | 'never') => call('PUT /hooks/trust', { body: { folder: file.folder, hash: file.hash, answer: what } }).finally(files.reload);
 /** The repository that the lists shown are for, if it is only one. */
 const only = computed(() => folder.value || (props.workspace.folders.length === 1 ? props.workspace.folders[0] : ''));
 const offers = computed(() => missingIn(props.workspace, found.data.value ?? []).filter((f) => f.folder === only.value));
 const rows = computed(() => MOMENTS.map((moment) => {
-  const own = ownList(props.workspace, folder.value, moment);
+  const brought = fromFile(props.workspace, files.data.value?.find((f) => f.folder === only.value), moment);
+  // Beside a file, a list of the person is for that repository, also when there is only one.
+  const place = brought || ownList(props.workspace, only.value, moment) ? only.value : folder.value;
+  const own = ownList(props.workspace, place, moment);
+  const list = brought === 'asks' ? [] : brought ?? listOf(props.workspace, place, moment);
   return {
-    moment, own, follows: !!folder.value && !own, list: listOf(props.workspace, folder.value, moment),
-    offers: offers.value.filter((f) => f.moment === moment),
+    moment, place, brought, own, follows: !!folder.value && !own, list,
+    offers: brought ? [] : offers.value.filter((f) => f.moment === moment),
   };
 }));
 type Row = typeof rows.value[number];
@@ -55,35 +71,44 @@ async function close() {
   if (opener?.isConnected) opener.focus();
 }
 
-const saveList = (row: Row, list: Hook[]) => props.save(withList(props.workspace, folder.value, row.moment, list));
+const saveList = (row: Row, list: Hook[]) => props.save(withList(props.workspace, row.place, row.moment, list));
 const taking = useAction((offer: FoundHook) => props.save(withFound(props.workspace, [offer])), { failed: 'The hook was not saved.' });
 const replaced = (row: Row, at: number, ...by: Hook[]) => [...row.list.slice(0, at), ...by, ...row.list.slice(at + 1)];
-const resetting = useAction(async (moment: HookMoment) => {
-  await props.save(withoutList(props.workspace, folder.value, moment));
+const resetting = useAction(async ({ place, moment }: Row) => {
+  await props.save(withoutList(props.workspace, place, moment));
   open.value = null; // what is open is a hook of the list that has gone
 }, { failed: 'The change was not saved.' });
 </script>
 
 <template>
-  <div class="card">
+  <LoadState v-if="files.data.value === undefined" :of="files" failed="The hooks could not be loaded." :lines="3" />
+  <div v-else class="card">
     <div class="rows">
+      <RepositoryHooks
+        v-for="file in files.data.value" :key="file.folder" :file="file" :name="names?.get(file.folder)" :wanted="ui.hooksToRead === file.folder"
+        :answer="(what) => answer(file, what)"
+      />
       <div v-if="workspace.folders.length > 1" class="row">
         <span class="row-main"><span class="row-title">Repository</span></span>
         <span class="row-end"><AppSelect v-model="folder" aria-label="Repository" :options="places" /></span>
       </div>
       <div v-for="row in rows" :key="row.moment" class="row hooks-row" role="group" :aria-label="HOOK_MOMENT[row.moment]">
         <span class="row-title hooks-row__name">{{ HOOK_MOMENT[row.moment] }}</span>
-        <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own }">
+        <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own || row.brought }">
+          <span v-if="row.brought === 'asks'" class="hooks-row__none">Not allowed yet</span>
+          <template v-else-if="row.brought">
+            <span v-for="(hook, at) in row.list" :key="at" class="hook hook--brought" :class="{ mono: !hook.name && !isInstruction(hook) }" :title="`${HOOK_FILE}: ${hook.run || hook.ask}`"><AppIcon name="file" :size="12" />{{ labelOf(hook) }}</span>
+          </template>
           <button
-            v-for="(hook, at) in row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
+            v-for="(hook, at) in row.brought ? [] : row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
             :aria-expanded="open?.moment === row.moment && open.at === at" @click="toggle($event, row.moment, at)"
           >{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></button>
-          <span v-if="row.own && !row.list.length" class="hooks-row__none">None</span>
+          <span v-if="(row.own || row.brought) && row.brought !== 'asks' && !row.list.length" class="hooks-row__none">None</span>
           <button
             v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn dashed hook-offer" :title="`Suggested by ${offer.file}`"
             :aria-label="`Add ${offer.hook.run}${offer.hook.within ? ` in ${offer.hook.within}` : ''}`" :disabled="taking.busy()" @click="taking.run(offer)"
           ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">in {{ offer.hook.within }}</span></span></button>
-          <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row.moment)">Reset</button>
+          <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row)">Reset</button>
         </div>
         <button type="button" class="icon-btn sm" aria-label="Add hook" title="Add hook" :aria-expanded="open?.moment === row.moment && open.at === row.list.length" @click="toggle($event, row.moment, row.list.length)"><AppIcon name="add" :size="14" /></button>
         <HookForm
@@ -136,6 +161,12 @@ const resetting = useAction(async (moment: HookMoment) => {
 .hook.mono,
 .hook-offer {
   font-family: var(--font-mono);
+}
+.hook--brought {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
 }
 .hook__place {
   color: var(--ink-3);

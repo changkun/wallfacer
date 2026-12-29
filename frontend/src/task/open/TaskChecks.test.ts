@@ -19,9 +19,10 @@ const at = '2026-12-29T10:00:00Z';
 const event = (id: number, event_type: TaskEvent['event_type'], data: unknown): TaskEvent => ({ id, task_id: 't1', event_type, data, created_at: at });
 const tested = (first: number, result: string) => [event(first, 'span_start', { phase: 'agent_turn', label: `test_${first}` }), event(first + 1, 'output', { result })];
 
-const NO_REVIEW: ReviewTranscript = { forks: [] };
+const NO_REVIEW: ReviewTranscript = { session_id: '', running: false, forks: [] };
 const REVIEW: ReviewTranscript = {
-  config: { critics: ['claude'], author: 'claude' }, outcome: { termination: 'cost-cap', total_attacks: 2, by_status: {}, wall_seconds: 95, tokens: 1000 },
+  session_id: 'r1', running: false,
+  config: { forks: 1, max_rounds: 2, cost_cap: 1000, critics: ['claude'], author: 'claude' }, outcome: { termination: 'cost-cap', total_attacks: 2, by_status: {}, wall_seconds: 95, tokens: 1000 },
   forks: [{ index: 1, rounds: [
     { round: 1, role: 'critic', ts: at, body: '## c1-1 [internal/report/csv.go:22]\n\nclaim: A name with `=` runs as a formula.\n\nexpected violation: A name must stay a text.\n\nreproduction:\n```\ntally export\n```\n\n## c1-2 [internal/report/csv.go:20]\n\nclaim: The hours count for the first day.' },
     { round: 2, role: 'proposer', ts: at, body: 'agree c1-1: It is written as it is.\nrebut c1-2: `tally week` does the same.' },
@@ -102,7 +103,7 @@ test('what could not be loaded is not called unchecked', async () => {
 });
 
 test('a test is a line, and a press on it opens its report and those before', async () => {
-  await open({ events: [...tested(1, 'It does not build.'), ...tested(3, 'All of it works.')] }, { last_test_result: 'pass', tested: { '/srv/app': { commit: 'c1', base: 'b1', since: 2 } } });
+  await open({ events: [...tested(1, 'It does not build.'), ...tested(3, 'All of it works.')] }, { last_test_result: 'pass', tested: { '/srv/app': { on: 'b1', since: 2 } } });
   expect(rows()).toEqual(['Test 2 commits since Passed']);
   await press(/^Test/);
   expect(shown()[0]).toMatch(/^All of it works\. Earlier test/);

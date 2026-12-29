@@ -25,6 +25,12 @@ export const useUiStore = defineStore('ui', () => {
   const editWorkspaceId = ref<string | null>(null);
   // The switch in them that the person asked for, by its name.
   const editWorkspaceSwitch = ref('');
+  // The repository whose hooks the person wants to read in them.
+  const hooksToRead = ref('');
+  function openHooks(workspace: string, folder: string) {
+    hooksToRead.value = folder;
+    editWorkspaceId.value = workspace;
+  }
   // The folder of a new workspace, while it is asked to whom that belongs.
   const folderToGive = ref('');
   const showSystemPrompts = ref(false);
@@ -59,7 +65,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     showPalette, paletteSeed, openPaletteWith,
-    showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive, editWorkspaceId, editWorkspaceSwitch, showSystemPrompts,
+    showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive, editWorkspaceId, editWorkspaceSwitch, hooksToRead, openHooks, showSystemPrompts,
     switchingWorkspace, railOpen,
     newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showTrash,
     dispatchedIds, markDispatched, consumeDispatched,

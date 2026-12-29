@@ -81,6 +81,30 @@ func (w *Work) RunHook(ctx context.Context, id uuid.UUID, run string) error {
 	})
 }
 
+// GoOnFromHooks has a task go on where it stood when the hooks of a repository were not allowed
+// yet. It has had its place, so it needs no room.
+func (w *Work) GoOnFromHooks(ctx context.Context, seen *store.Task) error {
+	return w.alone(func(h held) error {
+		if err := h.unchanged(ctx, seen); err != nil {
+			return err
+		}
+		at, to, err := h.w.ws.Tasks.GoOnFromHooks(ctx, seen.ID)
+		if err != nil {
+			return err
+		}
+		h.left(ctx, seen, to, store.TriggerSystem)
+		switch {
+		case to == store.TaskStatusCommitting:
+			h.w.server.agents.Land(seen.ID)
+		case at == hooks.Made:
+			h.w.server.agents.RunBackground(seen.ID)
+		default:
+			h.w.server.agents.HooksBackground(seen.ID, "")
+		}
+		return nil
+	})
+}
+
 func (h held) beginTest(ctx context.Context, id uuid.UUID) error {
 	if err := h.w.ws.Tasks.UpdateTaskTestRun(ctx, id, true, ""); err != nil {
 		return err

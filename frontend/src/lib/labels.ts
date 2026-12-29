@@ -86,7 +86,8 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   merged: 'Merged without the last changes',
   look: 'Needs your review',
   review: 'Needs an agent review',
-  changed: 'Changed after it was accepted',
+  hooks: 'Hooks to allow',
+  changed: 'Changed after it was approved',
   lost: 'The branch or the working copy is gone',
   other: 'Not merged',
 };

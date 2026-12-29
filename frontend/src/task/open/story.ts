@@ -111,7 +111,7 @@ const isBlock = (x: Entry | Block): x is Block => 'rows' in x;
 
 /** Leaves out what the next entry says better, and says how it ended. */
 function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)[] {
-  return all.flatMap((x, i) => {
+  return all.flatMap((x, i): (Entry | Block)[] => {
     if (isBlock(x)) return [x];
     const next = all[i + 1];
     const near = [all[i - 1], next].filter((n) => n && !isBlock(n)) as Entry[];

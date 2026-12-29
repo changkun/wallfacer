@@ -29,6 +29,10 @@ const CommitMessageAgentTimeout = 90 * time.Second
 // Polling / watcher intervals
 // ---------------------------------------------------------------------------
 
+// HookFilesInterval is how often it is looked whether a task still waits for the hooks of a
+// repository, which can have another version of them by now.
+const HookFilesInterval = time.Minute
+
 // AutoPromoteInterval is the periodic ticker interval for the auto-promoter, and for the
 // auto-retrier, which waits for the same breaker.
 const AutoPromoteInterval = 60 * time.Second

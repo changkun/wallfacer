@@ -353,7 +353,7 @@ title, summary and commit message, each with a choice of its own.
 | Today | Afterwards |
 |---|---|
 | `Check` of `Shipping` and `ShippingOf` | A command at `landing`, for the workspace or as an exception |
-| `Program.Prepare` | A command at `made`, once if several programs have it. It now runs for each task. No notice says so, because no released version had a setup command. A preview runs `made` itself when its copy has not had it |
+| `Program.Prepare` | A command at `made`, once if several programs have it. It now runs for each task. No notice says so, because no released version had a setup command. A preview runs `made` itself when its copy has not had it. It gets neither the environment file of the program nor `{port}`: before the merge no hook has secrets, and one that runs once for a copy has no port. What needs them belongs to the start command |
 | `Autotest` or `Review` on | Review on |
 | `Autosubmit` | Accepts when the agent ended normally, the hooks of `done` passed on these files and the evidence is complete |
 | `implement-and-check` as a default, in a routine or a task | `implement`; Review on for the workspace if it was the default |
@@ -398,7 +398,7 @@ request.
 | 3. `done` (done) | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card; instructions at `landing` too. *Run again* is at each hook and not in the head. The proposals for `done` and `landing` are open | 1 |
 | 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
 | 5. Review | The hook, the rule, *Submit*; Testing goes with its switches, routes and settings; the page Agents, Settings › Models | 3, 4 |
-| 6. Repositories | The file, confirmation, waiting in automation and in the line, the proposal of an organization | 1 |
+| 6. Repositories (done) | The file, confirmation, waiting in automation and in the line. A check that an organization proposes is offered as a hook at `landing` already | 1 |
 | 7. Afterwards | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |
 
 1 and 4 can begin at the same time; after 1 also 2, 3, 6 and 7. Until step 5 the test agent works as today. Each

@@ -5,7 +5,8 @@ A hook is a command, or an instruction for an agent, that a person has set for a
 | Package | What it does |
 |---|---|
 | `internal/hooks` | What a hook is, what a person may set, and how one runs |
-| `internal/workspace` | Keeps the hooks, and answers with `Workspace.HooksAt` which run in a folder |
+| `internal/workspace` | Keeps the hooks that a person has set |
+| `internal/hookfile` | Reads the hooks that a repository brings, keeps what the person has answered to them, and says which list counts |
 | `internal/store` | Keeps the runs of a task and what they printed |
 | `internal/runner` | Knows when a moment is there, and what follows from how a hook ended |
 
@@ -15,13 +16,36 @@ A hook is a command, or an instruction for an agent, that a person has set for a
 | `done` | The agents of a task have finished a turn, and nobody has to answer them | [When the Agent Is Done](#when-the-agent-is-done), `hooks_done.go` |
 | `landing` | Accepted work has its turn | [Before Work Lands](#before-work-lands), `landing.go` |
 
-A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` of `frontend/src/lib/labels.ts`, and one place in the runner that asks `HooksAt` for its hooks. The settings, the storage and what an agent hears go through these. The moments that are missing are described in `specs/shared/task-hooks.md`.
+A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` of `frontend/src/lib/labels.ts`, and one place in the runner that asks `hooksFor` for its hooks. The settings, the storage and what an agent hears go through these. The moments that are missing are described in `specs/shared/task-hooks.md`.
 
 ## What Is Set
 
 `Workspace.Hooks` has a list for each moment, which holds in every folder of the workspace. `Workspace.HooksOf` has the folders that differ, and it differs by moment: a list there takes the place of the one of the workspace, also when it is empty. So an empty list means "nothing runs here", and a missing one "as in the workspace".
 
-`Hooks.Tidy` refuses what could not run, such as a folder outside of the repository, before it is stored. Hooks are never read from the repository, because an agent can change every file in it, and would then decide what checks its work.
+`Hooks.Tidy` refuses what could not run, such as a folder outside of the repository, before it is stored.
+
+### What a Repository Brings
+
+A repository can have hooks in `neutron.yaml`. Whoever can write to it could then run any command on every computer that has a copy, and an agent could decide what checks its own work. Two things prevent that.
+
+**The version that counts is never the one of the working copy.** `Runner.hookFileFor` reads it from a commit with git: at `made` the one that the work begins at, at `done` the tip of the target, at `landing` the commit that the work was put on. Only a folder without git has no other than the file in the folder of the person.
+
+**Nothing of it runs before a person has read it.** `hookfile.Book` keeps their answer in `hook-trust.json`, by the SHA-256 of the folder and the content, so an answer holds for one version in one folder. The file is in no backup (`internal/backup`), because it is about this computer. `Book.Before` has the content of the version that was allowed last, for the comparison on the screen.
+
+`hookfile.Book.At` decides which list counts for a folder and a moment: what the person has set for the folder in `HooksOf`, then that of the file, then that of the workspace. Lists are never mixed. When the file has to be answered to first, it returns `*hookfile.Held`, also for a file that cannot be read as hooks (`File.Fault`): it may name the moment, so running the list of the workspace instead would skip a check in silence.
+
+| Where `Held` comes up | What follows |
+|---|---|
+| Before the first turn, or when the agent is done | The task waits with `Task.HeldHooks` (`Store.HoldForHooks`), and nothing has failed |
+| Before the work lands | It leaves the line with the problem `hooks` (`Store.HoldLanding`) |
+| A preview | It does not start, and its output has the reason |
+| The automation | It starts no task (`Board.holdsNewWork`, over `Runner.NewWorkHeld`), and gives `hooks` as the reason |
+
+After an answer, `Board.goOnFromHooks` lets each task go on where it stood. It also looks every minute, because the file can become another one, for example with a pull, and nothing announces that.
+
+**A task that changes the file is looked at.** `lookPaths` always has `/neutron.yaml`, so accepting it answers with `task_look_first`, and the automation leaves it alone. `allowLookedAt` then allows the version that the person has seen, unless they had not yet allowed the one before: of that they have seen only the difference.
+
+`hookfile` is strict about what it takes: a key that it does not know, a character that a person does not see (`internal/pkg/unseen`), a command on more than one line, a link in place of the file, or more than 64 KB make a `Fault`, with a sentence that says where.
 
 ### What Is Suggested
 

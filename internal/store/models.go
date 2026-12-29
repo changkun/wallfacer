@@ -299,6 +299,8 @@ type Task struct {
 	// HookRounds is how many times in a row the agent was done and hooks failed on its work,
 	// without a word from the person.
 	HookRounds int `json:"hook_rounds,omitzero"`
+	// HeldHooks is set while the task waits for its person to allow the hooks of a repository.
+	HeldHooks *HeldHooks `json:"held_hooks,omitzero"`
 	// Conversations are, by the short name of an agent, where it goes on. SessionID is the one
 	// of the agent that has changed the files last.
 	Conversations     map[string]Conversation        `json:"conversations,omitempty"`
@@ -617,7 +619,7 @@ type OversightPhase struct {
 	// Timestamp is when the first thing that belongs to it was done, or when its turn began where
 	// the output has no times.
 	Timestamp time.Time `json:"timestamp"`
-	Turn      int       `json:"turn,omitempty"` // the one it begins in; summaries of earlier versions have none
+	Turn      int       `json:"turn,omitzero"` // the one it begins in; summaries of earlier versions have none
 	Title     string    `json:"title"`
 	Summary   string    `json:"summary"`
 }

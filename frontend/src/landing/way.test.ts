@@ -4,6 +4,7 @@ import { underRules } from '../../tests/rules';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import type { PullRef, ShippingLand } from '../api/types.gen';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWay } from './way';
 
 const [APP, WEB] = ['/srv/app', '/srv/web'];
@@ -23,6 +24,12 @@ it('is what the workspace has chosen for the folders of the task', () => {
   expect([way(), way({}, [WEB]), way({}, [APP, WEB]), way({}, [])]).toEqual(['merge', 'pull', 'merge', 'merge']);
   ships('pull');
   expect([way(), way({}, [])]).toEqual(['pull', 'pull']);
+});
+
+it('is a merge on this computer where the repository has no remote', () => {
+  ships('pull');
+  useOpenWorkspaceStore().state!.local = [APP];
+  expect([way(), way({}, [WEB]), way({}, [APP, WEB])]).toEqual(['merge', 'pull', 'merge']);
 });
 
 it('is what a rule asks for in place of that', () => {
