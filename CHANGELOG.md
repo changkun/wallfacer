@@ -426,247 +426,99 @@ Before you update:
 - **A routine is written in the window of a new task**, with **Repeat**. The list of routines
   shows what the last run brought, and has **Run**, **Pause** and **Edit** in a menu.
 
-### One Wallfacer for each folder
-
-- **When Wallfacer runs already, `wallfacer run` opens it** in the browser and says where it is.
-  Until now a second one began on another port, worked on the same tasks and wrote over the
-  changes of the first. If the first is just being stopped, the new one waits for it, up to 15
-  seconds.
-
-- **Closing the terminal ends Wallfacer in good order**, together with the agents that work at
-  that moment, as Ctrl-C does. To let it run without its terminal on Linux or macOS, start it
-  with `nohup wallfacer run &`.
-
-- **After a crash, the next start ends the agents that went on.** A second agent could be put to
-  work beside the first in the same files. This works on Linux and macOS.
-
-- **What an agent starts in the background ends with its turn**, such as a development server.
-  A preview and what you start in the terminal go on.
-
-### A second Wallfacer beside the first
-
-- **`wallfacer run -home <folder>` starts one with a folder of its own**: its workspaces, tasks,
-  chats and settings are separate from yours, so you can try something and delete the folder.
-  The sign-ins to Claude, OpenAI and latere.ai are shared. The variable for it is
-  `WALLFACER_HOME`. `status`, `doctor`, `auth`, `backup` and `restore` have the flag too; `status`
-  needs the address with `-addr` as well. `-data` moves only the tasks and notes, as before.
-
-### Easier to see and to press
-
-- **Buttons, menus and headings are one or two words**, and rows are lower. What a word leaves
-  open is in its tooltip. On a phone a button is drawn smaller than the place where you can
-  press it, and nothing stays grey after a press.
-
-- **Commits to pull or to push are a colored button** with their number, under the name of the
-  workspace, also in the narrow sidebar. It is only there while there is something to do. Before,
-  it was grey text beside a small arrow. **Rebase** is offered only while the main branch has
-  commits that yours lacks.
-
-- **New commits of a remote are counted without a press.** While you look at Wallfacer, it asks
-  the remote of each repository every three minutes, whatever host it is on. It never asks for
-  a password. On a phone, a dot at **More** tells of them.
-
-- **The frame around a control is there for the keyboard only.** It also came around a tab, a card
-  or a whole conversation that you had pressed with the mouse, as soon as you pressed any key, and
-  a part of it was often cut off.
-
-- An icon beside words stands on their line. Some stood above it.
-
-- **A press on a row of the Shipping page opens its page**: a commit with what it does to the
-  files, who approved it, its task and its checks, a task, or a pull request. Only the arrow at
-  the end unfolds the row.
-
-- The search and the chat window have the text size of the rest of the console.
-
-- **A diagram opens from the keyboard.** **Tab** goes to it and **Enter** enlarges it. You can
-  now move the enlarged diagram with a finger and change its size with two, and its links are
-  listed below it. The mouse wheel moves it, as it moves the map of Plan, where it changed the
-  size before; with **Ctrl** or **⌘** it still does.
-
-- **With the keyboard you stay where you are.** After an action, the focus was lost: at the button
-  that you had pressed, at the card of a task that went to another column, and after a question
-  that an entry of a menu had asked. It comes back now, and follows the card.
-
-- **With several folders, New shell asks in which one it opens.** It was always the first.
-
-- **The terminal changes its size with a finger**, and with the arrow keys once its edge has the
-  focus. A finger can also move it to another side.
-
-### A plainer console
-
-- **The logo is new**: a letter n with a golden ball in its door, dark on light pages and light on
-  dark ones, also in the tab of the browser and on the home screen of a phone.
-
-- **A new chat begins with what waits for you**, each task with the reason and its next step,
-  and then with those that agents work on. The field for new work is below. Chat opens with
-  this after an hour without a message, and on a phone each time.
-
-- **The list of chats says what came of each**, such as "2 tasks, 1 waiting".
-
-- **Fewer colors to choose from, and better ones.** **Graphite**, the usual one, has clear greys.
-  **Midnight** has a dark blue sidebar and **Wine** a dark red one. Paper, Amber, Rose and Copper
-  are gone; whoever had chosen one of them sees Graphite. Choose in **Settings › Appearance**.
-
-- **The sidebar, the page and the cards are told apart at a glance**, in light and in dark. The
-  light theme was close to white all over, and in dark the sidebar had almost the grey of a card.
-
-- **A state has a clear color**: blue is at work, amber waits for you, green is done, red has
-  failed. They are the same with all colors that you can choose.
-
-- The theme and the colors that you choose in one tab hold in the other tabs of the browser at
-  once. Before, a tab that was open kept its theme until you loaded it again, also after you
-  had gone back to **System**.
-
-- **Every screen says less.** Sentences that repeated a title or explained the design are gone,
-  and buttons say what they do in a few words. Facts that few need are folded away: in an open
-  task under **More**, and what is done rarely is in the menu **⋯**.
-
-- **A state is one small round mark**, the same on every page, in place of a filled badge.
-
-- **One dialog is seen at a time.** One that opens another steps aside for it, and a question is
-  asked inside the dialog that it belongs to. The cross and Escape close a dialog; a second
-  button for that is gone.
-
-- Everything that loads is drawn in the same way and takes the room of what comes, so nothing
-  jumps.
-
-- **A press anywhere on a row opens it.** A routine opens like this too, and **Run now** and
-  **Delete** are in its menu.
-
-- **Buttons, settings and error messages use the usual words**: Merge, Revert, Sync, Retry,
-  Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
-  and what to do.
-
-- **A setting is a name and its value**, without a line that explains it.
-
-- **Buttons, switches and menus are one word where that is enough, and rows are lower**, also on a
-  phone. What a word leaves open is in its tooltip.
-
-- **The automation has fewer switches.** **Implement** is **Start** and **Submit** is **Merge**.
-  **Fix** takes the place of **Repair** and **Revise**, and is there once GitHub is connected; an agent that cannot repair the checks waits
-  for you after the turns that your workspace allows without you. **Catch up** is gone, because a
-  merge brings the work up to date by itself; **Sync** at a task does it at any time.
-
-- **A task is summarized when it stops**, and no longer every few minutes while it works. The setting
-  for that and `WALLFACER_OVERSIGHT_INTERVAL` are gone; **Activity** shows the work as it happens.
-
-- What a chat has cost stands in its heading, and no longer below each answer.
-
-- The lower parts of letters such as g and y are no longer cut off in titles and on buttons.
-
-### Backup
-
-- `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while
-  Wallfacer runs. `wallfacer restore` puts it back and moves aside what was there.
-
-- **Settings › This computer** has the backups: choose a folder, press **Back up**, or have a
-  backup made each day. The last seven daily ones stay, and you are told when one fails.
-
-- Keys, repositories and the changes of tasks that are not merged are not in a backup.
-  `wallfacer backup --with-secrets` adds the keys. The guide has a page about it.
-
-### Running a server
-
-- `wallfacer web` can run twice at one database. The process that was started last serves,
-  and the other stands by and takes over when it is gone. An update or a crash interrupts
-  nobody for longer than a moment. `/readyz` answers 200 only where the server serves, and
-  503 on the other. Before, two processes each had half of the connected computers. For the
-  update from v0.8.0, stop the old server first, because it does not stand by.
-  `WALLFACER_DATABASE_URL` has to be the address of the database itself. The one of a
-  connection pooler goes into `WALLFACER_DATABASE_POOL_URL`.
-
-- `wallfacer web backup` saves the database of a server in one file while it runs, and
-  `wallfacer web restore` writes it into an empty one. With `WALLFACER_BACKUP_DIR` the
-  server makes one each day and keeps the last seven.
-
-- `wallfacer web` followed by a word that is no command says so. It started a server.
-
-- One person can own 50 organizations, and one organization can have 200 open invitations.
-
-- A computer that is asleep or has a very slow connection no longer holds up the comments of
-  the others. The server disconnects it after a moment, and it gets all comments when it is back.
-
-- Two computers with a copy of the same settings both get the comments of the team. Only the one
-  that had connected last did.
-
-- The secret of an invitation and the code of a computer that asks to join no longer appear in
-  the logs and traces of the server.
-
-### Windows
-
-- **Tasks begin, are merged and are shown faster**, because Wallfacer starts about half as many git
-  processes. Each takes much longer on Windows than elsewhere.
-
-- The terminal works on Windows, from Windows 10 1809. It opens PowerShell, or the
-  shell that the environment variable `SHELL` names.
-
-- Stopping a task on Windows also ends the programs that its agent started, such as a
-  build or a server. They went on.
-
-- Something is no longer lost now and then on Windows because it was read while it was saved. A
-  task also no longer fails to merge because another program was reading its settings.
-
-- A file has one tab on Windows. It got a second one when an agent named it by its full path.
-
 ### On a phone
 
-- **Open your board on a phone.** **Settings › Devices** shows a code for the camera of the phone,
-  in your own network or over Tailscale. You can shut each device out again. The guide says
-  [how](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
+- **Open your board on a phone.** **Settings › Devices** shows a code for its camera, in your
+  own network or over Tailscale, and shuts a device out again. See
+  [Devices](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
 
-- **Chat, Board, Plan and Shipping are one press away**, in a bar at the bottom. **More** has the
-  other pages.
+- **Chat, Board, Plan and Shipping are in a bar at the bottom**, and **More** has the other
+  pages. Each page fits the phone.
 
-- **The board is one page on a phone** that begins with what waits. Then come the running
-  tasks, the backlog as lines, and the finished tasks, which open with a press.
+### Look and controls
 
-- **A new task, an open event and other forms are sheets at the foot**, with the page in sight
-  above them. Settings and Docs begin with the list of their pages, and changes with the list
-  of the files.
+- **The logo and the colors are new.** **Graphite**, the usual choice, has clear greys,
+  **Midnight** a dark blue sidebar and **Wine** a dark red one. Paper, Amber, Rose and Copper
+  are gone; whoever had one of them sees Graphite.
 
-- **A comment opens below its line** on a phone, and **Next comment** leads through all of
-  them.
+- **The navigation has two groups**: Chat, Plan, Board and Shipping, and then Schedule, Notes,
+  Files, Whiteboard and Agents. **Board** and **Shipping** have the number of what waits for
+  you.
 
-- **What you write in is at the bottom, above the keyboard**: the field of a chat, of a note, of a
-  comment, of a new agent and of a task, and beside it the main button of what is open.
-
-- What you open fills the screen, and the arrow at its top left leads back. Nothing has to be moved
-  sideways, and everything that you press is large enough for a finger.
+- **More works from the keyboard.** The focus stays where you are after an action. In the map
+  and in diagrams the wheel moves the view, and with **Ctrl** or **⌘** it zooms.
 
 ### Settings
 
-- **The pages of Settings are a list at the side**, in three groups, in place of a row of
-  tabs. In a narrow window they are in a list to choose from. Links to a page of the
-  settings go on working, and what you typed on one is still there after a look at another.
+- **The pages of Settings are a list at the side**, with those of the workspace in a group with
+  its name. **Connections** has GitHub, Linear and the calendars, and **This computer** the
+  storage, the backup and the version.
 
-- **GitHub, Linear and the calendars are one page, Connections**, with a row for each.
-  **Storage, Backup and About are one page, This computer.** Old links lead there.
+- **Analytics is a page of Settings** and begins with how many tasks were merged, wait, failed
+  or were cancelled, and which cost the most without a result.
 
-- **The settings of a workspace are pages of Settings**, in a group with its name, in place of a
-  long window over the board. Each page has an address of its own, and a notice about a hook
-  leads straight to it.
+- **Notifications come from your browser**, and a press opens the task. While you are away they
+  can go to your own **Slack**; connect it under **Settings › Notifications**.
 
-- **Analytics is a page of Settings.** The menu at the bottom of the navigation leads to it and
-  shows what the workspace has spent, usually in the last 30 days. Old links to it go on working.
+- **The computer stays awake while Wallfacer runs.** The screen can still turn off, and a
+  laptop that you close still sleeps. Switch it off under **Prevent sleep** in **Settings ›
+  Execution**, or with `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`.
 
-- **Notifications reach you in Slack while you are away.** Connect it under **Settings ›
-  Notifications**. When nobody has used Wallfacer for two minutes, a notification goes to
-  your own Slack, which brings it to the phone. Only its title and text are sent, with
-  a link once a phone is connected, and nothing before you connect it.
+- **Wallfacer shows when there is a newer version**, with the command that installs it. For
+  this it asks GitHub once a day and sends nothing about you.
+  `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env` ends that.
 
-- **The computer stays awake while Wallfacer runs**, so that agents work on while you are
-  away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
-  off under **Prevent sleep** in **Settings › Execution**, or with
-  `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
+### Backup
 
-- **Wallfacer says when there is a newer version.** **Settings › This computer** names it, with
-  a link to what is new and, on macOS and Linux, the command that installs it. The menu at the
-  bottom of the navigation has a dot. For this, Wallfacer asks GitHub when it starts and then
-  once a day which version is the newest. It sends nothing about you, your computer or your
-  version. Switch it off with `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
+- **`wallfacer backup` saves your tasks, notes, chats and settings in one file**, also while
+  Wallfacer runs. `wallfacer restore` puts it back and moves aside what was there.
 
-- `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
-  `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
+- **A backup can be made each day.** Choose a folder in **Settings › This computer**. The last
+  seven stay.
+
+- **Keys, repositories and changes that are not merged are not in it.** `--with-secrets` adds
+  the keys. See [Backup](https://github.com/changkun/wallfacer/blob/main/docs/guide/backup.md).
+
+### Starting and stopping
+
+- **When Wallfacer runs already, `wallfacer run` opens it** in the browser. Before, a second
+  one began on another port, and both wrote over the same tasks.
+
+- **`wallfacer run -home <folder>` starts a separate one**, with workspaces, tasks and settings
+  of its own. The variable for it is `WALLFACER_HOME`.
+
+- **Closing the terminal ends Wallfacer and its agents**, as Ctrl-C does. To let it run without
+  the terminal, use `nohup wallfacer run &`.
+
+- **What an agent starts in the background ends with its turn**, such as a development server.
+
+- **`wallfacer run` prints its address and no longer each request.** `-log-level debug` shows
+  them.
+
+### Servers
+
+- **`wallfacer web` can run twice at one database.** The one that was started last serves, and
+  the other takes over when it is gone. `/readyz` answers 200 only where the server serves, and
+  503 on the other.
+
+- **`WALLFACER_DATABASE_URL` has to be the address of the database itself.** That of a
+  connection pooler goes into `WALLFACER_DATABASE_POOL_URL`.
+
+- **`wallfacer web backup` saves the database of a server**, and `wallfacer web restore` writes
+  it into an empty one. With `WALLFACER_BACKUP_DIR` the server makes a backup each day and
+  keeps seven.
+
+- **`wallfacer web` with an unknown word is an error.** It started a server before.
+
+- **One person can own 50 organizations**, and one organization can have 200 open invitations.
+
+### Windows
+
+- **The terminal works on Windows**, from Windows 10 1809. It opens PowerShell, or the shell
+  that the environment variable `SHELL` names.
+
+- **Tasks begin and are merged faster**, and stopping one also ends the programs that its agent
+  started.
 
 ### Fixed
 
