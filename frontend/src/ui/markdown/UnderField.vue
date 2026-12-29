@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The line under a field, from its left edge: what the text goes with, in words without a frame.
-// A press on it leaves the cursor in the text.
+// The line under a field: what the text goes with, in words without a frame. It begins below the
+// mark of what can be added, and a press on it leaves the cursor in the text.
 </script>
 
 <template>
@@ -15,12 +15,16 @@
   gap: 0 14px;
   min-width: 0;
   min-height: var(--h-control-sm);
-  padding: 0 8px;
+  padding: 0 15px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }
 .under-field:empty {
   display: none;
+}
+/* The button of a model is wider than its logo, which stands below the mark of what can be added. */
+.under-field > :deep(.model-field:first-child) {
+  margin-left: -7px;
 }
 /* What opens is as wide as its words, and as high as the line. */
 .under-field > :deep(.select-button) {
@@ -28,10 +32,9 @@
   max-width: 100%;
   min-height: var(--h-control-sm);
 }
-/* A button for a finger is wider than its mark, which stays on the line of the marks in the field. */
 @media (max-width: 860px) {
-  .under-field {
-    padding: 0;
+  .under-field > :deep(.model-field:first-child) {
+    margin-left: -13px;
   }
   .under-field > :deep(.select-button) {
     min-height: 40px;

@@ -1,17 +1,20 @@
 <script setup lang="ts">
-// What can be done with an open task. In a wide window the frequent ones are buttons and the main
-// one is dark; on a phone all are in one menu, and only the main one is a button, at the foot.
+// What can be done with an open task, in the bar over it. The frequent ones are words there and the
+// main one is dark. A tight bar has all in its one menu, and only the main one is a button, on a
+// phone at the foot.
 import { computed } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { ReviewMethod } from '../../api/types.gen';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../../ui/AppMenu.vue';
 import AtFoot from '../../ui/AtFoot.vue';
+import { barIsTight } from '../../ui/bar';
+import BarMenu from '../../ui/BarMenu.vue';
 import { RARE, useTaskActions, type TaskAction } from '../actions';
 import { useOpenPull } from './openPull';
 import { useReplyStore } from './reply';
 
-const props = defineProps<{ task: TaskRecord; /** All of them are in one menu. */ folded?: boolean }>();
+const props = defineProps<{ task: TaskRecord }>();
 
 const actions = useTaskActions();
 const main = computed(() => actions.main(props.task));
@@ -20,7 +23,7 @@ const offered = computed(() => actions.offered(props.task));
 const isBelow = (a: TaskAction) => a === 'resume' && !!actions.pauseOf(props.task);
 const frequent = computed(() => offered.value.filter((a) => a !== main.value && !RARE.has(a) && !isBelow(a)));
 // Alone, they need no menu.
-const buttons = computed(() => (props.folded ? [] : main.value || frequent.value.length ? frequent.value : offered.value));
+const buttons = computed(() => (barIsTight.value ? [] : main.value || frequent.value.length ? frequent.value : offered.value));
 const named = (id: TaskAction) => ({ id, ...actions.named(props.task, id) });
 // While something is written, Send is what the screen is for.
 const replies = useReplyStore();
@@ -45,14 +48,14 @@ function choose(id: Entry) {
 
 <template>
   <section v-if="offered.length" class="actions" aria-label="Actions">
-    <span v-for="{ id, label, icon, title, danger } in buttons.map(named)" :key="id" class="actions__one">
-      <button type="button" class="btn quiet" :class="{ danger }" :title="title" :disabled="actions.busy(task)" @click="actions.run(task, id)"><AppIcon :name="icon" :size="13" /> {{ label }}</button>
+    <span v-for="{ id, label, title, danger } in buttons.map(named)" :key="id" class="actions__one">
+      <button type="button" class="btn quiet" :class="{ danger }" :title="title" :disabled="actions.busy(task)" @click="actions.run(task, id)">{{ label }}</button>
       <AppMenu
         v-if="id === 'review'" :items="actions.otherReviews(task)" label="Review method" icon="chevron-down" button-class="icon-btn sm"
         :disabled="actions.busy(task)" @select="actions.run(task, 'review', { review: $event })"
       />
     </span>
-    <AppMenu v-if="menu.length" :items="menu" label="More actions" :button-class="folded ? 'icon-btn' : 'icon-btn sm'" :disabled="actions.busy(task)" @select="choose" />
+    <BarMenu v-if="menu.length" :items="menu" label="More actions" :disabled="actions.busy(task)" @select="choose" />
     <AtFoot v-if="first" as="step">
       <button type="button" class="btn actions__main" :class="{ ghost: replies.isBegun(task.id) }" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
         <AppIcon :name="first.icon" :size="13" /> {{ first.label }}

@@ -16,19 +16,21 @@ it('scrolls a wide table in its own frame, and breaks no word in it', async () =
   expect([head.whiteSpace, code.whiteSpace]).toEqual(['nowrap', 'nowrap']);
 });
 
-it('shows that a wide table goes on until it is scrolled to its end', async () => {
+it('shows at which edge a wide table goes on', async () => {
   let width = 300;
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => 500);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
   const text = '| Function | Does |\n|---|---|\n| parse | reads a week |';
   const { host } = await show(MarkdownText, { pinia: stores(), props: { text } });
   const table = host.querySelector('table')!;
-  const goesOn = () => table.hasAttribute('data-goes-on');
-  expect(goesOn()).toBe(true);
-  table.scrollLeft = 200;
-  table.dispatchEvent(new Event('scroll'));
-  expect(goesOn()).toBe(false);
+  const scrolledTo = (left: number) => {
+    table.scrollLeft = left;
+    table.dispatchEvent(new Event('scroll'));
+    return table.dataset.goesOn;
+  };
+  expect(table.dataset.goesOn).toBe('right');
+  expect([scrolledTo(100), scrolledTo(200), scrolledTo(0)]).toEqual(['left right', 'left', 'right']);
   width = 500;
-  await show(MarkdownText, { pinia: stores(), props: { text } });
-  expect(document.querySelector('[data-goes-on]')).toBeNull();
+  const fits = await show(MarkdownText, { pinia: stores(), props: { text } });
+  expect(fits.host.querySelector('[data-goes-on]')).toBeNull();
 });

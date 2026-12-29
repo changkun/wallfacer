@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // The frame of a page that is not a canvas of its own: its heading, its controls, and one
-// of two widths. "reading" is for forms and lists, "full" for tables and graphs. The bar
+// of four widths. "column" is for settings and forms, where a value stands near its name,
+// "reading" for lists with more in a row, "text" for a text that has its contents or comments
+// beside it, and "full" for tables and graphs. The bar
 // names the page, so there is a heading only for something else, such as the open agent;
 // without one the controls are in the bar. One that comes with what is loaded has its room
 // while the title is still the name of the page and something is said below it. On a narrow
@@ -12,7 +14,7 @@ import { computed, useSlots } from 'vue';
 import { barIsTight, nameInBar, usePageHeading } from './bar';
 import InBar from './InBar.vue';
 
-const props = withDefaults(defineProps<{ title?: string; description?: string; width?: 'reading' | 'full'; fill?: boolean; actionsInBar?: boolean }>(), {
+const props = withDefaults(defineProps<{ title?: string; description?: string; width?: 'column' | 'reading' | 'text' | 'full'; fill?: boolean; actionsInBar?: boolean }>(), {
   title: '', description: '', width: 'reading',
 });
 const slots = useSlots();
@@ -51,8 +53,15 @@ usePageHeading(() => !!slots.name || !!heading.value.trim());
 .page--headless {
   padding-top: 16px;
 }
+.page--column {
+  max-width: calc(720px + 2 * var(--page-side));
+}
 .page--reading {
   max-width: 860px;
+}
+/* 760px of text and 260px beside it, whose room stays when there is nothing in it. */
+.page--text {
+  max-width: 1116px;
 }
 .page--fill,
 .page--fill :deep(> .page-panel) {
@@ -90,6 +99,10 @@ usePageHeading(() => !!slots.name || !!heading.value.trim());
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+/* The dots of the last button end where the page does. */
+.page__actions > :deep(.icon-btn:last-child) {
+  margin-right: -7px;
 }
 .page__actions:empty {
   display: none;

@@ -45,7 +45,7 @@ type shippedChange struct {
 }
 
 // GetCommit answers with the change that ended with a commit: its message, its record and
-// what it does to the files.
+// what it does to the files. It is called what the lists of changes call it.
 func (b *Board) GetCommit(w http.ResponseWriter, r *http.Request) {
 	ask := r.URL.Query()
 	folder := ask.Get("folder")
@@ -59,6 +59,12 @@ func (b *Board) GetCommit(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(w, r, failRecordUnread, err)
 	default:
-		reply.JSON(w, http.StatusOK, shippedChange{Whole: whole, Tasks: b.tasksOf(r, folder, whole.Change)})
+		tasks := b.tasksOf(r, folder, whole.Change)
+		var made *shipping.TaskName
+		if len(tasks) == 1 && len(whole.Entries) < 2 {
+			made = &tasks[0]
+		}
+		whole.Title = shipping.ChangeTitle(whole.Change, made)
+		reply.JSON(w, http.StatusOK, shippedChange{Whole: whole, Tasks: tasks})
 	}
 }

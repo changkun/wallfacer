@@ -61,7 +61,7 @@ const unsaved = computed(() => (props.folders ? tabs.tabs.filter((tab) => tabs.i
   flex: 1;
   box-sizing: border-box;
   width: 100%;
-  max-width: 860px;
+  max-width: 816px;
   min-height: 0;
   margin: 0 auto;
   padding: 20px 28px calc(28px + var(--foot-room));
@@ -81,8 +81,11 @@ const unsaved = computed(() => (props.folders ? tabs.tabs.filter((tab) => tabs.i
   margin: auto;
   color: var(--ink-3);
 }
+/* Its rows stand at the edge of the others here. */
 .files-start > :deep(.panel-section) {
   max-height: none;
+  margin: 0 -8px;
+  padding: 0;
 }
 @media (max-width: 900px) {
   .files-start {

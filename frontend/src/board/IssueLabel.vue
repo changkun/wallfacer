@@ -35,7 +35,6 @@ function save() {
   gap: 8px;
   margin-top: 2px;
   color: var(--ink-3);
-  font-size: var(--fs-sm);
 }
 .issue-label .field {
   flex: 1;

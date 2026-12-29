@@ -109,6 +109,7 @@ function act(what: Act) {
   if (what === 'shapes') showShapes(!shapes.value || looking.value);
   else if (what === 'background') choosesGround.value = true;
   else if (what === 'find') canvas.value?.find();
+  else if (what === 'shortcuts') canvas.value?.showKeys();
   else if (what === 'picture') canvas.value?.savePicture();
   else if (what === 'download') saveFile();
   else if (what === 'clear') void clear();
@@ -119,7 +120,7 @@ function act(what: Act) {
 <template>
   <div class="whiteboard">
     <DrawingBar
-      :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :empty="!counts.all" :selected="counts.selected"
+      :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :saved-here="savedAt > 0" :empty="!counts.all" :selected="counts.selected"
       :shapes="shapes && !looking" :editing="phone ? editing : undefined"
       @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
       @act="act" @ask="ask" @edit="editing = $event"
@@ -141,6 +142,7 @@ function act(what: Act) {
       </div>
       <ShapesPanel v-if="shapes && canvas && !looking" :canvas="canvas" @close="showShapes(false)" />
     </div>
+    <div v-if="looking && canvas" class="whiteboard__ground" :class="{ 'whiteboard__ground--dark': canvas.dark.value }" :style="{ background: canvas.ground.value }" />
     <AskField v-if="looking && phase === 'ready'" :label="counts.all ? 'Change the drawing' : 'Describe a drawing'" :also="toDraw(drawing.name, !counts.all)">
       <template #rest>
         <button v-for="r in REQUESTS" :key="r.id" type="button" class="btn quiet" :title="r.tooltip" :disabled="!counts.all" @click="ask(r.id, false)">{{ r.label }}</button>
@@ -152,6 +154,7 @@ function act(what: Act) {
 
 <style scoped>
 .whiteboard {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -186,6 +189,15 @@ function act(what: Act) {
 /* The line to the agent is over the foot of the page, and the whole drawing above it. */
 .whiteboard__place--looking {
   margin-bottom: var(--foot-room);
+}
+/* The ground of the drawing goes on under that line. In the dark, Excalidraw turns all colors. */
+.whiteboard__ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--foot-room);
+}
+.whiteboard__ground--dark {
+  filter: invert(93%) hue-rotate(180deg);
 }
 .whiteboard__sheet {
   position: relative;

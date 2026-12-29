@@ -20,7 +20,7 @@ const state = computed(() => {
   const now = connection.data.value;
   if (!now) return connection.error.value ? { look: 'state-warn', label: 'Not loaded' } : undefined;
   if (now.ended) return { look: 'state-warn', label: 'Expired' };
-  return now.connected ? { look: 'state-ok', label: 'Connected' } : { look: 'state-neutral', label: 'Not connected' };
+  return now.connected ? { look: 'state-ok', label: 'Connected' } : undefined;
 });
 
 const key = ref('');
@@ -40,7 +40,7 @@ const disconnecting = useAction(async () => {
 
 <template>
   <OpenRow v-model:open="open" name="Linear" :note="connection.data.value?.name">
-    <template #icon><LogoMark name="linear" plain :size="20" /></template>
+    <template #icon><LogoMark name="linear" plain :size="18" /></template>
     <template #state><span v-if="state" class="state" :class="state.look">{{ state.label }}</span></template>
     <LoadState :of="connection" failed="The Linear connection could not be loaded." :lines="1">
       <template #default="{ value: now }">

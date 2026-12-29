@@ -25,7 +25,7 @@ const glyph = computed(() => GLYPH_OF[props.tone]);
   min-width: 0;
 }
 .note > svg {
-  margin-top: 0.22em;
+  margin-top: calc((1lh - 12px) / 2);
 }
 .note__text {
   min-width: 0;

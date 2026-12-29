@@ -42,7 +42,7 @@ function press(id: Automation, on: boolean) {
 </script>
 
 <template>
-  <ul class="automation-switches">
+  <ul class="rows automation-switches">
     <li v-for="a in rows" :key="a.id">
       <label v-if="a.id === 'release'" class="automation-switches__one" :title="a.does">
         <span class="automation-switches__name">{{ a.label }}</span>
@@ -73,22 +73,23 @@ function press(id: Automation, on: boolean) {
 <style scoped>
 .automation-switches {
   margin: 0;
-  padding: 6px 0;
+  padding: 0;
   list-style: none;
 }
 .automation-switches__one {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: max(32px, var(--touch));
+  min-height: var(--h-control);
   padding: 0 14px;
+  border-radius: var(--r-sm);
 }
 .automation-switches__one:hover:not(:disabled) {
   background: var(--bg-hover);
 }
-/* The words of the choice end where the switches do. */
-label.automation-switches__one {
-  padding-right: 8px;
+/* The arrow of the choice ends where the switches do. */
+.automation-switches .words-only {
+  margin-right: -6px;
 }
 label.automation-switches__one:has(:enabled) {
   cursor: pointer;
@@ -100,6 +101,7 @@ label.automation-switches__one:has(:enabled) {
   padding: 0 14px 6px;
 }
 .automation-switches summary {
+  white-space: normal;
   cursor: pointer;
 }
 .automation-switches details p {

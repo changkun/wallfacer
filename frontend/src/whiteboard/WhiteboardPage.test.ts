@@ -294,7 +294,8 @@ describe('the menu', () => {
     const board = await start();
     await inMenu('Find');
     await inMenu('Save picture');
-    expect(board.opened).toEqual(['search', 'imageExport']);
+    await inMenu('Shortcuts');
+    expect(board.opened).toEqual(['search', 'imageExport', 'help']);
     await inMenu('Background');
     expect((field('White') as HTMLInputElement).checked).toBe(false); // the board of the test has a color of its own
     field('Yellow').dispatchEvent(new Event('change'));

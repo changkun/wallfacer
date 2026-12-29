@@ -127,13 +127,13 @@ func TestCommit_NamesTheTasksThatThePersonSees(t *testing.T) {
 		return f.do(http.MethodGet, "/shipping/commit?"+url.Values{"folder": {f.repo}, "commit": {commit}}.Encode(), "")
 	}
 	hash := strings.TrimSpace(testrepo.Tip(t, f.repo, "HEAD"))
-	for person, org := range map[string]string{"alice": "acme", "bob": "globex"} {
-		f.signIn(t, person, org)
+	for person, is := range map[string]struct{ org, title string }{"alice": {"acme", task.Label()}, "bob": {"globex", "Months"}} {
+		f.signIn(t, person, is.org)
 		got := decode[struct {
 			record.Whole
 			Tasks []shipping.TaskName `json:"tasks"`
 		}](t, at(hash))
-		if got.Title != "report: months" || got.Text != "One page each." || !strings.Contains(got.Patch, "+package report") || got.Entries[0].By != "Anna Berg" {
+		if got.Title != is.title || got.Text != "One page each." || !strings.Contains(got.Patch, "+package report") || got.Entries[0].By != "Anna Berg" {
 			t.Errorf("%s sees %+v", person, got)
 		}
 		if named := len(got.Tasks) == 1 && got.Tasks[0].ID == task.ID; named != (person == "alice") {
@@ -141,4 +141,20 @@ func TestCommit_NamesTheTasksThatThePersonSees(t *testing.T) {
 		}
 	}
 	wantReply(t, at("main"), http.StatusNotFound, "commit_not_found")
+}
+
+// The page of a commit is called what the list calls it that led there, and not by the subject
+// with the word for its kind.
+func TestCommit_HasTheNameOfTheList(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	for subject, name := range map[string]string{"fix(cli): count the empty lines": "Count the empty lines", "report: months": "report: months"} {
+		git(t, f.repo, "commit", "-q", "--allow-empty", "-m", subject)
+		hash := testrepo.Tip(t, f.repo, "HEAD")
+		listed := decode[shipping.MoreChanges](t, f.changes()).Changes[0]
+		page := decode[record.Whole](t, f.do(http.MethodGet, "/shipping/commit?"+url.Values{"folder": {f.repo}, "commit": {hash}}.Encode(), ""))
+		if listed.Title != name || page.Title != name {
+			t.Errorf("%q is %q in the list and %q on its page, want %q", subject, listed.Title, page.Title, name)
+		}
+	}
 }

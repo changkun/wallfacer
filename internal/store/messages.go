@@ -298,7 +298,7 @@ func (t *Task) IsStopped() bool { return t.FailureCategory == FailureCategorySto
 func (s *Store) StopTurn(ctx context.Context, id uuid.UUID) error {
 	err := s.mutateTask(id, func(t *Task) error {
 		stands := t.Status == TaskStatusWaiting || t.Status == TaskStatusFailed
-		if t.Status != TaskStatusInProgress && !(stands && t.Parts.Going > 0) {
+		if t.Status != TaskStatusInProgress && (!stands || t.Parts.Going == 0) {
 			return ErrNotWorking
 		}
 		t.FailureCategory = FailureCategoryStopped

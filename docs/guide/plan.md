@@ -12,7 +12,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 - **The list** shows the roadmap and the specs of each folder of the workspace, and below them the [prompts of the tasks](#task-prompts) in the backlog. **New** in the top bar begins a spec in the chat. On a phone, write what you want to have built into **Describe a feature** at the foot of the page, and an agent makes a spec of it. Find a spec by its title or path. The menu beside the search lists only the specs with one status. How they are arranged is chosen in [View](#showing-the-specs-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and one line: its status, what speaks against going on, if anything does, and the button for the next step. The text follows. **More** in the line shows its file, its task and pull request, the specs it depends on and the files it affects. The menu **⋯** in the top bar has the steps that are needed less often, such as **Break down** and **Archive**.
-- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, the contents are behind a button in the top bar, and a comment opens below its lines when you press them. **Next comment** leads through all of them. On a phone, both are in the menu **⋯**.
+- **Contents** and **Comments** are in a column beside the text. Press one of the two words to see it. In a narrow window, the contents are behind a button in the top bar, and a comment opens below its lines when you press them. **Next comment** leads through all of them. On a phone, both are in the menu **⋯**.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
 In a window narrower than 900 pixels, the list and the open page take turns: the arrow at the top left leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next). The search and the menu with the statuses are in the top bar then.
@@ -179,9 +179,9 @@ Work that was done without a task has nothing that completes its spec. Send `/wr
 
 ## Finished specs whose code has changed
 
-A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and shows above the list how many there are, such as **3 outdated specs**. Press the row to see only them, and once more to see all again.
+A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and shows above the list how many there are, such as **3 outdated specs**. Press the row to see only them, and its cross to see all again.
 
-Such a spec is marked **Outdated**. Press **Code changed** on its page to see what is different in these files since the last update of the spec. **Reopen** makes the spec a draft again, and **Dismiss** confirms that it describes the code as it is now. While the list shows only them, **Dismiss** above the list confirms this for all.
+Such a spec is marked **Outdated**. Press **Code changed** on its page to see what is different in these files since the last update of the spec. **Reopen** makes the spec a draft again, and **Dismiss** confirms that it describes the code as it is now. While the list shows only them, **Dismiss** in that row confirms this for all.
 
 ## Comments
 

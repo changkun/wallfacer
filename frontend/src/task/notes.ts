@@ -201,7 +201,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
   switch (task.status) {
     case 'backlog':
       // Who starts a task has decided about its date and what it is blocked by.
-      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral' });
+      if (task.queued_at) notes.push({ text: 'Starts next', tone: 'neutral', start: true });
       else notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':

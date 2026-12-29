@@ -29,7 +29,7 @@ const about = computed(() => (props.state ? [props.state.label, props.state.numb
 <template>
   <button type="button" class="step-row" :aria-expanded="open" @click="emit('toggle')">
     <MarkTile v-bind="markOf(agent, agentOf(step))" :size="24" />
-    <span class="step-row__words" :class="{ 'step-row__words--shares': shares }">
+    <span class="step-row__words">
       <span class="step-row__name">{{ agentOf(step) }}</span>
       <span v-if="!step.name" class="step-row__missing">Not found</span>
       <span v-else-if="!shares && agent?.description" class="step-row__about">{{ agent.description }}</span>
@@ -44,13 +44,14 @@ const about = computed(() => (props.state ? [props.state.label, props.state.numb
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 10px;
+  gap: var(--gap-inline);
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: max(44px, var(--touch));
+  min-height: max(36px, var(--touch));
   padding: 3px 14px;
   border: none;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--ink);
   font: inherit;
@@ -78,16 +79,13 @@ const about = computed(() => (props.state ? [props.state.label, props.state.numb
 .step-row__name {
   flex: none;
   max-width: 100%;
-  font-weight: var(--fw-medium);
 }
 .step-row__about,
 .step-row__state {
   color: var(--ink-3);
-  font-size: var(--fs-sm);
 }
 .step-row__missing {
   color: var(--err-ink);
-  font-size: var(--fs-sm);
 }
 .step-row__state {
   display: flex;
@@ -98,15 +96,6 @@ const about = computed(() => (props.state ? [props.state.label, props.state.numb
 .step-row__way {
   flex: none;
   color: var(--ink-3);
-}
-/* A name that has half of the width is whole, in two lines if it must. */
-.step-row__words--shares {
-  flex-wrap: wrap;
-}
-.step-row__words--shares > .step-row__name {
-  overflow-wrap: anywhere;
-  white-space: normal;
-  line-height: 1.25;
 }
 @media (max-width: 720px) {
   .step-row__words {

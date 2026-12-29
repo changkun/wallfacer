@@ -21,6 +21,8 @@ task/open/TaskRemarks.vue: Message to the team
 task/open/TaskRemarks.vue: Reply to the team
 # The name of it in GitHub, Slack and mail; "Read" alone could be the verb for the task.
 team/TeamNews.vue: Mark as read
+# A tooltip: the other two ways, which nothing else shows.
+attachments/FilesField.vue: You can also drop or paste them.
 # Those below are tooltips of a word on a card.
 team/board.ts: This file is not on the team server
 team/here.ts: Not on the team board yet. See the server log.

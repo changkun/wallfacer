@@ -112,7 +112,7 @@ describe('a drawing', () => {
     await wait(300);
     expect(saves()).toBe(1);
     expect(stored()).toEqual(['a', 'b', 'c']);
-    expect(says()).toBe('Saved just now');
+    expect(says()).toBe('Saved');
   });
 
   it('saves during long work', async () => {
@@ -173,7 +173,7 @@ describe('a drawing', () => {
       expect(besides[0].elements.map((s) => s.id).sort()).toEqual(['a', 'b', 'mine']);
       expect([board.ids(), placeOf(board.shapes, 'a')]).toEqual([['a', 'b'], 50]);
       expect(placeOf(JSON.parse(boards.one).elements, 'a')).toBe(50);
-      expect([besides.length, says(), document.body.textContent!.includes(notice)]).toEqual([1, 'Saved just now', true]);
+      expect([besides.length, says(), document.body.textContent!.includes(notice)]).toEqual([1, 'Saved', true]);
 
       // What is drawn next is in the one that is on the screen.
       board.draw('next');
@@ -199,7 +199,7 @@ describe('a drawing', () => {
       refusal = null;
       await press('Retry');
       await quiet();
-      expect([besides.length, placeOf(board.shapes, 'a'), says()]).toEqual([1, 50, 'Saved just now']);
+      expect([besides.length, placeOf(board.shapes, 'a'), says()]).toEqual([1, 50, 'Saved']);
     });
 
     it('is there twice when the changes of one were still in the browser', async () => {
@@ -241,7 +241,7 @@ describe('a drawing', () => {
     await wait(2000);
     expect(stored()).toContain('c');
     expect(alerts()).toEqual([]);
-    expect(says()).toBe('Saved just now');
+    expect(says()).toBe('Saved');
   });
 
   it('can be told to try again', async () => {

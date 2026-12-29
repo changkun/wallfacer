@@ -55,7 +55,7 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
 }
 @container (max-width: 560px) {
   .fields__value {
-    width: 62%;
+    width: 66%;
   }
 }
 </style>

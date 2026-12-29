@@ -39,11 +39,11 @@ const LANGUAGES = [{ value: '', label: 'Automatic' }, ...languages()];
       <SettingsCard title="Recording" bare>
         <div class="row">
           <span class="row-main"><span class="row-title">Transcription</span></span>
-          <AppSelect class="row-end" aria-label="Transcription" :options="BY" :model-value="now.by" :disabled="saving.busy()" @update:model-value="saving.run({ by: $event })" />
+          <AppSelect small class="row-end" aria-label="Transcription" :options="BY" :model-value="now.by" :disabled="saving.busy()" @update:model-value="saving.run({ by: $event })" />
         </div>
         <div v-if="now.by !== 'nobody'" class="row">
           <span class="row-main"><span class="row-title">Language</span></span>
-          <AppSelect class="row-end" aria-label="Language" :options="LANGUAGES" :model-value="now.language" :disabled="saving.busy()" @update:model-value="saving.run({ language: $event })" />
+          <AppSelect small class="row-end" aria-label="Language" :options="LANGUAGES" :model-value="now.language" :disabled="saving.busy()" @update:model-value="saving.run({ language: $event })" />
         </div>
         <ChangedSetting
           v-if="now.by !== 'nobody' && now.keep !== 'not'" label="Keep recordings" :value="SOUND_KEEP[now.keep]" title="By default until transcribed"

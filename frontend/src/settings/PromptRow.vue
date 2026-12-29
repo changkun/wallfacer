@@ -56,9 +56,9 @@ const error = computed(() => saving.error.value || resetting.error.value);
 <template>
   <OpenRow v-model:open="open" :name="name">
     <template #state><span v-if="state" class="row-help">{{ state }}</span></template>
-    <MarkdownField v-model="text" class="prompt-row__text" small :rows="6" :label="name" @keydown="onKeydown" />
-    <p v-if="error" class="prompt-row__error" role="alert">{{ error }}</p>
-    <footer class="card-foot prompt-row__foot">
+    <div class="row"><MarkdownField v-model="text" class="prompt-row__text" small :rows="6" :label="name" @keydown="onKeydown" /></div>
+    <p v-if="error" class="row prompt-row__error" role="alert">{{ error }}</p>
+    <footer class="group-foot prompt-row__foot">
       <button v-if="of.has_override" type="button" class="btn quiet danger at-edge prompt-row__reset" :aria-label="`Reset ${name}`" title="Use the default" :disabled="busy" @click="reset">Reset</button>
       <button v-if="draft !== undefined" type="button" class="btn quiet" :aria-label="`Discard the changes to ${name}`" :disabled="busy" @click="discard">Discard</button>
       <button type="button" class="btn sm" :aria-label="`Save ${name}`" :disabled="draft === undefined || busy" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
@@ -69,18 +69,16 @@ const error = computed(() => saving.error.value || resetting.error.value);
 <style scoped>
 .prompt-row__text {
   --md-max: 60vh;
-  margin: 2px 14px 6px;
+  flex: 1;
+  min-width: 0;
 }
 .prompt-row__error {
-  margin: 0 14px 6px;
+  margin: 0;
   color: var(--err-ink);
-  font-size: var(--fs-sm);
-  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .prompt-row__foot {
   justify-content: flex-end;
-  border-top: none;
 }
 .prompt-row__reset {
   margin-right: auto;

@@ -4,7 +4,6 @@
 import { computed, onActivated } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
-import type { IconName } from '../ui/icons';
 import LoadState from '../ui/LoadState.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { useAction } from '../ui/action';
@@ -17,10 +16,10 @@ const { env, save } = useEnv();
 onActivated(() => readPermission()); // Vue ties the function to the first component that it is given for
 
 const NEEDS = [
-  { id: 'notify_waiting', label: 'Waiting', name: 'Tasks waiting for you', icon: 'board' },
-  { id: 'notify_failing', label: 'Checks', name: 'Failing checks on GitHub', icon: 'branch' },
-  { id: 'notify_production', label: 'Errors', name: 'Errors and outages in production', icon: 'alert' },
-] as const satisfies { id: keyof EnvChange; label: string; name: string; icon: IconName }[];
+  { id: 'notify_waiting', label: 'Waiting', name: 'Tasks waiting for you' },
+  { id: 'notify_failing', label: 'Checks', name: 'Failing checks on GitHub' },
+  { id: 'notify_production', label: 'Errors', name: 'Errors and outages in production' },
+] as const satisfies { id: keyof EnvChange; label: string; name: string }[];
 
 const browser = computed(() => {
   if (mayNotify.value) return { look: 'state-ok', label: 'Allowed' };
@@ -38,7 +37,7 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
 <template>
   <SettingsCard title="Delivery">
     <div class="row">
-      <AppIcon class="notice-icon" name="window" :size="16" />
+      <AppIcon class="notice-icon" name="window" :size="18" />
       <span class="row-main">
         <span class="row-title">Browser</span>
         <span v-if="notificationsRefused" class="row-help">{{ howToAllow() }}</span>
@@ -50,7 +49,7 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
     </div>
     <SlackRow />
     <div v-if="env.data.value?.shows_notices" class="row">
-      <AppIcon class="notice-icon" name="computer" :size="16" />
+      <AppIcon class="notice-icon" name="computer" :size="18" />
       <span class="row-main"><span class="row-title">Computer</span></span>
       <span class="row-end"><span class="state state-ok">On</span></span>
     </div>
@@ -59,7 +58,6 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
     <template #default="{ value }">
       <SettingsCard title="Notify">
         <div v-for="need in NEEDS" :key="need.id" class="row">
-          <AppIcon class="notice-icon" :name="need.icon" :size="16" />
           <span class="row-main"><span class="row-title" :title="need.name">{{ need.label }}</span></span>
           <AppSwitch class="row-end" :on="value[need.id]" :label="need.name" hide-label :busy="saving.busy(need.id)" @change="saving.run({ [need.id]: $event }, $event)" />
         </div>
@@ -70,10 +68,8 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask for per
 </template>
 
 <style scoped>
-/* As wide as the logo of Slack between them. */
 .notice-icon {
   flex: none;
-  width: 20px;
   color: var(--ink-3);
 }
 </style>

@@ -9,6 +9,7 @@ import { call } from '../stores/call';
 import { enhanceMermaid, watchThemeReinit } from '../ui/diagram/diagrams';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
+import { useWideTables } from '../ui/goesOn';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageList from '../ui/PageList.vue';
@@ -98,6 +99,7 @@ function arrive() {
   mark();
 }
 
+useWideTables(body, () => page.data.value);
 watch([page.data, body], async ([now, el]) => {
   if (!now || !el) return;
   await nextTick();

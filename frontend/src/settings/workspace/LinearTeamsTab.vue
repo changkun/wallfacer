@@ -45,7 +45,6 @@ const choose = (key: string, on: boolean) => save({ linear_teams: on ? [...chose
   color: var(--ink-2);
 }
 .linear-teams__key {
-  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .linear-teams__none {

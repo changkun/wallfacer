@@ -2,6 +2,7 @@
 // A Markdown file as it is read.
 import { computed, ref, watch } from 'vue';
 import { enhanceMermaid } from '../ui/diagram/diagrams';
+import { useWideTables } from '../ui/goesOn';
 import { readFile } from './file';
 import { markdownPage } from './markdownPage';
 
@@ -11,6 +12,7 @@ const emit = defineEmits<{ open: [path: string] }>();
 const host = ref<HTMLElement | null>(null);
 const html = computed(() => markdownPage(props.text, props.folder, props.path));
 
+useWideTables(host, () => html.value);
 watch([html, host], (_now, _before, onCleanup) => {
   if (!host.value) return;
   void enhanceMermaid(host.value);

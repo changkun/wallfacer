@@ -173,7 +173,7 @@ fill, and where there is only a finger nothing has it: `scripts/hover.ts` puts e
 
 `styles/frost.css` has the one class that blurs. `.frost` is for a bar that a page
 scrolls beneath: the top bar, the head of a column of the board, the head of a
-chat, the tabs over a spec, and, as `.frost--foot`, the field at the foot of a
+chat, the tabs over a spec and of an open task, and, as `.frost--foot`, the field at the foot of a
 chat and of an open task. Its ground is that of the page at `--frost` (72 %), and
 what lies beneath is blurred by 12px.
 
@@ -192,6 +192,20 @@ what lies beneath is blurred by 12px.
 What may lie beneath is text, which a blur turns into a ground a quarter to a half
 as dark as its letters, or a picture, which stays as dark as it is. On a bar `--ink`
 can be read over anything, `--ink-2` over dense text and `--ink-3` over text.
+
+## A list at the side
+
+The specs, the files, the chats and the settings have a list at the left of the page. Its hairline
+goes from the top of the window to its foot, and the ground of the bar begins beside it. Below the bar
+the line made a corner with it, and the bar cut the list from the name that stands over it.
+
+- The element of the list has the class `.side-list` (`styles/side-list.css`), which draws the line
+  and leaves room for the bar.
+- It has the directive `v-side-list` (`ui/sideList.ts`) as well, which tells the bar where the list
+  ends (`--side`), also while the edge is dragged.
+- While the list has the page alone, as on a phone, the directive is false and the class is not
+  there: no line, and the bar lies over the list.
+- No list draws a line of its own at its right, and none adds room for the bar.
 
 ## Movement
 
@@ -232,15 +246,17 @@ own.
 |---|---|
 | `.btn` | the ink button, which starts the work of a screen: one for each screen or dialog |
 | `.btn.ghost` | with a hairline: the other ways to go on, at the foot of a dialog or the head of a page |
-| `.btn.quiet` | words without a frame, for every control inside the content; `.lead` has the hairline and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts its words on the left edge of the text around it and `.at-end` on the right one |
+| `.btn.quiet` | words without a frame, for every control inside the content; `.lead` has the hairline and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts its words on the left edge of the text around it and `.at-end` on the right one, as for an `.icon-btn` |
 | `.danger`, `.dashed`, `.sm`, `.lg`, `.block` | what a button destroys, its size, its state |
 | `.icon-btn` | a button with an icon only, without a border; `.solid` is the ink one |
 | `.prompt-box`, `.prompt-box__bar` | the box in which a person writes Markdown, drawn by `ui/markdown/MarkdownField.vue`: the tools, the text, and below it in the same frame what concerns it |
 | `.state` with `-ok`, `-warn`, `-run`, `-err`, `-pub`, and `.pulse` | a state in a word or two behind a dot, which has the color |
-| `.card`, `.card-head`, `.card-foot` | a surface with a head and a foot, which are as high as a row |
 | `.list-rows`, `.list-row`, `.list-row__name`, `.list-row__beside`, `.list-row__end`, `.list-none` | a list on the page or in a menu, without a frame: rows of one height, a mark, the name, what is known of it in grey right behind, and what ends every row |
 | `.menu-rows`, `.menu-rows__name` | a group of such rows in a menu, and its name |
-| `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a card |
+| `.group`, `.group-head`, `.group-foot` | a heading in ink and its rows on the page itself, for the pages of settings, agents and numbers |
+| `.words-only` | a list to choose from that is words and an arrow; at the end of a row its arrow ends where a switch does |
+| `.card`, `.card-foot` | a surface of its own, and a foot that is as high as a row |
+| `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a group or a card |
 | `.field`, `.field-wrap` | a field to type in |
 | `.seg`, `.seg-btn` | a choice of few, side by side, drawn by `ui/AppSegments.vue` |
 | `.tabs`, `.tab` | tabs, drawn by `ui/PageTabs.vue` |
@@ -259,11 +275,20 @@ buttons with short words has one width for them (`min-width` of `.sm` and `.lead
 measures this on every screen, and that the words are in the middle of the button and a small
 picture on the middle of the words beside it.
 
-A row is 40px high for a pointer and at most 46px for a finger, with its line and a control of
-40px in it. Nothing is added for the control. In a card of the settings (`ui/SettingsCard.vue`)
-the words of a button that ends a row end at the same edge as every other control, `.row-field`
-is a word with a field beside it at any width, and `.row-stacks` puts what is beside its text
-below it where the card is narrow.
+A row in a card is 40px high for a pointer and at most 46px for a finger, with its line and a
+control of 40px in it. Nothing is added for the control.
+
+**A group has no frame.** Its rows are `--h-control` high with 4px between them, and no line divides
+them. The heading, the names and the fields begin on the left edge of the page and every value ends
+on the right one; the ground under a pointer reaches 14px beyond both. What stands beside a name has
+its size and is paler, and only a sentence below it is smaller. A list to choose from is words with
+an arrow, and only what a person writes in has a ground. The words of a button that ends a row end at
+the same edge as every other control. In a group of the settings (`ui/SettingsCard.vue`) `.row-field`
+is a word with a field beside it at any width, and `.row-stacks` puts what is beside its text below
+it where the group is narrow.
+
+The page is one column in the middle (`ui/PageFrame.vue`): 720px for settings (`column`), 804px for
+text and lists (`reading`).
 
 What needs behavior is a component in `ui/` and not a class: dialogs, menus,
 lists to choose from, switches.

@@ -115,20 +115,27 @@ The page has three parts, in this order:
 2. **What can go out**, in tasks and not in commits: "9 tasks to release", with Release. With
    nothing to release it is one grey line with the last release, and no button. Where the way to a
    release is not chosen, the button is "Set up…", or there is one row with what was found.
-3. **The rows**, in the tabs Unreleased and Releases, and Errors where a source is connected. A single tab
-   is not drawn.
+3. **What is out**: the releases. A release opens in its place, to a line that names its kinds of
+   commits, its workflows, its hooks and its commits.
+
+Between them stand Pending, what is on its way and needs nobody, and Deployments; Errors is the last,
+where a source is connected. All of it is one page with headings and no tabs: tabs hid two of the three
+answers, and each had a design of its own. An address with `?tab=releases` or `?tab=errors`, as
+notifications have it, scrolls to that part. A row is a mark, a name, a few grey words, and the
+action at the end of the column (`ShippingRow.vue`), on one left edge and without a card.
 
 - **A change is one row everywhere**, with the same title. A release opens to the same rows.
 - **Only what is missing has a mark**: not tested, not approved, an exception. What every
   row lacks is grey and calls nobody. The filter stands above the rows.
-- **No chart.** The kinds of the commits are the thin bar of each release.
+- **No chart.** Bars of colors for the kinds of commits needed a legend, and nobody compares two
+  releases by them. The open release says it in words.
 - **How the work ships is a setting**: two rows, Merge and Release, whose lists say what each choice does.
   They are on the page Shipping of the settings of the workspace, and the same two rows
   open in place of the suggestion when a person changes it.
 - **The navigation** counts what waits for the person in this page and in Board, in gold, on
   every device. What runs is not counted.
 
-With several repositories, the page shows one, and a row of tiles above it leads to the others.
+With several repositories, the page shows one, and their names in a line lead to the others.
 
 The page of a commit begins with the task that it is the work of, as a link, and the
 list of its files with a bar for the size of each change. A press opens one, and a

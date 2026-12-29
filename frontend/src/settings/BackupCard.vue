@@ -86,9 +86,6 @@ const restoring = ref(false);
 </template>
 
 <style scoped>
-.row-end {
-  font-size: var(--fs-base);
-}
 /* The value takes what the name leaves of the row. */
 .backup-name {
   flex: none;
@@ -98,7 +95,8 @@ const restoring = ref(false);
   min-width: 0;
 }
 .backup-folder {
-  flex: 0 1 420px;
+  width: 420px;
+  max-width: 100%;
 }
 .backup-fault {
   color: var(--err-ink);

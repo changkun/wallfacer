@@ -243,7 +243,7 @@ first and waits for the `interrupted` status before it ends.
 
 `internal/hostedagents` reads the stream and emits `agentgraph.Event` values
 through the callback `runGraph` supplies, so `agenticEvent` and the list of
-agents under Activity in the task's window need no hosted-specific branch for the events they already
+agents under Activity in the open task need no hosted-specific branch for the events they already
 render.
 
 | Session event | Emitted as | Timeline |

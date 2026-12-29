@@ -1,17 +1,16 @@
 <script setup lang="ts">
 // The map of the plan: every spec and task of the workspace, in the order in which they depend on
 // each other, with what the person can do next. A phone has the order as a list; a wider window
-// draws it, with the list beside it.
+// draws it, with the list beside it. A task opens over the map, which stays as it is below.
 import { computed, ref, shallowRef, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useChatWindowStore } from '../../chat/chatWindow';
+import { taskIn, taskOnMap } from '../../lib/links';
 import { PHONE, useMedia } from '../../lib/useSize';
 import ProjectInBar from '../../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../../stores/specs';
-import { useTaskStore } from '../../stores/tasks';
-import TaskDialog from '../../task/open/TaskDialog.vue';
-import { reason } from '../../ui/action';
+import OpenTask from '../../task/open/OpenTask.vue';
 import { useDialogStore } from '../../ui/dialog';
 import EmptyPage from '../../ui/EmptyPage.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -31,10 +30,10 @@ const archived = defineModel<boolean>('archived', { required: true });
 const words = defineModel<string>('words', { required: true });
 
 const workspace = useOpenWorkspaceStore();
-const tasks = useTaskStore();
 const specs = useSpecStore();
 const chat = useChatWindowStore();
 const dialog = useDialogStore();
+const route = useRoute();
 const router = useRouter();
 const specLink = useSpecLink();
 const phone = useMedia(PHONE);
@@ -54,22 +53,14 @@ watch(selected, () => { if (selectedNode.value?.kind === 'spec') specs.focusSpec
 
 const specOf = (node: Node) => (node.kind === 'spec' ? specs.find(node.ref, node.workspace) : undefined);
 const openSpec = shallowRef<Spec | null>(null);
-const openTaskId = ref<string | null>(null);
-const openTask = computed(() => (openTaskId.value ? tasks.find(openTaskId.value) ?? null : null));
-const tab = ref('');
+const isBelow = computed(() => !!taskIn(route));
 async function open(node: Node) {
-  if (node.kind === 'spec') {
-    openSpec.value = specOf(node) ?? null;
-    if (!openSpec.value) await dialog.alert(specs.error || 'It no longer exists.', 'The spec could not be opened');
+  if (node.kind === 'task') {
+    await router.push(taskOnMap(node.ref));
     return;
   }
-  tab.value = '';
-  openTaskId.value = node.ref;
-  try {
-    if (!await tasks.load(node.ref)) await dialog.alert('It was deleted.', 'The task could not be opened');
-  } catch (e) {
-    await dialog.alert(reason(e), 'The task could not be opened');
-  }
+  openSpec.value = specOf(node) ?? null;
+  if (!openSpec.value) await dialog.alert(specs.error || 'It no longer exists.', 'The spec could not be opened');
 }
 const openById = (id: string) => { const node = graph.value.nodes.find((n) => n.id === id); if (node) void open(node); };
 const plan = (path: string, folder?: string) => router.push(specLink(path, folder));
@@ -83,12 +74,12 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 </script>
 
 <template>
-  <main class="map under-bar" aria-label="Map of the plan">
-    <ProjectInBar />
+  <main class="map under-bar" :class="{ 'is-below': isBelow }" aria-label="Map of the plan" :inert="isBelow || undefined">
+    <ProjectInBar v-if="!isBelow" />
 
     <LoadState :of="answer" failed="The map could not be loaded." :is-empty="() => !graph.nodes.length">
       <div class="map__parts">
-        <div v-if="!phone" class="card map__graph">
+        <div v-if="!phone" class="map__graph">
           <GraphCanvas :graph="shown" :selected="selected" @select="selected = $event" @open="openById" />
         </div>
         <component :is="phone ? 'div' : 'aside'" class="map__side" :aria-label="phone ? undefined : 'Details'">
@@ -108,8 +99,8 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
     </LoadState>
 
     <SpecDialog v-if="openSpec" :spec="openSpec" @close="openSpec = null" @plan="plan(openSpec.path, openSpec.workspace)" @discuss="discuss(openSpec)" />
-    <TaskDialog v-if="openTask" :key="openTask.id" v-model:tab="tab" :task="openTask" @close="openTaskId = null" />
   </main>
+  <OpenTask />
 </template>
 
 <style scoped>
@@ -117,11 +108,10 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   box-sizing: border-box;
   min-height: 0;
   width: 100%;
-  padding: calc(10px + var(--under-bar)) 10px calc(10px + var(--foot-room));
+  padding: calc(10px + var(--under-bar)) 10px var(--foot-room);
 }
 /* On a wide screen the graph and the panel fill the window and the panel scrolls. */
 .map__parts {
@@ -134,8 +124,9 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 .map__side {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
+  padding-bottom: 10px;
   overflow-y: auto;
 }
 .map__side > * {

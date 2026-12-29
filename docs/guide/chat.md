@@ -34,7 +34,7 @@ The logo under the field chooses the model for the next message; its tooltip nam
 
 - `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
 - `/` at the beginning of a message offers the commands below that fit what the message is about.
-- **+** at the left of the field has the same as **Mention** and **Command**.
+- **+** at the left of the field has the same as **Mention** and **Command**. In a narrow window and on a phone, **@** and **Aa**, the tools for the format, are buttons beside it while you write.
 - Drop files on the text, paste a picture, or press **+** and **Files…** to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
 
 ### What goes with a message
@@ -49,7 +49,7 @@ The field shows Markdown the way it will be read while you type: `**bold**` is b
 
 - **Enter** goes on with a list, and ends it on an empty item. In a chat, where Enter sends, that is **Shift+Enter**.
 - Paste an address over a selected word to make it a link.
-- **+** and **Formatting** keep the tools above the text, and hide them again. An open note has them from the beginning, and **Aa** hides them there.
+- **Aa**, or **+** and **Formatting**, keeps the tools above the text, and hides them again. An open note has them from the beginning, and **Aa** hides them there.
 
 You can also speak. The microphone in the field is there once [something is chosen that writes down what is said](configuration.md#recording). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
 

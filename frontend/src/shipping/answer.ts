@@ -1,5 +1,5 @@
-// The heading of the page Shipping for a repository: how much of it can go out, or that
-// everything has.
+// How a repository stands on the page Shipping: how much of it can go out, or that everything
+// has.
 import { count, plural } from '../lib/format';
 import type { Repository } from './facts';
 import { commitsOf, included } from './release';
@@ -23,19 +23,22 @@ export function amountOf(changes: Repository['waiting']): string {
   return tasks ? plural(tasks, 'task') : plural(commitsOf(changes), 'commit');
 }
 
+/** How much a release made now would bring, or all that waits where none can be made. */
+export function readyOf(r: Repository): { amount: string; canGo: boolean } {
+  const ready = r.by_tag && !whyNot(r) ? included(r, r.releasable) : [];
+  return ready.length ? { amount: amountOf(ready), canGo: true } : { amount: amountOf(r.waiting), canGo: false };
+}
+
 export interface Answer {
   text: string;
   /** What is not said at once. */
   hint?: string;
-  /** There is nothing to do. */
-  done?: true;
 }
 
 export function answerOf(r: Repository): Answer {
-  if (!releases(r)) return { text: 'No releases yet' };
-  if (!r.waiting_total) return { text: 'Nothing to release', done: true };
+  if (!releases(r)) return { text: 'Commits' };
+  if (!r.waiting_total) return { text: 'Nothing to release' };
+  const { amount, canGo } = readyOf(r);
   const hint = `${count(r.waiting_total)} ${r.waiting_total === 1 ? 'commit' : 'commits'} since ${r.releases[0]?.tag ?? 'the beginning'}`;
-  const ready = r.by_tag && !whyNot(r) ? included(r, r.releasable) : [];
-  if (ready.length) return { text: `${amountOf(ready)} to release`, hint };
-  return { text: `${amountOf(r.waiting)} not released`, hint };
+  return { text: `${amount} ${canGo ? 'to release' : 'not released'}`, hint };
 }

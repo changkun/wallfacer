@@ -70,7 +70,7 @@ const says = () => wordsOf(document.body);
 const tab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('title');
 const current = () => document.querySelector('[role="treeitem"][aria-selected="true"]')?.getAttribute('title');
 const changedOnDisk = async (folder: string) => { FakeStream.of('/explorer/stream').send('refresh', { paths: [folder] }); await settle(); };
-const found = () => [...document.querySelectorAll('[aria-label="Search results"] button')].map((b) => b.getAttribute('title'));
+const found = () => [...document.querySelectorAll('[aria-label="Search results"] .entry-row__name')].map((name) => name.textContent);
 const cards = () => document.querySelector<HTMLElement>('section[aria-labelledby="files-pages"]');
 const listed = () => [...cards()?.querySelectorAll('button[title]') ?? []].map((card) => card.getAttribute('title'));
 /** Goes to where the page begins, by the name of the page in the bar or in the rail. */

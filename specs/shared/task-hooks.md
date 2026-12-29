@@ -331,8 +331,8 @@ function, which moves from `internal/preview/proposal.go` to `internal/hooks`.
 
 **Settings of the workspace**, page *Hooks*, in place of the check in *Shipping* and the preparation in *How
 the app starts*. Four rows: *After checkout*, *Agent done*, *Before it lands*, *After it
-landed*. Each has its hooks as chips and a `+`; the third also has the switch *Review*. A suggestion is a grey
-chip that one press takes. With several repositories a menu chooses all or one. Hooks of a repository have its
+landed*. Each has its hooks as words that are pressed and a `+`; the third also has the switch *Review*. A suggestion has a
+`+` before it, and one press takes it. With several repositories a menu chooses all or one. Hooks of a repository have its
 glyph and are not edited here. Until they are confirmed the row has *Allow…*, which opens what is in the
 file below it. The address names the open file, so that a notice and a task that waits can link to it.
 

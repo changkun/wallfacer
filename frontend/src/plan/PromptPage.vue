@@ -7,10 +7,12 @@ import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
+import AtFoot from '../ui/AtFoot.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
 import ReadingView from './ReadingView.vue';
+import StateLine from './StateLine.vue';
 
 const props = defineProps<{ id: string }>();
 const tasks = useTaskStore();
@@ -21,13 +23,12 @@ const task = computed(() => tasks.find(props.id));
 </script>
 
 <template>
-  <PageFrame :title="task ? taskName(task) : 'Task prompt'" width="full" class="prompt">
-    <template v-if="task" #actions>
-      <RouterLink class="btn" :to="taskLink(id)" aria-label="Open task">Open</RouterLink>
-    </template>
+  <PageFrame :title="task ? taskName(task) : 'Task prompt'" width="text">
+    <StateLine v-if="task" class="prompt__state" :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label">
+      <AtFoot v-slot="{ there }" as="step"><RouterLink class="btn" :class="{ sm: !there }" :to="taskLink(id)" aria-label="Open task">Open</RouterLink></AtFoot>
+    </StateLine>
     <LoadState :of="asked" failed="The prompt could not be opened.">
       <template v-if="task">
-        <p class="prompt__line"><span class="state" :class="`state-${TASK_STATUS[task.status].tone}`">{{ TASK_STATUS[task.status].label }}</span></p>
         <ReadingView v-if="task.prompt.trim()" :key="id" :text="task.prompt" />
         <p v-else class="prompt__line">No prompt.</p>
       </template>
@@ -37,14 +38,12 @@ const task = computed(() => tasks.find(props.id));
 </template>
 
 <style scoped>
-.prompt {
-  max-width: 1160px;
+/* The line belongs to the title above it. */
+.prompt__state {
+  margin: -8px 0 16px;
 }
 .prompt__line {
   margin: 0 0 18px;
   color: var(--ink-3);
-}
-.prompt__line .state {
-  margin-right: 8px;
 }
 </style>

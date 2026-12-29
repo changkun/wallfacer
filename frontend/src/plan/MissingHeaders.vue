@@ -55,22 +55,15 @@ async function ask() {
 <style scoped>
 .missing {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-sm);
-  background: var(--bg-card);
+  gap: 4px;
+  min-height: var(--h-control);
+  padding-left: 8px;
 }
 .missing p {
-  flex: 1 0 100%;
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: var(--fs-sm);
   line-height: 1.4;
-  color: var(--ink-2);
-}
-.missing .icon-btn {
-  margin-left: auto;
 }
 </style>
