@@ -143,6 +143,8 @@ var refusals = map[string]struct {
 		}
 	})...), lead(), "The plan has 24 parts. One file can have 20."},
 
+	"too many, and nothing else is looked at": {plan(slices.Repeat([]string{`"name": "A B"`}, 21)...), lead(), "The plan has 21 parts. One file can have 20."},
+
 	"a bad name":           {plan(changes("Import CSV"), changes("b")), lead(), `"Import CSV" cannot be a name. Use 1 to 40 of the characters a–z, 0–9 and "-".`},
 	"no name":              {plan(`"do": "A", "done": ["A"]`, changes("b")), lead(), `"" cannot be a name. Use 1 to 40 of the characters a–z, 0–9 and "-".`},
 	"a long name":          {plan(changes(strings.Repeat("x", 100)), changes("b")), lead(), `"` + strings.Repeat("x", 60) + `…" cannot be a name. Use 1 to 40 of the characters a–z, 0–9 and "-".`},

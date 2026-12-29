@@ -76,8 +76,9 @@ func (c *check) all() {
 		c.say("The plan is empty.")
 		return
 	}
-	if n := len(c.is.Parts); n > Most {
+	if n := len(c.is.Parts); n > Most { // the rest is not looked at: a file can have any length
 		c.say("The plan has %d parts. One file can have %d.", n, Most)
+		return
 	}
 	for _, e := range c.is.Parts {
 		c.part(e)
@@ -226,14 +227,14 @@ func (c *check) left(cancelled string) {
 
 // circles names the parts of the file that wait for each other, once for each circle.
 func (c *check) circles() {
-	named := map[string]bool{}
+	named, holdsUp := map[string]bool{}, dag.ReverseEdges(c.waitsFor)
 	for _, p := range c.plan.Parts {
 		if named[p.Name] {
 			continue
 		}
-		circle := []string{p.Name}
+		circle, behind := []string{p.Name}, dag.Reachable(holdsUp, p.Name)
 		for n := range dag.Reachable(c.waitsFor, p.Name) {
-			if dag.Reachable(c.waitsFor, n)[p.Name] {
+			if behind[n] {
 				circle = append(circle, n)
 			}
 		}
@@ -259,12 +260,10 @@ func (c *check) twoAtOnce() bool {
 	if len(parts) == 1 {
 		return parts[0].Reads
 	}
-	for i, a := range parts {
-		before := dag.Reachable(c.waitsFor, a.Name)
-		for _, b := range parts[i+1:] {
-			if !before[b.Name] && !dag.Reachable(c.waitsFor, b.Name)[a.Name] {
-				return true
-			}
+	holdsUp := dag.ReverseEdges(c.waitsFor)
+	for _, p := range parts {
+		if len(dag.Reachable(c.waitsFor, p.Name))+len(dag.Reachable(holdsUp, p.Name)) < len(parts)-1 {
+			return true
 		}
 	}
 	return false
