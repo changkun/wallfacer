@@ -141,7 +141,7 @@ describe('the open task', () => {
 
   it('shows what goes on while an agent works, and what it said once it has stopped', async () => {
     await open({ status: 'in_progress' });
-    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Verification', 'History', 'Timeline']);
+    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Verification', 'History']);
     useTaskStore().put(aTask({ id: 't1', status: 'waiting', turns: 1 }));
     await settle();
     expect(tabs()[0]).toBe('*Overview');
@@ -150,7 +150,7 @@ describe('the open task', () => {
   it('runs the app while there is a working copy', async () => {
     const copy = { worktree_paths: { '/srv/app': '/copy' } };
     await open({ ...copy, status: 'in_progress' });
-    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Preview', 'Verification', 'History', 'Timeline']);
+    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Preview', 'Verification', 'History']);
     useTaskStore().put(aTask({ id: 't1', status: 'done', turns: 1, ...copy })); // it has landed
     await settle();
     expect(tabs()).not.toContain('Preview');
@@ -263,7 +263,7 @@ describe('the open task', () => {
     expect(document.activeElement?.textContent?.trim()).toBe('Activity');
     await key(document.activeElement!, 'ArrowLeft');
     await key(document.activeElement!, 'ArrowLeft');
-    expect(tabs()[5]).toBe('*Timeline');
+    expect(tabs()[4]).toBe('*History');
   });
 
   it('says so when its history cannot be loaded', async () => {
@@ -442,7 +442,7 @@ describe('messages to the agent', () => {
   it('are written in one field, which is on every tab with what is in it', async () => {
     await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
     await fill(box(), 'Half a sentence');
-    for (const tab of ['Overview', 'Activity', 'Changes', 'Preview', 'Verification', 'History', 'Timeline']) {
+    for (const tab of ['Overview', 'Activity', 'Changes', 'Preview', 'Verification', 'History']) {
       await press(tab);
       expect(tabs()).toContain(`*${tab}`);
       expect([...document.querySelectorAll('[aria-label="Message to the agent"]')].map(textIn)).toEqual(['Half a sentence']);
@@ -833,7 +833,7 @@ describe('the timeline', () => {
     await open({ status: 'done' }, {
       'GET /tasks/t1/spans': { spans: [span('agent_turn', 'implementation_1', 1000, 61_000), span('commit', 'cleanup', 70_000, 71_000), span('worktree_cleanup', 'worktree_cleanup', 70_000, 71_000)] },
       'GET /tasks/t1/turn-usage': [{ turn: 1, timestamp: new Date(61_000).toISOString(), cost_usd: 0.42, sub_agent: 'implementation' }],
-    }, 'timeline');
+    }, 'events');
     expect([...document.querySelectorAll('.timeline li')].map((li) => [...li.querySelectorAll('span')].map((s) => s.textContent!.trim()).filter(Boolean))).toEqual([['Turn 1', '1m', '$0.42'], ['Remove the working copy', '1s']]);
     expect(fact('Worked for')).toBe('1m 1s');
   });

@@ -345,8 +345,8 @@ describe('what a component may set by itself', () => {
     expect(where('--r-pill')).toEqual([
       'AppSwitch.vue .app-switch__track',
       'KindBar.vue .kind-bar > span',
-      'TimelineTab.vue .timeline__axis',
-      'TimelineTab.vue .timeline__axis > i',
+      'TaskTimeline.vue .timeline__axis',
+      'TaskTimeline.vue .timeline__axis > i',
     ]);
   });
 

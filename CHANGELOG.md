@@ -294,8 +294,11 @@ Before you update:
 - **An open task has one field for messages**, at the bottom, at the same place on every tab. There
   was one on Overview, another one on Changes and a third in the preview.
 
-- **The timeline of a task has one row for its landing**, "Commit and merge" or "Commit and push".
-  There were five rows "Commit" for the parts of it.
+- **The timeline of a task is under History**, above the events, and has one row for its landing,
+  "Commit and merge" or "Commit and push". There were five rows "Commit" for the parts of it.
+
+- **A card of the board says one thing about its task**, which is what matters most. The open task
+  has the rest.
 
 - **An answer in a chat is over when the agent has ended.** In a new chat it went on for some
   seconds more, until the chat had its title.

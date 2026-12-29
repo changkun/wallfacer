@@ -11,8 +11,7 @@ Open the task on the [board](board.md). The tabs answer different questions:
 | What did the agent do, in short? | **Activity**, *Summary of the work* |
 | What exactly did it do? | **Activity**, *Steps* |
 | What did it change? | **Changes** |
-| What happened when, and what was it spent on? | **History** |
-| Where did the time go? | **Timeline** |
+| What happened when, where did the time go, and what was it spent on? | **History** |
 
 ### The summary
 
@@ -38,11 +37,9 @@ The filter above the steps narrows the list. **Raw output** shows what the progr
 
 ### The history
 
-Every event stays, with its time and what led to it: you, the automation, or a restart of the server. Below stand earlier attempts and earlier texts of the task, and a table of what the work was spent on: writing the change, testing, reviewing, summarizing, finding a title, and so on.
+Under **Timeline**, each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work. What follows when you accept the work is one bar, such as **Commit and merge**, or **Check for changes** when the task has changed nothing.
 
-### The timeline
-
-Each step of the work has a bar on an axis of working time, with how long it took and what it cost. The time in which the task waited for you is left out, so that one night does not hide the work. What follows when you accept the work is one bar, such as **Commit and merge**, or **Check for changes** when the task has changed nothing.
+Under **Events** every event stays, with its time and what led to it: you, the automation, or a restart of the server. Below stand earlier attempts and earlier texts of the task, and a table of what the work was spent on: writing the change, testing, reviewing, summarizing, finding a title, and so on.
 
 ## The workspace
 

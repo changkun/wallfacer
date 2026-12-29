@@ -197,8 +197,7 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 | **Changes** | The commits of the task and all changes against the base branch, file by file. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
 | **Verification** | The result of the test and the rounds of the review. |
-| **History** | Every event with its time, what the work has cost, and earlier runs and texts. |
-| **Timeline** | How long each part of the work took, and how the cost grew. |
+| **History** | How long each part of the work took, every event with its time, what the work has cost, and earlier runs and texts. |
 
 A task in the backlog has only **Overview** and **History**.
 
@@ -277,7 +276,7 @@ An `@` at the start of the filter takes you to the search too.
 | **Order** | **By hand**, the newest first, the last changed first, by cost, or by impact: the highest `impact:` tag first. |
 | **Finished tasks** | All, those of the past week, or none. |
 | **Empty columns** | Gives a column with nothing in it its whole width. |
-| **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the checks, the time, the cost, the spec and the text. |
+| **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the time, the cost, the spec and the text. A card says one thing about its task, which is what matters most; **All notes** shows the others too. |
 
 A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.
 

@@ -39,8 +39,9 @@ import PreviewTab from './PreviewTab.vue';
 import { aboutTask, useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import { timelineOf } from './spans';
+import OpenSection from './OpenSection.vue';
 import TaskSide from './TaskSide.vue';
-import TimelineTab from './TimelineTab.vue';
+import TaskTimeline from './TaskTimeline.vue';
 import VerificationTab from './VerificationTab.vue';
 
 const props = defineProps<{
@@ -60,7 +61,7 @@ const now = useNow();
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
-  { id: 'verification', label: 'Verification' }, { id: 'events', label: 'History' }, { id: 'timeline', label: 'Timeline' },
+  { id: 'verification', label: 'Verification' }, { id: 'events', label: 'History' },
 ];
 // A task that no agent has worked on has nothing to show on the others.
 const untouched = computed(() => props.task.kind === 'routine'
@@ -179,8 +180,10 @@ const age = computed(() => {
           <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
           <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @write="write" />
           <VerificationTab v-else-if="current === 'verification'" :task="task" :events="present" />
-          <HistoryTab v-else-if="current === 'events'" :task="task" :events="history" />
-          <TimelineTab v-else :of="spans" :timeline="timeline" />
+          <template v-else>
+            <OpenSection v-if="!untouched" title="Timeline"><TaskTimeline :of="spans" :timeline="timeline" /></OpenSection>
+            <HistoryTab :task="task" :events="history" />
+          </template>
         </div>
         <div v-if="writes" ref="foot" class="open-task__foot frost frost--foot"><ReplyForm ref="form" v-model:used="writing" :task="task" @goto="goto" /></div>
       </div>
