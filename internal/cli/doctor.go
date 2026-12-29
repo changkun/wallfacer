@@ -39,7 +39,8 @@ func RunDoctor(configDir string, args []string) {
 	fmt.Printf("Env file:          %s\n", at.EnvFile)
 	fmt.Printf("Prompts dir:       %s\n", filepath.Join(at.Config, "prompts"))
 	fmt.Println()
-	issues := checkFiles(at.Config, at.EnvFile)
+	issues := checkFolders(fs)
+	issues += checkFiles(at.Config, at.EnvFile)
 	issues += checkForm(at)
 	fmt.Println()
 	issues += checkAccounts(at.EnvFile)
@@ -53,7 +54,27 @@ func RunDoctor(configDir string, args []string) {
 	}
 }
 
-// checkFiles returns the number of faults, as the other checks do.
+// checkFolders says what is unusual about the two places where the folder can be. It returns the
+// number of faults, as the other checks do.
+func checkFolders(command *flag.FlagSet) (faults int) {
+	f := usualFolders()
+	if hasChosen(command) {
+		return 0
+	}
+	switch beside := f.Beside(); {
+	case beside != "":
+		fmt.Printf("[ ] %s is not used; 'neutron run -home %s' opens it\n", beside, beside)
+	case f.InUse() == f.Old && f.IsTaken():
+		fmt.Printf("[ ] %s belongs to another program, so the folder keeps its old name\n", f.Now)
+	case f.InUse() == f.Old:
+		fmt.Printf("[ ] 'neutron run' renames the folder to %s\n", f.Now)
+	case f.IsTaken():
+		fmt.Printf("[!] %s belongs to another program; name a folder for Neutron with -home\n", f.Now)
+		faults++
+	}
+	return faults
+}
+
 func checkFiles(configDir, envFile string) (faults int) {
 	if info, err := os.Stat(configDir); err != nil {
 		fmt.Printf("[ ] No config directory yet; 'neutron run' makes it\n")

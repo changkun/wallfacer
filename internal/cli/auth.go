@@ -114,6 +114,9 @@ func runAuthLogin(ctx context.Context, configDir string, args []string) error {
 	noBrowser := fs.Bool("no-browser", false, "do not open the browser automatically")
 	_ = fs.Parse(args) // it exits on an error
 	if fsSet(fs, "server") {
+		if err := refuseTaken(fs); err != nil {
+			return err
+		}
 		j, err := joinerIn(placeOf(configDir, *home, "", *envFile))
 		if err != nil {
 			return err

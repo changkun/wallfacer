@@ -53,6 +53,10 @@ func RunServer(configDir string, args, renamed []string, vueDist, docsFS fs.FS) 
 	logger.Init(*logFormat)
 	product.SayRenamed(logger.Main, renamed)
 
+	if err := refuseTaken(fs); err != nil {
+		logger.Fatal(err.Error())
+	}
+	settleFolder(fs, place(), *addr)
 	at := place()
 	warnWithoutAccount(at.EnvFile)
 	// Started from a hook or an alias of git, every git and every agent would work in the

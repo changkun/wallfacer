@@ -33,6 +33,9 @@ func RunBackup(configDir string, args []string) {
 		os.Exit(2)
 	}
 	if err := untilInterrupted(func(ctx context.Context) error {
+		if err := refuseTaken(fs); err != nil {
+			return err
+		}
 		return saveBackup(ctx, place(), fs.Arg(0), *secrets, os.Stdout)
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "neutron backup: %v\n", err)
@@ -51,6 +54,9 @@ func RunRestore(configDir string, args []string) {
 		os.Exit(2)
 	}
 	if err := untilInterrupted(func(ctx context.Context) error {
+		if err := refuseTaken(fs); err != nil {
+			return err
+		}
 		return restoreBackup(ctx, place(), fs.Arg(0), os.Stdout)
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "neutron restore: %v\nNothing was changed.\n", err)

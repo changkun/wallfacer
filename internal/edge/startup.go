@@ -36,6 +36,7 @@ import (
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
+	"latere.ai/x/wallfacer/internal/product"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -305,8 +306,8 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		WorktreesDir:     worktreesDir,
 		TmpDir:           tmpDir,
 		RunningDir:       agentsIn(configDir),
-		AgentsDir:        cmp.Or(strings.TrimSpace(os.Getenv("NEUTRON_AGENTS_DIR")), filepath.Join(configDir, "agents")),
-		FlowsDir:         cmp.Or(strings.TrimSpace(os.Getenv("NEUTRON_FLOWS_DIR")), filepath.Join(configDir, "flows")),
+		AgentsDir:        cmp.Or(product.Moved(strings.TrimSpace(os.Getenv("NEUTRON_AGENTS_DIR"))), filepath.Join(configDir, "agents")),
+		FlowsDir:         cmp.Or(product.Moved(strings.TrimSpace(os.Getenv("NEUTRON_FLOWS_DIR"))), filepath.Join(configDir, "flows")),
 		Binaries:         env.Binaries,
 		AgentNice:        env.AgentNice,
 		MaxAgents:        env.MaxAgents,

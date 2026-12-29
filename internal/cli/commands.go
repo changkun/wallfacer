@@ -27,7 +27,7 @@ type started struct {
 // startedWith returns how the program that was called by name was started, with the flags of
 // `run` that were read. configDir is where it looks when it is told no other place.
 func startedWith(name string, run *flag.FlagSet, configDir string, at backup.Place) started {
-	s := started{program: name, place: at, usual: at == placeOf(configDir, "", "", "") && at == placeIn(usualConfigDir(), "", "")}
+	s := started{program: name, place: at, usual: at == placeOf(configDir, "", "", "") && at == placeIn(usualFolders().InUse(), "", "")}
 	if filepath.Base(name) != name {
 		s.program = whole(name)
 	}

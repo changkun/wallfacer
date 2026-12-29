@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/product"
 )
 
 // ConfigDir returns the folder in which everything of Neutron is, unless a command is told
@@ -19,16 +20,7 @@ func ConfigDir() string {
 	if named := os.Getenv("NEUTRON_HOME"); named != "" {
 		return whole(named)
 	}
-	return usualConfigDir()
-}
-
-// usualConfigDir returns the folder of a Neutron that is told no other one.
-func usualConfigDir() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		logger.Fatal("home dir", "error", err)
-	}
-	return filepath.Join(home, ".wallfacer")
+	return usualFolders().InUse()
 }
 
 // whole returns path as one that means the same in every folder: agents work in others.
@@ -68,11 +60,13 @@ func placeOf(configDir, home, data, env string) backup.Place {
 	return placeIn(configDir, data, env)
 }
 
-// placeIn returns the place in a folder; a part that is named is elsewhere.
+// placeIn returns the place in a folder; a part that is named is elsewhere. What was named
+// before the usual folder got its present name is found in it.
 func placeIn(configDir, data, env string) backup.Place {
+	configDir = product.Moved(configDir)
 	return backup.Place{
 		Config:  configDir,
-		Data:    cmp.Or(data, filepath.Join(configDir, "data")),
-		EnvFile: cmp.Or(env, filepath.Join(configDir, ".env")),
+		Data:    cmp.Or(product.Moved(data), filepath.Join(configDir, "data")),
+		EnvFile: cmp.Or(product.Moved(env), filepath.Join(configDir, ".env")),
 	}
 }
