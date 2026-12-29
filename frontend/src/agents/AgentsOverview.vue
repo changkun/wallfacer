@@ -7,14 +7,14 @@ import { agentLink, newLink, workflowLink } from '../lib/links';
 import { useTaskStore } from '../stores/tasks';
 import MarkTile from '../ui/MarkTile.vue';
 import PageFrame from '../ui/PageFrame.vue';
-import RunStrip from '../ui/RunStrip.vue';
 import { aloneIn, flowOf, USUAL } from './definitions';
+import LastRun from './LastRun.vue';
 import { markOf } from './marks';
 import OverviewRow from './OverviewRow.vue';
 import PageSection from './PageSection.vue';
 import Relay from './Relay.vue';
 import RelayLine from './RelayLine.vue';
-import { endsOf, endsOfAgent } from './usage';
+import { lastRunOf, lastRunOfAgent } from './usage';
 
 const props = defineProps<{
   agents: Agent[];
@@ -27,6 +27,7 @@ const tasks = useTaskStore();
 const known = computed(() => new Map(props.agents.map((a) => [a.slug, a])));
 /** The tasks of a workflow that is gone run the usual one of Wallfacer. */
 const takes = computed(() => flowOf(props, props.usual) ?? flowOf(props, USUAL));
+const lastRun = computed(() => takes.value && lastRunOf(tasks.tasks, takes.value.slug));
 const others = computed(() => props.flows.filter((f) => f !== takes.value));
 /** Those that a workflow can have. */
 const workers = computed(() => props.agents.filter((a) => !a.every_task));
@@ -41,19 +42,19 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
         <header class="takes__head">
           <h3><RouterLink class="takes__name" :to="linkOf(takes)">{{ takes.name || takes.slug }}</RouterLink></h3>
           <span class="takes__usual" title="Used for new tasks">Default</span>
-          <RunStrip :runs="endsOf(tasks.tasks, takes.slug)" />
+          <LastRun v-if="lastRun" :run="lastRun" />
         </header>
         <Relay :flow="takes" :agents="known" />
       </div>
       <ul v-if="others.length" class="card rows overview__rows">
-        <OverviewRow v-for="f in others" :key="f.slug" :to="workflowLink(f.slug)" :name="f.name || f.slug" :title="f.description" :runs="endsOf(tasks.tasks, f.slug)">
+        <OverviewRow v-for="f in others" :key="f.slug" :to="workflowLink(f.slug)" :name="f.name || f.slug" :title="f.description" :run="lastRunOf(tasks.tasks, f.slug)">
           <RelayLine :flow="f" :agents="known" />
         </OverviewRow>
       </ul>
     </PageSection>
     <PageSection title="All agents" :add="{ label: 'New agent', to: newLink('agent') }">
       <ul class="card rows overview__rows">
-        <OverviewRow v-for="a in workers" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :runs="endsOfAgent(tasks.tasks, a.slug)">
+        <OverviewRow v-for="a in workers" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :run="lastRunOfAgent(tasks.tasks, a.slug)">
           <template #mark><MarkTile v-bind="markOf(a, a.title || a.slug)" :size="24" /></template>
           {{ a.description }}
         </OverviewRow>
@@ -93,7 +94,7 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.takes__head > .runs {
+.takes__head > .last-run {
   margin-left: auto;
 }
 .takes__name {
