@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The settings of one workspace. Each change is saved as it is made.
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
@@ -12,18 +12,12 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceAccepting from './WorkspaceAccepting.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
+import WorkspaceLimits from './WorkspaceLimits.vue';
 import WorkspacePrograms from './WorkspacePrograms.vue';
 import WorkspaceRules from './WorkspaceRules.vue';
 import WorkspaceTeams from './WorkspaceTeams.vue';
 import WorkspaceShipping from '../shipping/WorkspaceShipping.vue';
 import TeamSettings from '../team/TeamSettings.vue';
-
-const LIMITS = [
-  { id: 'max_parallel', label: 'Parallel tasks', help: 'Leave empty for the default. 0 means no limit.' },
-  { id: 'max_test_parallel', label: 'Parallel tests', help: 'Leave empty for the default. 0 means no limit.' },
-  { id: 'max_turns_alone', label: 'Automatic turns', help: 'How many times in a row tasks can message each other without you. Default: 5. 0 means no limit.' },
-] as const;
-type Limit = typeof LIMITS[number]['id'];
 
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
@@ -36,14 +30,8 @@ const close = () => { ui.editWorkspaceId = null; };
 
 // What the person types stays as it is until it is saved or the dialog closes.
 const name = ref('');
-const limits = reactive<Record<Limit, string>>({ max_parallel: '', max_test_parallel: '', max_turns_alone: '' });
-const wrong = reactive<Record<Limit, boolean>>({ max_parallel: false, max_test_parallel: false, max_turns_alone: false });
 watch(() => workspace.value?.id, () => {
   name.value = workspace.value?.name ?? '';
-  for (const { id } of LIMITS) {
-    limits[id] = workspace.value?.[id]?.toString() ?? '';
-    wrong[id] = false;
-  }
   saving.clearError();
 });
 
@@ -55,11 +43,6 @@ const save = (patch: Patch) => { if (workspace.value) void saving.run(workspace.
 
 function saveName() {
   if (workspace.value && name.value.trim() !== workspace.value.name) save({ name: name.value.trim() });
-}
-function saveLimit(id: Limit) {
-  const text = String(limits[id]).trim();
-  wrong[id] = !/^\d*$/.test(text);
-  if (!wrong[id]) save({ [id]: text === '' ? null : Number(text) });
 }
 
 async function addFolder(path: string) {
@@ -96,22 +79,9 @@ async function remove() {
               <input v-model="name" class="field" type="text" :placeholder="workspaceLabel('', workspace.folders)" autocomplete="off" @change="saveName" @keydown.enter.prevent="saveName">
             </span>
           </label>
-          <label v-for="l in LIMITS" :key="l.id" class="row">
-            <span class="row-main">
-              <span class="row-title">{{ l.label }}</span>
-              <span class="row-help" :class="{ 'workspace-error': wrong[l.id] }" :role="wrong[l.id] ? 'alert' : undefined">
-                {{ wrong[l.id] ? 'Enter a whole number, or leave it empty.' : l.help }}
-              </span>
-            </span>
-            <span class="row-end workspace-limit-field">
-              <input v-model="limits[l.id]" class="field" type="text" inputmode="numeric" :aria-invalid="wrong[l.id]" @change="saveLimit(l.id)">
-            </span>
-          </label>
+          <WorkspaceLimits :key="workspace.id" :workspace="workspace" />
           <div class="row">
-            <span class="row-main">
-              <span class="row-title">Share notes with agents</span>
-              <span class="row-help">Agents can read the notes of this workspace.</span>
-            </span>
+            <span class="row-main"><span class="row-title">Share notes with agents</span></span>
             <span class="row-end">
               <AppSwitch :on="!workspace.notes_hidden" label="Share notes with agents" hide-label :busy="saving.busy('notes_hidden')" @change="save({ notes_hidden: !$event })" />
             </span>
@@ -156,12 +126,6 @@ async function remove() {
 .workspace-name-field {
   width: min(320px, 70%);
 }
-.workspace-limit-field {
-  width: 72px;
-}
-.workspace-limit-field .field {
-  text-align: right;
-}
 .workspace-heading {
   margin: 16px 0 8px;
   font-size: var(--fs-base);
@@ -170,9 +134,6 @@ async function remove() {
 .workspace-error {
   margin: 0 0 10px;
   color: var(--err-ink);
-}
-.row-help.workspace-error {
-  margin: 0;
 }
 .workspace-delete {
   margin-right: auto;

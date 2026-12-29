@@ -9,22 +9,29 @@ import { count } from '../lib/format';
 
 const props = defineProps<{
   label: string;
-  value: number;
+  /** Absent while the person has set none. */
+  value?: number;
   min: number;
   max?: number;
   /** What the number 0 means here, shown beside it. */
   zero?: string;
+  /** What holds while there is no number, shown in the empty field. */
+  fallback?: string;
   save: (n: number) => Promise<unknown>;
+  /** Takes the number away. Without it the field cannot be left empty. */
+  clear?: () => Promise<unknown>;
 }>();
 
-const typed = ref(String(props.value));
+const shown = () => props.value?.toString() ?? '';
+const typed = ref(shown());
 const saved = ref(false);
-watch(() => props.value, (n) => { typed.value = String(n); });
+watch(shown, (now) => { typed.value = now; });
 
 const range = (min: unknown, max: unknown) =>
-  `Enter a whole number ${typeof max === 'number' ? `from ${count(Number(min))} to ${count(max)}` : `of ${count(Number(min))} or more`}.`;
+  `Enter a whole number ${typeof max === 'number' ? `from ${count(Number(min))} to ${count(max)}` : `of ${count(Number(min))} or more`}${props.clear ? ', or leave it empty' : ''}.`;
 
-const saving = useAction(async (n: number) => {
+const saving = useAction(async (n: number | null) => {
+  if (n === null) return props.clear!();
   if (!(n >= props.min && n <= (props.max ?? Infinity))) throw new Error(range(props.min, props.max));
   try {
     await props.save(n);
@@ -36,8 +43,9 @@ const saving = useAction(async (n: number) => {
 
 async function commit() {
   const text = typed.value.trim();
-  if (text === String(props.value)) return saving.clearError();
-  saved.value = await saving.run(/^-?\d+$/.test(text) ? Number(text) : NaN);
+  if (text === shown()) return saving.clearError();
+  if (!text && props.clear) saved.value = await saving.run(null);
+  else saved.value = await saving.run(/^-?\d+$/.test(text) ? Number(text) : NaN);
 }
 </script>
 
@@ -51,7 +59,7 @@ async function commit() {
       <span class="number-setting__state" role="status">{{ saving.busy() ? 'Saving…' : saved ? 'Saved' : '' }}</span>
       <span v-if="zero && typed.trim() === '0'" class="number-setting__state">{{ zero }}</span>
       <input
-        v-model="typed" class="field number-setting__field" type="text" inputmode="numeric" autocomplete="off"
+        v-model="typed" class="field number-setting__field" type="text" inputmode="numeric" autocomplete="off" :placeholder="fallback"
         :aria-invalid="!!saving.error.value" @input="saved = false" @change="commit" @keydown.enter.prevent="commit"
       >
     </span>

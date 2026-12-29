@@ -25,11 +25,8 @@ const choose = (key: string, on: boolean) => emit('save', { linear_teams: on ? [
       <div class="card">
         <div class="rows">
           <div v-for="team in [...value.teams, ...others]" :key="team.key" class="row">
-            <span class="row-main">
-              <span class="row-title">{{ team.name }}</span>
-              <span class="row-help">{{ team.key }}</span>
-            </span>
-            <span class="row-end"><AppSwitch :on="chosen.includes(team.key)" :label="team.name" hide-label :busy="busy" @change="choose(team.key, $event)" /></span>
+            <span class="row-main"><span class="row-title">{{ team.name }}</span></span>
+            <span class="row-end"><span class="workspace-teams__key">{{ team.key }}</span><AppSwitch :on="chosen.includes(team.key)" :label="team.name" hide-label :busy="busy" @change="choose(team.key, $event)" /></span>
           </div>
         </div>
       </div>
@@ -39,6 +36,10 @@ const choose = (key: string, on: boolean) => emit('save', { linear_teams: on ? [
 </template>
 
 <style scoped>
+.workspace-teams__key {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
 .workspace-teams__none {
   margin: 8px 0 0;
   font-size: var(--fs-sm);
