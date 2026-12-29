@@ -315,6 +315,8 @@ Legend: `A` = admin, `E` = editor, `V` = viewer. `self` means the actor can only
 | `POST …/tasks/archive-done` | - | - | ✓ | Bulk, admin only |
 | `DELETE …/tasks/{id}` | - | `self` | ✓ | Editors delete own tasks; admin deletes any |
 | `PATCH …/tasks/{id}` with `deleted: false` | - | `self` | ✓ | Restore own; admin restores any |
+| `POST …/tasks/generate-titles` | - | - | ✓ | Bulk, admin only |
+| `POST …/tasks/generate-oversight` | - | - | ✓ | Bulk, admin only |
 
 ### Ideation
 
