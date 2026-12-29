@@ -60,7 +60,7 @@ const htmlOf = (code: string, file: string) => colored.value(code, file)?.join('
   padding: 8px 12px;
   overflow: auto;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
 }
 .detail__code {
   position: relative;

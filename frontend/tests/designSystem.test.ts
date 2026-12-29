@@ -238,6 +238,24 @@ describe('text can be read on every surface of every palette', () => {
     return t[token].startsWith('color-mix') ? mix(t['--ink'], ground, share(t, token)) : t[token];
   }
 
+  // Code, a quote or the output of a command lies on a card, on the page or in a message.
+  it.each(palettes)('%s, in a well, which is seen on a card and on the page', (name, t) => {
+    const poor: string[] = [];
+    for (const s of ['--bg', '--bg-card']) {
+      const well = over(t, '--tint-neutral', t[s]);
+      expect(Math.abs(lightness(well) - lightness(t[s])), `the well on ${s}`).toBeGreaterThanOrEqual(4);
+      if (name.includes('dark')) expect(lightness(well), 'no black patch').toBeGreaterThan(lightness(t[s]));
+      for (const ink of ['--ink', '--ink-2', '--ink-3']) if (contrast(t[ink], well) < 4.5) poor.push(`${ink} on ${s}`);
+      for (const state of ['accent', ...STATES]) {
+        const ratio = contrast(mix(t[`--${state}`], t['--ink'], share(t, `--${state}-ink`)), well);
+        if (ratio < 4.5) poor.push(`--${state}-ink on ${s}: ${ratio.toFixed(2)}`);
+      }
+    }
+    expect(poor).toEqual([]);
+    expect(contrast(t['--ink'], t['--diagram-box'])).toBeGreaterThanOrEqual(4.5);
+    expect(Math.abs(lightness(t['--diagram-box']) - lightness(over(t, '--tint-neutral', t['--bg-card'])))).toBeLessThan(1);
+  });
+
   it.each(palettes)('%s, on the chosen one of a few, which is lighter than its track', (_name, t) => {
     for (const s of ['--bg', '--bg-card', '--bg-sunk']) {
       const track = over(t, '--bg-active', t[s]);
@@ -288,6 +306,14 @@ describe('what a component may set by itself', () => {
     const styles = (file.endsWith('.vue') ? whole.split(/<style[^>]*>/).slice(1).join('\n') : whole).replace(/\/\*[\s\S]*?\*\//g, '');
     return [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , does]) => does.includes(`var(${token})`)).map(([, on]) => `${file.split('/').at(-1)} ${on.trim().replace(/\s+/g, ' ')}`);
   }).sort();
+
+  it('a side list has the ground beside the page, and nothing that lies on a card or in a text', () => {
+    const beside = [
+      /^(BoardColumn|ChatList|FilesList|PageList|PaneRail|SpecList)\.vue /, /^dock\.css /, /^tokens\.css /,
+      /^(excalidraw\.css|DisplayMenu\.vue|WeekView\.vue) /, // left as they were
+    ];
+    expect(where('--bg-sunk').filter((at) => !beside.some((b) => b.test(at)))).toEqual([]);
+  });
 
   it('a placeholder and the name of what cannot be pressed are words to be read', () => {
     const words = /placeholder|:disabled|is-disabled|\[aria-disabled/;

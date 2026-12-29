@@ -47,7 +47,7 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; /** What speaks against it
   margin: 0;
   padding: 8px 12px;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font-size: var(--fs-base);
   line-height: 1.45;
   color: var(--ink-2);

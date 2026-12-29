@@ -356,7 +356,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   cursor: pointer;
 }
 .suggestions > li.at {
-  background: var(--bg-sunk);
+  background: var(--bg-active);
 }
 .suggestions b {
   flex: none;
