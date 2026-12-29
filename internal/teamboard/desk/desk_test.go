@@ -44,6 +44,7 @@ type computer struct {
 	broken  error // why no task can begin here
 	begins  func()
 	places  map[string]string // the folders of the workspace by their repositories
+	keeps   string            // the folder whose specs are only on this computer
 	located int               // how often that was asked
 	shown   []project.Project // when there was news last
 }
@@ -87,6 +88,8 @@ func (c *computer) Changed() {
 	c.told++
 	c.shown, _ = c.tasks.Projects().List()
 }
+
+func (c *computer) SharesSpecs(folder string) bool { return folder != c.keeps }
 
 func (c *computer) Repositories() map[string]string {
 	c.located++

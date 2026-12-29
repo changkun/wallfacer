@@ -1,5 +1,5 @@
 // A server with chats and an agent that answers when the test says so.
-import type { AttachedFile, ChatCommand, ChatMessage, ChatSession, SpecNode, WaitingChatMessage } from '../src/api/types';
+import type { AttachedFile, ChatCommand, ChatMessage, ChatSession, NewSpec, SpecNode, WaitingChatMessage } from '../src/api/types';
 import { aKept } from './files';
 import { press, Refusal, serve, settle, type Answers } from './page';
 import { aTree } from './specs';
@@ -47,6 +47,8 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     waiting: [] as (WaitingChatMessage & { thread: string })[],
     /** Why the agent will not take a message when its turn comes. */
     refuse: {} as Record<string, string>,
+    /** The spec that a message makes. */
+    makes: {} as Record<string, NewSpec>,
   };
   /** The messages that the agent was given. */
   const asked: { thread: string; text: string }[] = [];
@@ -60,7 +62,8 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     state.busy = thread;
     output = [];
     asked.push({ thread, text });
-    (state.messages[thread] ??= []).push(message('user', text, { focused_spec: spec, files }));
+    const made = state.makes[text];
+    (state.messages[thread] ??= []).push(message('user', text, { focused_spec: made?.path ?? spec, files, ...(made && { new_specs: [made] }) }));
     touch(thread);
   }
   function next() {

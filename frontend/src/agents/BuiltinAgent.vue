@@ -3,15 +3,18 @@
 import { computed, ref } from 'vue';
 import type { Agent, Flow } from '../api/types';
 import { workflowLink } from '../lib/links';
+import { useTaskStore } from '../stores/tasks';
+import TaskRuns from '../task/TaskRuns.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { FILES, filesOf } from './agentForm';
 import { alone } from './definitions';
 import TryDialog from './TryDialog.vue';
-import WorkflowRuns from './WorkflowRuns.vue';
+import { runsOf } from './usage';
 
 const props = defineProps<{ agent: Agent; usedBy: Flow[] }>();
 const emit = defineEmits<{ copy: [] }>();
 
+const tasks = useTaskStore();
 const files = computed(() => FILES.find((f) => f.value === filesOf(props.agent))!.label);
 const trying = ref(false);
 </script>
@@ -33,7 +36,7 @@ const trying = ref(false);
       <dd v-else>None</dd>
     </dl>
     <template v-if="!agent.every_task">
-      <WorkflowRuns :workflow="alone(agent.slug)" />
+      <TaskRuns :runs="runsOf(tasks.tasks, alone(agent.slug))" />
       <TryDialog v-if="trying" :workflow="alone(agent.slug)" :name="agent.title" @close="trying = false" @started="trying = false" />
     </template>
   </PageFrame>

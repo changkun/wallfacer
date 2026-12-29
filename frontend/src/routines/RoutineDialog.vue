@@ -3,17 +3,20 @@
 // routine at a time.
 import { computed, ref } from 'vue';
 import type { Task } from '../api/types';
+import { firstLine } from '../lib/plainText';
 import { useProjectsStore } from '../projects/projects';
 import { useUnsaved } from '../settings/unsaved';
 import { problemOf, routineOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
+import TaskRuns from '../task/TaskRuns.vue';
+import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
-import type { RoutineTimes } from './schedule';
+import TitleField from '../ui/TitleField.vue';
+import { runsOf, type RoutineTimes } from './schedule';
 import { emptyRoutine, routineChanges, routineFormOf } from './routineForm';
-import { useWorkflowOf } from './workflow';
 import { call, type BodyOf } from '../stores/call';
 
 const props = defineProps<{
@@ -25,13 +28,15 @@ const emit = defineEmits<{ close: [] }>();
 const EXAMPLE = 'Review the repository for the three highest-impact improvements and create a task for each.';
 
 const dialog = useDialogStore();
-const workflowOf = useWorkflowOf();
 const projects = useProjectsStore();
+const tasks = useTaskStore();
 const start = () => (props.routine ? routineFormOf(props.routine) : emptyRoutine(projects.forNew));
 const before = ref(start());
 const form = ref(start());
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
 
+/** Without a name of its own it has the first line of what it does. */
+const usualName = computed(() => firstLine(form.value.task.prompt));
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before.value));
 const problem = computed(() => problemOf(form.value.task) || fields.value?.problem || '');
 
@@ -74,14 +79,11 @@ function useExample() {
     open :title="routine ? 'Edit routine' : 'New routine'" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
     @close="emit('close')"
   >
-    <label class="routine-dialog__name">
-      <span>Name</span>
-      <input v-model="form.title" type="text" class="field" placeholder="First line of the prompt" autocomplete="off" @keydown.enter="save">
-    </label>
-    <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" @submit="save" />
-    <p v-if="routine" class="routine-dialog__fixed">
-      Workflow: {{ workflowOf(routine) }}<template v-if="routine.tags?.length"> · Tags: {{ routine.tags.join(', ') }}</template>
-    </p>
+    <div class="routine-dialog">
+      <TitleField v-model="form.title" label="Name" :placeholder="usualName" @keydown.enter="save" />
+      <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" @submit="save" />
+    </div>
+    <TaskRuns v-if="routine" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Last runs" />
     <template #foot>
       <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>
       <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
@@ -93,21 +95,15 @@ function useExample() {
 </template>
 
 <style scoped>
-.routine-dialog__name {
+.routine-dialog {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-bottom: 12px;
+  gap: 4px;
+  min-height: 100%;
 }
-.routine-dialog__name > span {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
-}
-.routine-dialog__fixed {
-  margin: 14px 0 0;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
+.routine-dialog > :last-child {
+  flex: 1;
+  min-height: 0;
 }
 .routine-dialog__error {
   flex: 1 1 200px;

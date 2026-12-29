@@ -95,7 +95,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if err != nil {
 		return false // it was deleted
 	}
-	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.NotChecked > 0 || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
+	if ready, _ := b.readyToSubmit(t); !ready || t.Evidence.LacksSomething() || b.lacksReview(t, false) || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
 		return false
 	}
 	ready, untested := b.readyToSubmit(t) // by the switches as they are now

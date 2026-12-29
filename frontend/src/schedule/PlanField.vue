@@ -13,7 +13,11 @@ import AppSelect from '../ui/AppSelect.vue';
 import PlanSteps, { type Steps } from './PlanSteps.vue';
 import { NO_REMINDER, reminders } from './reminders';
 
-const props = defineProps<{ event: PlannedEvent }>();
+const props = defineProps<{
+  event: PlannedEvent;
+  /** Whether its task has started. What is planned for that is then only for others of its series. */
+  started?: boolean;
+}>();
 const emit = defineEmits<{ saved: [] }>();
 
 const workspace = useOpenWorkspaceStore();
@@ -58,9 +62,9 @@ function setSteps(change: Steps) {
       <span>Reminder</span>
       <AppSelect :model-value="remind" :options="choices" aria-label="Reminder" small :disabled="saving.busy()" @update:model-value="setReminder" />
     </div>
-    <PlanSteps class="plan-field__steps" :steps="plan ?? {}" :busy="saving.busy()" @change="setSteps" />
-    <p v-if="plan && notificationsRefused" class="plan-field__note">
-      Notifications are blocked in this browser. Allow them in the browser’s settings.
+    <PlanSteps class="plan-field__steps" :steps="plan ?? {}" :without-task="started && !(event.occurrence && reach === 'all')" :busy="saving.busy()" @change="setSteps" />
+    <p v-if="plan?.remind !== undefined && notificationsRefused" class="plan-field__note">
+      Notifications are blocked in this browser. <RouterLink class="link" to="/settings?tab=notifications">Settings</RouterLink>
     </p>
     <p v-if="elsewhere" class="plan-field__note">Set up in workspace {{ elsewhere }}. A change moves it to this workspace.</p>
   </section>

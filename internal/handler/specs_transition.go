@@ -33,6 +33,8 @@ var (
 		"A spec below this one is not complete yet. Finish or archive it first.")
 	failSpecHasHeader = newFailure(http.StatusUnprocessableEntity, "spec_has_header",
 		"This document is already a spec.")
+	failSpecDependencyMissing = newFailure(http.StatusUnprocessableEntity, "spec_dependency_missing",
+		"This spec depends on a file that is not found. Correct its path in the header.")
 	failSpecNotSaved = newFailure(http.StatusInternalServerError, "spec_not_saved",
 		"The spec could not be saved. Check the permissions of its folder.")
 )
@@ -62,9 +64,11 @@ type specTransitionResponse struct {
 type specAction func(b *Board, ctx context.Context, f spec.File) (spec.Status, error)
 
 var specActions = map[string]specAction{
-	"validate": setSpecStatus(spec.StatusValidated),
-	"stale":    setSpecStatus(spec.StatusStale),
-	"unstale":  setSpecStatus(spec.StatusDrafted, spec.StatusStale),
+	"validate": func(b *Board, ctx context.Context, f spec.File) (spec.Status, error) {
+		return spec.StatusValidated, f.Validate(ctx, b.specPlaces())
+	},
+	"stale":   setSpecStatus(spec.StatusStale),
+	"unstale": setSpecStatus(spec.StatusDrafted, spec.StatusStale),
 	"dismiss-stale": func(_ *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return f.ConfirmCurrent(ctx)
 	},
@@ -83,7 +87,7 @@ var specActions = map[string]specAction{
 		if err := f.Unarchive(ctx); err != nil {
 			return "", err
 		}
-		live, _ := spec.Find([]string{f.Folder}, f.Path)
+		live, _ := spec.Find([]spec.Place{f.Place}, f.Path)
 		s, err := live.Read()
 		if err != nil {
 			return "", err
@@ -105,25 +109,25 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	folders, ok := b.requireSpecFolders(w, r, req.Workspace)
+	places, ok := b.requireSpecPlaces(w, r, req.Workspace)
 	if !ok {
 		return
 	}
-	defer b.sharesSpecs(r.Context(), folders)()
+	defer b.sharesSpecs(r.Context(), places)()
 	switch act := specActions[req.Action]; {
 	case req.Action == "dispatch":
-		answer, refused := b.dispatchSpecs(r.Context(), folders, req.Paths, req.Run)
+		answer, refused := b.dispatchSpecs(r.Context(), places, req.Paths, req.Run)
 		if refused != nil {
 			refused.answer(w, r)
 			return
 		}
 		reply.JSON(w, http.StatusCreated, answer)
 	case req.Action == "undispatch":
-		b.undispatchSpecs(w, r, folders, req)
+		b.undispatchSpecs(w, r, places, req)
 	case act == nil:
 		failWith(w, r, failSpecAction, nil, map[string]any{"action": req.Action})
 	default:
-		status, refused := b.actOnSpec(r.Context(), folders, req.Path, act)
+		status, refused := b.actOnSpec(r.Context(), places, req.Path, act)
 		if refused != nil {
 			refused.answer(w, r)
 			return
@@ -132,12 +136,12 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// actOnSpec takes a step with the spec at path, in the first of the folders that has it.
-func (b *Board) actOnSpec(ctx context.Context, folders []string, path string, act specAction) (spec.Status, *refusal) {
+// actOnSpec takes a step with the spec at path, in the first of the places that has it.
+func (b *Board) actOnSpec(ctx context.Context, places []spec.Place, path string, act specAction) (spec.Status, *refusal) {
 	if path == "" {
 		return "", &refusal{failure: failSpecPathMissing}
 	}
-	f, found := spec.Find(folders, path)
+	f, found := spec.Find(places, path)
 	if !found {
 		return "", &refusal{failure: failSpecNotFound}
 	}
@@ -148,21 +152,22 @@ func (b *Board) actOnSpec(ctx context.Context, folders []string, path string, ac
 	return status, nil
 }
 
-// requireSpecFolders returns the folders of the workspace to look for specs in:
-// the named one, or all of them. It answers the request when it returns false.
-func (b *Board) requireSpecFolders(w http.ResponseWriter, r *http.Request, named string) ([]string, bool) {
-	folders := b.Folders()
-	switch {
-	case len(folders) == 0:
+// requireSpecPlaces returns where to look for the specs of a request: at those of the named
+// folder, or of all folders. It answers the request when it returns false.
+func (b *Board) requireSpecPlaces(w http.ResponseWriter, r *http.Request, named string) ([]spec.Place, bool) {
+	places := b.specPlaces()
+	switch i := slices.IndexFunc(places, func(p spec.Place) bool { return p.Folder == named }); {
+	case len(places) == 0:
 		fail(w, r, failNoWorkspace, nil)
 		return nil, false
 	case named == "":
-		return folders, true
-	case !slices.Contains(folders, named):
+		return places, true
+	case i < 0:
 		fail(w, r, failFolderNotInWorkspace, nil)
 		return nil, false
+	default:
+		return places[i : i+1], true
 	}
-	return []string{named}, true
 }
 
 // openTaskError is returned for a spec whose task is not finished.
@@ -206,6 +211,11 @@ func specRefusal(err error) *refusal {
 	}
 	if unreadable, ok := errors.AsType[*spec.UnreadableError](err); ok {
 		return &refusal{failure: failSpecUnreadable, cause: err, details: map[string]any{"spec_path": unreadable.Path}}
+	}
+	if missing, ok := errors.AsType[*spec.MissingDependencyError](err); ok {
+		return &refusal{failure: failSpecDependencyMissing, cause: err, details: map[string]any{
+			"spec_path": missing.Path, "missing": missing.Names,
+		}}
 	}
 	if open, ok := errors.AsType[*openTaskError](err); ok {
 		return &refusal{failure: failSpecTaskOpen, cause: err, details: map[string]any{

@@ -46,9 +46,9 @@ const TODAY = [
           TESTS, PASSED,
         ],
         phases: [
-          ['Read the spec and the client', 'The client of the identity server could already send a form and read a refusal.', 'Found that the loop for the token was missing'],
-          ['Ask for the code and the token', 'Added the request for a code and the loop that waits for the token.', 'Added internal/oauth/devicecode.go', 'Corrected the interval after a first test failed'],
-          ['Add the command', 'tally login prints the address and the code and saves the token.', 'Added internal/cli/auth.go'],
+          ['Read the spec and the client', 'The client of the identity server could already send a form and read a refusal.'],
+          ['Ask for the code and the token', 'Added the request for a code and the loop that waits for the token.'],
+          ['Add the command', 'tally login prints the address and the code and saves the token.'],
         ],
       },
       {
@@ -60,12 +60,12 @@ const TODAY = [
           ['run', 'go test -count=20 ./internal/oauth', 'Run the tests of the sign-in 20 times'],
           ['edit', 'docs/usage.md', '| `tally start', '| `tally login` | Signs you in. |'], TESTS, PASSED,
         ],
-        phases: [['Take the waiting out of the tests', 'The tests record how long the program would wait. All of them take 40 milliseconds.', 'Replaced the waiting in the tests', 'Added tally login to docs/usage.md']],
+        phases: [['Take the waiting out of the tests', 'The tests record how long the program would wait. All of them take 40 milliseconds.']],
       },
       {
         kind: 'test', minutes: 6, cost: 0.31, pause: 9, answer: text('sign-in-test'),
         steps: [['run', 'go vet ./...', 'Look for mistakes that the compiler accepts'], ['run', 'go test -v ./internal/oauth', 'Run the tests of the sign-in'], ['search', 'Fprint', 'internal/cli'], ['run', 'go run . login', 'Sign in by hand at a server that refuses']],
-        phases: [['Check the requirements', 'Ran the tests and signed in by hand at a server that refuses. All requirements hold.', 'Read every place that prints something']],
+        phases: [['Check the requirements', 'Ran the tests and signed in by hand at a server that refuses. All requirements hold.']],
       },
     ],
   },
@@ -94,14 +94,14 @@ const TODAY = [
           ['run', 'go test ./internal/report', 'Run the tests of the report'], TESTS, PASSED,
         ],
         phases: [
-          ['Split the week into days', 'The sum of a week now works for any time, so that a day and a week cannot disagree.', 'Changed internal/report/week.go'],
-          ['Write the CSV', 'Added tally export with one line for each day and project.', 'Added internal/report/csv.go', 'Added a test with a comma in a name'],
+          ['Split the week into days', 'The sum of a week now works for any time, so that a day and a week cannot disagree.'],
+          ['Write the CSV', 'Added tally export with one line for each day and project.'],
         ],
       },
       {
         kind: 'test', minutes: 7, cost: 0.24, pause: 4, answer: text('csv-test'),
         steps: [['run', 'go test -v ./internal/report', 'Run the tests of the report'], ['run', 'go run . export', 'Export three weeks of entries']],
-        phases: [['Compare with tally week', 'The hours of three weeks of entries are the same in both commands.', 'Read the exported file again']],
+        phases: [['Compare with tally week', 'The hours of three weeks of entries are the same in both commands.']],
       },
     ],
     review: {
@@ -129,7 +129,7 @@ const TODAY = [
           ['edit', 'internal/api/server.go', 'mux.HandleFunc("POST', 'mux.HandleFunc("GET /api/running"'], ['edit', 'web/index.html', '<h1>', '<p id="running" hidden></p>'],
           ['edit', 'web/app.js', 'showWeek();', 'showRunning();'], ['edit', 'web/style.css', 'td:last-child', '#running'], TESTS, PASSED,
         ],
-        phases: [['Follow the plan', 'Added the address of the API and the line on the page.', 'Changed internal/api/server.go', 'Changed the three files of the page']],
+        phases: [['Follow the plan', 'Added the address of the API and the line on the page.']],
       },
       {
         agent: ['test', 'Testing', 'passed'], kind: 'test', minutes: 6, cost: 0.19, answer: 'The line comes when an entry starts and goes away after `tally stop`.\n\n**PASS**',
@@ -155,7 +155,7 @@ const TODAY = [
     turns: [{
       minutes: 11, cost: 0.58, pause: 20, answer: '`tally logout` removes `~/.tally/token.json`. A second time it does nothing and says the same.\n\nThe identity server still accepts the old token until it expires. Shall I also tell it that the token is no longer used?',
       steps: [['read', 'specs/api/sign-out.md'], ['read', 'internal/cli/auth.go'], ['edit', 'internal/cli/auth.go', 'func login(', 'func logout('], ['write', 'internal/cli/auth_test.go', 'package cli'], ['run', 'go test ./internal/cli', 'Run the tests of the command line'], TESTS, PASSED],
-      phases: [['Remove the token', 'tally logout removes the file. Doing it twice is no error.', 'Changed internal/cli/auth.go', 'Added a test that signs out twice']],
+      phases: [['Remove the token', 'tally logout removes the file. Doing it twice is no error.']],
     }],
   },
   {
@@ -164,7 +164,7 @@ const TODAY = [
     turns: [{
       minutes: 9, cost: 0.37, answer: 'API Error: the model is overloaded. Please try again later.',
       steps: [['read', 'internal/report/week.go'], ['write', 'internal/report/tags.go', 'package report'], ['say', 'The sum by tag is there. Next is the option of the command.'], ['read', 'internal/cli/week.go']],
-      phases: [['Add up by tag', 'The sum by tag is written. The agent stopped before it came to the command.', 'Added internal/report/tags.go']],
+      phases: [['Add up by tag', 'The sum by tag is written. The agent stopped before it came to the command.']],
     }],
     failure: { category: 'agent_error', text: 'API Error: the model is overloaded. Please try again later.' },
   },
@@ -181,7 +181,7 @@ const TODAY = [
     turns: [{
       minutes: 7, cost: 0.29, pause: 16, answer: 'Added `docs/backup.md` with four steps. I followed them once with a file of my own.',
       steps: [['read', 'internal/entries/backup.go'], ['run', 'go run . list', 'Look at the entries'], ['write', 'docs/backup.md', '# Going back to an earlier copy']],
-      phases: [['Try it and write it down', 'Went back to an earlier copy once and wrote down the four steps.', 'Added docs/backup.md']],
+      phases: [['Try it and write it down', 'Went back to an earlier copy once and wrote down the four steps.']],
     }],
   },
 ];

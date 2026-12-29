@@ -94,9 +94,8 @@ func filterByFailureCategory(tasks []store.Task, cat store.FailureCategory) []st
 }
 
 // CreateTask creates a new task, with everything the request asks for or, when some of it
-// cannot be used, not at all. It is in the backlog unless it is to start and there is room for
-// one more. For a proposal of a chat that is a
-// task already it answers with that one.
+// cannot be used, not at all. With start an agent begins with it, or it is queued while there is
+// no room for one more. For a proposal of a chat that is a task already it answers with that one.
 func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Title string `json:"title,omitzero"` // empty: one is made from the prompt
@@ -104,7 +103,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 		taskSettings
 		About    *store.About      `json:"about,omitzero"`     // what the task is for, or null
 		FromChat *store.ChatOrigin `json:"from_chat,omitzero"` // where it was proposed, or null
-		Start    bool              `json:"start,omitzero"`     // when there is room for one more
+		Start    bool              `json:"start,omitzero"`     // now, or when there is room for one more
 	}](w, r)
 	if !ok {
 		return

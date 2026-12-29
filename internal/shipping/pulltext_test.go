@@ -38,7 +38,8 @@ func TestPullText(t *testing.T) {
 		"a test that failed":   {task: store.Task{CommitMessage: "count", LastTestResult: "fail"}, title: "count"},
 		"no commit message":    {task: store.Task{Title: "Signs", Prompt: "count signs"}, title: "Signs"},
 		"nothing but a prompt": {task: store.Task{Prompt: "  count signs\nand more"}, title: "count signs"},
-		"a long prompt":        {task: store.Task{Prompt: "a" + strings.Repeat("世", 100)}, title: "a" + strings.Repeat("世", 71)},
+		"a long prompt":        {task: store.Task{Prompt: "a" + strings.Repeat("世", 100)}, title: "a" + strings.Repeat("世", 70) + "…"},
+		"a long title":         {task: store.Task{Title: "a" + strings.Repeat("世", 100)}, title: "a" + strings.Repeat("世", 71)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

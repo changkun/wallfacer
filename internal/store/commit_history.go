@@ -15,38 +15,22 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// TaskCommit preserves a commit as first observed, before an agent amend,
-// task rebase, or snapshot cleanup can make its object unreachable.
-// Patches live in task blobs, never in the board's Task payload.
+// TaskCommit is a commit of a task with its patch, which stays when the working copy and with
+// it the commit itself is gone. Patches live in task blobs, never in the board's Task payload.
 //
 //ts:export
 type TaskCommit struct {
-	Repository     string    `json:"repository"`
-	Hash           string    `json:"hash"`
-	Subject        string    `json:"subject"`
-	Author         string    `json:"author"`
-	AuthoredAt     time.Time `json:"authored_at"`
-	Attempt        int       `json:"attempt"`
-	Turn           int       `json:"turn"`
-	Patch          string    `json:"patch"`
-	PatchTruncated bool      `json:"patch_truncated,omitzero"`
-}
-
-// MergeTaskCommits preserves the first observation of each repository/hash.
-func MergeTaskCommits(saved, discovered []TaskCommit) []TaskCommit {
-	merged := append([]TaskCommit{}, saved...)
-	seen := make(map[string]bool, len(saved))
-	for _, c := range saved {
-		seen[c.Repository+"\x00"+c.Hash] = true
-	}
-	for _, c := range discovered {
-		key := c.Repository + "\x00" + c.Hash
-		if !seen[key] {
-			merged = append(merged, c)
-			seen[key] = true
-		}
-	}
-	return merged
+	Repository string    `json:"repository"`
+	Hash       string    `json:"hash"`
+	Subject    string    `json:"subject"`
+	Author     string    `json:"author"`
+	AuthoredAt time.Time `json:"authored_at"`
+	Attempt    int       `json:"attempt"`
+	// Landing is how often work of the task had landed before.
+	Landing        int    `json:"landing,omitzero"`
+	Turn           int    `json:"turn"`
+	Patch          string `json:"patch"`
+	PatchTruncated bool   `json:"patch_truncated,omitzero"`
 }
 
 func (s *Store) readTaskCommits(id uuid.UUID) ([]TaskCommit, error) {
@@ -74,23 +58,14 @@ func (s *Store) GetTaskCommits(id uuid.UUID) ([]TaskCommit, error) {
 	return s.readTaskCommits(id)
 }
 
-// AppendTaskCommits atomically adds new observations without rewriting the
-// attribution or patches of commits captured during earlier turns or retries.
-func (s *Store) AppendTaskCommits(id uuid.UUID, commits []TaskCommit) error {
+// SaveTaskCommits replaces the commits of a task.
+func (s *Store) SaveTaskCommits(id uuid.UUID, commits []TaskCommit) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.tasks[id]; !ok {
 		return fmt.Errorf("task %s not found", id)
 	}
-	saved, err := s.readTaskCommits(id)
-	if err != nil {
-		return err
-	}
-	merged := MergeTaskCommits(saved, commits)
-	if len(merged) == len(saved) {
-		return nil
-	}
-	data, err := json.Marshal(merged, jsonopt.Write)
+	data, err := json.Marshal(commits, jsonopt.Write)
 	if err != nil {
 		return err
 	}

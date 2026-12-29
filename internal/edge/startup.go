@@ -43,6 +43,7 @@ import (
 	"latere.ai/x/wallfacer/internal/running"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/slack"
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -53,7 +54,7 @@ import (
 // it fails, the workers it has started are stopped. It fails with
 // [running.Elsewhere] when a server has the same tasks already.
 func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *ServerComponents, err error) {
-	telemetryShutdown := startTelemetry(cfg.LogFormat, cfg.Version)
+	telemetryShutdown := startTelemetry(cfg)
 	if err := initConfigDir(configDir, cfg.EnvFile); err != nil {
 		return nil, err
 	}
@@ -283,11 +284,11 @@ func readSettings(configDir, envFile string) (serverSettings, error) {
 // flushes them. It runs before anything logs, and before the HTTP clients of
 // the other packages are used, which take the tracer it registers. The terminal
 // shows the same records as before.
-func startTelemetry(logFormat, version string) func(context.Context) error {
+func startTelemetry(cfg ServerConfig) func(context.Context) error {
 	base, shutdown, err := otel.Bootstrap(context.Background(), otel.Config{
 		ServiceName: "wallfacer",
-		Version:     version,
-		Stdout:      logger.NewFormatHandler(logFormat),
+		Version:     cfg.Version,
+		Stdout:      logger.NewFormatHandler(cfg.LogFormat, cfg.LogLevel),
 	})
 	logger.Adopt(base)
 	if err != nil {
@@ -336,9 +337,9 @@ func prepareStores(ctx context.Context, wsMgr *workspace.Manager, r *runner.Runn
 	retentionDays := tombstoneRetentionDays()
 	wsMgr.OnStoreOpen(func(snap workspace.Snapshot) {
 		logger.Main.Info("store loaded", "path", snap.ScopedDataDir)
-		folders := func() []string { return wsMgr.FoldersForKey(snap.Key) }
+		places := func() []spec.Place { return wsMgr.SpecPlaces(snap.Key) }
 		//nolint:contextcheck // the hook runs when a task finishes and has no caller's context
-		snap.Store.OnDone = handler.SpecCompletionHook(folders, driftTester)
+		snap.Store.OnDone = handler.SpecCompletionHook(places, driftTester)
 		snap.Store.PurgeExpiredTombstones(retentionDays)
 		r.RecoverOrphanedTasks(ctx, snap.Store)
 	})

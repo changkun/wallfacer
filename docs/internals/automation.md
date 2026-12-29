@@ -83,7 +83,7 @@ The [day](schedule.md#the-day) shows the same needs as a list. The watcher `need
 
 Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
 
-The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`), and for a turn that another task has caused. Messages of a person, resume, sync, commit and routines are not limited by it.
+The limit holds for starting a task, by the watcher or by hand, and for a turn that another task has caused. A task that a person starts while there is no room gets the time as `queued_at` and stays in the backlog (`held.queue` in `internal/work/start.go`). The watcher `auto-promote` starts these first and in their order, also while auto-implement is off, and looks neither at their date nor at what they depend on, because the person has decided. `PATCH …/tasks/{id}` with `{"status":"backlog"}` takes the start back. Messages of a person, resume, sync, commit and routines are not limited by it.
 
 Because several workspaces work at once, one more number counts for all of them together: `WALLFACER_MAX_AGENTS`, 8 when it is not set, and 0 for no limit. It works in two places:
 
@@ -100,7 +100,11 @@ Auto-submit commits a waiting task when one of these holds:
 
 In addition, the working copies must exist. Those of repositories with a remote must be level with their target branch and free of conflicts, and no fetch may have failed in the last five minutes, because the comparison would be out of date.
 
-Work with a requirement that was not checked (`Evidence.NotChecked`) is never accepted by automation, whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). A task without a requirement, neither given nor listed by its agent, is not held up by this.
+Work that has something not checked, or not since the files have [changed](task-lifecycle.md#evidence), is never accepted by automation (`Evidence.LacksSomething`), whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). When there is no requirement either, neither given nor listed by the agent, the task has `Evidence.Nothing`, and waits too.
+
+Only a task without a changed file has nothing to show and goes on (`Task.Unchanged`). The runner sets this at the end of a run, when no working copy differs from the commit that the work begins at, and takes it back when the next run begins. So it is not set after a run that has ended with the server, nor for a task that waits since a version without evidence.
+
+A landing asks the same again of work that automation has accepted (`wantChecked`), before its first step. The agent can have changed the work since, because of a conflict or a hook that failed. The task then waits for its person with the problem `changed`, and nothing is published. So the store counts also when a run ends in the line. What a person has accepted lands as it is. A pull request of such work is not merged either as long as something in it is not checked, since the board of a team can change what is asked for (`mergePulls`); a merge that somebody has asked the host for is theirs.
 
 ## Review
 
@@ -160,7 +164,7 @@ Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinishe
 
 Oversight is the summary of what an agent did, divided into phases. It lets a person check a result without reading the whole output. `GenerateOversight` in `internal/runner/oversight.go` writes the record of the turns (`turnrecord.go`) and has the agent Oversight read it.
 
-The record has, for each turn, what the agent said, every tool with its input and its answer, and what failed. It is as complete as the events, in which a long answer of a tool lacks its middle. Each entry has a number, counted through all turns. The agent answers for each phase with the number at which it begins, a title, a sentence or two and what was notable. The time, the tools and the commands of a phase come from the record (`phasesOf`), so they are complete, and the agent does not write them out again, which would be most of what it writes. A phase has the time of its first entry and the number of its turn, by which the console puts the steps below it (`frontend/src/task/open/story.ts`). A template of the person's own can still ask for them.
+The record has, for each turn, what the agent said, every tool with its input and its answer, and what failed. It is as complete as the events, in which a long answer of a tool lacks its middle. Each entry has a number, counted through all turns. The agent answers for each phase with the number at which it begins, a title and a sentence or two. The turn and the time of that entry come from the record (`phasesOf`), and by them the console puts the steps below their phase (`frontend/src/task/open/story.ts`). The agent does not list what was read or run, which would be most of what it writes and is there already. A template of the person's own can ask for the time instead of the number.
 
 A short record stands in the prompt; a longer one is a file for each turn, see [Long Material](workspaces-and-config.md#long-material).
 

@@ -88,7 +88,7 @@ func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) erro
 	case len(task.Landing.LookedAt) == 0:
 		return forPerson(store.ProblemLook, nil, "%s must be reviewed by a person before the merge.", few(namesOf(missing)))
 	default:
-		return forPerson(store.ProblemLook, nil, "%s has changed since your review. Review it again, then accept the work.", few(namesOf(missing)))
+		return forPerson(store.ProblemLook, nil, "%s has changed since your review. Review it, then %s.", few(namesOf(missing)), l.mergeAgain())
 	}
 }
 

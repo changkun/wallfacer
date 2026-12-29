@@ -263,9 +263,11 @@ func TestDone_AnAgentReads(t *testing.T) {
 	refuses := says("The word is spelled wrong.\n\nFAIL")
 	refuses.Files = map[string]string{"left.txt": "mine", "work.txt": "changed by the reader", "README.md": "mine"}
 	refuses.Git = [][]string{{"add", "left.txt"}, {"commit", "-m", "mine"}}
-	const shown = `{"requirements": [{"given": 1, "by": "output", "run": "cat work.txt", "after": "teh"}]}`
+	shown := func(word string) string {
+		return `{"requirements": [{"given": 1, "by": "output", "run": "cat work.txt", "after": "` + word + `"}]}`
+	}
 	b := whenDone(t, []hooks.Hook{{Ask: "Look for spelling mistakes.", Name: "Spelling"}, {Run: command + " unit", Name: "Unit tests"}},
-		[]reply{refuses, says("All is well.\n\n**PASS**")}, []reply{showing("wrote it", shown, map[string]string{"work.txt": "teh"}), showing("spelled it", shown, map[string]string{"work.txt": "the"})}, repo)
+		[]reply{refuses, says("All is well.\n\n**PASS**")}, []reply{showing("wrote it", shown("thee"), map[string]string{"work.txt": "thee"}), showing("spelled it", shown("the"), map[string]string{"work.txt": "the"})}, repo)
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "write the word", Criteria: "It is English"})
 	task = b.run(task)
 
@@ -305,7 +307,7 @@ func TestDone_AnAgentChangesTheWork(t *testing.T) {
 	repo := runner.NewRepo(t)
 	command, ran := tracing(t, repo, `test "$(cat work.txt)" = short`)
 	b := whenDone(t, []hooks.Hook{{Run: command + " unit", Name: "Unit tests"}, {Ask: "Look again.", Name: "Look"}, {Ask: "Make it shorter.", Name: "Simplify", Changes: true}},
-		[]reply{edits("It is short now.\nPASS", "work.txt", "short"), says("PASS")}, []reply{edits("wrote it", "work.txt", "long"), says("nothing new")}, repo)
+		[]reply{edits("It is short now.\nPASS", "work.txt", "short"), says("PASS")}, []reply{edits("wrote it", "work.txt", "long"), says("checked it again"), says("nothing new")}, repo)
 	task := b.run(b.begin())
 	wantWaits(t, task, "Simplify: passed, Unit tests: passed, Look: passed")
 	if asked := b.told(1); !strings.Contains(asked, "You may change files") {
@@ -317,8 +319,31 @@ func TestDone_AnAgentChangesTheWork(t *testing.T) {
 	if said := b.events(task, store.EventTypeSystem); !strings.Contains(said, "`Simplify` changed work.txt.") {
 		t.Errorf("the history does not name the files: %s", said)
 	}
-	if b.tell(task, "why?"); ran() != "unit" || len(b.taskLaunches()) != 4 {
+	if b.tell(task, "why?"); ran() != "unit" || len(b.taskLaunches()) != 5 {
 		t.Errorf("ran %s, and %d turns", ran(), len(b.taskLaunches()))
+	}
+}
+
+// What the agent of the task has checked before another one changed its work, it checks again. A
+// command such as a formatter does not change what the work does.
+func TestDone_WhatWasCheckedIsCheckedAgain(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	shown := func(word string) string {
+		return `{"requirements": [{"given": 1, "by": "output", "run": "cat work.txt", "after": "` + word + `"}]}`
+	}
+	command, ran := tracing(t, repo, `cp work.txt tidy.txt; test "$(cat work.txt)" = shorter`)
+	b := whenDone(t, []hooks.Hook{{Run: command + " format", Name: "Format"}, {Ask: "Make it shorter.", Name: "Simplify", Changes: true}},
+		[]reply{edits("It is short now.\nPASS", "work.txt", "short")},
+		[]reply{showing("wrote it", shown("long"), map[string]string{"work.txt": "long"}), showing("checked it", shown("shorter"), map[string]string{"work.txt": "shorter"})}, repo)
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "write it", Criteria: "It is there"}))
+
+	wantWaits(t, task, "Simplify: passed, Format: passed")
+	if asked := b.told(2); !strings.Contains(asked, asksForEvidence) || !strings.Contains(asked, "1. It is there: The files have changed since it was checked.") {
+		t.Errorf("the agent of the task is told %q", asked)
+	}
+	if got := b.evidenceOf(task); len(b.taskLaunches()) != 3 || task.Evidence.LacksSomething() || strings.Contains(got, "(old)") || ran() != "format" {
+		t.Errorf("after %d turns and %q the evidence is %s", len(b.taskLaunches()), ran(), got)
 	}
 }
 

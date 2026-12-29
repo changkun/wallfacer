@@ -16,4 +16,4 @@ export const titleOf = (task: SharedTask) => task.title || 'Untitled task';
 export const isMine = (r: SharedRemark, { person }: ShownTask, me: string | undefined) => (r.person || person.id) === me;
 
 /** What the person of the task has to do with it, for the one who looks. */
-export const needs = ({ task, person }: ShownTask, me: string | undefined) => (task.needs_person ? `Needs ${person.id === me ? 'you' : person.name}` : '');
+export const needs = ({ task, person }: ShownTask, me: string | undefined) => (task.needs_person ? `Waiting for ${person.id === me ? 'you' : person.name}` : '');

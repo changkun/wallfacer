@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -167,39 +166,16 @@ func TestEdge_SummaryByATemplateOfOnesOwn(t *testing.T) {
 	}
 }
 
-// TestEdge_ASummaryKnowsWhatWasRun checks that a phase has the time, the tools and all the
-// commands of what it covers. They are taken from the record: an agent that copies them needs
-// ten times as long for a summary, and leaves some out.
-func TestEdge_ASummaryKnowsWhatWasRun(t *testing.T) {
+// TestEdge_APhaseHasTheTurnInWhichItBegan checks in which turn a phase begins, for the numbers
+// that an agent answers.
+func TestEdge_APhaseHasTheTurnInWhichItBegan(t *testing.T) {
 	t.Parallel()
-	ran := func(command string) string {
-		return fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":%q}}]}}`, command)
-	}
-	read := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"a.go"}}]}}`
-	turns := [][]string{{ran("ls"), read, ran("go test ./...")}, {ran("go test ./..."), spoke("Done.")}}
-	for name, tc := range map[string]struct {
-		answer string
-		want   []store.OversightPhase
-	}{
-		"where each begins": {
-			`{"phases":[{"begins":1,"title":"Looked"},{"begins":3,"title":"Tested","actions":["a.go"]}]}`,
-			[]store.OversightPhase{
-				{Turn: 1, Title: "Looked", ToolsUsed: []string{"Bash", "Read"}, Commands: []string{"ls"}},
-				{Turn: 1, Title: "Tested", ToolsUsed: []string{"Bash"}, Commands: []string{"go test ./...", "go test ./..."}, Actions: []string{"a.go"}},
-			},
-		},
-		"the start is not said": {
-			`{"phases":[{"begins":2,"title":"All"}]}`,
-			[]store.OversightPhase{{Turn: 1, Title: "All", ToolsUsed: []string{"Bash", "Read"}, Commands: []string{"ls", "go test ./...", "go test ./..."}}},
-		},
-		"a number that there is not": {
-			`{"phases":[{"begins":1,"title":"All"},{"begins":99,"title":"More"}]}`,
-			[]store.OversightPhase{{Turn: 1, Title: "All", ToolsUsed: []string{"Bash", "Read"}, Commands: []string{"ls", "go test ./...", "go test ./..."}}, {Title: "More"}},
-		},
-		"in the words of an earlier prompt": {
-			`{"phases":[{"title":"All","tools_used":["Read"],"commands":["ls"]}]}`,
-			[]store.OversightPhase{{Title: "All", ToolsUsed: []string{"Read"}, Commands: []string{"ls"}}},
-		},
+	turns := [][]string{{spoke("I look."), spoke("I test.")}, {spoke("Done.")}}
+	for name, tc := range map[string]struct{ answer, want string }{
+		"each where it begins":             {`{"phases":[{"begins":1,"title":"Looked"},{"begins":3,"title":"Ended"}]}`, "Looked in 1, Ended in 2"},
+		"the first has all from the start": {`{"phases":[{"begins":3,"title":"All"}]}`, "All in 1"},
+		"a number that there is not":       {`{"phases":[{"begins":1,"title":"All"},{"begins":99,"title":"More"}]}`, "All in 1, More in 0"},
+		"in the words of another prompt":   {`{"phases":[{"title":"All","actions":["Read a.go"]}]}`, "All in 0"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -207,12 +183,16 @@ func TestEdge_ASummaryKnowsWhatWasRun(t *testing.T) {
 			task := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{})
 			b.did(task, harness.Claude, turns...)
 			b.GenerateOversight(task.ID)
-			got, err := b.store.GetOversight(task.ID)
-			for i := range got.Phases {
-				got.Phases[i].Timestamp = time.Time{} // see TestEdge_APhaseHasTheTimeAtWhichItBegan
+			summary, err := b.store.GetOversight(task.ID)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if err != nil || !reflect.DeepEqual(got.Phases, tc.want) {
-				t.Errorf("phases = %+v, %v; want %+v", got.Phases, err, tc.want)
+			var got []string
+			for _, p := range summary.Phases {
+				got = append(got, fmt.Sprintf("%s in %d", p.Title, p.Turn))
+			}
+			if got := strings.Join(got, ", "); got != tc.want {
+				t.Errorf("the phases are %q, want %q", got, tc.want)
 			}
 		})
 	}

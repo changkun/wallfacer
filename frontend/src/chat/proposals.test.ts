@@ -80,6 +80,13 @@ describe('a proposed task', () => {
     expect(row().textContent).toContain('Waiting');
   });
 
+  it('starts next when there is no room for it now', async () => {
+    await open({ 'POST /tasks': made({ queued_at: '2026-12-25T10:00:00Z' }) });
+    await press('Start');
+    expect(row().textContent).toContain('Starts next');
+    expect(useToastStore().toasts).toEqual([]);
+  });
+
   it('can wait on the board', async () => {
     const { server } = await open({ 'POST /tasks': made() });
     await press('Add to board');

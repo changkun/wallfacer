@@ -6,6 +6,7 @@ import { useConnection } from '../lib/connection';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
+import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
 import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
@@ -389,7 +390,7 @@ describe('the settings of a workspace', () => {
   it('adds a folder, and says so beside the field when that is not possible', async () => {
     const { server } = await dialog({
       'PUT /api/workspaces/two': ({ folders }: { folders: string[] }) => ({
-        '~/lib': { ...two, folders: ['/Users/me/lib', '/Users/me/site'] }, '~/site': two,
+        '~/lib': named('two', 'site', ['/Users/me/lib', '/Users/me/site']), '~/site': two,
       })[folders.at(-1)!] ?? new Refusal(400, 'There is no folder at this path.', 'folder_not_found'),
     });
     const path = document.querySelector<HTMLInputElement>('.folder-chooser input')!;
@@ -481,7 +482,7 @@ describe('the settings of a workspace', () => {
   });
 
   it('lets one repository differ, and follow the others again', async () => {
-    const both = { ...two, folders: ['/srv/api', '/srv/web'], shipping: { land: 'push', release: 'none', command: '' } as const };
+    const both = { ...named('two', 'site', ['/srv/api', '/srv/web']), shipping: { land: 'push', release: 'none', command: '' } as const };
     useWorkspacesStore().workspaces = [both];
     const { server } = await dialog({ 'PUT /api/workspaces/two': ({ shipping_of }: Partial<Workspace>) => ({ ...both, shipping_of }) });
     await press('Override for a repository');
@@ -496,6 +497,27 @@ describe('the settings of a workspace', () => {
       { shipping_of: {} },
     ]);
     expect(document.querySelector('section[aria-label="web"]')).toBeNull();
+  });
+
+  it('asks before a folder goes that has specs in the app', async () => {
+    const both = named('two', 'site', ['/srv/api', '/srv/web']);
+    both.specs_at['/srv/web'] = { folder: '', dir: '/kept/specs/web/specs', kept: 2 };
+    useWorkspacesStore().workspaces = [both];
+    const { server } = await dialog({ 'PUT /api/workspaces/two': two });
+    await press('Remove /srv/web');
+    expect(alerts()).toEqual([expect.stringContaining('2 specs in the app will be hidden until you add the folder again.')]);
+    expect(server.sent('PUT /api/workspaces/two')).toEqual([]);
+    await press('Remove');
+    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ folders: ['/srv/api'] }]);
+  });
+
+  it('says how many specs a deleted workspace takes along, without those that another one has', async () => {
+    const both = named('two', 'site', ['/srv/api', '/srv/web']);
+    for (const folder of both.folders) both.specs_at[folder] = { folder: '', dir: `/kept/specs/${folder}/specs`, kept: 2 };
+    useWorkspacesStore().workspaces = [both, named('one', 'api', ['/srv/api'])];
+    await dialog({});
+    await press(/^Delete workspace/);
+    expect(useDialogStore().active?.message).toContain('its tasks, chats, notes, working copies and 2 specs in the app.');
   });
 
   it('never takes the last folder away', async () => {

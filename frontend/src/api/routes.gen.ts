@@ -148,6 +148,7 @@ import type {
   SpecTransitionResult,
   SpecTree,
   SpecUndispatchResult,
+  SpecsChoice,
   SpeechBy,
   SpeechSettings,
   StatsResponse,
@@ -262,12 +263,17 @@ export interface Routes {
       max_parallel?: unknown;
       max_test_parallel?: unknown;
       max_turns_alone?: unknown;
-      /** ShippingOf replaces the choices of all repositories that differ, and so does HooksOf. */
+      /**
+       * ShippingOf replaces the choices of all repositories that differ, and so do HooksOf and
+       * SpecsOf.
+       */
       shipping?: Shipping | null;
       shipping_of?: Record<string, Shipping>;
       /** of all moments */
       hooks?: Hooks;
       hooks_of?: Record<string, Hooks>;
+      specs?: SpecsChoice | null;
+      specs_of?: Record<string, SpecsChoice>;
       recorded?: boolean | null;
       /** all of them */
       look_at?: Paths;
@@ -290,6 +296,16 @@ export interface Routes {
   /** Open a workspace, remember it as the one opened last, and return what GetWorkspace does. Nobody else's window changes. */
   'POST /api/workspaces/{id}/open': {
     answer: WorkspaceState;
+  };
+  /** Write the specs that the app has of a repository into a folder of it, and commit them there. All of them, or none. */
+  'POST /api/workspaces/{id}/move-specs': {
+    body: {
+      /** the folder of the workspace */
+      repository: string;
+      /** in the repository */
+      folder: string;
+    };
+    answer: Workspace;
   };
   /** Get a workspace: its folders, its limit of parallel tasks, its automation switches and the state of its watchers. */
   'GET ': {
@@ -1351,7 +1367,7 @@ export interface Routes {
       about?: TaskAbout | null;
       /** where it was proposed, or null */
       from_chat?: ChatOrigin | null;
-      /** when there is room for one more */
+      /** now, or when there is room for one more */
       start?: boolean;
     };
     answer: Task;
@@ -1361,8 +1377,8 @@ export interface Routes {
     body: {
       tasks?: BatchTaskInput[];
       /**
-       * Start has an agent begin with each of them, as far as there is room. What a task depends
-       * on does not hold it up then, as with any start by a person.
+       * Start has an agent begin with each of them, now or when there is room for it. What a task
+       * depends on does not hold it up then, as with any start by a person.
        */
       start?: boolean;
     };
@@ -1556,7 +1572,7 @@ export interface Routes {
     };
     answer: StatusAnswer;
   };
-  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, and that it goes into a pull request. */
+  /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along, that it goes into a pull request, and that the changes of the person are committed first that kept it from being merged. */
   'POST /tasks/{id}/done': {
     body?: {
       message?: string;
@@ -1566,6 +1582,11 @@ export interface Routes {
       anyway?: RuleExcuse[];
       /** PullRequest has the work go into a pull request, whatever the workspace has chosen. */
       pull_request?: boolean;
+      /**
+       * CommitChanges has the person's own changes committed first that kept the work from
+       * being merged, the files that the task has named.
+       */
+      commit_changes?: boolean;
     };
     answer: StatusAnswer;
   };

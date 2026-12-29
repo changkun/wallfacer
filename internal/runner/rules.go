@@ -52,8 +52,8 @@ func (l *landing) wantReview(task *store.Task) error {
 	if l.onHost || !task.LacksReview(l.r.rulesOf(task), !task.Landing.ByAutomation) {
 		return nil
 	}
-	return forPerson(store.ProblemReview, nil, "%s requires a review by an agent before the merge. Start a review, then accept the work again.",
-		l.r.rules.From(task.Folders(l.home.folders)...).Organization)
+	return forPerson(store.ProblemReview, nil, "%s requires a review by an agent before the merge. Start a review, then %s.",
+		l.r.rules.From(task.Folders(l.home.folders)...).Organization, l.mergeAgain())
 }
 
 // tellInstead says that an account does the work of a task in the place of the one that was

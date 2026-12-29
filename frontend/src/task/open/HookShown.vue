@@ -27,7 +27,7 @@ const again = useAction(() => call('POST /tasks/{id}/hooks/{run}/again', { id: p
     <h4 v-if="answers.length > 1">{{ a.title }}</h4>
     <HookAnswer :path="a.path" />
   </template>
-  <button v-if="repeats" type="button" class="btn sm again" :disabled="again.busy()" @click="again.run()">Run again</button>
+  <button v-if="repeats" type="button" class="btn quiet again" :disabled="again.busy()" @click="again.run()">Run again</button>
 </template>
 
 <style scoped>

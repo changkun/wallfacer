@@ -48,6 +48,15 @@ describe('the board', () => {
     expect(alerts().join()).toContain('The tasks could not be loaded. No connection.');
   });
 
+  it('leads from the limit of parallel tasks to where it is changed', async () => {
+    serve({});
+    openWorkspace('one', ['/repo'], { parallel_limit: 1 });
+    await board([{ id: 'a', status: 'in_progress' }, { id: 'b', queued_at: '2026-12-25T10:00:00Z' }]);
+    expect(column('Backlog').textContent).toContain('Starts next');
+    await press('max 1');
+    expect(useUiStore().editWorkspaceId).toBe('one');
+  });
+
   it('says which tasks are missing because they cannot be read', async () => {
     serve({});
     const missing = () => document.querySelector('section[aria-label="Tasks that cannot be read"]');

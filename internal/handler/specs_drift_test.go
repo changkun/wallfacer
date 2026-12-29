@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -34,7 +35,7 @@ func runDriftHook(t *testing.T, tester spec.DriftTester, sourceRel string, seed 
 	runGit(t, ws, "commit", "-m", "seed specs")
 
 	hook := SpecCompletionHook(
-		func() []string { return []string{ws} },
+		func() []spec.Place { return spectest.In(ws) },
 		tester,
 	)
 	hook(store.Task{
@@ -167,7 +168,7 @@ func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
 		},
 	}
 	hook := SpecCompletionHook(
-		func() []string { return []string{ws} },
+		func() []spec.Place { return spectest.In(ws) },
 		NewDriftTester(mock),
 	)
 	hook(store.Task{SpecSourcePath: "specs/source.md"})

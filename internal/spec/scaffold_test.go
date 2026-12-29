@@ -5,6 +5,7 @@ package spec
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -95,6 +96,49 @@ func TestScaffold_Defaults(t *testing.T) {
 	}
 }
 
+// The author of a spec is whom its folder names, wherever the server was started.
+func TestScaffold_AuthorOfTheFolder(t *testing.T) {
+	scaffoldChdir(t)
+	folder := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.name", "Ada"}} {
+		if out, err := exec.Command("git", append([]string{"-C", folder}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	path, err := Scaffold(ScaffoldOptions{Place: In(folder, Usual), Path: "specs/local/foo.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := ParseFile(path); err != nil || s.Author != "Ada" {
+		t.Errorf("the author is %q, %v", s.Author, err)
+	}
+	plain := filepath.Join(folder, "specs", "local", "plain.md")
+	if err := os.WriteFile(plain, []byte("# Plain\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (File{Place: In(folder, Usual), Path: "specs/local/plain.md", Abs: plain}).Adopt(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := ParseFile(plain); err != nil || s.Author != "Ada" {
+		t.Errorf("the author of a document that became a spec is %q, %v", s.Author, err)
+	}
+}
+
+// TestScaffold_WithText gives a spec that comes with its text nothing else than its heading.
+func TestScaffold_WithText(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	for path, text := range map[string]string{"specs/a/plain.md": "\n## Problem\n\nIt is slow.\n", "specs/a/headed.md": "# Speed\n\n## Problem\n\nIt is slow."} {
+		abs, err := Scaffold(ScaffoldOptions{Place: In(folder, Usual), Path: path, Title: "Speed", Body: text, Now: fixedNow})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s, err := ParseFile(abs); err != nil || strings.TrimSpace(s.Body) != "# Speed\n\n## Problem\n\nIt is slow." {
+			t.Errorf("%s has the text %q (%v)", path, s.Body, err)
+		}
+	}
+}
+
 func TestScaffold_RejectsInvalidStatus(t *testing.T) {
 	scaffoldChdir(t)
 	path := "specs/local/bad.md"
@@ -158,7 +202,8 @@ func TestScaffold_ForceOverwrites(t *testing.T) {
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "First", Now: fixedNow}); err != nil {
 		t.Fatalf("first Scaffold: %v", err)
 	}
-	if err := EnsureReadme(".", Meta{Path: path, Status: StatusVague}); err != nil {
+	writeReadme(t, ".", "# Specs\n")
+	if err := AddToRoadmap(In(".", Usual), Meta{Path: path, Status: StatusVague}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "Second", Status: StatusDrafted, Force: true, Now: fixedNow}); err != nil {
@@ -218,7 +263,7 @@ func TestScaffold_ValidatesViaSpecValidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseFile: %v", err)
 	}
-	results := validateSpec(s, dir, true, nil)
+	results := validateSpec(s, In(dir, Usual), true, nil)
 	for _, r := range results {
 		if r.Severity == SeverityError {
 			t.Errorf("validation error %q: %s", r.Rule, r.Message)

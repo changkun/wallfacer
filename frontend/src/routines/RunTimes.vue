@@ -3,7 +3,6 @@
 import { computed, ref } from 'vue';
 import type { Daily } from '../api/types';
 import { zoneHere } from '../lib/days';
-import { daily as words } from '../lib/format';
 import AppSegments from '../ui/AppSegments.vue';
 import DaysField from '../ui/DaysField.vue';
 import MinutesField from '../ui/MinutesField.vue';
@@ -27,11 +26,10 @@ const change = (part: Partial<Daily>) => { daily.value = { ...daily.value!, ...p
 
 <template>
   <div class="run-times">
-    <AppSegments v-model="way" label="Schedule" :options="WAYS" compact />
+    <AppSegments v-model="way" label="Repeat" :options="WAYS" compact />
     <template v-if="daily">
       <input type="time" class="field" :value="daily.at" aria-label="Time" @input="change({ at: ($event.target as HTMLInputElement).value })">
       <DaysField :model-value="daily.days ?? []" label="Days" @update:model-value="change({ days: $event })" />
-      <p v-if="daily.at" class="run-times__words">{{ words(daily) }}</p>
     </template>
     <MinutesField v-else v-model="every" :presets="INTERVALS" :describe="interval" label="Repeat every" block />
   </div>
@@ -46,10 +44,5 @@ const change = (part: Partial<Daily>) => { daily.value = { ...daily.value!, ...p
 }
 .run-times > .seg {
   align-self: flex-start;
-}
-.run-times__words {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
 }
 </style>

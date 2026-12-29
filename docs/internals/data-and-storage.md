@@ -4,7 +4,7 @@ This page tells you where Wallfacer keeps its tasks, what a task consists of, an
 
 Everything is a file. There is no database on a person's own machine. The package `internal/store` holds one workspace: all of its tasks in memory, and each one in a directory of its own on disk. Reads are answered from memory, and every change goes to disk first. The package comment in `internal/store/doc.go` is a good place to start reading, `internal/store/models.go` defines the data, and `internal/store/store.go` has the store itself.
 
-Two kinds of data live elsewhere. The coordination server, which a team can share, keeps comments on specs in PostgreSQL through `internal/store/postgres` (see [Authentication & Identity](auth-and-identity.md)). Specs are markdown files in the user's repository and are described in [Plan Mode & Specs](plan-mode.md).
+Two kinds of data live elsewhere. The coordination server, which a team can share, keeps comments on specs in PostgreSQL through `internal/store/postgres` (see [Authentication & Identity](auth-and-identity.md)). Specs are Markdown files in the user's repository, or beside the data of the workspaces, and are described in [Plan Mode & Specs](plan-mode.md).
 
 ## Where the Files Are
 
@@ -39,6 +39,8 @@ A file exists only when there is something to put in it. A directory with a UUID
 
 The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 
+The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.wallfacer/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
+
 Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
 ### Files of a Person
@@ -67,7 +69,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the requirements that the person has written, one per line or as any other text. Every agent that changes files, the test agent and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Steps`, `Conversations`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Steps` are the turns of the agents in this attempt, and `Conversations` where each agent goes on; `SessionID` is that of the agent that has changed the files last. See [Workflows](agents.md#workflows). |
 | Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
-| Evidence | `Evidence` | How many requirements have something to show and how many have not, right while the task waits. [Automation](automation.md#submitting) accepts nothing that was not checked. The entries are [next to the task](#records-next-to-the-task). A retry that starts afresh drops both. |
+| Evidence | `Evidence`, `Unchanged` | How many requirements have something to show and how many have not, or that nothing at all is shown; right while the task waits. `Unchanged` is that no file has changed, so that there is nothing to show. [Automation](automation.md#submitting) accepts nothing that was not checked. The entries are [next to the task](#records-next-to-the-task). A retry that starts afresh drops both. |
 | Budget | `Budget`, `WorkedMS` | Nothing is stopped by a budget. A part of it that is zero is not set. Its tokens are all input tokens, also those that were read from the cache or written to it. `WorkedMS` is counted with or without a budget, see [The Budget](task-lifecycle.md#the-budget). |
 | Messages | `Inbox`, `Told`, `Asked`, `Alone` | `Inbox` is what was said to the agent and is not answered yet, see [Messages](task-lifecycle.md#messages). `Told` names the news that it was given, so that none is said twice. `Asked` has the questions to other tasks that are open, and `Alone` counts the turns in a row that no person started, see [Messages Between Tasks](task-lifecycle.md#messages-between-tasks). |
 | Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |
@@ -103,7 +105,7 @@ These types are in `internal/store/models.go` too, except where noted.
 |---|---|---|
 | `TurnUsageRecord` | `turn-usage.jsonl` | after each turn |
 | `TaskOversight` | `oversight.json`, `oversight-test.json` | when a summary is requested, ready or failed (its `Status` says which) |
-| `TaskCommit` (`commit_history.go`) | `commit-history.json` | when a commit is first seen, so that its patch survives a rebase or the removal of the working copy |
+| `TaskCommit` (`commit_history.go`) | `commit-history.json` | after each turn, and before the work reaches its target, so that the patches survive the removal of the working copy. A commit that a rebase or an amend has written anew takes the place of the earlier one |
 | `TaskSummary` | `summary.json` | when the task becomes done, before anybody hears of it |
 | `evidence.Entry` (`internal/evidence`) | `evidence/evidence.json`, with the pictures beside it under names made of their content | after a turn in which the agent has handed in [evidence](task-lifecycle.md#evidence), in place of the last |
 | `Tombstone` | `tombstone.json` | when the task is deleted |

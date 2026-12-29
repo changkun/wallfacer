@@ -19,6 +19,7 @@ const aLanding = { at: '2026-12-25T10:00:00Z', commits: { '/code/tally': 'c1' } 
 describe('what a task offers', () => {
   it('is what the server accepts in that state', () => {
     expect(offered({ status: 'backlog' })).toBe('start plan edit top delete');
+    expect(offered({ status: 'backlog', queued_at: '2026-12-25T10:00:00Z' })).toBe('unqueue plan edit top delete');
     expect(offered({ status: 'in_progress', ...copy })).toBe('stop cancel delete');
     expect(offered({ status: 'in_progress', failure_category: 'stopped', ...copy })).toBe('cancel delete');
     expect(offered({ status: 'committing', ...copy })).toBe('take-out');
@@ -138,6 +139,12 @@ describe('doing it', () => {
     expect(await run(task, 'start', false)).toEqual({ done: false, question: '“Ship” is blocked by unfinished tasks: “Build”.' });
     expect(server.sent('PATCH /tasks/a')).toEqual([]);
     expect((await run(task, 'start', true)).done).toBe(true);
+  });
+
+  it('takes a task out of the queue of those that start next', async () => {
+    const server = serve({ 'PATCH /tasks/a': aTask({ id: 'a' }) });
+    expect(await run(aTask({ id: 'a', queued_at: '2026-12-25T10:00:00Z' }), 'unqueue')).toEqual({ done: true, question: undefined });
+    expect(server.sent('PATCH /tasks/a')).toEqual([{ status: 'backlog' }]);
   });
 
   it('says why nothing happened', async () => {

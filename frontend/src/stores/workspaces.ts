@@ -10,7 +10,7 @@ import { useUiStore } from './ui';
 import { onReturn } from '../lib/connection';
 import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
 import type { TaskCounts, Workspace, WorkspaceState } from '../api/types';
-import type { AppProgram, Hooks, Shipping } from '../api/types.gen';
+import type { AppProgram, Hooks, Shipping, SpecsChoice } from '../api/types.gen';
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
   const opened = useOpenWorkspaceStore();
@@ -103,6 +103,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       shipping_of?: Record<string, Shipping>;
       hooks?: Hooks;
       hooks_of?: Record<string, Hooks>;
+      specs?: SpecsChoice;
+      specs_of?: Record<string, SpecsChoice>;
       recorded?: boolean;
       look_at?: string[]; linear_teams?: string[];
       notes_hidden?: boolean;
@@ -116,6 +118,9 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     error.value = null;
     return put(await call('PUT /api/workspaces/{id}', { id, body: patch }));
   }
+
+  /** Writes the specs that the app has of a repository into a folder of it. */
+  const moveSpecs = async (id: string, repository: string, folder: string) => put(await call('POST /api/workspaces/{id}/move-specs', { id, body: { repository, folder } }));
 
   /** Takes over what the server says about a workspace, which can be a new one. */
   async function put(ws: Workspace): Promise<Workspace> {
@@ -169,6 +174,6 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
 
   return {
     workspaces, loaded, activeId, isActive, loading, error, counts, activeName, nameOf, partsOf, folderWindow, startedIn,
-    list, update, put, remove, activate, openNext, openFolder, pickFolder,
+    list, update, moveSpecs, put, remove, activate, openNext, openFolder, pickFolder,
   };
 });

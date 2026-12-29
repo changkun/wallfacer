@@ -26,10 +26,10 @@ import (
 // specs.
 const archiveSegment = ".archive"
 
-const specsPrefix = "specs/"
+const specsPrefix = Usual + "/"
 const archivePrefix = specsPrefix + archiveSegment + "/"
 
-// Is reports whether a path in a folder of the workspace, with slashes, is that of a spec.
+// Is reports whether a path is the address of a text among the specs.
 func Is(path string) bool {
 	return strings.HasPrefix(path, specsPrefix) && strings.EqualFold(filepath.Ext(path), ".md")
 }
@@ -58,11 +58,11 @@ func LogicalPath(physical string) string {
 	return specsPrefix + rest
 }
 
-// HasArchived reports whether the folder has the file of an archived spec.
-func HasArchived(folder string) bool {
+// HasArchived reports whether the place has the file of an archived spec.
+func (p Place) HasArchived() bool {
 	found := false
 	// A directory that cannot be read has nothing for anybody.
-	_ = filepath.WalkDir(filepath.Join(folder, filepath.FromSlash(archivePrefix)), func(path string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(p.File(archivePrefix), func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".md") {
 			found = true
 			return fs.SkipAll
@@ -101,7 +101,7 @@ func (f File) Archive(ctx context.Context, mayArchive func(path string, s *Spec)
 		}
 		turns = append(turns, t.with(map[string]any{"status": string(StatusArchived)}))
 	}
-	c := Change{folder: f.Folder, turns: turns, moved: placed(files, ArchivePath)}
+	c := Change{place: f.Place, turns: turns, moved: placed(files, ArchivePath)}
 	if err := c.write(); err != nil {
 		return err
 	}
@@ -136,7 +136,7 @@ func (f File) Unarchive(ctx context.Context) error {
 			return err
 		}
 	}
-	c := Change{folder: f.Folder, turns: turns, moved: placed(files, LogicalPath)}
+	c := Change{place: f.Place, turns: turns, moved: placed(files, LogicalPath)}
 	if err := c.write(); err != nil {
 		return err
 	}
@@ -152,8 +152,8 @@ func (f File) archivedTogether(ctx context.Context) (turns []turn, files []File)
 	if sha == "" {
 		return nil, nil
 	}
-	out, err := cmdexec.Git(f.Folder, "diff-tree", "-r", "-z", "--no-commit-id", "--name-only", "--no-renames",
-		"--relative", "--diff-filter=A", sha, "--", archivePrefix).WithContext(ctx).OutputBytes()
+	out, err := cmdexec.Git(f.Versioned(), "diff-tree", "-r", "-z", "--no-commit-id", "--name-only", "--no-renames",
+		"--relative", "--diff-filter=A", sha, "--", f.InGit(archivePrefix)).WithContext(ctx).OutputBytes()
 	if err != nil {
 		slog.Warn("spec: list what was archived; restoring this spec alone", "path", f.Path, "sha", sha, "err", err)
 		return nil, nil
@@ -163,7 +163,8 @@ func (f File) archivedTogether(ctx context.Context) (turns []turn, files []File)
 		if file == "" {
 			continue // each name ends in a zero
 		}
-		archived := File{Folder: f.Folder, Path: LogicalPath(file), Abs: filepath.Join(f.Folder, filepath.FromSlash(file))}
+		file = f.addressInGit(file)
+		archived := File{Place: f.Place, Path: LogicalPath(file), Abs: f.File(file)}
 		if _, err := os.Lstat(archived.Abs); err != nil {
 			continue // condensed, or brought back alone
 		}
@@ -185,7 +186,7 @@ func (f File) before(ctx context.Context, sha string) (turn, bool) {
 	if now, err := f.Read(); err != nil || now.Status != StatusArchived {
 		return turn{}, false
 	}
-	text, err := cmdexec.Git(f.Folder, "show", sha+"^:./"+f.Path).WithContext(ctx).OutputBytes()
+	text, err := cmdexec.Git(f.Versioned(), "show", sha+"^:./"+f.InGit(f.Path)).WithContext(ctx).OutputBytes()
 	if err != nil {
 		return turn{}, false
 	}
@@ -202,8 +203,8 @@ func (f File) before(ctx context.Context, sha string) (turn, bool) {
 
 // archiveCommit returns the last commit that archived the spec, or "".
 func (f File) archiveCommit(ctx context.Context) string {
-	out, err := cmdexec.Git(f.Folder, "log", "--format=%H", "-1",
-		"--grep", "^"+regexp.QuoteMeta(archiveSubject(f.Path)), "--", f.Path).WithContext(ctx).Output()
+	out, err := cmdexec.Git(f.Versioned(), "log", "--format=%H", "-1",
+		"--grep", "^"+regexp.QuoteMeta(archiveSubject(f.Path)), "--", f.InGit(f.Path)).WithContext(ctx).Output()
 	if err != nil {
 		return "" // the folder is not in a repository
 	}

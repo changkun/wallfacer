@@ -42,6 +42,8 @@ var kept = map[string]string{
 	"prompts/title.tmpl":                                         "Name it",
 	"calendars/own.json":                                         "[]",
 	"calendars/plans.json":                                       "{}",
+	"specs/app-1a2b3c4d/specs/default/login.md":                  "# Login",
+	"specs/app-1a2b3c4d/.git/HEAD":                               "ref: refs/heads/main",
 	"recording.json":                                             `{"by":"nobody"}`,
 	"something-a-later-version-adds.json":                        "new",
 }

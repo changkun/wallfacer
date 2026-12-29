@@ -205,11 +205,13 @@ something out is a question for Review.
 
 **Complete** means that each given requirement has an entry and each entry what its kind needs. If not, the
 agent is asked once in a run, at its end. The answer to that is not the result of the task, unless the agent has
-changed files again. What is still missing is shown as not checked.
+changed files again. What is still missing is shown as not checked. When nothing at all is shown and a file has
+changed, the whole of the work was not checked. Work without a changed file has nothing to show.
 
 **Kept short**: at most 12 requirements of 200 characters and 2 KB for each output. Only the last evidence is
 kept, in the data of the task. An entry that a turn has left as it was although it has changed files says "before
-the last change". The task has the numbers only (`Evidence{Shown, NotChecked}`). It stays on this computer, because
+the last change", counts as not checked, and is asked for with what is missing. The file of the agent has `"old": true`
+there until it has checked it again. Commits of the base branch that came in without a conflict change nothing in this. The task has the numbers only (`Evidence{Shown, NotChecked, Nothing}`). It stays on this computer, because
 a picture can show anything.
 
 It is the word of the agent, and the screen does not call it more. Wallfacer vouches for its hook runs.
@@ -422,6 +424,8 @@ Through a request or a command, with the stand-in for agents and real git.
 ## Decided by the owner
 
 1. **Automation never accepts work that has something not checked.** The task waits for the person. This is built with
-   step 4, for a given requirement also when no agent has handed in anything.
+   step 4, for a given requirement also when no agent has handed in anything, and for work that nothing is shown for.
+   Work without a changed file has nothing to show, and goes on. When the agent changes accepted work because of a
+   conflict or a failed hook, the same is asked before it is merged.
 2. **There are several methods of review**, because each is right for some work: one reviewer, a consensus of several
    that look at the same time, and a debate. The three settings of the debate go to its method.

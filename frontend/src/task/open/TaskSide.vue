@@ -8,13 +8,14 @@ import type { TaskRecord } from '../../api/types';
 import { orderTags } from '../../board/tagBadge';
 import { modelName, modelOfTask } from '../../models/models';
 import { cost, count, dateTime, duration, tokens } from '../../lib/format';
-import { agentLink, specLink, workflowLink } from '../../lib/links';
+import { agentLink, eventLink, specLink, workflowLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
 import ChatName from '../../chat/ChatName.vue';
 import NoteName from '../../notes/NoteName.vue';
 import ProjectOf from '../../projects/ProjectOf.vue';
 import { useProjectsStore } from '../../projects/projects';
+import { eventTitle } from '../../schedule/entries';
 import { useConfigStore } from '../../stores/config';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
@@ -154,6 +155,7 @@ const reporter = computed(() => {
           <template v-if="reporter"><dt>Created by</dt><dd>{{ reporter }}</dd></template>
           <template v-if="task.note_id"><dt>Created from</dt><dd><NoteName :id="task.note_id" /></dd></template>
           <template v-else-if="task.from_chat"><dt>Created from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>
+          <template v-else-if="task.from_event"><dt>Created from</dt><dd><RouterLink class="link" :to="eventLink(task.from_event)">{{ eventTitle(task.from_event) }}</RouterLink></dd></template>
           <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
           <template v-if="task.started_at"><dt>Started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
           <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>

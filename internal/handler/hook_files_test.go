@@ -160,9 +160,15 @@ func TestHookFiles_ATaskGoesOnAfterTheAnswer(t *testing.T) {
 			t.Fatalf("the task is %s, held at %+v", got.Status, got.HeldHooks)
 		}
 
+		// One that the person has started is not held up by it.
+		mine := a.createTask(t, "add a printer")
+		must(t, a.s.SetQueued(t.Context(), mine, true))
+		time.Sleep(time.Hour)
+		a.wantStarts(t, 1)
+
 		a.r.HoldHooks(nil, nil)
 		a.answerHooks(t, file, hookfile.Allowed, http.StatusOK, "")
-		a.wantStarts(t, 1)
+		a.wantStarts(t, 2)
 		if got := a.task(t, id); got.Status != store.TaskStatusInProgress || got.HeldHooks != nil {
 			t.Errorf("after the answer the task is %s, held at %+v", got.Status, got.HeldHooks)
 		}
@@ -187,9 +193,15 @@ func TestHookFiles_NothingStartsByItself(t *testing.T) {
 			t.Errorf("what waits for the person is %+v", day)
 		}
 
+		// One that the person has started is not held up by it.
+		mine := a.createTask(t, "add a printer")
+		must(t, a.s.SetQueued(t.Context(), mine, true))
+		time.Sleep(time.Hour)
+		a.wantStarts(t, 1)
+
 		a.r.HoldHooks(nil, nil)
 		a.answerHooks(t, file, hookfile.Allowed, http.StatusOK, "")
-		a.wantStarts(t, 1)
+		a.wantStarts(t, 2)
 		time.Sleep(time.Hour)
 		wantTold(t, told())
 	})

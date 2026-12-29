@@ -123,15 +123,16 @@ func writtenUp(n notes.Note) string {
 // is room. Its agent gets the prompt of the person alone, because the title and the text
 // of an event can be from somebody else.
 func (b *Board) startPlanned(ctx context.Context, s calendar.Step) error {
-	owner := b.record()
+	owner, e := b.record(), s.Event
 	task, err := b.createOne(ctx, store.TriggerUser, work.Wait, store.TaskCreateOptions{
 		Prompt: s.Plan.Task, ScheduledAt: new(time.Now()), CreatedBy: owner.CreatedBy, OrgID: owner.OrgID,
+		FromEvent: &store.EventOrigin{Calendar: e.Calendar, UID: e.UID, Start: e.Start, AllDay: e.AllDay, Title: e.Title},
 	})
 	if err != nil {
 		return err
 	}
 	b.insertEventOrLog(ctx, b.store, task.ID, store.EventTypeSystem, map[string]string{
-		"result": "Created from the event “" + s.Event.Label() + "”.",
+		"result": "Created from the event “" + e.Label() + "”.",
 	})
 	return nil
 }

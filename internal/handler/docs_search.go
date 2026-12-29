@@ -6,11 +6,13 @@ package handler
 import (
 	"io/fs"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
@@ -48,16 +50,16 @@ func (d *Docs) search(query string) []docSearchHit {
 			if err != nil {
 				continue
 			}
-			body := string(data)
-			title := docTitle(body, name)
+			title := docTitle(string(data), name)
+			text, lead := readable(string(data))
 			slug := tree.category + "/" + name
 
 			if _, _, ok := indexFold(title, q); ok {
-				titleHits = append(titleHits, docSearchHit{Slug: slug, Title: title, Snippet: leadSnippet(body)})
+				titleHits = append(titleHits, docSearchHit{Slug: slug, Title: title, Snippet: shortened(lead)})
 				continue
 			}
-			if start, end, ok := indexFold(body, q); ok {
-				bodyHits = append(bodyHits, docSearchHit{Slug: slug, Title: title, Snippet: snippetAround(body, start, end)})
+			if start, end, ok := indexFold(text, q); ok {
+				bodyHits = append(bodyHits, docSearchHit{Slug: slug, Title: title, Snippet: snippetAround(text, start, end)})
 			}
 		}
 	}
@@ -91,49 +93,83 @@ func prefixFold(text, prefix string) (n int, ok bool) {
 	return n, true
 }
 
-// markdownMarks takes the marks of bold text and code out of an excerpt.
-var markdownMarks = strings.NewReplacer("**", "", "`", "")
+// readable returns a page as text without the marks of Markdown, which is what a person searches
+// and what the excerpts are cut from. Each paragraph, entry of a list and row of a table is a
+// line. lead is the first one that is no heading. The source of a diagram is left out.
+func readable(page string) (text, lead string) {
+	var lines []string
+	inCode, inDiagram := false, false
+	for line := range strings.SplitSeq(page, "\n") {
+		line = strings.TrimSpace(line)
+		if language, isFence := strings.CutPrefix(line, "```"); isFence {
+			inCode = !inCode
+			inDiagram = inCode && language == "mermaid"
+			continue
+		}
+		if inDiagram {
+			continue
+		}
+		isHeading := !inCode && strings.HasPrefix(line, "#")
+		if !inCode {
+			line = unmarked(line)
+		}
+		if line == "" {
+			continue
+		}
+		if lead == "" && !isHeading {
+			lead = line
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n"), lead
+}
 
-// snippetAround returns the text around the match at the bytes from matchStart
-// to matchEnd, on one line and in whole words, with an ellipsis where the page
-// goes on. The marks of Markdown are left out.
-func snippetAround(body string, matchStart, matchEnd int) string {
+// lineMark begins a heading, a quotation or an entry of a list.
+var lineMark = regexp.MustCompile(`^(?:(?:#+|[->*+])\s+)+`)
+
+// unmarked is a line of a page as it reads. The cells of a table have a point between them, and
+// the line below its head, like one that only divides, is empty.
+func unmarked(line string) string {
+	if strings.Trim(line, "|:-*_ ") == "" {
+		return ""
+	}
+	if !strings.HasPrefix(line, "|") {
+		return headline.Plain(lineMark.ReplaceAllString(line, ""))
+	}
+	const pipe = "\x00"
+	cells := strings.Split(strings.Trim(strings.ReplaceAll(line, `\|`, pipe), "|"), "|")
+	for i, cell := range cells {
+		cells[i] = headline.Plain(strings.TrimSpace(cell))
+	}
+	return strings.ReplaceAll(strings.Join(slices.DeleteFunc(cells, func(cell string) bool { return cell == "" }), " · "), pipe, "|")
+}
+
+// snippetAround returns the part of a text around the match at the bytes from matchStart
+// to matchEnd, on one line and in whole words, with an ellipsis where the text goes on.
+func snippetAround(text string, matchStart, matchEnd int) string {
 	const radius = 70
 	const blank = " \n\t"
 	start, before := max(matchStart-radius, 0), ""
 	if start > 0 {
 		before = "… "
-		if i := strings.IndexAny(body[start:matchStart], blank); i >= 0 {
+		if i := strings.IndexAny(text[start:matchStart], blank); i >= 0 {
 			start += i
 		}
 	}
-	end, after := min(matchEnd+radius, len(body)), ""
-	if end < len(body) {
+	end, after := min(matchEnd+radius, len(text)), ""
+	if end < len(text) {
 		after = " …"
-		if i := strings.LastIndexAny(body[matchEnd:end], blank); i >= 0 {
+		if i := strings.LastIndexAny(text[matchEnd:end], blank); i >= 0 {
 			end = matchEnd + i
 		}
 	}
-	words := slices.DeleteFunc(strings.Fields(body[start:end]), func(word string) bool {
-		return strings.Trim(word, "#|-") == "" // of a heading, a table or a list
-	})
-	text := markdownMarks.Replace(strings.Join(words, " "))
-	return before + strings.ToValidUTF8(text, "") + after
+	return before + strings.ToValidUTF8(strings.Join(strings.Fields(text[start:end]), " "), "") + after
 }
 
-// leadSnippet returns the first paragraph of meaningful text (skipping the
-// title heading and blank lines), used for title matches that have no in-body
-// match offset to anchor on.
-func leadSnippet(body string) string {
-	for line := range strings.SplitSeq(body, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if len(line) > 160 {
-			line = strings.ToValidUTF8(line[:160], "") + " …"
-		}
+// shortened is a line as long as an excerpt.
+func shortened(line string) string {
+	if len(line) <= 160 {
 		return line
 	}
-	return ""
+	return strings.ToValidUTF8(line[:160], "") + " …"
 }

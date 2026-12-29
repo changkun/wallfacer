@@ -32,7 +32,8 @@ const whole = ref<string[]>([]);
 const shown = <T>(name: string, items: T[]) => (whole.value.includes(name) ? items : items.slice(0, FIRST));
 
 const several = computed(() => workspaces.workspaces.length > 1);
-const facts = (text: string, workspace: string) => [text, several.value && workspaces.nameOf(workspace)].filter(Boolean).join(' · ');
+/** The reason, unless it is only what the group is called. */
+const facts = (group: string, text: string, workspace: string) => [text !== group && text, several.value && workspaces.nameOf(workspace)].filter(Boolean).join(' · ');
 const unread = computed(() => (day.data.value?.unread ?? []).map((id) => workspaces.nameOf(id) || 'a workspace'));
 
 const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
@@ -50,7 +51,7 @@ const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' })
               <AppIcon class="for-you__mark" :class="icon" :name="icon" :size="13" />
               <span class="for-you__title">{{ title }}</span>
               <span class="for-you__when" :title="dateTime(at, now)">{{ ago(at, now) }}</span>
-              <span v-if="facts(text, workspace)" class="for-you__facts">{{ facts(text, workspace) }}</span>
+              <span v-if="facts(name, text, workspace)" class="for-you__facts">{{ facts(name, text, workspace) }}</span>
             </button>
           </li>
         </ul>

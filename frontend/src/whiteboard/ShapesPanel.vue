@@ -45,7 +45,7 @@ const actions = computed<MenuItem<'keep' | 'file'>[]>(() => [
   { id: 'file', label: 'Import Excalidraw library…', icon: 'file', hint: '.excalidrawlib file' },
 ]);
 const file = ref<HTMLInputElement | null>(null);
-const keeping = useAction(() => stock.keep(props.canvas.meant()), { failed: 'The shape was not saved.' });
+const keeping = useAction(() => stock.keep(props.canvas.drawn(props.canvas.selected())), { failed: 'The shape was not saved.' });
 const removing = useAction((shape: Ready) => stock.remove(shape.id), { failed: 'The shape was not removed.' });
 const adding = useAction((from: File) => stock.addFile(from), { failed: 'The library was not imported.' });
 function act(what: 'keep' | 'file') {

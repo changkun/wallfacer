@@ -89,7 +89,7 @@ func TestDay(t *testing.T) {
 
 		d := a.day(t)
 		wantItems(t, "what waits", d.Waiting,
-			"waits since yesterday: Waiting for you /board?task="+waits.String()+" "+website.ws+" 2 01:00",
+			"waits since yesterday:  /board?task="+waits.String()+" "+website.ws+" 2 01:00",
 			"failed today: The task failed /board?task="+failed.String()+" "+parser.ws+" 3 01:00")
 		wantItems(t, "what is to decide", d.ToDecide, "Planning: 2 things to decide /notes/"+n.ID+" "+website.ws+" 3 01:00")
 		wantItems(t, "what has landed", d.Landed, "landed yesterday:  /board?task="+landed.String()+" "+parser.ws+" 2 01:00")

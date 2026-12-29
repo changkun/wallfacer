@@ -6,7 +6,7 @@ const AGENTS = {
   planner: `slug: planner
 title: Planner
 icon: plan
-description: Reads the code and writes down the steps, without changing a file.
+description: Writes a plan
 prompt_tmpl: |-
   Read the code that the task is about. Write a plan of at most seven steps.
   Name the files of each step and how to tell that it is done. Change nothing.
@@ -16,7 +16,7 @@ capabilities:
   'second-reader': `slug: second-reader
 title: Second reader
 icon: search
-description: Reads the changes as somebody who has not seen the task.
+description: Reads the changes with fresh eyes
 prompt_tmpl: |-
   Read the changes in the working copy. Say what you do not understand, and
   what breaks when the input is empty, very large or wrong.
@@ -29,7 +29,7 @@ model: openai
 const WORKFLOWS = {
   'careful-change': `slug: careful-change
 name: Careful change
-description: A plan comes first, then the work, then a test that sends it back until it is right.
+description: Plans, then works, then tests
 steps:
   - agent_slug: planner
   - agent_slug: impl

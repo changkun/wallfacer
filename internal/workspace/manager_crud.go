@@ -63,6 +63,7 @@ func (m *Manager) Create(name string, folders []string, p *Principal, with ...fu
 	var ws Workspace
 	err = m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
 		ws, err = m.newWorkspace(name, validated, p, with)
+		ws.takeSpecsChoices(validated, groups)
 		return append([]Workspace{ws}, groups...), err
 	})
 	if err != nil {
@@ -124,6 +125,7 @@ func (m *Manager) ForFolder(path string, p *Principal, with ...func(*Workspace) 
 			return nil, nil
 		}
 		ws, err = m.newWorkspace(folderName(folder), validated, p, with)
+		ws.takeSpecsChoices(validated, groups)
 		return append([]Workspace{ws}, groups...), err
 	})
 	if err != nil {
@@ -191,12 +193,21 @@ func (m *Manager) Update(id string, edit func(*Workspace) error) (Workspace, err
 			if err := ws.goTo(ws.Folders); err != nil {
 				return err
 			}
+			groups, err := LoadGroups(m.ConfigDir)
+			if err != nil {
+				return err
+			}
+			added := slices.DeleteFunc(slices.Clone(ws.Folders), func(folder string) bool { return slices.Contains(before, folder) })
+			ws.takeSpecsChoices(added, groups)
 		}
 		err := ws.checkShipping(before)
 		if err != nil {
 			return err
 		}
 		if err := ws.checkHooks(before); err != nil {
+			return err
+		}
+		if err := ws.checkSpecs(before); err != nil {
 			return err
 		}
 		if ws.LookAt, err = ws.LookAt.Tidy(); err != nil {
@@ -299,10 +310,11 @@ func (m *Manager) SetSwitches(id string, s Switches) error {
 }
 
 // Delete removes a workspace and permanently wipes its data: the tasks, the
-// whiteboard and the chats. One that is open is closed, whoever holds it. It does
+// whiteboard, the chats, and the specs in the app of repositories that no other workspace has. One that is open is closed, whoever holds it. It does
 // nothing for an unknown id.
 func (m *Manager) Delete(id string) error {
 	var gone *Workspace
+	var left []Workspace
 	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
 		i := findByID(groups, id)
 		if i < 0 {
@@ -310,12 +322,14 @@ func (m *Manager) Delete(id string) error {
 		}
 		ws := groups[i]
 		gone = &ws
-		return slices.Delete(groups, i, i+1), nil
+		left = slices.Delete(groups, i, i+1)
+		return left, nil
 	}); err != nil || gone == nil {
 		return err
 	}
 	m.clearTasks(id, gone.DataKey)
 	m.wipe(gone.DataKey)
+	m.forgetSpecs(gone.Folders, left)
 	return nil
 }
 

@@ -3,11 +3,13 @@
 // its place and never wider. Where agents can be put in, it is what the person builds with.
 import { computed, ref } from 'vue';
 import type { Agent } from '../api/types';
+import { plural } from '../lib/format';
 import { useSize } from '../lib/useSize';
+import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import MarkTile from '../ui/MarkTile.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { draw, HEIGHT, PERSON, TASK, type Box } from './drawing';
+import { draw, FIRST, HEIGHT, PERSON, TASK, type Box } from './drawing';
 import { markOf } from './marks';
 import type { AgentState } from './run';
 import type { Coordination, Step } from './workflow';
@@ -61,10 +63,13 @@ function about(agent: string): string {
       />
       <path v-for="back in drawing.backs" :key="`${back.from} back`" :d="back.path" class="drawing__line is-back" marker-end="url(#workflow-arrow)" />
     </svg>
-    <span v-for="back in drawing.backs" :key="back.from" class="drawing__rounds" :style="{ ...middle(back), maxWidth: `${back.room}px` }">max {{ back.atMost }} {{ back.atMost === 1 ? 'time' : 'times' }}</span>
+    <span v-for="back in drawing.backs" :key="back.from" class="drawing__rounds" :style="{ ...middle(back), maxWidth: `${back.room}px` }">max {{ plural(back.atMost, 'round') }}</span>
 
     <template v-for="box in drawing.boxes" :key="box.id">
       <div v-if="box.id === TASK || box.id === PERSON" class="node node--end" :style="place(box)">{{ box.id === TASK ? 'Task' : 'You' }}</div>
+      <span v-else-if="box.id === FIRST" class="drawing__first" :style="place(box)">
+        <AppMenu v-if="offered" :items="choices" label="Add agent" align="start" button-class="drawing__add-first" @select="emit('add', $event, 0)"><AppIcon name="add" :size="14" /> Add agent</AppMenu>
+      </span>
       <component
         :is="selected === undefined ? 'div' : 'button'" v-else :type="selected === undefined ? undefined : 'button'"
         class="node" :class="{ 'node--missing': !steps.get(box.id)?.name, 'is-selected': selected === box.id }" :style="place(box)"
@@ -158,6 +163,29 @@ function about(agent: string): string {
 .drawing__gap :deep(.drawing__add:disabled) {
   opacity: 0.5;
   cursor: default;
+}
+.drawing__first {
+  position: absolute;
+}
+.drawing__first :deep(.drawing__add-first) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px dashed var(--rule-2);
+  border-radius: var(--r-lg);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-base);
+  cursor: pointer;
+}
+.drawing__first :deep(.drawing__add-first:is(:hover, .on)) {
+  border-color: var(--ink-4);
+  color: var(--ink);
 }
 .node {
   position: absolute;
