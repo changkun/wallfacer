@@ -103,11 +103,13 @@ Who works when, what each agent is told, and how work is sent back or handed on 
 
 ### The End of a Run
 
-When the agents have come to an answer, what they have not [shown](#evidence) is asked for. Then the first line that fits decides:
+When the agents have come to an answer, what they have not [shown](#evidence) is asked for, and the [hooks](hooks.md#when-the-agent-is-done) for finished work run. Then the first line that fits decides:
 
 | At the end | What happens |
 |---|---|
 | an agent has sent the work back as often as it may | `waiting`, with what is wrong; accepted work does not land |
+| a hook has failed | a new run begins with what it has printed, unless it was the third time in a row: then `waiting` |
+| a hook could not run, or a person has stopped it | `waiting`; accepted work does not land |
 | messages came in the meantime | a new run begins with them, unless the task has had its [turns without a person](#messages-between-tasks) |
 | the work was accepted before, and no question of the task is open | `committing` |
 | anything else | `waiting`, and a summary is written in the background |
@@ -236,8 +238,9 @@ An agent that changes files shows how it has checked each requirement: one thing
 - **What is given**: the lines of `Criteria`, and the list below a heading "Acceptance…" of the prompt, which is the text of the spec for a task that was made from one (`evidence.Given`). They have numbers, and none may be missing. The agent lists the rest itself when it is done.
 - **What the agent is told** is `evidence.tmpl`, with the start commands of the [programs](preview.md) of the workspace. A conversation has it once; `Conversation.Told` keeps a hash of it, so that it is told again when the requirements or the programs have changed, or when an earlier version has told it nothing. Later turns end with one line that reminds it. An agent that changes no files is told nothing.
 - **How it comes**: as `evidence/evidence.json` in the folder of the task, with the pictures beside it. An agent that can write only in its working copy ends its answer with the line `--- evidence` and the same JSON, and puts pictures into `.wallfacer-evidence` there. A rule in `info/exclude` of the copy hides that folder from git, and `movePictures` empties it after each turn, before anything is committed. In a folder without git nothing has recorded it by then. No code asks which program runs.
-- **After each turn** `takeEvidence` reads it and keeps it with the task. An entry that lacks what its kind needs, or whose picture cannot be read, is `none` with the reason. An entry that is as it was although files have changed is marked `old`. The trees are not stored, so a command that prints exactly the same again counts as not run again; the time that most tests print makes this rare.
-- **What is missing** is asked for once in a run, at its end and of the agent that worked last (`askForEvidence`), when files have changed, nobody has asked the person something and no message waits. This turn is not the result of the task, and a failure in it does not fail the run. If the agent changes files in it, because it has found a fault, it is a turn like any other.
+- **After each turn** `takeEvidence` reads it and keeps it with the task. An entry that lacks what its kind needs, or whose picture cannot be read, is `none` with the reason.
+- **What is old** was checked before files changed, and counts as not checked. An entry that is as it was after a turn that has changed files is `old`, and `markOld` writes that into the file of the agent. The agent takes the mark away from what it has checked again. Without the mark, a command that prints exactly the same twice could not be told from one that was not run. That commits of the target came in is no change of the work when they fit: a rebase by Wallfacer is no turn of an agent, and for one by the agent `haveChanged` merges the same commits into the earlier files and compares (`gitbranch.OnlyMerged`). With a conflict, or with a git before 2.38 that cannot merge without a working copy, everything is old.
+- **What is missing or old** is asked for once in a run, at its end and of the agent that worked last (`askForEvidence`), when files have changed, nobody has asked the person something and no message waits. This turn is not the result of the task, and a failure in it does not fail the run. If the agent changes files in it, because it has found a fault, it is a turn like any other.
 - **A question** to the person, `{"question": "…"}` in place of the requirements, leaves what was shown before and asks for nothing.
 
 A test and a review neither get evidence nor write any.
@@ -309,7 +312,8 @@ An agent ends with the server when the server ends in [good order](api-and-trans
 
 | State before | Situation | State after |
 |---|---|---|
-| `in_progress` | the working copies are there | `waiting`, so that a person can look at what was done and continue |
+| `in_progress` | the working copies are there, and an agent worked | `waiting`, so that a person can look at what was done and continue |
+| `in_progress` | the working copies are there, the agents had finished, and [hooks](hooks.md#the-runs) ran | `in_progress`; the hooks run again |
 | `in_progress` | a working copy is missing | `failed` with `worktree_setup` |
 | `committing` | in any case | `committing`; it lands from its first step on, in its old place |
 

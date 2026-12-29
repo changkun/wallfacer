@@ -39,6 +39,10 @@ func (b *Board) mergePulls(ctx context.Context, place shipping.Place, s shipping
 		if _, rule := b.mayMerge(s.Folder, &t, pull, !t.Landing.ByAutomation); rule != "" {
 			continue
 		}
+		// What the task asks for can have changed since automation has accepted the work.
+		if t.Landing.ByAutomation && !pull.Auto && t.Evidence.LacksSomething() {
+			continue
+		}
 		of[pull.ID], pulls = t.ID, append(pulls, pull)
 		if ref.Asked != pull.Head {
 			b.mergePull(ctx, place, s, t.ID, pull)

@@ -8,7 +8,7 @@ package agents
 var Implementation = Role{
 	Slug:         "impl",
 	Title:        "Implementation",
-	Description:  "Works on the task in its working copy.",
+	Description:  "Works on the task",
 	Icon:         "code",
 	Capabilities: []string{CapWorkspaceWrite, CapBoardContext},
 	Multiturn:    true,

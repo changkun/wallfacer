@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Beside an open note: where it comes from, what there is to do, and what became of it.
+// Beside an open note: what there is to do, what became of it, and where the note comes from.
 import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { noteLink } from '../lib/links';
@@ -45,10 +45,28 @@ const restoring = useAction(async (id: string) => emit('change', await dismiss(p
 
 <template>
   <aside class="side" aria-label="Details">
+    <section v-if="open.length || dismissed.length" aria-label="Proposals">
+      <h3>Proposals</h3>
+      <ProposalItem v-for="p in open" :key="p.id" :note="note" :proposal="p" :starts-at-once="startsAtOnce" @change="emit('change', $event)" />
+      <button v-if="dismissed.length" type="button" class="btn quiet at-edge" :aria-expanded="showDismissed" @click="showDismissed = !showDismissed">
+        {{ dismissed.length }} dismissed <AppIcon name="chevron-down" :size="12" />
+      </button>
+      <ul v-if="showDismissed">
+        <li v-for="p in dismissed" :key="p.id">
+          <span>{{ p.title }}</span>
+          <button type="button" class="btn quiet" :aria-label="`Restore “${p.title}”`" :disabled="restoring.busy(p.id)" @click="restoring.run(p.id)">Restore</button>
+        </li>
+      </ul>
+    </section>
+    <section v-if="became.length" aria-label="Created">
+      <h3>Created</h3>
+      <BecameItem v-for="p in became" :key="p.id" :proposal="p" />
+    </section>
     <section v-if="event" aria-label="Event">
       <h3>Event</h3>
-      <p class="side__event">{{ eventTitle(event) }}</p>
-      <p class="side__about">{{ [eventWhen(event, now), event.place].filter(Boolean).join(' · ') }}</p>
+      <!-- A note of an event has its name, until the person gives it another. -->
+      <p v-if="eventTitle(event) !== note.name">{{ eventTitle(event) }}</p>
+      <p>{{ [eventWhen(event, now), event.place].filter(Boolean).join(' · ') }}</p>
     </section>
     <section v-if="note.people.length" aria-label="People">
       <h3>People</h3>
@@ -62,25 +80,6 @@ const restoring = useAction(async (id: string) => emit('change', await dismiss(p
       <h3>Shared</h3>
       <p>{{ author }} shared this with {{ team.name }}</p>
       <p v-if="note.shared?.kept" class="side__about">Someone else edited it at the same time. Your version is in <RouterLink class="link" :to="noteLink(note.shared.kept)">a separate note</RouterLink>.</p>
-    </section>
-    <section v-if="open.length || dismissed.length" aria-label="Proposals">
-      <h3>Proposals</h3>
-      <p v-if="open.length && startsAtOnce" class="side__about">New tasks may start automatically</p>
-      <p v-if="!open.length" class="side__about">No open proposals.</p>
-      <ProposalItem v-for="p in open" :key="p.id" :note="note" :proposal="p" @change="emit('change', $event)" />
-      <button v-if="dismissed.length" type="button" class="btn quiet at-edge side__more" :aria-expanded="showDismissed" @click="showDismissed = !showDismissed">
-        {{ dismissed.length }} dismissed <AppIcon name="chevron-down" :size="12" />
-      </button>
-      <ul v-if="showDismissed">
-        <li v-for="p in dismissed" :key="p.id">
-          <span>{{ p.title }}</span>
-          <button type="button" class="btn quiet" :aria-label="`Restore “${p.title}”`" :disabled="restoring.busy(p.id)" @click="restoring.run(p.id)">Restore</button>
-        </li>
-      </ul>
-    </section>
-    <section v-if="became.length" aria-label="Created">
-      <h3>Created</h3>
-      <BecameItem v-for="p in became" :key="p.id" :proposal="p" />
     </section>
   </aside>
 </template>
@@ -104,15 +103,9 @@ p {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.side__event {
-  font-weight: var(--fw-medium);
-}
 .side__about {
   color: var(--ink-3);
   font-size: var(--fs-sm);
-}
-.side__more {
-  margin-top: 6px;
 }
 ul {
   margin: 0;

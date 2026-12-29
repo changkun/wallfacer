@@ -126,7 +126,8 @@ func runFakeAgent(dir string) int {
 		}
 	}
 	if folder := os.Getenv("WALLFACER_TASK_DIR"); folder != "" && len(rep.Files)+len(rep.Git) > 0 && !rep.Mute {
-		if err := os.WriteFile(filepath.Join(folder, "evidence", "evidence.json"), []byte(someEvidence), 0o600); err != nil {
+		again := strings.Replace(someEvidence, "exit code 0", time.Now().String(), 1) // it has tested what it has changed
+		if err := os.WriteFile(filepath.Join(folder, "evidence", "evidence.json"), []byte(again), 0o600); err != nil {
 			return fail(err)
 		}
 	}

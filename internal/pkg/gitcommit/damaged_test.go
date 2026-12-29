@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // failsWithoutATrace calls everything that reads or changes a repository, and holds that it returns an
@@ -23,8 +25,11 @@ func failsWithoutATrace(t *testing.T, dir string, before Snapshot, calls ...stri
 		"take":    func() error { _, err := Take(t.Context(), dir, "specs"); return err },
 		"written": func() error { _, err := before.Written(t.Context(), dir); return err },
 		"files":   func() error { _, err := Files(t.Context(), dir, "no", []string{"edited.txt"}); return err },
-		"edit":    func() error { _, err := FilesAndEdit(t.Context(), dir, "no", nil, edit); return err },
-		"revert":  func() error { _, err := Revert(t.Context(), dir, "HEAD", "no"); return err },
+		"edit": func() error {
+			_, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "no", nil, edit)
+			return err
+		},
+		"revert": func() error { _, err := Revert(t.Context(), dir, "HEAD", "no"); return err },
 	}
 	for _, name := range calls {
 		if err := all[name](); err == nil {

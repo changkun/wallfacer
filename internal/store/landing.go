@@ -38,6 +38,10 @@ type Landing struct {
 	// InPull are the folders whose work the person wants in a pull request, whatever the
 	// workspace has chosen.
 	InPull []string `json:"in_pull,omitempty"`
+	// Commit are the changes of the person that kept the work from its target, and that the
+	// person has asked to have committed. It is empty as soon as that is done, so that what
+	// they change afterwards is not.
+	Commit []UncommittedFiles `json:"commit,omitempty"`
 	// Returned is how often the agent was told that the work does not land.
 	Returned int `json:"returned,omitzero"`
 	// OnHost is set when the work is in pull requests, and the host has the last
@@ -92,6 +96,25 @@ type LandingStop struct {
 	Problem LandingProblem `json:"problem"`
 	Text    string         `json:"text"`             // a sentence for the person
 	Detail  string         `json:"detail,omitempty"` // what git or a command said
+	// Uncommitted is all that keeps the work from its target, when committing it is enough.
+	Uncommitted []UncommittedFiles `json:"uncommitted,omitempty"`
+}
+
+// UncommittedFiles are files in a folder of the person that they have changed since the last
+// commit.
+//
+//ts:export
+type UncommittedFiles struct {
+	Folder string   `json:"folder"`
+	Files  []string `json:"files"` // relative to the folder
+}
+
+func cloneUncommitted(in []UncommittedFiles) []UncommittedFiles {
+	out := slices.Clone(in)
+	for i := range out {
+		out[i].Files = slices.Clone(out[i].Files)
+	}
+	return out
 }
 
 // LandingProblem tells the reasons apart why work does not land.
@@ -112,6 +135,7 @@ const (
 	ProblemMerged   LandingProblem = "merged"     // the pull request was, without the last changes
 	ProblemLook     LandingProblem = "look"       // a person has to look at some of the changes first
 	ProblemReview   LandingProblem = "review"     // agents have to look at the work as it is first
+	ProblemChanged  LandingProblem = "changed"    // the agent has changed what automation accepted, and not checked it again
 	ProblemLost     LandingProblem = "lost"       // the worktree or the target is gone
 	ProblemOther    LandingProblem = "other"
 )
@@ -122,8 +146,10 @@ func (l *Landing) clone() *Landing {
 	}
 	c := *l
 	c.In, c.LookedAt, c.InPull = maps.Clone(l.In), slices.Clone(l.LookedAt), slices.Clone(l.InPull)
+	c.Commit = cloneUncommitted(l.Commit)
 	if l.Stop != nil {
 		stop := *l.Stop
+		stop.Uncommitted = cloneUncommitted(stop.Uncommitted)
 		c.Stop = &stop
 	}
 	return &c
@@ -199,9 +225,10 @@ var (
 // Acceptance is that the work of a task is good enough to land.
 type Acceptance struct {
 	By       Trigger
-	Message  string      // the commit message of a person, or empty
-	LookedAt []look.File // see [Landing.LookedAt]
-	InPull   []string    // see [Landing.InPull]
+	Message  string             // the commit message of a person, or empty
+	LookedAt []look.File        // see [Landing.LookedAt]
+	InPull   []string           // see [Landing.InPull]
+	Commit   []UncommittedFiles // see [Landing.Commit]
 }
 
 // Accept puts the work of a task that waits at the end of the line. Work that waits for
@@ -222,7 +249,7 @@ func (s *Store) enterLine(ctx context.Context, id uuid.UUID, from TaskStatus, a 
 		if t.Status != from {
 			return ErrNotWaiting
 		}
-		landing := &Landing{AcceptedAt: time.Now(), ByAutomation: a.By != TriggerUser, Message: a.Message, LookedAt: a.LookedAt, InPull: a.InPull}
+		landing := &Landing{AcceptedAt: time.Now(), ByAutomation: a.By != TriggerUser, Message: a.Message, LookedAt: a.LookedAt, InPull: a.InPull, Commit: a.Commit}
 		if t.WaitsForHost() {
 			landing.ByAutomation, landing.LookedAt, landing.InPull = t.Landing.ByAutomation, t.Landing.LookedAt, t.Landing.InPull
 		}
@@ -371,6 +398,12 @@ func (s *Store) SetPlaces(_ context.Context, id uuid.UUID, places map[string]Lan
 		}
 		l.In = in
 	})
+}
+
+// ChangesCommitted stores that the changes of the person are committed that kept a task from
+// its target.
+func (s *Store) ChangesCommitted(_ context.Context, id uuid.UUID) error {
+	return s.changeLanding(id, func(l *Landing) { l.Commit = nil })
 }
 
 // SetLandingCommits stores what is about to be published from a folder.

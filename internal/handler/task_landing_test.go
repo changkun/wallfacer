@@ -5,11 +5,13 @@ package handler_test
 
 import (
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -47,6 +49,33 @@ func TestAcceptedWorkGoesIntoTheLine(t *testing.T) {
 			}
 			wantReply(t, a.post(id, "/done", ""), http.StatusConflict, `"task_not_waiting"`)
 		})
+	}
+}
+
+// The changes of the person that kept the work from being merged are committed on request, the
+// files that the task has named. What was settled before still holds.
+func TestThePersonsChangesAreCommittedFirst(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
+	seen := []look.File{migration}
+	files := []store.UncommittedFiles{{Folder: "/code/tally", Files: []string{"README.md"}}}
+	must(t, a.s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser, Message: "parser: read empty files", LookedAt: seen}))
+	must(t, a.s.StopLanding(t.Context(), id, store.LandingStop{Problem: store.ProblemInTheWay, Text: "in the way", Uncommitted: files}))
+	a.looks(id, migration)
+
+	wantReply(t, a.post(id, "/done", `{"commit_changes":true}`), http.StatusOK, `"ok"`)
+	got := a.task(t, id).Landing
+	if got == nil || !reflect.DeepEqual(got.Commit, files) || got.Message != "parser: read empty files" || !slices.Equal(got.LookedAt, seen) {
+		t.Errorf("the landing is %+v, want it with the files and as it was accepted before", got)
+	}
+
+	// Without the request the changes stay as they are.
+	must(t, a.s.StopLanding(t.Context(), id, store.LandingStop{Problem: store.ProblemInTheWay, Text: "in the way", Uncommitted: files}))
+	a.looks(id)
+	wantReply(t, a.post(id, "/done", ""), http.StatusOK, `"ok"`)
+	if got := a.task(t, id).Landing; got.Commit != nil {
+		t.Errorf("%+v would be committed", got.Commit)
 	}
 }
 

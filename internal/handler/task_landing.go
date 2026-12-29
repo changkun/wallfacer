@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -38,25 +39,38 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		Anyway []rules.Excuse `json:"anyway"`
 		// PullRequest has the work go into a pull request, whatever the workspace has chosen.
 		PullRequest bool `json:"pull_request"`
+		// CommitChanges has the person's own changes committed first that kept the work from
+		// being merged, the files that the task has named.
+		CommitChanges bool `json:"commit_changes"`
 	}](w, r)
 	if !ok {
 		return
+	}
+	var stopped store.Landing // what the person goes on with
+	if req.CommitChanges {
+		if task, err := b.store.GetTask(r.Context(), id); err == nil && task.Landing != nil && task.Landing.Stop != nil {
+			stopped = *task.Landing
+			req.Message = cmp.Or(req.Message, stopped.Message)
+			req.LookedAt = append(req.LookedAt, stopped.LookedAt...)
+		}
 	}
 	task, refused := b.mayAccept(r.Context(), id, req.LookedAt, req.Anyway)
 	if refused != nil {
 		refused.answer(w, r)
 		return
 	}
-	var inPull []string
+	inPull := stopped.InPull
 	if req.PullRequest {
 		if inPull = b.foldersOnGitHub(task); len(inPull) == 0 {
 			fail(w, r, failTaskNotOnGitHub, nil)
 			return
 		}
 	}
-	err := b.work.Accept(r.Context(), task, store.Acceptance{
-		By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt, InPull: inPull,
-	})
+	accepted := store.Acceptance{By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt, InPull: inPull}
+	if stopped.Stop != nil {
+		accepted.Commit = stopped.Stop.Uncommitted
+	}
+	err := b.work.Accept(r.Context(), task, accepted)
 	if refused := workRefusal(err, failTaskNotWaiting); refused != nil {
 		refused.answer(w, r)
 		return

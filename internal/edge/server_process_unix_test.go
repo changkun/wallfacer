@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -50,6 +51,11 @@ func (s *workspaceServer) startProcess(line ...string) *serverProcess {
 // launch is startProcess without waiting for the answer.
 func (s *workspaceServer) launch(line ...string) *serverProcess {
 	s.t.Helper()
+	// The server ignores a hangup when the tests do, which run after nohup, but not when they
+	// listen for it.
+	hangup := make(chan os.Signal, 1)
+	signal.Notify(hangup, syscall.SIGHUP)
+	defer signal.Stop(hangup)
 	p := &serverProcess{T: s.t, cmd: exec.CommandContext(s.t.Context(), line[0], line[1:]...)}
 	p.cmd.Env = append(os.Environ(), processVar+"="+s.configDir)
 	out, err := p.cmd.StdoutPipe()
@@ -215,6 +221,37 @@ func TestServerProcess_EndsWithItsTerminal(t *testing.T) {
 	}
 	p.end()
 	wantEnded(t, marks)
+}
+
+// What a person reads in the terminal is where the console is, and what has failed.
+func TestServerProcess_SaysWhereItRuns(t *testing.T) {
+	s, _, _ := withAgent(t)
+	p := s.launch(os.Args[0])
+	p.url = p.waitFor(servesAt)
+	if at := p.waitFor("Wallfacer is running at "); at != p.url {
+		t.Errorf("the terminal names %q, the console is at %s", at, p.url)
+	}
+	for _, key := range []string{"key-1", "another"} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, p.url+"/api/config", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+key)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+	}
+	p.signal(syscall.SIGTERM)
+	log, err := io.ReadAll(p.out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.end()
+	if lines := strings.Count(string(log), "GET /api/config"); lines != 1 || !strings.Contains(string(log), "status=401") || strings.Contains(string(log), "service=") {
+		t.Errorf("want the refused request alone, without the name of the process:\n%s", log)
+	}
 }
 
 // In "wallfacer run | tee log", a Ctrl-C ends tee as well, and nobody reads what the server

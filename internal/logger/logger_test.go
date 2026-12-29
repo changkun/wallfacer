@@ -189,14 +189,14 @@ func TestPrettyHandlerHandle_WithComponent(t *testing.T) {
 	opts := &slog.HandlerOptions{Level: slog.LevelDebug}
 	h := newPrettyHandler(&buf, opts)
 	h.color = false
-	h = h.WithAttrs([]slog.Attr{slog.String("component", "runner")}).(*prettyHandler)
+	h = h.WithAttrs([]slog.Attr{slog.String("service", "wallfacer")}).WithAttrs([]slog.Attr{slog.String("component", "runner")}).(*prettyHandler)
 
 	r := slog.NewRecord(time.Now(), slog.LevelInfo, "hello", 0)
 	if err := h.Handle(context.Background(), r); err != nil {
 		t.Fatalf("Handle returned error: %v", err)
 	}
-	if !strings.Contains(buf.String(), "runner") {
-		t.Errorf("expected component name in output, got: %q", buf.String())
+	if !strings.Contains(buf.String(), "runner") || strings.Contains(buf.String(), "service") {
+		t.Errorf("want the component and not the name of the process, got: %q", buf.String())
 	}
 }
 
@@ -411,10 +411,10 @@ func TestAdoptRoutesNamedLoggersThroughBase(t *testing.T) {
 // TestNewFormatHandlerFormats verifies the handler Init builds is available on
 // its own, in both formats, for handing to otel.Bootstrap as Config.Stdout.
 func TestNewFormatHandlerFormats(t *testing.T) {
-	if _, ok := NewFormatHandler("json").(*slog.JSONHandler); !ok {
+	if _, ok := NewFormatHandler("json", slog.LevelInfo).(*slog.JSONHandler); !ok {
 		t.Error(`NewFormatHandler("json") must return a JSON handler`)
 	}
-	if _, ok := NewFormatHandler("text").(*prettyHandler); !ok {
+	if _, ok := NewFormatHandler("text", slog.LevelInfo).(*prettyHandler); !ok {
 		t.Error(`NewFormatHandler("text") must return the pretty handler`)
 	}
 }

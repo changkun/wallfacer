@@ -82,6 +82,16 @@ lives in `newTask.ts` and in the storage of the browser until the task is added.
 `taskForm.ts` turns the form into requests: one task, one for each paragraph, or
 a routine when the task is to start again and again.
 
+The text is the window: it has no label and no frame, and on a phone it takes all of the
+height. Under it is one line (`OptionLine.vue`) of controls that show their value. One
+that nobody has changed is grey, a changed one is ink. Tags, Blocked by, Requirements and
+Budget are not there until somebody adds them from **+** or the task has them, and leave
+when they are closed empty (`options.ts`). Requirements are text, so they are a small
+field between the prompt and the line, and it leaves only by its cross: a field that goes
+when the person presses elsewhere would move the button that they press.
+
+The form on the board of a team (`team/TeamTaskFields.vue`) is made of the same parts.
+
 ## Automation
 
 `AutomationMenu.vue` opens the six switches (`AutomationSwitches.vue`), which

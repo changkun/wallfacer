@@ -36,7 +36,7 @@ func (b *Board) StartAutoPromoter(ctx context.Context) {
 }
 
 // tryAutoPromote starts tasks of the backlog as long as there is room. While the switch is off,
-// these are only the ones whose date has come.
+// these are only the ones that a person has queued or whose date has come.
 //
 // Finding them can read the disk, so each is looked at again when it is to start.
 func (b *Board) tryAutoPromote(ctx context.Context) {
@@ -57,7 +57,8 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 }
 
 // findReadyTasks returns the tasks of the backlog that can start, if there is
-// room for any. The task that the longest chain of others waits for comes first.
+// room for any. The ones that a person has started come first, in the order in which they did.
+// Of the others it is the task that the longest chain of others waits for.
 func (b *Board) findReadyTasks(ctx context.Context, s *store.Store) []uuid.UUID {
 	if !b.work.HasRoom() {
 		b.incAutoimplementAction("auto_promoter", "skipped_capacity")
@@ -65,16 +66,21 @@ func (b *Board) findReadyTasks(ctx context.Context, s *store.Store) []uuid.UUID 
 	}
 	backlog := s.ListTasksByStatus(ctx, store.TaskStatusBacklog)
 	b.promoteWhenDue(ctx, backlog)
-	ready := slices.DeleteFunc(backlog, func(t store.Task) bool { return !b.canStart(ctx, s, &t) })
-
-	ids := make([]uuid.UUID, len(ready))
-	for i := range ready {
-		ids[i] = ready[i].ID
+	slices.SortStableFunc(backlog, func(a, b store.Task) int { return value(a.QueuedAt).Compare(value(b.QueuedAt)) })
+	var queued, ids []uuid.UUID
+	for _, t := range backlog {
+		switch {
+		case !b.canStart(ctx, s, &t):
+		case t.QueuedAt != nil:
+			queued = append(queued, t.ID)
+		default:
+			ids = append(ids, t.ID)
+		}
 	}
 	scores := s.CriticalPathScores(ids)
 	// The store lists by position and then by age, which decides between equals.
 	slices.SortStableFunc(ids, func(a, b uuid.UUID) int { return cmp.Compare(scores[b], scores[a]) })
-	return ids
+	return append(queued, ids...)
 }
 
 // canStart reports whether a task is in the backlog and nothing holds it there.
@@ -83,15 +89,7 @@ func (b *Board) canStart(ctx context.Context, s *store.Store, t *store.Task) boo
 	if t.Status != store.TaskStatusBacklog || t.IsRoutine() {
 		return false
 	}
-	if !isDue(t) {
-		b.incAutoimplementAction("auto_promoter", "skipped_scheduled")
-		return false
-	}
-	if !b.startsByItself(t) {
-		return false
-	}
-	if ok, err := s.AreDependenciesSatisfied(ctx, t.ID); err != nil || !ok {
-		b.incAutoimplementAction("auto_promoter", "skipped_dependency")
+	if t.QueuedAt == nil && !b.isReady(ctx, s, t) {
 		return false
 	}
 	if b.isHeldByTeam(t) {
@@ -107,10 +105,27 @@ func (b *Board) canStart(ctx context.Context, s *store.Store, t *store.Task) boo
 	return true
 }
 
+// isReady reports whether it is time for a task that no person has started. One who starts a
+// task has decided about its date and about what it depends on.
+func (b *Board) isReady(ctx context.Context, s *store.Store, t *store.Task) bool {
+	if !isDue(t) {
+		b.incAutoimplementAction("auto_promoter", "skipped_scheduled")
+		return false
+	}
+	if !b.startsByItself(t) {
+		return false
+	}
+	if ok, err := s.AreDependenciesSatisfied(ctx, t.ID); err != nil || !ok {
+		b.incAutoimplementAction("auto_promoter", "skipped_dependency")
+		return false
+	}
+	return true
+}
+
 // startsByItself reports whether no person is needed to start a task of the backlog, now or
-// at its date.
+// at its date, or when there is room for one that a person has started.
 func (b *Board) startsByItself(t *store.Task) bool {
-	return b.AutoimplementEnabled() || dateCounts(t) && b.may(rules.Start)
+	return t.QueuedAt != nil || b.AutoimplementEnabled() || dateCounts(t) && b.may(rules.Start)
 }
 
 func isDue(t *store.Task) bool {

@@ -34,8 +34,6 @@ type deed struct {
 	at     int64  // when, in milliseconds since 1970; 0 when it is not known
 	kind   string // TEXT, TOOL or ERROR
 	about  string
-	tool   string   // its name
-	on     string   // what it was used on, such as a command
 	with   []string // what else a tool was given, each with its name
 	answer string
 	failed string
@@ -135,7 +133,7 @@ func deedsIn(events []byte) []deed {
 // useOf returns the use of a tool: what it was used on, and what else it was given.
 func useOf(t harness.ToolCall) deed {
 	on := t.On()
-	d := deed{kind: "TOOL", about: t.Name, tool: t.Name, on: on}
+	d := deed{kind: "TOOL", about: t.Name}
 	if on != "" {
 		d.about += "(" + on + ")"
 	}

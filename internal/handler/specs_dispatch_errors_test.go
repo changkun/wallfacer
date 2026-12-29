@@ -151,8 +151,11 @@ func TestDispatchRoute_RunStartsNoMoreThanThereIsRoomFor(t *testing.T) {
 	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
 	writeTestSpec(t, f.ws, "specs/local/b.md", testSpecValidated)
 	resp := f.dispatch(t, true, "specs/local/a.md", "specs/local/b.md")
-	if len(resp.Dispatched) != 2 || len(resp.Errors) != 1 || resp.Errors[0].Code != "parallel_limit" {
-		t.Errorf("the answer is %+v, want two tasks, one of which has no place", resp)
+	if len(resp.Dispatched) != 2 || len(resp.Errors) != 0 {
+		t.Errorf("the answer is %+v, want two tasks", resp)
+	}
+	if queued := f.tasks(t); (queued[0].QueuedAt == nil) == (queued[1].QueuedAt == nil) {
+		t.Errorf("the tasks are queued at %v and %v, want the one without a place queued", queued[0].QueuedAt, queued[1].QueuedAt)
 	}
 	if calls := f.runner.RunCalls(); len(calls) != 1 || f.store.CountRegularInProgress() != 1 {
 		t.Errorf("%d agents work on %d tasks, and the workspace has one place", len(calls), f.store.CountRegularInProgress())
@@ -160,8 +163,7 @@ func TestDispatchRoute_RunStartsNoMoreThanThereIsRoomFor(t *testing.T) {
 }
 
 // TestDispatchRoute_DependencyOutsideTheBatch links the new task to the task of
-// a dependency dispatched earlier. A dependency that is missing or unreadable
-// is left out.
+// a dependency dispatched earlier. One whose header cannot be read is left out.
 func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
 	t.Parallel()
 	f := newDispatchFixture(t)
@@ -169,7 +171,7 @@ func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
 	writeTestSpec(t, f.ws, "specs/local/earlier.md", dispatchedAs(earlier))
 	writeTestSpec(t, f.ws, "specs/local/broken.md", unparseableSpec)
 	writeFanoutSpec(t, f.ws, "local/a.md", "validated", "A.",
-		[]string{"specs/local/earlier.md", "specs/local/broken.md", "specs/local/none.md"}, nil)
+		[]string{"specs/local/earlier.md", "specs/local/broken.md"}, nil)
 
 	resp := f.dispatch(t, false, "specs/local/a.md")
 	tasks := f.tasks(t)
@@ -348,14 +350,16 @@ func TestDispatchRoute_FailureLeavesEverySpecAsItWas(t *testing.T) {
 	}
 }
 
-// TestDispatchRoute_TaskCarriesTheTrack finds the tasks of a track by its tag.
-func TestDispatchRoute_TaskCarriesTheTrack(t *testing.T) {
+// TestDispatchRoute_TaskIsCalledLikeItsSpec gives the task the title of the spec, and no tag
+// that nobody has chosen.
+func TestDispatchRoute_TaskIsCalledLikeItsSpec(t *testing.T) {
 	t.Parallel()
 	f := newDispatchFixture(t)
 	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
 	f.dispatch(t, false, "specs/local/a.md")
-	if tags := f.tasks(t)[0].Tags; !slices.Equal(tags, []string{"spec-dispatched", "local"}) {
-		t.Errorf("tags = %q", tags)
+	want := readSpec(t, f.ws, "specs/local/a.md").Title
+	if task := f.tasks(t)[0]; want == "" || task.Title != want || len(task.Tags) != 0 {
+		t.Errorf("the task is called %q and has the tags %q, want %q and none", task.Title, task.Tags, want)
 	}
 }
 

@@ -120,5 +120,21 @@ func TestCommitPaths_SlashCommand(t *testing.T) {
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{stdout: agentReply("s1", "Done.")})
 	stageUserWork(t, ws)
 	f.sendAccepted(t, map[string]any{"message": "/create Login page"})
-	wantCommitOf(t, ws, "specs/README.md", "specs/local/login-page.md")
+	wantCommitOf(t, ws, "specs/local/login-page.md")
+}
+
+// TestCommitPaths_SpecNamedInAnyLanguage names the file of a spec in the letters of what was
+// asked for, commits it, and takes it back.
+func TestCommitPaths_SpecNamedInAnyLanguage(t *testing.T) {
+	t.Parallel()
+	ws := initGitTestRepo(t)
+	runGit(t, ws, "config", "core.quotePath", "false") // for the names in this test
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{stdout: agentReply("s1", "Done.")})
+	stageUserWork(t, ws)
+	f.sendAccepted(t, map[string]any{"message": "/create 深色模式。跟随系统设置。"})
+	wantCommitOf(t, ws, "specs/local/深色模式.md")
+	wantResponse(t, f.undo(t), http.StatusOK, "specs/local/深色模式.md")
+	if _, err := os.Stat(filepath.Join(ws, "specs/local/深色模式.md")); !os.IsNotExist(err) {
+		t.Errorf("the undone spec is still there: %v", err)
+	}
 }

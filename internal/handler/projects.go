@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"slices"
 
 	"github.com/google/uuid"
@@ -258,7 +257,7 @@ func (b *Board) checkWork(r *http.Request, work *projectWork) *refusal {
 		}
 	}
 	for _, s := range work.Specs {
-		if _, ok := spec.Find([]string{s.Folder}, s.Path); !ok || !slices.Contains(b.Folders(), s.Folder) {
+		if _, ok := b.findSpec(s.Folder, s.Path); !ok {
 			return &refusal{failure: failSpecNotFound}
 		}
 	}
@@ -316,12 +315,12 @@ func (b *Board) newSpecsTo(id string) func() {
 	if id == project.First {
 		return func() {} // it has all that no other project names
 	}
-	folders, projects := b.Folders(), b.store.Projects()
-	before := specsIn(folders)
+	places, projects := b.specPlaces(), b.store.Projects()
+	before := specsIn(places)
 	return func() {
 		all, err := projects.List()
 		var added []project.Spec
-		for s := range specsIn(folders) {
+		for s := range specsIn(places) {
 			if _, named := project.OfSpec(all, s); !named && !before[s] {
 				added = append(added, s)
 			}
@@ -336,15 +335,15 @@ func (b *Board) newSpecsTo(id string) func() {
 	}
 }
 
-func specsIn(folders []string) map[project.Spec]bool {
+func specsIn(places []spec.Place) map[project.Spec]bool {
 	all := map[project.Spec]bool{}
-	for _, folder := range folders {
-		tree, err := spec.BuildTree(filepath.Join(folder, "specs"))
+	for _, place := range places {
+		tree, err := place.Tree()
 		if err != nil {
 			continue // the folder has no specs
 		}
 		for path := range tree.All {
-			all[project.Spec{Folder: folder, Path: path}] = true
+			all[project.Spec{Folder: place.Folder, Path: path}] = true
 		}
 	}
 	return all

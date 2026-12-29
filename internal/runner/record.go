@@ -68,6 +68,20 @@ func (t taskRecord) stepsStopped() {
 	t.check("which agents have stopped", t.store.StopSteps(t.ctx, t.id))
 }
 
+// hookBegins stores that a hook runs, and returns the name of the run, and hookEnds how it has ended.
+func (t taskRecord) hookBegins(run store.HookRun) (string, error) {
+	return t.store.BeginHook(t.ctx, t.id, run)
+}
+
+func (t taskRecord) hookEnds(run string, end hookEnd) {
+	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run, end.HookEnd))
+}
+
+// filesUnchanged stores whether the work of the task has changed no file.
+func (t taskRecord) filesUnchanged(is bool) {
+	t.check("whether files have changed", t.store.SetUnchanged(t.ctx, t.id, is))
+}
+
 // setSession stores the conversation, for a turn whose answer is not the result.
 func (t taskRecord) setSession(session string, turns int) {
 	t.check("the session", t.store.UpdateTaskSession(t.ctx, t.id, session, turns))
@@ -76,6 +90,14 @@ func (t taskRecord) setSession(session string, turns int) {
 func (t taskRecord) setEnvironment(env store.ExecutionEnvironment) {
 	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, env))
 }
+
+// hooksPassed stores that no hook has anything against the work.
+func (t taskRecord) hooksPassed() {
+	t.check("that the hooks have passed", t.store.HooksPassed(t.ctx, t.id))
+}
+
+// putBack undoes what an agent has changed that should only read, also after it was stopped.
+func (t taskRecord) putBack(was asItWas) error { return was.putBack(t.ctx) }
 
 // cutOff stores that the agent has ended without a word.
 func (t taskRecord) cutOff() {

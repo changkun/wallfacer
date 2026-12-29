@@ -26,7 +26,7 @@ func TestChoice_Nobody(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 	change(t, c, func(s *speech.Settings) { s.By = speech.ByService })
-	if _, _, err := c.Listener(); speech.ProblemOf(err) != speech.Nobody {
+	if _, _, err := c.Listener(); speech.ProblemOf(err) != speech.NoAddress {
 		t.Errorf("without an address: %v", err)
 	}
 }

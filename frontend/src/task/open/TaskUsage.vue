@@ -15,7 +15,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
 <template>
   <div v-if="usage.length" class="usage">
     <table aria-label="Usage">
-      <thead><tr><th>Activity</th><th>Input tokens</th><th>Cached</th><th>Output tokens</th><th>Cost</th></tr></thead>
+      <thead><tr><th>Activity</th><th>Input<span> tokens</span></th><th>Cached</th><th>Output<span> tokens</span></th><th>Cost</th></tr></thead>
       <tbody>
         <tr v-for="u in usage" :key="u.name"><td>{{ u.name }}</td><td :title="count(u.input)">{{ tokens(u.input) }}</td><td :title="count(u.cached)">{{ tokens(u.cached) }}</td><td :title="count(u.output)">{{ tokens(u.output) }}</td><td>{{ cost(u.cost) }}</td></tr>
       </tbody>
@@ -54,5 +54,14 @@ td:last-child {
 }
 td {
   border-top: 1px solid var(--rule);
+}
+@media (max-width: 767px) {
+  th span {
+    display: none;
+  }
+  th,
+  td {
+    padding: 7px 6px;
+  }
 }
 </style>

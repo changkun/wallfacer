@@ -76,5 +76,5 @@ func (t agentTurn) refuse(why *refusal) *agentsession.Message {
 	if why.failure.Status() >= http.StatusInternalServerError {
 		slog.Error("chat: a command was not carried out", "thread", t.threadID, "command", t.message, "code", why.failure.Code(), "err", why.cause)
 	}
-	return t.say(why.failure.Message())
+	return t.say(naming(why.failure.Message(), why.missing()))
 }

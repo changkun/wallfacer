@@ -78,6 +78,10 @@ func deepCloneTask(t *Task) Task {
 		fromChat := *t.FromChat
 		cp.FromChat = &fromChat
 	}
+	if t.FromEvent != nil {
+		fromEvent := *t.FromEvent
+		cp.FromEvent = &fromEvent
+	}
 	if t.About != nil {
 		about := *t.About
 		cp.About = &about
@@ -89,6 +93,10 @@ func deepCloneTask(t *Task) Task {
 	if t.ScheduledAt != nil {
 		scheduledAt := *t.ScheduledAt
 		cp.ScheduledAt = &scheduledAt
+	}
+	if t.QueuedAt != nil {
+		queuedAt := *t.QueuedAt
+		cp.QueuedAt = &queuedAt
 	}
 	if t.LastFetchErrorAt != nil {
 		lastFetchErrorAt := *t.LastFetchErrorAt

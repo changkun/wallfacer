@@ -10,7 +10,6 @@ import { taskLink } from '../lib/links';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
-import { lackedRoom } from '../task/taskForm';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import type { ProposedTask } from './proposals';
@@ -34,9 +33,8 @@ const making = useAction(async (start: boolean) => {
   tasks.put(task);
   await nextTick();
   row.value?.querySelector('a')?.focus(); // the button that was pressed is gone
-  return task;
-}, { failed: 'The task was not created.', done: (task, start) => (start ? lackedRoom([task]) : '') });
-const status = computed(() => props.made && TASK_STATUS[props.made.status]);
+}, { failed: 'The task was not created.' });
+const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_STATUS.backlog, label: 'Starts next' } : TASK_STATUS[props.made.status]));
 </script>
 
 <template>

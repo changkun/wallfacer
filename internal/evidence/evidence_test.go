@@ -128,8 +128,8 @@ func TestFollow(t *testing.T) {
 	again, old := test, test
 	again.After, old.Old = "ok, again", true
 	unchecked := evidence.Entry{Says: "It holds", By: evidence.None}
-	given := test
-	given.Given = 1
+	given, marked := test, again
+	given.Given, marked.Old = 1, true
 	for _, tt := range []struct {
 		name        string
 		before, now evidence.Entry
@@ -138,8 +138,11 @@ func TestFollow(t *testing.T) {
 	}{
 		{"as it was, and so are the files", test, test, false, false},
 		{"as it was, on other files", test, test, true, true},
-		{"as it was for longer", old, test, false, true},
+		{"as it was for longer", old, old, false, true},
+		{"as it was for longer, on other files", old, old, true, true},
 		{"checked again", old, again, true, false},
+		{"checked again with the same result", old, test, false, false},
+		{"checked again, with the mark left", old, marked, false, false},
 		{"not checked at all", unchecked, unchecked, true, false},
 		{"under another number", test, given, true, true},
 	} {
@@ -151,6 +154,42 @@ func TestFollow(t *testing.T) {
 				t.Errorf("old is %v, want %v", now[0].Old, tt.old)
 			}
 		})
+	}
+}
+
+// TestMark has an agent find in its own file what it has to check again.
+func TestMark(t *testing.T) {
+	t.Parallel()
+	const handed = "```json\n" + `{"requirements": [{"given": 1, "by": "picture", "file": "dark.png"}, {"says": " It is  fast", "by": "output", "run": "time it", "after": "1 s", "old": true}, {"says": "It is small", "by": "output", "run": "du", "after": "1"}]}` + "\n```"
+	entries := []evidence.Entry{{Given: 1, Says: "It is dark", By: evidence.Picture, File: "a1b2.png", Old: true}, {Says: "It is fast", By: evidence.Output}, {Says: "It is small", By: evidence.Output, Old: true}}
+	marked, err := evidence.Mark([]byte(handed), []string{"It is dark"}, entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := evidence.Read(marked, []string{"It is dark"}, func(name string) ([]byte, error) {
+		if name != "dark.png" {
+			t.Errorf("the picture is %q now", name)
+		}
+		return []byte("GIF89a"), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := make([]bool, 0, len(read.Entries))
+	for _, e := range read.Entries {
+		old = append(old, e.Old)
+	}
+	if !slices.Equal(old, []bool{true, false, true}) {
+		t.Errorf("%v are old in %s", old, marked)
+	}
+	if got, want := evidence.ToRepeat(read.Entries), []string{"1. It is dark: The files have changed since it was checked.", "It is small: The files have changed since it was checked."}; !slices.Equal(got, want) {
+		t.Errorf("the agent is asked for %q, want %q", got, want)
+	}
+	if got, want := evidence.CountOf(read.Entries), (evidence.Count{Shown: 1, NotChecked: 2}); got != want {
+		t.Errorf("counted %+v, want %+v", got, want)
+	}
+	if _, err := evidence.Mark([]byte("nothing"), nil, entries); err == nil {
+		t.Error("a file that nobody can read was marked")
 	}
 }
 

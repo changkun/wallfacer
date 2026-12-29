@@ -8,7 +8,6 @@ import (
 	"errors"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -51,7 +50,7 @@ const indexFallbackTitle = "Roadmap"
 // are pathological; prefer the fallback over an unbounded read.
 const indexTitleScanMax = 200
 
-// ResolveIndex returns the first workspace in `workspaces` that has a
+// ResolveIndex returns the first of the places that has a
 // `specs/README.md` file, with its title and mtime extracted. Returns
 // (nil, nil) when no workspace contains a roadmap — the explorer hides
 // the pinned entry in that case.
@@ -64,9 +63,9 @@ const indexTitleScanMax = 200
 // must not hide a perfectly readable roadmap in workspace B. Returns
 // (nil, nil) when no workspace yields a usable README — the explorer
 // hides the pinned entry in that case.
-func ResolveIndex(workspaces []string) (*Index, error) {
-	for _, ws := range workspaces {
-		path := filepath.Join(ws, filepath.FromSlash(roadmap))
+func ResolveIndex(places []Place) (*Index, error) {
+	for _, place := range places {
+		ws, path := place.Folder, place.File(roadmap)
 		info, err := os.Stat(path)
 		if err != nil {
 			if !errors.Is(err, os.ErrNotExist) {

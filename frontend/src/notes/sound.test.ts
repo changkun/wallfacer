@@ -72,6 +72,7 @@ describe('what is not written down', () => {
   it.each([
     [{ state: 'failed', problem: 'unreachable' }, 'The recording was not transcribed. The service did not respond. The audio is kept.', false],
     [{ state: 'failed', problem: 'refused' }, 'The recording was not transcribed. The service rejected the key. The audio is kept.', true],
+    [{ state: 'failed', problem: 'no_address' }, 'The recording was not transcribed. The transcription service has no URL. The audio is kept.', true],
     [{ state: 'failed', problem: 'silent' }, 'No speech in the recording', false],
     [{ state: 'kept', missing: 2, problem: 'limited' }, '2 parts of the recording could not be transcribed. Rate limit reached, or the account has no credit left', false],
   ] as [Sound, string, boolean][])('says why, and can be tried again: %j', async (sound, why, inSettings) => {

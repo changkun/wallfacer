@@ -1,11 +1,12 @@
 // What a task waits for, and what has become of it.
 import type { Task, TaskRecord } from '../api/types';
+import { firstLine } from '../lib/plainText';
 import { useTaskStore } from '../stores/tasks';
 import { useTeamStore } from '../team/team';
 
 /** What to call a task whose title may still be missing. */
 export function taskName(task: Pick<Task, 'title' | 'prompt'>): string {
-  return task.title || task.prompt.trim().split('\n', 1)[0] || 'Untitled task';
+  return task.title || firstLine(task.prompt) || 'Untitled task';
 }
 
 export interface Dependency {

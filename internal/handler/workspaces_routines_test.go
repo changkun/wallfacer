@@ -424,25 +424,29 @@ func TestRoutineRequest_StoreFailures(t *testing.T) {
 }
 
 // A workspace's own parallel limit holds from the moment it is set, and stays
-// with the workspace when its folders change.
+// with the workspace when its folders change. What a person starts beyond it is queued.
 func TestWorkspaceRequest_ParallelLimitHoldsAtOnce(t *testing.T) {
 	t.Parallel()
 	folder := t.TempDir()
 	a := newManagedAPI(t, folder)
 	one := "/api/workspaces/" + a.ws
-	start := func(want int) {
+	start := func(queued bool) {
 		t.Helper()
 		id := a.seed(t, store.TaskStatusBacklog, "")
-		wantReply(t, a.patch(id, `{"status":"in_progress"}`), want, "")
+		rec := a.patch(id, `{"status":"in_progress"}`)
+		wantReply(t, rec, http.StatusOK, "")
+		if got := decode[store.Task](t, rec).QueuedAt != nil; got != queued {
+			t.Errorf("the task is queued = %v, want %v", got, queued)
+		}
 	}
 	wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_parallel_tasks":1}`), http.StatusNoContent, "")
-	start(http.StatusOK)
-	start(http.StatusConflict)
+	start(false)
+	start(true)
 	wantReply(t, a.do(http.MethodPut, one, `{"max_parallel":2}`), http.StatusOK, "")
-	start(http.StatusOK)
-	start(http.StatusConflict)
+	start(false)
+	start(true)
 	folders := toJSON(t, map[string]any{"folders": []string{folder, t.TempDir()}, "max_parallel": 3})
 	wantReply(t, a.do(http.MethodPut, one, folders), http.StatusOK, "")
-	start(http.StatusOK)
-	start(http.StatusConflict)
+	start(false)
+	start(true)
 }

@@ -127,14 +127,15 @@ func TestNoFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := page.Of(file)
-	if _, err := f.List(); err == nil {
-		t.Error("no error for the list")
+	what := file + " is not a folder" // on every system: Windows calls it missing, as before the first page
+	if _, err := f.List(); err == nil || !strings.Contains(err.Error(), what) {
+		t.Errorf("list the pages: %v, want that %s", err, what)
 	}
 	if err := f.Make(); err == nil {
 		t.Error("no error when it is made")
 	}
-	if err := f.Delete("plan.html"); err == nil || errors.Is(err, page.ErrNotFound) {
-		t.Errorf("delete a page: %v, want what is wrong with the folder", err)
+	if err := f.Delete("plan.html"); err == nil || !strings.Contains(err.Error(), what) {
+		t.Errorf("delete a page: %v, want that %s", err, what)
 	}
 }
 

@@ -83,7 +83,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if err != nil {
 		return false // it was deleted
 	}
-	if !b.readyToSubmit(t) || t.Evidence.NotChecked > 0 || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
+	if !b.readyToSubmit(t) || t.Evidence.LacksSomething() || !b.needsNoLook(ctx, t) || !b.upToDate(ctx, t) || !b.mergesCleanly(ctx, t) {
 		return false
 	}
 	switch err := b.work.Accept(ctx, t, store.Acceptance{By: store.TriggerAutoSubmit}); {

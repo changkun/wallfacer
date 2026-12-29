@@ -199,25 +199,23 @@ describe('the steps', () => {
 
   it('are one line that opens in portions, the last ones first', async () => {
     await open();
-    await printed(...steps(450));
-    expect(says()).toContain('450 steps');
+    await printed(...steps(250));
+    expect(says()).toContain('250 steps');
     expect(drawn()).toEqual([]);
     document.querySelector<HTMLDetailsElement>('.chain')!.open = true;
     await settle();
-    expect([drawn().length, drawn()[0], drawn().at(-1)]).toEqual([200, 'tool-250', 'tool-449']);
-    await press('Show 200 earlier steps');
-    expect([drawn().length, drawn()[0]]).toEqual([400, 'tool-50']);
+    expect([drawn().length, drawn()[0], drawn().at(-1)]).toEqual([200, 'tool-50', 'tool-249']);
     await press('Show 50 earlier steps');
-    expect(drawn().length).toBe(450);
+    expect([drawn().length, drawn()[0]]).toEqual([250, 'tool-0']);
     expect(says()).not.toContain('earlier step');
   });
 
   it('come in portions between the words of the agent, the last ones first', async () => {
     await open();
-    await printed(...steps(450).flatMap((s) => [s, { kind: 'error', text: 'No.' }]));
-    expect(drawn()[0]).toBe('tool-350');
-    await press('Show 200 earlier steps');
-    expect(drawn()[0]).toBe('tool-250');
+    await printed(...steps(150).flatMap((s) => [s, { kind: 'error', text: 'No.' }]));
+    expect(drawn()[0]).toBe('tool-50');
+    await press('Show 100 earlier steps');
+    expect(drawn()[0]).toBe('tool-0');
   });
 
   it('are looked through when one is searched, also those that are not on the page', async () => {

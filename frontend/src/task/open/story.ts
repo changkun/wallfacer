@@ -8,7 +8,7 @@ import { instant } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
 import type { ActivityRow } from '../../steps/events';
 import type { TurnDone } from '../../steps/turns';
-import { agentOfTurn, costOfTurns, turnName } from '../turns';
+import { agentOfTurn, costOfTurns, isOfHook, turnName } from '../turns';
 import { answersOf, attemptStart, entriesOf, turnsIn, type Entry, type TurnSpan } from './events';
 
 /** What stands under a heading, in its order: steps, and what has happened while they were done. */
@@ -18,6 +18,8 @@ export interface Section {
   kind: 'section';
   key: string;
   title: string;
+  /** Who did it, where several agents share the work and the title does not say it. */
+  agent: string;
   /** What the summary says of it. */
   text: string;
   parts: Part[];
@@ -109,7 +111,7 @@ const isBlock = (x: Entry | Block): x is Block => 'rows' in x;
 
 /** Leaves out what the next entry says better, and says how it ended. */
 function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)[] {
-  return all.flatMap((x, i) => {
+  return all.flatMap((x, i): (Entry | Block)[] => {
     if (isBlock(x)) return [x];
     const next = all[i + 1];
     const near = [all[i - 1], next].filter((n) => n && !isBlock(n)) as Entry[];
@@ -137,8 +139,8 @@ export function storyOf(all: Told): Item[] {
   let phaseOpen: Section | undefined;
 
   const tell = (entry: Entry) => { story.push({ kind: 'entry', key: `e${entry.id}`, entry }); };
-  function begin(title: string, at: number, told: boolean, text = ''): Section {
-    const section: Section = { kind: 'section', key: `${at}-${title}`, title, text, parts: [], at, until: at, told };
+  function begin(title: string, at: number, told: boolean, text = '', agent = ''): Section {
+    const section: Section = { kind: 'section', key: `${at}-${title}`, title, agent, text, parts: [], at, until: at, told };
     story.push(section);
     return section;
   }
@@ -167,22 +169,25 @@ export function storyOf(all: Told): Item[] {
     };
   }
 
+  const ofHook = (block: Block) => !!task.steps?.some((s) => s.turn === block.number && isOfHook(s));
+
   function addTurn(block: Block, i: number) {
     const start = block.at ?? block.rows.find((r) => r.from)?.from ?? 0;
     const { phases, written } = summaryOf(block, i);
     const goesOn = working && i === blocks.length - 1;
-    // An answer after which nobody was asked is a note for the next agent, and that of a test is its report.
+    // An answer after which nobody was asked is a note for the next agent, and that of a test or a hook is its report.
     const following = order[order.indexOf(block) + 1];
-    const aside = goesOn || block.test || (!!following && isBlock(following));
+    const aside = goesOn || block.test || ofHook(block) || (!!following && isBlock(following) && !ofHook(following));
     const rows: ActivityRow[] = aside && block.answer ? [...block.rows, { kind: 'text', label: 'note', summary: block.answer }] : block.rows;
-    const name = turnName(block.number, { test: block.test, agent: agentOfTurn(task, block.number) });
+    const agent = agentOfTurn(task, block.number);
+    const name = turnName(block.number, { test: block.test, agent });
     const within = [...block.within];
 
     const groups = groupsOf(timed(rows, start), phases, written);
     if (!groups.length) groups.push({ told: knows(written, start), steps: [] }); // its steps are gone, or have not begun
     let last!: Section;
     groups.forEach(({ phase, told, steps }, n) => {
-      if (phase) last = phaseOpen = begin(phase.title, phase.at || start, true, phase.text);
+      if (phase) last = phaseOpen = begin(phase.title, phase.at || start, true, phase.text, agent);
       else if (n === 0 && phaseOpen && told) last = phaseOpen;
       else { last = begin(name, steps[0]?.at ?? start, told); phaseOpen = undefined; }
       sectionsOf.get(block)!.add(last);

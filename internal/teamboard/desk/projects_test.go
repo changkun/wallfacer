@@ -254,6 +254,24 @@ func TestSpecsThatTheOthersDoNotHave(t *testing.T) {
 	}
 }
 
+// The others get to know of specs in the app when she moves them to the repository.
+func TestSpecsThatAreInTheApp(t *testing.T) {
+	o := plans(t)
+	p := o.hers.makes("Reports", "")
+	o.hers.keeps = o.hers.places[appRepository]
+	o.hers.givesSpec(p.ID, "specs/a.md")
+	o.both()
+	if got := o.his.specsOf(p.ID); len(got) != 0 {
+		t.Errorf("Bob has %v", got)
+	}
+	o.hers.keeps = ""
+	o.hers.changes(p.ID, project.Change{Goal: ref("Fast ones")})
+	o.both()
+	if got := o.his.specsOf(p.ID); !slices.Equal(got, []string{"specs/a.md"}) {
+		t.Errorf("after the move Bob has %v", got)
+	}
+}
+
 // A workspace that nobody shares any more can be shared again, with the projects that it has.
 func TestProjectsOfAWorkspaceThatIsSharedAgain(t *testing.T) {
 	o := plans(t)

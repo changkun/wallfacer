@@ -1,6 +1,6 @@
 # Preview
 
-This page explains how to start the app from the working copy of a task, so that you can try a change before you accept it.
+This page explains how to start the app from the working copy of a task, so that you can try a change before you merge it.
 
 ![An open task with the page of its app, run from the working copy](images/task-preview.png)
 
@@ -62,7 +62,7 @@ If the app exits by itself, the preview keeps its output until you restart or cl
 
 ## Good to know
 
-- **Files that the app writes** into the working copy become part of the change, unless git ignores them. Look at **Changes** before you accept the work.
+- **Files that the app writes** into the working copy become part of the change, unless git ignores them. Look at **Changes** before you merge it.
 - **Cookies are shared** by all pages of `localhost`. When you sign in to the app in one preview, you may be signed in or out in another one.
 - **A page can refuse to be shown inside another page.** The preview then offers a tab for it.
 - **On another computer** the page cannot be shown, because it is at the `localhost` of the computer that runs Wallfacer. You see the output there.
