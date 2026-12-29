@@ -313,6 +313,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"UpdateRoutineSchedule": {board: (*handler.Board).UpdateRoutineSchedule},
 		"TriggerRoutine":        {board: (*handler.Board).TriggerRoutine, needsFolder: true},
 
+		"ListTouchedFiles": {board: (*handler.Board).ListTouchedFiles},
+
 		// Pages. Their files are not in the contract, see mountPages.
 		"ListPages":  {board: (*handler.Board).ListPages},
 		"DeletePage": {board: (*handler.Board).DeletePage},

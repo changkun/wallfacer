@@ -1,5 +1,6 @@
 # Labels of more than two words, see labels.test.ts. A line here needs a reason: a name of its own, or a choice that two words would leave open.
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
+# Two states of a summary, of which a row shows one.
 notes/NoteRow.vue: Summarizing Not summarized
 # A tooltip: what "Unattended turns" counts.
 settings/workspace/WorkspaceAgents.vue: Turns in a row before a task waits for you
@@ -11,7 +12,6 @@ task/actions.ts: Changes are kept
 task/actions.ts: Merge despite the organization’s rule
 task/actions.ts: Commit and merge
 # "Sync" does not say in which direction.
-# Two states of a summary, of which a row shows one.
 task/actions.ts: Create pull request
 task/actions.ts: Rebase on the base branch
 # Names of GitHub.

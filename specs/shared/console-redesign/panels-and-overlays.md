@@ -111,7 +111,14 @@ the cursor have the colors of the console (`terminal/theme.ts`).
 
 ## Files
 
-`FilesPage.vue` has the list at the side and the open files beside it. It first
+`FilesPage.vue` has the list at the side and the open files beside it. Without an open file it
+begins with what agents did (`FilesStart.vue`): the pages as small pictures (`PageCards.vue`), then
+the files that tasks changed last, each below its task (`TouchedFiles.vue`). A picture is the page
+itself in a frame without rights, drawn at a fifth of its size. The server finds the task of a file
+(`shipping.Touched`): it is the one whose commit is the newest of the file. A file with a later
+commit of somebody else, or with changes that are not committed, is not in the list, because the
+task no longer answers for what it holds. The address owns what is open: a file, a folder, or
+nothing. The page first
 stood beside the board; [One Purpose for Each Page](../one-purpose-per-page.md)
 says why it is a page of its own. `FileTree.vue` lists every folder of the
 workspace as one tree, each folder under its name, open at first. `fileTree.ts`
@@ -123,19 +130,24 @@ The tree works from the keyboard as the ARIA pattern describes: one row takes th
 focus with Tab, the arrow keys go on from there, Space looks at a file and Enter
 opens it to write in. A click looks at a file, a double click keeps it.
 
-`PagesSection.vue` stands above the tree, `CodeComments.vue` below it. The
-comments are closed until the person opens them and take less than half of the
+`CodeComments.vue` stands below the tree. The comments are closed until the person opens them and take less than half of the
 height, so that the files keep theirs.
 
 The edge of the list (`ui/PaneEdge.vue`) sets its width, with the pointer and with
 the arrow keys, between 200 and 520 px; the width is remembered, and drawing the
-list narrower than 150 px folds it away. A window of 900 px or less shows either
-the list or the open file, by whether the address names one.
+list narrower than 150 px folds it away.
+
+A window of 900 px or less has no tree and no tabs. A folder is a page there
+(`FolderPage.vue`), with its name and what can be done with it in the bar, and a way back to the
+folder above it; the first folders are below what agents did. The rows have no menu. An open file
+is its text alone, without line numbers. Comments that are not resolved are open below their lines, since nothing
+beside the lines tells of them, and **Comment** in the menu begins one at the cursor. At
+the foot of a phone, `chat/AskField.vue` asks an agent about the file, in a chat of its own.
 
 ## Editor
 
 Open files are tabs (`EditorTabStrip.vue`); without an open file there is no
-strip. A file that was only
+strip. **Save** is there only while something is not saved. A file that was only
 looked at has its name in italics, and the next one takes its place. A dot marks
 text that is not saved, and closing such a file asks first.
 
@@ -151,7 +163,7 @@ is named with its size and the limit.
 | What happens | What the editor does |
 |---|---|
 | The file changes on disk, nothing is unsaved | It shows the new text and keeps the place in it. |
-| The file changes on disk, there is unsaved text | A bar says so and offers **See the differences**, **Reload** and **Overwrite**. Save rests until the person has chosen. |
+| The file changes on disk, there is unsaved text | One line names the task that changed it, if one did, and has **Compare**. The dialog shows both texts and has **Reload** and **Overwrite**. There is no Save until the person has chosen. |
 | The file is deleted | A bar says so and offers to save the text again. |
 | A save finds another version than it started from | As for a change with unsaved text. Nothing is overwritten. |
 | A save fails | The reason stands above the text, which stays unsaved. |
