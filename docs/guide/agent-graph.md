@@ -1,12 +1,16 @@
 # Agents and workflows
 
-An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** has both in the list at its left, and what you select beside it.
+An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** has a card for each of them. A press on a card opens it.
 
-![A workflow on the page Agents](images/agents.png)
+![The page Agents](images/agents.png)
+
+The card of a workflow draws its steps: the agents from left to right, and you at the end. An arrow back means that an agent checks the work and can send it back. Below stand its last runs, each as [the state of its task](board.md#the-state-of-a-task).
+
+The card of an agent has an eye when it only reads files, and a pencil when it changes them. It also shows how often the agent has worked, and with what result.
 
 ## Your first own workflow
 
-1. Press **+** beside **Workflows**, and give it a name.
+1. Press **New workflow**, and give it a name.
 2. Press **+** in the drawing between **Task** and **You**, and choose **Implementation**. It does the work.
 3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Sends the work back when it is not good enough**.
 4. Press **Save**, then **Try it**. Say what the agents should work on and press **Start**.
@@ -22,7 +26,7 @@ The drawing shows how each agent does. What you started is a task like any other
 
 They stay as they are. **Make a copy** gives you one that you can change.
 
-New tasks run **Implement**. To give them another one, open it and choose **Use as the default** in its `⋯` menu. This is for the workspace that is open, and for tasks that you make from then on. The list says **Default** beside it.
+New tasks run **Implement**. To give them another one, press **Use** on its card. This is for the workspace that is open, and for tasks that you make from then on. The card then says **Default**.
 
 ## The drawing
 
@@ -73,8 +77,22 @@ The page of a task shows the same drawing when several agents work on it, and it
 
 ## Making an agent
 
-Press **+** beside **Agents**. Write what the agent should be good at, for example "finds input that a change does not check", and press **Write it for me**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Fill it in myself** gives you the empty form.
+The quickest way is a template at the end of the page:
 
+| Template | What it does | Files |
+|---|---|---|
+| Reviewer | Reads a change as a careful colleague would. | reads |
+| Security check | Looks for ways to misuse what was changed. | reads |
+| Bug hunter | Finds the cause of a fault and proves it. | reads |
+| Test writer | Adds the tests that are missing and tries them. | changes |
+| Docs writer | Brings the documentation in line with the code. | changes |
+| Tidier | Makes code simpler without changing what it does. | changes |
+
+A press opens a form with everything filled in. Change what you want, and press **Save**. The agent is yours then, and is not changed when the template is.
+
+To begin with nothing, press **New agent**. Write what the agent should be good at, for example "finds input that a change does not check", and press **Write it for me**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Fill it in myself** gives you the empty form.
+
+- **Icon** is the mark of the agent on its card and in the drawings.
 - **Instructions** come before the task. They can stay empty.
 - **Files of the task** says what it does with them:
 
@@ -88,11 +106,9 @@ Press **+** beside **Agents**. Write what the agent should be good at, for examp
 
 **Try it** gives a task to this agent alone. **Used in** names the workflows that have it; an agent that is used cannot be deleted before you take it out of them.
 
-**Implementation** and **Testing** are built in. You can read their instructions and copy them.
+**Implementation** and **Testing** are built in and are not among your agents. To read or copy their instructions, select one in the drawing of a workflow and press **Open the agent**.
 
-## The agents for every task
-
-**Title**, **Oversight** and **Commit message** write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task at their own time and are not part of a workflow.
+Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves. Which model they use is a [setting](configuration.md#models).
 
 ## Choosing who works on a task
 
