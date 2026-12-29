@@ -131,6 +131,7 @@ defineExpose({ close });
   }
   .is-sheet {
     max-width: none;
+    max-height: 94dvh;
     border-width: 1px 0 0;
     border-radius: var(--r-xl) var(--r-xl) 0 0;
   }
