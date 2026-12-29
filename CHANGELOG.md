@@ -908,6 +908,9 @@ Before you update:
   other, and one that was written while a computer connected was missing there. Now all of them
   arrive.
 
+- A computer on a slow line stays connected to the server of its team while it gets many comments.
+  It lost the connection in the middle, connected again, and got all of them from the beginning.
+
 - After a switch to another workspace, its comments no longer show the error of the one before.
 
 - A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the

@@ -277,10 +277,16 @@ type pipeListener struct {
 }
 
 // losingConn is a connection whose outgoing bytes can be made to vanish, as
-// they do when the network drops them.
+// they do when the network drops them, and whose incoming ones can take their time.
 type losingConn struct {
 	net.Conn
 	losing atomic.Bool
+	slow   atomic.Int64 // the nanoseconds for 4 KiB
+}
+
+func (c *losingConn) Read(p []byte) (int, error) {
+	time.Sleep(time.Duration(c.slow.Load()))
+	return c.Conn.Read(p[:min(len(p), 4<<10)])
 }
 
 func (c *losingConn) Write(p []byte) (int, error) {

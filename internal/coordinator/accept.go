@@ -32,6 +32,20 @@ const (
 	writeTimeout     = 20 * time.Second
 )
 
+// Ping asks the other side for an answer, and fails when there is none within a time. A ping
+// waits for the frame that is being written, for five seconds and then the library gives up.
+// On a slow line that says nothing about the other side, so it is asked again.
+func Ping(ctx context.Context, conn *websocket.Conn, within time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, within)
+	defer cancel()
+	for {
+		err := conn.Ping(ctx)
+		if !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+			return err
+		}
+	}
+}
+
 // LargestFrame is how much either side reads as one frame. It is more than a workspace with
 // MostSharedTasks needs, and than a thread of comments with the names of its authors. A larger
 // one ends the connection.
@@ -152,11 +166,11 @@ func (c *Coordinator) serve(ctx context.Context, end context.CancelCauseFunc, co
 			"instance", m.InstanceID, "version", m.Version)
 	}
 
-	// Push the comment threads for the repos this instance serves, so a freshly
-	// connected board has its comments without a separate fetch.
+	registered := func(Instance) {}
 	if c.comments != nil {
-		c.comments.Registered(ctx, inst, Manifest{})
+		registered = c.passComments(ctx)
 	}
+	registered(inst)
 
 	for {
 		typ, data, err := conn.Read(ctx)
@@ -170,7 +184,33 @@ func (c *Coordinator) serve(ctx context.Context, end context.CancelCauseFunc, co
 			_ = conn.Close(websocket.StatusPolicyViolation, "no longer allowed")
 			return
 		}
-		c.dispatch(ctx, p, &inst, data)
+		c.dispatch(ctx, p, &inst, registered, data)
+	}
+}
+
+// passComments sends an instance the comments on the repositories in its manifest, each time
+// when registered is called with a new one. The connection is read meanwhile: a computer on a
+// slow line can take minutes for them, and pings have to be answered all the time.
+func (c *Coordinator) passComments(ctx context.Context) (registered func(Instance)) {
+	newest := make(chan Instance, 1)
+	go func() {
+		before := Manifest{}
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case inst := <-newest:
+				c.comments.Registered(ctx, inst, before)
+				before = inst.Manifest
+			}
+		}
+	}()
+	return func(inst Instance) {
+		select {
+		case <-newest: // nobody has begun with it
+		default:
+		}
+		newest <- inst
 	}
 }
 
@@ -206,10 +246,11 @@ func (c *Coordinator) readManifest(ctx context.Context, conn *websocket.Conn) (M
 
 // dispatch handles a post-handshake frame. A manifest re-registers the instance
 // (reconnect or workspace-set change), but only for the same instance id this
-// socket opened with, and changes inst, which is what this connection has said.
+// socket opened with, and changes inst, which is what this connection has said, and
+// calls registered with it.
 // Reserved capability frames and unknown types are ignored without dropping the
 // connection (forward-compatible with newer peers).
-func (c *Coordinator) dispatch(ctx context.Context, p Peer, inst *Instance, data []byte) {
+func (c *Coordinator) dispatch(ctx context.Context, p Peer, inst *Instance, registered func(Instance), data []byte) {
 	env, err := DecodeEnvelope(data)
 	if err != nil {
 		c.log.WarnContext(ctx, "coordinator: bad frame", "err", err)
@@ -226,16 +267,12 @@ func (c *Coordinator) dispatch(ctx context.Context, p Peer, inst *Instance, data
 				"want", inst.ID(), "got", m.InstanceID)
 			return
 		}
-		before := inst.Manifest
 		inst.Manifest = m
 		c.reg.UpdateManifest(*inst)
 		if p.Seat != nil {
 			p.Seat.Reads(m.Readable())
 		}
-		// There can be a repository that it could not read before; re-sync the comments.
-		if c.comments != nil {
-			c.comments.Registered(ctx, *inst, before)
-		}
+		registered(*inst) // there can be a repository that it could not read before
 	case FrameSpecComment:
 		c.dispatchComment(ctx, *inst, env)
 	case FrameWork:
@@ -295,10 +332,7 @@ func (c *Coordinator) pinger(ctx context.Context, end context.CancelCauseFunc, c
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			pctx, pcancel := context.WithTimeout(ctx, livenessTimeout)
-			err := conn.Ping(pctx)
-			pcancel()
-			if err != nil {
+			if Ping(ctx, conn, livenessTimeout) != nil {
 				end(errSilent)
 				return
 			}

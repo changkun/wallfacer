@@ -36,12 +36,16 @@ func newStill(t *testing.T) *still {
 }
 
 // connect connects a computer of somebody in org_1, which reads nothing by itself.
-func (s *still) connect(sub string) *websocket.Conn {
+func (s *still) connect(sub string) *websocket.Conn { return s.connectSlowly(sub, 0) }
+
+// connectSlowly is connect over a line that takes so long for 4 KiB.
+func (s *still) connectSlowly(sub string, takes time.Duration) *websocket.Conn {
 	s.Helper()
-	conn, _ := connectOverPipe(s.T, func(w http.ResponseWriter, r *http.Request) {
+	conn, line := connectOverPipe(s.T, func(w http.ResponseWriter, r *http.Request) {
 		s.coord.HandleWS(w, r.WithContext(auth.WithIdentity(r.Context(), &auth.Identity{Sub: sub, OrgID: "org_1"})))
 	})
 	conn.SetReadLimit(LargestFrame)
+	line.client.slow.Store(int64(takes))
 	writeFrame(s.T, conn, servingManifest(testRepo))
 	synctest.Wait() // it is known, and what is there already is on its way
 	return conn
@@ -143,4 +147,32 @@ func TestSender_EndsTheConnectionOfOneThatReadsNothing(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A slow line is not a silent computer. Each frame may take its time, and all of them together
+// longer than an answer to a ping may take.
+func TestSender_KeepsTheConnectionOfAComputerOnASlowLine(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newStill(t)
+		text := strings.Repeat("<", 20_000)
+		for i := range 16 {
+			if err := s.store.PutThread(t.Context(), speccomment.Thread{
+				ID: fmt.Sprint(i), OrgID: "org_1", WorkspaceID: testRepo, SpecPath: "specs/x.md",
+				Comments: []speccomment.Comment{{ID: "a", Body: text}, {ID: "b", Body: text}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		slow, begun, got := s.connectSlowly("carol", 130*time.Millisecond), time.Now(), 0
+		for got < 32 {
+			_, data, err := slow.Read(t.Context())
+			if err != nil {
+				t.Fatalf("after %s and %d of 32 comments: %v", time.Since(begun), got, err)
+			}
+			got += strings.Count(string(data), `"body"`)
+		}
+		if took := time.Since(begun); took < livenessTimeout+pingInterval || !s.connected("carol") {
+			t.Errorf("after %s it is connected: %v", took, s.connected("carol"))
+		}
+	})
 }

@@ -360,10 +360,7 @@ func (c *Connector) pinger(ctx context.Context, cancel context.CancelFunc, conn 
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			pctx, pcancel := context.WithTimeout(ctx, 3*c.cfg.PingInterval)
-			err := conn.Ping(pctx)
-			pcancel()
-			if err != nil {
+			if coordinator.Ping(ctx, conn, 3*c.cfg.PingInterval) != nil {
 				cancel()
 				return
 			}
