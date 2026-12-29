@@ -18,16 +18,11 @@ Below are your other workflows, and then all agents that a workflow can have. At
 
 The page shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
-## The built-in workflows
+## The built-in workflow
 
-| Workflow | What it does |
-|---|---|
-| Implement | One agent |
-| Implement and check | A second agent tests until it passes, at most 3 times |
+**Implement** is one agent that does the work and shows how it has checked it. It stays as it is; **Duplicate** gives you one that you can change.
 
-They stay as they are. **Duplicate** gives you one that you can change.
-
-New tasks run **Implement**. To give them another workflow, open it and choose **Default** in its menu. This is for the workspace that is open, and for tasks that you make from then on.
+New tasks run **Implement**. To have other agents look at the work before it is merged, you need no other workflow: set a [review](workspaces.md#review) in the workspace. To give tasks another workflow, open it and choose **Default** in its menu. This is for the workspace that is open, and for tasks that you make from then on.
 
 ## The steps of a workflow
 
@@ -44,7 +39,7 @@ The page of a workflow lists its steps from top to bottom, from the task to you.
 
 Every agent gets its instructions, the task, and what the agents before it have answered. With **Input** you can limit that to the answer of one of them, or leave the answers out with **Task**, for an agent that should judge for itself. All of them work in the task's own copy of the folders, so an agent also finds the files as the ones before it have left them.
 
-When you write to the agent of a task, your message goes to the first agent, and the work goes through the others again. Each agent remembers what was said to it before. Testing is the exception: it begins anew each time, so that it judges only what is there.
+When you write to the agent of a task, your message goes to the first agent, and the work goes through the others again. Each agent remembers what was said to it before.
 
 ### Checking the work
 
@@ -54,8 +49,6 @@ When you write to the agent of a task, your message goes to the first agent, and
 - With **FAIL**, the agent under **To** gets the work again, with the reason. All agents from there on work again.
 - An answer without either counts as **FAIL**.
 - When the work was sent back as often as **Rounds** allows and still does not pass, the task waits for you, with what is wrong.
-
-The answer of Testing is also the test result of the task. [Automation](automation.md) that submits tested work goes by it.
 
 ### When an agent fails
 
@@ -107,7 +100,9 @@ To have an agent written for you, write under **Purpose** what the agent should 
 
 **Try** gives a task to this agent alone. **Workflows** names those that have it; an agent that is used cannot be deleted before you remove it from them.
 
-The agents that come with Wallfacer, such as **Implementation**, are in the list too. You can read their instructions there; **Duplicate** gives you one that you can change.
+**Implementation** is built in and is not among your agents. To read or copy its instructions, press it in a workflow and then **Open**.
+
+If a workflow of yours had the agent **Testing** of an earlier version, it goes on with an agent of that name, which is yours now.
 
 Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves. Which model they use is a [setting](configuration.md#models).
 

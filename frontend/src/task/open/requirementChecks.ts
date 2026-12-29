@@ -8,7 +8,8 @@ import { plainText } from '../../lib/plainText';
 import { call } from '../../stores/call';
 import { inWorkspace } from '../../stores/openWorkspace';
 import { useResource } from '../../ui/resource';
-import type { Check, CheckSource, Standing } from './checks';
+import { OUTDATED, type Check, type CheckSource, type Standing } from './checks';
+import { waitsForHost } from '../../landing/line';
 import { isWorking } from '../../lib/taskStatus';
 import RequirementShown from './RequirementShown.vue';
 
@@ -22,7 +23,8 @@ export function useRequirementChecks(task: () => TaskRecord): CheckSource {
   const pictureOf = (r: Requirement) => withAuthToken(inWorkspace(`/tasks/${task().id}/evidence/${encodeURIComponent(r.file ?? '')}`));
 
   /** Once the work waits for the person, what nobody has checked on it as it is now is theirs to check. */
-  const unchecked = (): Standing => (task().status === 'waiting' ? 'unclear' : 'open');
+  const isJudged = () => task().status === 'waiting' && !waitsForHost(task());
+  const unchecked = (): Standing => (isJudged() ? 'unclear' : 'open');
 
   function checkOf(r: Requirement, i: number): Check {
     const name = plainText(r.says);
@@ -32,19 +34,22 @@ export function useRequirementChecks(task: () => TaskRecord): CheckSource {
       name,
       note: r.why && plainText(r.why),
       standing: r.by === 'none' || r.old ? unchecked() : 'shown',
-      word: r.old ? 'Before the last change' : EVIDENCE[r.by],
-      fixed: !!r.before && !r.old,
+      word: r.old ? OUTDATED : EVIDENCE[r.by],
       picture,
+      fix: r.old ? `“${r.says}” was not checked since the last change.` : r.by === 'none' ? `“${r.says}” was not checked.` : undefined,
       opens: r.by === 'none' ? undefined : { is: shown, props: { requirement: r, name, picture } },
     };
   }
 
   return {
     checks: computed(() => (task().evidence?.nothing && !isWorking(task())
-      ? [{ key: 'nothing', name: 'Changes', standing: unchecked(), word: EVIDENCE.none }]
+      ? [{ key: 'nothing', name: 'Changes', standing: unchecked(), word: EVIDENCE.none, fix: 'The changes were not checked.' }]
       : (evidence.data.value ?? []).map(checkOf))),
     of: evidence,
     failed: 'The requirements could not be loaded.',
-    room: () => (task().evidence?.shown ?? 0) + (task().evidence?.not_checked ?? 0),
+    room: () => {
+      const { shown: proven = 0, not_checked: open = 0 } = task().evidence ?? {};
+      return isJudged() ? { open, rest: proven } : { open: 0, rest: proven + open };
+    },
   };
 }

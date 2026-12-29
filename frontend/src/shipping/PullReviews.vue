@@ -137,7 +137,7 @@ li > .said > .said__text {
   .said > .btn {
     order: 1;
     justify-self: start;
-    margin-left: -8px;
+    margin-left: calc(-1 * var(--beside));
   }
   li > .said > .btn {
     margin-left: 8px;

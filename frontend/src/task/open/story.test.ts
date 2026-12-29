@@ -42,13 +42,13 @@ const turns = [turn(1, 'Built it.', did('read', 11), did('write', 30), did('test
 
 test('what happened, what the person wrote and what the agent said stand in their order, around the steps', () => {
   expect(told(events(), turns)).toEqual([
-    'Created', 'Started', '- Turn 1: read, write, test', 'Agent: Built it.', '“Shorter”', '- Turn 2: cut', 'Agent: It is shorter.', 'Waiting',
+    'Started', '- Turn 1: read, write, test', 'Agent: Built it.', '“Shorter”', '- Turn 2: cut', 'Agent: It is shorter.', 'Waiting',
   ]);
 });
 
 test('the phases of the summary are the headings of the steps that they are about', () => {
   expect(told(events(), turns, { work: summary(150, phase(11, 'Look', 1), phase(30, 'Build', 1), phase(111, 'Shorten', 2)) })).toEqual([
-    'Created', 'Started', '+ Look: read', '+ Build: write, test', 'Agent: Built it.', '“Shorter”', '+ Shorten: cut', 'Agent: It is shorter.', 'Waiting',
+    'Started', '+ Look: read', '+ Build: write, test', 'Agent: Built it.', '“Shorter”', '+ Shorten: cut', 'Agent: It is shorter.', 'Waiting',
   ]);
 });
 
@@ -59,7 +59,7 @@ test('a thought belongs to the phase of what follows it', () => {
 });
 
 test('a phase ends where the person writes, and what follows has the name of its turn', () => {
-  expect(told(events(), turns, { work: summary(150, phase(11, 'All of it', 1)) }).slice(2, 6)).toEqual(['+ All of it: read, write, test', 'Agent: Built it.', '“Shorter”', '+ Turn 2: cut']);
+  expect(told(events(), turns, { work: summary(150, phase(11, 'All of it', 1)) }).slice(1, 5)).toEqual(['+ All of it: read, write, test', 'Agent: Built it.', '“Shorter”', '+ Turn 2: cut']);
 });
 
 test('a phase goes on in the next turn when nothing happened in between', () => {
@@ -73,7 +73,7 @@ test('steps after the summary was written have the name of their turn', () => {
 });
 
 test('steps that no phase can claim stand under their turn: the phases of earlier versions have the time of the turn', () => {
-  expect(told(events().slice(0, 5), [turns[0]], { work: summary(70, phase(10, 'Look'), phase(10, 'Build')) }).slice(2)).toEqual(['+ Look: ', '+ Build: ', '+ Turn 1: read, write, test', 'Agent: Built it.', 'Waiting']);
+  expect(told(events().slice(0, 5), [turns[0]], { work: summary(70, phase(10, 'Look'), phase(10, 'Build')) }).slice(1)).toEqual(['+ Look: ', '+ Build: ', '+ Turn 1: read, write, test', 'Agent: Built it.', 'Waiting']);
 });
 
 test('a test has its own summary, and its report stands with its steps', () => {
@@ -121,6 +121,15 @@ test('the agent of a hook reports among its steps, and the answer to the person 
   const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, { agent: 'hook-a1', name: 'Look for leaks', turn: 2 }];
   expect(told([...span(10, 60, 1), ...span(60, 90, 2)], [turn(1, 'Built it.', did('a', 11)), turn(2, 'It leaks.', did('b', 61))], { over: { steps } }))
     .toEqual(['- Turn 1: a', 'Agent: Built it.', '- Look for leaks: b, It leaks.']);
+});
+
+test('a reviewer who is asked again in a debate has all of it in one turn', () => {
+  const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, { agent: 'hook-review', name: 'Review', turn: 2 }];
+  const debate = [...span(10, 60, 1), ...span(60, 70, 2), ...span(80, 90, 2)];
+  const review = turn(2, 'It leaks.', did('b', 61), did('c', 81));
+  const usage = [{ turn: 2, sub_agent: 'review', cost_usd: 0.4, timestamp: at(90) }] as TurnUsageRecord[];
+  expect(told(debate, [turn(1, 'Built it.', did('a', 11)), review], { over: { steps } })).toEqual(['- Turn 1: a', 'Agent: Built it.', '- Review: b, c, It leaks.']);
+  expect(story(debate, [review], { over: { steps }, usage }).flatMap((s) => (s.kind === 'section' && s.title === 'Review' ? [[s.ms, s.cost]] : []))).toEqual([[29_000, 0.4]]);
 });
 
 test('in a workflow a phase names the agent that worked on it', () => {

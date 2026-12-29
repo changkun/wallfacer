@@ -240,19 +240,6 @@ func TestConflictResolution_ReturnsNonEmptyRendered(t *testing.T) {
 	}
 }
 
-// TestTestVerification_VerdictMarkersStatedOnce: the verdict contract names
-// each marker exactly once. Bare example lines duplicating the markers read
-// as output the agent should reproduce, and the parser accepts the marker
-// anywhere, so the single instruction is the whole contract.
-func TestTestVerification_VerdictMarkersStatedOnce(t *testing.T) {
-	got := prompts.NewManager(t.TempDir()).TestVerification(prompts.TestData{OriginalPrompt: "build widget"})
-	for _, marker := range []string{"**PASS**", "**FAIL**"} {
-		if n := strings.Count(got, marker); n != 1 {
-			t.Errorf("%s appears %d times, want 1", marker, n)
-		}
-	}
-}
-
 // TestRenderSpecSystemEmpty_ContainsDirective ensures the empty-tree
 // variant actually mentions the /spec-new directive so the agent knows
 // how to bootstrap a scaffold.
@@ -354,46 +341,6 @@ func TestPromptRegistry_SpecOverridable(t *testing.T) {
 					restored, defaultBody)
 			}
 		})
-	}
-}
-
-// TestTestVerification_Sections: a section of the prompt is there when there is
-// something to say in it.
-func TestTestVerification_Sections(t *testing.T) {
-	const task, changes = "build a widget", "`git diff 3f2a1bc` shows them"
-	for name, tc := range map[string]struct {
-		data            prompts.TestData
-		wants, wantsNot []string
-	}{
-		"the task alone": {
-			prompts.TestData{OriginalPrompt: task},
-			[]string{task, "Do not modify", "git log"},
-			[]string{"# Acceptance criteria", "# What the agent reported"},
-		},
-		"criteria": {
-			prompts.TestData{OriginalPrompt: task, Criteria: "must render in 100ms"},
-			[]string{task, "# Acceptance criteria", "must render in 100ms"}, nil,
-		},
-		"what the agent reported": {
-			prompts.TestData{OriginalPrompt: task, ImplResult: "I added widget.go"},
-			[]string{"# What the agent reported", "I added widget.go"}, nil,
-		},
-		"the changes": {
-			prompts.TestData{OriginalPrompt: task, Changes: changes},
-			[]string{changes}, []string{"git log"},
-		},
-	} {
-		got := prompts.NewManager(t.TempDir()).TestVerification(tc.data)
-		for _, want := range tc.wants {
-			if !strings.Contains(got, want) {
-				t.Errorf("%s: the prompt has no %q", name, want)
-			}
-		}
-		for _, not := range tc.wantsNot {
-			if strings.Contains(got, not) {
-				t.Errorf("%s: the prompt has %q", name, not)
-			}
-		}
 	}
 }
 

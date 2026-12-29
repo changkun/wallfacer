@@ -53,7 +53,7 @@ function onKeydown(e: KeyboardEvent) {
   <AtFoot v-slot="{ there }">
     <section class="new-note" :class="{ 'new-note--foot': there }" aria-label="New note">
       <p v-if="saving.error.value" class="new-note__error" role="alert">{{ saving.error.value }}</p>
-      <div v-if="!there" class="new-note__record"><RecordButton :look="isWritten ? 'quiet' : 'main'" :make="make" @begun="begun" /></div>
+      <div v-if="!there" class="new-note__record"><RecordButton :look="isWritten ? 'beside' : 'large'" :make="make" @begun="begun" /></div>
       <MarkdownField
         v-model="text" class="new-note__field" label="New note" placeholder="Write a note…" :rows="2" :line="!focused && !isWritten"
         @keydown="onKeydown" @focusin="focused = true" @focusout="onFocusout"
@@ -81,11 +81,9 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
   color: var(--err-ink);
 }
-.new-note__record > :deep(.btn) {
-  height: 40px;
-  padding: 0 14px;
-  border-radius: var(--r-lg);
-  font-size: var(--fs-md);
+/* On the middle of the first line of the field. */
+.new-note__record {
+  margin-top: 2px;
 }
 .new-note__field {
   flex: 1 1 0;

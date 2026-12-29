@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// A phase of the work, or a turn: a heading with when it was, how long it took and what it cost,
-// and below it what the agent did.
+// A phase of the work, or a turn: a heading with how long it took, and below it what the agent did.
+// When it was and what it has cost is its tooltip.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { cost, duration } from '../../lib/format';
@@ -27,6 +27,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ toggle: [] }>();
 const router = useRouter();
+
+const took = computed(() => (props.section.ms && props.section.ms >= 1000 ? duration(props.section.ms) : ''));
+const aside = computed(() => [props.time, props.section.cost ? cost(props.section.cost) : ''].filter(Boolean).join(' · '));
 
 type Drawn = { key: string; lines: Line[] } | { key: string; entry: Entry };
 /** The steps in lines. The name of a phase is the fold of what is below it. */
@@ -60,14 +63,10 @@ const shown = computed(() => {
 
 <template>
   <details class="part" :open="open">
-    <summary class="part__head" @click.prevent="emit('toggle')">
+    <summary class="part__head" :title="aside" @click.prevent="emit('toggle')">
       <AppIcon class="part__opens" name="chevron-right" :size="12" />
       <span class="part__title">{{ section.title }} <span v-if="section.agent" class="part__agent">{{ section.agent }}</span></span>
-      <span class="part__facts">
-        <span class="part__cost">{{ section.cost ? cost(section.cost) : '' }}</span>
-        <span class="part__took">{{ section.ms && section.ms >= 1000 ? duration(section.ms) : '' }}</span>
-        <time>{{ time }}</time>
-      </span>
+      <span class="part__took">{{ took }}</span>
     </summary>
     <div v-if="open" class="part__body">
       <MarkdownText v-if="section.text" class="part__text" :text="section.text" />
@@ -115,24 +114,11 @@ const shown = computed(() => {
   font-weight: 400;
   color: var(--ink-3);
 }
-/* The numbers of all headings stand below each other. */
-.part__facts {
-  display: flex;
+.part__took {
   flex: none;
-  gap: 8px;
-  text-align: right;
   font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-}
-.part__cost {
-  min-width: 44px;
-}
-.part__took {
-  min-width: 52px;
-}
-.part__facts > time {
-  min-width: 58px;
 }
 .part__body {
   padding: 0 0 10px 20px;

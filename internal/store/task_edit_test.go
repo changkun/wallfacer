@@ -25,7 +25,7 @@ func TestEditTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	created, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "old", Criteria: "old", MountWorktrees: true, CustomFailPatterns: []string{"kept"},
+		Prompt: "old", Criteria: "old", MountWorktrees: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -48,16 +48,16 @@ func TestEditTask(t *testing.T) {
 	}
 
 	at := time.Now().Add(time.Hour).Truncate(time.Second)
-	routes := map[store.SandboxActivity]harness.ID{store.SandboxActivityTesting: harness.Codex}
+	routes := map[store.SandboxActivity]harness.ID{store.SandboxActivityOversight: harness.Codex}
 	got := edit(store.TaskEdit{
 		Prompt: new("new"), Criteria: new(""), Model: new(" opus "), Sandbox: new(harness.ID(" codex ")),
-		SandboxByActivity: &routes, CustomPassPatterns: []string{"ok"}, FreshStart: new(true), MountWorktrees: new(false),
+		SandboxByActivity: &routes, FreshStart: new(true), MountWorktrees: new(false),
 		Schedule: &store.Schedule{At: &at},
 		Budget:   &store.Budget{Minutes: 9999, CostUSD: 1.5, Tokens: 100},
 	})
 	want := *created
 	want.Prompt, want.Criteria, want.ModelOverride, want.Sandbox = "new", "", new("opus"), harness.Codex
-	want.SandboxByActivity, want.CustomPassPatterns = routes, []string{"ok"}
+	want.SandboxByActivity = routes
 	want.FreshStart, want.MountWorktrees, want.ScheduledAt = true, false, &at
 	want.Budget = store.Budget{Minutes: 9999, CostUSD: 1.5, Tokens: 100}
 	want.UpdatedAt, want.CreatedAt = got.UpdatedAt, got.CreatedAt
@@ -69,9 +69,9 @@ func TestEditTask(t *testing.T) {
 		t.Errorf("task = %+v\nwant   %+v", got, &want)
 	}
 
-	got = edit(store.TaskEdit{Model: new(" "), CustomPassPatterns: []string{}, Schedule: &store.Schedule{}})
-	if got.ModelOverride != nil || len(got.CustomPassPatterns) != 0 || got.ScheduledAt != nil || got.Prompt != "new" {
-		t.Errorf("task = %+v, want no model, pattern or schedule and the rest as it was", got)
+	got = edit(store.TaskEdit{Model: new(" "), Schedule: &store.Schedule{}})
+	if got.ModelOverride != nil || got.ScheduledAt != nil || got.Prompt != "new" {
+		t.Errorf("task = %+v, want no model or schedule and the rest as it was", got)
 	}
 	late := s.EditTask(ctx, id, store.TaskEdit{Was: store.TaskText{Prompt: new("old")}, Prompt: new("newer"), Model: new("opus")})
 	if other, ok := errors.AsType[*store.TextChangedError](late); !ok || *other != (store.TextChangedError{Prompt: "new"}) {

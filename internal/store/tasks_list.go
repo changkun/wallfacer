@@ -53,25 +53,6 @@ func (s *Store) CountByStatus(status TaskStatus) int {
 	return len(s.tasksByStatus[status])
 }
 
-// CountRegularInProgress returns how many tasks are in progress, without those
-// that are being tested. They have a limit of their own.
-func (s *Store) CountRegularInProgress() int { return s.countInProgress(false) }
-
-// CountTestsInProgress returns how many tasks are being tested.
-func (s *Store) CountTestsInProgress() int { return s.countInProgress(true) }
-
-func (s *Store) countInProgress(tests bool) int {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	count := 0
-	for id := range s.tasksByStatus[TaskStatusInProgress] {
-		if t := s.tasks[id]; t != nil && t.IsTestRun == tests {
-			count++
-		}
-	}
-	return count
-}
-
 // ListSummaries returns the summaries of the tasks that p may see by finding
 // tasks that have a summary.json blob, then reading each one. Tasks without
 // one have no entry in the returned slice.
@@ -120,28 +101,6 @@ func (s *Store) ListTasksAndSeq(_ context.Context, p *Principal, includeArchived
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.tasksForPrincipal(p, includeArchived), s.hub.LatestSeq(), nil
-}
-
-// ListWaitingTasksWithSession returns all waiting tasks that have a non-nil
-// SessionID and no outcome of a review.
-// Used by tryAutoReview to find tasks eligible for adversarial verification.
-func (s *Store) ListWaitingTasksWithSession(_ context.Context) []Task {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	var result []Task
-	for id := range s.tasksByStatus[TaskStatusWaiting] {
-		t := s.tasks[id]
-		if t == nil || t.SessionID == nil || *t.SessionID == "" {
-			continue
-		}
-		if t.ReviewOutcome != "" {
-			continue
-		}
-		result = append(result, cloneTask(t))
-	}
-	slices.SortFunc(result, cmpTaskPositionCreatedAt)
-	return result
 }
 
 // TasksDependingOn returns all non-terminal tasks whose DependsOn contains

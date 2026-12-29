@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -59,21 +60,18 @@ func TestEdge_AnAgentThatHangsIsEnded(t *testing.T) {
 	}
 }
 
-// TestEdge_ATestThatHangsFindsNothing checks that the end of a silent test agent says
-// nothing about the work.
-func TestEdge_ATestThatHangsFindsNothing(t *testing.T) {
+// TestReview_AReviewerThatHangsFindsNothing checks that the end of a silent reviewer says nothing
+// about the work.
+func TestReview_AReviewerThatHangsFindsNothing(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(reply{Hold: true}), quietFor(50*time.Millisecond))
-	task, _ := b.addWorktreeTask(store.TaskStatusInProgress)
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	if err := b.store.UpdateTaskResult(t.Context(), task.ID, "done", "s1", "end_turn", 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""); err != nil {
-		t.Fatal(err)
-	}
-	task = b.test(task, "test it")
-	if task.Status != store.TaskStatusWaiting || task.LastTestResult != "unknown" || task.IsCutOff() {
-		t.Errorf("status %s, verdict %q, cut off %t, want finished work without a verdict", task.Status, task.LastTestResult, task.IsCutOff())
+	task = b.review(task, hooks.OneReviewer)
+	if task.Status != store.TaskStatusWaiting || outcomes(task) != "Review: impossible" || text(task.Result) != "done" || task.IsCutOff() {
+		t.Errorf("status %s, runs %s, result %q, cut off %t, want finished work without a verdict", task.Status, outcomes(task), text(task.Result), task.IsCutOff())
 	}
 }
 

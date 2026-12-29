@@ -16,10 +16,6 @@ task/actions.ts: Create pull request
 task/actions.ts: Rebase on the base branch
 # Names of GitHub.
 task/actions.ts: Update pull request
-# Goes with the reviews that are hooks.
-task/actions.ts: Test the result
-task/actions.ts: Test the result with an agent
-task/actions.ts: Review the result with several agents
 # What ends the pause.
 task/notes.ts: Reply to continue
 # The name of a field for a screen reader: beside it is one for the agent.

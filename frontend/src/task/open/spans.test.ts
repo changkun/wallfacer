@@ -73,6 +73,16 @@ describe('the time of a task', () => {
     );
     expect(steps.map((s) => s.cost)).toEqual([0.5, 0.1]);
   });
+
+  it('has a review once: as a turn, or as the agent that it was in earlier versions', () => {
+    const review = span('container_run', 'review', 11, 19);
+    const steps = [{ agent: 'hook-review', name: 'Review', turn: 2, started: '' }];
+    const paid = [spent(1, 0.5, { sub_agent: 'implementation' }), spent(2, 0.3, { sub_agent: 'review' })];
+    const now = timelineOf([span('agent_turn', 'agent_turn_1', 0, 10), span('agent_turn', 'agent_turn_2', 10, 20), review], paid, { ...idle, task: { ...idle.task, steps } });
+    expect(now.steps.map((s) => [s.kind, s.cost])).toEqual([['agent', 0.5], ['agent', 0.3]]);
+    const before = timelineOf([span('agent_turn', 'implementation_1', 0, 10), review], paid, idle);
+    expect(before.steps.map((s) => [s.name, s.cost])).toEqual([['Turn 1', 0.5], ['Review', undefined]]);
+  });
 });
 
 describe('the landing of a task', () => {

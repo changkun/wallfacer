@@ -422,9 +422,6 @@ func (r *Runner) recordUsage(taskID uuid.UUID, activity store.SandboxActivity, t
 	if out.Usage == (harness.Usage{}) {
 		return
 	}
-	if activity == activityTesting {
-		activity = store.SandboxActivityTest // the name of test runs in the accounts
-	}
 	t := r.record(taskID)
 	turnUsage := out.record(activity)
 	turnUsage.Turn = max(turn, 1)

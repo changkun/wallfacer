@@ -92,6 +92,9 @@ describe('both languages', () => {
     });
     expect(outline(zh)).toEqual(outline(en));
   });
+  test('have the switches of the console, in its order', () => {
+    expect(en.autonomy.switches.map((s) => s.name)).toEqual(['Issues', 'Errors', 'Start', 'Fix', 'Merge', 'Release']);
+  });
   test('have a switch behind every step that Wallfacer can take over', () => {
     const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'wallfacer'));
     expect(idle).toEqual([]);
@@ -106,8 +109,8 @@ describe('both languages', () => {
       expect(listed.sort()).toEqual(text.autonomy.steps.map((step) => `${step.id}: ${doerOf(step.id, on)}`).sort());
     }
   });
-  test('say that nobody checks a task when only Submit is on', () => {
-    expect([['submit'], ['submit', 'test'], ['submit', 'review'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'wallfacer', 'wallfacer', 'you']);
+  test('say that nobody checks a task when Merge is on', () => {
+    expect([['submit'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'you']);
   });
 });
 

@@ -71,5 +71,5 @@ If the app exits by itself, the preview keeps its output until you restart or cl
 ## See also
 
 - [Board](board.md#the-open-task): the other tabs of the open task
-- [Automation](automation.md): tests and reviews by an agent
+- [Hooks](workspaces.md#hooks): commands and reviews before a merge
 - [Workspaces](workspaces.md): folders and working copies

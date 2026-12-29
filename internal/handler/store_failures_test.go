@@ -22,7 +22,7 @@ import (
 // a request fails.
 func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
 	t.Parallel()
-	const update, feedback, test = "", "/feedback", "/test"
+	const update, feedback, check = "", "/feedback", "/hooks"
 	cases := []struct {
 		name   string
 		status store.TaskStatus
@@ -42,8 +42,7 @@ func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
 		{"archive", store.TaskStatusDone, 0, update, `{"archived":true}`},
 		{"feedback", store.TaskStatusWaiting, 0, feedback, `{"message":"go on"}`},
 		{"feedback while the agent works", store.TaskStatusInProgress, 0, feedback, `{"message":"go on"}`},
-		{"test: test run flag", store.TaskStatusWaiting, 0, test, ""},
-		{"test: status", store.TaskStatusWaiting, 1, test, ""},
+		{"review", store.TaskStatusWaiting, 0, check, `{"review":"one"}`},
 		{"complete without session", store.TaskStatusWaiting, 0, "/done", ""},
 	}
 	for _, tc := range cases {

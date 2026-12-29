@@ -51,7 +51,7 @@ async function says(view: SharedBoardView | null, state: TeamBoardState = 'here'
 const about = together({
   'GET /tasks/{id}/events': historyOf([]), 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/commits': [], 'GET /tasks/{id}/diff': { diff: '', behind_counts: {} },
   'GET /tasks/{id}/oversight': { status: 'pending' }, 'GET /tasks/{id}/pr': { repositories: [], offered: false },
-  'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/review/transcript': { session_id: '', running: false, forks: [] },
+  'GET /tasks/{id}/shipping': { ways: [] },
 });
 async function open<Call extends string>(tasks: Task[], view: SharedBoardView | null, answers?: Answers<Call>, at = '/board', shown: object = Page) {
   const server = serve({ 'GET /api/team/boards': { boards: [] }, 'GET /api/organizations': joined() }, answers);
@@ -257,7 +257,7 @@ describe('a task on this computer', () => {
     const { router } = await open(...both({ status: 'waiting', session_id: 's' }, { left: true }, { owner: 'bo', carried: '' }), { ...about, 'GET /team/tasks/t-mine': aDetail(aBoardTask('mine', { id: 't-mine', owner: 'bo' })) }, '/board?task=mine');
     expect(titles('Waiting')).toEqual(['mine', 'mine']);
     expect(wordsOf(card('mine'))).toContain('Taken over by Bo');
-    expect([...dialog().querySelectorAll('.side__actions button')].map(wordsOf)).toEqual(['Delete']);
+    expect([...dialog().querySelectorAll('[aria-label="Actions"] button')].map(wordsOf)).toEqual(['Delete']);
     expect(wordsOf(dialog())).toContain('Bo took over this task. Your work stays here until you delete it.');
     await press('Open on the team board');
     expect(router.currentRoute.value.query).toEqual({ team: 't-mine' });

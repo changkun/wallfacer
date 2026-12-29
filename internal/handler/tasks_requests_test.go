@@ -79,8 +79,6 @@ func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
-	wantReply(t, a.do(http.MethodPost, "/tasks", `{"prompt":"x","custom_pass_patterns":["("]}`),
-		http.StatusBadRequest, `"task_pattern_invalid"`)
 	wantReply(t, a.patch(id, `{"scheduled_at":"tomorrow"}`),
 		http.StatusBadRequest, "task_schedule_invalid")
 	wantReply(t, a.do(http.MethodDelete, taskPath(id), `{"reason":`),
@@ -100,17 +98,13 @@ func TestTaskRequest_PartialEditKeepsTheRest(t *testing.T) {
 		wantReply(t, a.patch(id, body), http.StatusOK, id.String())
 		return a.task(t, id)
 	}
-	patch(`{"custom_pass_patterns":["ok$"]}`)
-	got := patch(`{"custom_fail_patterns":["bad$"]}`)
-	if !slices.Equal(got.CustomPassPatterns, []string{"ok$"}) || !slices.Equal(got.CustomFailPatterns, []string{"bad$"}) {
-		t.Errorf("patterns = %v and %v, want ok$ and bad$", got.CustomPassPatterns, got.CustomFailPatterns)
-	}
-	got = patch(`{"sandbox_by_activity":{"title":"claude"}}`)
+	patch(`{"criteria":"it runs"}`)
+	got := patch(`{"sandbox_by_activity":{"title":"claude"}}`)
 	if got.SandboxByActivity[store.SandboxActivityTitle] != harness.Claude {
 		t.Errorf("sandbox by activity = %v, want claude for title", got.SandboxByActivity)
 	}
-	if got.Prompt != "add a parser" {
-		t.Errorf("prompt = %q, want it unchanged", got.Prompt)
+	if got.Prompt != "add a parser" || got.Criteria != "it runs" {
+		t.Errorf("prompt = %q with %q, want them unchanged", got.Prompt, got.Criteria)
 	}
 }
 
@@ -168,25 +162,6 @@ func TestTaskRequest_StatusChangeIsRecorded(t *testing.T) {
 		if !a.hasEvent(t, id, store.EventTypeStateChange, `"to":"`+to+`","trigger":"user"`) {
 			t.Errorf("the move of a person from %s to %s is not on the timeline", from, to)
 		}
-	}
-}
-
-// A test run does not count against the limit for ordinary tasks, so it starts
-// even when no slot is free.
-func TestTaskRequest_TestRunStartsWithoutAFreeSlot(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	a.seed(t, store.TaskStatusInProgress, "")
-	id := a.seed(t, store.TaskStatusBacklog, "sess-1")
-
-	start := func() *httptest.ResponseRecorder {
-		return a.patch(id, `{"status":"in_progress"}`)
-	}
-	wantReply(t, start(), http.StatusOK, `"status":"backlog"`)
-	must(t, a.s.UpdateTaskTestRun(t.Context(), id, true, ""))
-	wantReply(t, start(), http.StatusOK, `"status":"in_progress"`)
-	if run, _ := a.r.run(id); run.session != "sess-1" {
-		t.Errorf("started with session %q, want sess-1", run.session)
 	}
 }
 

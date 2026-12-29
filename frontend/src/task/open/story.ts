@@ -116,6 +116,8 @@ function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)
     const next = all[i + 1];
     const near = [all[i - 1], next].filter((n) => n && !isBlock(n)) as Entry[];
     const last = !all.slice(i + 1).some((n) => isBlock(n) || n.state);
+    // Both at the same minute as a rule. Where it comes from is said all the same.
+    if (x.text === 'Created' && next && !isBlock(next) && next.text.startsWith('Started')) return [];
     if (x.text === 'Resumed with a message' && near.some((n) => n.person)) return [];
     if (x.text === 'Waiting' && !last) return [];
     if (x.tone === 'err' && isBlock(all[i - 1]) && (all[i - 1] as Block).rows.some((r) => r.error && [x.text, x.body].includes(r.error))) return [];
@@ -203,7 +205,7 @@ export function storyOf(all: Told): Item[] {
     else { phaseOpen = undefined; tell(x); }
   }
 
-  const costs = costOfTurns(usage, attemptStart(task));
+  const costs = costOfTurns(usage, attemptStart(task), task.steps);
   const sections = story.filter((s) => s.kind === 'section');
   for (const s of sections) {
     if ((!working || s !== sections.at(-1)) && s.at > 0 && s.until > s.at) s.ms = s.until - s.at;

@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -281,30 +282,28 @@ func (m *Manager) NoteOpened(id string) error {
 // has never been set, or is to stay as it is.
 type Switches struct {
 	Autoimplement *bool
-	Autotest      *bool
 	Autosubmit    *bool
-	Review        *bool
 	Repair        *bool
 	ErrorsSince   *time.Time // the zero time takes it back
 	Issues        *bool
 	IssueLabel    *string
+	Releases      *shipchoice.Alone
 }
 
 // Switches returns the stored switches of the workspace.
 func (w Workspace) Switches() Switches {
-	return Switches{w.Autoimplement, w.Autotest, w.Autosubmit, w.Review, w.Repair, w.ErrorsSince, w.Issues, w.IssueLabel}
+	return Switches{w.Autoimplement, w.Autosubmit, w.Repair, w.ErrorsSince, w.Issues, w.IssueLabel, w.Releases}
 }
 
 // SetSwitches stores the switches that are set in s for a workspace.
 func (m *Manager) SetSwitches(id string, s Switches) error {
 	_, err := m.change(id, func(ws *Workspace) error {
 		ws.Autoimplement = cmp.Or(s.Autoimplement, ws.Autoimplement)
-		ws.Autotest = cmp.Or(s.Autotest, ws.Autotest)
 		ws.Autosubmit = cmp.Or(s.Autosubmit, ws.Autosubmit)
-		ws.Review = cmp.Or(s.Review, ws.Review)
 		ws.Repair = cmp.Or(s.Repair, ws.Repair)
 		ws.Issues = cmp.Or(s.Issues, ws.Issues)
 		ws.IssueLabel = cmp.Or(s.IssueLabel, ws.IssueLabel)
+		ws.Releases = cmp.Or(s.Releases, ws.Releases)
 		if ws.ErrorsSince = cmp.Or(s.ErrorsSince, ws.ErrorsSince); ws.ErrorsSince != nil && ws.ErrorsSince.IsZero() {
 			ws.ErrorsSince = nil
 		}
