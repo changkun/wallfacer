@@ -74,8 +74,7 @@ test('what keeps a workflow from being saved is said', () => {
   expect(problemOf({ ...draft, name: ' ' })).toBe('Enter a name.');
   expect(problemOf({ ...draft, stages: [] })).toBe('Add at least one agent.');
   expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { name: '' }) })).toBe('The agent “b” no longer exists. Remove it.');
-  expect(problemOf({ ...draft, how: 'mesh', depth: 0 })).toBe('Enter 1 or more hand-offs.');
-  for (const atMost of [0, 11, 2.5, NaN]) expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { backTo: 'a', atMost }) })).toBe('Enter 1 to 10 rounds.');
+  expect(problemOf({ ...draft, how: 'mesh', depth: 0 })).toBe('Enter a limit of 1 or more.');
   // How often says nothing where the work is not sent back.
   expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { atMost: NaN }) })).toBe('');
 });

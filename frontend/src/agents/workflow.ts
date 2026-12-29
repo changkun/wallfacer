@@ -105,9 +105,7 @@ export function problemOf(draft: Workflow): string {
   if (!steps.length) return 'Add at least one agent.';
   const missing = steps.find((s) => !s.name);
   if (missing) return `The agent “${missing.agent}” no longer exists. Remove it.`;
-  const whole = (n: number, most: number) => Number.isInteger(n) && n > 0 && n <= most;
-  if (draft.how === 'mesh' && !whole(draft.depth, Infinity)) return 'Enter 1 or more hand-offs.';
-  return steps.every((s) => !s.backTo || whole(s.atMost, MOST_ROUNDS)) ? '' : `Enter 1 to ${MOST_ROUNDS} rounds.`;
+  return draft.how === 'mesh' && !(Number.isInteger(draft.depth) && draft.depth > 0) ? 'Enter a limit of 1 or more.' : '';
 }
 
 /** What the agent of a step is called, or its short name when there is none any more. */

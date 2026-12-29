@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// The page of a workflow. Its drawing is what a person builds it with, and shows how the
-// agents did in a run. Mounted for one workflow at a time.
-import { computed, ref, watch } from 'vue';
+// The page of a workflow. It is read and changed as a list, and where there is room a drawing
+// above is its picture, which also shows how the agents did in a run. Mounted for one workflow
+// at a time.
+import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Agent } from '../api/types';
 import { useNow } from '../lib/useNow';
+import { PHONE, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -21,10 +23,10 @@ import { useDraft } from './draft';
 import NameFields from './NameFields.vue';
 import { statesOf } from './run';
 import { shortNameFor } from './shortName';
-import StepSettings from './StepSettings.vue';
 import { runsOf } from './usage';
-import { added, bodyOf, problemOf, type Coordination, type Workflow } from './workflow';
+import { bodyOf, problemOf, type Coordination, type Workflow } from './workflow';
 import WorkflowDrawing from './WorkflowDrawing.vue';
+import WorkflowSteps from './WorkflowSteps.vue';
 
 const props = defineProps<{
   /** As it is saved, or how a new one begins, which has no short name. */
@@ -64,19 +66,13 @@ watch(() => props.agents, (agents) => {
   amend((w) => ({ ...w, stages: w.stages.map((stage) => stage.map((s) => ({ ...s, name: titles.get(s.agent) ?? '' }))) }));
 });
 
-const steps = computed(() => draft.value.stages.flat());
+const phone = useMedia(PHONE);
 const bySlug = computed(() => new Map(props.agents.map((a) => [a.slug, a])));
-const offered = computed(() => (props.builtin ? undefined : props.agents.filter((a) => !steps.value.some((s) => s.agent === a.slug))));
-const chosen = ref('');
-/** The first one, until another is chosen and after that is taken out. */
-const step = computed(() => steps.value.find((s) => s.agent === chosen.value) ?? steps.value[0]);
-function add(agent: string, at: number) {
-  draft.value.stages = added(draft.value.stages, props.agents.find((a) => a.slug === agent)!, at);
-  chosen.value = agent;
-}
 
-const WAYS: { value: Coordination; label: string }[] = [
-  { value: 'sequence', label: 'Sequence' }, { value: 'lead', label: 'Delegated' }, { value: 'mesh', label: 'Handoffs' },
+const WAYS: { value: Coordination; label: string; hint: string }[] = [
+  { value: 'sequence', label: 'Sequence', hint: 'One after the other' },
+  { value: 'lead', label: 'Delegated', hint: 'The first agent gives parts to the others' },
+  { value: 'mesh', label: 'Handoffs', hint: 'Every agent can pass work on' },
 ];
 
 const deleting = useAction(() => call('DELETE /api/flows/{slug}', { slug }), { failed: 'The workflow was not deleted.' });
@@ -127,16 +123,15 @@ const show = (task: string) => router.replace({ query: task === shown.value ? {}
       <BarMenu :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
     </template>
 
+    <template v-if="!phone && draft.stages.length" #picture>
+      <div class="workflow__picture" :class="{ 'workflow__picture--changes': !builtin }"><WorkflowDrawing :stages="draft.stages" :how="draft.how" :agents="bySlug" :states="states" /></div>
+    </template>
     <div v-if="!builtin" class="workflow__how">
       <div class="workflow__of"><span>Order</span> <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" /></div>
       <label v-if="draft.how === 'mesh'" class="workflow__of" title="Handoffs before an answer"><span>Limit</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
     </div>
-    <WorkflowDrawing
-      class="workflow__drawing" :stages="draft.stages" :how="draft.how" :offered="offered" :selected="step?.agent ?? ''" :agents="bySlug" :states="states"
-      @select="chosen = $event" @add="add"
-    />
-    <StepSettings v-if="step" v-model="draft.stages" :step="step" :agent="bySlug.get(step.agent)" :how="draft.how" :builtin="builtin" />
-    <template v-if="slug" #runs><TaskRuns :runs="runsOf(tasks.tasks, slug)" :shown="shown" @show="show" /></template>
+    <WorkflowSteps v-model="draft.stages" :how="draft.how" :agents="bySlug" :builtin="builtin" :states="phone ? states : undefined" />
+    <template v-if="slug" #runs><TaskRuns :runs="runsOf(tasks.tasks, slug)" :shown="phone ? undefined : shown" @show="show" /></template>
   </DefinitionPage>
 </template>
 
@@ -146,6 +141,7 @@ const show = (task: string) => router.replace({ query: task === shown.value ? {}
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 20px;
+  margin-bottom: 14px;
   font-size: var(--fs-base);
 }
 .workflow__of {
@@ -156,7 +152,13 @@ const show = (task: string) => router.replace({ query: task === shown.value ? {}
 .workflow__of > .field {
   width: 64px;
 }
-.workflow__drawing {
-  margin: 12px 0 24px;
+/* The list below stays where it is while an agent is put beside another or can send work back. */
+.workflow__picture {
+  display: grid;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.workflow__picture--changes {
+  min-height: 152px;
 }
 </style>
