@@ -198,6 +198,80 @@ func TestFilesRefusedByAHook(t *testing.T) {
 	}
 }
 
+// newConflicts returns a repository on a branch from whose first commit the branches side and
+// theirs went, and an entry of the stash. The last two change a.md, like the branch itself.
+func newConflicts(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	testrepo.Init(t, dir)
+	commit := func(branch, file, text string) {
+		git(t, dir, "checkout", "-q", "-B", branch)
+		write(t, dir, file, text)
+		git(t, dir, "add", ".")
+		git(t, dir, "commit", "-qm", branch)
+	}
+	commit("base", "a.md", "one\n")
+	commit("side", "side.md", "one\n")
+	git(t, dir, "checkout", "-q", "base")
+	commit("theirs", "a.md", "theirs\n")
+	git(t, dir, "checkout", "-q", "base")
+	write(t, dir, "a.md", "stashed\n")
+	git(t, dir, "stash")
+	commit("mine", "a.md", "mine\n")
+	return dir
+}
+
+// conflicting runs a git command that has to stop at a conflict.
+func conflicting(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err == nil {
+		t.Fatalf("git %v went through: %s", args, out)
+	}
+}
+
+// A commit would end a merge or a cherry-pick that the user has begun.
+func TestFilesDuringAMerge(t *testing.T) {
+	t.Parallel()
+	for name, begin := range map[string]func(t *testing.T, dir string){
+		"merge":                 func(t *testing.T, dir string) { git(t, dir, "merge", "--no-commit", "--no-ff", "side") },
+		"merge with a conflict": func(t *testing.T, dir string) { conflicting(t, dir, "merge", "theirs") },
+		"cherry-pick":           func(t *testing.T, dir string) { conflicting(t, dir, "cherry-pick", "theirs") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := newConflicts(t)
+			begin(t, dir)
+			write(t, dir, "b.md", "new\n")
+			head, status := git(t, dir, "rev-parse", "HEAD"), git(t, dir, "status", "--porcelain")
+			if _, err := Files(t.Context(), dir, "x", []string{"b.md"}); err == nil {
+				t.Error("the commit was made")
+			}
+			if got := git(t, dir, "rev-parse", "HEAD"); got != head {
+				t.Errorf("HEAD = %s, want it where it was", got)
+			}
+			if got := git(t, dir, "status", "--porcelain"); got != status {
+				t.Errorf("status:\n%s\nwant:\n%s", got, status)
+			}
+		})
+	}
+}
+
+// A conflict in another file is left to the user, and so is a file that is staged and edited again.
+func TestFilesBesideAConflict(t *testing.T) {
+	t.Parallel()
+	dir := newConflicts(t)
+	conflicting(t, dir, "stash", "pop")
+	write(t, dir, "twice.md", "staged\n")
+	git(t, dir, "add", "twice.md")
+	write(t, dir, "twice.md", "edited\n")
+	write(t, dir, "b.md", "new\n")
+	if changed, err := Files(t.Context(), dir, "x", []string{"b.md"}); err != nil || !slices.Equal(changed, []string{"b.md"}) {
+		t.Errorf("changed = %q, err = %v", changed, err)
+	}
+	if got := git(t, dir, "status", "--porcelain"); got != "UU a.md\nAM twice.md" {
+		t.Errorf("status:\n%s\nwant the conflict and the staged file", got)
+	}
+}
+
 func TestSnapshotTellsWhatWasWrittenAfterIt(t *testing.T) {
 	t.Parallel()
 	dir := newRepo(t)

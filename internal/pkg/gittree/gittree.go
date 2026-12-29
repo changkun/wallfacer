@@ -33,7 +33,7 @@ func Of(ctx context.Context, worktree string) (string, error) {
 
 	// Starting from the real index spares git reading every unchanged file.
 	index := filepath.Join(tmp, "index")
-	if err := copyIndex(filepath.Join(gitDir, "index"), index); err != nil && !errors.Is(err, fs.ErrNotExist) { // nothing was ever added
+	if err := CopyIndex(filepath.Join(gitDir, "index"), index); err != nil && !errors.Is(err, fs.ErrNotExist) { // nothing was ever added
 		return "", fmt.Errorf("copy the index of %s: %w", worktree, err)
 	}
 
@@ -54,10 +54,10 @@ func Of(ctx context.Context, worktree string) (string, error) {
 	return git("write-tree")
 }
 
-// copyIndex keeps the time of the index. Git reads the files again that are as old as
+// CopyIndex copies the index of a worktree and keeps its time. Git reads the files again that are as old as
 // it: they can have changed after they were added, in the same second. With a newer
 // index it takes them for unchanged.
-func copyIndex(from, to string) error {
+func CopyIndex(from, to string) error {
 	info, err := os.Stat(from)
 	if err != nil {
 		return err

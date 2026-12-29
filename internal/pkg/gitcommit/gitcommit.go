@@ -35,6 +35,8 @@ var (
 	// uncommitted edits to its files no longer fit. They are in the newest
 	// entry of the stash.
 	ErrEditsStashed = errors.New("uncommitted edits are kept in the stash")
+
+	errUnfinished = errors.New("a merge or a cherry-pick is not finished")
 )
 
 // locks keep two commits of this process out of one repository's index at the
@@ -46,6 +48,7 @@ type repo struct {
 	dir    string
 	root   string
 	prefix string // path from root to dir, empty or ending in a slash
+	gitDir string // where git keeps what belongs to this working tree
 }
 
 // open reports false when dir is not inside a working tree.
@@ -53,13 +56,12 @@ func open(ctx context.Context, dir string) (repo, bool) {
 	if dir == "" { // git would take the directory of this process
 		return repo{}, false
 	}
-	out, err := cmdexec.Git(dir, "rev-parse", "--show-toplevel", "--show-prefix").WithContext(ctx).OutputBytes()
+	out, err := cmdexec.Git(dir, "rev-parse", "--show-toplevel", "--show-prefix", "--absolute-git-dir").WithContext(ctx).OutputBytes()
 	if err != nil {
 		return repo{}, false
 	}
-	root, rest, _ := strings.Cut(string(out), "\n")
-	prefix, _, _ := strings.Cut(rest, "\n")
-	return repo{dir: dir, root: root, prefix: prefix}, true
+	lines := strings.Split(string(out), "\n")
+	return repo{dir: dir, root: lines[0], prefix: lines[1], gitDir: lines[2]}, true
 }
 
 // git runs a git command and puts what it printed into the error.
@@ -186,36 +188,63 @@ func (r repo) commit(ctx context.Context, message string, paths, flags []string)
 	if err != nil || len(changes) == 0 {
 		return nil, err
 	}
-	// git commit refuses a path it does not track, so new files are announced
-	// first, without their content.
-	var added []string
-	for _, c := range changes {
-		if c.untracked {
-			added = append(added, c.path)
-		}
+	if err := r.checkNoMerge(); err != nil {
+		return nil, err
 	}
-	if len(added) > 0 {
-		if err := r.git(ctx, append([]string{"add", "--intent-to-add", "--"}, added...)...); err != nil {
+	unlock, err := r.lockIndex()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	tmp, err := os.MkdirTemp("", "wallfacer-commit-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(tmp) }() // a leftover in the temporary folder harms nobody
+
+	// Both have the change: the index that is committed on top of the last commit, and the next
+	// one of the user on top of what is staged.
+	committed, err := r.copyOfIndex(filepath.Join(tmp, "committed"))
+	if err == nil {
+		err = committed.toHead(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	next, err := r.copyOfIndex(filepath.Join(tmp, "next"))
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range []index{committed, next} {
+		if err := x.take(ctx, pathsOf(changes)); err != nil {
 			return nil, err
 		}
 	}
+	changed, err := committed.staged(ctx)
+	if err != nil || len(changed) == 0 {
+		return nil, err
+	}
 	// The identity of the host is set on the command line because an agent can
 	// write another one into the repository's configuration.
-	args := append([]string{"-C", r.dir}, gitutil.GlobalIdentityOverrides(ctx)...)
-	args = append(args, "--literal-pathspecs", "commit", "--quiet", "-m", message)
-	args = append(args, flags...)
-	args = append(args, "--")
-	changed := pathsOf(changes)
-	out, err := cmdexec.New("git", append(args, changed...)...).WithContext(ctx).Combined()
-	if err == nil {
-		return changed, nil
+	committed.settings = gitutil.GlobalIdentityOverrides(ctx)
+	if _, err := committed.git(ctx, "", append([]string{"commit", "--quiet", "-m", message}, flags...)...); err != nil {
+		return nil, err
 	}
-	err = fmt.Errorf("git commit: %w: %s", err, out)
-	if len(added) > 0 {
-		forget := append([]string{"rm", "--cached", "--force", "--quiet", "--"}, added...)
-		err = errors.Join(err, r.git(context.WithoutCancel(ctx), forget...))
+	if err := r.replaceIndex(next); err != nil {
+		return changed, fmt.Errorf("the commit is made, but the index does not have it: %w", err)
 	}
-	return nil, err
+	return changed, nil
+}
+
+// checkNoMerge fails while the user merges or picks a commit. A commit would end that, with
+// other files than the user has chosen.
+func (r repo) checkNoMerge() error {
+	for _, begun := range []string{"MERGE_HEAD", "CHERRY_PICK_HEAD"} {
+		if _, err := os.Stat(filepath.Join(r.gitDir, begun)); err == nil {
+			return fmt.Errorf("%s: %w", begun, errUnfinished)
+		}
+	}
+	return nil
 }
 
 // Revert undoes the commit sha in a new commit and returns the files that
