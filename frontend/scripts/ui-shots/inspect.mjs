@@ -105,12 +105,14 @@ export function inspect({ foreign }) {
     const lines = [...range.getClientRects()].filter((r) => r.height > 0 && r.height < 30);
     const oneLine = lines.length && Math.max(...lines.map((r) => r.top)) < Math.min(...lines.map((r) => r.bottom));
     const least = row.querySelector('.btn:not(.quiet, .sm), .field, .app-select:not(.app-select--inline)') ? 40 + 14 : 40 + 6;
-    if (oneLine && !row.matches('.row-stacks') && !row.querySelector('textarea') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
+    const parts = [...row.children].filter(visible).map((e) => e.getBoundingClientRect());
+    const stacked = parts.some((r) => r.top >= Math.min(...parts.map((p) => p.bottom)));
+    if (oneLine && !stacked && !row.matches('.row-stacks') && !row.querySelector('textarea') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
   }
 
   //    A button is a lying shape: its words have more room beside them than above, and are in
   //    its middle. One that is only as wide as its words and as high as a finger is a block.
-  for (const button of all.filter((e) => e.matches('button, a, [role=button]') && !e.matches('[role=menuitem], [role=option], .row') && shown(e))) {
+  for (const button of all.filter((e) => e.matches('button, a, [role=button]') && !e.matches('[role^=menuitem], [role=option], .row') && shown(e))) {
     const { height, width, top: from, left, right } = button.getBoundingClientRect();
     const s = style(button);
     const drawn = rgba(s.backgroundColor)[3] > 0 || (parseFloat(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 0);
@@ -127,7 +129,7 @@ export function inspect({ foreign }) {
     if (Math.abs(off) > 1.5) say('the words of a button are not in its middle', button, `(${off.toFixed(1)}px)`);
   }
 
-  //    A small picture is on the middle of the words beside it.
+  //    A small picture is on the middle of the words beside it, or of their first line.
   for (const picture of all.filter((e) => e.matches('svg, img') && shown(e) && !e.closest('.cm-editor, .excalidraw, .mermaid-diagram'))) {
     const mark = [picture, ...parents(picture)].find((e) => e.nextSibling && [...e.parentElement.childNodes].some((n) => n !== e && n.textContent.trim()));
     const box = mark?.getBoundingClientRect();
@@ -136,9 +138,12 @@ export function inspect({ foreign }) {
     while (next && !next.textContent.trim()) next = next.nextSibling;
     if (!next || (next.nodeType === Node.ELEMENT_NODE && !visible(next))) continue;
     const range = document.createRange(); range.selectNodeContents(next);
-    const line = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0 && r.height < 30);
+    const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0 && r.height < 30);
+    const [line] = lines;
     if (!line || line.left < box.right - 1 || line.left > box.right + 14) continue;
-    const off = (box.top + box.bottom) / 2 - (line.top + line.bottom) / 2;
+    const middle = (from, to) => (box.top + box.bottom) / 2 - (from + to) / 2;
+    const [ofFirst, ofAll] = [middle(line.top, line.bottom), middle(Math.min(...lines.map((r) => r.top)), Math.max(...lines.map((r) => r.bottom)))];
+    const off = Math.abs(ofAll) < Math.abs(ofFirst) ? ofAll : ofFirst;
     if (Math.abs(off) > 1.6 && Math.abs(off) < 12) say('a picture is not on the middle of the words beside it', next.nodeType === Node.ELEMENT_NODE ? next : mark.parentElement, `(${off.toFixed(1)}px)`);
   }
 
@@ -243,7 +248,7 @@ export function inspect({ foreign }) {
   }
 
   // 8. The bar names the page, and no heading below says it again; the small word over a group of a
-  //    list may. Nor is there a second bar under it.
+  //    list may. Nor is there a second bar under it; a line that tells of something is none.
   const plain = (el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
   const bar = document.querySelector('.topbar');
   const pageName = bar?.querySelector('.topbar__name');
@@ -252,7 +257,7 @@ export function inspect({ foreign }) {
   }
   if (bar) {
     const edge = bar.getBoundingClientRect();
-    for (const el of all.filter((e) => !bar.contains(e) && !e.contains(bar))) {
+    for (const el of all.filter((e) => !bar.contains(e) && !e.contains(bar) && !e.matches('[role=alert], [role=status]'))) {
       const box = el.getBoundingClientRect();
       const under = Math.abs(box.top - edge.bottom) < 3 && box.width > edge.width * 0.9 && box.height >= 28 && box.height <= 60;
       if (under && parseFloat(style(el).borderBottomWidth) > 0 && el.querySelector(CONTROL)) say('a second bar lies under that of the page', el);
@@ -262,26 +267,28 @@ export function inspect({ foreign }) {
   // 9. A finger presses everything on a phone, so what it presses is 40px high, with the room
   //    around it that belongs to it: around a name, the row that does the same. A link within a
   //    text is as high as its line, and so are the lines of a diff and what is drawn to a scale.
-  const inText = (el) => el.matches('a') && (!!el.closest('.prose-content') || (style(el).display.startsWith('inline') && [...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())));
+  const inText = (el) => el.matches('a, mark') && (!!el.closest('.prose-content') || (style(el).display.startsWith('inline') && [...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())));
   const inRow = (el) => {
     const over = getComputedStyle(el, '::after');
     const covers = over.position === 'absolute' && over.top === '0px' && over.bottom === '0px';
     const row = el.closest(`li, .release__line, .pick, [data-task]${covers ? ', .row' : ''}`);
     return !!row && row.getBoundingClientRect().height >= 39.5 && (covers || style(row).cursor === 'pointer');
   };
-  const LIES_OVER = '.frost, [role=menu], [role=listbox], [role=dialog]';
+  const LIES_OVER = '.frost, .chat-window, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
     for (const el of all.filter((e) => e.matches(CONTROL) && style(e).pointerEvents !== 'none' && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);
       if (real.height >= 39.5 || !box || box.bottom - box.top < real.height - 1) continue;
       const x = (box.left + box.right) / 2, y = (real.top + real.bottom) / 2;
       const pane = windowOf(el);
-      const presses = (at) => {
+      const inTheWay = (at) => {
         const hit = at > pane.top && at < pane.bottom ? document.elementFromPoint(x, at) : null;
         // Beyond its pane, or under what lies over the page now, the rest comes with scrolling.
-        return !hit || el.contains(hit) || !!hit.closest('label')?.contains(el) || (!!hit.closest(LIES_OVER) && !hit.closest(LIES_OVER).contains(el));
+        const free = !hit || el.contains(hit) || !!hit.closest('label')?.contains(el) || (!!hit.closest(LIES_OVER) && !hit.closest(LIES_OVER).contains(el));
+        return free ? null : hit;
       };
-      if (presses(y) && (!presses(y - 19) || !presses(y + 19))) say('a finger has less than 40px to press', el, `(${Math.round(real.height)}px)`);
+      const over = inTheWay(y - 19) ?? inTheWay(y + 19);
+      if (over && !inTheWay(y)) say('a finger has less than 40px to press', el, `(${Math.round(real.height)}px, beside ${describe(over)})`);
     }
   }
 

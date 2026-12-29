@@ -31,6 +31,6 @@ const legs = computed(() => legsOf(stagesOf(props.flow.steps), coordinationOf(pr
 }
 .relay-line__mark {
   margin-right: 5px;
-  vertical-align: -3px;
+  vertical-align: 0;
 }
 </style>

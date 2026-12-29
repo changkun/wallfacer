@@ -26,6 +26,7 @@ const emit = defineEmits<{ choose: [color: string]; close: [] }>();
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  padding: 4px 0; /* for the ring of the chosen one */
 }
 .grounds > label {
   position: relative;
@@ -55,8 +56,7 @@ const emit = defineEmits<{ choose: [color: string]; close: [] }>();
   cursor: pointer;
 }
 .grounds input:checked + span {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--accent);
 }
 .grounds input:focus-visible + span {
   outline: 2px solid var(--focus-ring);

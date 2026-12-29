@@ -83,13 +83,13 @@ async function onKey(e: KeyboardEvent) {
   outline-offset: 3px;
 }
 .view-menu__drawing {
-  outline: 1px solid var(--rule);
+  box-shadow: 0 0 0 1px var(--rule);
 }
 .view-menu__tile:hover .view-menu__drawing {
-  outline-color: var(--ink-4);
+  box-shadow: 0 0 0 1px var(--ink-4);
 }
 .view-menu__tile[aria-checked="true"] .view-menu__drawing {
-  outline: 2px solid var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
 }
 .view-menu__rows {
   padding: 4px 14px 8px;
