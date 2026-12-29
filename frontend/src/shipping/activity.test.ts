@@ -33,7 +33,7 @@ test('each change has who accepted it and what had looked at it, under the relea
   });
   expect(groups()).toEqual([
     ['Not released', 'by hand | Kim Lee'],
-    [expect.stringMatching(/^v0\.7\.0Oct 2/), 'two at once | Accepted by no person | Tested | #9 | Kim Lee', 'months | Accepted by Anna Berg | Tested | Reviewed | With an exception | Anna Berg'],
+    [expect.stringMatching(/^v0\.7\.0Oct 2/), 'two at once | Approved by automation | Tested | #9 | Kim Lee', 'months | Approved by Anna Berg | Tested | Reviewed | With an exception | Anna Berg'],
   ]);
   expect(control('#9 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/9');
   expect(control('months').getAttribute('href')).toBe(`/shipping/commit?folder=/code/tally&commit=${commit(6)}`);
@@ -51,7 +51,7 @@ test('a person looks for what nobody has accepted, in one of the repositories, a
   await press(/^web/);
   expect(titles()).toEqual(['a page']);
   await press('Changes');
-  await press('Accepted without a person');
+  await press('Not approved by a person');
   expect(titles()).toEqual(['by itself']);
   await press('Show more');
   expect(titles()).toEqual(['by itself', 'long ago']);
@@ -68,5 +68,5 @@ test('commits name who accepted them from the press of a button on', async () =>
   await press('Turn on');
   await settle();
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ recorded: true }]);
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['New commits record who accepted the work']);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['New commits record who approved the work']);
 });

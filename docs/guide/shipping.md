@@ -16,7 +16,7 @@ With several repositories, press one to see it. The page opens with one that fai
 |---|---|
 | **Unreleased** | When the commits came, colored by their kind if your messages begin with one, such as `fix:`. Below it are the tasks and pull requests on their way, those of others, and the commits. Without releases the tab is called **Commits**. |
 | **Releases** | The last deployment to each environment and the versions. Press a version to see its commits and the workflows that it started. |
-| **Activity** | [Who accepted](#who-accepted-a-change) each change, by release |
+| **Activity** | [Who approved](#who-approved-a-change) each change, by release |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
 | **Setup** | [How your project merges and releases](#setup), and the connections to GitHub and to the sources of errors |
 
@@ -32,7 +32,7 @@ A press on a commit opens what it changes. A press on a pull request that belong
 
 A dot beside **Shipping** in the navigation says that a branch fails, or that an error in production waits for you.
 
-A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who accepted it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
+A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. The page of a commit shows its changes, its task, who approved it and its checks. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
 
 The open task shows the same for its own work under **Shipping**, from its pull request to its release.
 
@@ -77,15 +77,15 @@ A member sees it in the settings and on the Shipping page of each workspace that
 
 ## Pull requests
 
-The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. When you accept the task again after a change, the new commits are added to it.
+The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. After a change, **Update pull request** adds the new commits to it.
 
 - **Send to agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. Two switches of the [automation](automation.md#the-switches) send it by themselves.
 - **Merge** merges it. If the repository has a merge queue, the button is **Add to queue**. If checks or reviews are missing and the repository allows it, it is **Merge when ready**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.
 - **Reply** answers a review or a comment on a line, and **Run again** starts failed checks once more.
-- **Continue in a task** stands on a pull request of somebody else that needs something. A new task goes on with its branch, and **Accept** puts its work into the same pull request. This is not possible when the branch is in a fork.
+- **Continue in a task** stands on a pull request of somebody else that needs something. A new task goes on with its branch, and **Update pull request** puts its work into the same one. This is not possible when the branch is in a fork.
 
-If the pull request is closed without a merge, the task waits for you. **Accept** opens another one, and **Cancel** gives the work up. A task that you cancel leaves its pull request open; close it on GitHub.
+If the pull request is closed without a merge, the task waits for you. **Create pull request** opens another one, and **Cancel** gives the work up. A task that you cancel leaves its pull request open; close it on GitHub.
 
 ### A pull request that merges itself
 
@@ -106,9 +106,9 @@ A pull request that belongs to no task opens on a page with its description and 
 
 ### A pull request for a single task
 
-In a workspace that does not use pull requests, you can still have one for a single task. Press **Open pull request** in the task when it waits for you. This accepts the work in place of **Accept**: Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
+In a workspace that does not use pull requests, you can still have one for a single task. Press **Create pull request** in the task when it waits for you, in place of **Merge**. Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
 
-If you close it on GitHub, **Accept** merges the work the way your workspace does.
+If you close it on GitHub, **Merge** merges the work the way your workspace does.
 
 ## When the branch fails
 
@@ -136,9 +136,9 @@ Without a command, Wallfacer writes the notes from the titles of the tasks, whic
 
 A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over. Only a person releases; the automation never does.
 
-## Who accepted a change
+## Who approved a change
 
-Who accepted a change, and had anybody tested it? Switch on **Record approval in commits**, in the settings of the workspace, and Wallfacer writes it at the end of each commit message:
+Who approved a change, and had anybody tested it? Switch on **Record approval in commits**, in the settings of the workspace, and Wallfacer writes it at the end of each commit message:
 
 ```
 Task: 5b1c9a52 Report of the month
@@ -151,7 +151,7 @@ The name is the one that git has for you. **Accepted-by: automation** means that
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
-**Activity**, a tab of the Shipping page, lists what is on the branch under the first release that has it: each change with who accepted it, and with signs for a test, a review and an [exception](rules.md#bypassing-a-rule). A press on one opens its changes. You can narrow it to what was accepted without a person, was not tested, has an exception, or is not recorded. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
+**Activity**, a tab of the Shipping page, lists what is on the branch under the first release that has it: each change with who approved it, and with signs for a test, a review and an [exception](rules.md#bypassing-a-rule). A press on one opens its changes. You can narrow it to what no person approved, was not tested, has an exception, or is not recorded. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
 
 This is in git and nowhere else, so whoever can read the repository can read it, and nobody else. If GitHub squashes a pull request, it writes its own commit message and the lines may be missing there. The text of the pull request has them.
 
@@ -211,7 +211,7 @@ An error that is not printed any more counts as gone. The command has 30 seconds
 | What happens | What Wallfacer does |
 |---|---|
 | You change the setup | It holds from the next merge on. A pull request that is open is followed to its end. |
-| A push is refused, for example by a protected branch | The task waits and says so. Choose **Pull request** in the setup, then press **Accept** again. |
+| A push is refused, for example by a protected branch | The task waits and says so. Choose **Pull request** in the setup, then press **Create pull request** in the task. |
 | Somebody merges the pull request of a task that you have not accepted | What was merged is done. Changes that were not in it wait for you. |
 | A source of errors does not answer | The page says so, and shows what the source said last. |
 | The connection to GitHub ends | Work in pull requests waits, and the page says why. It goes on after you connect again. |

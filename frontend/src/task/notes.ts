@@ -2,7 +2,7 @@
 // what came of a test, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
 import type { Task, TaskStatus, TaskUsage } from '../api/types';
-import type { LookFile } from '../api/types.gen';
+import type { LookFile, SenderKind } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
 import type { Way } from '../landing/way';
@@ -100,11 +100,24 @@ export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boole
 /** Whether a person has stopped its agent, which takes a moment to end. */
 export const isStopping = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'in_progress' && task.failure_category === 'stopped';
 
-/** The messages of people and of other tasks; Wallfacer's own are about what the card says already. */
-function unread(task: Task): Note | null {
-  const messages = unreadOf(task).filter((m) => m.from.kind !== 'wallfacer').length;
-  if (!messages || task.status === 'done' || task.status === 'cancelled') return null;
-  return { text: plural(messages, 'unread message'), tone: 'neutral', title: 'The agent reads them on its next turn' };
+/** Whether its agent works because its changes did not fit what others have merged. */
+const resolvesConflict = (task: Pick<Task, 'inbox'>): boolean => !!task.inbox?.some((m) => m.about === 'conflict');
+
+function conflict({ targets }: Task): Note {
+  const branches = [...new Set(Object.values(targets ?? {}))];
+  return { text: `Resolving a conflict${branches.length === 1 ? ` with ${branches[0]}` : ''}`, tone: 'run' };
+}
+
+/** What the agent has not been given: what people have written, and other tasks. Wallfacer's own messages are about what the card says already. */
+function unread(task: Task): Note[] {
+  if (task.status === 'done' || task.status === 'cancelled') return [];
+  const from = (kind: SenderKind) => unreadOf(task).filter((m) => m.from.kind === kind).length;
+  const [own, others] = [from('person'), from('task')];
+  const note = (text: string): Note => ({ text, tone: 'neutral', title: 'The agent gets it on its next turn' });
+  return [
+    ...(own ? [note(own === 1 ? 'Message queued' : `${own} messages queued`)] : []),
+    ...(others ? [note(plural(others, 'unread message'))] : []),
+  ];
 }
 
 function awaits({ asked }: Task): Note | null {
@@ -137,6 +150,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'neutral' });
       else if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
+      else if (resolvesConflict(task)) notes.push(conflict(task));
       else if (task.landing) notes.push({ text: `${AFTERWARDS[way]} after this turn`, tone: 'run' });
       break;
     case 'failed':
@@ -157,7 +171,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       break;
   }
   if (task.status !== 'backlog' && task.status !== 'in_progress') notes.push(...[tested(task), reviewed(task)].map((n) => n && { ...n, check: true }));
-  notes.push(unread(task));
+  notes.push(...unread(task));
   if (pull) {
     const { dot, text } = pull.fact;
     notes.push({ text: `#${pull.pull.number} · ${text}`, tone: dot === 'none' ? 'neutral' : dot, title: `Pull request #${pull.pull.number}`, check: true });

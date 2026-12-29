@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventType, TaskEvent } from '../../api/types.gen';
 import { aTask } from '../../../tests/task';
-import { answersOf, attemptStart, entriesOf, runStart } from './events';
+import { answersOf, attemptStart, entriesOf, resultOf, runStart } from './events';
 
 let id = 0;
 const event = (event_type: EventType, data: unknown): TaskEvent => {
@@ -78,6 +78,18 @@ describe('the answers of a task', () => {
       turn('implementation_1'), event('output', { result: 'one' }), turn('test_2'), event('output', { result: 'tested' }),
       event('output', { source: 'agentgraph', result: 'inner' }), turn('implementation_3'), event('output', { result: 'two', stop_reason: 'max_tokens' }),
     ]).map((a) => [a.text, a.test, a.cut])).toEqual([['one', false, false], ['tested', true, false], ['two', false, true]]);
+  });
+
+  it('are the result of the work only where they are about it', () => {
+    const run = (result: string, ...given: object[]) => [to('waiting', 'in_progress'), ...given.map((m) => event('message', m)), turn('implementation_2'), event('output', { result }), to('in_progress', 'waiting')];
+    const wallfacer = { kind: 'wallfacer' };
+    const built = run('Built it.', { from: { kind: 'person' }, text: 'Port 80' });
+    const result = (...events: TaskEvent[][]) => resultOf(events.flat())?.text;
+    expect(result(built, run('Rebased onto trunk.', { from: wallfacer, about: 'conflict' }, { from: wallfacer, about: 'files' }))).toBe('Built it.');
+    expect(result(built, run('Removed an import.', { from: wallfacer, about: 'check' }), run('The store keeps its name.', { from: { kind: 'task' }, aside: true }))).toBe('Built it.');
+    // What was asked for besides, and what follows, counts.
+    expect(result(built, run('Rebased, on port 81.', { from: wallfacer, about: 'conflict' }, { from: { kind: 'person' }, text: 'Port 81' }))).toBe('Rebased, on port 81.');
+    expect(result(built, run('Rebased.', { from: wallfacer, about: 'conflict' }), run('Went on.'))).toBe('Went on.');
   });
 });
 

@@ -31,7 +31,7 @@ The card of a task shows who wrote it and who does it. In a new task, **Assignee
 | **Unassigned** | It is on the board, and anybody can press **Take** |
 | A member | They are asked, and can **Take** or **Decline** it |
 
-A task that you take comes to your computer and is there like any other: start it, look at the changes, press **Accept**. Others see its column, since when it is there, that it needs you, and its pull requests. **Everyone**, at the top, narrows the board to one person, or to the tasks that nobody has.
+A task that you take comes to your computer and is there like any other: start it, look at the changes, press **Merge**. Others see its column, since when it is there, that it needs you, and its pull requests. **Everyone**, at the top, narrows the board to one person, or to the tasks that nobody has.
 
 - **Automation** starts only tasks that are yours.
 - **The text** can be changed by everybody while the task is in the backlog, and always by whoever does it. When somebody changes the text of a task of yours, the card says who, and the automation waits until you press **Mark as read**. Read it: your agent does what it says, with your rights.

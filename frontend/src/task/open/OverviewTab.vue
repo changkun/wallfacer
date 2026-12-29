@@ -15,7 +15,7 @@ import { filesHere } from '../../team/here';
 import TeamNews from '../../team/TeamNews.vue';
 import { useTeamStore } from '../../team/team';
 import { isCutOff } from '../notes';
-import { answersOf, entriesOf } from './events';
+import { entriesOf, resultOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import TaskRemarks from './TaskRemarks.vue';
@@ -49,7 +49,7 @@ const severalWork = computed(() => !!props.task.flow_id && !aloneIn(props.task.f
 
 // The answer of a test belongs to the verification, and one that is the error is shown above.
 const answer = computed(() => {
-  const last = answersOf(props.events).findLast((a) => !a.test);
+  const last = resultOf(props.events);
   if (last) return last.text === problem.value?.detail ? null : last;
   return props.task.result ? { text: props.task.result, at: '', cut: false } : null;
 });
