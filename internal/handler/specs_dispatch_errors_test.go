@@ -160,8 +160,7 @@ func TestDispatchRoute_RunStartsNoMoreThanThereIsRoomFor(t *testing.T) {
 }
 
 // TestDispatchRoute_DependencyOutsideTheBatch links the new task to the task of
-// a dependency dispatched earlier. A dependency that is missing or unreadable
-// is left out.
+// a dependency dispatched earlier. One whose header cannot be read is left out.
 func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
 	t.Parallel()
 	f := newDispatchFixture(t)
@@ -169,7 +168,7 @@ func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
 	writeTestSpec(t, f.ws, "specs/local/earlier.md", dispatchedAs(earlier))
 	writeTestSpec(t, f.ws, "specs/local/broken.md", unparseableSpec)
 	writeFanoutSpec(t, f.ws, "local/a.md", "validated", "A.",
-		[]string{"specs/local/earlier.md", "specs/local/broken.md", "specs/local/none.md"}, nil)
+		[]string{"specs/local/earlier.md", "specs/local/broken.md"}, nil)
 
 	resp := f.dispatch(t, false, "specs/local/a.md")
 	tasks := f.tasks(t)

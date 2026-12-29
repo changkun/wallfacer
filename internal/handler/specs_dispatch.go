@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -53,6 +54,24 @@ type specError struct {
 	SpecPath string `json:"spec_path"`
 	Code     string `json:"code"`
 	Message  string `json:"message"`
+	// Missing are the names in depends_on that do not exist, when this is the reason.
+	Missing []string `json:"missing,omitempty"`
+}
+
+// missing returns the names in depends_on that do not exist, when a change was refused for them.
+func (f *refusal) missing() []string {
+	if missing, ok := errors.AsType[*spec.MissingDependencyError](f.cause); ok {
+		return missing.Names
+	}
+	return nil
+}
+
+// naming is what a chat says of a refusal: its sentence, with the names that it is about.
+func naming(message string, names []string) string {
+	if len(names) == 0 {
+		return message
+	}
+	return message + " (" + strings.Join(names, ", ") + ")"
 }
 
 //ts:export SpecTask
@@ -79,7 +98,7 @@ func newSpecError(path string, why *refusal) specError {
 	if why.failure.Status() >= http.StatusInternalServerError {
 		logger.Handler.Error("spec left out of a request", "spec", path, "code", why.failure.Code(), "error", why.cause)
 	}
-	return specError{SpecPath: path, Code: why.failure.Code(), Message: why.failure.Message()}
+	return specError{SpecPath: path, Code: why.failure.Code(), Message: why.failure.Message(), Missing: why.missing()}
 }
 
 // dispatchSpecs makes a task of each spec, with the text of the spec as its
@@ -90,7 +109,7 @@ func (b *Board) dispatchSpecs(ctx context.Context, folders, paths []string, run 
 	if len(paths) == 0 {
 		return dispatchResponse{}, &refusal{failure: failSpecPathMissing}
 	}
-	plan := spec.PlanDispatch(folders, paths)
+	plan := spec.PlanDispatch(folders, b.Folders(), paths)
 	refused := make([]specError, 0, len(plan.Refused))
 	for _, ref := range plan.Refused {
 		refused = append(refused, newSpecError(ref.Path, specRefusal(ref.Err)))

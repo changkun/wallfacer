@@ -103,11 +103,11 @@ func (t agentTurn) whyNotDispatched(reasons []specError, refused *refusal) strin
 		return t.refuse(refused).Content
 	}
 	if len(reasons) == 1 && reasons[0].SpecPath == t.focusedSpec {
-		return reasons[0].Message
+		return naming(reasons[0].Message, reasons[0].Missing)
 	}
 	lines := []string{"No task was created."}
 	for _, reason := range reasons {
-		lines = append(lines, t.titles([]string{reason.SpecPath})[0]+": "+reason.Message)
+		lines = append(lines, t.titles([]string{reason.SpecPath})[0]+": "+naming(reason.Message, reason.Missing))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -156,6 +156,8 @@ func stepTo(from, to spec.Status) specAction {
 		return specActions["archive"]
 	case to == spec.StatusComplete:
 		return specActions["force-complete"]
+	case to == spec.StatusValidated:
+		return specActions["validate"]
 	}
 	return setSpecStatus(to)
 }

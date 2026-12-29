@@ -35,7 +35,7 @@ const header = computed(() => props.spec.spec);
 const status = computed(() => statusOf(props.spec));
 const kind = computed(() => (props.spec.is_leaf ? 'Implementation' : 'Design'));
 const dependencies = computed(() => header.value.depends_on.map((path) => ({
-  path, outside: isOutside(path), spec: isOutside(path) ? undefined : specs.find(path, props.spec.workspace),
+  path, outside: isOutside(path), spec: isOutside(path) ? undefined : specs.find(path, props.spec.workspace) ?? specs.find(path),
 })));
 // A date without a time is the same day everywhere.
 const day = (value: string) => date(`${value.slice(0, 10)}T12:00:00`);
@@ -75,7 +75,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
         <dt>Depends on</dt>
         <dd>
           <span v-for="d in dependencies" :key="d.path" class="facts__chip" :class="{ 'is-missing': !d.spec }" :title="d.path">
-            <RouterLink v-if="d.spec" class="link" :to="link(d.path, spec.workspace)">{{ nameOf(d.spec) }}</RouterLink>
+            <RouterLink v-if="d.spec" class="link" :to="link(d.path, d.spec.workspace)">{{ nameOf(d.spec) }}</RouterLink>
             <template v-else>{{ shortened(d.path) }}</template>
             <span class="facts__note">{{ d.spec ? statusOf(d.spec).label : d.outside ? 'In another folder' : 'Not found' }}</span>
           </span>

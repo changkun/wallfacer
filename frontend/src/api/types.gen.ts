@@ -3768,7 +3768,8 @@ export interface SpecNode {
   /**
    * Dispatchable is set when dispatching the spec is accepted: for a leaf when
    * it is validated and has no task, for a parent when that holds for its
-   * leaves, which may be drafts.
+   * leaves, which may be drafts. It says nothing of a dependency that does not exist, for
+   * which dispatching is refused: the person learns of it then, by name.
    */
   dispatchable: boolean;
   /**
@@ -3792,6 +3793,8 @@ export interface SpecRefusal {
   spec_path: string;
   code: string;
   message: string;
+  /** Missing are the names in depends_on that do not exist, when this is the reason. */
+  missing?: string[];
 }
 
 /**

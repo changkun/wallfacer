@@ -51,7 +51,7 @@ dispatched_task_id: null   # leaf specs only; set on dispatch
 ---
 ```
 
-`title`, `status`, `effort`, `created`, `updated` and `author` are required. `depends_on` names the specs that come first; they must not form a circle. Only a spec without others under it can have a `dispatched_task_id`. The `/validate` command in the chat and `wallfacer spec validate` on the command line check the fields and their values, the order of the dates, the dependencies, the link to the task, and that every spec past `vague` has a text.
+`title`, `status`, `effort`, `created`, `updated` and `author` are required. `depends_on` names the specs that come first; they must not form a circle. Only a spec without others under it can have a `dispatched_task_id`. A dependency is named by its path from the folder, such as `specs/default/login.md`, or by the path beside the spec. It can be in another folder of the workspace. A spec whose dependency is not found is not validated and not dispatched, and Wallfacer names what is missing. The `/validate` command in the chat and `wallfacer spec validate` on the command line check the fields and their values, the order of the dates, the dependencies, the link to the task, and that every spec past `vague` has a text.
 
 A spec with others under it shows how many of them are complete, such as `4/6`.
 

@@ -277,6 +277,12 @@ describe('what comes next', () => {
     expect(alerts().join()).toContain('The spec was not validated. The spec has no title.');
   });
 
+  it('names what a spec depends on that is not there', async () => {
+    await open(one({ status: 'drafted' }), at, { [TRANSITION]: new Refusal(422, 'A file is not found.', 'spec_dependency_missing', { missing: ['b.md', 'c.md'] }) });
+    await press('Validate');
+    expect(alerts().join()).toContain('The spec was not validated. A file is not found. (b.md, c.md)');
+  });
+
   it('dispatches only what the server says can be dispatched', async () => {
     await open(one({ status: 'validated' }, { dispatchable: false, is_leaf: false }), at);
     expect(() => control('Dispatch')).toThrow();
@@ -295,13 +301,13 @@ describe('what comes next', () => {
 
   it('tells which specs were refused by their titles', async () => {
     await open(one({ status: 'validated' }, { dispatchable: true }), at, {
-      [TRANSITION]: new Refusal(400, 'No spec was dispatched.', 'specs_refused', { errors: [{ spec_path: 'specs/a.md', code: 'already_dispatched', message: 'It has a task already.' }] }),
+      [TRANSITION]: new Refusal(400, 'No spec was dispatched.', 'specs_refused', { errors: [{ spec_path: 'specs/a.md', code: 'spec_dependency_missing', message: 'A file is not found.', missing: ['b.md'] }] }),
     });
     await press('Dispatch');
     await press('Dispatch', dialog());
     expect(dialog().textContent).toContain('Alpha');
-    expect(dialog().textContent).toContain('It has a task already.');
-    expect(document.body.textContent).not.toContain('already_dispatched');
+    expect(dialog().textContent).toContain('A file is not found. (b.md)');
+    expect(document.body.textContent).not.toContain('spec_dependency_missing');
   });
 
   it('a dispatched spec leads to its task, and can be taken back', async () => {
@@ -406,6 +412,11 @@ describe('what comes next', () => {
     await open({ [WS]: [aSpec('specs/a.md', { depends_on: ['specs/b.md', 'specs/none.md'] }), aSpec('specs/b.md', { title: 'Beta', status: 'complete' })] }, at);
     expect(control('Beta', page()).getAttribute('href')).toBe('/plan?spec=specs/b.md');
     expect(text()).toContain('specs/none.mdNot found');
+  });
+
+  it('a dependency in another folder of the workspace leads there', async () => {
+    await open({ [WS]: [aSpec('specs/a.md', { depends_on: ['specs/b.md'] })], [LIB]: [aSpec('specs/b.md', { title: 'Beta' })] }, `/plan?spec=specs/a.md&folder=${WS}`);
+    expect(control('Beta', page()).getAttribute('href')).toBe(`/plan?spec=specs/b.md&folder=${LIB}`);
   });
 });
 
