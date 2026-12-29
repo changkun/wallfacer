@@ -64,7 +64,7 @@ async function answer(yes: boolean) {
   return message;
 }
 
-test('workflows and the agents of the person are cards, and those that come with Wallfacer are not', async () => {
+test('workflows and the agents of the person are cards, and those that come with Neutron are not', async () => {
   await open();
   expect(cardsOf('Workflows')).toEqual(['Implement', 'Review twice', 'Team']);
   expect(cardsOf('Your agents')).toEqual(['Pathfinder', 'Careful critic', 'Spare']);

@@ -15,7 +15,7 @@ The board is where tasks are written, worked on by agents, checked and merged. E
 | a red cross | has failed |
 | a grey line | was cancelled |
 
-The marks are the same everywhere in Wallfacer. On the board a card has none when its column says the state already, so a mark on a card is something different: a task in **Waiting** with a red cross has failed.
+The marks are the same everywhere in Neutron. On the board a card has none when its column says the state already, so a mark on a card is something different: a task in **Waiting** with a red cross has failed.
 
 ## Columns
 
@@ -32,7 +32,7 @@ A column with nothing in it is a narrow strip. A press opens it, and a card can 
 
 Point at the number in the header of a column to see what its tasks have cost.
 
-If Wallfacer cannot read the file of a task, for example because the computer lost its power while the file was written, a line above the columns says so and names the folder of the task. The other tasks are not affected. A [backup](backup.md) may have the missing one. The line goes away when the folder is moved elsewhere and Wallfacer is started again.
+If Neutron cannot read the file of a task, for example because the computer lost its power while the file was written, a line above the columns says so and names the folder of the task. The other tasks are not affected. A [backup](backup.md) may have the missing one. The line goes away when the folder is moved elsewhere and Neutron is started again.
 
 ## Writing a task
 
@@ -69,9 +69,9 @@ The text of the issue and its newest comments are added to what you have written
 
 The issue is shown under the text. **Close when the work is merged** is on at first. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
 
-For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull request, or into the last commit when the work is merged without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work goes to another branch, or when the issue belongs to a repository that is not in the workspace.
+For an issue on GitHub, Neutron writes `Closes owner/name#12` into the pull request, or into the last commit when the work is merged without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work goes to another branch, or when the issue belongs to a repository that is not in the workspace.
 
-An issue in Linear is closed by Wallfacer itself, under your name, once the work is on the default branch at the remote: after a push, when the pull request is merged, or when you push what was merged on this computer. This can take a minute. The issue gets the first state of its team for what is completed. Work that goes to another branch leaves it open. When Linear cannot be reached, Wallfacer tries again until it can, also after a restart.
+An issue in Linear is closed by Neutron itself, under your name, once the work is on the default branch at the remote: after a push, when the pull request is merged, or when you push what was merged on this computer. This can take a minute. The issue gets the first state of its team for what is completed. Work that goes to another branch leaves it open. When Linear cannot be reached, Neutron tries again until it can, also after a restart.
 
 An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under **Details**. For an issue in Linear it also says there that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
@@ -89,9 +89,9 @@ Whether an agent can look at a picture depends on its model.
 
 ## Starting a task
 
-Drag it into **In progress**, press **Start** (▷) on its card, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
+Drag it into **In progress**, press **Start** (▷) on its card, or let the automation start it. Neutron then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
-A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. A start by the automation also needs room: no more tasks run than the limit allows.
+A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Neutron first asks and names what is still open. A start by the automation also needs room: no more tasks run than the limit allows.
 
 ## What you can do with a task
 
@@ -135,7 +135,7 @@ Work that was accepted is not lost and does not fail. If it cannot be merged, th
 | The card says | What you can do |
 |---|---|
 | **Needs a commit message** | No agent could write one. **Accept** asks you for it. |
-| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
+| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Neutron never touches them. |
 | **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
@@ -217,7 +217,7 @@ An agent that has changed files shows how it checked its work. **Verification** 
 
 Press a line to see the picture or the output.
 
-All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
+All of this comes from the agent. Neutron checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Neutron asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
@@ -233,9 +233,9 @@ You can write to the agent at any time, unless the task is cancelled. The field 
 | is merging | after the merge; if it fails, the agent reads the message with the reason |
 | is done | at once; see [Going on after the merge](#going-on-after-the-merge) |
 
-Until then the message stands above the field, and the card says that there is one. You can change it with the pencil or **Remove** it. **Send now** ends the present turn, so that the agent reads it at once. A message is kept when you close the page or restart Wallfacer.
+Until then the message stands above the field, and the card says that there is one. You can change it with the pencil or **Remove** it. **Send now** ends the present turn, so that the agent reads it at once. A message is kept when you close the page or restart Neutron.
 
-When a test has failed, what it found is there as a message **From Wallfacer**. The agent reads it with your next message, or by itself when the automation is on.
+When a test has failed, what it found is there as a message **From Neutron**. The agent reads it with your next message, or by itself when the automation is on.
 
 ### Going on after the merge
 
@@ -249,7 +249,7 @@ Agents that work at the same time know of each other. Each one can read which ta
 
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
 - **The task that asked** waits meanwhile. Its card says "Waiting for an answer from" and the name of the other task. The automation does not test, review or accept it until then. You can: write to it, or press **Accept**.
-- **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work is merged.
+- **A task that is done, has failed or was cancelled** does not answer. Neutron says so in its place, and names the commit when the work is merged.
 - **The same file.** When two tasks at work change the same file, both agents are told. This is often enough to avoid a conflict later.
 
 Messages stand under **History** on both tasks, each with a link to the other one.
@@ -306,7 +306,7 @@ You can also drag a card into another group. In a column of a project or a tag, 
 
 ## Automation
 
-The button in the bar over the page opens the switches of the automation. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
+The button in the bar over the page opens the switches of the automation. Each of them lets Neutron do one part of the work by itself. [Automation](automation.md) explains them and their limits.
 
 ## Archive and trash
 

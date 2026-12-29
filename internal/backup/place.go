@@ -12,7 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/running"
 )
 
-// A Place is where Wallfacer keeps its things on this computer.
+// A Place is where Neutron keeps its things on this computer.
 type Place struct {
 	Config  string // the folder, as in ~/.wallfacer
 	Data    string // the tasks and notes: data in that folder, unless the person moved them

@@ -21,7 +21,7 @@ dispatched_task_id: null
 
 # Issues: A Task Starts From a GitHub Issue
 
-Many teams keep what there is to do in the issues of a repository. To work on one with Wallfacer,
+Many teams keep what there is to do in the issues of a repository. To work on one with Neutron,
 a person copies its text into a task, and closes it by hand when the work is on `main`.
 Now a person picks the issue in the form for a new task, reads and changes its
 text, and starts. When the work lands, GitHub closes the issue.
@@ -36,7 +36,7 @@ This answers question 3 of [GitHub](github.md#open-questions).
   and agents of tasks have tools. So a person sees the text before an agent gets it, and the agent is
   told which part of its task was written by others.
 - **There is no page of issues.** There was one, and it was removed because it was a smaller GitHub.
-  Wallfacer needs an issue at one moment: when work on it begins.
+  Neutron needs an issue at one moment: when work on it begins.
 - Closing needs no right to write issues. GitHub closes an issue when a commit or a pull request that
   [names it with a word such as "Closes"](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
   reaches the default branch, and on no other branch.

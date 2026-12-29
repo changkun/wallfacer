@@ -32,7 +32,7 @@ const (
 	LandPullAuto Land = "pull_auto"
 )
 
-// ByPull reports whether the host merges the work, and not Wallfacer.
+// ByPull reports whether the host merges the work, and not Neutron.
 func (l Land) ByPull() bool { return l == LandPull || l == LandPullAuto }
 
 // Release is what makes a release of the work that is on the branch.
@@ -56,7 +56,7 @@ const VersionWord = "{version}"
 type Shipping struct {
 	Land    Land    `json:"land"`
 	Release Release `json:"release"`
-	// Command makes the release in place of Wallfacer, and is empty where a plain
+	// Command makes the release in place of Neutron, and is empty where a plain
 	// tag is enough. It contains VersionWord.
 	Command string `json:"command"`
 }

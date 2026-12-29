@@ -28,7 +28,7 @@ The editor takes text files up to 2 MiB. A picture is shown, up to 20 MiB, and i
 
 The menu at the end of a row, or a right click on it, has **New file** and **New folder** for a folder, and **Rename** and **Delete** for both. `F2` renames the row that has the focus, and `Delete` deletes it. A file that is open stays open under its new name, with what you wrote in it.
 
-A file or folder that you delete is gone, and does not go to the trash of your system. Wallfacer names what is lost before it deletes a folder with something in it, or a file with changes that are not saved. In a git repository you can get back what was committed. It makes no commit for any of this, and does not delete a folder that has a repository in it, or `.git`.
+A file or folder that you delete is gone, and does not go to the trash of your system. Neutron names what is lost before it deletes a folder with something in it, or a file with changes that are not saved. In a git repository you can get back what was committed. It makes no commit for any of this, and does not delete a folder that has a repository in it, or `.git`.
 
 ## Comments on code
 
@@ -38,7 +38,7 @@ Press **+** beside the number of a line to say what should be different there. *
 
 A page is something to look at: slides, a report, a chart that you can move, or a picture. It is an HTML file and needs no build and no server of its own.
 
-Pages are kept by Wallfacer for the workspace. They are not in your repositories, so nothing has to be committed or ignored. The [backup](backup.md) has them, and they are deleted with the workspace. They stand above the list, the one that changed last at the top.
+Pages are kept by Neutron for the workspace. They are not in your repositories, so nothing has to be committed or ignored. The [backup](backup.md) has them, and they are deleted with the workspace. They stand above the list, the one that changed last at the top.
 
 ### Where they come from
 

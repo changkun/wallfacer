@@ -33,7 +33,7 @@ func models(newest, versions [][2]string) []Model {
 	return list
 }
 
-// Provider is an account with what this version of Wallfacer knows of it. It is the only
+// Provider is an account with what this version of Neutron knows of it. It is the only
 // place that names models and says which harnesses run them.
 type Provider struct {
 	Account account.ID

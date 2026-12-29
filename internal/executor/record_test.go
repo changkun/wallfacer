@@ -65,7 +65,7 @@ func filesIn(t *testing.T, dir string) []string {
 }
 
 // A server that an agent has started in the background would go on writing into the working
-// copy while Wallfacer commits it. What another agent has started is not concerned.
+// copy while Neutron commits it. What another agent has started is not concerned.
 func TestWhatAnAgentLeavesRunningEndsWithIt(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "processes")
 	b := recording(t, dir)

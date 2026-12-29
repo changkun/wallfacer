@@ -14,7 +14,7 @@ const props = defineProps<{
   /** Its definition, if there still is one. */
   agent?: Agent;
   how: Coordination;
-  /** The workflow comes with Wallfacer and cannot be changed. */
+  /** The workflow comes with Neutron and cannot be changed. */
   builtin?: boolean;
 }>();
 const stages = defineModel<Step[][]>({ required: true });

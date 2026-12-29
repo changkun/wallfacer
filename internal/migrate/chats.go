@@ -141,7 +141,7 @@ func convertMessage(line []byte) (*record, error) {
 // has its form, whatever the program was.
 const ofChats harness.ID = "claude"
 
-// eventsOfAnswer reads the output that was kept for an answer. A fault that Wallfacer had found stands in it in that form as well,
+// eventsOfAnswer reads the output that was kept for an answer. A fault that Neutron had found stands in it in that form as well,
 // with two fields of its own.
 func eventsOfAnswer(printed string) string {
 	var events strings.Builder

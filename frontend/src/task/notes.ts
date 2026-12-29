@@ -60,7 +60,7 @@ function starts(at: string | undefined, now: number, implement: boolean, idleBy:
   if (idleBy) return { text: 'Needs a manual start', tone: 'warn', title: `${idleBy} does not allow automatic starts` };
   if (ms > now) return { text: `Starts ${until(ms, now)}`, tone: 'neutral', title: dateTime(ms, now) };
   if (implement || now - ms < DATE_LASTS) return { text: 'Queued', tone: 'neutral', title: `Scheduled for ${dateTime(ms, now)}. Starts when another task ends` };
-  return { text: 'Missed its start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Wallfacer was not running` };
+  return { text: 'Missed its start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Neutron was not running` };
 }
 
 /** How many commits of others the work was put on after its test, so that no test has seen the two together. */
@@ -94,7 +94,7 @@ function unchecked({ evidence }: Task): Note | null {
 /** Whether the task waits because its agent was ended in the middle of the work. */
 export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'waiting' && !!task.failure_category;
 
-/** The messages of people and of other tasks; Wallfacer's own are about what the card says already. */
+/** The messages of people and of other tasks; Neutron's own are about what the card says already. */
 function unread(task: Task): Note | null {
   const messages = unreadOf(task).filter((m) => m.from.kind !== 'wallfacer').length;
   if (!messages || task.status === 'done' || task.status === 'cancelled') return null;

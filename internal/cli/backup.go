@@ -26,7 +26,7 @@ func RunBackup(configDir string, args []string) {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
 	place := placeFlags(fs, configDir)
 	secrets := fs.Bool("with-secrets", false, "add keys, tokens and sign-ins; keep the file like a password then")
-	usage(fs, "[flags] [file]", "Save tasks, notes, chats and settings in one file. Without a name it is written into\nthis folder, with the time in its name. Wallfacer can run meanwhile.")
+	usage(fs, "[flags] [file]", "Save tasks, notes, chats and settings in one file. Without a name it is written into\nthis folder, with the time in its name. Neutron can run meanwhile.")
 	_ = fs.Parse(args) // it ends the process
 	if fs.NArg() > 1 {
 		fs.Usage()
@@ -44,7 +44,7 @@ func RunBackup(configDir string, args []string) {
 func RunRestore(configDir string, args []string) {
 	fs := flag.NewFlagSet("restore", flag.ExitOnError)
 	place := placeFlags(fs, configDir)
-	usage(fs, "[flags] <file>", "Put a backup in place of the tasks, notes, chats and settings that are there. Those\nare moved aside and not deleted. Stop Wallfacer before.")
+	usage(fs, "[flags] <file>", "Put a backup in place of the tasks, notes, chats and settings that are there. Those\nare moved aside and not deleted. Stop Neutron before.")
 	_ = fs.Parse(args) // it ends the process
 	if fs.NArg() != 1 {
 		fs.Usage()
@@ -135,7 +135,7 @@ func restoreBackup(ctx context.Context, p backup.Place, file string, out io.Writ
 	}
 	switch {
 	case errors.Is(err, folderlock.ErrInUse):
-		return fmt.Errorf("Wallfacer uses %s. Stop it, then restore again", p.Config) //nolint:staticcheck // it begins with a name
+		return fmt.Errorf("Neutron uses %s. Stop it, then restore again", p.Config) //nolint:staticcheck // it begins with a name
 	case errors.Is(err, backup.ErrNewer):
 		return fmt.Errorf("%w. Update this one, then restore again", err)
 	case err != nil:

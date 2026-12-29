@@ -170,7 +170,7 @@ describe('before a recording', () => {
     server.all.calls.length = 0;
     vi.stubGlobal('fetch', gone);
     await begin();
-    expect(alerts()[0]).toContain('Wallfacer does not answer.');
+    expect(alerts()[0]).toContain('Neutron does not answer.');
     expect(browser.held()).toEqual({ tracks: [], contexts: 0 });
   });
 
@@ -260,7 +260,7 @@ describe('while it is recorded', () => {
     await browser.hears(6);
     server.refuses = gone;
     await browser.hears(20);
-    expect(warned()).toContain('Wallfacer is not responding. Keep this window open');
+    expect(warned()).toContain('Neutron is not responding. Keep this window open');
     const tries = server.all.calls.length;
     await browser.hears(10);
     expect(server.all.calls.length).toBe(tries); // not with each new part

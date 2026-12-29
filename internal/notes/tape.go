@@ -36,7 +36,7 @@ var sides = []Side{Me, Others}
 func (s Side) file() string { return string(s) + ".wav" }
 
 // soundFolder is in the folder of a note while it has sound. A file for each side can be
-// played with any program, and tapeFile is what Wallfacer has to know about them.
+// played with any program, and tapeFile is what Neutron has to know about them.
 const (
 	soundFolder = "sound"
 	tapeFile    = "sound.json"

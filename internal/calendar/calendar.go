@@ -54,7 +54,7 @@ type Writer interface {
 //ts:export
 type Calendar struct {
 	ID       string `json:"id"`      // unique among all calendars of the person
-	Account  string `json:"account"` // the account it was read from, empty for that of Wallfacer itself
+	Account  string `json:"account"` // the account it was read from, empty for that of Neutron itself
 	Name     string `json:"name"`
 	Color    string `json:"color,omitempty"` // as in "#0b8043", where the source gives one
 	Hidden   bool   `json:"hidden,omitzero"` // the person does not want to see it

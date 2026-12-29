@@ -28,15 +28,15 @@ var (
 	ErrNoTables = errors.New("the database has no tables of a server yet")
 	// ErrChanging is that the tables are neither those of one version nor of the next.
 	ErrChanging = errors.New("the tables of the database are being changed for another version, or that has failed")
-	// ErrNewerTables is that a newer Wallfacer has changed the tables of a database.
-	ErrNewerTables = errors.New("a newer version of Wallfacer uses this database")
+	// ErrNewerTables is that a newer Neutron has changed the tables of a database.
+	ErrNewerTables = errors.New("a newer version of Neutron uses this database")
 	// ErrNotEmpty is that a database has tables of a server already.
 	ErrNotEmpty = errors.New("the database already has tables of a server")
 	// ErrNoBackup is that a file is not a backup of a server, or not all of it.
 	ErrNoBackup = errors.New("the file is not a complete backup of a server")
 	// ErrNewerBackup is that this program cannot read a backup, because a newer one has
 	// made it.
-	ErrNewerBackup = errors.New("a newer version of Wallfacer has made this backup")
+	ErrNewerBackup = errors.New("a newer version of Neutron has made this backup")
 )
 
 // backupFormat is the number of the form that a backup has. It grows when an earlier
@@ -50,7 +50,7 @@ const backupManifest = "wallfacer-server-backup.json"
 type manifest struct {
 	Format  int         `json:"format"`
 	Made    time.Time   `json:"made"`
-	Version string      `json:"version"` // of Wallfacer
+	Version string      `json:"version"` // of Neutron
 	Tables  int         `json:"tables"`  // number of the last migration
 	Content []tableRows `json:"content"`
 }
@@ -80,7 +80,7 @@ var unsavedTables = []string{"edge_joins"}
 // Saved is what is in a backup.
 type Saved struct {
 	Made    time.Time
-	Version string // of the Wallfacer that has made it
+	Version string // of the Neutron that has made it
 	Tables  int
 	Rows    int64
 }

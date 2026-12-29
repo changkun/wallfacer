@@ -161,7 +161,7 @@ jobs:
             gh release edit "$TAG" --notes-file notes.md --draft=false
           else
             gh release create "$TAG" $prerelease \
-              --title "Wallfacer $TAG" \
+              --title "Neutron $TAG" \
               --notes-file notes.md --verify-tag \
               dist/*
           fi

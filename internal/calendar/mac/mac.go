@@ -3,10 +3,10 @@
 
 // Package mac reads the calendars of a Mac, which are those of all accounts that the
 // person has there, and changes their events. Apple's interface to them, EventKit, is reached with a script that
-// osascript runs, since Wallfacer is built without cgo.
+// osascript runs, since Neutron is built without cgo.
 //
 // macOS asks for the permission once, for the program that is responsible for the
-// process, such as the Terminal in which Wallfacer was started. There is no permission
+// process, such as the Terminal in which Neutron was started. There is no permission
 // that is only for reading, so that for changes is there with it.
 package mac
 

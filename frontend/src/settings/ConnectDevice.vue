@@ -54,7 +54,7 @@ const typed = computed(() => (code.value ? `${code.value.code.slice(0, 4)}-${cod
   <SettingsCard title="Connect a device">
     <div v-if="!way && found.command" class="row">
       <span class="row-main">
-        <span class="row-title">To connect over the network, stop Wallfacer and run</span>
+        <span class="row-title">To connect over the network, stop Neutron and run</span>
         <CommandLine :command="found.command" />
       </span>
     </div>

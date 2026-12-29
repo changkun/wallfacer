@@ -39,12 +39,12 @@ const (
 )
 
 // ErrBusy is that a server with the same data neither answers nor lets go of it.
-var ErrBusy = errors.New("another Wallfacer with this folder is still starting or ending; try again in a moment")
+var ErrBusy = errors.New("another Neutron with this folder is still starting or ending; try again in a moment")
 
 // Elsewhere is that a server with the same data runs already.
 type Elsewhere struct{ URL string }
 
-func (e *Elsewhere) Error() string { return "Wallfacer runs with this folder already, at " + e.URL }
+func (e *Elsewhere) Error() string { return "Neutron runs with this folder already, at " + e.URL }
 
 // A Server is the one that has a data folder.
 type Server struct {
@@ -66,7 +66,7 @@ func Take(data string) (*Server, error) {
 		lock, err := folderlock.Replace(dir)
 		if !errors.Is(err, folderlock.ErrInUse) {
 			if err != nil {
-				logger.Main.Warn("nothing keeps a second Wallfacer from the same tasks", "error", err)
+				logger.Main.Warn("nothing keeps a second Neutron from the same tasks", "error", err)
 			}
 			s := &Server{dir: dir, lock: lock}
 			s.Leave() // a server that crashed has left its address
@@ -74,7 +74,7 @@ func Take(data string) (*Server, error) {
 		}
 		address, err := wholefile.Read(filepath.Join(dir, addressFile))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("find the Wallfacer that runs with %s: %w", data, err)
+			return nil, fmt.Errorf("find the Neutron that runs with %s: %w", data, err)
 		}
 		if err == nil && answers(string(address)) {
 			return nil, &Elsewhere{URL: string(address)}
@@ -83,7 +83,7 @@ func Take(data string) (*Server, error) {
 			return nil, fmt.Errorf("%s: %w", data, ErrBusy)
 		}
 		if !told {
-			logger.Main.Info("waiting for another Wallfacer with this folder that starts or ends", "folder", data)
+			logger.Main.Info("waiting for another Neutron with this folder that starts or ends", "folder", data)
 			told = true
 		}
 	}
@@ -109,7 +109,7 @@ func answers(address string) bool {
 // AnswersAt says where a browser on this computer finds the server.
 func (s *Server) AnswersAt(url string) {
 	if err := wholefile.Write(filepath.Join(s.dir, addressFile), []byte(url), 0o600); err != nil {
-		logger.Main.Warn("a second Wallfacer with this folder will not find this one", "error", err)
+		logger.Main.Warn("a second Neutron with this folder will not find this one", "error", err)
 	}
 }
 
@@ -117,7 +117,7 @@ func (s *Server) AnswersAt(url string) {
 // lead anybody to it.
 func (s *Server) Leave() {
 	if err := os.Remove(filepath.Join(s.dir, addressFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		logger.Main.Warn("a second Wallfacer with this folder will look for one that has ended", "error", err)
+		logger.Main.Warn("a second Neutron with this folder will look for one that has ended", "error", err)
 	}
 }
 

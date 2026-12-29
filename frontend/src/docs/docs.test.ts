@@ -9,7 +9,7 @@ vi.mock('../ui/diagram/diagrams', () => ({ enhanceMermaid, watchThemeReinit }));
 
 const LIST: DocEntry[] = [
   { slug: 'guide/usage', title: 'Usage Guide', category: 'guide', section: 'Get Started', order: 0 },
-  { slug: 'guide/board', title: 'Board', category: 'guide', section: 'Use Wallfacer', order: 3 },
+  { slug: 'guide/board', title: 'Board', category: 'guide', section: 'Use Neutron', order: 3 },
   { slug: 'internals/internals', title: 'Internals', category: 'internals', order: 0 },
 ];
 const PAGES: Record<string, string> = {
@@ -38,7 +38,7 @@ describe('the docs', () => {
     start();
     await show(LocalDocsPage, { pinia, at: '/docs' });
     expect(heading()).toBe('Usage Guide');
-    expect([...list().querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['Get Started', 'Use Wallfacer', 'Technical reference']);
+    expect([...list().querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['Get Started', 'Use Neutron', 'Technical reference']);
     expect([...list().querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Usage Guide', 'Board', 'Internals']);
     expect(list().querySelector('[aria-current="page"]')!.textContent).toBe('Usage Guide');
   });

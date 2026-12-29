@@ -50,7 +50,7 @@ type pickedFolder struct {
 
 // folderWindow returns the command that opens the folder chooser for the person
 // who sends r, or nil when there is none. The window opens on the machine that
-// Wallfacer runs on, so it is of no use to a browser on another machine, or
+// Neutron runs on, so it is of no use to a browser on another machine, or
 // without a screen.
 func folderWindow(r *http.Request) []string {
 	if !fromThisComputer(r) {
@@ -84,7 +84,7 @@ func closedByUser(goos string, err error) bool {
 }
 
 // PickFolder opens the folder chooser of the operating system on the machine
-// that Wallfacer runs on. Where it cannot be opened the answer is 501.
+// that Neutron runs on. Where it cannot be opened the answer is 501.
 func PickFolder(w http.ResponseWriter, r *http.Request) {
 	command := folderWindow(r)
 	if command == nil {

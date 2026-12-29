@@ -21,7 +21,7 @@ import (
 )
 
 // inProcessModel derives how an in-process run reaches a model from
-// Wallfacer's global credential settings (the .env file), the same source the
+// Neutron's global credential settings (the .env file), the same source the
 // subprocess harnesses read. A configured ANTHROPIC_BASE_URL routes through Lux
 // (the gateway); a bare key talks to the provider directly. Only the static
 // x-api-key credential is wired for now; Bearer-style tokens

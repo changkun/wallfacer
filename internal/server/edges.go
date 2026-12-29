@@ -84,7 +84,7 @@ func (s *Server) leaveAsEdge(w http.ResponseWriter, r *http.Request) {
 	done(w, r, s.dir.RemoveEdge(r.Context(), e.Person.ID, e.ID))
 }
 
-// A Computer is one on which a person runs Wallfacer.
+// A Computer is one on which a person runs Neutron.
 //
 //ts:export
 type Computer struct {

@@ -198,7 +198,7 @@ func (c Copy) Rebased(ctx context.Context, onto string) error {
 
 // keep has the person's repository hold everything that the work needs from it. That is where
 // the work starts, and what an agent has merged since: the person can remove such a branch. It
-// gets the refs that both repositories have, at least those of Wallfacer and the branches of the copy.
+// gets the refs that both repositories have, at least those of Neutron and the branches of the copy.
 func (c Copy) keep(ctx context.Context, theirs, ours refs) error {
 	head := ours.at[ours.head]
 	if head == "" {

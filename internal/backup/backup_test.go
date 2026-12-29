@@ -271,7 +271,7 @@ func TestWhereABackupIsNotWritten(t *testing.T) {
 	}
 	same(t, "the folder with the other file", filesIn(t, filepath.Dir(there)), map[string]string{"b.zip": "mine"})
 	if _, err := backup.Write(t.Context(), placeIn(filepath.Join(t.TempDir(), "none")), filepath.Join(t.TempDir(), "b.zip"), backup.Options{}); !errors.Is(err, backup.ErrNothing) {
-		t.Errorf("a computer without Wallfacer: %v", err)
+		t.Errorf("a computer without Neutron: %v", err)
 	}
 }
 

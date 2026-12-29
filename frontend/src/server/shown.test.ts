@@ -122,7 +122,7 @@ it('is there only as long as somebody shows something', async () => {
   await open('/o/acme');
   await begins([], [person('ada'), person('bo', false)]);
   expect(words()).toContain('No boards yet');
-  expect(words()).toContain(`open Settings › Organizations in Wallfacer on it, and enter ${location.origin}.`);
+  expect(words()).toContain(`open Settings › Organizations in Neutron on it, and enter ${location.origin}.`);
   await says('workspace', workspace('w1', 'ada', [task('a', 'in_progress', 1)]));
   expect(titles('In progress')).toEqual(['a']);
   await says('gone', { id: 'w1' });
@@ -136,7 +136,7 @@ it('keeps what it has while the connection is lost, and then shows what is there
   FakeSocket.held()[0].close();
   await settle();
   await connection('away');
-  expect(words()).toContain('No connection to Wallfacer. Reconnecting…');
+  expect(words()).toContain('No connection to Neutron. Reconnecting…');
   expect(titles('In progress')).toEqual(['a', 'b']);
 
   FakeSocket.there = true;

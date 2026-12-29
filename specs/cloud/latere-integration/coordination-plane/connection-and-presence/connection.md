@@ -187,7 +187,7 @@ content data.
 
 Cross-replica state reuses the **shared managed Valkey** (`latere-valkey`,
 Redis-compatible, TLS `rediss://`), a cluster other Latere services share;
-Wallfacer has its own secret for it and namespaces every key
+Neutron has its own secret for it and namespaces every key
 under `wf:coord:*`. Config-gated by `WALLFACER_REDIS_URL`, which the deployment
 sets and no code reads yet: **absent** selects
 `memDirectory` (local dev, current `replicas: 1`, byte-identical to single

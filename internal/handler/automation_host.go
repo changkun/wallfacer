@@ -69,7 +69,7 @@ func (b *Board) lookAtRepository(ctx context.Context, place shipping.Place, fold
 	}
 	for _, pull := range broken.source.Known.State.Pulls {
 		if task, ok := taskOf(mine, folder, pull); ok {
-			_, refused := b.tellOf(ctx, place, newsAllowed(pull, repairs, revises), task, store.FromWallfacer)
+			_, refused := b.tellOf(ctx, place, newsAllowed(pull, repairs, revises), task, store.FromNeutron)
 			b.afterTelling(ctx, task.ID, refused)
 		}
 	}
@@ -98,7 +98,7 @@ func (b *Board) repairByItself(ctx context.Context, broken brokenBranch, tasks [
 	if i := slices.IndexFunc(tasks, func(t store.Task) bool { return t.ID == reason }); i >= 0 {
 		owner.CreatedBy, owner.OrgID, owner.Project = tasks[i].CreatedBy, tasks[i].OrgID, b.projectAfter(tasks[i].Project)
 	}
-	_, _, refused := b.repair(ctx, broken, store.FromWallfacer, owner)
+	_, _, refused := b.repair(ctx, broken, store.FromNeutron, owner)
 	b.afterTelling(ctx, reason, refused)
 }
 

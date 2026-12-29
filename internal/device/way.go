@@ -51,7 +51,7 @@ func Own(address string) (Way, error) {
 	return Way{By: ByOwn, Address: u.Scheme + "://" + u.Host, Encrypted: u.Scheme == "https"}, nil
 }
 
-// Choose keeps the way that the person wants to use. One that Wallfacer finds by itself
+// Choose keeps the way that the person wants to use. One that Neutron finds by itself
 // is kept without its address, which changes with the network.
 func (d *Devices) Choose(way Way) error {
 	if way.By != ByOwn {

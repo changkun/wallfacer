@@ -56,7 +56,7 @@ func newWorld(t *testing.T) *world {
 	return &world{dir: t.TempDir(), services: map[string]*service{}, secrets: map[string]string{}}
 }
 
-// open returns the accounts of the world, as Wallfacer does when it starts.
+// open returns the accounts of the world, as Neutron does when it starts.
 func (w *world) open() *calendar.Accounts {
 	open := func(k calendar.Keeper) calendar.Source { return source{w, k} }
 	write := func(k calendar.Keeper) calendar.Source { return writer{source{w, k}} }

@@ -187,7 +187,7 @@ func (b *Board) tellOfHandOver(ctx context.Context, id uuid.UUID, got, of int) {
 		return
 	}
 	if _, err := b.store.Post(ctx, id, store.Message{
-		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutHandOver,
+		From: store.Sender{Kind: store.FromNeutron}, About: store.AboutHandOver,
 		Text: "Somebody else has begun with this task. Your branch has their commits, which may not be finished. Read them first, then go on from there.",
 	}); err != nil {
 		logger.Handler.WarnContext(ctx, "an agent is not told that somebody has begun with its task", "task", id, "error", err)

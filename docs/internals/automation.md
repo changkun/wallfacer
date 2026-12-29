@@ -2,7 +2,7 @@
 
 This page explains the background jobs of the server: those that move tasks across the board without a person, the clock of the routines, the summaries, and the breakers that stop a job that keeps failing. The user's view of the same switches is in the guide [Automation](../guide/automation.md).
 
-Wallfacer has no job queue. Every run of a task and every background job is a goroutine of the server. Runs spend their time waiting for a model or for git, so there is no pool of workers. What limits the number of agents is described under [Parallel Tasks](#parallel-tasks).
+Neutron has no job queue. Every run of a task and every background job is a goroutine of the server. Runs spend their time waiting for a model or for git, so there is no pool of workers. What limits the number of agents is described under [Parallel Tasks](#parallel-tasks).
 
 ## The Watchers
 

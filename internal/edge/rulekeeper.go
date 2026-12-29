@@ -22,7 +22,7 @@ type ruleKeeper struct {
 	at       func() (server joining.Server, token string, on bool)
 	computer string // the ID of this one at the server
 	book     *rules.Book
-	version  string // of Wallfacer
+	version  string // of Neutron
 	changed  func()
 }
 

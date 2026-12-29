@@ -11,7 +11,7 @@ import (
 )
 
 // envTemplate is the first .env file. Everything in it can also be set on the page Settings.
-const envTemplate = `# The settings of Wallfacer. The page Settings changes them as well.
+const envTemplate = `# The settings of Neutron. The page Settings changes them as well.
 #
 # An agent uses the sign-in of the program of its account on this computer. A key
 # is only needed for an account without one.

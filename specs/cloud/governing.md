@@ -36,7 +36,7 @@ dispatched_task_id: null
 
 # Governing: What a Team Requires, and Who Accepted What
 
-An organization with ten people and a hundred agents has two questions that Wallfacer could not
+An organization with ten people and a hundred agents has two questions that Neutron could not
 answer. *What may happen without a person, and is that so everywhere?* And afterwards:
 *who accepted this change, and what had been checked?*
 
@@ -45,22 +45,22 @@ Nothing could be required, and nothing said later who decided. This spec was bui
 December 2026. How the code does it is in [Rules and the Record](../../docs/internals/rules.md),
 and how it is used in the [guide](../../docs/guide/rules.md).
 
-## What Wallfacer can hold, and what it cannot
+## What Neutron can hold, and what it cannot
 
 This decides the design, so it comes first.
 
 Agents run on the computer of a member, with the member's rights and git credentials. A member
-can change Wallfacer, or push from a terminal. So **a rule that is held on that computer
+can change Neutron, or push from a terminal. So **a rule that is held on that computer
 prevents mistakes and not intentions**. What must not be possible has to be held where the member has no
 rights: at the host of the repository.
 
 | Where | What it can hold | Against |
 |---|---|---|
 | The host (branch and tag rules) | Who may merge and tag, reviews, checks | Everybody |
-| Wallfacer on the computer | What it does by itself, which model gets the code, what it offers | Mistakes, and automation that goes too far |
+| Neutron on the computer | What it does by itself, which model gets the code, what it offers | Mistakes, and automation that goes too far |
 | The server of the organization | What the rules are, and who is a member | It runs no code and has none, so nothing about the work itself |
 
-Wallfacer therefore says for each rule whether the host holds it as well. It never says "enforced"
+Neutron therefore says for each rule whether the host holds it as well. It never says "enforced"
 for what only it holds.
 
 ## Assumptions
@@ -94,7 +94,7 @@ the value "not said", which is the default.
 |---|---|---|
 | **Work lands** | by a pull request · by one that somebody merges · by a push | Work for the main branch of a repository |
 | **Before it lands, it is looked at by** | an agent · another person | Each task |
-| **Without a person, Wallfacer may** | nothing · start tasks · do all but accept | The automation of a workspace |
+| **Without a person, Neutron may** | nothing · start tasks · do all but accept | The automation of a workspace |
 | **A person always looks at changes in** | paths, for example `migrations/**` | Each task |
 | **Code may go to** | the accounts whose models may read it | Each agent |
 | **Releases are made by** | owners | A release with a tag |
@@ -122,7 +122,7 @@ A branch other than the main one of the remote is not the team's, so work lands 
 **"Another person" needs pull requests.** Somebody else has to see the change, the
 change is code, and code does not go over the server. So this value allows pull requests only, and
 cannot be chosen together with *by a push*. The review is the one of the host, which also keeps people from
-approving their own. Until somebody has approved, Wallfacer neither merges nor asks the host to merge.
+approving their own. Until somebody has approved, Neutron neither merges nor asks the host to merge.
 
 **"An agent"** is the [review](../../docs/guide/oversight.md) that exists. A
 person cannot accept work that none has looked at as it is now. What the review has found is for the person to judge.
@@ -170,8 +170,8 @@ anyway**, with a reason. The reason goes into the commit. An owner can switch th
 | Without a person | None. The person can do it by hand |
 
 An exception belongs to a task and ends when its work has landed. An agent and the automation never make one.
-For *another person* there is no exception in Wallfacer: the host has the button to merge. The same goes for merging a pull
-request in Wallfacer that no agent has looked at.
+For *another person* there is no exception in Neutron: the host has the button to merge. The same goes for merging a pull
+request in Neutron that no agent has looked at.
 
 ## The record
 
@@ -190,7 +190,7 @@ Exception: not by a pull request (the site was down)
 |---|---|
 | It cannot be lost, and is with what it is about | A database on a server would be a second truth |
 | Nobody has to run a server for it | It works for one person as well |
-| Every tool that reads git can read it | It outlives Wallfacer |
+| Every tool that reads git can read it | It outlives Neutron |
 | It names no more than git does already | The author is there anyway |
 
 - `Accepted-by: automation` stands there when no person did. That is the line that matters most later. The name
@@ -219,7 +219,7 @@ pass on.
 ## What an owner sees
 
 The page of the organization has another tab, **Rules**: the rules, and for each computer whether it
-has the current ones and which version of Wallfacer it runs. One that is too old to
+has the current ones and which version of Neutron it runs. One that is too old to
 know rules says so. Members see the rules as well, and their own computers.
 
 ### What each member spends
@@ -257,7 +257,7 @@ with the token of the computer.
 | | Direction | Has |
 |---|---|---|
 | Frame `rules` | to the computer | Nothing. It asks |
-| `PUT /api/edge/rules` | to the server | The number of the rules that it holds, the version of Wallfacer, the name of its ledger, and for each month an amount and tokens |
+| `PUT /api/edge/rules` | to the server | The number of the rules that it holds, the version of Neutron, the name of its ledger, and for each month an amount and tokens |
 | The answer | to the computer | The rules with their number, the organization, whether the person is an owner, and whether spending is said |
 
 Exceptions are not sent. They are in git, where those who may see the code see them.
@@ -273,7 +273,7 @@ The console says beside each rule whether GitHub holds it too:
 | By a pull request | The main branch has the rule *pull request*, or a classic protection asks for reviews |
 | Another person | That rule asks for one approval or more |
 | Releases | A ruleset for tags restricts who creates one |
-| The others | Never. Only Wallfacer holds them |
+| The others | Never. Only Neutron holds them |
 
 It comes from [the rules of a branch](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch)
 and [the rulesets](https://docs.github.com/en/rest/repos/rules#get-all-repository-rulesets). The page

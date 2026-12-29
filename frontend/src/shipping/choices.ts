@@ -21,7 +21,7 @@ export const MERGE: Record<ShippingLand, Choice> = {
   pull_auto: { icon: 'automation', name: 'Auto-merge', does: 'Opens a pull request. GitHub merges it when it is ready.' },
 };
 export const RELEASE: Record<ShippingWhen, Choice> = {
-  none: { icon: 'minus', name: 'No releases', does: 'Wallfacer does not release anything.' },
+  none: { icon: 'minus', name: 'No releases', does: 'Neutron does not release anything.' },
   tag: { icon: 'tag', name: 'Version tag', does: 'Pushes a tag for the version you choose.' },
   landing: { icon: 'shipping', name: 'Every merge', does: 'Each merge is deployed or published automatically.' },
 };

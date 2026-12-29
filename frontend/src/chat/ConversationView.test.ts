@@ -146,7 +146,7 @@ describe('writing a message', () => {
     expect(textIn(box())).toBe('see @app/token.go ');
   });
 
-  it('names a page that Wallfacer keeps, so that every agent finds it', async () => {
+  it('names a page that Neutron keeps, so that every agent finds it', async () => {
     serveChats([aChat('a')], { 'GET /pages': { pages: [
       { folder: '/kept/one/pages', path: 'Release plan.html', part: false, url: '', size: 1, modified: '' },
       { folder: '/srv/app', path: 'artifacts/plan.html', part: false, url: '', size: 1, modified: '' },
@@ -444,7 +444,7 @@ describe('an answer', () => {
     expect(server.posted()).toEqual([]);
   });
 
-  it('that Wallfacer adds a line to is folded like any other', async () => {
+  it('that Neutron adds a line to is folded like any other', async () => {
     const server = serveChats([aChat('a')]);
     const events = [used('Read', { file_path: '/w/app/main.go' }), said('It shipped.')].map((e) => JSON.stringify(e)).join('\n');
     server.state.messages.a = [message('user', '/wrapup'), message('assistant', 'It shipped.', { events }), message('system', 'The spec is complete now.')];

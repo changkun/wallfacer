@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What Wallfacer tells its agents. Each text comes with Wallfacer until it is
+// What Neutron tells its agents. Each text comes with Neutron until it is
 // changed here; the changed one is kept in a file of the settings folder.
 import { computed, ref } from 'vue';
 import { call } from '../stores/call';

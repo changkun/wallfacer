@@ -173,7 +173,7 @@ func (s *CommentService) reply(ctx context.Context, from Instance, ev speccommen
 		if err != nil {
 			return false, fmt.Errorf("%w: %w", errInvalid, err)
 		}
-		// An earlier version of Wallfacer sends an answer until it finds all of it in the thread,
+		// An earlier version of Neutron sends an answer until it finds all of it in the thread,
 		// so it would send one that was cut again and again.
 		if c.Agent && slices.ContainsFunc(t.Comments, func(said speccomment.Comment) bool {
 			return said.Agent && said.AuthorSub == p.Sub && said.ParentID == c.ParentID && said.Keeps(ev.Comment.Body)

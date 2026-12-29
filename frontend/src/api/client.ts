@@ -108,11 +108,11 @@ export async function readJSON(res: Response, signal?: AbortSignal): Promise<unk
   try {
     return JSON.parse(answer);
   } catch {
-    throw new ApiError(res.status, answer, 'The answer cannot be read. Something other than Wallfacer may have given it, such as a page to sign in to the network.', 'unreadable');
+    throw new ApiError(res.status, answer, 'The answer cannot be read. Something other than Neutron may have given it, such as a page to sign in to the network.', 'unreadable');
   }
 }
 
-const noAnswer = () => new ApiError(0, null, 'Wallfacer does not answer. Check that it is running, then try again.', 'unreachable');
+const noAnswer = () => new ApiError(0, null, 'Neutron does not answer. Check that it is running, then try again.', 'unreachable');
 
 async function textOf(res: Response, signal?: AbortSignal | null): Promise<string> {
   try {

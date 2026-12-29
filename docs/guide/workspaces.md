@@ -1,12 +1,12 @@
 # Workspaces and Git
 
-A workspace holds folders that belong together, and everything Wallfacer knows about them: the board, chats, drawings, the costs. This page explains how to work with several of them, and what Wallfacer does in git.
+A workspace holds folders that belong together, and everything Neutron knows about them: the board, chats, drawings, the costs. This page explains how to work with several of them, and what Neutron does in git.
 
 ## Switching
 
 The button at the top of the navigation names the workspace that you see. Its menu lists all of them, the one you opened last first, with what is going on in each, and opens the one you choose. Type in the field above the list to find one by its name or its folder. The arrow keys go through the list, and Enter opens the marked one.
 
-Everything goes on in the other one: its tasks, its [routines](routines.md), the answer of its chat, and its [automation](automation.md) as far as its switches are on. The dot on the button shows whether the page reaches Wallfacer. If your computer has joined [several organizations](team.md#several-organizations), the list has a group for each of them.
+Everything goes on in the other one: its tasks, its [routines](routines.md), the answer of its chat, and its [automation](automation.md) as far as its switches are on. The dot on the button shows whether the page reaches Neutron. If your computer has joined [several organizations](team.md#several-organizations), the list has a group for each of them.
 
 Two tabs of the browser can show two workspaces. The address of the page contains the workspace, so a link or a bookmark opens the right one. Without it, the console begins with the workspace that you opened last.
 
@@ -16,7 +16,7 @@ If a workspace is deleted while another tab shows it, that tab says so and goes 
 
 **Open folder…** in the menu opens the folder window of your system. The folder you choose is opened at once. If there is a workspace with this folder alone, you get that one, and otherwise a new one with the name of the folder. You can also type the path into the field of the menu, such as `~/projects/my-app`, and press Enter.
 
-The folder window opens on the computer where Wallfacer runs. It is not available on Windows, on Linux without `zenity`, or when the console is open on another computer. The menu then has no **Open folder…**: type the path into its field.
+The folder window opens on the computer where Neutron runs. It is not available on Windows, on Linux without `zenity`, or when the console is open on another computer. The menu then has no **Open folder…**: type the path into its field.
 
 A project with several folders gets the others in the settings of the workspace. You can change its name there as well. A folder can belong to several workspaces, and each of them has a board of its own.
 
@@ -41,11 +41,11 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. It is there once [Linear is connected](configuration.md#linear). |
 | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |
 
-A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.
+A workspace marked **No folder** has tasks of an earlier version of Neutron, which did not store where their project is. Open its settings and add the folder to use it again.
 
 ## Hooks
 
-A hook is a command that Wallfacer runs at a certain moment of every task, such as `make check` or `npm test`. The hooks under **Before merging** run when a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all of them have passed.
+A hook is a command that Neutron runs at a certain moment of every task, such as `make check` or `npm test`. The hooks under **Before merging** run when a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all of them have passed.
 
 Press **+** to add one, and a hook to change or delete it. Only the command is needed. **More options** has the rest:
 
@@ -86,14 +86,14 @@ You can do all of this while tasks are at work, because each has a working copy 
 
 When accepted work cannot go onto a branch, the reason stands below it, and the tasks for this branch wait:
 
-- **Local and remote have diverged.** Both have commits that the other does not have, and Wallfacer does not change yours without asking. **Rebase local commits** puts them on top of those of the remote. You can also do it yourself in a terminal; the tasks go on by themselves then.
-- **The remote is unreachable.** Wallfacer tries again every 30 seconds, or at once with **Retry**.
+- **Local and remote have diverged.** Both have commits that the other does not have, and Neutron does not change yours without asking. **Rebase local commits** puts them on top of those of the remote. You can also do it yourself in a terminal; the tasks go on by themselves then.
+- **The remote is unreachable.** Neutron tries again every 30 seconds, or at once with **Retry**.
 
 The list that opens with a press on the branch also names the tasks that are merged there, in their order.
 
 ## The working copy of a task
 
-When a task starts, Wallfacer makes a copy of each repository in a folder of its own under `~/.wallfacer/worktrees/`, on a branch `task/…`. The agent works there. The copy takes little space, because it uses the history of your repository. Your branches and your stash are left as they are. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
+When a task starts, Neutron makes a copy of each repository in a folder of its own under `~/.wallfacer/worktrees/`, on a branch `task/…`. The agent works there. The copy takes little space, because it uses the history of your repository. Your branches and your stash are left as they are. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
 
 **Accept** has the work [merged](board.md#merging), and the copy is removed then. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
 
@@ -105,7 +105,7 @@ The task works on a copy of the folder, with a git repository only for keeping t
 
 ## The terminal
 
-`` Ctrl+` `` opens a terminal under the page, in the first folder of the workspace. It runs on the computer where Wallfacer runs, with your shell; on Windows this is PowerShell. If you prefer another one, set the environment variable `SHELL` to its path before you start Wallfacer.
+`` Ctrl+` `` opens a terminal under the page, in the first folder of the workspace. It runs on the computer where Neutron runs, with your shell; on Windows this is PowerShell. If you prefer another one, set the environment variable `SHELL` to its path before you start Neutron.
 
 The panel can hold several shells, each in a tab. In a workspace with several folders, **New shell** asks in which one, and the tabs name it. You can move the panel to another edge of the window. Pull its edge with the mouse or a finger to change its size, or go to the edge with `Tab` and use the arrow keys. A shell goes on while you look at another workspace. It ends with the tab of the browser, or when you close it, and with it everything that runs in it; an editor or another program with a window of its own stays open.
 

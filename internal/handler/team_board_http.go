@@ -44,7 +44,7 @@ var (
 	failTeamFolderNoHost = newFailure(http.StatusConflict, "team_board_folder_without_host",
 		"A folder of this workspace has no remote repository. A team board needs one for every folder.")
 	failTeamBoardKey = newFailure(http.StatusConflict, "team_board_key_refused",
-		"Wallfacer could not push to one of the repositories, which a team board needs to check access. Check your push access and try again.")
+		"Neutron could not push to one of the repositories, which a team board needs to check access. Check your push access and try again.")
 	failTeamFoldersMissing = newFailure(http.StatusConflict, "team_board_folders_missing",
 		"Some repositories of this board are missing on this computer. Choose a folder for each.")
 	failTeamFolderOther = newFailure(http.StatusConflict, "team_board_folder_of_other_repository",

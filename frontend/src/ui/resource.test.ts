@@ -43,7 +43,7 @@ describe('useResource', () => {
   });
 });
 
-const noAnswer = () => new ApiError(0, null, 'Wallfacer does not answer.', 'unreachable');
+const noAnswer = () => new ApiError(0, null, 'Neutron does not answer.', 'unreachable');
 describe('a server that was away', () => {
   it('is asked again for what it did not answer, and only for that', async () => {
     await connection('back');
@@ -98,7 +98,7 @@ describe('LoadState', () => {
     await connection('back');
     let answer: () => Promise<string[]> = async () => { throw noAnswer(); };
     await draw(() => answer());
-    await vi.waitFor(() => expect(text()).toContain('The routines could not be loaded. Wallfacer does not answer.'));
+    await vi.waitFor(() => expect(text()).toContain('The routines could not be loaded. Neutron does not answer.'));
     await connection('away');
     expect(text()).toBe('The routines could not be loaded.');
     expect(document.querySelector('button, [role="alert"]')).toBeNull();

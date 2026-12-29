@@ -68,7 +68,7 @@ The recorder is a store and belongs to the console, so it goes on when the page 
 
 A side that is shorter than the other is silent for the rest, so both files have the same time. A further recording goes on behind the one before. When that sound is deleted already, `Before` in `sound.json` keeps the times of the transcript going.
 
-A WAV file says in its first bytes how long it is. They are written again with each part, so other programs can play the files at any time. Wallfacer goes by the size of the file.
+A WAV file says in its first bytes how long it is. They are written again with each part, so other programs can play the files at any time. Neutron goes by the size of the file.
 
 ## From Sound to Text
 
@@ -116,7 +116,7 @@ What an agent used is booked with the rounds of the chat in `agent-sessions/<dat
 
 A note of an event can have a `Brief`, which is kept in `note.json` beside the note and never in its text. `Folder.BeginBrief` and `Folder.WriteBrief` follow the two steps of the write-up, with the same agent without tools, the same problems and the same states. The text that was there before stays until a new one is written.
 
-Wallfacer collects everything itself: the earlier notes of the series and of the people in them, what became of their proposals, what has landed, and what is at work. The notes package asks for the last three through `Work`, which the board implements. The agent only puts it into words, and its answer is Markdown of any form, because nothing is read from it. `From` names the notes that it was made from.
+Neutron collects everything itself: the earlier notes of the series and of the people in them, what became of their proposals, what has landed, and what is at work. The notes package asks for the last three through `Work`, which the board implements. The agent only puts it into words, and its answer is Markdown of any form, because nothing is read from it. `From` names the notes that it was made from.
 
 As long as a note has no write-up, no transcript and no sound, it follows its event: a new title, time or list of people is taken over when the event is read again.
 

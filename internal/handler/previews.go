@@ -43,7 +43,7 @@ var (
 	failPreviewsMany = newFailure(http.StatusConflict, "previews_too_many",
 		"Only "+strconv.Itoa(preview.AtOnce)+" previews can run at the same time. Stop one first.")
 	failPreviewsClosed = newFailure(http.StatusConflict, "previews_ended",
-		"Wallfacer is shutting down.")
+		"Neutron is shutting down.")
 )
 
 // programFailure says what is wrong with a program of a workspace.

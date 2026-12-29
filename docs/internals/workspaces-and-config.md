@@ -94,7 +94,7 @@ With one project and no goal, the prompts are what they would be without project
 
 ## Instructions for Agents
 
-Wallfacer adds no instruction file. An agent runs in its working copy and reads the `AGENTS.md` or `CLAUDE.md` of the repository as it would without Wallfacer.
+Neutron adds no instruction file. An agent runs in its working copy and reads the `AGENTS.md` or `CLAUDE.md` of the repository as it would without Neutron.
 
 ## Choosing What an Agent Runs On
 

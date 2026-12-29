@@ -117,7 +117,7 @@ func resolveSpecArchiveFallback(path, workspace string) string {
 }
 
 // opensFilesOf reports whether the files of a folder can be read and changed: those of the
-// workspace, and the pages that Wallfacer keeps for it.
+// workspace, and the pages that Neutron keeps for it.
 func (b *Board) opensFilesOf(folder string) bool {
 	return b.hasFolder(folder) || folder == b.pages().Dir()
 }
@@ -330,7 +330,7 @@ func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failFileNotSaved, err)
 		return
 	}
-	// A page that Wallfacer keeps is in no repository of the person, also when the folder of
+	// A page that Neutron keeps is in no repository of the person, also when the folder of
 	// its data lies in one. A file is saved, whether or not git takes the commit.
 	if b.hasFolder(req.Workspace) {
 		b.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, path.real)

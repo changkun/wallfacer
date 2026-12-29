@@ -20,7 +20,7 @@ func says(text string, on ...comments.Placed) work.Word {
 // letter is a message that nobody has written, so that no task goes on for it.
 func (b *bench) letter(id uuid.UUID) {
 	b.t.Helper()
-	goesOn, err := b.Tell(b.t.Context(), id, work.Word{From: store.Sender{Kind: store.FromWallfacer}, Text: "The checks fail."})
+	goesOn, err := b.Tell(b.t.Context(), id, work.Word{From: store.Sender{Kind: store.FromNeutron}, Text: "The checks fail."})
 	must(b.t, err)
 	if goesOn {
 		b.t.Error("the task goes on by itself")

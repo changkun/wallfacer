@@ -92,7 +92,7 @@ describe('both languages', () => {
     });
     expect(outline(zh)).toEqual(outline(en));
   });
-  test('have a switch behind every step that Wallfacer can take over', () => {
+  test('have a switch behind every step that Neutron can take over', () => {
     const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'wallfacer'));
     expect(idle).toEqual([]);
   });

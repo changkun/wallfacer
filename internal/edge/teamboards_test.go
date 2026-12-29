@@ -18,7 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-// inTeam starts a Wallfacer that a member of a team has joined it with, whose one
+// inTeam starts a Neutron that a member of a team has joined it with, whose one
 // workspace has a clone of the repository in host.
 func inTeam(t *testing.T, team *servertest.Team, m servertest.Member, host string) (s *workspaceServer, folder string) {
 	t.Helper()

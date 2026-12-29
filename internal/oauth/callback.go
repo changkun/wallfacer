@@ -150,6 +150,6 @@ func (s *CallbackServer) Close() {
 }
 
 const callbackPageHTML = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Wallfacer</title>
+<html><head><meta charset="utf-8"><title>Neutron</title>
 <style>body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#1a1917;color:#f0ede6}p{font-size:1.1em;text-align:center}</style>
 </head><body><p>%s</p></body></html>`

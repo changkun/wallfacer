@@ -1,10 +1,10 @@
 # Devices
 
-Open your board on a phone or on another computer: look at what the agents do, answer them, accept work, and write new tasks. Wallfacer runs on your computer as before, and nothing goes through a server of anybody else.
+Open your board on a phone or on another computer: look at what the agents do, answer them, accept work, and write new tasks. Neutron runs on your computer as before, and nothing goes through a server of anybody else.
 
 ## Connect one
 
-1. On the computer on which Wallfacer runs, open **Settings › Devices**. Under **Connect over**, choose how the device finds this computer; see [below](#connection).
+1. On the computer on which Neutron runs, open **Settings › Devices**. Under **Connect over**, choose how the device finds this computer; see [below](#connection).
 2. Press **Show code** and point the camera of the phone at it. The phone opens the board.
 
 On a device without a camera, open the address that is shown beside the code, and enter the code there.
@@ -24,15 +24,15 @@ A code is good for one device and for ten minutes. The browser of the device rem
 
 Without encryption, others in the same network can read along. That is fine at home, and not in a café.
 
-Your computer has to be on, and Wallfacer has to run. It [keeps the computer awake](configuration.md#execution) by itself.
+Your computer has to be on, and Neutron has to run. It [keeps the computer awake](configuration.md#execution) by itself.
 
 A device belongs to the address under which it was connected. After a change of the address, connect it again.
 
 ## If the page does not open
 
-- **The computer lets nobody in.** macOS asks whether Wallfacer may accept connections; allow it. On Windows and Linux, allow the port in the firewall.
+- **The computer lets nobody in.** macOS asks whether Neutron may accept connections; allow it. On Windows and Linux, allow the port in the firewall.
 - **The device is in another network**, such as a guest Wi-Fi or the mobile network. Tailscale works there.
-- **Wallfacer listens only on the computer itself**, because it was started with an address such as `-addr localhost:8080`. **Settings › Devices** then shows the command to start it with instead.
+- **Neutron listens only on the computer itself**, because it was started with an address such as `-addr localhost:8080`. **Settings › Devices** then shows the command to start it with instead.
 
 ## Custom address
 

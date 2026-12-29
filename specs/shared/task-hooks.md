@@ -28,7 +28,7 @@ dispatched_task_id: null
 # How a Task Is Checked
 
 The agent that does a task also tests it, and shows for each requirement how it was checked. At four moments in
-the life of a task Wallfacer runs what the person has set: commands, or an instruction for an agent. Nothing is
+the life of a task Neutron runs what the person has set: commands, or an instruction for an agent. Nothing is
 set at first.
 
 ## Problem
@@ -49,7 +49,7 @@ set at first.
 | **Hook** | A command or an instruction that runs at a **moment**: `made`, `done`, `landing`, `landed`, or `released`, which is `landed` for a release |
 | **Hook run** | One run of a hook for a task: on which files, how it ended, its output |
 | **Evidence** | What the agent shows for each **requirement**, one thing that has to be true when the task is done |
-| **Review** | A hook that comes with Wallfacer: another agent looks at the change |
+| **Review** | A hook that comes with Neutron: another agent looks at the change |
 
 ```go
 type Hooks map[Moment][]Hook // package hooks; in the order in which they run
@@ -57,7 +57,7 @@ type Hooks map[Moment][]Hook // package hooks; in the order in which they run
 type Hook struct {
 	Run       string   // a command line, or
 	Ask       string   // an instruction for an agent, or
-	Review    bool     // the instruction that comes with Wallfacer
+	Review    bool     // the instruction that comes with Neutron
 	Name      string   // empty: the command, or the first words of the instruction
 	Within    string   // folder in the repository in which the command runs
 	Windows   string   // the command there, if it is another one
@@ -130,7 +130,7 @@ Whether the [evidence](#evidence) is complete is looked at before. That is alway
 
 | `landed`, `released` | Afterwards |
 |---|---|
-| When | The work is on the target; with a pull request, when Wallfacer learns of the merge. `released`: after the tag. One after the other in each repository |
+| When | The work is on the target; with a pull request, when Neutron learns of the merge. `released`: after the tag. One after the other in each repository |
 | Where, input | In a new copy of the commit, never in the person's folder. `WALLFACER_COMMIT`, `WALLFACER_VERSION`, the file of `Variables` |
 | Changed files | Thrown away with the copy |
 | On failure | Told once, as a notice and on the card. The task stays done, and no agent hears of it |
@@ -194,7 +194,7 @@ beside the copies, so nothing in it can be committed.
 `{"question": "…"}` in its place says that the agent waits for an answer. Then no hook runs. Claude, OpenCode,
 Pi and Topos can write to the folder; Codex gets it with `--add-dir`, as for messages. The sandbox of Cursor
 writes only in the copy: there the answer ends with the line `--- evidence` and the same JSON, the pictures are
-in `.wallfacer-evidence` of the copy, which its git ignores, and Wallfacer takes them out after each turn, before
+in `.wallfacer-evidence` of the copy, which its git ignores, and Neutron takes them out after each turn, before
 anything is committed. Every agent is told both ways, so no code knows the programs apart.
 
 **What a requirement is.** The lines of *Requirements* in the form of the task (`Task.Criteria`, before
@@ -212,7 +212,7 @@ kept, in the data of the task. An entry that a turn has left as it was although 
 the last change". The task has the numbers only (`Evidence{Shown, NotChecked}`). It stays on this computer, because
 a picture can show anything.
 
-It is the word of the agent, and the screen does not call it more. Wallfacer vouches for its hook runs.
+It is the word of the agent, and the screen does not call it more. Neutron vouches for its hook runs.
 
 ## Review
 
@@ -377,12 +377,12 @@ workflows of a fork until somebody approves them: whoever changes the check deci
 [Claude Code](https://code.claude.com/docs/en/hooks) can hold a turn 8 times in a row, then it ends: a check that
 sends work back needs a limit. They work in one program only, so they cannot be the base here. In
 [Cursor](https://forum.cursor.com/t/new-worktree-command-requires-approval-for-setup-steps/158484) the agent runs
-the setup of a copy and gets stuck at questions for permission. Here Wallfacer runs it.
+the setup of a copy and gets stuck at questions for permission. Here Neutron runs it.
 
 ## Not in this spec
 
 Hooks for chats and notes. Hooks at each use of a tool, which the programs of the agents have. Proof by
-Wallfacer that a test failed before, for which it would run the new test on the first commit. Evidence in a pull
+Neutron that a test failed before, for which it would run the new test on the first commit. Evidence in a pull
 request.
 
 ## Work

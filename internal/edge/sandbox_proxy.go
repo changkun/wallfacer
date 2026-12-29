@@ -267,7 +267,7 @@ func (p *sandboxProxy) requireClaims(w http.ResponseWriter, r *http.Request, sco
 }
 
 // proxyScopes reads the scp claim from an already verified sandbox-proxy token.
-// The token carries Wallfacer's own scope vocabulary, decoded from the verified
+// The token carries Neutron's own scope vocabulary, decoded from the verified
 // payload rather than off the family Identity, which carries no scope (identity
 // rule R9). Validate checked the signature above. The decode goes through the
 // one shared helper so the scp claim is read in a single place.

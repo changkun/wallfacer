@@ -22,14 +22,14 @@ An open note has a second tab, **Transcript**, with who said what and when. A tr
 
 ## Recording
 
-Press **Record** at the top of the page for a new note, or on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **Start recording**, and never by itself.
+Press **Record** at the top of the page for a new note, or on an open note. Before the first recording in each note, Neutron reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **Start recording**, and never by itself.
 
 You can record:
 
 - **Microphone**: you, and everybody in the room.
 - **Microphone and call audio**: the others in a call too. Your browser then asks which tab or screen to share; switch on its sound there. The picture is not used. Chrome and Edge can do this. The sound of a whole Mac needs macOS 14.2 and a current version of either. Safari and Firefox record the microphone only.
 
-While it records, a line at the top of every page shows the time, the note and **Stop**. You can go to other pages and other workspaces. Closing the tab ends the recording, and the browser asks first. The line says when something is wrong, for example that the microphone is muted. When Wallfacer does not answer for a while, the sound stays in the tab and is sent later.
+While it records, a line at the top of every page shows the time, the note and **Stop**. You can go to other pages and other workspaces. Closing the tab ends the recording, and the browser asks first. The line says when something is wrong, for example that the microphone is muted. When Neutron does not answer for a while, the sound stays in the tab and is sent later.
 
 After **Stop**, what was said is transcribed and gets into **Transcript**. The note shows how far that is. With the sound of the call, the transcript has your part under your name or **Me**, and that of all others under **Others**. With the microphone alone it does not say who speaks.
 
@@ -94,7 +94,7 @@ The agents of a workspace that has notes are told where they are, and that they 
 
 ## The files
 
-The notes are Markdown files on this computer, in the `notes` folder of the workspace's data under `~/.wallfacer/data/`, and not in your project. You can read and change them with any program. `index.md` lists them all and is written by Wallfacer, as is the list of each [project](projects.md), `index-….md`. A recording is in the folder `sound` of its note while it is kept, as `.wav` files.
+The notes are Markdown files on this computer, in the `notes` folder of the workspace's data under `~/.wallfacer/data/`, and not in your project. You can read and change them with any program. `index.md` lists them all and is written by Neutron, as is the list of each [project](projects.md), `index-….md`. A recording is in the folder `sound` of its note while it is kept, as `.wav` files.
 
 If a note was changed elsewhere while you wrote in it, the page shows both texts and asks which one to keep.
 

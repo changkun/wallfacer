@@ -69,8 +69,8 @@ func TestAsk_SaysWhatIsWrong(t *testing.T) {
 	}{
 		"no sign-in":     {says(http.StatusNotFound, `{"error":{"code":"unknown_endpoint","message":"This server has no such endpoint."}}`), "no sign-in service"},
 		"its own words":  {says(http.StatusServiceUnavailable, `{"error":{"code":"too_many_joins","message":"Too many computers wait."}}`), "Too many computers wait."},
-		"another server": {says(http.StatusNotFound, "<html>404"), "does not answer as a server of Wallfacer does (404 Not Found)"},
-		"a page":         {says(http.StatusOK, "<html>"), "does not answer as a server of Wallfacer does"},
+		"another server": {says(http.StatusNotFound, "<html>404"), "does not answer as a server of Neutron does (404 Not Found)"},
+		"a page":         {says(http.StatusOK, "<html>"), "does not answer as a server of Neutron does"},
 		"a redirect":     {http.RedirectHandler("https://wallfacer.example.com/", http.StatusMovedPermanently).ServeHTTP, "leads to https://wallfacer.example.com/"},
 	} {
 		if _, err := answering(t, tt.answer).Ask(t.Context(), "laptop"); err == nil || !strings.Contains(err.Error(), tt.want) {

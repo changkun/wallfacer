@@ -25,7 +25,7 @@ dispatched_task_id: null
 
 One page for everything that has a time: the events of the person's calendars, what they
 note down themselves, routines, and tasks that start later. For each of them a person can
-say what Wallfacer should do.
+say what Neutron should do.
 
 Part of [Before the Prompt](../before-the-prompt.md), which has the levels of autonomy and
 the rules for what agents see.
@@ -121,7 +121,7 @@ On a Mac the second one is offered first: it needs no app and has all accounts a
   address is asked with `If-None-Match`.
 - **What was read last stays**, with the time of it, when a source cannot be reached. A
   calendar that fails is named with the reason and the others are shown.
-- **Kept**: 1 day back and 60 days ahead. Wallfacer is no archive of calendars.
+- **Kept**: 1 day back and 60 days ahead. Neutron is no archive of calendars.
 - **The same event in two sources is shown once.** Its UID and its start are the same.
 - An event that the person declined is not shown, where the calendar says who of the people
   they are. One that was cancelled is not either, and what was planned for it does not
@@ -143,20 +143,20 @@ is dialled, so a proxy is not used, and a server in the network at home cannot b
 
 ### The calendar of the Mac
 
-EventKit is Apple's interface to it. Wallfacer has no cgo, so it calls EventKit from a
+EventKit is Apple's interface to it. Neutron has no cgo, so it calls EventKit from a
 script with `osascript`, which macOS brings. The permission is asked for the program in
-which Wallfacer runs, for example Terminal, and that is what macOS shows. When it was
+which Neutron runs, for example Terminal, and that is what macOS shows. When it was
 refused, the page says where to change it (System Settings, Privacy & Security, Calendars)
 and does not ask again by itself.
 
 Since macOS 14 there is a permission to write only and one for everything, and none to
 read only. The page says before the question that macOS has no smaller permission, and that
-Wallfacer changes only what the person changes.
+Neutron changes only what the person changes.
 
 ### Google
 
 An app for a computer, with the answer on a port of this computer
-(`http://127.0.0.1:<port>`) and PKCE. Wallfacer asks for `calendar.calendarlist.readonly`
+(`http://127.0.0.1:<port>`) and PKCE. Neutron asks for `calendar.calendarlist.readonly`
 and `calendar.events.readonly`, and for `calendar.events.owned` besides only when a person
 first wants to [write](#writing).
 
@@ -167,11 +167,11 @@ The page says so and how to avoid it. Whoever does not want any of this uses the
 
 ## Writing
 
-A calendar program keeps the events of a person and invites others. Wallfacer writes only
+A calendar program keeps the events of a person and invites others. Neutron writes only
 what belongs to the person alone, so that putting something on the schedule reaches the
 calendar in which they look anyway.
 
-- **New entry has a choice "Calendar"**, with Wallfacer's own as the first and usual one.
+- **New entry has a choice "Calendar"**, with Neutron's own as the first and usual one.
   It lists only calendars that can be written to, remembers the last choice in the
   browser, and is not there while the own one is the only one.
 - **An event can be changed and deleted, one of a series alone or all of it**: title, time,
@@ -258,7 +258,7 @@ comes too late is left out: it is of no use once the event has begun more than f
 ago.
 
 **The brief** is a page of text at most: what it is about, what was decided last time, what
-was promised and what became of it, what has landed since, and what is open. Wallfacer
+was promised and what became of it, what has landed since, and what is open. Neutron
 collects that from the notes of the series and its people, from the tasks that came from
 them, and from what has landed. The agent only writes it. It is a tab of the note, can be
 asked for there at any time, and stays apart from what the person types.

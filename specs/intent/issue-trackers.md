@@ -34,10 +34,10 @@ Jira can follow as a third, without a change of what is around it.
 - **The two differ in where an issue lives.** On GitHub it belongs to a repository. In Linear it belongs to a team, and no repository
   is known for it.
 - **They differ in how an issue is closed.** GitHub closes it when a commit that names it reaches the default branch. Linear does the same only
-  for teams that have set up its GitHub integration. So Wallfacer closes an issue of Linear itself, with a request.
+  for teams that have set up its GitHub integration. So Neutron closes an issue of Linear itself, with a request.
 - An agent gets nothing of a tracker but the text that the person has read, as for GitHub.
 - A personal key of Linear works for all that its person can see. It is sent as `Authorization: <key>`, without "Bearer". It is a secret as the
-  others that Wallfacer keeps.
+  others that Neutron keeps.
 - Linear allows 2,500 requests in an hour for a person, and answers 429 with `Retry-After` after that.
 
 ## The interface

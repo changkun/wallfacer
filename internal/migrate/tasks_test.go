@@ -144,7 +144,7 @@ func TestWhatAFailedTestSaidIsAMessage(t *testing.T) {
 		t.Fatalf("inbox = %+v", task.Inbox)
 	}
 	is := task.Inbox[1]
-	if is.Text != "It fails" || is.From.Kind != store.FromWallfacer || is.About != store.AboutTest || !is.Sent.Equal(updated) || is.ID == uuid.Nil {
+	if is.Text != "It fails" || is.From.Kind != store.FromNeutron || is.About != store.AboutTest || !is.Sent.Equal(updated) || is.ID == uuid.Nil {
 		t.Errorf("message = %+v", is)
 	}
 }

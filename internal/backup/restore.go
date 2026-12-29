@@ -25,10 +25,10 @@ import (
 
 var (
 	// ErrNoBackup is that a file is not one that this program has made, or not all of it.
-	ErrNoBackup = errors.New("the file is not a complete backup of Wallfacer")
-	// ErrNewer is that a newer Wallfacer has made the backup in a form that this one does
+	ErrNoBackup = errors.New("the file is not a complete backup of Neutron")
+	// ErrNewer is that a newer Neutron has made the backup in a form that this one does
 	// not know.
-	ErrNewer = errors.New("a newer version of Wallfacer has made this backup")
+	ErrNewer = errors.New("a newer version of Neutron has made this backup")
 	// ErrDamaged is that the content of a backup is not what was saved.
 	ErrDamaged = errors.New("the backup is damaged")
 )
@@ -36,7 +36,7 @@ var (
 // Restored is what a restore has done.
 type Restored struct {
 	Made    time.Time // when the backup was made
-	Version string    // of the Wallfacer that has made it
+	Version string    // of the Neutron that has made it
 	Secrets bool      // whether what opens accounts was in it
 	Files   int
 	// Aside are the folders in which the state from before is, usually one. There is none

@@ -246,10 +246,10 @@ describe('the address', () => {
 it('the title counts the running tasks and names the page and the workspace', async () => {
   openWorkspace();
   await use(usePageTitle, '/schedule');
-  expect(document.title).toBe('Schedule · app · Wallfacer');
+  expect(document.title).toBe('Schedule · app · Neutron');
   useTaskStore().replace([task, { ...task, id: 'b' }]);
   await settle();
-  expect(document.title).toBe('(2) Schedule · app · Wallfacer');
+  expect(document.title).toBe('(2) Schedule · app · Neutron');
 });
 
 it('the page is busy from the start until its first workspace is open', async () => {

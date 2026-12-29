@@ -21,9 +21,9 @@ describe('i18n dictionaries', () => {
     expect(missingInEn, 'keys present in zh but missing in en').toEqual([]);
   });
 
-  // Words for things Wallfacer does not have (containers, a build step, modes of
+  // Words for things Neutron does not have (containers, a build step, modes of
   // the plan), names the console does not use, and dashes.
-  it('names nothing that Wallfacer does not have, and has no dashes', () => {
+  it('names nothing that Neutron does not have, and has no dashes', () => {
     const banned = [/container/i, /podman/i, /docker/i, /sandbox image/i, /wallfacer exec\b/i, /容器/, /沙箱镜像/, /autoimplement/i, /spec mode/i, /规格模式/, /custom harness/i, /(six|六)[- ]?(state|状态)/i, /host process/i, /主机进程/, /&mdash;/i, /—/];
     for (const dict of [en, zh]) {
       for (const [key, value] of Object.entries(dict)) {

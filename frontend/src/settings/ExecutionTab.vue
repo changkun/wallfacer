@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// How tasks run: what Wallfacer does by itself, how much at a time, whether the
+// How tasks run: what Neutron does by itself, how much at a time, whether the
 // computer stays awake for it, and the instructions it gives its agents.
 import { computed } from 'vue';
 import type { EnvConfig } from '../api/types';

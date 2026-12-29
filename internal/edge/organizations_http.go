@@ -76,7 +76,7 @@ type organizationHere struct {
 type organizationsHere struct {
 	On            bool               `json:"on"` // it may connect to them
 	Organizations []organizationHere `json:"organizations"`
-	// Comments is the state of the server that whoever runs Wallfacer has named for the
+	// Comments is the state of the server that whoever runs Neutron has named for the
 	// comments on specs. It is empty without one, and while an organization is joined.
 	Comments connectionState `json:"comments,omitzero"`
 	// Computer is the name that a server is told.

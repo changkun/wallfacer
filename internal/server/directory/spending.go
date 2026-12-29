@@ -29,7 +29,7 @@ func (a account) spending() rules.Spending {
 	return rules.Spending{Month: a.Month, USD: a.USD, Tokens: a.Tokens, Unpriced: a.Unpriced}
 }
 
-// longestLedger is the longest name of a ledger. Wallfacer gives each a UUID.
+// longestLedger is the longest name of a ledger. Neutron gives each a UUID.
 const longestLedger = 36
 
 // accountsOf returns what a computer says of its person's months, as far as it can be true.

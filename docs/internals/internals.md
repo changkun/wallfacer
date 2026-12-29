@@ -1,13 +1,13 @@
 # Technical Internals
 
-These pages are for people who change Wallfacer. They explain how it is built, what must always hold, and where to begin reading the code. How to use it is in the [User Manual](../guide/usage.md); the words of the guide, such as workspace, workflow and spec, are explained in [Concepts](../guide/concepts.md).
+These pages are for people who change Neutron. They explain how it is built, what must always hold, and where to begin reading the code. How to use it is in the [User Manual](../guide/usage.md); the words of the guide, such as workspace, workflow and spec, are explained in [Concepts](../guide/concepts.md).
 
 Read the first two pages in order. After that, read the page of the part you want to change. Each page can be read alone, a fact stands on one page only, and the others link to it.
 
 ## Reading Order
 
 1. [Architecture](architecture.md): the parts of the program, the way of a task through them, and what holds everywhere.
-2. [Development Setup](development.md): how to build, run and check Wallfacer, and how a release is made.
+2. [Development Setup](development.md): how to build, run and check Neutron, and how a release is made.
 3. [Task Lifecycle](task-lifecycle.md): the states of a task, what happens in a run, and what follows when it fails or the server stops.
 4. [Data and Storage](data-and-storage.md): what is stored about a task, in which files, how long, and how the files of an earlier version are converted.
 5. [Working Copies and Git](git-worktrees.md): how a task gets its own copy of the project, and how its work is committed and merged.

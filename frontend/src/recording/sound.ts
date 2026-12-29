@@ -22,7 +22,7 @@ export interface Listening {
 }
 
 const WHY = {
-  unsupported: 'The browser blocks the microphone on this page. Use an https address, or the computer that Wallfacer runs on.',
+  unsupported: 'The browser blocks the microphone on this page. Use an https address, or the computer that Neutron runs on.',
   refused: 'Microphone access is blocked. Allow it in the browser and in the system settings.',
   nothing: 'No microphone found.',
   busy: 'The microphone is not available. Another app may be using it.',

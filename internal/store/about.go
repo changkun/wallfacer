@@ -70,7 +70,7 @@ func (a *About) KeptIn() Tracker {
 	return cmp.Or(a.Tracker, TrackerGitHub)
 }
 
-// IssueOutcome is what became of an issue that Wallfacer had to close itself. One whose
+// IssueOutcome is what became of an issue that Neutron had to close itself. One whose
 // tracker reads the commits has none.
 //
 //ts:export
@@ -81,7 +81,7 @@ type IssueOutcome struct {
 	Problem string `json:"problem,omitzero"`
 }
 
-// LeavesIssueOpen reports whether the work of a task has landed and Wallfacer has still to
+// LeavesIssueOpen reports whether the work of a task has landed and Neutron has still to
 // close its issue.
 func (t *Task) LeavesIssueOpen() bool {
 	kept := t.About.KeptIn()

@@ -84,7 +84,7 @@ func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *part) err
 		return dropChanges(ctx, p.worktree, "HEAD")
 	}
 	err := canBeCommitted(ctx, p.folder, p.worktree)
-	letter := &toAgent{From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict}
+	letter := &toAgent{From: store.Sender{Kind: store.FromNeutron}, About: store.AboutConflict}
 	if half, ok := errors.AsType[*Unfinished](err); ok {
 		letter.Text = fmt.Sprintf("Your work was accepted, but `git %[1]s` is not finished in %[2]s. Finish it, or take it back with `git %[1]s --abort`, "+
 			"so that your branch has all of your work.", half.Command, p.worktree)

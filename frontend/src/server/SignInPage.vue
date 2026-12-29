@@ -33,7 +33,7 @@ watch(() => profile.me, (me) => { if (me) void router.replace(back.value); }, { 
 </script>
 
 <template>
-  <NarrowPage title="Sign in to Wallfacer">
+  <NarrowPage title="Sign in to Neutron">
     <template #top><BrandMark :size="44" /></template>
     <p v-if="problem" role="alert" class="signin-problem">{{ problem }}</p>
     <p v-if="why">{{ why }}</p>

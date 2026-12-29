@@ -26,7 +26,7 @@ import (
 type ruleHolder string
 
 const (
-	heldHere    ruleHolder = "wallfacer" // only Wallfacer, and nobody who works around it
+	heldHere    ruleHolder = "wallfacer" // only Neutron, and nobody who works around it
 	heldPerhaps ruleHolder = "unknown"   // the host does not say whether it does
 	heldByHost  ruleHolder = "host"      // the host of the repository as well
 )

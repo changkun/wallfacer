@@ -19,7 +19,7 @@ const workspace = useOpenWorkspaceStore();
 
 function queued({ id, text, files, from, asks, answers, comments }: Message): QueuedMessage {
   if (from.kind === 'person') return { id, text, comments: comments?.length, files: filesOf(`/tasks/${props.task.id}`, files) };
-  if (from.kind === 'wallfacer') return { id, text, note: 'From Wallfacer', fixed: true };
+  if (from.kind === 'wallfacer') return { id, text, note: 'From Neutron', fixed: true };
   return {
     id, text, note: asks ? 'Question from' : answers ? 'Answer from' : 'From', link: { text: senderName(from), to: taskLink(from.task ?? '') }, fixed: true,
   };

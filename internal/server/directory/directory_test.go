@@ -395,8 +395,8 @@ func TestOrganizations_AnAddressStays(t *testing.T) {
 				t.Errorf("%s is at %s, want %s", test.name, o.Slug, test.slug)
 			}
 		}
-		ok(t, d.RenameOrganization(ctx, ada.ID, "team", "Wallfacers"))
-		if place := must[directory.Place](t)(d.Enter(ctx, ada.ID, "team")); place.Name != "Wallfacers" {
+		ok(t, d.RenameOrganization(ctx, ada.ID, "team", "Neutrons"))
+		if place := must[directory.Place](t)(d.Enter(ctx, ada.ID, "team")); place.Name != "Neutrons" {
 			t.Errorf("got %+v", place)
 		}
 		is(t, second(d.CreateOrganization(ctx, ada.ID, " \n ")), directory.ErrName)

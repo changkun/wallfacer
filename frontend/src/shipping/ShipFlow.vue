@@ -79,7 +79,7 @@ const cards = computed(() => {
           <label v-if="step.id === 'release' && shipping.release === 'tag'" class="flow__field">
             <span>Release command</span>
             <input v-model="command" class="field flow__command" type="text" :placeholder="proposed ? 'Set by each workspace' : 'make release VERSION={version}'" autocomplete="off" spellcheck="false" @change="change({ command: command.trim() })">
-            <small>Optional. Without one, Wallfacer pushes the tag. <code>{version}</code> becomes the version.</small>
+            <small>Optional. Without one, Neutron pushes the tag. <code>{version}</code> becomes the version.</small>
           </label>
         </div>
       </template>

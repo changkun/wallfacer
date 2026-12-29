@@ -2,7 +2,7 @@
 
 This page gives the whole picture: what the program is, which parts it has, how a task goes through them, and what holds everywhere. Each part has a page of its own, listed in [Technical Internals](internals.md).
 
-Wallfacer is one program written in Go. `wallfacer run` starts a server on the user's computer and opens a console in the browser, which is written in Vue and is inside the program. The user describes work as tasks. The server starts coding agents that do them, keeps what they did, and merges the result when the user accepts it.
+Neutron is one program written in Go. `wallfacer run` starts a server on the user's computer and opens a console in the browser, which is written in Vue and is inside the program. The user describes work as tasks. The server starts coding agents that do them, keeps what they did, and merges the result when the user accepts it.
 
 ## Three Decisions
 

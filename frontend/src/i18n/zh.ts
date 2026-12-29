@@ -11,5 +11,5 @@ export const zh: Record<string, string> = {
   'auth.device.error.expired': '代码已过期，请重试。',
   'auth.device.error.generic': '登录失败，请重试。',
   'auth.device.error.unreachable': '现在连不上 latere.ai，请重试。',
-  'auth.redirect_unavailable': 'Wallfacer 没有运行在配置的端口上，浏览器跳转登录已关闭。请在账户菜单中用设备码登录，或等该端口空出后重启 Wallfacer。',
+  'auth.redirect_unavailable': 'Neutron 没有运行在配置的端口上，浏览器跳转登录已关闭。请在账户菜单中用设备码登录，或等该端口空出后重启 Neutron。',
 };

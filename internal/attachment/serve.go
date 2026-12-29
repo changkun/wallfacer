@@ -22,7 +22,7 @@ var TooLarge = failure.New(http.StatusRequestEntityTooLarge, "attached_file_too_
 const policy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
 // Serve answers a browser with the file. It comes from the same place as the pages of
-// Wallfacer do, and it must not be able to do what they can.
+// Neutron do, and it must not be able to do what they can.
 func (f File) Serve(w http.ResponseWriter, r *http.Request, changed time.Time, content io.ReadSeeker) {
 	how := "attachment"
 	if f.Shown() {

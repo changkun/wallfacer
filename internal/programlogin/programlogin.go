@@ -3,9 +3,9 @@
 
 // Package programlogin signs a person in to an account through the program that runs its models.
 //
-// Wallfacer starts the program, which opens the page of the provider in the browser of this
+// Neutron starts the program, which opens the page of the provider in the browser of this
 // computer, waits for the answer there, and keeps and renews what it got. No credential goes
-// through Wallfacer.
+// through Neutron.
 package programlogin
 
 import (

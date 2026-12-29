@@ -87,7 +87,7 @@ func TestConnect(t *testing.T) {
 	})
 }
 
-// A Mac has the calendars of many accounts, and is one of Wallfacer.
+// A Mac has the calendars of many accounts, and is one of Neutron.
 func TestConnect_TheMac(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

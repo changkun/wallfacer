@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The app at Google through which an account is connected. Wallfacer has none of its own.
+// The app at Google through which an account is connected. Neutron has none of its own.
 import { computed, reactive, watch } from 'vue';
 import type { GoogleAppSettings } from '../api/types';
 import { call } from '../stores/call';

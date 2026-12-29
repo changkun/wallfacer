@@ -24,7 +24,7 @@ const teams = (id: string, over: Partial<CommentThread> = {}) => onCart(id, 'ope
 let threads: CommentThread[];
 let people: Record<string, SpecCommentPerson>;
 let unreadable: string[];
-/** With nothing joined, comments go over the server that Wallfacer was started with. */
+/** With nothing joined, comments go over the server that Neutron was started with. */
 let now: OrganizationsHere;
 let server: ReturnType<typeof serve>;
 beforeEach(() => {

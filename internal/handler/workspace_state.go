@@ -32,7 +32,7 @@ type workspaceState struct {
 	// UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
 	// list has them.
 	UnreadTasks []string `json:"unread_tasks"`
-	// Pages is the folder in which Wallfacer keeps the pages of the workspace. The files in it
+	// Pages is the folder in which Neutron keeps the pages of the workspace. The files in it
 	// are read and changed like those of its own folders.
 	Pages string `json:"pages"`
 }

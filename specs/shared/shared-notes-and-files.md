@@ -50,14 +50,14 @@ that it is divided into stay on the computer of whoever made them. After this, t
 
 ## Notes
 
-**A note is shared when its author says so.** It is often about a talk with people who do not know Wallfacer, and it
+**A note is shared when its author says so.** It is often about a talk with people who do not know Neutron, and it
 can be about a person of the team. So sharing a board does not share the notes.
 
 | Of a note | Shared |
 |---|---|
 | Title, text, time, project, people | Yes |
 | Recording and transcript | **No.** They stay on the computer that has them |
-| What Wallfacer proposes from it | No. The tasks that come from it are on the board |
+| What Neutron proposes from it | No. The tasks that come from it are on the board |
 | The event in the calendar, and the brief for it | No |
 
 - The computer of each member has the shared notes in the folder of notes, so that they are found, listed and told to
@@ -72,7 +72,7 @@ can be about a person of the team. So sharing a board does not share the notes.
   computers of the others then, and stays with its author.
 - Somebody who does not see the board any more has the notes of others no longer. A change that did not reach the
   server stays, as a note of their own.
-- The notes are read in Wallfacer on a computer. The page of the server shows the board alone.
+- The notes are read in Neutron on a computer. The page of the server shows the board alone.
 
 ## Projects
 

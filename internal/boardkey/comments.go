@@ -85,7 +85,7 @@ func RenewComments(ctx context.Context, folder, was string) (Comments, error) {
 			return Comments{}, err
 		}
 	}
-	key, err := newKey(ctx, folder, "the comments on its specs in Wallfacer", was)
+	key, err := newKey(ctx, folder, "the comments on its specs in Neutron", was)
 	if err != nil {
 		return Comments{}, err
 	}

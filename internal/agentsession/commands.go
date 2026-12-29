@@ -133,7 +133,7 @@ func (r *CommandRegistry) In(message string) (c Command, words string, ok bool) 
 	return def.Command, words, ok
 }
 
-// ByServer reports whether a message is a command that Wallfacer carries out itself, for
+// ByServer reports whether a message is a command that Neutron carries out itself, for
 // which no agent is asked.
 func (r *CommandRegistry) ByServer(message string) bool {
 	c, _, ok := r.In(message)

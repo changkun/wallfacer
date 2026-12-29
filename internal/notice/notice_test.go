@@ -179,7 +179,7 @@ func TestSystemIsGivenTheTextsAsTheyAre(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "--app-name=Wallfacer\n--\n" + n.Title + "\n$(date) at 9 &lt;img&gt;\n"; string(got) != want {
+	if want := "--app-name=Neutron\n--\n" + n.Title + "\n$(date) at 9 &lt;img&gt;\n"; string(got) != want {
 		t.Errorf("the command gets %q, want %q", got, want)
 	}
 

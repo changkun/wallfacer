@@ -44,7 +44,7 @@ type TaskName struct {
 type Coming struct {
 	Repository string    `json:"repository"` // the name of the repository
 	Task       *TaskName `json:"task"`       // null for the pull request of somebody else
-	// Place is the place in the line of this Wallfacer, from 1, or 0 when the work
+	// Place is the place in the line of this Neutron, from 1, or 0 when the work
 	// is not in it. Step is what is done with the first one.
 	Place int               `json:"place"`
 	Step  store.LandingStep `json:"step,omitempty"`
@@ -116,7 +116,7 @@ type Repository struct {
 	Releases   []Released `json:"releases"`
 	// Deployed has the last deployment to each environment.
 	Deployed []Deployed `json:"deployed"`
-	// Command makes the release in place of Wallfacer, and is empty when it only
+	// Command makes the release in place of Neutron, and is empty when it only
 	// makes the tag.
 	Command string `json:"command"`
 	// Releasing is true while a release is being made.
@@ -261,7 +261,7 @@ type Work struct {
 	// Branch is its own branch, by which an open pull request is found, and PullID
 	// the pull request that it lands with. Both can be empty.
 	Branch, PullID string
-	// Place and Step are where it is in the line of this Wallfacer.
+	// Place and Step are where it is in the line of this Neutron.
 	Place int
 	Step  store.LandingStep
 	// Told names what its agent was told, and Dropped is true when the task was
@@ -533,7 +533,7 @@ func (s Source) pull(p github.Pull) *Pull {
 
 // distance orders the work by how close it is to the branch: in the merge queue
 // by its place, then what can be merged, then what is in review, then the line of
-// this Wallfacer.
+// this Neutron.
 func (c Coming) distance() int {
 	const step = 1000
 	switch {

@@ -44,7 +44,7 @@ func (s *still) until(from *websocket.Conn, frame speccomment.Event, everybody .
 	return got
 }
 
-// A computer with an earlier version of Wallfacer has no limits. What it sends too much of does
+// A computer with an earlier version of Neutron has no limits. What it sends too much of does
 // not go on, or not all of it, and everybody stays connected.
 func TestCommentLimits_OfAThread(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

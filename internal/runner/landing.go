@@ -516,7 +516,7 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	}
 	if err := returnToBranch(ctx, p.folder, p.worktree, task.BranchName); errors.Is(err, errLeftBranch) {
 		return &toAgent{
-			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+			From: store.Sender{Kind: store.FromNeutron}, About: store.AboutConflict,
 			Text: fmt.Sprintf("Your work was accepted, but %s is not on the branch %s, and that branch has commits which your working copy does not have. "+
 				"Only this branch is merged. Bring all of your work onto it and check it out.", p.worktree, task.BranchName),
 			note: fmt.Sprintf("The agent has left the branch of the task in %s.", p.name()),
@@ -598,7 +598,7 @@ func (r *Runner) conflictMessage(ctx context.Context, p *part, with incoming, fi
 		from = "" // git finds it by itself
 	}
 	return &toAgent{
-		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+		From: store.Sender{Kind: store.FromNeutron}, About: store.AboutConflict,
 		Text: r.promptsMgr.ConflictResolution(prompts.ConflictData{
 			ContainerPath: p.worktree, DefaultBranch: with.branch, Commit: with.commit, From: from, Merge: with.merges, Files: files, CameIn: came,
 		}),
@@ -643,7 +643,7 @@ func (l *landing) compareCopy(ctx context.Context, p *part) error {
 		fmt.Fprintf(&list, "- `%s`: %s\n", t.Path, at)
 	}
 	return &toAgent{
-		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+		From: store.Sender{Kind: store.FromNeutron}, About: store.AboutConflict,
 		Text: fmt.Sprintf("Somebody has changed files in %s that you have changed as well. Bring both changes together in your files. "+
 			"Do not change anything below `.git`. Their version of each file, relative to %s:\n\n%s", p.folder, p.worktree, list.String()),
 		note:   fmt.Sprintf("Files in %s were also changed by someone else: %s. The agent merges both. Check the result, then accept it again.", p.name(), few(p.changes.Clash)),
@@ -681,7 +681,7 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 		onto = p.target + " of " + p.name()
 	}
 	return &toAgent{
-		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
+		From: store.Sender{Kind: store.FromNeutron}, About: store.AboutCheck,
 		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. %s",
 			onto, line, end.err, l.r.folderOf(l.id).howToRepeat(hook, end.output)),
 		note:   fmt.Sprintf("`%s` fails with the work on %s.", line, onto),

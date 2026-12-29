@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The page of an agent that comes with Wallfacer. A copy of it can be changed.
+// The page of an agent that comes with Neutron. A copy of it can be changed.
 import { computed, ref } from 'vue';
 import type { Agent, Flow } from '../api/types';
 import { workflowLink } from '../lib/links';

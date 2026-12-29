@@ -14,10 +14,10 @@ Start here for the full reading order.
 
 ### Get Started
 
-- [Getting Started](getting-started.md). Install Wallfacer and finish a first task.
+- [Getting Started](getting-started.md). Install Neutron and finish a first task.
 - [Concepts](concepts.md). What workspaces, tasks, specs, agents and workflows are, and how they fit together.
 
-### Use Wallfacer
+### Use Neutron
 
 - [Board](board.md). Write tasks, start them, check and accept the results.
 - [Team](team.md). One board for all of you: write tasks, take them, hand them over.
@@ -54,7 +54,7 @@ Write a task, start it, look at **Changes**, write to the agent until it is righ
 
 ### Many changes at once
 
-Put them on the board as tasks. Write a paragraph for each into one new task, and choose to make a task of every paragraph. Say which has to wait for which. Switch **Start tasks from the backlog** on, and Wallfacer starts as many as may run at the same time. Each works in its own copy, and a conflict is settled when it is merged.
+Put them on the board as tasks. Write a paragraph for each into one new task, and choose to make a task of every paragraph. Say which has to wait for which. Switch **Start tasks from the backlog** on, and Neutron starts as many as may run at the same time. Each works in its own copy, and a conflict is settled when it is merged.
 
 ### A large change
 

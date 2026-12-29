@@ -51,14 +51,14 @@ export const en: Text = {
   lang: 'en',
   path: '',
   other: { path: 'zh/', name: '中文', label: 'Read this page in Chinese', start: 'Start page in Chinese' },
-  title: 'Wallfacer: an autonomous engineering platform',
-  description: 'Wallfacer runs coding agents on your computer. You write tasks, agents work on them, and you review and merge the changes. You choose which steps run automatically.',
-  nav: { guide: 'Guide', changelog: 'Changelog', github: 'Wallfacer on GitHub', theme: 'Light or dark', skip: 'Go to the content' },
+  title: 'Neutron: an autonomous engineering platform',
+  description: 'Neutron runs coding agents on your computer. You write tasks, agents work on them, and you review and merge the changes. You choose which steps run automatically.',
+  nav: { guide: 'Guide', changelog: 'Changelog', github: 'Neutron on GitHub', theme: 'Light or dark', skip: 'Go to the content' },
   english: '',
   copy: { label: 'Copy', done: 'Copied', failed: 'Selected, copy it now' },
   hero: {
     title: ['Full autonomy when you trust it.', 'Full control when you don’t.'],
-    text: 'Wallfacer runs coding agents on your computer. You write tasks, agents work on them, and you review and merge the changes. Starting, testing and merging can also run automatically. Wallfacer is open source.',
+    text: 'Neutron runs coding agents on your computer. You write tasks, agents work on them, and you review and merge the changes. Starting, testing and merging can also run automatically. Neutron is open source.',
     guide: 'Read the guide',
     runs: 'Works with',
   },
@@ -70,7 +70,7 @@ export const en: Text = {
       { title: 'Create a task', text: 'Say what should change and how to check it.' },
       { title: 'An agent works on it', text: 'It has its own copy of the project, on its own branch. Your files do not change.' },
       { title: 'Review the changes', text: 'Comment on a line, and the agent goes on from there.' },
-      { title: 'Accept them', text: 'Wallfacer commits the work and merges it into your branch.' },
+      { title: 'Accept them', text: 'Neutron commits the work and merges it into your branch.' },
     ],
   },
   way: {
@@ -87,7 +87,7 @@ export const en: Text = {
   },
   autonomy: {
     title: 'Choose what runs automatically',
-    text: 'Each switch hands one step to Wallfacer. In a new workspace all of them are off. Try them here:',
+    text: 'Each switch hands one step to Neutron. In a new workspace all of them are off. Try them here:',
     switches: [
       { id: 'implement', name: 'Start tasks from the backlog' },
       { id: 'test', name: 'Test each result' },
@@ -101,7 +101,7 @@ export const en: Text = {
       { id: 'write', name: 'Write the tasks' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' }, { id: 'sync', name: 'Rebase waiting tasks' },
       { id: 'accept', name: 'Accept the results' }, { id: 'repair', name: 'Send failed checks to the agent' }, { id: 'revise', name: 'Send reviews to the agent' }, { id: 'failed', name: 'Look at tasks that failed' },
     ],
-    by: { you: 'Done by you', wallfacer: 'Done by Wallfacer', nobody: 'Done by nobody' },
+    by: { you: 'Done by you', wallfacer: 'Done by Neutron', nobody: 'Done by nobody' },
   },
   screens: {
     title: 'The console',
@@ -123,9 +123,9 @@ export const en: Text = {
   facts: {
     title: 'Data, models and costs',
     rows: [
-      { name: 'Data', text: 'Wallfacer is a single program. Tasks, history and settings are kept on your computer, in <code>~/.wallfacer</code>. You need no Wallfacer account.' },
+      { name: 'Data', text: 'Neutron is a single program. Tasks, history and settings are kept on your computer, in <code>~/.wallfacer</code>. You need no Neutron account.' },
       { name: 'Models', text: 'Use an account that you have, with Claude, OpenAI, Cursor or another provider, or models on your own computer. You choose one model for everything, or another for a single task.' },
-      { name: 'Permissions', text: 'Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.' },
+      { name: 'Permissions', text: 'Agents run with all the permissions of your user account. Run Neutron only on machines you trust.' },
       { name: 'Costs', text: 'A task shows what it has cost, if its agent reports it. You can give a task a budget of time or dollars. The agent plans with it, but nothing stops when it is used up.' },
       { name: 'Teams', text: 'A team can share a board on a server that one of its members runs. The agents of each member run on their own computer, with their own accounts.' },
       { name: 'Before 1.0', text: 'Commands, settings and stored files can still change from one release to the next. The changelog lists these changes.' },
@@ -152,14 +152,14 @@ export const zh: Text = {
   lang: 'zh-Hans',
   path: 'zh/',
   other: { path: '', name: 'English', label: '阅读英文版', start: '英文首页' },
-  title: 'Wallfacer：自主软件工程平台',
-  description: 'Wallfacer 在你的电脑上运行编程 agent。你编写任务，agent 完成，你评审并合并改动。哪些步骤自动进行由你决定。',
-  nav: { guide: '指南', changelog: '更新日志', github: 'GitHub 上的 Wallfacer', theme: '切换浅色与深色', skip: '跳到正文' },
+  title: 'Neutron：自主软件工程平台',
+  description: 'Neutron 在你的电脑上运行编程 agent。你编写任务，agent 完成，你评审并合并改动。哪些步骤自动进行由你决定。',
+  nav: { guide: '指南', changelog: '更新日志', github: 'GitHub 上的 Neutron', theme: '切换浅色与深色', skip: '跳到正文' },
   english: '（英文）',
   copy: { label: '复制', done: '已复制', failed: '已选中，请手动复制' },
   hero: {
     title: ['放心时，它自主完成。', '不放心时，你全程掌控。'],
-    text: 'Wallfacer 在你的电脑上运行编程 agent。你编写任务，agent 完成，你评审并合并改动。开始、测试和合并也可以自动进行。Wallfacer 是开源软件。',
+    text: 'Neutron 在你的电脑上运行编程 agent。你编写任务，agent 完成，你评审并合并改动。开始、测试和合并也可以自动进行。Neutron 是开源软件。',
     guide: '阅读指南',
     runs: '支持',
   },
@@ -171,7 +171,7 @@ export const zh: Text = {
       { title: '创建任务', text: '说明要改什么，以及怎样检查。' },
       { title: 'agent 开始工作', text: '它使用独立的项目副本，在自己的分支上工作。你的文件不会变。' },
       { title: '评审改动', text: '评论某一行，agent 会接着修改。' },
-      { title: '验收', text: 'Wallfacer 提交这些改动，并合并到你的分支。' },
+      { title: '验收', text: 'Neutron 提交这些改动，并合并到你的分支。' },
     ],
   },
   way: {
@@ -188,7 +188,7 @@ export const zh: Text = {
   },
   autonomy: {
     title: '选择哪些步骤自动进行',
-    text: '每个开关把一个步骤交给 Wallfacer。新的工作区里全部关闭。可以在这里试一试：',
+    text: '每个开关把一个步骤交给 Neutron。新的工作区里全部关闭。可以在这里试一试：',
     switches: [
       { id: 'implement', name: 'Start tasks from the backlog', text: '自动开始待办任务' },
       { id: 'test', name: 'Test each result', text: '由 agent 测试每个结果' },
@@ -202,7 +202,7 @@ export const zh: Text = {
       { id: 'write', name: '编写任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' }, { id: 'sync', name: '对等待中的任务执行 rebase' },
       { id: 'accept', name: '验收结果' }, { id: 'repair', name: '把未通过的检查交给 agent' }, { id: 'revise', name: '把评审意见交给 agent' }, { id: 'failed', name: '查看失败的任务' },
     ],
-    by: { you: '由你完成', wallfacer: '由 Wallfacer 完成', nobody: '没有人做' },
+    by: { you: '由你完成', wallfacer: '由 Neutron 完成', nobody: '没有人做' },
   },
   screens: {
     title: '控制台',
@@ -224,9 +224,9 @@ export const zh: Text = {
   facts: {
     title: '数据、模型和花费',
     rows: [
-      { name: '数据', text: 'Wallfacer 是单个程序。任务、历史和设置保存在你电脑上的 <code>~/.wallfacer</code> 中，不需要注册 Wallfacer 账号。' },
+      { name: '数据', text: 'Neutron 是单个程序。任务、历史和设置保存在你电脑上的 <code>~/.wallfacer</code> 中，不需要注册 Neutron 账号。' },
       { name: '模型', text: '使用你已有的账号：Claude、OpenAI、Cursor、其他服务商，或者你电脑上的模型。可以为所有任务选一个模型，也可以为单个任务另选。' },
-      { name: '权限', text: 'agent 以你的用户账号的全部权限运行。请只在你信任的电脑上运行 Wallfacer。' },
+      { name: '权限', text: 'agent 以你的用户账号的全部权限运行。请只在你信任的电脑上运行 Neutron。' },
       { name: '花费', text: '任务会显示已经花了多少钱，前提是所用的 agent 会报告花费。可以给任务设定时间或金额的预算。agent 会按预算安排工作，但预算用完时不会自动停止。' },
       { name: '团队', text: '团队可以共用一个看板，它放在由某个成员运行的服务器上。每个成员的 agent 在自己的电脑上运行，使用自己的账号。' },
       { name: '1.0 之前', text: '命令、设置和保存的文件在版本之间可能变化，更新日志会列出这些变化。' },

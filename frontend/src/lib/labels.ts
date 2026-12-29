@@ -108,7 +108,7 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
 
 /** Why an agent without tools gave no answer, to follow a sentence that says what is missing. */
 export const ANSWER_PROBLEM: Record<AnswerProblem, string> = {
-  interrupted: 'Wallfacer was stopped.',
+  interrupted: 'Neutron was stopped.',
   limit: 'The agent is at its usage limit. Try again later.',
   no_agent: 'The model is not connected. Choose another one in Settings › Models.',
   no_answer: 'The agent did not respond.',
@@ -169,7 +169,7 @@ export const CALENDAR_PROBLEM: Record<CalendarProblemCode, string> = {
   not_a_calendar: 'There is no calendar at this URL.',
   too_large: 'The calendar is too large.',
   local_network: 'Calendars on the local network are not supported.',
-  limited: 'Rate limit reached. Wallfacer tries again later.',
+  limited: 'Rate limit reached. Neutron tries again later.',
   ended: 'The connection has expired. Connect it again.',
   not_asked: 'macOS has not asked for access yet. Connect it again.',
   not_permitted: 'macOS denied access. Allow it in System Settings › Privacy & Security > Calendars, then connect it again.',
@@ -203,7 +203,7 @@ export const SPEECH_BY: Record<SpeechBy, string> = { nobody: 'Off', program: 'Th
 /** Why there is no backup. */
 export const BACKUP_FAULT: Record<BackupFault, string> = {
   gone: 'The folder is missing. Connect its disk or choose another folder.',
-  denied: 'Wallfacer has no permission to write to the folder.',
+  denied: 'Neutron has no permission to write to the folder.',
   full: 'The disk is full.',
   failed: 'See the server log.',
 };

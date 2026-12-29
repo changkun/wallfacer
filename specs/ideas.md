@@ -46,7 +46,7 @@ git show <commit>^:<path>
 **Decision.** All chats of a workspace write to the same folders. The number of a round, its commit, its undo and its cost assume that one agent writes at a time. Answers side by side need an answer to these four first, for example a working copy for each chat.
 *From* `…/spec-planning-ux/planning-chat-threads.md`
 
-### No agent loop of Wallfacer's own
+### No agent loop of Neutron's own
 **Decision.** A chat calls the harness once for each message and continues its session. The limit of the context, the tools and the shortening of long conversations are work that the harnesses do already and keep improving. The price is that a session belongs to one harness and can be lost.
 *From* `…/spec-planning-ux/planning-sandbox.md`, `…/spec-planning-ux/planning-chat-agent.md`
 
@@ -125,7 +125,7 @@ git show <commit>^:<path>
 *From* `…/spec-archival.md`
 
 ### Prompts without the folder names of this repository
-**In part.** Wallfacer works on other people's repositories, where `foundations/` or `local/` mean nothing. The system prompts are neutral; `/create` still writes to `specs/local/`, and a new index still has headings for Wallfacer's own folders.
+**In part.** Neutron works on other people's repositories, where `foundations/` or `local/` mean nothing. The system prompts are neutral; `/create` still writes to `specs/local/`, and a new index still has headings for Neutron's own folders.
 *From* `…/spec-planning-ux/chat-first-mode/agent-system-prompts.md`, `…/spec-planning-ux/chat-first-mode/readme-autocreate.md`
 
 ### Specs are the only thing that orders work
@@ -235,22 +235,22 @@ git show <commit>^:<path>
 ## Topos and accounts
 
 ### Not one harness for everything
-**Decision.** A plan of October 2026 was to run every agent on Topos and to remove the other programs and the fleets made by users. It was dropped: people use the accounts they pay for, and a Claude subscription works in Claude Code only. [Models, not programs](shared/models-not-programs.md) hides the program instead. One test of the plan is worth keeping for each new part: does Wallfacer hold a second copy of something that the platform or the program already owns?
+**Decision.** A plan of October 2026 was to run every agent on Topos and to remove the other programs and the fleets made by users. It was dropped: people use the accounts they pay for, and a Claude subscription works in Claude Code only. [Models, not programs](shared/models-not-programs.md) hides the program instead. One test of the plan is worth keeping for each new part: does Neutron hold a second copy of something that the platform or the program already owns?
 *From* `shared/platform-native.md`, `shared/topos-native-harness.md`
 
 ### Move to the rebuilt Topos
-**Open.** Wallfacer uses Topos v0.7.0. The rebuilt library was read at v0.10.1 on 2026-10-02; check each point again.
+**Open.** Neutron uses Topos v0.7.0. The rebuilt library was read at v0.10.1 on 2026-10-02; check each point again.
 
 - It gives sessions that survive a restart, a change of model within a session, tokens and cost of each request, approvals, a tool to fetch web pages, and the same events locally and hosted.
 - It has to happen all at once. The agent inside the server (`internal/inprocess`) and the debate of the review (`internal/adversarial`) use the old interface, and a build holds only one version.
-- There is no package for embedding. Wallfacer has to put together the session store, the model connection, the tools and the runner.
+- There is no package for embedding. Neutron has to put together the session store, the model connection, the tools and the runner.
 - Its checkpoints commit each turn to private refs in the user's repository. Keep them off until something reads them.
 - It has about one release a day and promises no stability. Only one package may import it, and each new version is a reviewed change.
 
 *From* `shared/topos-native-harness.md`, `local/topos-runtime-integration.md`
 
 ### Sign-ins under the names of other programs
-**Open.** `internal/oauth/provider.go` signs in at Claude and OpenAI with client ids that are registered for other programs. That was thought acceptable while the credential goes only to the provider's own program. Whether Wallfacer needs registrations of its own was not settled with either provider. Settle it before such a credential feeds another program.
+**Open.** `internal/oauth/provider.go` signs in at Claude and OpenAI with client ids that are registered for other programs. That was thought acceptable while the credential goes only to the provider's own program. Whether Neutron needs registrations of its own was not settled with either provider. Settle it before such a credential feeds another program.
 *From* `shared/platform-native.md`
 
 ## Checking the work
@@ -292,7 +292,7 @@ git show <commit>^:<path>
 *From* `shared/token-cost-optimization.md`
 
 ### How well the cache works
-**Open.** Missing are the share of the input that came from the cache in each turn, and a mark with the probable cause when it falls within a session. The programs control the cache and not Wallfacer. A first step costs little: measure whether a continued session reads from the cache in its first turn. Each message to a task depends on it, and nobody has checked.
+**Open.** Missing are the share of the input that came from the cache in each turn, and a mark with the probable cause when it falls within a session. The programs control the cache and not Neutron. A first step costs little: measure whether a continued session reads from the cache in its first turn. Each message to a task depends on it, and nobody has checked.
 *From* `shared/token-cost-optimization.md`
 
 ### Shorter output of commands, and a fresh session after some turns
@@ -348,7 +348,7 @@ git show <commit>^:<path>
 *From* `local/pixel-agents.md`
 
 ### A desktop app with a symbol in the menu bar
-**Removed.** It gave Wallfacer its own window, and a symbol with the number of running and waiting tasks, the cost of the day and the switches of the automation. Nobody had the time to build, sign and support it for three systems. The window caused most of the trouble. With Wails 2 it had another origin than the server, so the check against forged requests refused every change; it did not pass on the WebSocket of the terminal; and there was no public interface for the symbol. Electron was rejected for its size. A symbol alone, which only asks the server, was not tried and avoids most of this.
+**Removed.** It gave Neutron its own window, and a symbol with the number of running and waiting tasks, the cost of the day and the switches of the automation. Nobody had the time to build, sign and support it for three systems. The window caused most of the trouble. With Wails 2 it had another origin than the server, so the check against forged requests refused every change; it did not pass on the WebSocket of the terminal; and there was no public interface for the symbol. Electron was rejected for its size. A symbol alone, which only asks the server, was not tried and avoids most of this.
 *From* `local/desktop-app.md`
 
 ### What a page shows first follows from what exists
@@ -372,7 +372,7 @@ git show <commit>^:<path>
 ### A remote task on a private GitHub repository
 **Open.** A hosted session can push only to the platform's own git host. Three ways were compared:
 
-- The platform's host has a mirror, and Wallfacer fetches the finished branch, pushes it to GitHub and opens the pull request with the person's connection. This needs nothing new from the platform.
+- The platform's host has a mirror, and Neutron fetches the finished branch, pushes it to GitHub and opens the pull request with the person's connection. This needs nothing new from the platform.
 - The platform adds the GitHub credential to requests that leave the session. This is the cleanest, but the platform has no such feature.
 - Only public repositories, with the patch sent back as a message. This is too narrow.
 
@@ -388,7 +388,7 @@ What **Changes**, the files and landing show for a task without a working copy i
 *From* `cloud/latere-integration/shared-cella-client.md`
 
 ### A stable API for scripts and CI, with webhooks
-**Open.** A small, versioned set of routes for tasks and specs only, never for settings, credentials or the terminal. Signed webhooks would say that a task was created, started, waits, is done, failed or was cancelled. Today a program can use the console's API with the server's key, but any release can change it. The plan was dropped because it gave Wallfacer its own store of API keys; take it up with the credentials that the server already accepts.
+**Open.** A small, versioned set of routes for tasks and specs only, never for settings, credentials or the terminal. Signed webhooks would say that a task was created, started, waits, is done, failed or was cancelled. Today a program can use the console's API with the server's key, but any release can change it. The plan was dropped because it gave Neutron its own store of API keys; take it up with the credentials that the server already accepts.
 *From* `cloud/tenant-api.md`
 
 ### Tasks in a database, large outputs in object storage
@@ -412,7 +412,7 @@ What **Changes**, the files and landing show for a task without a working copy i
 ## GitHub and commits
 
 ### No list of pull requests and issues for its own sake
-**Removed.** A page with a repository picker was gone within two days. The repository follows from the git remote, and a general list repeats what GitHub shows better. What came back starts from the work: **Shipping**, and issues as a choice for a new task. Before a list from another service is added, ask what the person decides with it in Wallfacer.
+**Removed.** A page with a repository picker was gone within two days. The repository follows from the git remote, and a general list repeats what GitHub shows better. What came back starts from the work: **Shipping**, and issues as a choice for a new task. Before a list from another service is added, ask what the person decides with it in Neutron.
 *From* `intent/github-integration/read-surface.md`, `intent/github-integration/repo-selection.md`
 
 ### The repository's pull request template, and drafts
@@ -434,7 +434,7 @@ What **Changes**, the files and landing show for a task without a working copy i
 
 - A failed check of a token must not end the session. Together with a forced sign-in, that sent the browser around in an endless loop. The request goes on without an identity.
 - A change of organization answers with an address and not with a redirect. `fetch` follows a redirect by itself, so the page does not change.
-- Wallfacer checks the membership before the change, because latere.ai ignores an organization that the person is not in and reports no error.
+- Neutron checks the membership before the change, because latere.ai ignores an organization that the person is not in and reports no error.
 
 *From* `identity/authentication/implementation-followups.md`, `identity/authentication/org-switching.md`
 

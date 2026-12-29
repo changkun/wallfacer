@@ -1,6 +1,6 @@
 # Configuration
 
-Wallfacer is configured through the Settings page, environment variables in `~/.wallfacer/.env`, CLI flags, and file-based overrides for system prompt templates. The `.env` file is created with a commented template on first run; edit it directly or through the Settings UI. The server re-reads it before each task run, so most changes take effect on the next task without a restart.
+Neutron is configured through the Settings page, environment variables in `~/.wallfacer/.env`, CLI flags, and file-based overrides for system prompt templates. The `.env` file is created with a commented template on first run; edit it directly or through the Settings UI. The server re-reads it before each task run, so most changes take effect on the next task without a restart.
 
 ## Settings page
 
@@ -12,7 +12,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 - **Parallel tasks per workspace** (1 or more): `WALLFACER_MAX_PARALLEL`. **Parallel tests per workspace** (1 or more), which are counted separately: `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own, in [its settings](workspaces.md#changing-one).
 - **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `WALLFACER_OVERSIGHT_INTERVAL`.
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
-- **Prevent sleep**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
+- **Prevent sleep**: the computer does not go to sleep by itself while Neutron runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
 - **Review**: how many critics look at a change, how many rounds they go at most, and how many tokens a review may use. See [How a review works](automation.md#how-a-review-works).
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
 
@@ -20,7 +20,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 
 Which models your agents use, and the accounts that have them.
 
-- **Default model**: used for tasks, chats and agents without a model of their own. If not set, Wallfacer uses the default model of the first connected account on the page.
+- **Default model**: used for tasks, chats and agents without a model of their own. If not set, Neutron uses the default model of the first connected account on the page.
 - **Model for tests**: tests the changes of a task. If not set, it is the model of the task.
 - **Model for titles and summaries**: also writes commit messages. If not set, it is the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model.
 
@@ -42,7 +42,7 @@ Each account has a card. The word at the right of its name says whether your age
 
 While you sign in or a test runs, it says so there as well. Below it is what the agents use, such as who is signed in, and when that was last tested.
 
-**Test** asks an agent a short question and shows whether it answers. It runs like a task and leaves no card on the board. After you have signed in or saved a key, the test runs by itself. The result is kept until Wallfacer ends, or until the settings or the sign-in of the account change.
+**Test** asks an agent a short question and shows whether it answers. It runs like a task and leaves no card on the board. After you have signed in or saved a key, the test runs by itself. The result is kept until Neutron ends, or until the settings or the sign-in of the account change.
 
 Keys and the base URL are under **Use an API key instead**. **Save** and **Discard** appear once something is changed, and **Test** then uses what you have entered, before it is saved.
 
@@ -60,15 +60,15 @@ If there is more than one way to get in, the first of these counts:
 1. the token of the card,
 2. the API key of the card,
 3. the sign-in of the program, or a command that prints a key in its own settings (`apiKeyHelper` of Claude Code),
-4. a key in the environment of the terminal where Wallfacer was started, such as `ANTHROPIC_API_KEY`.
+4. a key in the environment of the terminal where Neutron was started, such as `ANTHROPIC_API_KEY`.
 
 With the base URL of another server, only a key counts. Signing in to Claude takes the place of a saved token. A saved API key stays, and **Remove** beside it takes it away.
 
 A saved key is shown only in part. An empty key field keeps it; an empty base URL goes back to that of the provider.
 
-Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. Once it is there, press **Check again**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
+Neutron runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. Once it is there, press **Check again**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
 
-Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.
+Agents run with all the permissions of your user account. Run Neutron only on machines you trust.
 
 #### Other providers
 
@@ -87,7 +87,7 @@ Connectors that your organization has set up at claude.ai are there only with a 
 
 **Key storage** offers the settings file, which is the first setting, and the **System keyring**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
 
-The keyring has to be unlocked when you save a key and whenever an agent starts. On Linux it needs a running Secret Service and a session bus. If a key cannot be read, no agent starts and the reason is shown; Wallfacer does not fall back to the file.
+The keyring has to be unlocked when you save a key and whenever an agent starts. On Linux it needs a running Secret Service and a session bus. If a key cannot be read, no agent starts and the reason is shown; Neutron does not fall back to the file.
 
 To move the keys back into `.env`, choose **Settings file** while the keyring can be opened. An `.env` file whose keys are in a keyring is not enough to set up another computer: enter the keys there again.
 
@@ -112,13 +112,13 @@ The switches under **Notify me about** are off at first and hold for all workspa
 - **Tasks that need you**: a task waits for you or has failed, accepted work cannot be merged, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
 - **Failing checks on GitHub**: checks begin to fail on a branch that work is merged into. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after a merge.
 - **Errors and outages in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
-- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
+- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Neutron was not running, and not at all when there is nothing.
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
 
 #### Slack, while you are away
 
-Slack brings a notification to your phone when you are not at the computer. It gets one when nobody has used Wallfacer for two minutes, and none that you have seen here: once you use the page again, what waits is not sent. Notifications that come together are one message.
+Slack brings a notification to your phone when you are not at the computer. It gets one when nobody has used Neutron for two minutes, and none that you have seen here: once you use the page again, what waits is not sent. Notifications that come together are one message.
 
 1. Press **Connect…** and **Create Slack app**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
 2. In the app, open **Incoming Webhooks** and switch on **Activate Incoming Webhooks**, if it is off. Press **Add New Webhook to Workspace**, choose your own name and press **Allow**. An administrator of your Slack may have to approve the app.
@@ -147,9 +147,9 @@ Then connect your account:
 
 **Disconnect** deletes the connection from this computer. The app stays allowed on GitHub until you remove it on the page that is offered then.
 
-What Wallfacer does on GitHub carries your name, and it reaches only what both you and the app may reach. The connection is kept where the [API keys](#key-storage) are, in the keyring or in the file `github.secret`. Agents do not get it.
+What Neutron does on GitHub carries your name, and it reaches only what both you and the app may reach. The connection is kept where the [API keys](#key-storage) are, in the keyring or in the file `github.secret`. Agents do not get it.
 
-Another app needs a new connection. An app that was registered before Wallfacer could read issues has to be given **Issues: Read-only** under **Permissions & events** in its settings on GitHub, and GitHub asks whoever installed it to allow that. Everything else works without it.
+Another app needs a new connection. An app that was registered before Neutron could read issues has to be given **Issues: Read-only** under **Permissions & events** in its settings on GitHub, and GitHub asks whoever installed it to allow that. Everything else works without it.
 
 [Shipping](shipping.md) describes what the connection is used for. A new task can also begin with [an issue](board.md#a-task-from-an-issue).
 
@@ -158,9 +158,9 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
 
 1. Press **Create a key with read and write access**. It opens the page of your account in Linear where you create a personal key. With a key that only reads, issues are listed and stay open when the work is merged.
-2. Enter the key and press **Connect**. Wallfacer tries the key at once and shows whose it is.
+2. Enter the key and press **Connect**. Neutron tries the key at once and shows whose it is.
 
-Wallfacer sees the issues that you see, and what it closes carries your name. The key is kept where the [API keys](#key-storage) are, in the keyring or in the file `linear.secret`, and is not shown again. Agents do not get it. A person has one key here, so the issues are those of one workspace of Linear.
+Neutron sees the issues that you see, and what it closes carries your name. The key is kept where the [API keys](#key-storage) are, in the keyring or in the file `linear.secret`, and is not shown again. Agents do not get it. A person has one key here, so the issues are those of one workspace of Linear.
 
 **Disconnect** deletes the key from this computer. It stays valid in Linear until you remove it there.
 
@@ -178,7 +178,7 @@ The organizations that this computer has joined, each with its server and as who
 - **Leave** disconnects this computer from one. You are still a member, and your workspaces stay.
 - **Sync boards, rules and comments** is on by default. While it is off, nothing is sent to any of them.
 
-If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
+If Neutron was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
 
 ### Recording
 
@@ -213,9 +213,9 @@ Saves your tasks, notes, chats and settings in one file, when you press **Back u
 
 The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
 
-When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
+When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Neutron, run the command, and start Neutron again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
 
-- **Check for updates daily**: Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
+- **Check for updates daily**: Neutron asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
 
 ## System prompt templates
 
@@ -247,7 +247,7 @@ wallfacer run [flags]
 | Flag | Env var | Default | Description |
 |---|---|---|---|
 | `-addr` | `ADDR` | `:8080` | Listen address |
-| `-home` | `WALLFACER_HOME` | `~/.wallfacer` | Folder for everything that Wallfacer keeps |
+| `-home` | `WALLFACER_HOME` | `~/.wallfacer` | Folder for everything that Neutron keeps |
 | `-data` | `DATA_DIR` | `data` in that folder | Folder of the tasks and notes only |
 | `-env-file` | `ENV_FILE` | `.env` in that folder | Env file with credentials and runtime settings |
 | `-no-browser` | | `false` | Skip auto-opening the browser |
@@ -255,13 +255,13 @@ wallfacer run [flags]
 
 It starts without an account too. Agents can work once one is ready; see [Models](#models).
 
-Ctrl-C ends Wallfacer and the agents that work at that moment, and so does closing the terminal. A task that was under way waits for you after the next start. To let Wallfacer run without its terminal, start it with `nohup wallfacer run &`.
+Ctrl-C ends Neutron and the agents that work at that moment, and so does closing the terminal. A task that was under way waits for you after the next start. To let Neutron run without its terminal, start it with `nohup wallfacer run &`.
 
 `:8080` listens on all addresses of the computer, so that [other devices](other-devices.md) in the same network can reach it. Tasks, files and settings open only with the key of the server or with a device that you let in. The empty page of the console and [`/metrics`](oversight.md#from-another-program) need no key. With `-addr 127.0.0.1:8080` only this computer reaches the server.
 
-#### A second Wallfacer
+#### A second Neutron
 
-One Wallfacer has a folder. When it runs already, `wallfacer run` starts no second one: it opens the first in the browser, says where it is, and ends. If the first is just being stopped, it waits up to 15 seconds and then starts.
+One Neutron has a folder. When it runs already, `wallfacer run` starts no second one: it opens the first in the browser, says where it is, and ends. If the first is just being stopped, it waits up to 15 seconds and then starts.
 
 To try something without touching your work, start another one with a folder of its own:
 
@@ -286,7 +286,7 @@ wallfacer status [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `-addr` | `http://localhost:8080` | Server address |
-| `-home` | `~/.wallfacer` | Folder of the Wallfacer that is asked, as for `wallfacer run` |
+| `-home` | `~/.wallfacer` | Folder of the Neutron that is asked, as for `wallfacer run` |
 | `-workspace` | the one opened last | Name or id of the workspace |
 | `-watch` | `false` | Re-render every 2 seconds until Ctrl-C |
 | `-json` | `false` | Print the tasks of the workspace as JSON, for scripts |
@@ -295,7 +295,7 @@ This command and `wallfacer spec` use colors in a terminal only. Set `NO_COLOR` 
 
 ### wallfacer backup
 
-Save tasks, notes, chats and settings in one file. Wallfacer can run meanwhile. [Backup](backup.md) says what is in it.
+Save tasks, notes, chats and settings in one file. Neutron can run meanwhile. [Backup](backup.md) says what is in it.
 
 ```
 wallfacer backup [flags] [file]
@@ -312,7 +312,7 @@ Exit codes: `0` saved, `1` not saved, `2` on a wrong flag.
 
 ### wallfacer restore
 
-Put a backup in place of what is there, which is moved aside and not deleted. It refuses while Wallfacer runs.
+Put a backup in place of what is there, which is moved aside and not deleted. It refuses while Neutron runs.
 
 ```
 wallfacer restore [flags] <file>
@@ -363,7 +363,7 @@ Both ways to log in open a page in the browser, where you confirm a code. The fi
 | `-name` | `login -server` | What the server calls this computer. The default is its own name |
 | `-server <address>` | `logout` | Leave only the organizations at this server, and stay signed in at latere.ai |
 | `-no-browser` | `login` | Print the address of the page and do not open it |
-| `-home`, `-env-file` | all | Folder and env file of the Wallfacer that is connected, as for `wallfacer run` |
+| `-home`, `-env-file` | all | Folder and env file of the Neutron that is connected, as for `wallfacer run` |
 | `-org`, `-personal` | `login` at latere.ai | Sign in for an organization, or for none |
 | `-auth-url`, `-client-id`, `-scopes` | `login` at latere.ai | Another service of the same kind (default `https://auth.latere.ai`), its client (default `wallfacer-cli`), and what to ask it for |
 
@@ -371,7 +371,7 @@ Both ways to log in open a page in the browser, where you confirm a code. The fi
 
 ### wallfacer web
 
-Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Wallfacer of their own runs. [Comments on specs](comments.md#in-a-team) go over the server, and it keeps the [boards that a team shares](team.md). It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
+Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Neutron of their own runs. [Comments on specs](comments.md#in-a-team) go over the server, and it keeps the [boards that a team shares](team.md). It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
 
 ```
 wallfacer web [flags]
@@ -396,7 +396,7 @@ Computers that are [signed in at latere.ai](plan.md#with-an-account-at-latereai)
 
 | Variable | Default | Description |
 |---|---|---|
-| `AUTH_AUDIENCE` | `AUTH_CLIENT_ID`, or `wallfacer` | Whom a sign-in has to be meant for. It has to be the value that the connecting Wallfacers use, which is `wallfacer` unless they set `AUTH_AUDIENCE` or `AUTH_CLIENT_ID` |
+| `AUTH_AUDIENCE` | `AUTH_CLIENT_ID`, or `wallfacer` | Whom a sign-in has to be meant for. It has to be the value that the connecting Neutrons use, which is `wallfacer` unless they set `AUTH_AUDIENCE` or `AUTH_CLIENT_ID` |
 | `AUTH_URL` | `https://auth.latere.ai` | Service that signs people in |
 | `AUTH_JWKS_URL` | derived from `AUTH_URL` | Address of the public keys of that service |
 | `AUTH_ISSUER` | | Issuer a sign-in must come from; not checked when empty |
@@ -501,7 +501,7 @@ Where a variable is read from depends on what it is for:
 | Variables | Read from |
 |---|---|
 | Credentials, models and runtime knobs, and `WALLFACER_SERVER_API_KEY` | `~/.wallfacer/.env` only |
-| `AUTH_…` and `WALLFACER_COORDINATION…` | The environment that Wallfacer is started in, and then the file |
+| `AUTH_…` and `WALLFACER_COORDINATION…` | The environment that Neutron is started in, and then the file |
 | The other operational ones, and those of the [flags](#flags-as-environment-variables) | The environment only |
 
 Agents get what is in the file and in the environment, except `WALLFACER_SERVER_API_KEY`, `AUTH_CLIENT_SECRET` and `AUTH_COOKIE_KEY`.
@@ -543,7 +543,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time |
 | `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
-| `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Wallfacer runs; set `false` to let it sleep |
+| `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Neutron runs; set `false` to let it sleep |
 | `WALLFACER_LOOK_FOR_UPDATES` | `true` | Asks GitHub once a day whether there is a newer version; set `false` to never ask |
 | `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications) sets this and the next three |
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
@@ -569,13 +569,13 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
 | `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations) |
-| `WALLFACER_COORDINATION` | on | Set `0` to keep Wallfacer from connecting to a server until somebody switches it on in the [Settings › Organizations](#organizations) |
+| `WALLFACER_COORDINATION` | on | Set `0` to keep Neutron from connecting to a server until somebody switches it on in the [Settings › Organizations](#organizations) |
 
 ### Sign-in (OIDC)
 
 `wallfacer run` offers no sign-in unless one of these variables or `WALLFACER_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
 
-`AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Wallfacer instance on the same machine, `wallfacer run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, and `/login` answers the error `redirect_sign_in_unavailable`. The console signs in and changes the organization with a code, which works on any port, as `wallfacer auth login` does. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
+`AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Neutron instance on the same machine, `wallfacer run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, and `/login` answers the error `redirect_sign_in_unavailable`. The console signs in and changes the organization with a code, which works on any port, as `wallfacer auth login` does. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
 
 ### Flags as environment variables
 
@@ -607,10 +607,10 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/before-restore-…/` | What a restored backup has replaced. You can delete it |
 | `~/.wallfacer/before-migration-…/` | What an [update](#after-an-update) has converted, as it was. You can delete it |
 | `~/.wallfacer/format.json`, `~/.wallfacer/data/format.json` | In which form the files are stored |
-| `~/.wallfacer/server.lock` | Keeps a backup from being restored while Wallfacer runs |
-| `~/.wallfacer/data/running/` | Which Wallfacer has these tasks, and its address while it runs |
+| `~/.wallfacer/server.lock` | Keeps a backup from being restored while Neutron runs |
+| `~/.wallfacer/data/running/` | Which Neutron has these tasks, and its address while it runs |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
-| `~/.wallfacer/processes/` | Which agents run at the moment, so that none of them goes on when Wallfacer is killed |
+| `~/.wallfacer/processes/` | Which agents run at the moment, so that none of them goes on when Neutron is killed |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |
 
@@ -622,11 +622,11 @@ Each file that was changed is kept as it was in `before-migration-` and the time
 
 Stop the earlier version before you start the new one. While it runs at the same address, the new one does not start.
 
-If something cannot be converted, Wallfacer does not start and says which file it is about. Start it again after you have repaired that; what is converted already stays so.
+If something cannot be converted, Neutron does not start and says which file it is about. Start it again after you have repaired that; what is converted already stays so.
 
 To go back to the earlier version:
 
-1. Stop Wallfacer.
+1. Stop Neutron.
 2. Copy what is in `before-migration-…` to where it was. Of the settings it has only the lines that were changed: add them to your `.env`.
 3. Delete `format.json` in `~/.wallfacer` and in `~/.wallfacer/data`, so that the next update converts the files again.
 4. Install and start the earlier version.

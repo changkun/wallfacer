@@ -11,7 +11,7 @@ Your computer has to be [connected to a server](plan.md#connecting-to-a-server) 
 
 The workspace then shows the board of the team. Its open tasks are on it, as yours. What is finished stays on your computer, and so do its [routines](routines.md).
 
-Each folder of the workspace has to be a git repository with a remote at a host, such as GitHub, and you have to be able to push there: Wallfacer puts a [key](#who-sees-a-board) into each of them. A board keeps the repositories that it was shared with. For others, share another workspace.
+Each folder of the workspace has to be a git repository with a remote at a host, such as GitHub, and you have to be able to push there: Neutron puts a [key](#who-sees-a-board) into each of them. A board keeps the repositories that it was shared with. For others, share another workspace.
 
 ## Opening one
 
@@ -63,7 +63,7 @@ Agents do not get these messages. **Quote to agent** puts one into the field for
 
 **The [projects](projects.md) are the same for all.** Everybody can make one, and whoever makes it leads it: they change its name and its goal, close it, and can leave it to somebody else in its form. A task that you take is in the project that it had. A project is not closed while anybody has open work in it. The owner of the board leads the first one.
 
-**A [note](notes.md) is yours alone until you share it.** Choose **Share with team** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it summarized or delete it.
+**A [note](notes.md) is yours alone until you share it.** Choose **Share with team** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Neutron proposed from it stay with you, and only you can record, have it summarized or delete it.
 
 - **When two people write at the same time**, the text that reaches the server first counts. What the other one wrote becomes a note of their own, with "(my version)" in its title, and the shared note has a link to it.
 - **Stop sharing** takes a note away from the others. You keep it.
@@ -75,7 +75,7 @@ Whoever does not see the board any more loses the notes that others have shared.
 
 Only members of the organization who can read **all** of its repositories at their host. The others are not told that there is one, and this includes the owners of the organization.
 
-To check this, Wallfacer puts a key into each repository: a small reference named `refs/wallfacer/access/…`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Wallfacer shows it to the server. It asks the hosts with your git credentials when it connects and once an hour. The key is a new one each day while the computer of the board's owner is on. The [comments on specs](plan.md#who-gets-a-comment) have a key of their own.
+To check this, Neutron puts a key into each repository: a small reference named `refs/wallfacer/access/…`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Neutron shows it to the server. It asks the hosts with your git credentials when it connects and once an hour. The key is a new one each day while the computer of the board's owner is on. The [comments on specs](plan.md#who-gets-a-comment) have a key of their own.
 
 If you do not see a board that you expect:
 
@@ -140,7 +140,7 @@ A computer can join several [organizations](plan.md#connecting-to-a-server), als
 **Each workspace belongs to one organization, or only to you.** **Owner**, under **Team** in its settings, shows which one. It decides who can share its board and who sees the comments on its specs.
 
 - What you have is of the first organization that you join. If you join a second one, that stays so.
-- With two or more, Wallfacer asks **Choose an owner** when you open a new folder.
+- With two or more, Neutron asks **Choose an owner** when you open a new folder.
 - The menu of workspaces then has a group for each organization, and **Only you** for the rest.
 - While a workspace shows a board of the team, it cannot be given to another organization. Press **Leave…** first.
 

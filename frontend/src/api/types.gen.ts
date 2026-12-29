@@ -667,7 +667,7 @@ export interface Budget {
 export interface Calendar {
   /** unique among all calendars of the person */
   id: string;
-  /** the account it was read from, empty for that of Wallfacer itself */
+  /** the account it was read from, empty for that of Neutron itself */
   account: string;
   name: string;
   /** as in "#0b8043", where the source gives one */
@@ -805,7 +805,7 @@ export interface ChatCommand {
 export interface ChatMessage {
   /** of what a person sent */
   id?: string;
-  /** "user", "assistant", or "system" for what Wallfacer says */
+  /** "user", "assistant", or "system" for what Neutron says */
   role: string;
   /** message text */
   content: string;
@@ -1014,7 +1014,7 @@ export interface CommitKind {
   commits: number;
 }
 
-/** A Computer is one on which a person runs Wallfacer. */
+/** A Computer is one on which a person runs Neutron. */
 export interface Computer {
   id: string;
   name: string;
@@ -1274,7 +1274,7 @@ export interface EnvConfig {
   oversight_interval: number;
   /** whether the computer is kept awake now */
   keep_awake: boolean;
-  /** whether Wallfacer looks for a newer release of itself */
+  /** whether Neutron looks for a newer release of itself */
   look_for_updates: boolean;
   /** tells the person when a task waits for them */
   notify_waiting: boolean;
@@ -1479,7 +1479,7 @@ export interface GitBranches {
 }
 
 /**
- * An App is the GitHub App through which Wallfacer acts for a person, and the
+ * An App is the GitHub App through which Neutron acts for a person, and the
  * GitHub on which it is registered.
  */
 export interface GitHubApp {
@@ -1679,7 +1679,7 @@ export interface IssueNote {
 }
 
 /**
- * IssueOutcome is what became of an issue that Wallfacer had to close itself. One whose
+ * IssueOutcome is what became of an issue that Neutron had to close itself. One whose
  * tracker reads the commits has none.
  */
 export interface IssueOutcome {
@@ -1923,7 +1923,7 @@ export interface Message {
   /** Files are in the folder of the task, see [Store.FilesOf]. */
   files?: AttachedFile[];
   /**
-   * About is set on what Wallfacer itself has to say. A task has one message
+   * About is set on what Neutron itself has to say. A task has one message
    * about each topic: what is said later takes the place of what still waits.
    */
   about?: MessageTopic;
@@ -1952,7 +1952,7 @@ export interface Message {
   comments?: Asked[];
 }
 
-/** MessageTopic is what a message of Wallfacer is about. */
+/** MessageTopic is what a message of Neutron is about. */
 export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'test' | 'verdict';
 
 /**
@@ -2333,7 +2333,7 @@ export interface OrganizationsHere {
   on: boolean;
   organizations: OrganizationHere[];
   /**
-   * Comments is the state of the server that whoever runs Wallfacer has named for the
+   * Comments is the state of the server that whoever runs Neutron has named for the
    * comments on specs. It is empty without one, and while an organization is joined.
    */
   comments?: ConnectionState;
@@ -2388,7 +2388,7 @@ export type OwnersOnly = 'never' | 'reason';
 
 /** pageFile is a web page or a picture that a browser can show. */
 export interface PageFile {
-  /** of the workspace, or the one in which Wallfacer keeps pages */
+  /** of the workspace, or the one in which Neutron keeps pages */
   folder: string;
   /** from the folder on, with slashes */
   path: string;
@@ -3115,7 +3115,7 @@ export interface RuledComputer {
   /** the name */
   person: string;
   /**
-   * Version is that of its Wallfacer. It is empty for one that has never asked for the
+   * Version is that of its Neutron. It is empty for one that has never asked for the
    * rules, because it is too old or has not connected since.
    */
   version: string;
@@ -3387,7 +3387,7 @@ export interface Shipping {
   land: ShippingLand;
   release: ShippingWhen;
   /**
-   * Command makes the release in place of Wallfacer, and is empty where a plain
+   * Command makes the release in place of Neutron, and is empty where a plain
    * tag is enough. It contains VersionWord.
    */
   command: string;
@@ -3422,7 +3422,7 @@ export interface ShippingComing {
   /** null for the pull request of somebody else */
   task: ShippingTask | null;
   /**
-   * Place is the place in the line of this Wallfacer, from 1, or 0 when the work
+   * Place is the place in the line of this Neutron, from 1, or 0 when the work
    * is not in it. Step is what is done with the first one.
    */
   place: number;
@@ -3598,7 +3598,7 @@ export interface ShippingRepository {
   /** Deployed has the last deployment to each environment. */
   deployed: ShippingDeployment[];
   /**
-   * Command makes the release in place of Wallfacer, and is empty when it only
+   * Command makes the release in place of Neutron, and is empty when it only
    * makes the tag.
    */
   command: string;
@@ -4100,7 +4100,7 @@ export interface SummariesStarted {
   total_without_oversight: number;
 }
 
-/** systemPromptResponse is a prompt that Wallfacer gives to its agents. */
+/** systemPromptResponse is a prompt that Neutron gives to its agents. */
 export interface SystemPrompt {
   name: string;
   /** the user has their own version */
@@ -4299,7 +4299,7 @@ export interface Task {
   about?: TaskAbout;
   /**
    * IssueOutcome is what became of the issue in it after the last landing of the work, or
-   * nil while Wallfacer has done nothing about it.
+   * nil while Neutron has done nothing about it.
    */
   issue_outcome?: IssueOutcome;
   /**
@@ -5034,7 +5034,7 @@ export interface WorkspaceState {
    */
   unread_tasks: string[];
   /**
-   * Pages is the folder in which Wallfacer keeps the pages of the workspace. The files in it
+   * Pages is the folder in which Neutron keeps the pages of the workspace. The files in it
    * are read and changed like those of its own folders.
    */
   pages: string;

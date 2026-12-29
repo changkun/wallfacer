@@ -107,7 +107,7 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "backup over a file", args: []string{"backup", "env"}, code: 1, want: "file already exists"},
 		{name: "backup into the folder itself", args: []string{"backup", "config"}, code: 1, want: "the folder is part of what is saved"},
 		{name: "restore of nothing", args: []string{"restore"}, code: 2, want: "Usage: wallfacer restore [flags] <file>"},
-		{name: "restore of another file", args: []string{"restore", "env"}, code: 1, want: "the file is not a complete backup of Wallfacer"},
+		{name: "restore of another file", args: []string{"restore", "env"}, code: 1, want: "the file is not a complete backup of Neutron"},
 		{name: "auth alone", args: []string{"auth"}, code: 2, want: "wallfacer auth login"},
 		{name: "unknown auth command", args: []string{"auth", "fold"}, code: 2, want: `unknown command "fold"`},
 		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "wallfacer auth login: oidc: missing AuthURL or ClientID"},

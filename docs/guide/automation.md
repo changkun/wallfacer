@@ -1,12 +1,12 @@
 # Automation
 
-Wallfacer can take over the steps between the backlog and the pushed commit, one by one or all of them. This page explains the switches, how a result is checked, and what stops the automation when something goes wrong.
+Neutron can take over the steps between the backlog and the pushed commit, one by one or all of them. This page explains the switches, how a result is checked, and what stops the automation when something goes wrong.
 
 ## The switches
 
 The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, where the limits are too. They belong to the workspace, and all are off at first.
 
-| Switch | What Wallfacer does by itself |
+| Switch | What Neutron does by itself |
 |---|---|
 | **Start tasks from the backlog** | As many as may run at the same time. |
 | **Test each result** | An agent checks what another one did. |

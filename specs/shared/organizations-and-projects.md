@@ -106,7 +106,7 @@ they look at.
 |---|---|
 | A chat, a note, a routine, a spec, work that is taken back, a comment on the work of a task | That |
 | The composer, a new chat, a new note, an issue, a pull request, a comment on other code | The view, and the first one when the view shows all |
-| Wallfacer itself, such as a repair of `main` | The task that broke it, else the first one |
+| Neutron itself, such as a repair of `main` | The task that broke it, else the first one |
 
 A new spec that a chat writes belongs to the project of the chat, unless it is below one that has a project.
 
@@ -133,7 +133,7 @@ A new spec that a chat writes belongs to the project of the chat, unless it is b
 | Specs, notes, files, results of finished tasks | Yes | No | No |
 | Messages | To each task | To each task | No |
 
-When tasks of two projects change the same file, Wallfacer tells both, as it does within a project today. It names the
+When tasks of two projects change the same file, Neutron tells both, as it does within a project today. It names the
 file and whom to write to, and nothing else.
 
 `board.json` has the tasks of the project as today, and of the others the ID, the title and the name of the project.

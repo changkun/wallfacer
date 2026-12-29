@@ -30,13 +30,13 @@ Users need a lightweight way to say "this task should also look at `/data/traini
 
 ## Architecture note: host execution, no container boundary
 
-Wallfacer runs the agent **directly on the host** in a git worktree (`executor.HostBackend` in `internal/executor/host.go`). `executor.Spec`, which describes the process to start, carries its working directory, environment and arguments; it has no volumes and no path translation.
+Neutron runs the agent **directly on the host** in a git worktree (`executor.HostBackend` in `internal/executor/host.go`). `executor.Spec`, which describes the process to start, carries its working directory, environment and arguments; it has no volumes and no path translation.
 
 Three consequences shape this feature:
 
 1. **There is nothing to mount.** The agent already has ambient access to the entire host filesystem, including every configured workspace, its worktree, and any path the user names. A host path reference is therefore a *registration plus context-surfacing convenience*, not a plumbing step. The agent reaches the path by its literal absolute path.
 
-2. **The runtime cannot enforce read-only.** There is no `ro` mount option and no sandbox to confine the agent. "Read-only" can only be advisory (a hint in the prompt stanza). The sensitive-path blocklist (`/etc`, `~/.ssh`, ...) no longer *blocks* the agent from reading those paths; it only governs what Wallfacer is willing to advertise as a registered reference. This feature is prompt-context ergonomics, not an isolation boundary. See Open Questions.
+2. **The runtime cannot enforce read-only.** There is no `ro` mount option and no sandbox to confine the agent. "Read-only" can only be advisory (a hint in the prompt stanza). The sensitive-path blocklist (`/etc`, `~/.ssh`, ...) no longer *blocks* the agent from reading those paths; it only governs what Neutron is willing to advertise as a registered reference. This feature is prompt-context ergonomics, not an isolation boundary. See Open Questions.
 
 3. **A path reference is local.** A task whose execution target is hosted
    ([topos-remote-executor](../cloud/latere-integration/topos-remote-executor.md))
@@ -50,7 +50,7 @@ The board and the worktrees of sibling tasks reach the agent as files whose path
 
 ## Goal
 
-Let users register one or more host filesystem paths (files or directories) on a task. Wallfacer validates them, stores them on the task, and surfaces them to the agent in the first-turn prompt so the agent knows they exist and where to look. No data is copied. No new storage is consumed.
+Let users register one or more host filesystem paths (files or directories) on a task. Neutron validates them, stores them on the task, and surfaces them to the agent in the first-turn prompt so the agent knows they exist and where to look. No data is copied. No new storage is consumed.
 
 ---
 
@@ -140,7 +140,7 @@ Attempting to modify `host_mounts` on a task in any other status returns `409 Co
 
 ## Path Validation
 
-All host path references are validated on creation and update. This is **input hygiene** (catch typos, refuse obviously wrong paths, keep the prompt stanza honest), not a security boundary: in host mode the agent can read any path regardless, so validation governs what Wallfacer is willing to register and advertise, not what the agent can technically reach.
+All host path references are validated on creation and update. This is **input hygiene** (catch typos, refuse obviously wrong paths, keep the prompt stanza honest), not a security boundary: in host mode the agent can read any path regardless, so validation governs what Neutron is willing to register and advertise, not what the agent can technically reach.
 
 A reference is rejected if any check fails:
 
@@ -157,7 +157,7 @@ A reference is rejected if any check fails:
 
 The workspace-overlap check uses the folders of the active workspace, which the workspace manager (`internal/workspace`) knows. This prevents the confusing case of registering a directory both as a read-write workspace and a host reference.
 
-Sensitive-path checks are intentionally conservative: Wallfacer simply declines to *advertise* these locations. They do not constrain the agent, which can read them anyway. Users who want a sensitive path surfaced can symlink it from a non-restricted location.
+Sensitive-path checks are intentionally conservative: Neutron simply declines to *advertise* these locations. They do not constrain the agent, which can read them anyway. Users who want a sensitive path surfaced can symlink it from a non-restricted location.
 
 ---
 

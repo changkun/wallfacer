@@ -21,9 +21,9 @@ const reset = () => Object.assign(typed, props.app);
 watch(() => props.app, reset);
 const changed = computed(() => FIELDS.some((f) => typed[f.id].trim() !== props.app[f.id]));
 
-/** GitHub's form for a new app, filled in with what Wallfacer needs. */
+/** GitHub's form for a new app, filled in with what Neutron needs. */
 const form = computed(() => `${typed.url.trim().replace(/\/+$/, '') || 'https://github.com'}/settings/apps/new?${new URLSearchParams({
-  name: 'My Wallfacer', url: 'https://github.com/changkun/wallfacer', public: 'false', webhook_active: 'false',
+  name: 'My Neutron', url: 'https://github.com/changkun/wallfacer', public: 'false', webhook_active: 'false',
   contents: 'write', issues: 'read', pull_requests: 'write', actions: 'write', checks: 'read', statuses: 'read', deployments: 'read',
 })}`);
 

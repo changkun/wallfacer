@@ -231,7 +231,7 @@ func (o *office) endTurn(turn int, text string) {
 			why, refused := errors.AsType[notSent](err)
 			if !refused {
 				logger.Runner.Error("a message to another task is not sent", "task", o.id, "error", err)
-				why = "Wallfacer could not store it."
+				why = "Neutron could not store it."
 			}
 			o.failed = append(o.failed, fmt.Sprintf("message %d of your answer: %s", i+1, why))
 		}
@@ -256,7 +256,7 @@ func (o *office) sayWhatFailed() {
 		return
 	}
 	text := "These messages were not sent:\n\n- " + strings.Join(o.failed, "\n- ")
-	_, err := o.store.Post(o.ctx, o.id, store.Message{From: store.Sender{Kind: store.FromWallfacer}, Aside: true, Text: text})
+	_, err := o.store.Post(o.ctx, o.id, store.Message{From: store.Sender{Kind: store.FromNeutron}, Aside: true, Text: text})
 	o.check("why messages were not sent", err)
 	o.failed = nil
 }

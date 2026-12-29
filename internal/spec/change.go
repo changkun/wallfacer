@@ -25,7 +25,7 @@ import (
 // and some move files. The key is the folder.
 var changing keylock.Locks[string]
 
-// A Change is what an action does to the specs of a folder. Every change that Wallfacer makes to
+// A Change is what an action does to the specs of a folder. Every change that Neutron makes to
 // the status of a spec is one, because the rest follows from it: a row of the roadmap says the
 // status of its spec, and a link between specs leads to where the file is.
 //

@@ -37,8 +37,8 @@ import (
 //
 // The token of latere.ai is stored at <UserConfigDir>/latere/token.json, the
 // same location latere-cli uses, so a single login carries over between both
-// tools and Wallfacer's local-mode web UI. That of a server is kept beside the
-// settings of Wallfacer in configDir.
+// tools and Neutron's local-mode web UI. That of a server is kept beside the
+// settings of Neutron in configDir.
 func RunAuth(configDir string, args []string) {
 	if len(args) == 0 {
 		printAuthUsage()
@@ -89,7 +89,7 @@ Flags (logout):
 
 The sign-in at latere.ai is stored at <UserConfigDir>/latere/token.json and
 shared with the latere CLI. The connections to servers are kept beside the env
-file of Wallfacer, and a running Wallfacer takes them up by itself.
+file of Neutron, and a running Neutron takes them up by itself.
 `)
 }
 

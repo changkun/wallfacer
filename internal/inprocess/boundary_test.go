@@ -9,19 +9,19 @@ import (
 	"testing"
 )
 
-// supportedToposPackages is the set of topos import paths ANY Wallfacer package
+// supportedToposPackages is the set of topos import paths ANY Neutron package
 // may name directly. The root latere.ai/x/topos is the runtime surface;
 // latere.ai/x/topos/graph is the canonical authored-graph model (the shared
-// definition type both Wallfacer and the control plane serialize), so it is
+// definition type both Neutron and the control plane serialize), so it is
 // supported surface, not an engine internal. Every other subpackage (sandbox,
 // hooks, the engine) stays behind a seam.
 var supportedToposPackages = map[string]bool{
 	"latere.ai/x/topos/graph": true,
 }
 
-// seamPackages maps a Wallfacer package to the topos engine subpackages it is
+// seamPackages maps a Neutron package to the topos engine subpackages it is
 // the designated seam for. A seam confines an engine import to one package so
-// the rest of Wallfacer depends on the seam rather than the engine directly.
+// the rest of Neutron depends on the seam rather than the engine directly.
 // internal/adversarial is the sole importer of the topos adversarial engine: it
 // holds the engine implementations (ReviewVerifier, HarnessCritic, the
 // fork-session proposer) and exposes its own Verifier/VerifyInput/VerifyResult
@@ -33,8 +33,8 @@ var seamPackages = map[string]map[string]bool{
 	},
 }
 
-// TestWallfacerImportsOnlyRootTopos enforces the embeddable boundary: no
-// Wallfacer package may directly import a topos ENGINE subpackage
+// TestNeutronImportsOnlyRootTopos enforces the embeddable boundary: no
+// Neutron package may directly import a topos ENGINE subpackage
 // (latere.ai/x/topos/...) except the root package, the supported authoring
 // surface (supportedToposPackages), or a designated seam (seamPackages). This
 // keeps the runtime an implementation detail behind a seam. The whole module is
@@ -44,7 +44,7 @@ var seamPackages = map[string]map[string]bool{
 // a package whose tests name an engine type has the same coupling to the engine
 // as one whose production code does, and the seam is meant to be the only place
 // that coupling exists.
-func TestWallfacerImportsOnlyRootTopos(t *testing.T) {
+func TestNeutronImportsOnlyRootTopos(t *testing.T) {
 	const format = "{{.ImportPath}} {{range .Imports}}{{.}} {{end}}{{range .TestImports}}{{.}} {{end}}{{range .XTestImports}}{{.}} {{end}}"
 	out, err := exec.Command("go", "list", "-f", format, "latere.ai/x/wallfacer/...").CombinedOutput()
 	if err != nil {

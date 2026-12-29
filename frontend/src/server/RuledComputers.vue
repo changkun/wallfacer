@@ -18,8 +18,8 @@ const stateOf = (c: Computer) => (c.current ? 'Up to date' : c.version ? 'Outdat
       <div class="row-main">
         <span class="row-title">{{ c.name }}<span v-if="all" class="row-help"> · {{ c.person }}</span></span>
         <span class="row-help">
-          <template v-if="c.version">Wallfacer {{ c.version }}</template>
-          <template v-else>Update Wallfacer there, or reconnect it, to apply the rules</template>
+          <template v-if="c.version">Neutron {{ c.version }}</template>
+          <template v-else>Update Neutron there, or reconnect it, to apply the rules</template>
           · <span :title="dateTime(c.seen, now)">last seen {{ ago(c.seen, now) }}</span>
         </span>
       </div>

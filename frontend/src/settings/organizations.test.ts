@@ -118,7 +118,7 @@ it('is connected to all of them or to none', async () => {
   expect(control('Sync boards, rules and comments').getAttribute('aria-checked')).toBe('false');
 });
 
-it('shares comments over the server that Wallfacer was started with, or does not', async () => {
+it('shares comments over the server that Neutron was started with, or does not', async () => {
   await open(joined([], { comments: 'connected' }), { 'PUT /api/organizations': (body: object) => (now = joined([], { ...body, comments: 'off' })) });
   await press('Share comments on specs');
   expect(control('Share comments on specs').getAttribute('aria-checked')).toBe('false');

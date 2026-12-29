@@ -90,7 +90,7 @@ func (c *Connection) Connect(ctx context.Context, address string) (Status, error
 	if !c.isOfSlack(address) {
 		return Status{}, ErrAddress
 	}
-	hello := message([]notice.Notice{{Title: "Wallfacer is connected", Text: "Your notifications will appear here."}}, nil)
+	hello := message([]notice.Notice{{Title: "Neutron is connected", Text: "Your notifications will appear here."}}, nil)
 	if err := post(ctx, address, hello); err != nil {
 		return Status{}, err
 	}

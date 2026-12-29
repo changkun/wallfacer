@@ -89,7 +89,7 @@ export function answersOf(events: TaskEvent[]): Answer[] {
   return answers;
 }
 
-/** What Wallfacer itself has told the agent. */
+/** What Neutron itself has told the agent. */
 const TOLD: Record<MessageTopic, string> = {
   test: 'Test report sent to the agent',
   conflict: 'Agent asked to resolve a conflict',
@@ -108,7 +108,7 @@ export function received({ from, about, asks, answers }: Data): Pick<Entry, 'tex
   const task = taskOf(sender);
   if (task) return { task, text: asks ? 'Question from' : answers ? 'Answer from' : 'Message from' };
   if (sender.kind !== 'wallfacer') return { text: 'Message to the agent' };
-  return { text: TOLD[text(about) as MessageTopic] ?? 'Message from Wallfacer' };
+  return { text: TOLD[text(about) as MessageTopic] ?? 'Message from Neutron' };
 }
 
 /** What the agent has written to another task. */

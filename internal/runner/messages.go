@@ -82,7 +82,7 @@ func (r *Runner) tellOfNotes(t taskRecord, task *store.Task) string {
 	return notes.Of(t.store.DataDir()).Tell(task.Project, task.NoteID)
 }
 
-// sayMessages puts messages into words. One of a person or of Wallfacer speaks for
+// sayMessages puts messages into words. One of a person or of Neutron speaks for
 // itself when it is alone. Of several, and of one from another task, the agent has
 // to know who says it.
 func sayMessages(messages []store.Message, folder attachment.Folder) string {
@@ -117,7 +117,7 @@ func senderName(s store.Sender) string {
 	case store.FromTask:
 		return fmt.Sprintf("the agent of the task %q (%s)", s.Name, s.Task.String()[:8])
 	default:
-		return "Wallfacer, which runs you"
+		return "Neutron, which runs you"
 	}
 }
 

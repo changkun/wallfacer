@@ -47,7 +47,7 @@ When you write to the agent of a task, your message goes to the first agent, and
 
 ### Checking the work
 
-**Send back until it passes** makes an agent a judge. It ends its answer with **PASS** or **FAIL**, which Wallfacer asks it to do; you do not have to write that into its instructions.
+**Send back until it passes** makes an agent a judge. It ends its answer with **PASS** or **FAIL**, which Neutron asks it to do; you do not have to write that into its instructions.
 
 - With **PASS**, the work goes on to the next agent.
 - With **FAIL**, the agent under **Send back to** gets the work again, with the reason. All agents from there on work again.
@@ -108,7 +108,7 @@ To begin with nothing, press **New agent**. Write what the agent should be good 
 
 **Implementation** and **Testing** are built in and are not among your agents. To read or copy their instructions, select one in the drawing of a workflow and press **Open agent**.
 
-Wallfacer also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves. Which model they use is a [setting](configuration.md#models).
+Neutron also has small helpers that write the title of a task, the summary of what an agent did, and the message of the commit. They work for every task by themselves. Which model they use is a [setting](configuration.md#models).
 
 ## Choosing who works on a task
 
@@ -118,7 +118,7 @@ When a workflow is deleted, the tasks and routines that name it run Implement.
 
 ## The files
 
-Your agents are YAML files in `~/.wallfacer/agents/`, and your workflows in `~/.wallfacer/flows/`. `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` set other places. You can edit the files yourself; Wallfacer reads them again when they change.
+Your agents are YAML files in `~/.wallfacer/agents/`, and your workflows in `~/.wallfacer/flows/`. `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` set other places. You can edit the files yourself; Neutron reads them again when they change.
 
 This is the workflow of the steps above:
 

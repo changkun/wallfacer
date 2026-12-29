@@ -75,7 +75,7 @@ var (
 	failFlowNotSaved = newFailure(http.StatusInternalServerError, "flow_not_saved",
 		"The workflow could not be saved. Check its folder and the free disk space, then try again.")
 	failFlowsNotReloaded = newFailure(http.StatusInternalServerError, "flows_not_reloaded",
-		"The change is saved, but the workflows could not be reloaded. Restart Wallfacer to use it.")
+		"The change is saved, but the workflows could not be reloaded. Restart Neutron to use it.")
 )
 
 // StepResponse is one step of a flow, with the title of its agent.

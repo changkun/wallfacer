@@ -102,7 +102,7 @@ func TestEdge_ThePersonRewritesTheirBranch(t *testing.T) {
 	}
 }
 
-// asBefore has a task a worktree of the repository, as a Wallfacer up to 0.8 made it.
+// asBefore has a task a worktree of the repository, as a Neutron up to 0.8 made it.
 func (b *bench) asBefore(repo string, status store.TaskStatus) (*store.Task, string) {
 	b.t.Helper()
 	task := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{})

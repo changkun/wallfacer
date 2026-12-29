@@ -128,7 +128,7 @@ func TestAnAccessTokenInTheKeyring(t *testing.T) {
 	}
 }
 
-// The person can unlock it later, and has the rest of Wallfacer meanwhile.
+// The person can unlock it later, and has the rest of Neutron meanwhile.
 func TestALockedKeyringDoesNotKeepTheStart(t *testing.T) {
 	keyring.MockInit()
 	h := homeWith(t, map[string]string{".env": "OPENAI_API_KEY=sk-real\n"})

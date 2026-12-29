@@ -38,7 +38,7 @@ var (
 	failAgentNotSaved = newFailure(http.StatusInternalServerError, "agent_not_saved",
 		"The agent could not be saved. Check its folder and the free disk space, then try again.")
 	failAgentsNotReloaded = newFailure(http.StatusInternalServerError, "agents_not_reloaded",
-		"The change is saved, but the agents could not be reloaded. Restart Wallfacer to use it.")
+		"The change is saved, but the agents could not be reloaded. Restart Neutron to use it.")
 )
 
 // AgentResponse is an agent as the console shows it. How the runner starts it,

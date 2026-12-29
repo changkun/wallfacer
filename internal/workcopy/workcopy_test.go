@@ -198,7 +198,7 @@ func TestCopy_HasTheSettingsOfTheFolder(t *testing.T) {
 	commit(t, c.Dir, "b.txt", "b\n")
 	same(t, "the hook", read(t, c.Dir, "hook.txt"), "ran\n")
 
-	// An agent sets a name of its own. What Wallfacer commits has that of the person.
+	// An agent sets a name of its own. What Neutron commits has that of the person.
 	git(t, c.Dir, "config", "user.name", "Agent")
 	git(t, c.Dir, "config", "user.email", "agent@example.com")
 	same(t, "the identity", strings.Join(workcopy.Identity(t.Context(), c.Dir), " "), "-c user.name=Of The Account -c user.email=work@example.com")

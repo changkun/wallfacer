@@ -34,7 +34,7 @@ var (
 // one; a page in such a window brings this policy with it again.
 const pagePolicy = "sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
 
-// pages returns the pages that Wallfacer keeps for the workspace.
+// pages returns the pages that Neutron keeps for the workspace.
 func (b *Board) pages() page.Folder {
 	return page.Of(filepath.Join(b.workspace.DataDir, b.key))
 }
@@ -43,7 +43,7 @@ func (b *Board) pages() page.Folder {
 //
 //ts:export PageFile
 type pageFile struct {
-	Folder   string    `json:"folder"` // of the workspace, or the one in which Wallfacer keeps pages
+	Folder   string    `json:"folder"` // of the workspace, or the one in which Neutron keeps pages
 	Path     string    `json:"path"`   // from the folder on, with slashes
 	Part     bool      `json:"part"`   // whether it belongs to a page and is none itself
 	URL      string    `json:"url"`    // address to open, good for some hours: /page/<ticket>/<path>
@@ -56,7 +56,7 @@ type pageList struct {
 	Pages []pageFile `json:"pages"`
 }
 
-// ListPages lists the pages that Wallfacer keeps for the workspace and those of its
+// ListPages lists the pages that Neutron keeps for the workspace and those of its
 // repositories, the one that changed last first.
 func (b *Board) ListPages(w http.ResponseWriter, r *http.Request) {
 	list, err := b.pagesIn(b.pages(), b.pages().Dir())
@@ -98,7 +98,7 @@ func (b *Board) pagesIn(pages page.Folder, folder string) ([]pageFile, error) {
 	return list, nil
 }
 
-// DeletePage deletes the page at ?path= for good, which is one that Wallfacer keeps.
+// DeletePage deletes the page at ?path= for good, which is one that Neutron keeps.
 func (b *Board) DeletePage(w http.ResponseWriter, r *http.Request) {
 	switch err := b.pages().Delete(r.URL.Query().Get("path")); {
 	case errors.Is(err, page.ErrNotFound):

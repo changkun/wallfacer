@@ -10,9 +10,9 @@ import (
 
 var (
 	unknownEndpoint = New(http.StatusNotFound, "unknown_endpoint",
-		"This server has no such endpoint. Reload the page, or update Wallfacer.")
+		"This server has no such endpoint. Reload the page, or update Neutron.")
 	methodNotAllowed = New(http.StatusMethodNotAllowed, "method_not_allowed",
-		"This server does not take this kind of request here. Reload the page, or update Wallfacer.")
+		"This server does not take this kind of request here. Reload the page, or update Neutron.")
 )
 
 // MountUnknown answers every address under /api/ that mux has no route for.

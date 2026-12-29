@@ -61,12 +61,12 @@ func TestProgram(t *testing.T) {
 	if !l.Timed() {
 		t.Error("its lines have times")
 	}
-	hint.Language, hint.Words = "de", []string{"Wallfacer", "Ben Ott"}
+	hint.Language, hint.Words = "de", []string{"Neutron", "Ben Ott"}
 	if _, err := l.Listen(t.Context(), sound, hint); err != nil {
 		t.Fatal(err)
 	}
 	calls := p.Calls(t)
-	for i, want := range []string{"-m " + p.Model + " -f * -l auto -oj -of * -np", "-m " + p.Model + " -f * -l de -oj -of * -np --prompt Wallfacer, Ben Ott"} {
+	for i, want := range []string{"-m " + p.Model + " -f * -l auto -oj -of * -np", "-m " + p.Model + " -f * -l de -oj -of * -np --prompt Neutron, Ben Ott"} {
 		call := slices.Clone(calls[i])
 		call[3], call[8] = "*", "*"
 		if got := strings.Join(call, " "); got != want {

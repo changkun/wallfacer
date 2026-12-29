@@ -1,4 +1,4 @@
-// The parts of the work that Wallfacer can do by itself. Each workspace has its
+// The parts of the work that Neutron can do by itself. Each workspace has its
 // own switches. watcher is what the server calls the part that does it, in the health it tells.
 import { computed } from 'vue';
 import { useRulesStore } from '../rules/rules';

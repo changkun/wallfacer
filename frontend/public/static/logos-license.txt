@@ -1,4 +1,4 @@
-The logos of the models, and of the programs that run them, in the console of Wallfacer
+The logos of the models, and of the programs that run them, in the console of Neutron
 (frontend/src/ui/logos.ts) are from Lobe Icons, https://github.com/lobehub/lobe-icons,
 under this license. The logos themselves belong to the companies that they stand for.
 

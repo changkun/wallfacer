@@ -5,14 +5,14 @@ import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { pageOf } from './nav';
 
-/** Titles the browser's tab with the running tasks, the page and the workspace: "(2) Schedule · demo · Wallfacer". */
+/** Titles the browser's tab with the running tasks, the page and the workspace: "(2) Schedule · demo · Neutron". */
 export function usePageTitle() {
   const route = useRoute();
   const tasks = useTaskStore();
   const workspaces = useWorkspacesStore();
   useHead(computed(() => {
     const running = tasks.counts.running;
-    const names = [pageOf(route)?.label, workspaces.activeName, 'Wallfacer'].filter(Boolean).join(' · ');
+    const names = [pageOf(route)?.label, workspaces.activeName, 'Neutron'].filter(Boolean).join(' · ');
     return { title: running > 0 ? `(${running}) ${names}` : names };
   }));
 }

@@ -34,7 +34,7 @@ func accepted(t *testing.T) *mailbox {
 func TestReturnToAgent(t *testing.T) {
 	b := accepted(t)
 	must(t, b.SetLandingStep(t.Context(), b.id, store.StepRebase),
-		b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
+		b.ReturnToAgent(t.Context(), b.id, fromNeutron(store.AboutConflict, "it does not fit"), true))
 	if task := b.task(); task.Status != store.TaskStatusInProgress || task.Landing.Step != "" || len(b.Line(t.Context())) != 0 {
 		t.Fatalf("status %q, landing %+v, line %v", task.Status, task.Landing, b.Line(t.Context()))
 	}
@@ -47,7 +47,7 @@ func TestReturnToAgent(t *testing.T) {
 
 	b = accepted(t)
 	before := b.task().Landing
-	must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
+	must(t, b.ReturnToAgent(t.Context(), b.id, fromNeutron(store.AboutConflict, "it does not fit"), true))
 	if _, err := b.GiveMessages(t.Context(), b.id, 3); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestLandingNeedsItsAcceptance(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := accepted(t)
-			must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
+			must(t, b.ReturnToAgent(t.Context(), b.id, fromNeutron(store.AboutConflict, "it does not fit"), true))
 			_, err := b.GiveMessages(t.Context(), b.id, 3)
 			must(t, err, b.MessagesRead(t.Context(), b.id), during(b))
 			if next, err := b.EndTurn(t.Context(), b.id, 5); next != store.TaskStatusWaiting || err != nil {
@@ -88,7 +88,7 @@ func TestLandingNeedsItsAcceptance(t *testing.T) {
 	}
 	t.Run("a person has to look first", func(t *testing.T) {
 		b := accepted(t)
-		must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), false))
+		must(t, b.ReturnToAgent(t.Context(), b.id, fromNeutron(store.AboutConflict, "it does not fit"), false))
 		if task := b.task(); task.Status != store.TaskStatusInProgress || task.Landing != nil {
 			t.Errorf("status %q, landing %+v", task.Status, task.Landing)
 		}
@@ -96,7 +96,7 @@ func TestLandingNeedsItsAcceptance(t *testing.T) {
 	t.Run("a person has written before the conflict", func(t *testing.T) {
 		b := accepted(t)
 		b.post(fromPerson("use a map"))
-		must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
+		must(t, b.ReturnToAgent(t.Context(), b.id, fromNeutron(store.AboutConflict, "it does not fit"), true))
 		if b.task().Landing != nil {
 			t.Error("the task lands without its person")
 		}
@@ -164,7 +164,7 @@ func TestStopLanding(t *testing.T) {
 func TestWaitForHost(t *testing.T) {
 	b := accepted(t)
 	first := b.task().Landing.AcceptedAt
-	must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true),
+	must(t, b.ReturnToAgent(t.Context(), b.id, fromNeutron(store.AboutConflict, "it does not fit"), true),
 		b.SetPull(t.Context(), b.id, "/repo", store.PullRef{ID: "P7", Number: 7, Head: "c1"}))
 	_, err := b.EndTurn(t.Context(), b.id, 5)
 	must(t, err, b.MessagesRead(t.Context(), b.id))

@@ -110,7 +110,7 @@ func TestBook_Keeps(t *testing.T) {
 		}
 	}
 
-	if _, err := b.Take("c1", rules.Given{Number: 5, Organization: "Acme", Rules: rules.Rules{Land: "by post"}}); err == nil || !strings.Contains(err.Error(), "this version of Wallfacer") {
+	if _, err := b.Take("c1", rules.Given{Number: 5, Organization: "Acme", Rules: rules.Rules{Land: "by post"}}); err == nil || !strings.Contains(err.Error(), "this version of Neutron") {
 		t.Errorf("a rule of a later version: %v", err)
 	}
 	joined = "c1"

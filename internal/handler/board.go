@@ -283,7 +283,7 @@ func (b *Board) record() workspace.Workspace {
 // The switches keep what a person has chosen. What follows says whether one counts: a rule
 // of the organization can be against it.
 
-// actOf has what Wallfacer does by itself while a switch is on, by its name in
+// actOf has what Neutron does by itself while a switch is on, by its name in
 // AutomationSwitches.
 var actOf = map[string]rules.Act{
 	"autoimplement": rules.Start, "repair": rules.Start, "revise": rules.Start,

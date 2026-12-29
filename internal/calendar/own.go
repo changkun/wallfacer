@@ -150,7 +150,7 @@ var _ Source = (*Own)(nil)
 
 // Calendars implements [Source].
 func (o *Own) Calendars(context.Context) ([]Calendar, error) {
-	return []Calendar{{ID: OwnCalendar, Name: "Wallfacer", Writable: true}}, nil
+	return []Calendar{{ID: OwnCalendar, Name: "Neutron", Writable: true}}, nil
 }
 
 // Events implements [Source].

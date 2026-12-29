@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	// unused is how long nobody has used Wallfacer when the person counts as away.
+	// unused is how long nobody has used Neutron when the person counts as away.
 	unused = 2 * time.Minute
 	// again is how long a messenger is left alone after it has failed, unless it says
 	// how long it wants.
@@ -42,7 +42,7 @@ type Later struct{ After time.Duration }
 func (l Later) Error() string { return "asked to wait " + l.After.String() }
 
 // Away sends the person what they have not seen: each notice since which nobody has used
-// Wallfacer, as soon as nobody has for two minutes. What waits is lost with the server; the
+// Neutron, as soon as nobody has for two minutes. What waits is lost with the server; the
 // console shows the same afterwards.
 type Away struct {
 	by Messenger

@@ -38,7 +38,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
 </script>
 
 <template>
-  <SettingsCard title="Wallfacer">
+  <SettingsCard title="Neutron">
     <template #icon><BrandMark :size="32" /></template>
     <div class="row"><span class="row-title">Version</span><span class="row-end">{{ version || 'Development build' }}</span></div>
     <LoadState :of="env" :lines="newer ? 5 : 2" failed="The settings could not be loaded.">
@@ -50,7 +50,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
               <a class="link" :href="newer.page" target="_blank" rel="noopener noreferrer">What's new <AppIcon name="external" :size="12" /></a>
             </span>
             <template v-if="newer.command">
-              <span class="row-help">Stop Wallfacer, run this command, then start it again.</span>
+              <span class="row-help">Stop Neutron, run this command, then start it again.</span>
               <CommandLine :command="newer.command" />
             </template>
           </span>
@@ -82,7 +82,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
         <div v-if="value.container_circuit.state !== 'closed'" class="row">
           <span class="row-main">
             <span class="row-title">New agents are paused</span>
-            <span class="row-help">Starting an agent failed {{ plural(value.container_circuit.failures, 'time') }} in a row. Wallfacer retries automatically.</span>
+            <span class="row-help">Starting an agent failed {{ plural(value.container_circuit.failures, 'time') }} in a row. Neutron retries automatically.</span>
           </span>
         </div>
         <div v-if="tasks" class="row"><span class="row-title">Tasks in open workspaces</span><span class="row-end about-tasks">{{ tasks }}</span></div>

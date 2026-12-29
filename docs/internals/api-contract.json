@@ -605,7 +605,7 @@
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/pages",
       "name": "DeletePage",
-      "description": "Delete a page that Wallfacer keeps for good; ?path= names it as the list does. One that begins its folder goes with all that is in there.",
+      "description": "Delete a page that Neutron keeps for good; ?path= names it as the list does. One that begins its folder goes with all that is in there.",
       "tags": [
         "files"
       ]

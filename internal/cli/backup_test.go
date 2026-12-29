@@ -21,7 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/joining/client"
 )
 
-// A person saves what they have while Wallfacer runs, loses it, and gets it back with
+// A person saves what they have while Neutron runs, loses it, and gets it back with
 // the server stopped. The key that is on the computer still opens the server.
 func TestCommand_BackupAndRestore(t *testing.T) {
 	if runtime.GOOS == "windows" {

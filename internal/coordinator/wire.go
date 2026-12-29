@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package coordinator implements the coordination plane: what `wallfacer web`
-// runs, and signed-in local Wallfacer instances connect to over a single
+// runs, and signed-in local Neutron instances connect to over a single
 // outbound WebSocket to share spec comments.
 //
 // This file defines the wire contract shared by the accept side (the

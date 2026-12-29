@@ -84,21 +84,21 @@ it('has the command that lets others in when the server takes only this computer
   const { becomes } = await open({ devices: [], ways: [], command });
   const copied = vi.fn(async () => {});
   vi.stubGlobal('navigator', { clipboard: { writeText: copied } });
-  expect(text()).toContain(`To connect over the network, stop Wallfacer and run${command}`);
+  expect(text()).toContain(`To connect over the network, stop Neutron and run${command}`);
   await press('Copy command');
   expect(copied).toHaveBeenCalledWith(command);
   expect(field('Custom address')).toBeTruthy();
   expect(text()).not.toContain('Show code');
   // An address of their own leads here without it.
   await becomes({ devices: [], ways: [{ by: 'own', address: 'https://board.example.com', encrypted: true }], command });
-  expect(text()).not.toContain('stop Wallfacer');
+  expect(text()).not.toContain('stop Neutron');
   expect(control('Show code')).toBeTruthy();
 });
 
 it('names no command when the server takes others and the computer is in no network', async () => {
   await open({ devices: [], ways: [] });
   expect(text()).toContain('Connect overNo network address found');
-  expect(text()).not.toContain('stop Wallfacer');
+  expect(text()).not.toContain('stop Neutron');
   expect(field('Custom address')).toBeTruthy();
 });
 

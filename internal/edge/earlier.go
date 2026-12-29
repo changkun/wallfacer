@@ -19,7 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/migrate"
 )
 
-// Convert brings what is stored at a place into the present form, unless a Wallfacer uses
+// Convert brings what is stored at a place into the present form, unless a Neutron uses
 // it that listens on addr.
 func Convert(ctx context.Context, p backup.Place, addr string) error {
 	due, err := migrate.Due(p)
@@ -32,7 +32,7 @@ func Convert(ctx context.Context, p backup.Place, addr string) error {
 	return migrate.Run(p)
 }
 
-// IsServed reports whether a Wallfacer that listens on addr uses a place, which is so when it
+// IsServed reports whether a Neutron that listens on addr uses a place, which is so when it
 // takes the key from there. Up to version 0.8 a server holds no lock on its folder, and one
 // that listens elsewhere is not noticed.
 func IsServed(ctx context.Context, p backup.Place, addr string) bool {

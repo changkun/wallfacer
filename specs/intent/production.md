@@ -25,7 +25,7 @@ dispatched_task_id: null
 
 # Production: What Happens After a Release Comes Back
 
-Wallfacer follows work until it is released. Then it stops looking. When the release
+Neutron follows work until it is released. Then it stops looking. When the release
 breaks something, a person learns of it elsewhere, looks for the change that did it, and
 types what they found into a new task.
 
@@ -36,7 +36,7 @@ release and which task an error came with, and makes a task of it with one press
 
 | Assumption | If it does not hold |
 |---|---|
-| Wallfacer runs on a laptop that sleeps and that nobody outside can reach | It asks, and nothing is sent to it. What happened while it slept is found when it wakes |
+| Neutron runs on a laptop that sleeps and that nobody outside can reach | It asks, and nothing is sent to it. What happened while it slept is found when it wakes |
 | Something already collects the errors: Sentry, a log, a monitoring service | Then only "does it answer" is known |
 | A trace names files of the repository, or something close to them | The error has its release, but no task |
 | A person decides what is worth a repair | Nothing starts by itself |
@@ -68,7 +68,7 @@ now?*
 | **Sentry** | Organization, key, and if they like project and environment | The unresolved errors of the last 14 days, at most 100 |
 | **Command** | `./ops/errors.sh` and the folder it runs in | What it prints |
 
-The command is the way for everything else, so that Wallfacer needs no code for each
+The command is the way for everything else, so that Neutron needs no code for each
 service. It prints one JSON object in each line and ends within 30 seconds:
 
 ```json
@@ -96,7 +96,7 @@ opened, from the [issue](https://docs.sentry.io/api/events/retrieve-an-issue/) a
 [newest event](https://docs.sentry.io/api/events/retrieve-an-issue-event/), for five errors
 with each answer. The key needs [`event:read`](https://docs.sentry.io/api/permissions/). The
 organization can be entered as the address of its page, which also says the host, for a
-server of one's own. Wallfacer writes nothing there: it does not resolve or assign anything.
+server of one's own. Neutron writes nothing there: it does not resolve or assign anything.
 
 The key is an `envconfig.Secret` with the name `production-<source>`: in the keyring, or in a
 file beside `.env`. It is deleted with the source and with the workspace.
@@ -121,7 +121,7 @@ three seconds for a slow source and then shows the answer from before.
 ## An error
 
 It has a name in its source, a title, the places in the code, how often it happened and for how
-many people, when first and last, and a link to its page. What Wallfacer adds:
+many people, when first and last, and a link to its page. What Neutron adds:
 
 **New** is an error that began after the source was connected. The others are counted, and listed
 on request.

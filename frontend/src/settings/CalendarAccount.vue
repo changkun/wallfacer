@@ -53,7 +53,7 @@ async function choose(what: 'rename' | 'remove') {
     const typed = (await dialog.prompt({ title: 'Rename', message: 'Name', initial: name, confirmLabel: 'Rename' }))?.trim();
     if (typed && typed !== name) await renaming.run(typed);
   } else if (await dialog.confirm({
-    title: `Remove “${name}”?`, message: 'Its events are removed from Wallfacer. The calendar itself does not change.', confirmLabel: 'Remove', danger: true,
+    title: `Remove “${name}”?`, message: 'Its events are removed from Neutron. The calendar itself does not change.', confirmLabel: 'Remove', danger: true,
   })) await removing.run();
 }
 </script>

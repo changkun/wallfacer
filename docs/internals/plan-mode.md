@@ -1,6 +1,6 @@
 # Plan Mode
 
-Plan is the part of Wallfacer where work is written down before an agent does it. This page explains how specs are stored and what states they go through, how a spec becomes a task and learns that the task is done, and how the chat with an agent works. The user's view is in the guides [Plan](../guide/plan.md) and [Chat](../guide/chat.md).
+Plan is the part of Neutron where work is written down before an agent does it. This page explains how specs are stored and what states they go through, how a spec becomes a task and learns that the task is done, and how the chat with an agent works. The user's view is in the guides [Plan](../guide/plan.md) and [Chat](../guide/chat.md).
 
 A **spec** is a Markdown file in the folder `specs/` of a repository. The files are the only place where specs are stored: there is no database and no cache of them. Whoever changes a file, by hand, with an agent or with git, changes the spec.
 

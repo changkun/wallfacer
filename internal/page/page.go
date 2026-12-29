@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package page knows the pages of a workspace: web pages and pictures that are made for a
-// person to look at. Those that are no part of a project are kept by Wallfacer, in the data
+// person to look at. Those that are no part of a project are kept by Neutron, in the data
 // of the workspace, so that they work with every repository and leave nothing in it.
 package page
 
@@ -66,12 +66,12 @@ func isFront(name string) bool {
 // A Folder has pages, and the files that they are made of.
 type Folder struct{ dir string }
 
-// Of returns the pages that Wallfacer keeps for the workspace whose data are in the folder
+// Of returns the pages that Neutron keeps for the workspace whose data are in the folder
 // data.
 func Of(data string) Folder { return Folder{filepath.Join(data, "pages")} }
 
 // In returns the pages of a repository. They are in the folder that people were told to have
-// them written into before Wallfacer kept any.
+// them written into before Neutron kept any.
 func In(repository string) Folder { return Folder{filepath.Join(repository, "artifacts")} }
 
 // Dir is where the pages are, as a whole path: an agent works in another folder than this

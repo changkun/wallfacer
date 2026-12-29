@@ -25,7 +25,7 @@ dispatched_task_id: null
 
 A prompt is not where work begins. It begins in a meeting, in a thought on the way home,
 in something that was promised for Thursday. Today a person carries all of that to
-Wallfacer by hand and in their own words, and what they forget is lost. Wallfacer should
+Neutron by hand and in their own words, and what they forget is lost. Neutron should
 be where work comes in, and should know enough to say what is next.
 
 This spec has the whole picture. Two others have the parts:
@@ -56,7 +56,7 @@ and [the map of the plan](../../docs/guide/plan-map.md) stays the picture of the
 
 ## Four levels of autonomy, with the same words everywhere
 
-| Level | Wallfacer | Changes something |
+| Level | Neutron | Changes something |
 |---|---|---|
 | **Remind** | Says that something is due | No |
 | **Prepare** | Reads and writes a text about it | No |
@@ -74,7 +74,7 @@ A calendar contains text of strangers: whoever knows an address can send an invi
 and it is in the calendar at once. The same holds for what somebody says in a meeting. Such
 text must not get to an agent that can run commands, only because it arrived.
 
-- **An agent that prepares or writes up has no tools.** Wallfacer collects the material and
+- **An agent that prepares or writes up has no tools.** Neutron collects the material and
   gives it as text; the agent answers with text. The worst that a hostile invitation can
   do is a wrong text. Where a harness cannot switch its tools off, it runs read-only in an
   empty folder, and the page for the settings says which ones that are.
@@ -98,14 +98,14 @@ there as a spec or a document, written for its readers.
 ## Assumptions
 
 - One person uses an edge. Their calendars have up to about 50 events a day.
-- They run Wallfacer on a computer that sleeps at night and is offline at times.
+- They run Neutron on a computer that sleeps at night and is offline at times.
 - Most meetings are calls on that computer, or in a room with it.
 
 ## Constraints
 
-- **Nothing here is needed to use Wallfacer.** Without a calendar, a microphone or a model
+- **Nothing here is needed to use Neutron.** Without a calendar, a microphone or a model
   for speech, everything that exists today works as before.
-- **No program of its own to install.** Wallfacer is one program without cgo, and the
+- **No program of its own to install.** Neutron is one program without cgo, and the
   console is a page in a browser. So the calendar of the Mac is read through a script that
   macOS brings, and sound is recorded by the browser.
 - **Nobody is recorded without knowing.** See [Notes](before-the-prompt/notes.md#recording).
@@ -132,7 +132,7 @@ Each one is useful without those after it. All are built since 2026-12-26.
 
 [GitHub](github.md) and the sign-in were written with "no calendar, no mail, no drive".
 Calendars are taken in now. Mail and files are not: a calendar says what is coming, which
-nothing else in Wallfacer knows, while both of the others are places where work already
+nothing else in Neutron knows, while both of the others are places where work already
 was. That can be looked at again when the notes are in use.
 
 ## Not in this spec

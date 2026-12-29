@@ -293,8 +293,8 @@ const SPEECH = {
 
 // Daily backups whose disk is not connected today.
 const BACKUPS = {
-  folder: '/Volumes/Safe/Wallfacer', daily: true, fault: 'gone', failed_at: new Date(Date.now() - 40 * 60_000).toISOString(),
-  last: { file: '/Volumes/Safe/Wallfacer/wallfacer-studio-daily-2026-12-24-090300.zip', at: new Date(Date.now() - 49 * 3_600_000).toISOString(), bytes: 48_211_904, files: 1312 },
+  folder: '/Volumes/Safe/Neutron', daily: true, fault: 'gone', failed_at: new Date(Date.now() - 40 * 60_000).toISOString(),
+  last: { file: '/Volumes/Safe/Neutron/wallfacer-studio-daily-2026-12-24-090300.zip', at: new Date(Date.now() - 49 * 3_600_000).toISOString(), bytes: 48_211_904, files: 1312 },
 };
 
 const now = () => new Date().toISOString();

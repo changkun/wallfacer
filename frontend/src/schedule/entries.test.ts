@@ -7,7 +7,7 @@ import { eventEntries, hoursOf, onDay, placed, runEntries, taskEntries, type Ent
 const at = (day: number, hour = 0, minute = 0) => new Date(2027, 0, day, hour, minute).getTime();
 const anEvent = (title: string, start: number, end: number, over: Partial<PlannedEvent> = {}): PlannedEvent =>
   ({ calendar: 'own', uid: title, title, start: withOffset(start), end: withOffset(end), ...over });
-const entries = (...events: PlannedEvent[]) => eventEntries({ calendars: [{ id: 'own', account: '', name: 'Wallfacer' }], events });
+const entries = (...events: PlannedEvent[]) => eventEntries({ calendars: [{ id: 'own', account: '', name: 'Neutron' }], events });
 const titles = (list: Entry[]) => list.map((e) => e.title);
 
 describe('the entries of a day', () => {

@@ -27,9 +27,9 @@ var (
 	failGitHubRateLimit = newFailure(http.StatusTooManyRequests, "github_rate_limit",
 		"GitHub's request limit is reached. Try again later.")
 	failGitHubForbidden = newFailure(http.StatusForbidden, "github_forbidden",
-		"Wallfacer has no access to do this in the repository. Add the repository in Settings › GitHub, or ask its owner.")
+		"Neutron has no access to do this in the repository. Add the repository in Settings › GitHub, or ask its owner.")
 	failGitHubNotFound = newFailure(http.StatusNotFound, "github_not_found",
-		"The repository was not found on GitHub, or Wallfacer has no access to it. Add it in Settings › GitHub.")
+		"The repository was not found on GitHub, or Neutron has no access to it. Add it in Settings › GitHub.")
 	failGitHubRefused = newFailure(http.StatusConflict, "github_refused",
 		"GitHub rejected the request. A pull request needs a pushed branch with new commits.")
 	failGitHubNoApp = newFailure(http.StatusConflict, "github_no_app",

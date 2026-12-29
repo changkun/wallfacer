@@ -212,7 +212,7 @@ windows.
 
 ## Decisions
 
-- The rail belongs to Wallfacer, and the session behind it (`stores/auth.ts`).
+- The rail belongs to Neutron, and the session behind it (`stores/auth.ts`).
 - Settings, Analytics and Docs stand in the menu at the foot and not in the list, because
   they are opened now and then, and the pages of the work all day. The button
   says "Settings and docs" to somebody who is not signed in, so that they are

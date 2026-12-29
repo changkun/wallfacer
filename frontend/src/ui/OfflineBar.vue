@@ -9,7 +9,7 @@ const connection = useConnection();
 
 <template>
   <p v-if="connection.offline" class="offline frost" role="status">
-    <AppIcon name="warning" /> No connection to Wallfacer. Reconnecting…
+    <AppIcon name="warning" /> No connection to Neutron. Reconnecting…
   </p>
 </template>
 

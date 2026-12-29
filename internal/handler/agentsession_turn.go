@@ -60,12 +60,12 @@ type agentTurn struct {
 	project string // what the agent is told of the project,
 	notes   string // of the notes,
 	tasks   string // and of the tasks that it has proposed
-	steps   string // the commands that Wallfacer has carried out since its last answer
+	steps   string // the commands that Neutron has carried out since its last answer
 
 	finishes *finishedSpec // set by the command that finishes a spec
 }
 
-// answerMessage does what a message asks for: Wallfacer itself, when it is a command that needs no
+// answerMessage does what a message asks for: Neutron itself, when it is a command that needs no
 // agent, and the agent otherwise.
 func (b *Board) answerMessage(ctx context.Context, t agentTurn) {
 	defer func() {
@@ -323,7 +323,7 @@ func (t agentTurn) changePrompt(ctx context.Context, prompt string) (int, error)
 	return change.Round, err
 }
 
-// note is what Wallfacer says about the message.
+// note is what Neutron says about the message.
 func (t agentTurn) note(text string) agentsession.Message {
 	return agentsession.Note(text, t.focusedSpec, t.focusedTask)
 }
@@ -346,7 +346,7 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 
 	t.takeNewSpecs()
 
-	written := t.writtenSpecs(ctx) // by the agent, so before Wallfacer changes one
+	written := t.writtenSpecs(ctx) // by the agent, so before Neutron changes one
 	finished, change := t.finishSpec()
 	for _, specs := range written {
 		var generate agentsession.CommitMessageGenerator

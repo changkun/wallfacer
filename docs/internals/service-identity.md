@@ -1,6 +1,6 @@
 # Sandbox Proxy Identity
 
-This page explains a small proxy in the server, through which an agent in a sandbox elsewhere could reach a model provider without holding the provider's key, and what a caller has to present. Agents of Wallfacer run as processes on the server's own computer and do not use it. No part of this repository creates the token that it asks for.
+This page explains a small proxy in the server, through which an agent in a sandbox elsewhere could reach a model provider without holding the provider's key, and what a caller has to present. Agents of Neutron run as processes on the server's own computer and do not use it. No part of this repository creates the token that it asks for.
 
 A sandbox runs code that nobody has checked, so a provider key inside it could be taken. The proxy keeps the key. The sandbox sends its model requests to the proxy with a token of its own, the proxy checks the token, puts the real key in its place, and passes the request on. The answer is streamed back.
 

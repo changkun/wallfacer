@@ -84,11 +84,11 @@ it('keeps the computer awake or not, and says why it cannot', async () => {
 
 it('leaves the switch off where the computer cannot be kept awake', async () => {
   await open('/settings', {
-    'GET /api/env': { ...ENV, keep_awake: false }, 'PUT /api/env': new Refusal(503, 'This computer cannot be kept awake by Wallfacer.', 'settings_awake'),
+    'GET /api/env': { ...ENV, keep_awake: false }, 'PUT /api/env': new Refusal(503, 'This computer cannot be kept awake by Neutron.', 'settings_awake'),
   });
   await press('Prevent sleep');
   expect(control('Prevent sleep').getAttribute('aria-checked')).toBe('false');
-  expect(useToastStore().toasts.map((t) => t.message).join()).toContain('This computer cannot be kept awake by Wallfacer.');
+  expect(useToastStore().toasts.map((t) => t.message).join()).toContain('This computer cannot be kept awake by Neutron.');
 });
 
 it.each([

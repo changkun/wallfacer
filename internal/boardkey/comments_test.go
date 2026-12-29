@@ -100,7 +100,7 @@ func TestTheKeysForComments(t *testing.T) {
 	if fourth := renew(t, other, third.Present()); !slices.Equal(fourth.Keys[1:], third.Keys) {
 		t.Errorf("the keys before the one of another folder are %v, want %v", fourth.Keys[1:], third.Keys)
 	}
-	if by := git(t, host, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%T", commentsRef); by != "Wallfacer <wallfacer@localhost>|Wallfacer <wallfacer@localhost>|"+git(t, host, "mktree") {
+	if by := git(t, host, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%T", commentsRef); by != "Neutron <wallfacer@localhost>|Neutron <wallfacer@localhost>|"+git(t, host, "mktree") {
 		t.Errorf("the commit says %s", by)
 	}
 }

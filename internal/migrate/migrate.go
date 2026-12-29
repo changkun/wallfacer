@@ -39,11 +39,11 @@ type number struct {
 	Format int `json:"format"`
 }
 
-// ErrNewer is that a later version of Wallfacer has used the folder.
-var ErrNewer = errors.New("a newer version of Wallfacer has used this folder; update this one")
+// ErrNewer is that a later version of Neutron has used the folder.
+var ErrNewer = errors.New("a newer version of Neutron has used this folder; update this one")
 
-// ErrInUse is that another Wallfacer uses the folder while something in it has to change.
-var ErrInUse = errors.New("another Wallfacer uses this folder; stop it, then try again")
+// ErrInUse is that another Neutron uses the folder while something in it has to change.
+var ErrInUse = errors.New("another Neutron uses this folder; stop it, then try again")
 
 // Run brings what is stored at a place into the present form. When it has that already, this
 // is the reading of a few small files. A fault is no reason to go on: the rest of the server
@@ -75,7 +75,7 @@ func run(p backup.Place, of func(*migration) []part) error {
 		return fmt.Errorf("%s: %w", m.Config, ErrInUse)
 	}
 	if err != nil {
-		logger.Main.Warn("nothing keeps another Wallfacer from using the folder meanwhile", "error", err)
+		logger.Main.Warn("nothing keeps another Neutron from using the folder meanwhile", "error", err)
 	}
 	defer lock.Close()
 	for _, part := range due {

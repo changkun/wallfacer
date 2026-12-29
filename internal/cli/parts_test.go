@@ -12,7 +12,7 @@ import (
 
 const module = "latere.ai/x/wallfacer/"
 
-// The two parts of Wallfacer, see specs/cloud/local-edge-and-server.md.
+// The two parts of Neutron, see specs/cloud/local-edge-and-server.md.
 const (
 	edge   = module + "internal/edge"
 	server = module + "internal/server"
@@ -112,7 +112,7 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 		module + "internal/testenv",     // keeps tests away from the login of the machine
 	}
 	// The harnesses read the payload of the token that Codex keeps for itself, to
-	// tell when it ends. That is no sign-in to Wallfacer.
+	// tell when it ends. That is no sign-in to Neutron.
 	allowed := map[string]string{module + "internal/harness": "latere.ai/x/pkg/authkit/jwt"}
 	for pkg, imports := range all {
 		if !strings.HasPrefix(pkg, module) || slices.ContainsFunc(outside, func(part string) bool { return inPart(pkg, part) }) {

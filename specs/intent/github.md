@@ -25,7 +25,7 @@ dispatched_task_id: null
 
 # GitHub: Connection, Pull Requests, Checks and Reviews
 
-A person connects their GitHub account once. From then on Wallfacer knows what GitHub
+A person connects their GitHub account once. From then on Neutron knows what GitHub
 knows about a repository, and what happens there comes back: a failed check and a review
 reach the agent that did the work, a merge ends the task, and the task says when its work
 is in production.
@@ -59,7 +59,7 @@ the platform.
 
 | | Sign-in | Connection |
 |---|---|---|
-| Answers | Who is this? | What may Wallfacer do with this account? |
+| Answers | Who is this? | What may Neutron do with this account? |
 | Needed | On a server for a team | Also by one person without any sign-in |
 | Asks GitHub for | Nothing but the name | The permissions below |
 | Is kept | A session, by the server | A token, by the edge |
@@ -75,12 +75,12 @@ stay on the edge.
 given to chosen repositories, has a permission for each kind of thing, and its token
 reaches only
 [what both the person and the app may reach](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app).
-What Wallfacer does there carries the person's name, which is right: they accepted the
+What Neutron does there carries the person's name, which is right: they accepted the
 work.
 
 **With a code.** The console shows a code, the person enters it on github.com and
 chooses the repositories. This is GitHub's device flow. It needs no address that GitHub
-could reach and no secret in the program, and it works when Wallfacer runs on another
+could reach and no secret in the program, and it works when Neutron runs on another
 machine. GitHub advises it for programs on a command line only, which is what
 `wallfacer run` is.
 
@@ -106,7 +106,7 @@ sign-in, and an edge that joins that server is told its id.
 | Actions | Write | Logs of a failed job, and running it again |
 | Issues | Read | [A task that starts from one](issues.md) |
 
-Pushing a branch stays plain git with the person's own credentials. So Wallfacer needs
+Pushing a branch stays plain git with the person's own credentials. So Neutron needs
 no permission for workflow files, and a push works or fails as it does in a terminal.
 
 **Agents do not get the token.** It is in no environment variable, no file they are
@@ -150,7 +150,7 @@ type PullRef struct {
 ```
 
 - **Its text** is the commit message and what was tested. No agent is asked for it. The
-  person can change it on GitHub, and Wallfacer does not write over it.
+  person can change it on GitHub, and Neutron does not write over it.
 - **The branch grows, it is not rewritten.** After the first push the target is merged
   into the branch instead of rebasing it, so no push has to be forced and reviews keep
   their place. The repository decides whether its history gets one commit from it.
@@ -206,7 +206,7 @@ The task and the shipping page have one button, by what the repository allows:
 | Neither | Merge | Merges now, or shows GitHub's reason |
 
 With *pull request that merges itself* the same is done without a press, once for each
-last commit. Wallfacer has no rules of its own for approvals and checks: GitHub knows those
+last commit. Neutron has no rules of its own for approvals and checks: GitHub knows those
 of the repository, and two places that know them would come to disagree. Three things are
 not left to it, because GitHub would merge at once where a repository has no rules:
 
@@ -246,7 +246,7 @@ GitHub knows deployments: an environment, a commit and a state. Actions writes t
 job with an `environment`, and other systems can too. A job that waits for an approval is
 shown as that, with a link to the place where it is given.
 
-Wallfacer does not deploy, and does not take a deployment back.
+Neutron does not deploy, and does not take a deployment back.
 
 ## How it is watched
 
@@ -307,7 +307,7 @@ on them a little:
 | Remove GitHub | No connection until the platform has a connector | Dropped |
 | Platform-native | Four decisions, the fourth is to remove GitHub | It was dropped, and later the others were replaced or dropped, too |
 | [Landing queue](landing-queue.md) | Pull requests stay out | They are a way to land |
-| GitHub integration | Wallfacer borrows the connection of latere.ai | It has its own |
+| GitHub integration | Neutron borrows the connection of latere.ai | It has its own |
 | GitHub integration | GitHub is a fact on a task and no page | A page for shipping, with or without GitHub, which is not a copy of its lists |
 
 ## Steps
@@ -369,7 +369,7 @@ Against a stand-in for GitHub, and a bare repository as its git side:
 ## Open questions
 
 1. **Who owns the public app?** It has to be registered once at GitHub by a person.
-   Suggested: an app named Wallfacer of its own, beside the one of Latere, so that people
+   Suggested: an app named Neutron of its own, beside the one of Latere, so that people
    see what they allow and to whom.
 2. **Does the connection over latere.ai stay as a second way?** Suggested: no. Whoever
    uses it connects once more. Two ways to one token would have to be kept in step.

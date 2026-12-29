@@ -226,7 +226,7 @@ func TestWhatLeaves_OfAWorkspaceThatIsShown(t *testing.T) {
 	}
 }
 
-// A notice can reach Slack. It has the title of a task, and why it waits in words of Wallfacer.
+// A notice can reach Slack. It has the title of a task, and why it waits in words of Neutron.
 func TestWhatLeaves_InANotice(t *testing.T) {
 	for status, want := range map[store.TaskStatus][]string{
 		store.TaskStatusWaiting: {"Landing.Stop.Text", "Title"},

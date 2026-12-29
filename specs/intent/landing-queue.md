@@ -126,7 +126,7 @@ back to step 2.
 | Ahead, by commits of the person or of chats about specs | The local one. They are pushed along, as today |
 | Both have commits of their own | Nothing yet. The line of this repository stops and asks once: "Nothing lands on `main`: it has 2 commits here that are not on the remote, which has 5 others." with *Rebase my commits* |
 
-Wallfacer does not rewrite commits of a person without asking. There is no button for
+Neutron does not rewrite commits of a person without asking. There is no button for
 "I will do it", because it would do nothing: the server looks every 30 seconds whether
 the two sides fit together again. A remote that does not answer stops the line in the
 same way, and is asked again after 30 seconds or with *Ask again*.

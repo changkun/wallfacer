@@ -6,7 +6,7 @@ This page explains how to start the app from the working copy of a task, so that
 
 ## Starting the app
 
-Open a task that has worked and choose **Preview**. The first time in a workspace, Wallfacer suggests a start command from the files of your repositories:
+Open a task that has worked and choose **Preview**. The first time in a workspace, Neutron suggests a start command from the files of your repositories:
 
 | File | Suggestion |
 |---|---|
@@ -18,7 +18,7 @@ Open a task that has worked and choose **Preview**. The first time in a workspac
 
 **Start** saves the suggestion and starts the app. **Edit…** lets you change it first. The start command applies to all tasks of the workspace. You can change it later in the [workspace settings](workspaces.md#changing-one) under **Start command**.
 
-The app runs from the working copy, with everything that the agent has changed. Wallfacer starts it only when you press a button. It runs with your rights on your computer, as the tests of the task do.
+The app runs from the working copy, with everything that the agent has changed. Neutron starts it only when you press a button. It runs with your rights on your computer, as the tests of the task do.
 
 | Field | What to enter |
 |---|---|
@@ -55,7 +55,7 @@ A card on the board says when the app of its task runs. A press on it opens the 
 
 What the agent starts by itself, such as a server in the background, ends with its turn. A preview goes on.
 
-A preview ends with **Stop**, when the task is merged, cancelled or deleted, after eight hours, and when Wallfacer stops. At most six run at the same time.
+A preview ends with **Stop**, when the task is merged, cancelled or deleted, after eight hours, and when Neutron stops. At most six run at the same time.
 
 If the app exits by itself, the preview keeps its output until you restart or close it.
 
@@ -64,8 +64,8 @@ If the app exits by itself, the preview keeps its output until you restart or cl
 - **Files that the app writes** into the working copy become part of the change, unless git ignores them. Look at **Changes** before you accept the work.
 - **Cookies are shared** by all pages of `localhost`. When you sign in to the app in one preview, you may be signed in or out in another one.
 - **A page can refuse to be shown inside another page.** The preview then offers a tab for it.
-- **On another computer** the page cannot be shown, because it is at the `localhost` of the computer that runs Wallfacer. You see the output there.
-- **A database** or another service that the app needs is not started for you. You can start it as **Setup command**, for example with `docker compose up -d db`. Wallfacer does not stop it.
+- **On another computer** the page cannot be shown, because it is at the `localhost` of the computer that runs Neutron. You see the output there.
+- **A database** or another service that the app needs is not started for you. You can start it as **Setup command**, for example with `docker compose up -d db`. Neutron does not stop it.
 
 ## See also
 

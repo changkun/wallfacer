@@ -275,8 +275,8 @@ func (s Server) read(answer reply, into any) error {
 	return nil
 }
 
-// stranger is the error for an answer that Wallfacer does not give. Whatever
+// stranger is the error for an answer that Neutron does not give. Whatever
 // stands in front of a server answers in its own form while the server is away.
 func (s Server) stranger(answer reply) error {
-	return &Away{fmt.Errorf("%s does not answer as a server of Wallfacer does (%d %s)", s, answer.status, http.StatusText(answer.status))}
+	return &Away{fmt.Errorf("%s does not answer as a server of Neutron does (%d %s)", s, answer.status, http.StatusText(answer.status))}
 }

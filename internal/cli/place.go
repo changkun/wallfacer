@@ -13,7 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
-// ConfigDir returns the folder in which everything of Wallfacer is, unless a command is told
+// ConfigDir returns the folder in which everything of Neutron is, unless a command is told
 // another one.
 func ConfigDir() string {
 	if named := os.Getenv("WALLFACER_HOME"); named != "" {
@@ -22,7 +22,7 @@ func ConfigDir() string {
 	return usualConfigDir()
 }
 
-// usualConfigDir returns the folder of a Wallfacer that is told no other one.
+// usualConfigDir returns the folder of a Neutron that is told no other one.
 func usualConfigDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -35,12 +35,12 @@ func usualConfigDir() string {
 func whole(path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		logger.Fatal("find the folder of Wallfacer", "error", err)
+		logger.Fatal("find the folder of Neutron", "error", err)
 	}
 	return abs
 }
 
-// placeFlags adds the flags that say where the things of a Wallfacer are, and returns what
+// placeFlags adds the flags that say where the things of a Neutron are, and returns what
 // they say, which is known once they were read. Without them it is configDir.
 func placeFlags(fs *flag.FlagSet, configDir string) func() backup.Place {
 	home := homeFlag(fs)
@@ -50,7 +50,7 @@ func placeFlags(fs *flag.FlagSet, configDir string) func() backup.Place {
 }
 
 func homeFlag(fs *flag.FlagSet) *string {
-	return fs.String("home", "", "`folder` for everything that Wallfacer keeps, or WALLFACER_HOME (default ~/.wallfacer)")
+	return fs.String("home", "", "`folder` for everything that Neutron keeps, or WALLFACER_HOME (default ~/.wallfacer)")
 }
 
 func envFileFlag(fs *flag.FlagSet) *string {

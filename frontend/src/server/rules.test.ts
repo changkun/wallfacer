@@ -104,9 +104,9 @@ it('say which computers have them', async () => {
   await rules('acme', { ...about }, { computers: [computer(), computer({ id: 'c2', name: 'attic', current: false }), computer({ id: 'c3', name: 'old', version: '', current: false })] });
   const card = document.querySelector('[aria-label="Computers"]')!;
   expect([...card.querySelectorAll('.row')].map((r) => r.textContent)).toEqual([
-    expect.stringMatching(/^studio · BoWallfacer 0\.9\.0 · last seen .*Up to date$/),
-    expect.stringMatching(/^attic · BoWallfacer 0\.9\.0 · last seen .*Outdated rules$/),
-    expect.stringMatching(/^old · BoUpdate Wallfacer there.*No rules$/),
+    expect.stringMatching(/^studio · BoNeutron 0\.9\.0 · last seen .*Up to date$/),
+    expect.stringMatching(/^attic · BoNeutron 0\.9\.0 · last seen .*Outdated rules$/),
+    expect.stringMatching(/^old · BoUpdate Neutron there.*No rules$/),
   ]);
 });
 

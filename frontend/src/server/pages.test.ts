@@ -18,9 +18,9 @@ it('has no schedule and no shipping, and leads to neither', async () => {
 
 it('has the mark in its bar as one control, which leads to the start', async () => {
   const { at } = await open('/account', { 'GET /api/me/identities': [], 'GET /api/me/computers': [] });
-  const mark = control('Wallfacer', document.querySelector('header')!);
+  const mark = control('Neutron', document.querySelector('header')!);
   expect(mark.querySelectorAll('button, a')).toHaveLength(0);
-  await press('Wallfacer', document.querySelector('header')!);
+  await press('Neutron', document.querySelector('header')!);
   expect(at()).toBe('/o/acme'); // that of the one organization that was open last
 });
 

@@ -64,7 +64,7 @@ function header(text: Text, root: string, start: boolean, active?: string): stri
   const here = (name: string) => (active === name ? ' aria-current="page"' : '');
   const english = text.english && `<span class="roomy">${text.english}</span>`;
   return `<header class="top"><div class="wide">
-<a class="brand" href="${root}${text.path}"><span class="brand-mark" aria-hidden="true">${brand}</span><span>Wallfacer</span></a>
+<a class="brand" href="${root}${text.path}"><span class="brand-mark" aria-hidden="true">${brand}</span><span>Neutron</span></a>
 <nav>
 <a href="${root}docs/"${here('guide')}>${text.nav.guide}${english}</a>
 <a class="roomy" href="${root}changelog/"${here('changelog')}>${text.nav.changelog}${english}</a>
@@ -79,7 +79,7 @@ function footer(text: Text, root: string): string {
   const { footer: f } = text;
   return `<footer class="bottom"><div class="wide">
 <p>${f.by} <a href="https://changkun.de">${f.author}</a></p>
-<nav aria-label="Wallfacer">
+<nav aria-label="Neutron">
 <span><a href="${root}docs/">${f.guide}</a>${text.english}</span>
 <span><a href="${root}docs/internals/">${f.reference}</a>${text.english}</span>
 <span><a href="${root}changelog/">${f.changelog}</a>${text.english}</span>

@@ -1,6 +1,6 @@
 # Data & Storage
 
-This page tells you where Wallfacer keeps its tasks, what a task consists of, and what always holds when one is read or written. Read it before you add a field to a task, a file next to `task.json`, or a write method to the store.
+This page tells you where Neutron keeps its tasks, what a task consists of, and what always holds when one is read or written. Read it before you add a field to a task, a file next to `task.json`, or a write method to the store.
 
 Everything is a file. There is no database on a person's own machine. The package `internal/store` holds one workspace: all of its tasks in memory, and each one in a directory of its own on disk. Reads are answered from memory, and every change goes to disk first. The package comment in `internal/store/doc.go` is a good place to start reading, `internal/store/models.go` defines the data, and `internal/store/store.go` has the store itself.
 
@@ -8,7 +8,7 @@ Two kinds of data live elsewhere. The coordination server, which a team can shar
 
 ## Where the Files Are
 
-`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `WALLFACER_HOME`, else `~/.wallfacer`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Wallfacer. On these pages `~/.wallfacer` stands for that folder.
+`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `WALLFACER_HOME`, else `~/.wallfacer`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Neutron. On these pages `~/.wallfacer` stands for that folder.
 
 Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.wallfacer/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.wallfacer`.
 
@@ -75,7 +75,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees`, `LastFetchError`, `LastFetchErrorAt` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
 | Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done. |
 | Hooks | `Hooks` | The last run of each hook in each folder, with the files that it ran on, see [The Runs](hooks.md#the-runs). |
-| Outside | `About`, `IssueOutcome` | `About` names the issue or the error that the task is for. `IssueOutcome` is what became of an issue that Wallfacer has to close itself, see [A Task for an Issue](shipping.md#closing-it). It belongs to the last landing and goes when the task goes on. |
+| Outside | `About`, `IssueOutcome` | `About` names the issue or the error that the task is for. `IssueOutcome` is what became of an issue that Neutron has to close itself, see [A Task for an Issue](shipping.md#closing-it). It belongs to the last landing and goes when the task goes on. |
 | Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
 | Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
 | Routine | `RoutineIntervalSeconds`, `RoutineDaily`, `RoutineSetAt`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`, which has either an interval or a time of day. See [Automation](automation.md#routines). |
@@ -177,7 +177,7 @@ The numbers start again each time the store is opened. `OpenID` identifies one o
 - **The folder is made before an agent starts** and is in `Request.Writable`. Codex lets its agent write only into folders that it was given, and takes one only when it is there. Cursor has no option for that.
 - **What belongs to a page is no page.** `Folder.List` marks as `Part` what is in a folder with an `index.html`, and pictures in a folder with a web page. The parts are in the answer all the same, because one that is opened from the list of the files is shown by a browser too.
 - **The folder `artifacts/` of each repository is read as well** (`page.In`), since earlier versions had the pages there. Files lists its web pages and not its pictures, because a project can have a folder of this name for the results of a build. They are never deleted by the server.
-- **The explorer opens files of the folder** beside those of the workspace (`opensFilesOf`), for the source of a page. It makes no commit there, also when the data of Wallfacer lie in a repository, as they do for a person who keeps the home folder in one.
+- **The explorer opens files of the folder** beside those of the workspace (`opensFilesOf`), for the source of a page. It makes no commit there, also when the data of Neutron lie in a repository, as they do for a person who keeps the home folder in one.
 
 The addresses at which a browser shows a page are in [API & Transport](api-and-transport.md#pages).
 
@@ -267,7 +267,7 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 **A new file is saved by default.** `leftOut` in `place.go` names what stays out: what can be made again, what belongs to this computer, and secrets. Whoever adds a file with a secret to the folder either gives it the ending `.secret`, which `envconfig.Secret` does, or names it there. Only then is it in no backup. For a secret in the keyring, add its name to `SecretNames` in `internal/edge/secretnames.go`; the keyring cannot be listed, so `--with-secrets` would miss it.
 
-**Of `.env` only known settings are saved.** `envconfig.Portable` takes those that it knows and that open no account. A line that Wallfacer does not know can be a secret of the person.
+**Of `.env` only known settings are saved.** `envconfig.Portable` takes those that it knows and that open no account. A line that Neutron does not know can be a secret of the person.
 
 **Consistent while the server runs.** Files are replaced as a whole or only grow, so each one can be read at any time. Two files can be from moments that lie seconds apart, as after a crash. Packing the events of a task removes files while they are read; a folder in which that happens is listed again, until everything in its list was there.
 
@@ -305,7 +305,7 @@ Only `internal/migrate` knows the forms of earlier versions. It converts everyth
 - **Each step looks at what is in a file**, not at the version that wrote it. Doing it again changes nothing, so it can be cut short. The number is written last.
 - **What is replaced or removed is kept** in `before-migration-<time>/` in the same folder, at its path. Of the settings only the lines that went are there, because the others can be keys. What goes from the keyring of the system is not kept, because whoever uses it wants no secret in a file. No backup contains this folder, and nothing deletes it.
 - **A failure ends the start.** The rest of the server cannot read an earlier form. Only what is in a locked keyring waits for the next start.
-- **It has the folder alone**, by the [lock that a restore takes](#restoring). While another Wallfacer runs, it ends with `ErrInUse`. Up to version 0.8 a server holds no lock, so `edge.IsServed` asks at the address where this one would listen, with the key of the folder. `wallfacer restore` asks too. One that listens elsewhere is not noticed.
+- **It has the folder alone**, by the [lock that a restore takes](#restoring). While another Neutron runs, it ends with `ErrInUse`. Up to version 0.8 a server holds no lock, so `edge.IsServed` asks at the address where this one would listen, with the key of the folder. `wallfacer restore` asks too. One that listens elsewhere is not noticed.
 - **The steps name fields as text** and do not use the types of other packages, because those change later and the earlier forms do not.
 
 To change a form:

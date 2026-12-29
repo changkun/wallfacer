@@ -42,7 +42,7 @@ func openPage(t *testing.T, b *Board, address string) *httptest.ResponseRecorder
 	return callRoute(t, b.ServePage, http.MethodGet, "/", "", "ticket", ticket, "path", path)
 }
 
-// TestPages_OfAWorkspace lists the pages that Wallfacer keeps beside those of every
+// TestPages_OfAWorkspace lists the pages that Neutron keeps beside those of every
 // repository, which released versions had in the folder artifacts, and opens them.
 func TestPages_OfAWorkspace(t *testing.T) {
 	t.Parallel()
@@ -137,7 +137,7 @@ func TestServePage_OnlyWhatAPageIsMadeOf(t *testing.T) {
 	wantResponse(t, openPage(t, b, "/page/invented/month/style.css"), http.StatusNotFound, "not valid any more")
 }
 
-// TestDeletePage deletes a page that Wallfacer keeps, and none of a repository.
+// TestDeletePage deletes a page that Neutron keeps, and none of a repository.
 func TestDeletePage(t *testing.T) {
 	t.Parallel()
 	app := t.TempDir()
@@ -156,7 +156,7 @@ func TestDeletePage(t *testing.T) {
 	}
 }
 
-// TestExplorer_OpensPages reads and saves the source of a page that Wallfacer keeps like that
+// TestExplorer_OpensPages reads and saves the source of a page that Neutron keeps like that
 // of any file. No commit is made, although the data can lie in a repository, as in the home
 // folder of a person who keeps their settings in one.
 func TestExplorer_OpensPages(t *testing.T) {

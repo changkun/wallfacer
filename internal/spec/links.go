@@ -37,7 +37,7 @@ var schemeRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
 // another, which can be the same.
 //
 // A link that led nowhere stays as it is. It may be one that was written before the file went to
-// the archive, by a Wallfacer that did not change links, and be right again when it is back.
+// the archive, by a Neutron that did not change links, and be right again when it is back.
 func (l links) destination(destination, was, now string) string {
 	file, rest := destination, ""
 	if i := strings.IndexAny(destination, "?#"); i >= 0 {

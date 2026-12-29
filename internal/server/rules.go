@@ -33,7 +33,7 @@ type RuledComputer struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Person string `json:"person"` // the name
-	// Version is that of its Wallfacer. It is empty for one that has never asked for the
+	// Version is that of its Neutron. It is empty for one that has never asked for the
 	// rules, because it is too old or has not connected since.
 	Version string    `json:"version"`
 	Current bool      `json:"current"` // it has the rules as they are

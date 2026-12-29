@@ -1,7 +1,7 @@
-# Contributing to Wallfacer
+# Contributing to Neutron
 
-This guide is for developers and contributors working on Wallfacer itself. If
-you only want to *use* Wallfacer, start with the [User Manual](docs/guide/usage.md).
+This guide is for developers and contributors working on Neutron itself. If
+you only want to *use* Neutron, start with the [User Manual](docs/guide/usage.md).
 
 ## Orientation
 
@@ -40,14 +40,14 @@ A plain `go build` skips the checks, and CI runs them.
 
 ## Writing
 
-Every sentence Wallfacer emits or carries is written for one reader, and the
+Every sentence Neutron emits or carries is written for one reader, and the
 register follows the reader:
 
 - User, a person or a coding harness: CLI output, API error `message`, the
   frontend copy, the User Manual under `docs/guide/`. Short and plain: what
   happened and what to do next, naming a command or a page, never a package,
   a function, a table, or a Kubernetes object.
-- Contributor, someone changing Wallfacer: specs, this file, package
+- Contributor, someone changing Neutron: specs, this file, package
   documentation, commit messages, source comments. Precise, in the project's
   own terms, with the reason a design is what it is.
 - Developer, someone debugging a running system: logs, traces, task events,

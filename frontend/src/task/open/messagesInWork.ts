@@ -1,5 +1,5 @@
 // The messages that began a turn of an agent, at their place among the steps. What a person wrote
-// stands there as in a chat; of one that Wallfacer or another task has sent there is a line.
+// stands there as in a chat; of one that Neutron or another task has sent there is a line.
 import type { AttachedFile, Message, Task, TaskEvent } from '../../api/types';
 import { filesOf } from '../../attachments/files';
 import type { ActivityRow } from '../../steps/events';

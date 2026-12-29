@@ -40,7 +40,7 @@ func System() func(context.Context, Notice) error {
 func showOnDesktop(ctx context.Context, n Notice) error {
 	ctx, cancel := context.WithTimeout(ctx, programTakes)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, program, "--app-name=Wallfacer", "--", n.Title, html.EscapeString(n.Text))
+	cmd := exec.CommandContext(ctx, program, "--app-name=Neutron", "--", n.Title, html.EscapeString(n.Text))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%s: %w: %s", program, err, bytes.TrimSpace(out))
 	}

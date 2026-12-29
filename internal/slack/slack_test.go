@@ -66,7 +66,7 @@ func TestConnect_SaysAtOnceWhereMessagesArrive(t *testing.T) {
 	if _, err := c.Connect(t.Context(), there.Address); err != nil {
 		t.Fatal(err)
 	}
-	if got := there.Taken(); len(got) != 1 || !strings.HasPrefix(got[0].Text, "Wallfacer is connected") {
+	if got := there.Taken(); len(got) != 1 || !strings.HasPrefix(got[0].Text, "Neutron is connected") {
 		t.Errorf("Slack got %+v, want one message that says so", got)
 	}
 	wantStatus(t, c, slack.Status{Connected: true})

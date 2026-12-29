@@ -92,7 +92,7 @@ func (b *Book) Take(computer string, given Given) (bool, error) {
 	var err error
 	// Whoever wrote to the server need not have asked it, so it is looked at here again.
 	if given.Rules, err = given.Rules.Tidy(); err != nil {
-		return false, fmt.Errorf("the rules of %s cannot be read by this version of Wallfacer: %w", given.Organization, err)
+		return false, fmt.Errorf("the rules of %s cannot be read by this version of Neutron: %w", given.Organization, err)
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()

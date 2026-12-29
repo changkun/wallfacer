@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "The console of Wallfacer",
+  "description": "The console of Neutron",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",

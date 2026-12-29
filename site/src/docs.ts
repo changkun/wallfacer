@@ -25,11 +25,11 @@ const REFERENCE = 'docs/internals/internals.md';
 export async function docPages(repo: string): Promise<DocPage[]> {
   const read = (file: string) => Bun.file(join(repo, file)).text();
   const guide = [
-    { file: GUIDE, path: 'docs/', name: 'Overview', group: '', description: 'How to use Wallfacer: the pages of the guide in the order to read them, and the usual ways to work.' },
+    { file: GUIDE, path: 'docs/', name: 'Overview', group: '', description: 'How to use Neutron: the pages of the guide in the order to read them, and the usual ways to work.' },
     ...listed(await read(GUIDE), GUIDE, 'docs/', ''),
   ];
   const reference = [
-    { file: REFERENCE, path: 'docs/internals/', name: 'Overview', group: 'Technical reference', description: 'How Wallfacer is built, for people who change it.' },
+    { file: REFERENCE, path: 'docs/internals/', name: 'Overview', group: 'Technical reference', description: 'How Neutron is built, for people who change it.' },
     ...listed(await read(REFERENCE), REFERENCE, 'docs/internals/', 'Technical reference'),
   ];
   const entries = [...guide, ...reference];
@@ -116,5 +116,5 @@ ${i === 0 ? `<p class="source"><a href="${REPOSITORY}/releases/tag/${v.version}"
 </article>
 ${contents(versions.map((v) => ({ id: v.version, title: v.version, level: 2 })), 'Versions')}
 </div>`;
-  return { kind: 'changelog', path, title: 'Changelog', description: 'What changed in each version of Wallfacer.', diagrams: false, render: () => body };
+  return { kind: 'changelog', path, title: 'Changelog', description: 'What changed in each version of Neutron.', diagrams: false, render: () => body };
 }

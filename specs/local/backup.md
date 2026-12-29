@@ -20,7 +20,7 @@ dispatched_task_id: null
 
 # Backup and Restore
 
-Everything that Wallfacer knows is in one folder of the person's computer. The
+Everything that Neutron knows is in one folder of the person's computer. The
 documentation says that a copy of it is a backup, and leaves the rest to the person: to
 think of it, to stop the server first, to know that the folder also holds their keys and
 some gigabytes of working copies, and to find out how to put it back.
@@ -54,7 +54,7 @@ safe side: a file that a later version adds is saved without anybody thinking of
 | `calendars/read-*.json` | Read again from the calendars |
 | `instance-id` | Names this computer. Two must not have the same |
 | `server.lock`, `data/running`, `processes`, `before-restore-*`, files that are being written | Belong to this folder alone |
-| Secrets: `*.secret`, `server-api-key`, `cookie-key`, `server.json`, all of `.env` but the settings that Wallfacer knows and that are none | They open accounts. A line of `.env` that Wallfacer does not know can be one too |
+| Secrets: `*.secret`, `server-api-key`, `cookie-key`, `server.json`, all of `.env` but the settings that Neutron knows and that are none | They open accounts. A line of `.env` that Neutron does not know can be one too |
 
 `--with-secrets` adds the last row, also what is in the keyring of the system. The daily
 backup never does.
@@ -73,7 +73,7 @@ A zip, since every system opens one, a file of it can be taken out by hand, and 
 of contents comes last: a file that was cut off is not a zip. In it, the files are where
 they are in `~/.wallfacer`, whatever the folders are called on the computer. The first
 file, `wallfacer-backup.json`, has the number of the format, the time, the version of
-Wallfacer and whether secrets are in it. The number changes when an older version could
+Neutron and whether secrets are in it. The number changes when an older version could
 not restore the file correctly. A version that meets a higher one refuses it.
 
 It is written beside its place under another name, only readable for its person, and

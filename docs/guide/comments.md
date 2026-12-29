@@ -60,4 +60,4 @@ Comments on specs can be shared with everybody who works on the same repository,
 
 Comments on code and on the changes of a task quote your code, so they stay on your computer.
 
-[Who gets a comment](plan.md#who-gets-a-comment) says how Wallfacer checks who can read the repository.
+[Who gets a comment](plan.md#who-gets-a-comment) says how Neutron checks who can read the repository.

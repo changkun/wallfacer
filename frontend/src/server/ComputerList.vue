@@ -23,7 +23,7 @@ const removing = useAction(async (c: Computer) => {
 
 async function remove(c: Computer) {
   const sure = await dialog.confirm({
-    title: `Disconnect ${c.name}?`, message: 'Wallfacer keeps running there, without this organization.', confirmLabel: 'Disconnect', danger: true,
+    title: `Disconnect ${c.name}?`, message: 'Neutron keeps running there, without this organization.', confirmLabel: 'Disconnect', danger: true,
   });
   if (sure) await removing.run(c);
 }
@@ -42,7 +42,7 @@ async function remove(c: Computer) {
         </div>
       </template>
       <template #empty>
-        <p class="row row-help none"><span>To connect a computer, open Settings › Organizations in Wallfacer on it, and enter <code>{{ address }}</code>.</span></p>
+        <p class="row row-help none"><span>To connect a computer, open Settings › Organizations in Neutron on it, and enter <code>{{ address }}</code>.</span></p>
       </template>
     </LoadState>
   </SettingsCard>

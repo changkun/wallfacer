@@ -24,7 +24,7 @@ var (
 	failEventUnreachable = failure.New(http.StatusBadGateway, "event_calendar_unreachable",
 		"The calendar is not responding. The event was not changed. Try again later.")
 	failEventNotAllowed = failure.New(http.StatusConflict, "event_calendar_not_allowed",
-		"Wallfacer no longer has access to this calendar. Reconnect it in Settings › Calendars.")
+		"Neutron no longer has access to this calendar. Reconnect it in Settings › Calendars.")
 	failEventCalendar = failure.New(http.StatusBadGateway, "event_calendar_failed",
 		"The calendar returned an error. See the server log.")
 	failEventNotFound = failure.New(http.StatusNotFound, "event_not_found",

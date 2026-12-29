@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package postgres is the single owner of the Wallfacer Postgres pool. It opens
+// Package postgres is the single owner of the Neutron Postgres pool. It opens
 // that pool on the serving endpoint and runs embedded golang-migrate versioned
 // migrations on the direct one at New, then hands the live pool
 // to each durable domain store (spec comments today; projection rollups and
@@ -28,7 +28,7 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-// Store owns the Wallfacer Postgres pool and its migrations.
+// Store owns the Neutron Postgres pool and its migrations.
 type Store struct {
 	pool *pgxpool.Pool
 }

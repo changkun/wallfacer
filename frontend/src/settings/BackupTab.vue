@@ -71,7 +71,7 @@ async function choose(folder: string) {
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">To restore, stop Wallfacer and run</span>
+            <span class="row-title">To restore, stop Neutron and run</span>
             <CommandLine :command="now.restore" />
           </span>
         </div>

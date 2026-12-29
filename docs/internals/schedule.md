@@ -145,7 +145,7 @@ A page asks whether it may show notifications when the person sets a reminder or
 
 ### Away From the Computer
 
-`Crier.Say` also gives each notice to `notice.Away`. It sends the notice when nobody has used Wallfacer for two minutes and drops it when somebody has used it since, so a notice that was seen is not sent. Those that are due together are one message.
+`Crier.Say` also gives each notice to `notice.Away`. It sends the notice when nobody has used Neutron for two minutes and drops it when somebody has used it since, so a notice that was seen is not sent. Those that are due together are one message.
 
 - **What counts as use** is a press, a movement of the pointer, a scroll or an input in the page. `useBeingHere` in the console says so with `POST /api/notices/used`, at most once a minute, and with the first use after a notice. The server cannot conclude it from other requests, because an open page asks by itself.
 - **`Messenger` is all that a service has to do**: `Send` takes the notices. With `ErrNowhere` and `ErrRefused` it says that they are not to be tried again, and with `Later` when they are. After any other error they are tried again after a minute, until they are an hour old.

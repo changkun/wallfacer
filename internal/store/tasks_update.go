@@ -521,7 +521,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.dropTest()
 	// What people said is still to be read; the rest was about the work that is
 	// given up.
-	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })
+	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromNeutron })
 	t.Asked = nil
 	t.TestFailCount, t.Alone = 0, 0
 	t.clearReview()

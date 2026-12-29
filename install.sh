@@ -1,5 +1,5 @@
 #!/bin/sh
-# Wallfacer installer — detects OS/arch and downloads the latest release binary.
+# Neutron installer — detects OS/arch and downloads the latest release binary.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | sh
@@ -20,7 +20,7 @@ case "$OS" in
   MINGW*|MSYS*|CYGWIN*) OS="windows" ;;
   *)
     echo "Error: unsupported operating system: $OS" >&2
-    echo "Wallfacer supports Linux, macOS, and Windows." >&2
+    echo "Neutron supports Linux, macOS, and Windows." >&2
     exit 1
     ;;
 esac
@@ -32,7 +32,7 @@ case "$ARCH" in
   aarch64|arm64)  ARCH="arm64" ;;
   *)
     echo "Error: unsupported architecture: $ARCH" >&2
-    echo "Wallfacer supports amd64 and arm64." >&2
+    echo "Neutron supports amd64 and arm64." >&2
     exit 1
     ;;
 esac

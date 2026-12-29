@@ -50,7 +50,7 @@ type entry struct {
 
 // findEntry finds what a request names in a folder of the workspace, which need not exist, and
 // refuses what may not be changed: git's own data, and the folders of the workspace themselves.
-// The pages that Wallfacer keeps are not files of the workspace; see [Board.DeletePage].
+// The pages that Neutron keeps are not files of the workspace; see [Board.DeletePage].
 func (b *Board) findEntry(folder, name, workspace string) (entry, *refusal) {
 	switch {
 	case folder == "" || name == "" || workspace == "":

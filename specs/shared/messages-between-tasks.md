@@ -88,7 +88,7 @@ type Message struct {
 }
 ```
 
-A message is stored on the task that it is for. Wallfacer has one message about each
+A message is stored on the task that it is for. Neutron has one message about each
 topic: a second failed test takes the place of the first one, unless the agent has
 read that.
 

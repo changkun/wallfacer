@@ -22,7 +22,7 @@ Who works on several goals in the same folders can divide a workspace into proje
 
 A task is one piece of work for an agent: a text that says what to do, and a result that you accept or not. It is a card on the [board](board.md) and moves from **Backlog** through **In progress** and **Waiting** to **Done**.
 
-Each task has its own copy of the project, on a branch named `task/` and the first eight letters of its ID. Many tasks can therefore work on the same project at once, and none of them changes your files before its result is accepted. Then its changes are committed and merged, and the copy is removed. The agents of a workspace see what the others are doing, and can write to each other; see [Messages between tasks](board.md#messages-between-tasks). In a folder without git, Wallfacer keeps track of the changes with a snapshot instead.
+Each task has its own copy of the project, on a branch named `task/` and the first eight letters of its ID. Many tasks can therefore work on the same project at once, and none of them changes your files before its result is accepted. Then its changes are committed and merged, and the copy is removed. The agents of a workspace see what the others are doing, and can write to each other; see [Messages between tasks](board.md#messages-between-tasks). In a folder without git, Neutron keeps track of the changes with a snapshot instead.
 
 ## Spec
 
@@ -38,9 +38,9 @@ A note keeps what was said in a meeting or what you thought of. An agent can wri
 
 ## Agent, workflow and model
 
-- An **agent** is a role with instructions of its own. Wallfacer comes with five: one writes the change, one tests it, and three find the title, summarize the work and write the commit message. You can add your own.
+- An **agent** is a role with instructions of its own. Neutron comes with five: one writes the change, one tests it, and three find the title, summarize the work and write the commit message. You can add your own.
 - A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs one. With **Implement**, one agent works and you look at the result; that is the default.
-- A **model** is what an agent thinks with, such as Claude Opus or GPT-5. It belongs to an **account** that you have with its provider. You choose a model for everything, and if you like another one for tests, for small things such as titles, for an agent or for a single task. Wallfacer finds the program on your computer that runs it.
+- A **model** is what an agent thinks with, such as Claude Opus or GPT-5. It belongs to an **account** that you have with its provider. You choose a model for everything, and if you like another one for tests, for small things such as titles, for an agent or for a single task. Neutron finds the program on your computer that runs it.
 
 See [Agents and workflows](agent-graph.md), and [Configuration](configuration.md#models) for the models and accounts.
 
@@ -54,7 +54,7 @@ A **routine** is a task that starts again and again, for example an audit of the
 
 At first, nothing does: you start each task and decide on each result. Six switches hand over the steps one by one, in any combination.
 
-| With | Wallfacer | You |
+| With | Neutron | You |
 |---|---|---|
 | nothing on | waits for you | start, check, accept, push |
 | **Start tasks from the backlog** | starts tasks when there is room | check, accept, push |
@@ -66,7 +66,7 @@ Whatever is on, you can step in at any time: stop a task, answer the agent, chan
 
 ## Where to go on
 
-- [Getting Started](getting-started.md): install Wallfacer and finish a first task
+- [Getting Started](getting-started.md): install Neutron and finish a first task
 - [Board](board.md): everything about tasks
 - [The map of the plan](plan-map.md): specs and tasks, and what depends on what
 - [Architecture](../internals/architecture.md): how it is built

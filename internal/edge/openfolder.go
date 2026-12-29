@@ -15,7 +15,7 @@ import (
 )
 
 var failOpenFolder = failure.New(http.StatusInternalServerError, "git_open_folder_failed",
-	"The folder could not be opened on the computer that runs Wallfacer.")
+	"The folder could not be opened on the computer that runs Neutron.")
 
 // OpenFolder opens a workspace directory in the OS file manager (Finder on macOS, xdg-open on Linux).
 func OpenFolder(b *handler.Board, w http.ResponseWriter, r *http.Request) {

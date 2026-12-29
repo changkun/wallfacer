@@ -45,17 +45,17 @@ The tab **Setup** shows the two steps from a finished task to a release. Press o
 | Choice | What happens |
 |---|---|
 | **On this computer** | It goes into your branch, and nothing is sent anywhere. This is the default. |
-| **Push** | Wallfacer gets the newest commits of the remote, puts the work on top and pushes it. Your branch follows. Commits of yours that are not on the remote yet are pushed along. |
-| **Pull request** | Wallfacer pushes the branch of the task and opens a pull request. You, or somebody else, merge it. The task is done when it was merged. |
-| **Auto-merge** | The same, and Wallfacer has it merged as soon as the repository allows it. |
+| **Push** | Neutron gets the newest commits of the remote, puts the work on top and pushes it. Your branch follows. Commits of yours that are not on the remote yet are pushed along. |
+| **Pull request** | Neutron pushes the branch of the task and opens a pull request. You, or somebody else, merge it. The task is done when it was merged. |
+| **Auto-merge** | The same, and Neutron has it merged as soon as the repository allows it. |
 
 **Release** is when it is out:
 
 | Choice | What counts as released |
 |---|---|
-| **No releases** | Wallfacer releases nothing. The task is finished once it is on its branch. |
-| **Version tag** | You press **Release…**, and Wallfacer makes the tag. If your project has a command for it, such as `make release VERSION={version}`, enter it, and Wallfacer runs that. |
-| **Every merge** | The project is deployed or published from its branch, and Wallfacer has nothing to do. |
+| **No releases** | Neutron releases nothing. The task is finished once it is on its branch. |
+| **Version tag** | You press **Release…**, and Neutron makes the tag. If your project has a command for it, such as `make release VERSION={version}`, enter it, and Neutron runs that. |
+| **Every merge** | The project is deployed or published from its branch, and Neutron has nothing to do. |
 
 The setup holds for all repositories of the workspace. **Override for a repository** gives one of them its own. A repository without a remote always merges on this computer.
 
@@ -63,7 +63,7 @@ A push is never forced, and a tag is never moved or deleted.
 
 ### A suggested setup
 
-When a repository takes pull requests only, has a merge queue, starts a workflow from version tags, or deploys most of its commits, Wallfacer suggests the steps that fit. The first time, the suggestion stands at the top of the Shipping page, later in the tab Setup.
+When a repository takes pull requests only, has a merge queue, starts a workflow from version tags, or deploys most of its commits, Neutron suggests the steps that fit. The first time, the suggestion stands at the top of the Shipping page, later in the tab Setup.
 
 - **Use this** saves it.
 - **Change…** opens it in the tab Setup, where you change it and press **Save**.
@@ -71,7 +71,7 @@ When a repository takes pull requests only, has a merge queue, starts a workflow
 
 ### A setup for an organization
 
-On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with **Suggest to members**. It has the same two steps, and before them **Check**, a command that has to pass before a merge.
+On a [Neutron server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with **Suggest to members**. It has the same two steps, and before them **Check**, a command that has to pass before a merge.
 
 A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use this**. Read the commands before: they run on your computer. The check becomes one more [hook](workspaces.md#hooks) of the workspace, beside those that are there. If the organization suggests no release command, yours stays. When the owner suggests something else later, you are asked again.
 
@@ -89,7 +89,7 @@ If the pull request is closed without a merge, the task waits for you. **Accept*
 
 ### A pull request that merges itself
 
-Wallfacer adds it to the merge queue if there is one, or tells GitHub to merge it when everything the repository requires is there. If GitHub offers neither, Wallfacer merges it when no check failed or is still running, no review asks for a change and the repository allows it. A repository without any checks is given five minutes to report some.
+Neutron adds it to the merge queue if there is one, or tells GitHub to merge it when everything the repository requires is there. If GitHub offers neither, Neutron merges it when no check failed or is still running, no review asks for a change and the repository allows it. A repository without any checks is given five minutes to report some.
 
 When others are merged first and the repository wants the newest commits in each pull request, they are brought up to date one after the other.
 
@@ -106,7 +106,7 @@ A pull request that belongs to no task opens on a page with its description and 
 
 ### A pull request for a single task
 
-In a workspace that does not use pull requests, you can still have one for a single task. Press **Open pull request** in the task when it waits for you. This accepts the work in place of **Accept**: Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
+In a workspace that does not use pull requests, you can still have one for a single task. Press **Open pull request** in the task when it waits for you. This accepts the work in place of **Accept**: Neutron pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
 
 If you close it on GitHub, **Accept** merges the work the way your workspace does.
 
@@ -132,13 +132,13 @@ Later work stays. Only files are reverted: what the change did while it was in u
 
 **Release…**, on the Shipping page, asks for the version and the commit. The next versions are offered. Only commits whose checks passed can be chosen; the newest is selected. Without checks, it is the newest commit that is on the remote.
 
-Without a command, Wallfacer writes the notes from the titles of the tasks, which you can change, makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
+Without a command, Neutron writes the notes from the titles of the tasks, which you can change, makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
 
 A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over. Only a person releases; the automation never does.
 
 ## Who accepted a change
 
-Who accepted a change, and had anybody tested it? Switch on **Record approval in commits**, in the settings of the workspace, and Wallfacer writes it at the end of each commit message:
+Who accepted a change, and had anybody tested it? Switch on **Record approval in commits**, in the settings of the workspace, and Neutron writes it at the end of each commit message:
 
 ```
 Task: 5b1c9a52 Report of the month
@@ -147,11 +147,11 @@ Tested: by an agent, `make check`
 Reviewed: by agents, 2 findings
 ```
 
-The name is the one that git has for you. **Accepted-by: automation** means that no person did. There is a line for the test and the review only if they saw the work as it was merged. If you looked at [files that need you](automation.md#files-that-a-person-always-looks-at), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
+The name is the one that git has for you. **Accepted-by: automation** means that no person did. There is a line for the test and the review only if they saw the work as it was merged. If you looked at [files that need you](automation.md#files-that-a-person-always-looks-at), they are named too. Agents cannot write these lines: Neutron removes them from what an agent has written.
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
-**Activity**, a tab of the Shipping page, lists what is on the branch under the first release that has it: each change with who accepted it, and with signs for a test, a review and an [exception](rules.md#bypassing-a-rule). A press on one opens its changes. You can narrow it to what was accepted without a person, was not tested, has an exception, or is not recorded. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
+**Activity**, a tab of the Shipping page, lists what is on the branch under the first release that has it: each change with who accepted it, and with signs for a test, a review and an [exception](rules.md#bypassing-a-rule). A press on one opens its changes. You can narrow it to what was accepted without a person, was not tested, has an exception, or is not recorded. The last are commits from before, those that somebody made by hand, and those that Neutron makes when a spec is complete.
 
 This is in git and nowhere else, so whoever can read the repository can read it, and nobody else. If GitHub squashes a pull request, it writes its own commit message and the lines may be missing there. The text of the pull request has them.
 
@@ -165,13 +165,13 @@ After a release, the Shipping page can also show the errors of your app. Open th
 | **Sentry** | Your organization and an auth token that can read issues and events; a project and an environment if you want only those | The unresolved issues of the last 14 days |
 | **Command** | A command line, and the folder it runs in | [What it prints](#a-command-as-a-source) |
 
-Wallfacer asks each source once before it keeps it. The token stays on your computer, and no agent gets it. For a self-hosted Sentry, enter the full URL of your organization.
+Neutron asks each source once before it keeps it. The token stays on your computer, and no agent gets it. For a self-hosted Sentry, enter the full URL of your organization.
 
 ![An error on the Shipping page, with the release and the task that it came with](images/production.png)
 
 A new error stands at the top of the page. One that somebody repairs is in the tab **Errors**, where **Sources…** also changes what is asked.
 
-Each error names the release that it came with. If Wallfacer finds the line of code in your repository, it names the task that wrote this line as well: "Since v0.8.0, probably caused by …". Otherwise the opened row lists the tasks of that release.
+Each error names the release that it came with. If Neutron finds the line of code in your repository, it names the task that wrote this line as well: "Since v0.8.0, probably caused by …". Otherwise the opened row lists the tasks of that release.
 
 - **Fix it** opens the form for a new task with everything that is known about the error. Read it before you add it: a part of the text comes from the error, and that can hold what a stranger has typed.
 - **Revert** undoes the task that the error is probably from. See [Reverting a task](#reverting-a-task).
@@ -200,7 +200,7 @@ Any other service can be a source with a small script. It prints one line of JSO
 | `title` | What a person reads. Required. |
 | `at` | The places in the code as `file:line`, the innermost first. The task is found with them. |
 | `count`, `people` | How often it happened, and for how many people. |
-| `first`, `last` | When it happened first and last. Without `first`, it began when Wallfacer saw it first. |
+| `first`, `last` | When it happened first and last. Without `first`, it began when Neutron saw it first. |
 | `release` | The version that has it: a tag, `name@version` or a commit. Without it, the last release before `first` counts. |
 | `url` | A page about it. |
 
@@ -208,7 +208,7 @@ An error that is not printed any more counts as gone. The command has 30 seconds
 
 ## When something changes on the way
 
-| What happens | What Wallfacer does |
+| What happens | What Neutron does |
 |---|---|
 | You change the setup | It holds from the next merge on. A pull request that is open is followed to its end. |
 | A push is refused, for example by a protected branch | The task waits and says so. Choose **Pull request** in the setup, then press **Accept** again. |

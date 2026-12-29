@@ -38,7 +38,7 @@ type backupAnswer struct {
 }
 
 // A person takes the command from the settings into another terminal. It is that of the
-// Wallfacer they look at, and the one in their home folder stays as it is.
+// Neutron they look at, and the one in their home folder stays as it is.
 func TestCommand_RestoreThatTheConsoleShows(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a process cannot send itself the signal that stops the server")
@@ -88,7 +88,7 @@ func TestCommand_RestoreThatTheConsoleShows(t *testing.T) {
 	}
 }
 
-// The usual Wallfacer needs no flag, and the command is one to remember.
+// The usual Neutron needs no flag, and the command is one to remember.
 func TestCommand_RestoreOfTheUsualOne(t *testing.T) {
 	ownSignIn(t)
 	t.Setenv("WALLFACER_HOME", "")

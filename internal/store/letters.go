@@ -103,7 +103,7 @@ func (s *Store) tellThatItIsOver(ctx context.Context, over *Task, m Message) err
 		return nil
 	}
 	told := Message{
-		ID: uuid.NewSHA1(m.ID, []byte("over")), From: Sender{Kind: FromWallfacer}, Aside: !m.Asks, Text: over.howItEnded(),
+		ID: uuid.NewSHA1(m.ID, []byte("over")), From: Sender{Kind: FromNeutron}, Aside: !m.Asks, Text: over.howItEnded(),
 	}
 	if m.Text != "" {
 		told.Text += " Nobody reads any more what you have written to it:\n\n" + sanitize.Truncate(m.Text, 1000)
@@ -220,7 +220,7 @@ func (s *Store) TellOfFiles(_ context.Context, id uuid.UUID, other *Task, files 
 			}
 		}
 		t.put(Message{
-			ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutFiles, Aside: true, Sent: time.Now(),
+			ID: uuid.New(), From: Sender{Kind: FromNeutron}, About: AboutFiles, Aside: true, Sent: time.Now(),
 			Text: text, News: slices.Sorted(maps.Keys(news)),
 		})
 		return nil

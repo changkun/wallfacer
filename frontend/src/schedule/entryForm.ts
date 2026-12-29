@@ -32,7 +32,7 @@ export interface EntryForm {
   place: string;
   text: string;
   remind: number;
-  /** What Wallfacer does at the event besides. */
+  /** What Neutron does at the event besides. */
   steps: Steps;
   prompt: string;
   /** The short name of the workflow, or '' for that of the workspace. */

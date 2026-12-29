@@ -16,7 +16,7 @@ usePageHeading(() => true);
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
 const openFolder = useOpenFolder();
-/** The folder that Wallfacer was started in, unless it is among the workspaces. */
+/** The folder that Neutron was started in, unless it is among the workspaces. */
 const here = computed(() => (workspaces.workspaces.some((w) => w.folders.includes(workspaces.startedIn)) ? '' : workspaces.startedIn));
 const openingHere = useAction(() => openFolder(here.value), { failed: 'The folder was not opened.' });
 const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });

@@ -35,7 +35,7 @@ type links struct {
 	rules      *rules.Book
 	on         *optIn
 	configDir  string
-	version    string // of Wallfacer
+	version    string // of Neutron
 
 	// configured is the address in WALLFACER_COORDINATION_URL. There is no default: the
 	// connector shows the server a token of the person, and no name is known to be held by

@@ -34,7 +34,7 @@ The maintainer's, on 2026-10-02:
   aware of each other.
 - In Claude Code an agent can spawn a subagent for a piece of work, and can
   fork itself so the new agent inherits the entire context thread.
-- Wallfacer should become an application that spawns and creates agents on
+- Neutron should become an application that spawns and creates agents on
   the fly, the way a Claude Code workflow does, instead of one where a person
   arranges agents in advance.
 - Hosting the board is something to think through for scale before building
@@ -77,7 +77,7 @@ built.
    work: the planner's context by fork, a common memory, messages between
    threads? And what stays isolated so two agents do not overwrite each other:
    today the worktree boundary does this.
-5. **Git.** Wallfacer's commit, rebase and merge pipeline assumes one branch
+5. **Git.** Neutron's commit, rebase and merge pipeline assumes one branch
    per task. Spawned work in its own worktree needs a rule for how it lands:
    merged into the parent's branch by the parent agent, or by the pipeline.
 6. **Oversight and limits.** A budget, a turn limit, test verification and

@@ -35,7 +35,7 @@ export async function build(out: string): Promise<Map<string, string>> {
 }
 
 function docPage(doc: DocPage, all: DocPage[], assets: Assets): string {
-  return page({ path: doc.path, title: `${doc.title} · Wallfacer`, description: doc.description, text: en, active: doc.kind, body: doc.render(all, assets), assets, diagrams: doc.diagrams });
+  return page({ path: doc.path, title: `${doc.title} · Neutron`, description: doc.description, text: en, active: doc.kind, body: doc.render(all, assets), assets, diagrams: doc.diagrams });
 }
 
 function sitemap(paths: string[]): string {

@@ -122,7 +122,7 @@ func newGitHub(envFile string) *github.Connection {
 // strayRedirect returns why the redirect URL does not lead back to this server,
 // or nil when it does. The one derived from the requested address does not when
 // that port was taken. The identity service would send the browser, with the
-// authorization code, to whatever holds it, often another Wallfacer.
+// authorization code, to whatever holds it, often another Neutron.
 func strayRedirect(a account, requested string, port int) map[string]any {
 	if !a.ownRedirect {
 		return nil

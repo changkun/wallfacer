@@ -19,7 +19,7 @@ dispatched_task_id: null
 
 # Notices Away from the Computer
 
-Wallfacer tells the person when work needs them, when an event begins, how their day looks
+Neutron tells the person when work needs them, when an event begins, how their day looks
 and when a backup fails. It does so on the computer only: in the browser, or over the
 system. Agents work longest while nobody sits there, and that is when a task that waits
 costs the most.
@@ -38,14 +38,14 @@ Constraints:
 
 - **Titles leave the computer.** Until now they did only for a team. So nothing goes to Slack
   before the person connects it, and the settings say what is sent.
-- **Wallfacer has no server of its own** that could hold the secret of an app for Slack. So
+- **Neutron has no server of its own** that could hold the secret of an app for Slack. So
   the person makes the app, in their own Slack, and it can do one thing.
 - **The address that takes the messages is a secret.** Whoever has it can write there.
 - **A notice must not come twice** to somebody who sits at the computer.
 
 ## When a notice goes out
 
-There is one rule and no setting for it: **a notice goes to Slack when Wallfacer has not been
+There is one rule and no setting for it: **a notice goes to Slack when Neutron has not been
 used for two minutes, and not after somebody has used it since.**
 
 - A person who works in the console sees the notice there. Their next press or word tells the
@@ -63,7 +63,7 @@ board shows the same after the start.
 ## Slack
 
 An **incoming webhook** is an address that takes messages for one place in one Slack. The
-person makes a small app with one press: Wallfacer opens the page of Slack with the
+person makes a small app with one press: Neutron opens the page of Slack with the
 description of the app filled in, which asks for the right `incoming-webhook` alone. There they
 choose their own name as the place and copy the address.
 
@@ -72,7 +72,7 @@ rights and the ID of the person, and gives nothing more for this purpose.
 
 - **Connecting sends a message**, so the person sees at once where it arrives. An address that
   Slack does not know is refused in the field.
-- **Only the addresses of Slack are taken.** Wallfacer sends to no other server, whatever is
+- **Only the addresses of Slack are taken.** Neutron sends to no other server, whatever is
   entered.
 - **The address is kept as a [secret](../../internal/envconfig/secret.go)**, not in the settings
   that agents receive, and it is in no answer of the API and in no log.

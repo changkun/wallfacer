@@ -20,7 +20,7 @@ import (
 
 // pgStore is the durable, Postgres-backed CommentStore. Every query is scoped by
 // org (the tenant boundary), so a forged repo claim never reaches another org's
-// threads. It shares the Wallfacer database with the projection rollups.
+// threads. It shares the Neutron database with the projection rollups.
 type pgStore struct {
 	pool *pgxpool.Pool
 }

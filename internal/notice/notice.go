@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package notice tells the person something that they should know now, also when
-// they do not look at Wallfacer, or are not at their computer.
+// they do not look at Neutron, or are not at their computer.
 package notice
 
 import (

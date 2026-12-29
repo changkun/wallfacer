@@ -10,7 +10,7 @@ const FrameRules = "rules"
 // Report is what a computer says when it asks for the rules.
 type Report struct {
 	Number  int64  `json:"number"`  // of the rules that it has, or 0
-	Version string `json:"version"` // of Wallfacer
+	Version string `json:"version"` // of Neutron
 	// Spent is what its person has spent there under the rules, as a ledger with this name
 	// has it. A later report with the name takes the place of this one.
 	Ledger string     `json:"ledger,omitzero"`

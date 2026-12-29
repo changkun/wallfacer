@@ -1,6 +1,6 @@
 # Development Setup
 
-This page explains how to build Wallfacer from its source, how to work on the server and on the console, what the checks are, and how a release is made. The conventions for code and commits are in [AGENTS.md](../../AGENTS.md).
+This page explains how to build Neutron from its source, how to work on the server and on the console, what the checks are, and how a release is made. The conventions for code and commits are in [AGENTS.md](../../AGENTS.md).
 
 ## What you need
 

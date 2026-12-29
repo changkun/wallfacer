@@ -63,7 +63,7 @@ func copyOf(from, dst string) error {
 	if err := dircp.Copy(from, dst); err != nil {
 		return fmt.Errorf("copy %s: %w", from, err)
 	}
-	if err := gitutil.InitLocalRepo(dst, "wallfacer@local", "Wallfacer", "wallfacer: initial snapshot"); err != nil {
+	if err := gitutil.InitLocalRepo(dst, "wallfacer@local", "Neutron", "wallfacer: initial snapshot"); err != nil {
 		return fmt.Errorf("make the copy of %s a repository: %w", from, err)
 	}
 	// The record is of the copy, because that is what the work begins from, also

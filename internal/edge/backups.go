@@ -24,9 +24,9 @@ var (
 	failBackupNotSaved = failure.New(http.StatusInternalServerError, "backup_not_saved",
 		"The backup settings could not be saved. See the server log.")
 	failBackupNoFolder = failure.New(http.StatusUnprocessableEntity, "backup_no_folder",
-		"This folder does not exist on the computer that runs Wallfacer.")
+		"This folder does not exist on the computer that runs Neutron.")
 	failBackupNoRight = failure.New(http.StatusUnprocessableEntity, "backup_no_right",
-		"Wallfacer has no write access to this folder. Change its permissions or choose another one.")
+		"Neutron has no write access to this folder. Change its permissions or choose another one.")
 	failBackupInside = failure.New(http.StatusUnprocessableEntity, "backup_inside",
 		"This folder is part of the backup. Choose one outside of it.")
 	failBackupNotChosen = failure.New(http.StatusConflict, "backup_not_chosen",

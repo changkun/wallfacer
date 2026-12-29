@@ -85,7 +85,7 @@ func TestLandingHooks_WhatTheAgentHears(t *testing.T) {
 
 func TestLandingHooks_KnowTheWork(t *testing.T) {
 	t.Parallel()
-	const knows = `git show HEAD:work.txt >/dev/null && test "$WALLFACER_MOMENT" = landing && test "$(git diff --name-only $WALLFACER_BASE $WALLFACER_COMMIT)" = work.txt || { env | grep WALLFACER; exit 1; }`
+	const knows = `git show HEAD:work.txt >/dev/null && test "$WALLFACER_MOMENT" = landing && test "$(git diff --name-only $WALLFACER_BASE $WALLFACER_COMMIT)" = work.txt || { env | grep NEUTRON; exit 1; }`
 	repo, plain := runner.NewRepo(t), t.TempDir()
 	writeFile(t, filepath.Join(plain, "a.txt"), "start\n")
 	for name, folder := range map[string]string{"a repository": repo, "a folder without history": plain} {

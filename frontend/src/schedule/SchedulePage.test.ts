@@ -16,7 +16,7 @@ const at = (days: number, hour: number, minute = 0) => new Date(addDays(today, d
 const anEvent = (over: Partial<PlannedEvent> = {}): PlannedEvent => ({
   calendar: 'own', uid: 'e1', id: over.calendar ? undefined : 'e1', title: 'Review', start: withOffset(at(1, 10)), end: withOffset(at(1, 11)), ...over,
 });
-const CALENDARS = [{ id: 'own', account: '', name: 'Wallfacer', writable: true }, { id: 'work', account: 'a', name: 'Work', color: '#0b8043' }];
+const CALENDARS = [{ id: 'own', account: '', name: 'Neutron', writable: true }, { id: 'work', account: 'a', name: 'Work', color: '#0b8043' }];
 
 const NOTHING: Day = { waiting: [], to_decide: [], landed: [], unread: [] };
 

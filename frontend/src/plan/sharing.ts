@@ -1,6 +1,6 @@
 // Whether others see what is said about the specs of the open workspace: those of the
 // organization that it belongs to, or, while this computer has joined none, those at the server
-// that whoever runs Wallfacer names.
+// that whoever runs Neutron names.
 import { defineStore } from 'pinia';
 import { computed } from 'vue';
 import type { ConnectionState } from '../api/types';

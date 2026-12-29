@@ -36,7 +36,7 @@ describe('the version', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: copied } });
     aServer(NEWER);
     await open();
-    expect(says()).toContain('Version 0.8.0 0.9.0 is available What\'s new Stop Wallfacer, run this command, then start it again.');
+    expect(says()).toContain('Version 0.8.0 0.9.0 is available What\'s new Stop Neutron, run this command, then start it again.');
     expect(control('What\'s new').getAttribute('href')).toBe(PAGE);
     expect(says()).toContain(COMMAND);
     await press('Copy command');

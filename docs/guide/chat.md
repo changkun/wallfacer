@@ -112,7 +112,7 @@ These work on the spec that the message is about. The list has those that its st
 
 Without a spec the message is not sent, and you are asked to attach one.
 
-Wallfacer carries out `/validate`, `/status` and `/dispatch` itself, much as the buttons under [Plan](plan.md) do. `/validate` only checks: the status changes with `/status validated` or the button **Validate**. They cost nothing and need no model. The chat says in a line what was done, or why it was not possible, and the agent hears of it with your next message.
+Neutron carries out `/validate`, `/status` and `/dispatch` itself, much as the buttons under [Plan](plan.md) do. `/validate` only checks: the status changes with `/status validated` or the button **Validate**. They cost nothing and need no model. The chat says in a line what was done, or why it was not possible, and the agent hears of it with your next message.
 
 ## While the agent answers
 

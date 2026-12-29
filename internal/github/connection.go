@@ -288,7 +288,7 @@ func (c *Connection) token(ctx context.Context, app App, refused string) (string
 	defer c.renewing.Unlock()
 
 	// Somebody else may have renewed it meanwhile: another request, or another
-	// Wallfacer on this computer that shares what is kept.
+	// Neutron on this computer that shares what is kept.
 	if err := c.reload(); err != nil {
 		return "", err
 	}
@@ -306,7 +306,7 @@ func (c *Connection) token(ctx context.Context, app App, refused string) (string
 		return "", err
 	}
 	if renewed.Ended {
-		// The other Wallfacer can have been quicker by a moment. Then its pair is
+		// The other Neutron can have been quicker by a moment. Then its pair is
 		// kept, and ours ended for that reason.
 		if err := c.reload(); err != nil {
 			return "", err

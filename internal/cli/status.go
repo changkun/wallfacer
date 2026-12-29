@@ -205,7 +205,7 @@ func (c boardClient) rawTasks(ctx context.Context) ([]byte, error) {
 func printBoard(addr, workspace string, tasks []taskSummary) {
 	colour := ansi.ColourFor(os.Stdout)
 	fmt.Printf("%s  %s  %s   %s\n\n",
-		colour.Paint(ansi.Bold, "Wallfacer"),
+		colour.Paint(ansi.Bold, "Neutron"),
 		addr,
 		workspace,
 		time.Now().Format("2006-01-02 15:04:05"),

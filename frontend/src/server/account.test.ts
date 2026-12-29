@@ -48,7 +48,7 @@ it('disconnects a computer after a question', async () => {
   });
   await press('Disconnect', row('studio'));
   await press('Disconnect', document.querySelector('[role="alertdialog"]')!);
-  expect(words()).toContain('To connect a computer, open Settings › Organizations in Wallfacer on it, and enter http');
+  expect(words()).toContain('To connect a computer, open Settings › Organizations in Neutron on it, and enter http');
 });
 
 it('signs out in all browsers', async () => {

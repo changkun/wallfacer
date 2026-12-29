@@ -38,7 +38,7 @@ type organizations struct {
 	// each. Both are replaced as a whole.
 	members atomic.Pointer[[]joining.Membership]
 	joined  atomic.Pointer[[]*organization]
-	// commented is the server that whoever runs Wallfacer has named for the comments on specs.
+	// commented is the server that whoever runs Neutron has named for the comments on specs.
 	// It is there while no organization is joined.
 	commented atomic.Pointer[organization]
 }

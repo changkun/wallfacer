@@ -285,7 +285,7 @@ func TestKept_SaysThatNothingWasWritten(t *testing.T) {
 	}
 }
 
-// A running Wallfacer takes an organization and its token once the file has changed. Without
+// A running Neutron takes an organization and its token once the file has changed. Without
 // the token the file must not change.
 func TestKept_WithoutATokenThereIsNoOrganization(t *testing.T) {
 	dir := blocked(t, "server.secret")

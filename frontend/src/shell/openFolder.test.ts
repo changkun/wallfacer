@@ -207,7 +207,7 @@ describe('the first page', () => {
     expect(useWorkspacesStore().activeId).toBe('new');
   });
 
-  it('offers the repository that Wallfacer was started in, unless it has a workspace', async () => {
+  it('offers the repository that Neutron was started in, unless it has a workspace', async () => {
     const store = useWorkspacesStore();
     store.workspaces = [];
     store.startedIn = '/Users/me/new';

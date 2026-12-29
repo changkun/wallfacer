@@ -20,8 +20,8 @@ func fromPerson(text string) store.Message {
 	return store.Message{From: store.Sender{Kind: store.FromPerson}, Text: text}
 }
 
-func fromWallfacer(about store.MessageTopic, text string) store.Message {
-	return store.Message{From: store.Sender{Kind: store.FromWallfacer}, About: about, Text: text}
+func fromNeutron(about store.MessageTopic, text string) store.Message {
+	return store.Message{From: store.Sender{Kind: store.FromNeutron}, About: about, Text: text}
 }
 
 // mailbox is a store with one task.
@@ -95,7 +95,7 @@ func (b *mailbox) wantWaiting(want ...string) {
 
 // What a message does depends on the status of the task and on who says it.
 func TestPost(t *testing.T) {
-	person, wallfacer := fromPerson("use a map"), fromWallfacer(store.AboutConflict, "it does not fit")
+	person, wallfacer := fromPerson("use a map"), fromNeutron(store.AboutConflict, "it does not fit")
 	for _, tc := range []struct {
 		status store.TaskStatus
 		m      store.Message
@@ -173,9 +173,9 @@ func TestPost_ForgetsWhyTheTaskStopped(t *testing.T) {
 // Of two conflicts only the last one is true. What people say all counts.
 func TestPost_OneMessageAboutEachTopic(t *testing.T) {
 	b := newMailbox(t, store.TaskStatusInProgress)
-	b.post(fromWallfacer(store.AboutConflict, "a.go does not fit"))
+	b.post(fromNeutron(store.AboutConflict, "a.go does not fit"))
 	b.post(fromPerson("use a map"))
-	b.post(fromWallfacer(store.AboutConflict, "b.go does not fit"))
+	b.post(fromNeutron(store.AboutConflict, "b.go does not fit"))
 	b.post(fromPerson("and sort it"))
 	b.wantWaiting("use a map", "b.go does not fit", "and sort it")
 }
@@ -189,7 +189,7 @@ func TestEndTurn(t *testing.T) {
 	}{
 		"nothing waits":         {want: store.TaskStatusWaiting},
 		"a person":              {messages: []store.Message{fromPerson("use a map")}, want: store.TaskStatusInProgress},
-		"wallfacer":             {messages: []store.Message{fromWallfacer(store.AboutConflict, "it does not fit")}, want: store.TaskStatusInProgress},
+		"wallfacer":             {messages: []store.Message{fromNeutron(store.AboutConflict, "it does not fit")}, want: store.TaskStatusInProgress},
 		"the budget is used up": {messages: []store.Message{fromPerson("use a map")}, spent: true, want: store.TaskStatusInProgress},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -371,7 +371,7 @@ func TestPost_RemembersTheNews(t *testing.T) {
 // is given up.
 func TestRetryKeepsWhatPeopleSaid(t *testing.T) {
 	b := newMailbox(t, store.TaskStatusInProgress)
-	b.post(fromWallfacer(store.AboutConflict, "it does not fit"))
+	b.post(fromNeutron(store.AboutConflict, "it does not fit"))
 	b.post(fromPerson("use a map"))
 	if err := b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusFailed); err != nil {
 		t.Fatal(err)

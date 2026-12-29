@@ -71,7 +71,7 @@ func TestAutomation_TellsOfWhatItsSwitchesAllow(t *testing.T) {
 			var told strings.Builder
 			for _, m := range task.Inbox {
 				told.WriteString(m.Text)
-				if m.From.Kind != store.FromWallfacer {
+				if m.From.Kind != store.FromNeutron {
 					t.Errorf("the message is from %q", m.From.Kind)
 				}
 			}

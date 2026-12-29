@@ -24,7 +24,7 @@ const profile = useProfileStore();
 const organization = computed(() => profile.me?.organizations?.find((o) => o.slug === route.params.org)?.name);
 usePrefsStore(); // puts the theme on the page
 
-useHead(computed(() => ({ title: [route.meta.title, 'Wallfacer'].filter(Boolean).join(' · ') })));
+useHead(computed(() => ({ title: [route.meta.title, 'Neutron'].filter(Boolean).join(' · ') })));
 
 // Most pages here follow nothing and need no connection.
 const connection = useConnection();
@@ -37,8 +37,8 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
 
 <template>
   <div class="server">
-    <PageBar v-if="profile.me" class="server-bar" :name="organization ?? 'Wallfacer'" :to="organization ? undefined : '/'">
-      <template #before><RouterLink to="/" class="server-mark" aria-label="Wallfacer"><BrandMark in-link :size="20" /></RouterLink></template>
+    <PageBar v-if="profile.me" class="server-bar" :name="organization ?? 'Neutron'" :to="organization ? undefined : '/'">
+      <template #before><RouterLink to="/" class="server-mark" aria-label="Neutron"><BrandMark in-link :size="20" /></RouterLink></template>
       <PersonMenu />
     </PageBar>
     <OfflineBar />

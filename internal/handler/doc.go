@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package handler is the core of Wallfacer: it answers the requests about
+// Package handler is the core of Neutron: it answers the requests about
 // workspaces and what is in them, and runs the automation of each.
 //
 // A [Board] is one open workspace with all that belongs to it alone, and every

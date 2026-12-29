@@ -60,7 +60,7 @@ func wantNote(t *testing.T, got agentsession.Message, want string) {
 }
 
 // TestChatStep_EveryCommandIsCarriedOut checks that a command without instructions for an
-// agent is one that Wallfacer carries out.
+// agent is one that Neutron carries out.
 func TestChatStep_EveryCommandIsCarriedOut(t *testing.T) {
 	t.Parallel()
 	registry := agentsession.NewCommandRegistry()
@@ -234,7 +234,7 @@ func writesOutcome(t *testing.T, ws *string) scriptedTurn {
 	}}
 }
 
-// TestChatStep_Wrapup has the agent write what came of the spec. Wallfacer makes it complete
+// TestChatStep_Wrapup has the agent write what came of the spec. Neutron makes it complete
 // in the same commit, and says so in the roadmap. Undo takes all of it back, what waited for
 // the spec is not stale, and what the user edits in the roadmap stays out of the commit.
 func TestChatStep_Wrapup(t *testing.T) {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package client is the dial side of the coordination plane: the connector a
-// signed-in, opted-in local Wallfacer instance runs to hold one long-lived
+// signed-in, opted-in local Neutron instance runs to hold one long-lived
 // outbound WebSocket to the coordinator. It shares the wire types with the
 // accept side (the parent coordinator package) so the manifest and frame codec
 // are defined once.

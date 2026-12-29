@@ -1,5 +1,5 @@
 ---
-title: Remote control of signed-in local Wallfacer instances
+title: Remote control of signed-in local Neutron instances
 status: drafted
 depends_on:
   - specs/cloud/latere-integration/coordination-plane.md
@@ -18,7 +18,7 @@ dispatched_task_id: null
 
 ## Problem
 
-A locally-running Wallfacer signed in to latere.ai is already **linked** to a
+A locally-running Neutron signed in to latere.ai is already **linked** to a
 user's account: `CreatedBy` / `OrgID` tie every local record to a principal.
 That link is the foundation for remote control, the latere.ai web UI (or a
 phone browser) observing and operating a user's local instances without
@@ -126,7 +126,7 @@ capabilities. Remote control uses it.
 
 ## Non-goals
 
-- **Paid-features gate.** Remote control is gated by identity alone. Wallfacer
+- **Paid-features gate.** Remote control is gated by identity alone. Neutron
   has no billing surface and no paid tier to gate on.
 - **Session sync / mirror.** The local instance stays source of truth for its
   task data. The coordinator relays; it does not mirror.

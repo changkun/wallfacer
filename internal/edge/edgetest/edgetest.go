@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package edgetest has the files that are built into Wallfacer, in short, for the
+// Package edgetest has the files that are built into Neutron, in short, for the
 // tests that start an edge.
 package edgetest
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What Wallfacer does at an event: a switch for each thing, and the text of the task that
+// What Neutron does at an event: a switch for each thing, and the text of the task that
 // starts. Whoever mounts it saves a change and passes back what is stored. In a form that
 // is saved as a whole, the text is part of it from the first letter.
 import { computed, ref } from 'vue';

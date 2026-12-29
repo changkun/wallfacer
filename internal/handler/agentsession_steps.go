@@ -13,7 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 )
 
-// A chatStep is what Wallfacer does itself for a command, before an agent is asked. It
+// A chatStep is what Neutron does itself for a command, before an agent is asked. It
 // returns what the chat says of it, and then no agent is asked. With nothing to say, the
 // agent answers.
 type chatStep func(b *Board, ctx context.Context, t *agentTurn, words string) *agentsession.Message
@@ -61,7 +61,7 @@ func tellOfSteps(steps string) string {
 	if steps == "" {
 		return ""
 	}
-	return "Since your last answer the person has given these commands, and Wallfacer has carried them out:\n" + strings.TrimSpace(steps)
+	return "Since your last answer the person has given these commands, and Neutron has carried them out:\n" + strings.TrimSpace(steps)
 }
 
 // say is a note as the result of a step.

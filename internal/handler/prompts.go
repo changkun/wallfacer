@@ -34,7 +34,7 @@ func failPrompt(w http.ResponseWriter, r *http.Request, err error, otherwise fai
 	fail(w, r, otherwise, err)
 }
 
-// systemPromptResponse is a prompt that Wallfacer gives to its agents.
+// systemPromptResponse is a prompt that Neutron gives to its agents.
 //
 //ts:export SystemPrompt
 type systemPromptResponse struct {
@@ -43,7 +43,7 @@ type systemPromptResponse struct {
 	Content     string `json:"content"`      // that version, or the original
 }
 
-// ListSystemPrompts returns all prompts of Wallfacer.
+// ListSystemPrompts returns all prompts of Neutron.
 func (h *Handler) ListSystemPrompts(w http.ResponseWriter, r *http.Request) {
 	mgr := h.runner.Prompts()
 	names := mgr.KnownNames()

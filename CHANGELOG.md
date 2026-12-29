@@ -10,7 +10,7 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
-Wallfacer now works for a team. Several people share **one board**, each with agents on a
+Neutron now works for a team. Several people share **one board**, each with agents on a
 computer of their own, and an organization can say what it requires of the work. You choose
 a **model** and no longer a program, and one account is enough, whichever it is. You can try
 a change in a **preview** before you accept it, write **comments** that an agent answers,
@@ -19,7 +19,7 @@ what is wrong **in production**. A workspace can have **projects**, and every sc
 
 Before you update:
 
-- **Stop Wallfacer.** This version converts what earlier ones have stored, once, when you start
+- **Stop Neutron.** This version converts what earlier ones have stored, once, when you start
   it for the first time. An earlier one that still runs would write its old form over it. The
   files that change are kept as they were; see "The first start after this update".
 - **No limit stops a task any more.** If you relied on one to keep costs down, read "Budgets in
@@ -39,14 +39,14 @@ Before you update:
   the task** in each. One that only reads is now started so that it changes no files; see "Agents
   and workflows".
 - If you open the console through a proxy or a tunnel, it now asks for a code. Get one under
-  **Settings › Other devices** at the computer where Wallfacer runs. If others could open it in
+  **Settings › Other devices** at the computer where Neutron runs. If others could open it in
   this way, make a new key as well; see "Fixed".
 - **In a team**, update the server first and then the computers of all members. Save the
   database with `pg_dump` and stop the old server before you start the new one: v0.8.0 does
   not start with a database that this version has changed. An updated server exchanges no
   comments with a computer that has v0.8.0 or older, and such a computer does not follow the
   rules of the organization.
-- The computer stays awake while Wallfacer runs, and Wallfacer asks GitHub each day whether there
+- The computer stays awake while Neutron runs, and Neutron asks GitHub each day whether there
   is a newer version. You can switch off both; see "Settings".
 - If you are signed in to the console with a latere.ai account, sign in once more after the
   update.
@@ -57,7 +57,7 @@ Before you update:
 
 - **A sign-in lasts, and the settings show it.** **Sign in with Claude** and **Sign in with
   OpenAI** now start Claude Code and Codex, which keep the sign-in and renew it. Until now
-  Wallfacer signed in itself, with a token that ended within hours. If you have signed in this
+  Neutron signed in itself, with a token that ended within hours. If you have signed in this
   way before, sign in once more. The old token of Claude counts before a sign-in from the
   terminal until you do, or until you press **Remove**. That of OpenAI is gone after the first
   start, also when your keys are in the keyring of the computer.
@@ -81,14 +81,14 @@ Before you update:
 - API: `POST /api/auth/openai/start` signs in to OpenAI, where the address had `codex`. It returns
   no `authorize_url` any more. `GET /api/auth/{account}/status` says with what an account is used.
 
-### One Wallfacer for each folder
+### One Neutron for each folder
 
-- **When Wallfacer runs already, `wallfacer run` opens it** in the browser and says where it is.
+- **When Neutron runs already, `wallfacer run` opens it** in the browser and says where it is.
   Until now a second one began on another port, worked on the same tasks and wrote over the
   changes of the first. If the first is just being stopped, the new one waits for it, up to 15
   seconds.
 
-- **Closing the terminal ends Wallfacer in good order**, together with the agents that work at
+- **Closing the terminal ends Neutron in good order**, together with the agents that work at
   that moment, as Ctrl-C does. To let it run without its terminal on Linux or macOS, start it
   with `nohup wallfacer run &`.
 
@@ -98,7 +98,7 @@ Before you update:
 - **What an agent starts in the background ends with its turn**, such as a development server.
   A preview and what you start in the terminal go on.
 
-### A second Wallfacer beside the first
+### A second Neutron beside the first
 
 - **`wallfacer run -home <folder>` starts one with a folder of its own**: its workspaces, tasks,
   chats and settings are separate from yours, so you can try something and delete the folder.
@@ -150,7 +150,7 @@ Before you update:
 
 - **Artifacts is a part of Files, and is called Pages.** Pages that agents make for you, such as
   slides, a report or a chart, stand above the list, and **New page** begins a request for one in
-  the chat. Old addresses lead there. Wallfacer keeps new pages for each workspace, so that they
+  the chat. Old addresses lead there. Neutron keeps new pages for each workspace, so that they
   are no files of your repository. You can download and delete them. Those in a folder `artifacts`
   are still shown.
 
@@ -262,7 +262,7 @@ Before you update:
 
 ### The first minutes
 
-- **The first time, Wallfacer opens on the chat**, and later on the page that you left. An
+- **The first time, Neutron opens on the chat**, and later on the page that you left. An
   empty chat has ways to begin that fit your project: **Explain this project** until the
   first chat, **Find a bug**, **What should I do next?**, **Review my changes** when some
   are not committed, or **Start a new project** in an empty folder. One press sends the
@@ -272,7 +272,7 @@ Before you update:
   line then shows how far it is and opens the task. The agent of the chat knows what became
   of its tasks.
 
-- If you start Wallfacer in a git repository, the first page offers that folder.
+- If you start Neutron in a git repository, the first page offers that folder.
 
 - **`/` in the field of a task offers texts that are ready**: `/fix`, `/test`, `/simplify`,
   `/update`, `/docs` and `/speed` for a new task, and `/test`, `/explain`, `/smaller` and
@@ -290,7 +290,7 @@ Before you update:
 - **You see how each requirement was checked.** What has to be true at the end is called
   **Requirements**, for a task, a spec and a review. An agent that has changed files shows for each
   one a test, a command with its output, a picture or a place in the code. Where it has shown
-  nothing, the task says **Not checked**. All of this comes from the agent: Wallfacer looks that
+  nothing, the task says **Not checked**. All of this comes from the agent: Neutron looks that
   something is there, not that it is right.
 
 - **Automation leaves work to you when a requirement was not checked**, also when a test has
@@ -342,7 +342,7 @@ Before you update:
 
 ### Models
 
-- You choose a model, and Wallfacer finds the program on your computer that runs it.
+- You choose a model, and Neutron finds the program on your computer that runs it.
   Tasks, chats and agents have one field for it, in place of a harness and a model. The
   list has the models of your accounts, and any other can be entered by its name.
 
@@ -363,7 +363,7 @@ Before you update:
 
 - **The summary of a long task leaves out no command.**
 
-- A program that you install or sign in to while Wallfacer runs can be used at once. An
+- A program that you install or sign in to while Neutron runs can be used at once. An
   API key of OpenAI counts without a test first.
 
 - A review works with every account. Work that was not done by Claude could not be
@@ -476,7 +476,7 @@ Before you update:
   "Person 1" and so on. The server has to be of this version, too.
 
 - What you share with your team in a comment can have 20,000 characters, and so can the lines
-  that it is on. Wallfacer says so before it sends more. When a thread has no more room, begin
+  that it is on. Neutron says so before it sends more. When a thread has no more room, begin
   another one on the same lines. A longer answer of an agent is cut and says so at its end; its
   chat has all of it. Threads that are too long already are shortened when they are sent, and the
   server keeps the whole text.
@@ -492,7 +492,7 @@ Before you update:
   shows its page, so that you can try a change before you accept it. **Without it** shows
   the app as it is in your own folder.
 
-- Wallfacer proposes how the app starts, from `package.json`, `Makefile`, `Procfile`,
+- Neutron proposes how the app starts, from `package.json`, `Makefile`, `Procfile`,
   `manage.py`, `bin/rails` or `index.html`, or you write it down once for the workspace.
   An app can have several programs. Each preview has a port of its own, so several run
   at the same time.
@@ -506,7 +506,7 @@ Before you update:
 
 ### Reviews of other people's pull requests
 
-- **A pull request that no task made opens in Wallfacer.** On the Shipping page, open
+- **A pull request that no task made opens in Neutron.** On the Shipping page, open
   **Unreleased** (or **Commits**) and choose it under **By others**. You see its description and
   its changes, comment on lines, and post one review in your name: a comment, an approval, or a
   request for changes.
@@ -548,14 +548,14 @@ Before you update:
   gets it.
 
 - The issue is closed when the work is on the default branch, unless you switch that off.
-  GitHub does it by itself. In Linear, Wallfacer does it under your name, and tries again
+  GitHub does it by itself. In Linear, Neutron does it under your name, and tries again
   when Linear cannot be reached. An open task links to its issue and says when one in Linear
   stays open, and why.
 
 - **Settings › Linear** connects your account with a personal key. The settings of a
   workspace choose the teams whose issues it offers.
 
-- For issues on GitHub, the app that connects Wallfacer to GitHub needs one more permission.
+- For issues on GitHub, the app that connects Neutron to GitHub needs one more permission.
   Add **Issues: Read-only** in the settings of your app there, and allow it when GitHub asks.
   Everything else works without it.
 
@@ -614,7 +614,7 @@ Before you update:
   The question before you share says so.
 
 - A board is there only for members who can read all of its repositories. To check this,
-  Wallfacer puts a small reference into each of them, `refs/wallfacer/access/…`, so whoever
+  Neutron puts a small reference into each of them, `refs/wallfacer/access/…`, so whoever
   shares a board has to be able to push there. The others are not told that the board
   exists.
 
@@ -647,13 +647,13 @@ Before you update:
   organization are no exception.
 
 - Comments on specs go to those who can read the repository. A folder with the address of
-  the repository was enough until now. To check this, Wallfacer puts a small reference into
+  the repository was enough until now. To check this, Neutron puts a small reference into
   the repository with the first comment, `refs/wallfacer/access/comments`, if the person who
   writes it can push there. Who cannot push writes comments as before.
   [Who gets a comment](https://github.com/changkun/wallfacer/blob/main/docs/guide/plan.md#who-gets-a-comment)
   has the details.
 
-- To know this, Wallfacer asks the hosts of your repositories with your git credentials,
+- To know this, Neutron asks the hosts of your repositories with your git credentials,
   when it connects to a server and once an hour. If a host refuses, the line under a spec
   says so.
 
@@ -684,7 +684,7 @@ Before you update:
 
 - **Each workspace belongs to one organization, or only to you.** **Owner**, under **Team** in the
   settings of a workspace, says to which. What you have stays with the first one that you
-  join. With two or more, Wallfacer asks when you open a new folder, and the menu of
+  join. With two or more, Neutron asks when you open a new folder, and the menu of
   workspaces has a group for each.
 
 - **A server is told only of the workspaces of its organization.** It does not learn the
@@ -723,7 +723,7 @@ Before you update:
   a release. An owner can switch this off for each of the three.
 
 - In the settings of a workspace, the rules on pull requests, on approval by another person and
-  on releases say whether GitHub holds them as well, or only Wallfacer.
+  on releases say whether GitHub holds them as well, or only Neutron.
 
 - A computer with v0.8.0 or older does not follow the rules. **Computers**, on the page of the
   organization, shows which computers do.
@@ -785,7 +785,7 @@ Before you update:
 - **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
   task. An agent was asked to do it, and it often could not.
 
-- **`/wrapup` completes the spec.** An agent writes what came of it, Wallfacer sets the status and the
+- **`/wrapup` completes the spec.** An agent writes what came of it, Neutron sets the status and the
   row in `specs/README.md`, and **Undo the changes** takes back all of it.
 
 - **`/create` puts a new spec where your open specs are**, in any folder of the workspace.
@@ -816,7 +816,7 @@ Before you update:
   elsewhere while you edited it, the form shows the other text, and you choose which one stays.
 
 - **Every open window shows the workspace as it is.** Its name, its folders, the switches of the
-  automation and its other settings follow a change in another window, or one that Wallfacer
+  automation and its other settings follow a change in another window, or one that Neutron
   has made, at once.
 
 - A board with many tasks needs far less of the browser: a card is drawn again only when
@@ -858,7 +858,7 @@ Before you update:
 ### Backup
 
 - `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while
-  Wallfacer runs. `wallfacer restore` puts it back and moves aside what was there.
+  Neutron runs. `wallfacer restore` puts it back and moves aside what was there.
 
 - **Settings** has the page **Backup**: choose a folder, press **Back up now**, or have a
   backup made each day. The last seven daily ones stay, and you are told when one fails.
@@ -917,7 +917,7 @@ Before you update:
 
 - **The branch of a task is only in its copy.** To look at it or push it yourself, run git in the
   copy, `~/.wallfacer/worktrees/<task>/<folder>`. The first start removes the branches `task/…`
-  that Wallfacer had made in your repository. One that you have checked out stays, and so does
+  that Neutron had made in your repository. One that you have checked out stays, and so does
   one with commits that are nowhere else.
 
 - **You can pull, rebase, switch and create branches while tasks are at work.** This was refused
@@ -973,18 +973,18 @@ Before you update:
   guide says [how](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
 
 - **Notifications reach you in Slack while you are away.** Connect it under **Settings ›
-  Notifications**. When nobody has used Wallfacer for two minutes, a notification goes to
+  Notifications**. When nobody has used Neutron for two minutes, a notification goes to
   your own Slack, which brings it to the phone. Only its title and text are sent, with
   a link once a phone is connected, and nothing before you connect it.
 
-- **The computer stays awake while Wallfacer runs**, so that agents work on while you are
+- **The computer stays awake while Neutron runs**, so that agents work on while you are
   away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
   off under **Prevent sleep** in **Settings › Execution**, or with
   `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
 
-- **Wallfacer says when there is a newer version.** **Settings › About** names it, with a link
+- **Neutron says when there is a newer version.** **Settings › About** names it, with a link
   to what is new and, on macOS and Linux, the command that installs it. The menu at the bottom
-  of the navigation has a dot. For this, Wallfacer asks GitHub when it starts and then once a
+  of the navigation has a dot. For this, Neutron asks GitHub when it starts and then once a
   day which version is the newest. It sends nothing about you, your computer or your version.
   Switch it off under **Check for updates daily** on the same page, or with
   `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
@@ -999,7 +999,7 @@ Before you update:
   form each time. The files that changed are kept in `~/.wallfacer/before-migration-…`, and
   the guide says [how to go back](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update).
 
-- **Stop Wallfacer before you start this version for the first time.** An earlier one that
+- **Stop Neutron before you start this version for the first time.** An earlier one that
   goes on would write its old form over what was converted. This version does not start while
   it finds one at its address, by default `:8080`. One at another address is not noticed.
 
@@ -1097,7 +1097,7 @@ Before you update:
   `parallel_limit`.
 
 - A remote is asked once for all waiting tasks and not once for each. One that does not answer
-  no longer holds up the end of Wallfacer.
+  no longer holds up the end of Neutron.
 
 - A task whose agent crashed while no agents could be started is tried again by itself once
   they can.
@@ -1109,11 +1109,11 @@ Before you update:
 - A computer on a slow line stays connected to the server of its team while it gets many comments.
   It lost the connection in the middle, connected again, and got all of them from the beginning.
 
-- When a task has used up what its model can read at once, Wallfacer switches **Start tasks
+- When a task has used up what its model can read at once, Neutron switches **Start tasks
   from the backlog** off for the workspace. A restart no longer switches it on again.
 
 - A page that is open follows when somebody edits, adds or removes the file of an agent or a
-  workflow, as it did when that was changed in Wallfacer.
+  workflow, as it did when that was changed in Neutron.
 
 - The error that has stopped a part of the automation opens with a press. It was only in a tooltip,
   which a phone and the keyboard do not reach.
@@ -1123,13 +1123,13 @@ Before you update:
 - A spec whose file is not text, or whose text is JSON, was shown as "[object Object]". Now the
   page says that the file is no text, or shows the text.
 
-- When something other than Wallfacer answers a request, such as the page of a network to sign
+- When something other than Neutron answers a request, such as the page of a network to sign
   in, the console says so.
 
-- A chat says that its reply was stopped when Wallfacer or the computer ended while the agent
+- A chat says that its reply was stopped when Neutron or the computer ended while the agent
   answered.
 
-- With several pages open and many tasks, Wallfacer uses less of the processor.
+- With several pages open and many tasks, Neutron uses less of the processor.
 
 - **Long tasks and long chats stay quick.** The page asks only for what is new, where it loaded
   everything again after each turn and each message. The steps of an answer in a chat are drawn
@@ -1141,18 +1141,18 @@ Before you update:
   end; both also work without `format=events`. `from` in `…/agent/messages` is the time of a
   message and gives the messages from that one on, or all when none has this time.
 
-- **Agents no longer get the secrets of Wallfacer itself**: the key of the server, the secret of
+- **Agents no longer get the secrets of Neutron itself**: the key of the server, the secret of
   the sign-in and the key of the session, when these are in the settings file or the
   environment. They still get your other variables, except a key for Claude or Codex that is not
   used, for example because you are signed in. Commands that the agent runs do not see it either.
 
-- Agents went on after Ctrl-C when the log of Wallfacer went to another program, as in
+- Agents went on after Ctrl-C when the log of Neutron went to another program, as in
   `wallfacer run | tee wallfacer.log`.
 
 - A link on a website can no longer sign you out of the console and of this computer.
 
 - To change the organization asks you to confirm a code at the sign-in service. It also works
-  when Wallfacer listens on another port than usual.
+  when Neutron listens on another port than usual.
 
 - Connections that send nothing are closed after 10 seconds, and those without a new request
   after 2 minutes. Invented HTTP methods no longer fill the metrics; they are counted under
@@ -1167,7 +1167,7 @@ Before you update:
 - **The key of the console is given only to a browser at this computer.** Whoever opened the
   console through a proxy or a tunnel on your computer got it with the page, and so could a
   website whose name was made to lead there. With the key, one can start agents. If you have
-  opened your console to others in this way, stop Wallfacer, delete
+  opened your console to others in this way, stop Neutron, delete
   `~/.wallfacer/server-api-key` and start it again: it makes a new key. If you set
   `WALLFACER_SERVER_API_KEY` yourself, change that instead. The proxy has to pass on the name
   that was asked for in `Host`, or add `X-Forwarded-For`, as most do. Behind one that does
@@ -1178,7 +1178,7 @@ Before you update:
 
 - With a `textconv` filter in your git settings, comments were on the wrong lines of a file.
 
-- Started from a hook of git, and sometimes from an alias, Wallfacer and its agents worked in the
+- Started from a hook of git, and sometimes from an alias, Neutron and its agents worked in the
   repository of that command, and not in the folders of the workspace.
 
 - A message to an agent that you had not sent yet was lost when you wrote one in another tab

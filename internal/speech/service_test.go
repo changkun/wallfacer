@@ -31,7 +31,7 @@ func byService(t *testing.T, address string) (speech.Listener, speech.Hint) {
 func TestService(t *testing.T) {
 	s := speechtest.NewService(t)
 	l, hint := byService(t, s.URL)
-	hint.Words = []string{"Wallfacer", "Ben Ott"}
+	hint.Words = []string{"Neutron", "Ben Ott"}
 	lines, err := l.Listen(t.Context(), speechtest.Join(speechtest.Tone(300, second), speechtest.Quiet(second), speechtest.Tone(500, second)), hint)
 	if want := []speech.Line{{Text: " Tone 300. Tone 500."}}; err != nil || !slices.Equal(lines, want) {
 		t.Fatalf("got %v, %v, want %v", lines, err, want)
@@ -40,7 +40,7 @@ func TestService(t *testing.T) {
 		t.Error("it says nothing about times")
 	}
 	req := s.Asked()[0]
-	if got, want := fmt.Sprint(req.Fields), "map[language:de model:gpt-transcribe prompt:Wallfacer, Ben Ott response_format:json]"; got != want {
+	if got, want := fmt.Sprint(req.Fields), "map[language:de model:gpt-transcribe prompt:Neutron, Ben Ott response_format:json]"; got != want {
 		t.Errorf("it was asked with %s, want %s", got, want)
 	}
 	if req.Key != "Bearer "+key || req.Sound.Length() != 3*second {

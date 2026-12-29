@@ -29,7 +29,7 @@ A rule holds for repositories. A board with one of them follows the rules, wheth
 **Rules of …**, in the settings of a workspace, lists those that hold there.
 
 - **Merge** takes the place of what the workspace has chosen. Your choice is kept, and counts again when the rule is gone. Work that is merged only on your computer still is, since nobody else gets it. A branch other than the main one is not affected.
-- **Another person** is somebody who approves the pull request on GitHub. Until then, Wallfacer does not merge it.
+- **Another person** is somebody who approves the pull request on GitHub. Until then, Neutron does not merge it.
 - **An agent** has to have looked at the work as it is now. What it found is for you to judge.
 - **Automation may** is about the [automation](automation.md) and about [routines](routines.md). A switch that a rule stops says so.
 - **Models**: a task that has chosen another one runs on one that is allowed, and says so. If none of those is connected, no agent starts.
@@ -39,25 +39,25 @@ The rules also hold while your computer has no connection, and after a restart. 
 
 ## Bypassing a rule
 
-Sometimes a rule has to wait, for example because GitHub is down. A person can bypass three of the rules: how work is merged, the review by an agent, and releases. Wallfacer asks for the reason and records it in the commit:
+Sometimes a rule has to wait, for example because GitHub is down. A person can bypass three of the rules: how work is merged, the review by an agent, and releases. Neutron asks for the reason and records it in the commit:
 
 ```
 Accepted-by: Ada
 Exception: not by a pull request (GitHub is down)
 ```
 
-- When a rule stops something that you asked for, Wallfacer asks whether to bypass it. To merge work another way, open the task and press **Bypass rule…**.
+- When a rule stops something that you asked for, Neutron asks whether to bypass it. To merge work another way, open the task and press **Bypass rule…**.
 - An exception is for one task, and ends when its work is merged. That of a release is in the text of its tag.
 - Agents and the automation cannot make one.
 - An owner can choose **No exceptions** beside a rule. If another person has to approve the work, there is no exception to the way it is merged either.
 
 ## What keeps people from going around them
 
-Wallfacer keeps mistakes out. Somebody who pushes from a terminal is not stopped by it. What nobody must be able to do has to be forbidden on GitHub as well.
+Neutron keeps mistakes out. Somebody who pushes from a terminal is not stopped by it. What nobody must be able to do has to be forbidden on GitHub as well.
 
 In the settings of a workspace, each rule about merging, approval and releases says whether GitHub holds it too. If the settings on GitHub are unknown, GitHub did not answer the question, which happens for example without a [connection to GitHub](configuration.md#github).
 
-On the page of the organization, **Computers** lists which computers have the current rules. A Wallfacer from before there were rules does not follow them. The list says so, and an update helps.
+On the page of the organization, **Computers** lists which computers have the current rules. A Neutron from before there were rules does not follow them. The list says so, and an update helps.
 
 ## What members spend
 
@@ -75,5 +75,5 @@ Members see their own numbers on the same page. The computers send them at least
 
 - [Team](team.md): one board for all of you
 - [Shipping](shipping.md): how a finished task is merged and released, and who accepted it
-- [Automation](automation.md): what Wallfacer does by itself
+- [Automation](automation.md): what Neutron does by itself
 - [Configuration](configuration.md#wallfacer-web): running a server

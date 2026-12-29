@@ -118,7 +118,7 @@ Everything that is said to the agent of a task is a `Message` on that task (`Inb
 
 When a message is read depends on the state of the task:
 
-| State | A message of a person | One of another task | One of Wallfacer |
+| State | A message of a person | One of another task | One of Neutron |
 |---|---|---|---|
 | `backlog` | with the prompt, in the first turn | the same | does not occur |
 | `in_progress` | in the next turn, which begins when the present one ends | the same | the same |
@@ -135,7 +135,7 @@ These hold for every message:
 - **It is on the timeline** as an event `message`, from the turn on that it was given in. A message that was given twice is there twice with the same ID.
 - **It can be taken back** until it is given, with `DELETE …/tasks/{id}/messages/{message}`.
 - **It can have files**, which are in the [folder of the task](data-and-storage.md#files-of-a-person). They are removed with a message that is taken back, and stay with one that was given.
-- **Wallfacer has one message about each topic**: the test (`test`), the conflict (`conflict`), the check (`check`) and files that another task changes too (`files`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
+- **Neutron has one message about each topic**: the test (`test`), the conflict (`conflict`), the check (`check`) and files that another task changes too (`files`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
 
 A message that starts a turn clears the test result and the review, because they were about the work as it was. One that is about something else than the work (`Aside`), such as a question of another task, leaves them, and they go only when the turn has changed files. A task that has used up its cost or tokens keeps its messages until the limit is raised.
 
@@ -150,7 +150,7 @@ An agent writes to another task with a file in its [folder](#the-folder-of-a-tas
 - **It arrives once.** Its ID is made from the sender and the content, so what is sent again after a restart changes nothing. The timeline of the sender has it as an event `letter`, which may be there twice with the same ID.
 - **A question is open on the task that asked** (`Asked`) until the answer comes. The turn ends in the meantime, nothing waits inside one, so two tasks that ask each other do not block each other. A task with an open question is `waiting`. It is not tested, reviewed or submitted by itself (`WaitsForAnswer`), and accepted work does not land.
 - **Every question is answered.** The task that was asked is given it in a turn. If it writes back, that is the answer; if it does not, the text that it ends the turn with is. When the turn was cut off, the question is given again. Such a turn does not replace the `Result` of the task.
-- **A task that is over does not answer.** When it is done, has failed or was cancelled, Wallfacer tells the sender so, with the commit of the work that has landed. `SettleLetters` does the same for a task that ends with unread messages of others.
+- **A task that is over does not answer.** When it is done, has failed or was cancelled, Neutron tells the sender so, with the commit of the work that has landed. `SettleLetters` does the same for a task that ends with unread messages of others.
 - **Only tasks of the same workspace reach each other.** An unknown receiver, a file without text and one that is too long come back to the sender as a message that says what is wrong.
 
 Three limits keep this in bounds. A message has at most 16 KiB. An agent sends at most 20 in a turn. And a task takes at most `max_turns_alone` turns in a row that no person has started, 5 unless the workspace says otherwise. `Alone` counts them, and a message of a person sets it back. Over the limit, messages wait and the console says that the task has paused.

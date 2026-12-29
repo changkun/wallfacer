@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package backup saves what Wallfacer keeps on this computer in one file, and puts it
+// Package backup saves what Neutron keeps on this computer in one file, and puts it
 // back.
 //
 // What is in it, why, and how both stay correct while a server runs or a disk is full is
@@ -31,7 +31,7 @@ import (
 )
 
 var (
-	// ErrNothing is that there is no folder of Wallfacer yet.
+	// ErrNothing is that there is no folder of Neutron yet.
 	ErrNothing = errors.New("there is nothing to back up yet")
 	// ErrInside is that the folder for the backup is a part of what is saved, so that each
 	// backup would hold those before it.
@@ -48,13 +48,13 @@ const manifestName = "wallfacer-backup.json"
 type manifest struct {
 	Format  int       `json:"format"`
 	Made    time.Time `json:"made"`
-	Version string    `json:"version"` // of Wallfacer
+	Version string    `json:"version"` // of Neutron
 	Secrets bool      `json:"secrets"`
 }
 
 // Options is what is not the same for each backup.
 type Options struct {
-	Version string // of this Wallfacer
+	Version string // of this Neutron
 	// Secrets adds what opens accounts. Without it there is no secret in the file.
 	Secrets bool
 	// SecretNames are those of the [envconfig.Secret] that can be in the keyring of the

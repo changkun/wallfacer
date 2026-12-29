@@ -81,7 +81,7 @@ func joinsAs(h *Handler, id string) *Team {
 func (c *waitingChats) relay() *CommentRelay { return c.h.team().Comments }
 
 // computer connects the computer of a member, with their copy of a spec. It stays connected
-// until the test ends, also when Wallfacer starts again there.
+// until the test ends, also when Neutron starts again there.
 func (s *commentServer) computer(id, spec string) *waitingChats {
 	s.Helper()
 	c := newWaitingChatsOf(s.T, s.connects(id))

@@ -6,7 +6,7 @@ CREATE TABLE organization_rules (
   rules  text NOT NULL    -- JSON
 );
 
--- What a computer has said when it asked for the rules last. The version of Wallfacer is
+-- What a computer has said when it asked for the rules last. The version of Neutron is
 -- empty for one that has never asked.
 ALTER TABLE edges
   ADD COLUMN rules_number bigint NOT NULL DEFAULT 0,

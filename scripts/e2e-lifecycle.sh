@@ -3,7 +3,7 @@
 # End-to-end integration test for task lifecycle with host-exec'd agents.
 #
 # Requires:
-#   - A running Wallfacer server (default: http://localhost:8080)
+#   - A running Neutron server (default: http://localhost:8080)
 #   - A workspace on it; the tasks run in the one that was opened last
 #   - Valid credentials configured in the server (.env)
 #   - claude (and optionally codex / opencode) on $PATH; opencode also needs a

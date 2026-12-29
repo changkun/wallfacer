@@ -14,8 +14,8 @@ import StateGlyph from '../ui/StateGlyph.vue';
 
 // Slack makes the app that this describes. It may only post where the person lets it.
 const APP = {
-  display_information: { name: 'Wallfacer', description: 'Notifications while you are away', background_color: '#14284b' },
-  features: { bot_user: { display_name: 'Wallfacer', always_online: false } },
+  display_information: { name: 'Neutron', description: 'Notifications while you are away', background_color: '#14284b' },
+  features: { bot_user: { display_name: 'Neutron', always_online: false } },
   oauth_config: { scopes: { bot: ['incoming-webhook'] } },
 };
 const MAKE = `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(JSON.stringify(APP))}`;

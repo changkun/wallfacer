@@ -281,7 +281,7 @@ func TestServerProcess_TheNextWaitsForOneThatEnds(t *testing.T) {
 	p.signal(syscall.SIGTERM)
 	p.waitForItsEnd()
 	next := s.launch(os.Args[0])
-	next.waitFor("waiting for another Wallfacer")
+	next.waitFor("waiting for another Neutron")
 	release()
 	next.waitFor(servesAt)
 	p.end()

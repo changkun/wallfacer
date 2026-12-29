@@ -75,7 +75,7 @@ same is told to whoever tests or reviews the work, and to the chat in which the
 prompt is refined, because "as in the picture" is part of what the work is judged
 by. A task that is retried is told again.
 
-An agent that runs inside of Wallfacer has no tool to look at a picture. It gets
+An agent that runs inside of Neutron has no tool to look at a picture. It gets
 the paths, and reads text with its shell.
 
 ## Limits

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package server is the part of Wallfacer where people meet: it signs them in,
+// Package server is the part of Neutron where people meet: it signs them in,
 // and knows their organizations and the computers they work on. It runs no agent
 // and holds no code.
 //

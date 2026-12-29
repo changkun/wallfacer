@@ -26,5 +26,5 @@ const (
 // any.
 func All() []ID { return []ID{Claude, OpenAI, Cursor, Others} }
 
-// IsKnown reports whether this version of Wallfacer has the account.
+// IsKnown reports whether this version of Neutron has the account.
 func (a ID) IsKnown() bool { return slices.Contains(All(), a) }

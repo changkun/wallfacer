@@ -383,7 +383,7 @@ describe('the end of the steps', () => {
     expect(line()).toContain('Thinking');
   });
 
-  it('has what began a turn at its place: the words of the person, and in a line what Wallfacer sent', async () => {
+  it('has what began a turn at its place: the words of the person, and in a line what Neutron sent', async () => {
     const message = (id: string, turn: number, over: object) => event('message', { id, turn, from: { kind: 'person' }, text: '', ...over });
     await open(going, { 'GET /tasks/t1/events': historyOf([
       started, message('m1', 2, { text: 'Shorter, **please**' }), message('m2', 3, { from: { kind: 'wallfacer' }, about: 'test', text: 'It does not start.' }),
@@ -590,10 +590,10 @@ describe('messages to the agent', () => {
     expect((control('Stopping…') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('of Wallfacer itself are shown with its name, and stay', async () => {
+  it('of Neutron itself are shown with its name, and stay', async () => {
     await open({ inbox: [toTask('m1', 'The greeting is missing', { from: { kind: 'wallfacer' }, about: 'test' })] });
     expect(unread()).toContain('Sent with your next message.');
-    expect(unread()).toContain('From Wallfacer');
+    expect(unread()).toContain('From Neutron');
     expect(() => control('Edit message')).toThrow();
   });
 
@@ -647,7 +647,7 @@ describe('messages of other tasks', () => {
     ]) }, 'events');
     const said = [...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.replace(/\s+/g, ' ').trim());
     expect(said).toEqual([
-      'Message from WallfacerIt was cancelled.', 'Message to Task t4567890Thanks', 'Answer from Rename the storeIt is.', 'Question to Rename the storeIs it Find now?',
+      'Message from NeutronIt was cancelled.', 'Message to Task t4567890Thanks', 'Answer from Rename the storeIt is.', 'Question to Rename the storeIs it Find now?',
     ]);
     expect(link('Rename the store')).toBe('/board?task=t3');
   });

@@ -1,6 +1,6 @@
 # Working in this repository
 
-Wallfacer is a Go server and command line (`internal/`, `main.go`) with a Vue 3
+Neutron is a Go server and command line (`internal/`, `main.go`) with a Vue 3
 console (`frontend/`). [Technical Internals](docs/internals/internals.md) maps
 the packages, `make check` runs every check of the Go code, and `make test-all`
 adds those of the console.

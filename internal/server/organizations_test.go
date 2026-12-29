@@ -176,9 +176,9 @@ func TestRoutes_RefuseOtherWebsites(t *testing.T) {
 // the origin of a page in small letters and without the usual port.
 func TestRoutes_KnowTheirOwnPages(t *testing.T) {
 	for address, want := range map[string]int{
-		"https://wallfacer.example.com":     http.StatusNoContent,
-		"https://Wallfacer.Example.com:443": http.StatusNoContent,
-		"https://other.example.com":         http.StatusForbidden,
+		"https://wallfacer.example.com":   http.StatusNoContent,
+		"https://Neutron.Example.com:443": http.StatusNoContent,
+		"https://other.example.com":       http.StatusForbidden,
 	} {
 		s, err := serverOn(t, tables.NewMemory(), nil, address)
 		if err != nil {

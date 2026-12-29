@@ -16,9 +16,9 @@ import (
 var ErrNoModelCredential = errors.New("inprocess: model config carries no credential")
 
 // ModelMode selects how a run reaches a model. It is the
-// Wallfacer-side, topos-free mirror of topos.ModelKind: the host configures a
+// Neutron-side, topos-free mirror of topos.ModelKind: the host configures a
 // ModelConfig in these terms and the seam maps it onto topos.ModelOptions, so no
-// Wallfacer package outside this seam names a topos model type. The zero value
+// Neutron package outside this seam names a topos model type. The zero value
 // selects nothing: a config that leaves Mode unset is refused.
 type ModelMode string
 
@@ -30,8 +30,8 @@ const (
 	ModelModeDirect ModelMode = "direct"
 )
 
-// ModelConfig is Wallfacer's topos-free description of the model a run
-// should use. The runner derives it from Wallfacer's existing credential
+// ModelConfig is Neutron's topos-free description of the model a run
+// should use. The runner derives it from Neutron's existing credential
 // settings (the .env file: ANTHROPIC_API_KEY / ANTHROPIC_BASE_URL /
 // CLAUDE_DEFAULT_MODEL) and hands it to the seam; only the seam turns it into a
 // topos.ModelOptions. The zero value is not runnable: it yields

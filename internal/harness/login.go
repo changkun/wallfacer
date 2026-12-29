@@ -56,7 +56,7 @@ const (
 // signsIn is a harness whose program can sign a person in.
 type signsIn interface{ Login() Login }
 
-// LoginOf returns how the program of a harness signs in, and false when Wallfacer cannot
+// LoginOf returns how the program of a harness signs in, and false when Neutron cannot
 // start that.
 func LoginOf(id ID) (Login, bool) {
 	h, _ := Lookup(id)
@@ -133,13 +133,13 @@ const (
 	AccessSignIn  AccessBy = "sign_in" // the one that the program keeps
 	AccessToken   AccessBy = "token"   // of the settings
 	AccessKey     AccessBy = "key"     // of the settings
-	AccessShell   AccessBy = "shell"   // a variable that Wallfacer was started with
+	AccessShell   AccessBy = "shell"   // a variable that Neutron was started with
 	AccessCommand AccessBy = "command" // see [OwnCommand]
 )
 
 // Environment returns the environment for a run of the program, without everything that it
 // would take before what counts here, see [Login.By]. inherited is the environment of
-// Wallfacer and settings are those of the person. own asks the program what it has, and is
+// Neutron and settings are those of the person. own asks the program what it has, and is
 // called only when that decides.
 func (l Login) Environment(inherited []string, settings map[string]string, own func() Own) []string {
 	by, env := l.given(inherited, settings)
@@ -150,7 +150,7 @@ func (l Login) Environment(inherited []string, settings map[string]string, own f
 }
 
 // By returns with what a run gets in. What the settings have comes first, then what the
-// program has of its own, and last what Wallfacer was started with: a key that somebody has
+// program has of its own, and last what Neutron was started with: a key that somebody has
 // once exported must not stand before what a person has chosen.
 func (l Login) By(inherited []string, settings map[string]string, own Own) AccessBy {
 	by, env := l.given(inherited, settings)

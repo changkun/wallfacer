@@ -28,7 +28,7 @@ The settings show a code. The camera of the phone opens it, and the phone is con
 
 | Assumption | If it does not hold |
 |---|---|
-| The phone reaches the computer: the same network, or a private one such as Tailscale | It does not open. Wallfacer passes nothing through a server of others |
+| The phone reaches the computer: the same network, or a private one such as Tailscale | It does not open. Neutron passes nothing through a server of others |
 | The computer runs | The page does not load |
 | One person has the phone and the computer | A device can do all that the console can. For others there is the [board of a team](../../docs/guide/team.md) |
 
@@ -49,7 +49,7 @@ Constraints:
 | Of Tailscale, `http://100.…:8080` | Anywhere, with Tailscale on both | Yes, by Tailscale |
 | One that the person enters | What they have set up, such as a tunnel | By their HTTPS |
 
-Wallfacer finds the first two by itself. It does not start or set up Tailscale.
+Neutron finds the first two by itself. It does not start or set up Tailscale.
 
 A server of ours that passes the pages on would work without any of this. It would see
 everything, someone would have to run it, and it would be one more way into the computer. It
@@ -64,7 +64,7 @@ is not built.
    from the pages of this server only.
 4. The cookie stands for the server key from then on.
 
-`devices.json` in the folder of Wallfacer has each device with its name, when it came and when
+`devices.json` in the folder of Neutron has each device with its name, when it came and when
 it was seen last, and the hash of its key. The file is not in a backup, since a restore would
 let a removed device in again.
 

@@ -6,7 +6,7 @@ This page leads from the installation to a first answer about your project and a
 
 - macOS, Linux or Windows.
 - **Git**. A folder without git works too, but without branches, merging and pushing.
-- **One account** for the models that your agents use, and the program of its provider, through which Wallfacer runs them:
+- **One account** for the models that your agents use, and the program of its provider, through which Neutron runs them:
 
 | Account | What to install |
 |---|---|
@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh 
 
 The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `wallfacer` (on Windows `wallfacer.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
 
-To update, stop Wallfacer, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › About](configuration.md#about) says so and shows the command for the folder in which your Wallfacer is.
+To update, stop Neutron, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › About](configuration.md#about) says so and shows the command for the folder in which your Neutron is.
 
 ## Start
 
@@ -35,7 +35,7 @@ wallfacer run
 
 The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `wallfacer doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
 
-1. **Open the folder** the agents should work in. If you start Wallfacer in your project, the first button opens it. The folder becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
+1. **Open the folder** the agents should work in. If you start Neutron in your project, the first button opens it. The folder becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
 2. **Connect your account**, unless you already use its program on this computer: then its sign-in is used. **Settings › Models** has a card for each account, where you sign in or enter an API key. It also says what is not installed yet. **Test** asks an agent a short question and says whether it works.
 
 ## The first answer
@@ -54,7 +54,7 @@ The names of files in an answer are links. When something should be changed, the
 ![The board](images/board.png)
 
 1. Open the **Board**, press `n` and write what should be done, as you would tell a colleague: what is wrong, where, and how to see that it is right. `@` offers the files of the project. Add the task; it appears in the **Backlog**.
-2. Press **Start** on its card. Wallfacer makes a copy of the project for this task and starts the agent in it. Your own files do not change.
+2. Press **Start** on its card. Neutron makes a copy of the project for this task and starts the agent in it. Your own files do not change.
 3. Open the card to watch. **Activity** shows each step.
 4. When the agent has finished, the card moves to **Waiting**. Look at **Changes**. If something is not right, click the number of a line to comment on it, or write to the agent; it goes on where it stopped. **Test** lets a second agent check the result.
 5. Press **Accept**. The changes are committed and merged into your branch. The board shows how many commits your branch is ahead of the remote, with a button to push them.
@@ -63,9 +63,9 @@ If a task fails, its card says why; **Resume** and **Retry** try it again.
 
 ## Signing in
 
-Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](comments.md#in-a-team) with others, or a board with your team, connect the computer to a server that one of you runs: enter its address in **Settings › Organizations**. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
+Everything above works without an account, and Neutron asks for none. To share [comments on specs](comments.md#in-a-team) with others, or a board with your team, connect the computer to a server that one of you runs: enter its address in **Settings › Organizations**. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 
-If you have an account at latere.ai, you can use it as well. Add this line to `~/.wallfacer/.env` and start Wallfacer again:
+If you have an account at latere.ai, you can use it as well. Add this line to `~/.wallfacer/.env` and start Neutron again:
 
 ```
 AUTH_URL=https://auth.latere.ai
@@ -75,11 +75,11 @@ Then sign in from the menu at the bottom of the navigation. The console shows a 
 
 ## Where things are kept
 
-Everything Wallfacer stores is in `~/.wallfacer/`: the settings and keys in `.env`, tasks and their history in `data/`, the copies of the project in `worktrees/`. [Configuration](configuration.md#files-and-locations) lists the rest. The sign-in to latere.ai is kept outside of it, in the configuration folder of your system.
+Everything Neutron stores is in `~/.wallfacer/`: the settings and keys in `.env`, tasks and their history in `data/`, the copies of the project in `worktrees/`. [Configuration](configuration.md#files-and-locations) lists the rest. The sign-in to latere.ai is kept outside of it, in the configuration folder of your system.
 
 ## Where to go on
 
 - [Concepts](concepts.md): how workspaces, tasks, specs and agents fit together
 - [Board](board.md): everything you can do with a task
-- [Automation](automation.md): let Wallfacer start, test and submit by itself
+- [Automation](automation.md): let Neutron start, test and submit by itself
 - [Configuration](configuration.md): settings, commands and shortcuts

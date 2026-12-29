@@ -24,7 +24,7 @@ const SOMETHING = 16;
 const SILENT_AFTER = { me: 30, others: 60 };
 
 const WARNING = {
-  away: 'Wallfacer is not responding. Keep this window open: the recording is uploaded when the connection is back.',
+  away: 'Neutron is not responding. Keep this window open: the recording is uploaded when the connection is back.',
   noMicrophone: 'The microphone was disconnected. Only the call is recorded.',
   muted: 'The microphone is muted.',
   silent: 'No sound from the microphone. Check that the right one is selected.',

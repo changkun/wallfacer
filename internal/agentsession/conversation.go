@@ -29,7 +29,7 @@ import (
 //ts:export ChatMessage
 type Message struct {
 	ID          string    `json:"id,omitempty"`           // of what a person sent
-	Role        string    `json:"role"`                   // "user", "assistant", or "system" for what Wallfacer says
+	Role        string    `json:"role"`                   // "user", "assistant", or "system" for what Neutron says
 	Content     string    `json:"content"`                // message text
 	Timestamp   time.Time `json:"timestamp"`              // when the message was recorded
 	FocusedSpec string    `json:"focused_spec,omitempty"` // spec path focused at the time (spec-mode)
@@ -63,7 +63,7 @@ type ResumeInfo struct {
 	// Told is what the session was told beside the messages. A session without it is told
 	// everything with the next one.
 	Told Told `json:"told,omitempty"`
-	// Steps are the commands that Wallfacer has carried out since the agent last answered,
+	// Steps are the commands that Neutron has carried out since the agent last answered,
 	// one to a line with what came of it. The agent is told with the next message.
 	Steps string `json:"steps,omitempty"`
 }
@@ -143,7 +143,7 @@ func (s *ConversationStore) Messages() ([]Message, error) {
 
 const replyStopped = "The reply was stopped before it was complete."
 
-// Note is what Wallfacer itself says in a chat, about the subject of a message.
+// Note is what Neutron itself says in a chat, about the subject of a message.
 func Note(content, focusedSpec, focusedTask string) Message {
 	return Message{
 		Role:        "system",

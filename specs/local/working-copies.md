@@ -224,7 +224,7 @@ whether it was done. Branches named `task/…` or `review-critic-…` that belon
 removed when another branch has their commits or when they were made for a review; the others
 stay, and the log names them.
 
-An older Wallfacer cannot read the copies. The changelog says so.
+An older Neutron cannot read the copies. The changelog says so.
 
 ## What is not done
 

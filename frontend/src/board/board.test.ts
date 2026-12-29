@@ -32,7 +32,7 @@ describe('the columns', () => {
     expect(shown('done')).toBe('new old');
   });
 
-  it('leave out the schedules that Wallfacer itself keeps', () => {
+  it('leave out the schedules that Neutron itself keeps', () => {
     useTaskStore().replace([aTask({ id: 'mine', kind: 'routine' }), aTask({ id: 'its', kind: 'routine', tags: ['system:ideation'] })]);
     expect(shown('backlog')).toBe('mine');
   });

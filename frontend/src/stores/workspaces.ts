@@ -23,7 +23,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   const error = ref<string | null>(null);
   /** Whether the server can open the folder window of the system for this browser. */
   const folderWindow = ref(true);
-  /** The repository that the person started Wallfacer in, or ''. */
+  /** The repository that the person started Neutron in, or ''. */
   const startedIn = ref('');
   /** The tasks at work and waiting, also in workspaces that no tab shows. One without any is left out. */
   const counts = ref<TaskCounts[]>([]);

@@ -4,7 +4,7 @@
 // but not take the place of the console.
 defineProps<{ address: string; /** Whether the page allows to be shown inside another one. */ framed: boolean; phone: boolean }>();
 
-/** The app runs where Wallfacer does, and its address leads to the computer of the browser. */
+/** The app runs where Neutron does, and its address leads to the computer of the browser. */
 const here = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(window.location.hostname);
 </script>
 
@@ -14,7 +14,7 @@ const here = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(window.location.hos
     sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads" referrerpolicy="no-referrer"
   />
   <p v-else-if="here" class="app-page__instead">This page cannot be shown here. <a class="link" :href="address" target="_blank" rel="noopener">Open in new tab</a></p>
-  <p v-else class="app-page__instead">The app runs at {{ address }} on the computer with Wallfacer. Open Wallfacer there to see it.</p>
+  <p v-else class="app-page__instead">The app runs at {{ address }} on the computer with Neutron. Open Neutron there to see it.</p>
 </template>
 
 <style scoped>

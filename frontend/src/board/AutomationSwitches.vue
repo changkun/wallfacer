@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What Wallfacer does by itself in the open workspace, each with its switch.
+// What Neutron does by itself in the open workspace, each with its switch.
 import { computed } from 'vue';
 import { call } from '../stores/call';
 import AppSwitch from '../ui/AppSwitch.vue';

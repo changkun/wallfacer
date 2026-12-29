@@ -115,7 +115,7 @@ func TestCommand_StatusWatchClearsATerminalOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer terminal.Close()
-	if out := screen(terminal); !strings.HasPrefix(out, ansi.ClearScreen+"Wallfacer") {
+	if out := screen(terminal); !strings.HasPrefix(out, ansi.ClearScreen+"Neutron") {
 		t.Errorf("in a terminal: %q, want the screen cleared first and no colour", out)
 	}
 

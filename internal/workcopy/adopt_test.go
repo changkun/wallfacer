@@ -13,7 +13,7 @@ import (
 )
 
 // aWorktree returns the place of a worktree on the branch task/one, made as an earlier
-// Wallfacer did it, with one commit of work.
+// Neutron did it, with one commit of work.
 func aWorktree(t *testing.T, folder string) workcopy.Copy {
 	t.Helper()
 	c := workcopy.Copy{Folder: folder, Dir: filepath.Join(t.TempDir(), "one", "app")}

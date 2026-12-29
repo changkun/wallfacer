@@ -206,7 +206,7 @@ func (l *landing) hostRefuses(ctx context.Context, p *part, err error) error {
 	case errors.Is(err, github.ErrNotConnected), errors.Is(err, github.ErrNoApp), errors.Is(err, github.ErrUnauthorized), errors.Is(err, github.ErrNotRead):
 		return forPerson(store.ProblemHost, err, "GitHub is not connected, so no pull request could be opened for %s. Connect it in Settings › GitHub, then accept the work again.", p.name())
 	case errors.Is(err, github.ErrForbidden), errors.Is(err, github.ErrNotFound):
-		return forPerson(store.ProblemHost, err, "Wallfacer has no access to the pull requests of %s. Add the repository in Settings › GitHub, then accept the work again.", p.name())
+		return forPerson(store.ProblemHost, err, "Neutron has no access to the pull requests of %s. Add the repository in Settings › GitHub, then accept the work again.", p.name())
 	case errors.Is(err, github.ErrRefused):
 		return forPerson(store.ProblemRefused, err, "GitHub rejected the pull request for %s.", p.name())
 	default:

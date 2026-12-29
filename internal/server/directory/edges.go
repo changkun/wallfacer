@@ -31,7 +31,7 @@ type Edge struct {
 	Created time.Time
 	Seen    time.Time // when it last connected, to the hour
 	Holds   int64     // the number of the rules that it has, see [Directory.Report]
-	Version string    // of its Wallfacer, empty until it has asked for the rules
+	Version string    // of its Neutron, empty until it has asked for the rules
 }
 
 type edge struct {

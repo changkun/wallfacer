@@ -1,10 +1,10 @@
 # Backup
 
-Wallfacer keeps your tasks, notes and chats on your computer and nowhere else. A backup is one file with all of it. Put it on another disk, or into a folder that a service synchronizes, and you can go on when the computer is lost, or on another one.
+Neutron keeps your tasks, notes and chats on your computer and nowhere else. A backup is one file with all of it. Put it on another disk, or into a folder that a service synchronizes, and you can go on when the computer is lost, or on another one.
 
 ## Make one
 
-Open **Settings → Backup** and choose a folder. Then press **Back up now**. Wallfacer does not have to be stopped, and tasks can go on.
+Open **Settings → Backup** and choose a folder. Then press **Back up now**. Neutron does not have to be stopped, and tasks can go on.
 
 Or run this in a terminal:
 
@@ -16,9 +16,9 @@ It writes the file into the folder in which you are and says where it is. `wallf
 
 ## One each day
 
-Switch **Daily backup** on. Wallfacer then makes a backup once a day while it runs. On a computer that was off, it does so soon after the next start. The last seven daily ones stay, and older ones are deleted. Those that you make yourself are never deleted.
+Switch **Daily backup** on. Neutron then makes a backup once a day while it runs. On a computer that was off, it does so soon after the next start. The last seven daily ones stay, and older ones are deleted. Those that you make yourself are never deleted.
 
-When a daily backup fails, for example because its disk is not connected, you get a notification, and **Settings › Backup** says why. Wallfacer tries again every hour.
+When a daily backup fails, for example because its disk is not connected, you get a notification, and **Settings › Backup** says why. Neutron tries again every hour.
 
 Two computers can use the same folder. The name of the computer is in the name of the file.
 
@@ -44,19 +44,19 @@ Keep that file like a password, and delete it when you need it no more. Backups 
 
 ## Put one back
 
-1. Stop Wallfacer. The command refuses while it runs.
+1. Stop Neutron. The command refuses while it runs.
 2. Run the command that **Settings › Backup** shows for your last one, or `wallfacer restore <file>` for another.
-3. Start Wallfacer again.
+3. Start Neutron again.
 
-Nothing is deleted. What was there before is moved into a folder of its own, `before-restore-` and the time, in `~/.wallfacer`, and the command prints its path. Delete it when everything is as you want it. To go back, stop Wallfacer again and move what is in that folder to where it was.
+Nothing is deleted. What was there before is moved into a folder of its own, `before-restore-` and the time, in `~/.wallfacer`, and the command prints its path. Delete it when everything is as you want it. To go back, stop Neutron again and move what is in that folder to where it was.
 
 The keys, the sign-ins and the working copies of this computer stay as they are.
 
-The command checks the file before it changes anything. It refuses one that is damaged, that is no backup, or that was made by a newer version of Wallfacer. Update Wallfacer in that case.
+The command checks the file before it changes anything. It refuses one that is damaged, that is no backup, or that was made by a newer version of Neutron. Update Neutron in that case.
 
 ### On another computer
 
-Install Wallfacer and restore the file before you start it.
+Install Neutron and restore the file before you start it.
 
 - Your repositories have to be at the same paths as before. For those that are not, choose the folders of the workspace again.
 - Enter your keys in the settings and sign in again, unless the backup was made with `--with-secrets`.
@@ -71,5 +71,5 @@ Install Wallfacer and restore the file before you start it.
 
 ## See also
 
-- [Configuration](configuration.md#files-and-locations): all files of Wallfacer and what they are for.
+- [Configuration](configuration.md#files-and-locations): all files of Neutron and what they are for.
 - [Workspaces](workspaces.md): folders, branches and working copies.

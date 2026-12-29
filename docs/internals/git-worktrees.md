@@ -212,7 +212,7 @@ Two background jobs cover what a crash or a stray command leaves behind.
 
 Creating, repairing, putting away and removing hold a lock of the task (`Runner.copies`), and the collection reads the task under that lock. A task that starts again at that moment keeps its copies, and tasks do not wait for each other.
 
-When a workspace is opened, the worktrees of version 0.8 and before are turned into copies (`adoptWorktrees`), and their branches in the user's repository are removed. A branch whose commits are nowhere else stays, and the log names it. An older Wallfacer cannot read the copies.
+When a workspace is opened, the worktrees of version 0.8 and before are turned into copies (`adoptWorktrees`), and their branches in the user's repository are removed. A branch whose commits are nowhere else stays, and the log names it. An older Neutron cannot read the copies.
 
 ## Going On After a Landing
 

@@ -121,7 +121,7 @@ With several repositories, the heading has their sum, and the second part has on
 group for each with its own button.
 
 Before anybody has said how the work ships, one card asks for it, with what
-Wallfacer read from the repository as the proposed answer.
+Neutron read from the repository as the proposed answer.
 
 ## Files
 
@@ -141,7 +141,7 @@ writes it in a chat.
 
 *Changed on 2026-12-29:* the pages were files in `artifacts/` of the first folder
 of the workspace. A repository has no such folder, and a report for a person does
-not belong into its commits, so Wallfacer keeps them for each workspace now. The
+not belong into its commits, so Neutron keeps them for each workspace now. The
 folder is still read.
 
 ## Whiteboard
@@ -153,7 +153,7 @@ folder is still read.
   has one: without a file, an empty one answers in its place.
 - **What is saved is always said**, beside the name: when it was saved, or why
   not.
-- **Shapes** opens a panel with symbols that come with Wallfacer: machines,
+- **Shapes** opens a panel with symbols that come with Neutron: machines,
   databases, queues, people, screens, documents, arrows of a process. They are
   drawn from data in the program and ask no other site for anything. What one
   adds to the library of the drawing program stands above them, in the same

@@ -7,7 +7,7 @@ import { useDialogStore } from '../ui/dialog';
 import SchedulePage from './SchedulePage.vue';
 
 const at = (days: number, hour: number) => withOffset(new Date(addDays(startOfDay(Date.now()), days)).setHours(hour, 0));
-const OWN: Calendar = { id: 'own', account: '', name: 'Wallfacer', writable: true };
+const OWN: Calendar = { id: 'own', account: '', name: 'Neutron', writable: true };
 const PRIVATE: Calendar = { id: 'a/private', account: 'ana@example.com', name: 'Private', writable: true };
 const READ: Calendar = { id: 'a/team', account: 'ana@example.com', name: 'Team' };
 const HIDDEN: Calendar = { ...PRIVATE, id: 'a/old', name: 'Old', hidden: true };
@@ -51,9 +51,9 @@ test('while only the own calendar can be written to, there is none to choose', a
 test('an event goes into the calendar that was chosen, and the choice is remembered', async () => {
   const { server } = await open();
   await add('Dentist');
-  expect(chosen()).toBe('Wallfacer');
+  expect(chosen()).toBe('Neutron');
   await press('Calendar', dialog());
-  expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Wallfacer Only on this computer', 'Private ana@example.com']);
+  expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Neutron Only on this computer', 'Private ana@example.com']);
   await press(/^Private/);
   await press('Add event');
   expect(server.sent('POST /api/schedule/events')).toEqual([expect.objectContaining({ title: 'Dentist', calendar: PRIVATE.id, id: expect.stringMatching(/^[0-9a-f]{32}$/) })]);
@@ -74,7 +74,7 @@ test('a calendar that is not there any more is not chosen', async () => {
   document.body.replaceChildren();
   await open([], {}, [OWN, { ...PRIVATE, id: 'b/other', name: 'Other' }]);
   await press('New event');
-  expect(chosen()).toBe('Wallfacer');
+  expect(chosen()).toBe('Neutron');
 });
 
 test('an event that the schedule does not show yet says so', async () => {
@@ -86,7 +86,7 @@ test('an event that the schedule does not show yet says so', async () => {
   await fill(field('Day'), dateField(addDays(Date.now(), 90)));
   expect(dialog().textContent).toContain('Appears here 60 days before.');
   await press('Calendar', dialog());
-  await press(/^Wallfacer/);
+  await press(/^Neutron/);
   expect(dialog().textContent).not.toContain('60 days');
 });
 

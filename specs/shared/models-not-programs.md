@@ -1,5 +1,5 @@
 ---
-title: "A Person Chooses a Model, and Wallfacer the Program"
+title: "A Person Chooses a Model, and Neutron the Program"
 status: complete
 depends_on: []
 affects:
@@ -29,10 +29,10 @@ author: changkun
 dispatched_task_id: null
 ---
 
-# A Person Chooses a Model, and Wallfacer the Program
+# A Person Chooses a Model, and Neutron the Program
 
-An agent of Wallfacer is a model that is run by a program: Claude Code, Codex, Cursor, OpenCode,
-Pi, or Topos inside Wallfacer itself. The code calls the program a *harness*. The console asked for
+An agent of Neutron is a model that is run by a program: Claude Code, Codex, Cursor, OpenCode,
+Pi, or Topos inside Neutron itself. The code calls the program a *harness*. The console asked for
 it in five places and showed it on every card, although nobody has a reason to care: a person
 wants a good result, at a price, on an account that they pay for. That is the model and the account.
 
@@ -63,7 +63,7 @@ One field in every place (`frontend/src/models/ModelField.vue`), with a list tha
 - **Each account** has a row for its default model, and then the newest of each kind and certain versions.
 - **An account that is not ready** is there, grey, with the reason.
 - **Any other name** can be typed, also as `provider/model`, so that a model that came out yesterday does not wait
-  for a release of Wallfacer.
+  for a release of Neutron.
 
 The list is in the server (`internal/harness/models.go`) and nowhere else. An account that uses an address of
 its own has other models; then only its default is offered, and any name can be typed.
@@ -89,7 +89,7 @@ code, that a conversation goes on, that it has no tools, that a small model will
 3. Without one, a task or message for which somebody has *chosen* this model is refused, in the words of the settings. Without
    a choice the work starts with the program of the maker, which then says what is missing.
 
-OpenCode is not among those for Claude: it would need a sign-in of its own that Wallfacer cannot see, so the account
+OpenCode is not among those for Claude: it would need a sign-in of its own that Neutron cannot see, so the account
 would look ready and not be.
 
 **What a person can count on is the same with every program**, since they do not know which one it is. A task

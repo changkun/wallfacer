@@ -21,7 +21,7 @@ dispatched_task_id: null
 
 # First Run: It Begins With a Chat
 
-Somebody who opens Wallfacer for the first time talks to an agent about their project within a minute, gets an answer
+Somebody who opens Neutron for the first time talks to an agent about their project within a minute, gets an answer
 that tells them something about it which they did not know, and turns it into a finished change with one press.
 
 ## Problem
@@ -35,7 +35,7 @@ never seen, and what an agent says in a chat stays there: to have it done, they 
 
 ## Assumptions and constraints
 
-- The person knows their project and does not know Wallfacer. Often they have no idea what to ask.
+- The person knows their project and does not know Neutron. Often they have no idea what to ask.
 - The first answer decides. It has to be right, about *this* project, and short enough to be read.
 - An answer needs an account for a model. When none is ready, that comes before everything else.
 - What is offered must cost nothing until it is pressed, so it is found out without an agent.
@@ -44,7 +44,7 @@ never seen, and what an agent says in a chat stays there: to have it done, they 
 
 ## The way
 
-1. **The folder.** One question, as before. The folder that Wallfacer was started in is offered by its name when it is
+1. **The folder.** One question, as before. The folder that Neutron was started in is offered by its name when it is
    a repository, so that the first press can be the only one.
 2. **The chat.** The new workspace opens there. It asks what to work on, and offers up to four *starts* that fit this
    project.
@@ -127,4 +127,4 @@ When one is connected, they appear.
 
 ## Out of scope
 
-Projects to try it out with, and an account that comes with Wallfacer.
+Projects to try it out with, and an account that comes with Neutron.

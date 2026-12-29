@@ -379,7 +379,7 @@ func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 }
 
 // TestEdge_InProcessTaskNeedsACredential checks that a task for the harness
-// that runs inside Wallfacer fails with a sentence that says what is missing when
+// that runs inside Neutron fails with a sentence that says what is missing when
 // the env file holds no key.
 func TestEdge_InProcessTaskNeedsACredential(t *testing.T) {
 	t.Parallel()

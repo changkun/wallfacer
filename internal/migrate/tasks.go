@@ -44,11 +44,11 @@ func (m *migration) hasEarlierTasks() (bool, error) {
 }
 
 // beginTasks says of a folder for tasks that has none yet that it has the present form.
-// Nothing in it has to change, so another Wallfacer that uses the rest is no obstacle: one
+// Nothing in it has to change, so another Neutron that uses the rest is no obstacle: one
 // can be started beside it with tasks of its own.
 func beginTasks(p backup.Place) error {
 	if _, err := os.Stat(p.Config); errors.Is(err, fs.ErrNotExist) {
-		return nil // nobody has used Wallfacer here
+		return nil // nobody has used Neutron here
 	}
 	if isNew, err := isEmpty(p.Data); err != nil || !isNew {
 		return err

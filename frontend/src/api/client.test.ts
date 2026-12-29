@@ -63,7 +63,7 @@ describe('a request', () => {
   });
 
   it('surfaces the message and the code of an error envelope', async () => {
-    const message = 'Sign-in by browser redirect is off because Wallfacer is not running on its configured port.';
+    const message = 'Sign-in by browser redirect is off because Neutron is not running on its configured port.';
     vi.stubGlobal('fetch', mockFetch(503, 'Service Unavailable', JSON.stringify({
       error: {
         code: 'redirect_sign_in_unavailable',

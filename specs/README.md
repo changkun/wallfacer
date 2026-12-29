@@ -1,6 +1,6 @@
 # Specs
 
-Wallfacer roadmap, organized by track and connected by shared design foundations.
+Neutron roadmap, organized by track and connected by shared design foundations.
 
 A spec that shipped or was dropped is archived: it moves to `specs/.archive/`, at
 the same relative path, and its row says **Archived**. After a while `/condense` in
@@ -74,12 +74,12 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 
 | Spec | Status | Serves | Delivers |
 |------|--------|--------|----------|
-| [models-not-programs.md](shared/models-not-programs.md) | **Complete** | Both | A person chooses a model, and Wallfacer the program that runs it. One field in place of two, accounts in place of harnesses in Settings, and one base under all programs, with a test that holds each to it. |
+| [models-not-programs.md](shared/models-not-programs.md) | **Complete** | Both | A person chooses a model, and Neutron the program that runs it. One field in place of two, accounts in place of harnesses in Settings, and one base under all programs, with a test that holds each to it. |
 | [sessions-that-spawn-and-fork.md](shared/sessions-that-spawn-and-fork.md) | Vague | Both | A direction and a list of eight questions: an agent that starts other agents and copies itself while it works, in place of separate tasks on a board. The answers decide what a hosted board would hold. |
 | [shared-notes-and-files.md](shared/shared-notes-and-files.md) | Complete | Both | The pictures of a task go to the team with its text, and a note does when its author shares it. |
 | [one-purpose-per-page.md](shared/one-purpose-per-page.md) | Complete | Both | Each page of the console answers one question and has its next step at the top: nine pages in place of eleven, Mission Control as a view of Plan, a page for files with the artifacts, notes that begin with a recording or a text, several drawings that go to an agent. |
 | [agents-and-workflows.md](shared/agents-and-workflows.md) | Complete | Both | One engine runs what the drawing of a workflow shows: Implement is a workflow with one agent, a step can send work back, agents hand on work by messages. The page makes an agent, tries it at once and shows the run live |
-| [task-hooks.md](shared/task-hooks.md) | Drafted | Both | The agent of a task tests its own work and shows how each requirement was checked. At four moments Wallfacer runs the commands and instructions that the person has set, with Review as a ready one, in place of the test agent, the check before landing and the preparation of a preview. Unbuilt; two questions are open. |
+| [task-hooks.md](shared/task-hooks.md) | Drafted | Both | The agent of a task tests its own work and shows how each requirement was checked. At four moments Neutron runs the commands and instructions that the person has set, with Review as a ready one, in place of the test agent, the check before landing and the preparation of a preview. Unbuilt; two questions are open. |
 | [neutron.md](shared/neutron.md) | Drafted | Both | The product is called Neutron, and the repository stays `wallfacer`. What a person reads or types changes, what only programs read stays. The folder moves to `~/.neutron` by itself, old variables and the old command go on working, and one list says where the old name may be. Unbuilt. |
 | [comments-to-agents.md](shared/comments-to-agents.md) | Complete | Both | Comments on lines of a spec, of the changes of a task and of any file go to the agent that is responsible, and it answers each one at its line. One system in place of two. |
 | [comments-on-artifacts.md](shared/comments-on-artifacts.md) | Drafted | Both | Adds comments on what is not lines of a file: a page, a drawing, and the console itself. Unbuilt and on hold; two questions are open. |
@@ -103,13 +103,13 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 
 ## Cloud Platform
 
-Integration track. Latere is one platform: one console (`platform.latere.ai`), one API origin (`https://api.latere.ai/v1/<capability>`), one issuer, one credential. Wallfacer is an application on it. For a run on the platform it calls the **Agents** capability and nothing beneath it: it creates no sandbox, stages no files, and holds no provider key for a remote run. Every seam is config-gated, so Wallfacer works without the platform.
+Integration track. Latere is one platform: one console (`platform.latere.ai`), one API origin (`https://api.latere.ai/v1/<capability>`), one issuer, one credential. Neutron is an application on it. For a run on the platform it calls the **Agents** capability and nothing beneath it: it creates no sandbox, stages no files, and holds no provider key for a remote run. Every seam is config-gated, so Neutron works without the platform.
 
-The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator (`wallfacer web`, run by the team itself) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is Wallfacer's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and Wallfacer fetches it back.
+The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator (`wallfacer web`, run by the team itself) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is Neutron's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and Neutron fetches it back.
 
 | Spec | Status | Delivers |
 |------|--------|----------|
-| [latere-integration.md](cloud/latere-integration.md) | Drafted | Umbrella: which services of the Latere platform Wallfacer uses and how it signs in to them, in two parts, coordination between instances and runs on the platform. Read it first; the coordination connection is what exists. |
+| [latere-integration.md](cloud/latere-integration.md) | Drafted | Umbrella: which services of the Latere platform Neutron uses and how it signs in to them, in two parts, coordination between instances and runs on the platform. Read it first; the coordination connection is what exists. |
 | ↳ [latere-integration/coordination-plane.md](cloud/latere-integration/coordination-plane.md) | Drafted | One connection from each signed-in instance to a coordinator at latere.ai, which passes on and never copies the local data. The connection and spec comments are built; presence, history for a team and remote control are not. |
 | ↳↳ [coordination-plane/repo-identity.md](cloud/latere-integration/coordination-plane/repo-identity.md) | Drafted | People work together on a repository, known by host, owner and name, and paths never leave the machine. The name is formed and sent, once the host lets the computer read the repository; a proof that the server can check is unbuilt. |
 | ↳↳ [coordination-plane/connection-and-presence.md](cloud/latere-integration/coordination-plane/connection-and-presence.md) | Drafted | The connection, and who of an organization is online on what. The connection is built for a coordinator of one process; presence is not built. |
@@ -118,12 +118,12 @@ The track has **two axes** (see the umbrella). **Axis A, the coordination plane 
 | ↳↳ [coordination-plane/metadata-projection.md](cloud/latere-integration/coordination-plane/metadata-projection.md) | Drafted | A copy of chosen fields of tasks at latere.ai, for history and usage of a team; prompts and code are never among them. Unbuilt. |
 | ↳ [latere-integration/topos-remote-executor.md](cloud/latere-integration/topos-remote-executor.md) | Drafted | A task that the person sends to the Latere platform runs there as an agent session; its events appear on the task, and its branch is fetched back. Unbuilt. |
 | [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Stale | The board itself hosted on the platform, with every agent running there too. Unbuilt. It takes the cloud mode of `wallfacer run` as the server, which is gone; whether a board is hosted at all is undecided. |
-| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of Wallfacer itself. Each workspace has a board and an address, and computers join a server. |
+| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of Neutron itself. Each workspace has a board and an address, and computers join a server. |
 | ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. Only who can read the code sees it. |
 | ↳ [local-edge-and-server/shared-board.md](cloud/local-edge-and-server/shared-board.md) | Complete | A team works on one board. A task has a reporter and an owner, whose computer runs it. The text is on the server; code and output are not. Who cannot read a repository sees nothing that is about it. |
 | ↳ [local-edge-and-server/comment-keys.md](cloud/local-edge-and-server/comment-keys.md) | Complete | A key in the repository proves that somebody can read it, also for the comments on specs. Each thread is bound to the key that its author showed. |
 | ↳ [local-edge-and-server/running-a-server.md](cloud/local-edge-and-server/running-a-server.md) | Complete | A second process of the server stands by and takes over when the first is gone or an update starts. The server writes all it keeps into a file, by command or once a day. |
-| [governing.md](cloud/governing.md) | Complete | What an organization requires of the work in its repositories, in seven sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
+| [governing.md](cloud/governing.md) | Complete | What an organization requires of the work in its repositories, in seven sentences, with what the host holds and what only Neutron does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies
@@ -154,7 +154,7 @@ Signing in is optional in every mode on one's own machine:
 3. **Hosted execution (Phase 3+, gated by demand):** a task the user sets to `hosted` runs as an agent session on the Latere platform ([topos-remote-executor.md](cloud/latere-integration/topos-remote-executor.md)). The repository travels by git; the session's workload, credentials, model access and budget are the platform's.
 4. **Hosted board (undecided):** the board itself running as a hosted workload, with hosted execution only ([cloud-infrastructure.md](cloud/cloud-infrastructure.md)).
 
-Why no Wallfacer-owned sandbox or control plane? The platform composes sandbox lifetime, credential injection, repository delivery and budgets into one session. A second composition in Wallfacer would need the same guarantees and a second audit trail.
+Why no Neutron-owned sandbox or control plane? The platform composes sandbox lifetime, credential injection, repository delivery and budgets into one session. A second composition in Neutron would need the same guarantees and a second audit trail.
 
 ---
 
@@ -170,7 +170,7 @@ Git workflow on tasks. It is local git: every surface (tasks, planning rounds, s
 | ↳ [github.md](intent/github.md) | **Complete** | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. The public app is not registered yet. |
 | ↳ [production.md](intent/production.md) | **Complete** | What is wrong after a release: an address that is asked, the errors of Sentry, or what a command prints. Each names its release and the task that probably caused it, and becomes a task when the person presses. |
 | ↳ [issues.md](intent/issues.md) | **Complete** | A person picks an issue of GitHub in the form for a new task and reads its text before an agent does. The issue is closed when the work lands. |
-| ↳ [issue-trackers.md](intent/issue-trackers.md) | **Complete** | Issues come from any tracker behind one interface. Linear is the second after GitHub, and Wallfacer closes its issues when the work has landed. |
+| ↳ [issue-trackers.md](intent/issue-trackers.md) | **Complete** | Issues come from any tracker behind one interface. Linear is the second after GitHub, and Neutron closes its issues when the work has landed. |
 | ↳ [pull-review.md](intent/pull-review.md) | **Complete** | An agent without tools reads a pull request of others and a second one checks what it found. It becomes a part of the review that the person writes and posts. |
 | [before-the-prompt.md](intent/before-the-prompt.md) | **Complete** | What comes before a prompt: calendars, meetings, notes and what became of them. Each step knows the one it came from, from a conversation to a release, and a person chooses how much happens by itself: remind, prepare, propose, do. |
 | ↳ [schedule.md](intent/before-the-prompt/schedule.md) | **Complete** | One page for events, routines and tasks that start later. Routines get a time of day. Calendars are read by address, from the Mac and from Google, and each event can have something that should happen. |
@@ -193,9 +193,9 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 **Within cloud platform:**
 - [latere-integration.md](cloud/latere-integration.md) is the umbrella; read it first.
 - Axis A continues on the connection that exists: presence, then the metadata projection, then remote control.
-- The hosted executor is the only Latere remote executor. It builds on the way a Topos run is followed in the server (`runInProcess`, `internal/runner/agentic.go`), and its first end-to-end run waits on the issuer letting Wallfacer's sign-in client mint a token for `api.latere.ai`.
+- The hosted executor is the only Latere remote executor. It builds on the way a Topos run is followed in the server (`runInProcess`, `internal/runner/agentic.go`), and its first end-to-end run waits on the issuer letting Neutron's sign-in client mint a token for `api.latere.ai`.
 - The hosted board waits on a product decision and on the repository question in its spec.
 
 **Cross-track:**
-- Sandbox runtime (scheduling, isolation, hardening) is the Latere platform's Environments capability. Wallfacer does not call it; a hosted agent session opens its own workload.
+- Sandbox runtime (scheduling, isolation, hardening) is the Latere platform's Environments capability. Neutron does not call it; a hosted agent session opens its own workload.
 - The only hard cross-track dependency: the cloud integration track requires authentication (built).

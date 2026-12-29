@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One piece of work on its way to a branch, wherever it is: in the line of this
-// Wallfacer, in review, or in the merge queue of the host.
+// Neutron, in review, or in the merge queue of the host.
 import { computed } from 'vue';
 import { reviewLink, taskLink } from '../lib/links';
 import AgentButton from './AgentButton.vue';

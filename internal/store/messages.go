@@ -26,7 +26,7 @@ type Message struct {
 	Text string    `json:"text"` // may be empty when it has files
 	// Files are in the folder of the task, see [Store.FilesOf].
 	Files []attachment.File `json:"files,omitempty"`
-	// About is set on what Wallfacer itself has to say. A task has one message
+	// About is set on what Neutron itself has to say. A task has one message
 	// about each topic: what is said later takes the place of what still waits.
 	About MessageTopic `json:"about,omitempty"`
 	// Asks is set when the sender waits for an answer.
@@ -68,12 +68,12 @@ type SenderKind string
 
 // The senders of messages.
 const (
-	FromPerson    SenderKind = "person"
-	FromWallfacer SenderKind = "wallfacer"
-	FromTask      SenderKind = "task" // the agent of another task of the workspace
+	FromPerson  SenderKind = "person"
+	FromNeutron SenderKind = "wallfacer"
+	FromTask    SenderKind = "task" // the agent of another task of the workspace
 )
 
-// MessageTopic is what a message of Wallfacer is about.
+// MessageTopic is what a message of Neutron is about.
 type MessageTopic string
 
 // The topics of messages.
@@ -277,7 +277,7 @@ func (s *Store) EndTest(ctx context.Context, id uuid.UUID, verdict, report strin
 			t.TestFailCount = 0
 		case "fail":
 			t.TestFailCount++
-			t.put(Message{ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutTest, Text: report, Sent: time.Now()})
+			t.put(Message{ID: uuid.New(), From: Sender{Kind: FromNeutron}, About: AboutTest, Text: report, Sent: time.Now()})
 		}
 		return t.hasNewsIn(TaskStatusWaiting)
 	})
@@ -287,7 +287,7 @@ func (s *Store) EndTest(ctx context.Context, id uuid.UUID, verdict, report strin
 // may. What it said waits as a message for the agents, which go on when the person writes.
 func (s *Store) EndNotPassed(ctx context.Context, id uuid.UUID, report string) (next TaskStatus, err error) {
 	return s.endWork(ctx, id, func(t *Task) bool {
-		t.put(Message{ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutVerdict, Text: report, Sent: time.Now()})
+		t.put(Message{ID: uuid.New(), From: Sender{Kind: FromNeutron}, About: AboutVerdict, Text: report, Sent: time.Now()})
 		return t.hasNewsIn(TaskStatusWaiting)
 	})
 }

@@ -31,7 +31,7 @@ Part of [Before the Prompt](../before-the-prompt.md).
 
 ## What a note is
 
-A folder with files that a person can read without Wallfacer:
+A folder with files that a person can read without Neutron:
 
 ```
 data/<data-key>/notes/2026-12-25-weekly-planning/
@@ -79,7 +79,7 @@ of open tasks. It has no tools. It answers in a fixed form:
 | Open questions | What was asked and not answered |
 | To do | A title, a prompt, for whom, and whether it is a task or needs a spec. A sentence of the transcript as its source |
 
-A source that is not in the note is a sign that something was made up. Wallfacer
+A source that is not in the note is a sign that something was made up. Neutron
 looks for it, and marks a proposal without one as **not found in the note or its transcript**. When a
 task with the same purpose is open already, the proposal names it instead of asking for a
 second one.
@@ -166,7 +166,7 @@ type Listener interface {
 one means: the voices of others go to a company. Until one is chosen, a recording is kept
 and can be written down later.
 
-- Wallfacer cuts the sound at pauses into pieces of at most 5 minutes and knows when each
+- Neutron cuts the sound at pauses into pieces of at most 5 minutes and knows when each
   begins. This keeps below the limit of 25 MB that OpenAI has.
 - **A service gives no times**: OpenAI's `gpt-transcribe` answers with text alone, and its
   models that gave times and speakers end on 26 February 2027. The beginning of a piece is

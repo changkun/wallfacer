@@ -54,7 +54,7 @@ func Hash(key string) string {
 // was found with, or of none. A host that does not let the person write there answers
 // with a [gitremote.Refused] or another error.
 func Put(ctx context.Context, folder, board, was string) (key string, err error) {
-	if key, err = newKey(ctx, folder, "a board of Wallfacer", ""); err != nil {
+	if key, err = newKey(ctx, folder, "a board of Neutron", ""); err != nil {
 		return "", err
 	}
 	return key, gitremote.Replace(ctx, folder, prefix+board, was, key)
@@ -72,7 +72,7 @@ func newKey(ctx context.Context, folder, something, was string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	args := []string{"-c", "user.name=Wallfacer", "-c", "user.email=wallfacer@localhost", "commit-tree", tree,
+	args := []string{"-c", "user.name=Neutron", "-c", "user.email=wallfacer@localhost", "commit-tree", tree,
 		"-m", "Whoever can read this can see " + something + ".\n\n" + rand.Text() + rand.Text()}
 	if was != "" {
 		args = append(args, "-p", was)

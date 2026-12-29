@@ -150,15 +150,15 @@ The page of such a spec names the files, and a click opens one. **Mark as stale*
 
 Select some text of a spec and press **Comment**. The comment is beside the text, and **Send 1 comment** gives it to an agent, which changes the spec and answers below the comment. [Comments](comments.md) says how this goes.
 
-Comments are not kept in the repository. They are yours alone until you share them. A Wallfacer server then passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
+Comments are not kept in the repository. They are yours alone until you share them. A Neutron server then passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
 
 ### Who gets a comment
 
-Only members of your organization who can read the repository at its host. To check this, Wallfacer puts a key into the repository with the first comment: a small reference named `refs/wallfacer/access/comments`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Wallfacer shows it to the server. There is a new one each week. A repository without comments gets no key.
+Only members of your organization who can read the repository at its host. To check this, Neutron puts a key into the repository with the first comment: a small reference named `refs/wallfacer/access/comments`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Neutron shows it to the server. There is a new one each week. A repository without comments gets no key.
 
 - **You do not have to be able to push** to write comments. Until somebody who can push has commented too, there is no key, and the server relies on what each computer says about its access. Your comments are protected by the key once there is one and your computer has found it.
-- **Everybody needs this version of Wallfacer.** The server sends no comments to a computer with v0.8.0 or older, and takes none from it. Comments are complete for the whole team when all computers are updated.
-- **If a comment of somebody else is missing**, check that `git fetch` works in the folder. Wallfacer asks the host when it connects, once an hour, and when somebody has made a new key.
+- **Everybody needs this version of Neutron.** The server sends no comments to a computer with v0.8.0 or older, and takes none from it. Comments are complete for the whole team when all computers are updated.
+- **If a comment of somebody else is missing**, check that `git fetch` works in the folder. Neutron asks the host when it connects, once an hour, and when somebody has made a new key.
 - Whoever loses access to the repository gets no comments after the next question to the host.
 
 ### Connecting to a server
@@ -167,11 +167,11 @@ Only members of your organization who can read the repository at its host. To ch
 2. Press **Open the page** and sign in there.
 3. Check that the page shows the same code as the settings, choose the organization to work for, and press **Connect**.
 
-The organization is then in the list, and nobody has to sign in to the console for it. In a terminal, `wallfacer auth login --server https://wallfacer.example.com` does the same. A Wallfacer that is already running takes the connection up within a few seconds.
+The organization is then in the list, and nobody has to sign in to the console for it. In a terminal, `wallfacer auth login --server https://wallfacer.example.com` does the same. A Neutron that is already running takes the connection up within a few seconds.
 
 If you work for several organizations, join each of them in this way. [Several organizations](team.md#several-organizations) says how they are kept apart.
 
-The server learns the name of your computer, its version of Wallfacer and the addresses of those repositories that you can read at their host. It is told only of those in workspaces that belong to its organization. To find these, Wallfacer runs `git ls-remote` with your git credentials when it connects, and once an hour. The server also gets the [keys](#who-gets-a-comment) in these repositories, and keeps only a hash of those that a comment has. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only when you [share a board](team.md#what-is-where).
+The server learns the name of your computer, its version of Neutron and the addresses of those repositories that you can read at their host. It is told only of those in workspaces that belong to its organization. To find these, Neutron runs `git ls-remote` with your git credentials when it connects, and once an hour. The server also gets the [keys](#who-gets-a-comment) in these repositories, and keeps only a hash of those that a comment has. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only when you [share a board](team.md#what-is-where).
 
 **Settings › Organizations** shows which organizations the computer has joined and as whom. **Leave** disconnects it from one; you are still a member. You can also disconnect a computer on the server, under **Account → Computers**. When you leave an organization there, your computers that work for it are disconnected.
 
@@ -206,7 +206,7 @@ The page of the organization has four tabs. **Board** has the [boards of the tea
 
 People with an account at latere.ai can connect to a server without signing in on it. This works on each `wallfacer web`, also on one without `WALLFACER_SIGNIN`:
 
-1. Add the address of the server to `~/.wallfacer/.env` and start Wallfacer again:
+1. Add the address of the server to `~/.wallfacer/.env` and start Neutron again:
 
    ```bash
    WALLFACER_COORDINATION_URL=wss://wallfacer.example.com/api/coordination/ws
@@ -214,7 +214,7 @@ People with an account at latere.ai can connect to a server without signing in o
 
 2. [Sign in to latere.ai](getting-started.md#signing-in) in the console.
 
-Comments then reach the people of your organization at latere.ai, and without one only your own computers. They do not reach those who are connected as described above. Wallfacer presents your sign-in to this address, so name only a server whose owner you trust. A computer that has joined an organization as described above uses that connection and not this one.
+Comments then reach the people of your organization at latere.ai, and without one only your own computers. They do not reach those who are connected as described above. Neutron presents your sign-in to this address, so name only a server whose owner you trust. A computer that has joined an organization as described above uses that connection and not this one.
 
 ## Documents without a header
 

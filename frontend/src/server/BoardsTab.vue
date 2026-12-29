@@ -46,7 +46,7 @@ const choose = (board: string) => router.replace({ query: { board } });
       <div v-else class="team-none">
         <p>No boards yet.</p>
         <p class="team-none__how">
-          To connect a computer, open Settings › Organizations in Wallfacer on it, and enter <code>{{ address }}</code>. Then share a board in the settings of its workspace.
+          To connect a computer, open Settings › Organizations in Neutron on it, and enter <code>{{ address }}</code>. Then share a board in the settings of its workspace.
         </p>
       </div>
     </LoadState>

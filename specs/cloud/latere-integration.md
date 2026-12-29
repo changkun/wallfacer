@@ -18,12 +18,12 @@ dispatched_task_id: null
 # Latere Platform Integration
 
 Umbrella for the cloud track. It states what the Latere platform is, which
-parts of it Wallfacer calls, and which it leaves to the platform. Read it
+parts of it Neutron calls, and which it leaves to the platform. Read it
 before any other spec under `specs/cloud/`.
 
 ## The platform
 
-Wallfacer is a Latere application that runs as a self-contained local binary.
+Neutron is a Latere application that runs as a self-contained local binary.
 Latere is **one platform**:
 
 | Surface | Address | What it is |
@@ -44,36 +44,36 @@ Latere is **one platform**:
 
 The platform composes its own capabilities: a hosted agent session opens its
 own workload in Environments, clones from Repos, calls Models, and is billed
-under one budget. Wallfacer therefore needs no second copy of that composition
+under one budget. Neutron therefore needs no second copy of that composition
 (sandbox creation, credential custody, worktree transport).
 
 ## The rule: one client of the Agents capability
 
-For a run on the platform, Wallfacer dispatches work to **Agents** and to nothing
-beneath it. Wallfacer never creates a sandbox, never stores a file in Storage on a
+For a run on the platform, Neutron dispatches work to **Agents** and to nothing
+beneath it. Neutron never creates a sandbox, never stores a file in Storage on a
 task's behalf, never holds a provider key for a remote run, and never moves a
 worktree into a remote machine. The session does each of those for itself,
 under the platform's authorization and budget.
 
-| Capability | Called by Wallfacer | For |
+| Capability | Called by Neutron | For |
 |---|---|---|
 | Identity | yes, shipped | Sign-in, the principal (`Sub`, `OrgID`), and one actor token per service called |
 | Agents | yes, drafted | Remote execution: a task runs as a hosted session ([topos-remote-executor.md](latere-integration/topos-remote-executor.md)) |
 | Repos | git transport only | The remote a dispatched task's branch is pushed to and the session's branch is fetched from, with plain `git`; no API call |
 | Models | yes, shipped, local runs only | An optional gateway for a local harness or the embedded agent runtime, configured as a base URL and a key |
 | Environments | no | The session's workload is the platform's |
-| Storage | no | Nothing in Wallfacer's task or spec model is a platform file |
-| Apps | no | No spec. A task whose outcome is a web app would reach Apps through its repository, not through a Wallfacer call |
+| Storage | no | Nothing in Neutron's task or spec model is a platform file |
+| Apps | no | No spec. A task whose outcome is a web app would reach Apps through its repository, not through a Neutron call |
 
 Why the rule holds:
 
 - **One place composes resources.** Sandbox lifetime, credential injection at
   the workload's egress, repository delivery, model access and the budget are
-  one mechanism in the platform. A second composition in Wallfacer would need
+  one mechanism in the platform. A second composition in Neutron would need
   the same guarantees and a second audit trail.
 - **The session owns its workspace.** A coding harness needs a git working
   tree on local disk. The session clones one and pushes a branch; nothing is
-  mounted and nothing is staged, so no file plane sits between Wallfacer and
+  mounted and nothing is staged, so no file plane sits between Neutron and
   the run.
 - **Local mode is unaffected.** A local harness that points at Models is a
   model client like any other. No job sits above a process on the user's
@@ -85,35 +85,35 @@ Cloud work has two independent axes that share only the signed-in principal.
 
 | Axis | What | What leaves the machine | Status | Anchor |
 |------|------|-------------------------|--------|--------|
-| **A. Coordination plane** | Signed-in local instances hold one outbound connection to a coordinator role on Wallfacer's own server. Presence, remote control, metadata projection, collaboration relay. Local stays source of truth | Allow-listed metadata, presence, and spec comments | Connection and spec comments shipped; the rest drafted | [coordination-plane.md](latere-integration/coordination-plane.md) |
+| **A. Coordination plane** | Signed-in local instances hold one outbound connection to a coordinator role on Neutron's own server. Presence, remote control, metadata projection, collaboration relay. Local stays source of truth | Allow-listed metadata, presence, and spec comments | Connection and spec comments shipped; the rest drafted | [coordination-plane.md](latere-integration/coordination-plane.md) |
 | **B. Remote execution** | A task runs as a hosted agent session on the platform | The repository the task works on, deliberately and per task | Drafted, gated by demand | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
 
-Axis A is Wallfacer's own domain (specs, tasks, board presence across a
+Axis A is Neutron's own domain (specs, tasks, board presence across a
 user's own instances) and is not a platform capability. Axis B is one executor
 over `/v1/agents`, and it is the only remote executor. Another vendor's hosted
 agents are an [idea](../ideas.md#hosted-agents-of-other-vendors).
 
-## What Wallfacer owns
+## What Neutron owns
 
-Wallfacer **owns** the spec model, the task lifecycle, the agent graph,
+Neutron **owns** the spec model, the task lifecycle, the agent graph,
 oversight, the git and worktree workflow, autonomy controls, the local-first
 experience, and coordination among a user's own instances.
 
-Wallfacer **does not own** identity, authorization policy, the hosted agent
+Neutron **does not own** identity, authorization policy, the hosted agent
 runtime, sandbox runtime, model key custody and routing, file storage, git
 hosting, budgets, or billing. Each is a platform concern reached through one
 of the calls above or not reached at all.
 
-Billing in particular has no Wallfacer surface, built or planned. Wallfacer
+Billing in particular has no Neutron surface, built or planned. Neutron
 charges for nothing and shows no plan, invoice, wallet or subscription; those
-are in the platform's console. Wallfacer shows cost as a figure on a task: an
+are in the platform's console. Neutron shows cost as a figure on a task: an
 estimate from token counts for a local run, and the amount the platform
 reports for a hosted one.
 
 ## Credentials
 
 One sign-in covers everything. The login session's token is the issuer's and
-is addressed to no service. For each service it calls, Wallfacer mints a
+is addressed to no service. For each service it calls, Neutron mints a
 short-lived **actor token** from that session, addressed to the service's
 audience (`oidc.Client.ActorToken`). The coordination connector already works
 this way for the coordinator's audience
@@ -122,13 +122,13 @@ mints for the audience `api.latere.ai`.
 
 Consequences:
 
-- Wallfacer adds no token-exchange endpoint and stores no platform key. A
+- Neutron adds no token-exchange endpoint and stores no platform key. A
   refresh is a new mint from the session.
 - No credential stands for the user. A hosted session acts with the agent's
-  own identity, bounded by what the person who started it may do; Wallfacer's
+  own identity, bounded by what the person who started it may do; Neutron's
   token reaches the Agents API and nothing of the session's.
 - Authorization is decided by the platform for the person behind the token.
-  Wallfacer decides nothing about a platform resource. It shows a refusal as
+  Neutron decides nothing about a platform resource. It shows a refusal as
   the platform states it: the `code`, the fixed `message`, and the `details`.
 
 ## Integration seams
@@ -136,12 +136,12 @@ Consequences:
 Each seam is config-gated. With no sign-in and no platform configuration the
 seam is inert and local behavior is byte-identical to a build without it.
 
-| Seam | Platform side | Wallfacer side | Status | Spec |
+| Seam | Platform side | Neutron side | Status | Spec |
 |------|---------------|----------------|--------|------|
 | **Identity** | `auth.latere.ai` | `internal/auth` middleware over `authkit/jwt` and `authkit/oidc`; `authkit.Identity{Sub,OrgID}` principal | shipped | [Accounts](../../docs/internals/auth-and-identity.md) |
 | **Models for local runs** | `/v1/models` | The harness's base-URL variable and key in the env file; `agentgraph.ModelConfig` in Lux mode, with `gatewayRoot` in `internal/runner/agentic.go` deriving the gateway root from the harness-shaped URL | shipped | none needed |
 | **Remote execution** | `/v1/agents` | One remote executor that runs a task as a session and maps the session's events onto the task timeline | drafted | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
-| **Coordination plane** | none; Wallfacer's own server role | One outbound connection per signed-in, opted-in instance; a `store.TaskEvent` tap redacted to an allow-list | part shipped | [coordination-plane.md](latere-integration/coordination-plane.md) |
+| **Coordination plane** | none; Neutron's own server role | One outbound connection per signed-in, opted-in instance; a `store.TaskEvent` tap redacted to an allow-list | part shipped | [coordination-plane.md](latere-integration/coordination-plane.md) |
 | **Hosted board** | the cluster the board is deployed into | A second workload beside the public site, with a volume for task data | drafted | [cloud-infrastructure.md](cloud-infrastructure.md) |
 | **Data boundary** | none | The gates and allow-lists on every path that leaves the machine | drafted | [data-boundary-enforcement.md](data-boundary-enforcement.md) |
 
@@ -159,7 +159,7 @@ seam is inert and local behavior is byte-identical to a build without it.
    configurable unit is the root (for example the Agents root), because a
    self-hosted core serves the same routes at the root of its own address.
    No code names a per-service host.
-4. **Interface first.** A seam implements an interface Wallfacer already has
+4. **Interface first.** A seam implements an interface Neutron already has
    (`executor.Backend`, the `agentgraph` runner seam, `handler.Host`)
    before it introduces a new one.
 5. **Data boundary holds.** Anything leaving the machine obeys
@@ -168,11 +168,11 @@ seam is inert and local behavior is byte-identical to a build without it.
    and repository paths may not. Remote execution sends a repository off the
    machine on purpose, so it is opt-in per task and names what leaves before
    it leaves.
-6. **One owner per concern.** Where the platform owns a concern, Wallfacer
+6. **One owner per concern.** Where the platform owns a concern, Neutron
    calls it and keeps no parallel implementation.
 7. **The platform's contract passes through.** Errors keep the platform's
    envelope, lists use its cursors, and every create carries an
-   `Idempotency-Key`. Wallfacer does not translate them into a vocabulary of
+   `Idempotency-Key`. Neutron does not translate them into a vocabulary of
    its own.
 
 ## Phasing
@@ -193,9 +193,9 @@ seam is inert and local behavior is byte-identical to a build without it.
 | Design | What it is | Why not |
 |---|---|---|
 | Sandbox runtime | A `CellaBackend` that creates sandboxes, with secrets through a vault | The session opens its own workload |
-| Shared sandbox client | A sandbox client shared with the agent runtime | Nothing in Wallfacer would call it |
+| Shared sandbox client | A sandbox client shared with the agent runtime | Nothing in Neutron would call it |
 | File service | Staging worktrees through a file service | A session clones and pushes |
-| [API for others](../ideas.md#a-stable-api-for-scripts-and-ci-with-webhooks) | A Wallfacer-issued API key per tenant | One platform key covers every capability; Wallfacer keeps no key store |
+| [API for others](../ideas.md#a-stable-api-for-scripts-and-ci-with-webhooks) | A Neutron-issued API key per tenant | One platform key covers every capability; Neutron keeps no key store |
 | Tenants and billing | One instance per tenant, billing | The concern is the platform's |
 
 Two more needs have no design of their own. Model keys are plain configuration
@@ -206,14 +206,14 @@ agent's tools are part of its configuration, so there is no tool catalog.
 
 One piece of a design above is in the code. The sandbox proxy
 (`internal/edge/sandbox_proxy.go`, routes under
-`/internal/sandbox-proxy/llm/`) lets a cloud sandbox that Wallfacer created
+`/internal/sandbox-proxy/llm/`) lets a cloud sandbox that Neutron created
 reach a model provider without holding the provider's key: the sandbox
 presents a service token for the audience `wallfacer-sandbox-proxy`, and the
 proxy substitutes the key. It has no caller: nothing mints that token and no
 sandbox exists to present it.
 
 Under this umbrella nothing ever will. A hosted session's model access is its
-own, through the platform, and its workload never calls Wallfacer. Removing
+own, through the platform, and its workload never calls Neutron. Removing
 the proxy, its routes, its audience, and the page that documents it
 (`docs/internals/service-identity.md`) is a code change with its own commit
 and tests. It is listed here so the removal is a decision, not an oversight.
@@ -221,7 +221,7 @@ and tests. It is listed here so the removal is a decision, not an oversight.
 ## Boundaries
 
 - Do **not** build sandbox scheduling, identity, file storage, model-key
-  custody, git hosting, or billing inside Wallfacer.
+  custody, git hosting, or billing inside Neutron.
 - Do **not** call a capability beneath Agents on behalf of a remote run.
 - Do **not** gate or alter local execution behind any seam.
 - This umbrella defines the contract and the selection rule. Each leaf
@@ -229,7 +229,7 @@ and tests. It is listed here so the removal is a decision, not an oversight.
 
 ## Open questions
 
-1. **Hosted board.** Whether Wallfacer runs as a hosted task board, at which
+1. **Hosted board.** Whether Neutron runs as a hosted task board, at which
    address, and under which product name is a product decision that is not
    made here. [cloud-infrastructure.md](cloud-infrastructure.md) carries the
    deployment shape so the decision has something concrete to accept or
@@ -243,6 +243,6 @@ and tests. It is listed here so the removal is a decision, not an oversight.
    a repository on another host without a credential, so only a public one,
    and cannot push to it. The executor spec states the v1 answer (a
    repository on the platform's git host). A repository on another host is
-   out of scope until the platform offers a connector for it: Wallfacer's own
+   out of scope until the platform offers a connector for it: Neutron's own
    connection to [GitHub](../intent/github.md) stays on the person's computer and
    serves the tasks that run there.

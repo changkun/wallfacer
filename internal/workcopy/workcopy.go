@@ -261,7 +261,7 @@ func (c Copy) kept() string {
 }
 
 // Forget takes out of the person's repository all that is there of a copy, or of the worktree
-// that a task of an earlier Wallfacer has instead. Its work is then nowhere, unless it was
+// that a task of an earlier Neutron has instead. Its work is then nowhere, unless it was
 // delivered: the caller removes the folder of the copy.
 func (c Copy) Forget(ctx context.Context, branch string) error {
 	refs, err := output(ctx, c.Folder, "for-each-ref", "--format=delete %(refname)", c.kept())

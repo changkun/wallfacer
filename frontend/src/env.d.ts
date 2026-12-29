@@ -8,7 +8,7 @@ declare module '*.vue' {
 
 declare const __WALLFACER_VERSION__: string;
 
-interface WallfacerBootConfig {
+interface NeutronBootConfig {
   serverApiKey?: string;
   /** The page comes from the server where people meet, and not from one that runs agents. */
   server?: boolean;
@@ -16,7 +16,7 @@ interface WallfacerBootConfig {
 }
 
 interface Window {
-  __WALLFACER__?: WallfacerBootConfig;
+  __WALLFACER__?: NeutronBootConfig;
   /** Where Excalidraw finds its fonts. */
   EXCALIDRAW_ASSET_PATH?: string;
 }

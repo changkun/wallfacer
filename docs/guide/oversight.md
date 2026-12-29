@@ -1,6 +1,6 @@
 # Oversight and Analytics
 
-Wallfacer keeps a record of everything its agents do. This page shows where to look: at one task, at what the workspace has cost, and from another program.
+Neutron keeps a record of everything its agents do. This page shows where to look: at one task, at what the workspace has cost, and from another program.
 
 ## One task
 
@@ -49,7 +49,7 @@ Under **Events** every event stays, with its time and what led to it: you, the a
 
 **Cost** shows the money and the tokens: for each day, by kind of work, by status and by folder, the most expensive tasks, why tasks failed, and the chats.
 
-- A cost belongs to the day of the turn that caused it, in the time zone of the computer Wallfacer runs on. Seven days are today and the six days before.
+- A cost belongs to the day of the turn that caused it, in the time zone of the computer Neutron runs on. Seven days are today and the six days before.
 - Input and tokens from the cache are listed apart.
 - The rows of a table add up to its total. What belongs to no row, for example a chat in the table of statuses, has a row of its own.
 - A task that works in several folders counts for the first of them.

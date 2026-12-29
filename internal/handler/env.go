@@ -131,7 +131,7 @@ type envConfigResponse struct {
 	ReviewCostCap        int               `json:"review_cost_cap"`
 	OversightInterval    int               `json:"oversight_interval"`
 	KeepAwake            bool              `json:"keep_awake"`        // whether the computer is kept awake now
-	LookForUpdates       bool              `json:"look_for_updates"`  // whether Wallfacer looks for a newer release of itself
+	LookForUpdates       bool              `json:"look_for_updates"`  // whether Neutron looks for a newer release of itself
 	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
 	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
 	NotifyProduction     bool              `json:"notify_production"` // and when something is wrong in production
@@ -353,7 +353,7 @@ var (
 	failSettingsDay = newFailure(http.StatusUnprocessableEntity, "settings_day_invalid",
 		"Enter a time such as 08:30.")
 	failSettingsAwake = newFailure(http.StatusServiceUnavailable, "settings_awake",
-		"Wallfacer cannot keep this computer awake. Change its sleep settings in the system.")
+		"Neutron cannot keep this computer awake. Change its sleep settings in the system.")
 	failSettingsNotRead = newFailure(http.StatusInternalServerError, "settings_not_read",
 		"The settings could not be read. Check the permissions of the settings file, and that the system keyring is unlocked.")
 	failSettingsNotSaved = newFailure(http.StatusInternalServerError, "settings_not_saved",
