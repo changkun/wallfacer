@@ -584,6 +584,27 @@ func TestDeliver_IntoAFolderInsideARepository(t *testing.T) {
 	}
 }
 
+// A partial clone gets a file from its remote when somebody asks for it. The work itself needs nothing
+// from there, also when it changes a file that only the copy has got.
+func TestDeliver_IntoAPartialCloneWithoutItsRemote(t *testing.T) {
+	far := aFolder(t)
+	commit(t, far, "out/b.txt", strings.Repeat("a line\n", 1000))
+	git(t, far, "config", "uploadpack.allowFilter", "true")
+	git(t, far, "config", "uploadpack.allowAnySHA1InWant", "true")
+	folder := filepath.Join(t.TempDir(), "app")
+	git(t, far, "clone", "-q", "--filter=blob:none", "--sparse", "file://"+filepath.ToSlash(far), folder)
+	c := aCopy(t, folder, "one")
+	git(t, c.Dir, "config", "user.name", "Agent")
+	git(t, c.Dir, "config", "user.email", "agent@example.com")
+	git(t, c.Dir, "sparse-checkout", "disable")
+	want := commit(t, c.Dir, "out/b.txt", read(t, c.Dir, "out/b.txt")+"the last line\n")
+	must(t, os.Rename(far, far+"-gone"))
+	head, err := c.Deliver(t.Context())
+	must(t, err)
+	same(t, "the work", head, want)
+	same(t, "the end of the file", git(t, folder, "show", head+":out/b.txt")[7*1000:], "the last line")
+}
+
 // Forward takes the work of another copy into one, which has all of it when the other is gone and
 // git has tidied the repository of the person.
 func TestForward_ToTheWorkOfAnotherCopy(t *testing.T) {

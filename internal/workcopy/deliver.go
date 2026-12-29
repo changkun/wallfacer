@@ -77,7 +77,7 @@ func (c Copy) deliver(ctx context.Context, commit string) error {
 // person's repository has where its history ends. An agent can have fetched what is before that, and
 // then a commit that both have says nothing about those that it is made on.
 func (c Copy) pack(ctx context.Context, into *os.File, commits, ends string) error {
-	cmd := exec.CommandContext(ctx, "git", "pack-objects", "-q", "--revs", "--thin", "--stdout")
+	cmd := exec.CommandContext(ctx, "git", "pack-objects", "-q", "--revs", "--stdout")
 	cmd.Dir = c.repository()
 	cmd.Env = append(os.Environ(), "GIT_SHALLOW_FILE="+ends)
 	return finish(ctx, cmd, strings.NewReader(commits), into)
@@ -96,7 +96,7 @@ func add(ctx context.Context, repo string, pack *os.File) error {
 	}
 	args := []string{"unpack-objects", "-q"}
 	if binary.BigEndian.Uint32(header[8:]) >= many {
-		args = []string{"index-pack", "--stdin", "--fix-thin"}
+		args = []string{"index-pack", "--stdin"}
 	}
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = repo
