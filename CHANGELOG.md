@@ -791,6 +791,12 @@ Before you update:
 
 ### Specs
 
+- **Specs no longer need a folder in your repository.** In a repository without `specs/`, they are
+  in the app: planning leaves no files and no commits there. **Move to repository…** in the
+  settings of the workspace commits them to the folder that you choose. A repository that has
+  `specs/` stays as it is, and one that keeps such texts elsewhere, in `docs/specs` for example,
+  can use that folder.
+
 - **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
   task. An agent was asked to do it, and it often could not.
 
