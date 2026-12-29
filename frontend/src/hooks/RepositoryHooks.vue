@@ -1,0 +1,171 @@
+<script setup lang="ts">
+// The file with hooks that a repository brings: whether it is allowed, and below it, after a
+// press, all that it has run. Nothing of it runs before a person has read and allowed it.
+import { computed, nextTick, onMounted, ref } from 'vue';
+import type { HookFile } from '../api/types.gen';
+import { HOOK_MOMENT } from '../lib/labels';
+import { useAction } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
+import { factsOf, HOOK_FILE, sectionsOf } from './hookFiles';
+
+const props = defineProps<{
+  file: HookFile;
+  /** The repository, where the workspace has several. */
+  name?: string;
+  /** It is what the person has come for. */
+  wanted?: boolean;
+  answer: (answer: 'allowed' | 'never') => Promise<unknown>;
+}>();
+
+const open = ref(!!props.wanted);
+const row = ref<HTMLButtonElement | null>(null);
+onMounted(() => { if (props.wanted) row.value?.focus(); });
+
+const asks = computed(() => props.file.state === 'asks');
+const sections = computed(() => sectionsOf(props.file));
+const answering = useAction((answer: 'allowed' | 'never') => props.answer(answer), { failed: 'Your answer was not saved.', inline: true });
+async function answer(what: 'allowed' | 'never') {
+  if (!await answering.run(what)) return;
+  open.value = false;
+  await nextTick();
+  row.value?.focus();
+}
+</script>
+
+<template>
+  <button ref="row" type="button" class="row clickable repo-hooks" :aria-expanded="open" @click="open = !open">
+    <AppIcon name="file" :size="14" />
+    <span class="mono repo-hooks__file">{{ HOOK_FILE }}</span>
+    <span v-if="name" class="repo-hooks__name">{{ name }}</span>
+    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Not valid' : 'Read and allow' }}</span>
+    <span v-else class="repo-hooks__state">{{ file.state === 'allowed' ? 'Allowed' : 'Ignored' }}</span>
+    <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />
+  </button>
+  <div v-if="open" class="row repo-hooks__part" role="group" :aria-label="`${HOOK_FILE}${name ? ` of ${name}` : ''}`">
+    <p v-if="file.fault" class="repo-hooks__fault">{{ file.fault }}</p>
+    <section v-for="s in sections" :key="s.moment">
+      <h4>{{ HOOK_MOMENT[s.moment] }}</h4>
+      <p v-if="!s.lines.length" class="repo-hooks__none">None</p>
+      <ol v-else>
+        <li v-for="(line, i) in s.lines" :key="i" :class="line.change && `is-${line.change}`">
+          <span v-if="line.change" class="repo-hooks__sign" role="img" :aria-label="line.change === 'added' ? 'Added' : 'Removed'"><AppIcon :name="line.change === 'added' ? 'add' : 'minus'" :size="12" /></span>
+          <code v-if="line.hook.run">{{ line.hook.run }}</code>
+          <span v-else-if="line.hook.ask" class="repo-hooks__ask"><span role="img" aria-label="Agent"><AppIcon name="robot" :size="13" /></span>{{ line.hook.ask }}</span>
+          <span class="repo-hooks__facts"><span v-for="f in factsOf(line.hook)" :key="f.name">{{ f.name }}: {{ f.value }}</span></span>
+        </li>
+      </ol>
+    </section>
+    <p v-if="answering.error.value" class="repo-hooks__fault" role="alert">{{ answering.error.value }}</p>
+    <div class="repo-hooks__foot">
+      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :disabled="answering.busy()" @click="answer('never')">Never for this repository</button>
+      <button v-if="file.state !== 'allowed' && !file.fault" type="button" class="btn" :class="{ ghost: !asks }" :disabled="answering.busy()" @click="answer('allowed')">Allow</button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.repo-hooks {
+  gap: 8px;
+  width: 100%;
+  background: none;
+  font-size: var(--fs-base);
+  text-align: left;
+}
+.repo-hooks__file {
+  font-size: var(--fs-sm);
+}
+.repo-hooks__name {
+  overflow: hidden;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repo-hooks__state {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-3);
+}
+.repo-hooks__state--asks {
+  padding: 1px 8px;
+  border-radius: var(--r-sm);
+  background: var(--gold);
+  color: var(--gold-fg);
+}
+.repo-hooks__part {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  border-top: 0;
+  font-size: var(--fs-base);
+}
+h4 {
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+ol {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunk);
+  list-style: none;
+}
+li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+}
+.is-added,
+.is-removed {
+  padding-left: 28px;
+}
+.is-added {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.is-removed {
+  background: var(--tint-red);
+}
+.repo-hooks__sign {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+}
+code {
+  font: var(--fs-sm) / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.repo-hooks__ask {
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.repo-hooks__ask > span {
+  margin-right: 6px;
+}
+.repo-hooks__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.repo-hooks__none {
+  margin: 0;
+  color: var(--ink-3);
+}
+.repo-hooks__fault {
+  margin: 0;
+  color: var(--err-ink);
+}
+.repo-hooks__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+</style>

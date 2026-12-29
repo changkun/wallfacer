@@ -6,6 +6,8 @@ import type { HookRun, LookFile, SenderKind } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
 import type { Way } from '../landing/way';
+import { HOOK_FILE } from '../hooks/hookFiles';
+import { basename } from '../lib/paths';
 import { FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
@@ -181,7 +183,8 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown) || 'Failed', tone: 'err' });
       break;
     case 'waiting':
-      if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
+      if (task.held_hooks) notes.push({ text: 'Hooks to allow', tone: 'warn', title: `From ${HOOK_FILE} of ${basename(task.held_hooks.folder)}` });
+      else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: `Need your review before the merge: ${look.map((f) => f.path).join(', ')}` });

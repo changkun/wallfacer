@@ -3,9 +3,10 @@ import { defineComponent, h } from 'vue';
 import type { ServerConfig, Task } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
-import { Refusal, serve, settle, show, stores } from '../../tests/page';
+import { openWorkspace, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { underRules } from '../../tests/rules';
 import { aTask, onGitHub } from '../../tests/task';
 import { actionsFor, mainActionFor, useTaskActions, type TaskAction } from './actions';
@@ -63,6 +64,12 @@ describe('what a task offers', () => {
   });
 });
 
+it('has the hooks that a task waits for read first, and nothing judged before its agent has begun', () => {
+  const held = (moment: 'made' | 'landing', more: Partial<Task> = {}) => actionsFor(aTask({ status: 'waiting', held_hooks: { moment, folder: '/srv/app' }, ...more })).join(' ');
+  expect(held('made')).toBe('hooks cancel delete');
+  expect(held('landing', { session_id: 's' })).toBe('hooks done land resume test review cancel delete');
+});
+
 describe('doing it', () => {
   let actions: ReturnType<typeof useTaskActions>;
   let tasks: ReturnType<typeof useTaskStore>;
@@ -92,6 +99,13 @@ describe('doing it', () => {
     expect(actions.offered(waiting)).toContain('review');
     useConfigStore().server = { review_supported: false } as ServerConfig;
     expect(actions.offered(waiting)).toEqual(['done', 'resume', 'test', 'cancel', 'delete']);
+  });
+
+  it('leads to the hooks that a task waits for', async () => {
+    openWorkspace('one', ['/srv/app']);
+    await run(aTask({ status: 'waiting', held_hooks: { moment: 'done', folder: '/srv/app' } }), 'hooks');
+    const { editWorkspaceId, hooksToRead } = useUiStore();
+    expect([editWorkspaceId, hooksToRead]).toEqual(['one', '/srv/app']);
   });
 
   it('starts a task and shows it at once', async () => {
