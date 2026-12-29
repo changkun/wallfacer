@@ -96,15 +96,22 @@ func TestAutomation_TellsOfWhatItsSwitchesAllow(t *testing.T) {
 	}
 }
 
-// A task that failed keeps what the host says for the person.
+// A task that failed, or whose agent was ended in the middle of its work, keeps what the host
+// says for the person.
 func TestAutomation_DoesNotStartATaskThatNeedsItsPerson(t *testing.T) {
 	t.Parallel()
-	f := newShippingFixture(t, byTag)
-	id := f.pullOfTask(t, nil)
-	must(t, f.s.ForceUpdateTaskStatus(context.Background(), id, store.TaskStatusFailed))
-	f.switchOn(t, "repair")
-	if task := f.taskNow(t, id); task.Status != store.TaskStatusFailed || len(task.Inbox) != 1 {
-		t.Errorf("the task is %s with %+v", task.Status, task.Inbox)
+	for name, status := range map[string]store.TaskStatus{"failed": store.TaskStatusFailed, "cut off": store.TaskStatusWaiting} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newShippingFixture(t, byTag)
+			id := f.pullOfTask(t, nil)
+			must(t, f.s.ForceUpdateTaskStatus(t.Context(), id, status))
+			must(t, f.s.SetTaskFailureCategory(t.Context(), id, store.FailureCategorySilent))
+			f.switchOn(t, "repair")
+			if task := f.taskNow(t, id); task.Status != status || len(task.Inbox) != 1 {
+				t.Errorf("the task is %s with %+v", task.Status, task.Inbox)
+			}
+		})
 	}
 }
 

@@ -134,8 +134,9 @@ func (b *Board) repair(ctx context.Context, broken brokenBranch, by store.Sender
 }
 
 // send gives the agent of a task a letter. When a person has pressed for it, the
-// message counts as theirs, and a task that failed goes on as well. Otherwise the
-// letter waits there for the person. It reports whether the agent goes to work.
+// message counts as theirs, and a task that failed goes on as well. Otherwise the letter
+// waits there for the person, as it does when the agent was ended in the middle of its
+// work. It reports whether the agent goes to work.
 func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, by store.SenderKind) (works bool, err error) {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
@@ -144,7 +145,7 @@ func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, 
 		return posted.Starts, err
 	}
 	works, err = b.store.Wake(ctx, id, func(t *store.Task) bool {
-		return t.Status == store.TaskStatusWaiting
+		return t.Status == store.TaskStatusWaiting && !t.IsCutOff()
 	})
 	if works {
 		b.wake(id)
