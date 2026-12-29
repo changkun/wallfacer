@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, settle, textIn, textsIn, wordsOf } from '../../tests/page';
+import { alerts, control, FakeStream, field, fill, press, Refusal, settle, textIn, textsIn, wordsOf } from '../../tests/page';
 import type { CheckState, HookRun, ShippingChanges } from '../api/types.gen';
 import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, pressLine, work } from '../../tests/shipping';
@@ -73,7 +73,7 @@ test('the page begins with how much is ready to release, in tasks, and the work 
   expect(document.querySelector('h1')!.title).toBe('6 commits since v0.7.0');
   expect(about()).toMatch(/^Last release v0\.7\.0, Oct 2/);
   expect(control('Release…').classList).not.toContain('ghost');
-  expect(tabs()).toEqual(['Unreleased', 'Releases', 'Setup']);
+  expect(tabs()).toEqual(['Unreleased', 'Releases']);
   expect(rows('Commits')).toEqual(['New logo Checks: running 5m ago', 'fix a typo 3h ago', 'Smaller menus 3h ago']);
   expect(document.querySelector('main figure')).toBeNull();
   expect(control('tally on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally');
@@ -90,7 +90,7 @@ test('the heading fits what there is to release', async () => {
   const nothing = expect.stringMatching(/^Nothing to release · Last release v0\.7\.0, Oct 2/);
   expect(await shown({ waiting: [], waiting_total: 0 })).toEqual([nothing, nothing]); // one line, and no heading above it
   expect(document.querySelector('.standing')).toBeNull();
-  expect(tabs()).toEqual(['Releases', 'Setup']);
+  expect(tabs()).toEqual([]); // one alone is no choice
   expect(() => control('Release…')).toThrow();
   expect(await shown({ releases: [], next: [] })).toEqual(['1 task to release', 'No release yet']);
   expect(await shown({ releasable: '' })).toEqual(['2 tasks not released', 'No commit after v0.7.0 has passed its checks.']);
@@ -106,7 +106,7 @@ test('the heading fits what there is to release', async () => {
 test('a repository without releases has its commits and no number', async () => {
   await open(aPage({ repositories: [aRepository({ by_tag: false, releases: [], next: [] })] }));
   expect(document.querySelector('.standing')).toBeNull();
-  expect(tabs()).toEqual(['Commits', 'Setup']);
+  expect(tabs()).toEqual([]);
   expect(() => control('Release…')).toThrow();
 });
 
@@ -263,8 +263,6 @@ test('GitHub is connected from the list that its checks would be in', async () =
   await open(aPage({ repositories: [aRepository({ problem: 'not_connected', known_at: null })] }));
   expect(wordsOf(part('Unreleased'))).toContain('Connect GitHub to see checks and pull requests.');
   expect(control('Connect…').getAttribute('href')).toBe('/settings?tab=github');
-  await tab('Setup');
-  expect(control('Connect…', part('Setup')).getAttribute('href')).toBe('/settings?tab=github');
 });
 
 test('a page that could not be loaded is not called empty', async () => {
@@ -477,17 +475,4 @@ test('each environment names the commit that runs there', async () => {
   await tab('Releases');
   expect([...part('Deployments').querySelectorAll('li')].map(textsIn)).toEqual(['Waiting for approval production Approve · 1111111', 'Deployed staging 1h ago · 3333333']);
   expect(part('Deployments').querySelector('a[href="https://staging.example"]')).toBeTruthy();
-});
-
-test('each step of the way to a release is changed on the page', async () => {
-  const server = await open(aPage(), { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace }, '/shipping?tab=setup');
-  expect(['Merge', 'Release'].map((step) => wordsOf(control(new RegExp(`^${step} `), part('Setup'))))).toEqual(['Merge Local', 'Release None']);
-  await press(/^Merge/, part('Setup'));
-  await press(/^Push/, part('Setup'));
-  await press(/^Release/, part('Setup'));
-  await press(/^Every merge/, part('Setup'));
-  expect(server.sent('PUT /api/workspaces/one')).toEqual([
-    { shipping: { land: 'push', release: 'none', command: '' } },
-    { shipping: { land: 'here', release: 'landing', command: '' } },
-  ]);
 });

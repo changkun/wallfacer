@@ -361,7 +361,7 @@ describe('what a component may set by itself', () => {
       'ReleaseDialog.vue .release__error pre',
       'RepositoryHooks.vue code',
       'RequirementShown.vue .shown > pre',
-      'ShipFlow.vue .flow__command',
+      'ShipSettings.vue .ship-command',
       'StepDetail.vue .detail pre',
       'StepDetail.vue .detail__line',
       'StepRow.vue .step__line > code',

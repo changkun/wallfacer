@@ -8,7 +8,7 @@ import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { allReleased, fourRepositories, mainFails, neverReleased, onItsWay, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
+import { allReleased, fourRepositories, mainFails, neverReleased, notSetUp, onItsWay, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
 import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -260,7 +260,6 @@ const opens = (change) => async (page) => {
   for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
   await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
-const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
 const INSTALL = { run: 'npm ci', within: 'frontend', again: ['frontend/package-lock.json'] };
@@ -696,7 +695,9 @@ export const SCENES = {
   'shipping-without-github': { at: '/shipping', before: withoutGitHub },
   'shipping-releases': { at: '/shipping?tab=releases', before: onItsWay, open: press('v0.4.0') },
   'shipping-untested': { at: '/shipping', before: withoutGitHub, open: chooseIn('Commits', 'Untested') },
-  'shipping-setup': { at: '/shipping?tab=setup', before: steps(withoutGitHub, releasesByTag), open: press(/^Merge/) },
+  'shipping-unset': { at: '/shipping', before: notSetUp },
+  'shipping-setup': { at: '/shipping', before: notSetUp, open: press('Set up…') },
+  'shipping-change': { at: '/shipping', before: undecided, open: press('Change') },
   'shipping-commit': { at: '/shipping', open: steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
@@ -708,7 +709,7 @@ export const SCENES = {
   'production-down': { at: '/shipping', before: addressDown },
   'production-silent': { at: '/shipping?tab=errors', before: allIsWell },
   'production-sources': { at: '/shipping?tab=errors', before: allIsWell, open: press('Sources…') },
-  'production-connect': { at: '/shipping?tab=setup', open: steps(press('Set up…'), press('Sentry')) },
+  'production-connect': { at: '/settings?tab=shipping', open: steps(press('Set up…'), press('Sentry')) },
 
   chat: { at: '/chat', open: press(/^How the sign-in waits/) },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
