@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/store"
@@ -19,7 +21,8 @@ import (
 // RecoverOrphanedTasks settles the tasks of a store that were under way when
 // the server stopped. Their agents ended with it.
 //
-//   - A task in progress waits for its user, who sees what there is. Without
+//   - A task in progress waits for its user, who sees what there is. A part, and a task whose
+//     parts are not over, goes on by itself when there is room. Without
 //     its worktree it fails. When its agent had finished and hooks ran on its work, they
 //     run again, see [Runner.KeepHooks].
 //   - A task that was landing stays in the line, see [Runner.KeepLine].
@@ -54,9 +57,20 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 		return
 	}
 	t.openCopies(ctx, task)
-	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) == nil {
-		t.note("The server restarted while the agent was working, and the agent was stopped. Check its work, then message it or accept the task.")
+	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) != nil {
+		return
 	}
+	if !task.IsPart() && task.Parts.Open() == 0 {
+		t.note("The server restarted while the agent was working, and the agent was stopped. Check its work, then message it or accept the task.")
+		return
+	}
+	// Whoever has started the task wants all of its parts done, and nobody else would write to them.
+	t.note("The server restarted while the agent was working. The agent continues.")
+	_, err := t.store.Post(ctx, t.id, store.Message{
+		ID: uuid.New(), From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutRestart,
+		Text: "Wallfacer was restarted in the middle of your turn. Look at your files first, because the last thing that you did can be half done. Then go on.",
+	})
+	t.check("that an agent goes on after a restart", err)
 }
 
 // openCopies puts the working copies of a task in order after a sync that has stopped in the

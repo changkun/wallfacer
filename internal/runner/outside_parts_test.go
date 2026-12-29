@@ -46,11 +46,13 @@ func TestParts_TheirCopiesAreLookedAfter(t *testing.T) {
 	stop()
 }
 
-// A server that stopped while a part worked finds it, as it finds a task.
+// A server that stopped while a part worked finds it, as it finds a task. The part goes on by
+// itself, and so does a task whose parts are open. Any other task waits for its person.
 func TestParts_FoundAfterARestart(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, nil)
-	lead, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	lead, _ := b.addWorktreeTask(store.TaskStatusInProgress)
+	alone, _ := b.addWorktreeTask(store.TaskStatusInProgress)
 	worked, _ := b.withWorktrees(b.addPart(lead, "worked"), store.TaskStatusInProgress)
 	lost, copied := b.withWorktrees(b.addPart(lead, "lost"), store.TaskStatusInProgress)
 	lose(t, copied)
@@ -60,5 +62,16 @@ func TestParts_FoundAfterARestart(t *testing.T) {
 	}
 	if got := b.task(lost).Status; got != store.TaskStatusFailed {
 		t.Errorf("the part without its files is %s, want it failed", got)
+	}
+	b.follow(taskRules(says("I went on"), says("I went on")))
+	b.carry()
+	for _, task := range []*store.Task{lead, worked, alone} {
+		goesOn := task != alone
+		if got := b.task(task); goesOn != (got.Result != nil && *got.Result == "I went on") {
+			t.Errorf("%s has the result %v, want that it goes on: %v", got.Label(), got.Result, goesOn)
+		}
+	}
+	if told := b.launchedWith("Wallfacer was restarted in the middle of your turn."); len(told) != 2 {
+		t.Errorf("%d agents were told of the restart", len(told))
 	}
 }
