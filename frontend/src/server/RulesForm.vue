@@ -3,6 +3,7 @@
 // chosen in it. The repositories come first, since no rule holds without them.
 import type { TeamRules } from '../api/types';
 import type { ModelAccount, RuleAlone, RuleLand, RuleName, RuleReview } from '../api/types.gen';
+import { capital } from '../lib/format';
 import { ACCOUNT } from '../lib/labels';
 import { LANDS, LOOKS, MAY } from '../rules/words';
 import AppSelect from '../ui/AppSelect.vue';
@@ -15,7 +16,6 @@ const props = defineProps<{ rules: TeamRules }>();
 const emit = defineEmits<{ change: [TeamRules] }>();
 const change = (part: Partial<TeamRules>) => emit('change', { ...props.rules, ...part });
 
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** '' is a rule that says nothing. */
 const choices = <T extends string>(names: Record<T, string>, needs: Partial<Record<T, string>> = {}) => [
   { value: '' as T | '', label: 'No rule' },

@@ -3,6 +3,7 @@
 import type { RouteLocationRaw } from 'vue-router';
 import type { AttachedFile, BoardPerson, BoardTask, BoardTaskDetail, BoardText, Project, SharedBoardView, Workspace } from '../api/types';
 import { listed } from '../attachments/files';
+import { capital } from '../lib/format';
 import { isOver } from '../lib/taskStatus';
 import type { BodyOf } from '../stores/call';
 import type { ListedFile } from '../ui/FileList.vue';
@@ -70,7 +71,7 @@ export const nameOf = (view: SharedBoardView, id: string): string => (id === vie
 /** The same at the beginning of a sentence, or alone. */
 export function titleOf(view: SharedBoardView, id: string): string {
   const name = nameOf(view, id);
-  return id === view.you || !personOf(view, id) ? name[0].toUpperCase() + name.slice(1) : name;
+  return id === view.you || !personOf(view, id) ? capital(name) : name;
 }
 
 /** The tasks of the board that have to be done before this one. */

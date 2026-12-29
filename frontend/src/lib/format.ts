@@ -114,6 +114,9 @@ export function dateTime(at: Instant, now: number = Date.now()): string {
   return day && `${day}, ${time(at)}`;
 }
 
+/** "every hour" is "Every hour" at the beginning of a line. */
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** "14:03", and "Dec 24, 14:03" once that is a day ago. For what has lasted since then. */
 export function sinceTime(at: Instant, now: number): string {
   return now - instant(at) < DAY ? time(at) : dateTime(at, now);
