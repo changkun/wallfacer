@@ -123,7 +123,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		startTime:          time.Now(),
 		reg:                reg,
 	}
-	h.work = work.NewServer(r, h.openTasks, &promoteMu)
+	h.work = work.NewServer(r, h.openTasks)
 	h.wishes = newLazy(func() wishes { return readWishes(h.envFile) })
 	h.cachedMaxParallel = newLazy(func() int {
 		cfg, err := envconfig.Parse(h.envFile)

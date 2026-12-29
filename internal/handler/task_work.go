@@ -43,7 +43,7 @@ func (b *Board) moved(before *store.Task, to store.TaskStatus, by store.Trigger)
 	switch id := before.ID.String(); {
 	case to == store.TaskStatusBacklog, by == store.TriggerFeedback:
 		b.cascadeUnarchiveThreadsForTask(id)
-	case to == store.TaskStatusCancelled, before.Status == store.TaskStatusBacklog:
+	case to == store.TaskStatusCancelled, to == work.Nowhere, before.Status == store.TaskStatusBacklog:
 		b.cascadeArchiveThreadsForTask(id)
 	}
 }

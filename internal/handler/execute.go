@@ -25,16 +25,6 @@ import (
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
-// closeFeedbackWaitingSpan emits a span_end event to close the feedback_waiting
-// span that was opened when the task entered the waiting state. This must be
-// called on every path that transitions a task out of waiting (complete, cancel,
-// test run, auto-submit, etc.) so the timeline doesn't show an ever-growing
-// "Waiting for Feedback" bar.
-func (h *Handler) closeFeedbackWaitingSpan(ctx context.Context, s *store.Store, taskID uuid.UUID) {
-	h.insertEventOrLog(ctx, s, taskID, store.EventTypeSpanEnd,
-		store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
-}
-
 // missingTaskWorktrees returns the repo paths whose worktree directories are
 // absent, empty, or not valid git repositories.
 func missingTaskWorktrees(task *store.Task) []string {

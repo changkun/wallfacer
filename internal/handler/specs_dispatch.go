@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -99,14 +100,17 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 		failWith(w, r, failSpecsNotDispatched, nil, map[string]any{"errors": refused})
 		return
 	}
-	s := b.store
 	undo, err := plan.Link()
 	if err != nil {
 		fail(w, r, failSpecNotSaved, err)
 		return
 	}
-	tasks, err := b.create(r.Context(), b.dispatchedTasks(r, plan)...)
-	if err != nil {
+	then := work.Wait
+	if req.Run {
+		then = work.Start
+	}
+	tasks, err := b.create(r.Context(), store.TriggerUser, then, b.dispatchedTasks(r, plan)...)
+	if len(tasks) == 0 {
 		fail(w, r, failTaskNotSaved, errors.Join(err, undo()))
 		return
 	}
@@ -114,15 +118,10 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 
 	dispatched := make([]specTask, len(tasks))
 	for i, task := range tasks {
-		b.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeStateChange,
-			store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
-		b.runner.GenerateTitleBackground(task.ID, task.Prompt)
 		dispatched[i] = specTask{SpecPath: task.SpecSourcePath, TaskID: task.ID.String()}
-		if !req.Run {
-			continue
-		}
-		if err := b.work.Start(r.Context(), task.ID, store.TriggerUser, nil); err != nil {
-			refused = append(refused, newSpecError(task.SpecSourcePath, &refusal{failure: failSpecTaskNotStarted, cause: err}))
+		if req.Run && task.Status == store.TaskStatusBacklog {
+			why := cmp.Or(err, errors.New("there is no room for one more"))
+			refused = append(refused, newSpecError(task.SpecSourcePath, &refusal{failure: failSpecTaskNotStarted, cause: why}))
 		}
 	}
 	reply.JSON(w, http.StatusCreated, dispatchResponse{Dispatched: dispatched, Errors: refused})

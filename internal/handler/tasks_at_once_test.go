@@ -10,8 +10,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // Many decide about the same work at the same moment. One of them gets what they want, so the
@@ -89,5 +92,27 @@ func TestAutomation_StartsATaskAsItIsByThen(t *testing.T) {
 				t.Errorf("what a person does counts as a failure of the automation: %s", why)
 			}
 		})
+	}
+}
+
+// A new task that a person starts stands in the backlog, where the automation looks for tasks.
+// It is started once, for the person.
+func TestDispatch_StartsATaskThatAutomationWouldStartToo(t *testing.T) {
+	t.Parallel()
+	folder := testrepo.New(t, "file.txt", "x\n")
+	spectest.WriteSpec(t, folder, "export.md", "validated", "Export the week.", nil, nil)
+	a := newAPI(t, folder)
+	a.switchOn(t, "autoimplement")
+	a.automate(t)
+	a.r.onTitle = func(id uuid.UUID) {
+		waittest.For(t, waitLimit, func() bool { return a.status(t, id) == store.TaskStatusInProgress })
+	}
+	rec := a.do(http.MethodPost, "/specs/transition", `{"action":"dispatch","run":true,"paths":["specs/export.md"]}`)
+	wantReply(t, rec, http.StatusCreated, `"errors":[]`)
+	id := a.s.ListTasks(t.Context(), false)[0].ID
+	a.stop()
+	a.settle(t)
+	if a.r.started() != 1 || a.hasEvent(t, id, store.EventTypeStateChange, string(store.TriggerAutoPromote)) {
+		t.Errorf("%d agents work on the task, or not for the person", a.r.started())
 	}
 }

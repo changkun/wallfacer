@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 var (
@@ -71,9 +72,13 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	opts.Work, opts.Prompt = back.Work, takeBackPrompt(&tasks[i], back)
 	opts.Told = b.failuresOf(ctx, id, slices.Sorted(maps.Keys(back.Worktrees)), tasks)
-	task, refused := b.createWithWork(ctx, opts, len(back.Conflicts) == 0)
-	if refused != nil {
-		refused.answer(w, r)
+	then := work.Start // an agent does what git could not
+	if len(back.Conflicts) == 0 {
+		then = work.Accept
+	}
+	task, err := b.createWithWork(ctx, then, opts)
+	if err != nil {
+		fail(w, r, failTaskNotSaved, err)
 		return
 	}
 	reply.JSON(w, http.StatusCreated, task)
@@ -84,46 +89,14 @@ func takesBack(t store.Task, id uuid.UUID) bool {
 	return t.TakesBack != nil && *t.TakesBack == id && t.Status != store.TaskStatusDone && t.Status != store.TaskStatusCancelled
 }
 
-// createWithWork makes a task that has work before an agent begins. When the work is
-// complete it goes into the line, and otherwise its agent starts.
-func (b *Board) createWithWork(ctx context.Context, opts store.TaskCreateOptions, complete bool) (*store.Task, *refusal) {
-	made, err := b.createUnstarted(ctx, opts, complete)
-	if err != nil {
-		if made == nil {
-			b.runner.CleanupWorktrees(opts.ID, opts.Work.Worktrees, opts.Work.Branch)
-		}
-		return nil, &refusal{failure: failTaskNotSaved, cause: err}
+// createWithWork makes a task that has work before an agent begins, which goes away when the
+// task cannot be made.
+func (b *Board) createWithWork(ctx context.Context, then work.Then, opts store.TaskCreateOptions) (*store.Task, error) {
+	task, err := b.createOne(ctx, store.TriggerUser, then, opts)
+	if task == nil && len(opts.Work.Worktrees) > 0 {
+		b.runner.CleanupWorktrees(opts.ID, opts.Work.Worktrees, opts.Work.Branch)
 	}
-	if !complete {
-		if _, refused := b.startNew(ctx, opts.ID); refused != nil {
-			return nil, refused
-		}
-	}
-	task, err := b.store.GetTask(ctx, opts.ID)
-	if err != nil {
-		return nil, &refusal{failure: failTaskNotFound, cause: err}
-	}
-	return task, nil
-}
-
-// createUnstarted makes a task, and accepts its work when that is complete. The
-// watchers start tasks under the same lock, and none of them gets between the two.
-func (b *Board) createUnstarted(ctx context.Context, opts store.TaskCreateOptions, accept bool) (*store.Task, error) {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	task, err := b.createOne(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-	b.afterCreate(ctx, b.store, task)
-	if !accept {
-		return task, nil
-	}
-	if err := b.store.AcceptUnstarted(ctx, task.ID, store.TriggerUser); err != nil {
-		return task, err
-	}
-	b.runner.Land(task.ID)
-	return task, nil
+	return task, err
 }
 
 // failuresOf names the failures that are over when the work of a task is taken back:

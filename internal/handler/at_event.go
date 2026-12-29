@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // AtEvent does what a person planned for an event in the workspace. It does not wait for
@@ -123,13 +124,12 @@ func writtenUp(n notes.Note) string {
 // of an event can be from somebody else.
 func (b *Board) startPlanned(ctx context.Context, s calendar.Step) error {
 	owner := b.record()
-	task, err := b.createOne(ctx, store.TaskCreateOptions{
+	task, err := b.createOne(ctx, store.TriggerUser, work.Wait, store.TaskCreateOptions{
 		Prompt: s.Plan.Task, ScheduledAt: new(time.Now()), CreatedBy: owner.CreatedBy, OrgID: owner.OrgID,
 	})
 	if err != nil {
 		return err
 	}
-	b.afterCreate(ctx, b.store, task)
 	b.insertEventOrLog(ctx, b.store, task.ID, store.EventTypeSystem, map[string]string{
 		"result": "This was planned on the schedule for “" + s.Event.Label() + "”.",
 	})

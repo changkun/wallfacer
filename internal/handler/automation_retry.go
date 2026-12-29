@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"errors"
 
 	"latere.ai/x/pkg/watcher"
 
@@ -13,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // retryableCategories lists FailureCategory values that represent transient
@@ -30,9 +30,8 @@ var retryableCategories = map[store.FailureCategory]bool{
 // a breaker that lets agents start again changes nothing in the store.
 func (b *Board) StartAutoRetrier(ctx context.Context) {
 	retryAll := func(ctx context.Context) {
-		s := b.store
-		for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusFailed) {
-			b.tryAutoRetry(ctx, s, t)
+		for _, t := range b.store.ListTasksByStatus(ctx, store.TaskStatusFailed) {
+			b.tryAutoRetry(ctx, t)
 		}
 	}
 	b.startWatcher(ctx, "auto-retry", watcher.Config{
@@ -62,7 +61,7 @@ func (b *Board) retries(task *store.Task) (yes bool, suppressed string) {
 // tryAutoRetry puts a failed task back in the backlog when a retry can help:
 // its failure is of a passing kind, retries are left, and, after a crash,
 // agents can be started at all.
-func (b *Board) tryAutoRetry(ctx context.Context, s *store.Store, task store.Task) {
+func (b *Board) tryAutoRetry(ctx context.Context, task store.Task) {
 	retries, suppressed := b.retries(&task)
 	if suppressed != "" {
 		// Not logged: a task without retries left is found again every minute.
@@ -71,8 +70,8 @@ func (b *Board) tryAutoRetry(ctx context.Context, s *store.Store, task store.Tas
 	if !retries {
 		return
 	}
-	if err := s.AutoRetryTask(ctx, task.ID); err != nil {
-		if errors.Is(err, store.ErrNoAutoRetryLeft) {
+	if err := b.work.BeginAgainByItself(ctx, task.ID); err != nil {
+		if work.IsRefusal(err) {
 			return // the task changed since it was listed
 		}
 		logger.Handler.Error("auto-retry reset failed", "task", task.ID, "error", err)
@@ -81,9 +80,4 @@ func (b *Board) tryAutoRetry(ctx context.Context, s *store.Store, task store.Tas
 	}
 	b.incAutoimplementAction("auto_retrier", "retried")
 	b.breakers["auto-retry"].recordSuccess()
-	b.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusFailed, store.TaskStatusBacklog, store.TriggerAutoRetry, map[string]string{
-			"failure_category": string(task.FailureCategory),
-		}))
-	b.cascadeUnarchiveThreadsForTask(task.ID.String())
 }

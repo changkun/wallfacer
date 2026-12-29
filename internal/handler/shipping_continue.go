@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 var (
@@ -84,9 +85,9 @@ func (b *Board) goOnWith(ctx context.Context, place shipping.Place, folder strin
 	if opts.Work, err = b.runner.TakeOver(ctx, opts.ID, folder, place.Branch, pull); err != nil {
 		return toldTask{}, &refusal{failure: failPullNotTaken, cause: err}
 	}
-	task, refused := b.createWithWork(ctx, opts, false)
-	if refused != nil {
-		return toldTask{}, refused
+	task, err := b.createWithWork(ctx, work.Start, opts)
+	if err != nil {
+		return toldTask{}, &refusal{failure: failTaskNotSaved, cause: err}
 	}
 	return toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: task.Status == store.TaskStatusInProgress}, nil
 }

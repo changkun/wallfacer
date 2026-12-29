@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 var failProposalNotFound = newFailure(http.StatusNotFound, "note_proposal_not_found",
@@ -60,10 +61,6 @@ func (t noteTasks) Make(note notes.Note, p notes.Proposal) error {
 	}
 	opts := store.TaskCreateOptions{ID: id, Title: p.Title, Prompt: p.Prompt, NoteID: note.ID, Project: t.projectAfter(note.Project)}
 	setOwner(t.r.Context(), &opts)
-	task, err := t.createOne(t.r.Context(), opts)
-	if err != nil {
-		return err
-	}
-	t.afterCreate(t.r.Context(), t.store, task)
-	return nil
+	_, err = t.create(t.r.Context(), store.TriggerUser, work.Wait, opts)
+	return err
 }

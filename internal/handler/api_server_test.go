@@ -163,6 +163,7 @@ type stubRunner struct {
 	onStop, onCleanup func(uuid.UUID)
 	onTakeOut         func(uuid.UUID) // when a task leaves the line of what lands
 	onRun             func(uuid.UUID) // when an agent begins
+	onTitle           func(uuid.UUID) // when a task gets a name
 	onLook            func()          // when git is asked what a person has to look at
 
 	handedOver []store.TaskStatus // how the tasks stood whose work was handed over
@@ -215,6 +216,13 @@ func (r *stubRunner) RunBackground(id uuid.UUID) {
 	if r.onRun != nil {
 		r.onRun(id)
 	}
+}
+
+func (r *stubRunner) GenerateTitleBackground(id uuid.UUID, prompt string) {
+	if r.onTitle != nil {
+		r.onTitle(id)
+	}
+	r.MockRunner.GenerateTitleBackground(id, prompt)
 }
 
 func (r *stubRunner) TestBackground(id uuid.UUID, prompt string) {

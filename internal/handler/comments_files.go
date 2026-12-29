@@ -320,11 +320,11 @@ func (b *Board) makeTaskOf(ctx context.Context, about []comments.Placed, project
 	if err := on.Give(asked, opts.ID.String(), ""); err != nil {
 		return &refusal{failure: failCommentNotSaved, cause: err}
 	}
-	if _, err := b.createUnstarted(ctx, opts, false); err != nil {
-		return &refusal{failure: failTaskNotSaved, cause: errors.Join(err, on.TakeBack(asked))}
+	task, err := b.createOne(ctx, store.TriggerUser, work.Start, opts)
+	if task == nil {
+		err = errors.Join(err, on.TakeBack(asked))
 	}
-	_, refused := b.startNew(ctx, opts.ID)
-	return refused
+	return workRefusal(err, failTaskStatus)
 }
 
 // titleOf names a task after what the comments are on.

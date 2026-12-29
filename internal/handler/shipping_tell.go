@@ -122,16 +122,11 @@ func (b *Board) repair(ctx context.Context, broken brokenBranch, by store.Sender
 		}
 	}
 	opts.Title, opts.Prompt, opts.Told = "Repair the checks of "+broken.source.Branch, letter.Text, letter.News
-	task, err := b.createOne(ctx, opts)
+	task, err := b.createOne(ctx, store.TriggerUser, work.Start, opts)
 	if err != nil {
 		return toldTask{}, false, &refusal{failure: failTaskNotSaved, cause: err}
 	}
-	b.afterCreate(ctx, b.store, task)
-	works, refused := b.startNew(ctx, task.ID)
-	if refused != nil {
-		return toldTask{}, false, refused
-	}
-	return toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: works}, true, nil
+	return toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: task.Status != store.TaskStatusBacklog}, true, nil
 }
 
 // send gives the agent of a task a letter. When a person has pressed for it, the

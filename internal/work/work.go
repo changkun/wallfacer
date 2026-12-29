@@ -51,13 +51,13 @@ type Agents interface {
 type Server struct {
 	agents Agents
 	open   func() []*store.Store
-	mu     sync.Locker // held for the look at a task and its change
+	mu     sync.Mutex // held for the look at a task and its change
 }
 
 // NewServer returns the server that these agents work for. Open returns the tasks of the open
 // workspaces.
-func NewServer(agents Agents, open func() []*store.Store, mu sync.Locker) *Server {
-	return &Server{agents: agents, open: open, mu: mu}
+func NewServer(agents Agents, open func() []*store.Store) *Server {
+	return &Server{agents: agents, open: open}
 }
 
 // A Workspace is what its tasks need of the one that they are in.

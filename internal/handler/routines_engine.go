@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // routineReconcileSettle coalesces bursts of store-change notifications.
@@ -337,7 +338,7 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 	for _, file := range routineTask.Files {
 		files = append(files, s.FilesOf(routineID).Source(file))
 	}
-	instance, err := b.createOne(ctx, store.TaskCreateOptions{
+	instance, err := b.createOne(ctx, store.TriggerSystem, work.Run, store.TaskCreateOptions{
 		Title:              routineTask.Title,
 		Prompt:             routineTask.Prompt,
 		Files:              files,
@@ -355,24 +356,14 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		OrgID:              routineTask.OrgID,
 	})
 	if err != nil {
-		logger.Handler.Warn("routine: create instance", "routine", routineID, "error", err)
+		logger.Handler.Warn("routine: start a task", "routine", routineID, "error", err)
 		return
 	}
 
-	// Routine instances skip the backlog queue — the user's intent was
-	// "run now".
-	if err := s.UpdateTaskStatus(ctx, instance.ID, store.TaskStatusInProgress); err != nil {
-		logger.Handler.Warn("routine: promote instance", "routine", routineID, "instance", instance.ID, "error", err)
-		return
-	}
-
-	b.insertEventOrLog(ctx, s, instance.ID, store.EventTypeStateChange,
-		store.NewStateChangeData("", store.TaskStatusInProgress, store.TriggerSystem, nil))
 	b.insertEventOrLog(ctx, s, routineID, store.EventTypeSystem, map[string]any{
 		"kind":     "routine:fired",
 		"instance": instance.ID.String(),
 	})
 
-	b.runner.RunBackground(instance.ID)
 	logger.Handler.Info("routine: fired", "routine", routineID, "instance", instance.ID)
 }

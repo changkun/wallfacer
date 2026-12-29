@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -48,7 +49,7 @@ func (b *Board) createOnce(ctx context.Context, opts store.TaskCreateOptions) (t
 			}
 		}
 	}
-	task, err = b.createOne(ctx, opts)
+	task, err = b.createOne(ctx, store.TriggerUser, work.Wait, opts)
 	return task, err == nil, err
 }
 

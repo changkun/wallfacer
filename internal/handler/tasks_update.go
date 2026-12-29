@@ -209,13 +209,7 @@ func (c *taskChange) edit(task *store.Task) (store.TaskEdit, error) {
 
 // retries reports whether c sends a task that has run back to the backlog.
 func (c *taskChange) retries(task *store.Task) bool {
-	return value(c.Status) == store.TaskStatusBacklog && retryableStatuses[task.Status]
-}
-
-// retryableStatuses are those from which a task can go back to the backlog.
-var retryableStatuses = map[store.TaskStatus]bool{
-	store.TaskStatusDone: true, store.TaskStatusFailed: true,
-	store.TaskStatusCancelled: true, store.TaskStatusWaiting: true,
+	return value(c.Status) == store.TaskStatusBacklog && work.CanBeginAgain(task.Status)
 }
 
 // checkMove returns what stands in the way of moving the task, or nil. A request
@@ -236,7 +230,7 @@ func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 		return &refusal{failure: failTaskChatBusy, details: map[string]any{"thread_id": thread}}
 	}
 	switch {
-	case to == store.TaskStatusBacklog && retryableStatuses[task.Status],
+	case to == store.TaskStatusBacklog && work.CanBeginAgain(task.Status),
 		to == store.TaskStatusInProgress && task.Status == store.TaskStatusBacklog:
 		return nil
 	case to == store.TaskStatusInProgress:
@@ -252,49 +246,10 @@ func (b *Board) moveTask(ctx context.Context, s *store.Store, task *store.Task, 
 	case store.TaskStatusCancelled:
 		return workRefusal(b.applyCancel(ctx, s, task.ID), failTaskNotCancellable)
 	case store.TaskStatusBacklog:
-		return b.retryTask(ctx, s, task, c)
+		return workRefusal(b.work.BeginAgain(ctx, task.ID, value(c.Prompt), value(c.FreshStart)), failTaskStatus)
 	default:
 		return workRefusal(b.work.Start(ctx, task.ID, store.TriggerUser, nil), failTaskStatus)
 	}
-}
-
-// retryTask puts a task that has run back in the backlog, with a new prompt if c
-// has one. Its next run goes on where the last one stopped, unless c asks for a
-// fresh start: the branch with the work so far is removed only then.
-func (b *Board) retryTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
-	prompt, fresh := task.Prompt, value(c.FreshStart)
-	if c.Prompt != nil {
-		prompt = *c.Prompt
-	}
-	if fresh && len(task.WorktreePaths) > 0 {
-		b.runner.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
-	}
-	if err := s.ResetTaskForRetry(ctx, task.ID, prompt, fresh); err != nil {
-		return taskRefusal(err)
-	}
-	b.recordMove(ctx, s, task, store.TaskStatusBacklog, store.TriggerUser)
-	return nil
-}
-
-// startNew starts a task that was just made. Without room for one more, the task stays in the
-// backlog, where the person finds it.
-func (b *Board) startNew(ctx context.Context, id uuid.UUID) (started bool, refused *refusal) {
-	err := b.work.Start(ctx, id, store.TriggerUser, nil)
-	if _, full := errors.AsType[*work.NoRoomError](err); full {
-		return false, nil
-	}
-	return err == nil, workRefusal(err, failTaskStatus)
-}
-
-// recordMove writes into the history that a task has another status, and has what belongs to it
-// follow. task is as it was before.
-func (b *Board) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus, trigger store.Trigger) {
-	if task.Status == store.TaskStatusWaiting {
-		b.closeFeedbackWaitingSpan(ctx, s, task.ID)
-	}
-	b.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(task.Status, to, trigger, nil))
-	b.moved(task, to, trigger)
 }
 
 // parseSchedule reads the scheduled_at of a request: absent for no change, null

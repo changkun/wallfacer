@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"math"
 	"net/http"
-	"sync"
 )
 
 // unlimitedTasks is the limit of a workspace that has none, which is stored as
@@ -46,19 +45,6 @@ var (
 		"The task cannot go there from its present state. Look at where it is now.")
 	failTaskStartByAction = newFailure(http.StatusConflict, "task_start_needs_action",
 		"Moving the task does not start its agent. Send feedback, resume or test it instead.")
+	failTaskChanged = newFailure(http.StatusConflict, "task_changed",
+		"The task has changed in the meantime, so nothing was done. Look at its present state, and try again.")
 )
-
-// promoteMu serializes auto-promotion so two simultaneous state changes
-// cannot both promote a task, exceeding the concurrency limit. It is shared
-// across tryAutoPromote, tryAutoTest, tryAutoSubmit, SubmitFeedback,
-// ResumeTask, SyncTask, and checkAndSyncWaitingTasks — any code path that
-// transitions a task to in_progress or committing, on any board: the limit of the
-// server is that of all of them together.
-//
-// Git is asked before it is taken, because one slow repository would hold up every
-// workspace. What was found out counts only for a task that has not changed since, see
-// [Board.unchanged].
-var promoteMu sync.Mutex
-
-var failTaskChanged = newFailure(http.StatusConflict, "task_changed",
-	"The task has changed in the meantime, so nothing was done. Look at its present state, and try again.")

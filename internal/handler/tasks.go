@@ -5,8 +5,6 @@ package handler
 
 import (
 	"cmp"
-	"context"
-	"errors"
 	"net/http"
 	"strings"
 
@@ -138,18 +136,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 		reply.JSON(w, http.StatusOK, task)
 		return
 	}
-	b.afterCreate(r.Context(), s, task)
 	reply.JSON(w, http.StatusCreated, task)
-}
-
-// afterCreate records that a person created the task and has it named, unless they
-// named it themselves.
-func (h *Handler) afterCreate(ctx context.Context, s *store.Store, task *store.Task) {
-	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
-		store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
-	if task.Title == "" {
-		h.runner.GenerateTitleBackground(task.ID, task.Prompt)
-	}
 }
 
 var (
@@ -168,58 +155,9 @@ func (b *Board) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if !ok {
 		return
 	}
-	if _, err := b.store.GetTask(r.Context(), id); err != nil {
-		fail(w, r, failTaskNotFound, nil)
+	if refused := workRefusal(b.work.Discard(r.Context(), id, req.Reason), failTaskCommitting); refused != nil {
+		refused.answer(w, r)
 		return
 	}
-	switch err := b.deleteTask(r.Context(), id, req.Reason); {
-	case errors.Is(err, errCommitting):
-		fail(w, r, failTaskCommitting, nil)
-	case err != nil:
-		fail(w, r, failTaskNotSaved, err)
-	default:
-		w.WriteHeader(http.StatusNoContent)
-	}
-}
-
-// deleteTask puts a task in the trash, and ends what there is of it besides.
-func (b *Board) deleteTask(ctx context.Context, id uuid.UUID, reason string) error {
-	task, err := b.moveToTrash(ctx, b.store, id, reason)
-	if task != nil && task.Status == store.TaskStatusInProgress {
-		b.runner.StopAgents(id) // also when only the cancellation was stored
-	}
-	if err != nil {
-		return err
-	}
-	if len(task.WorktreePaths) > 0 {
-		b.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
-	}
-	b.cascadeArchiveThreadsForTask(id.String())
-	return nil
-}
-
-// errCommitting refuses to delete a task whose working copy is in use.
-var errCommitting = errors.New("the task is being committed")
-
-// moveToTrash stores that the task is deleted and answers how it was. A running
-// one is cancelled as well, because nothing works on it when it is restored. It
-// holds promoteMu, so that no automation starts or submits the task meanwhile.
-func (h *Handler) moveToTrash(ctx context.Context, s *store.Store, id uuid.UUID, reason string) (*store.Task, error) {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-	task, err := s.GetTask(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	switch task.Status {
-	case store.TaskStatusCommitting:
-		return nil, errCommitting
-	case store.TaskStatusInProgress:
-		if err := s.CancelTask(ctx, id); err != nil {
-			return nil, err
-		}
-		h.insertEventOrLog(ctx, s, id, store.EventTypeStateChange,
-			store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
-	}
-	return task, s.DeleteTask(ctx, id, reason)
+	w.WriteHeader(http.StatusNoContent)
 }

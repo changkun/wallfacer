@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // A workspace can show a board that a team shares. Its tasks are those that the person works
@@ -125,10 +126,10 @@ func (b *Board) standing(ctx context.Context, t *store.Task, now time.Time) team
 
 // Begin makes a task of one that the person has taken on the board. Whether an agent starts
 // is up to the switches of the workspace.
-func (s teamSide) Begin(ctx context.Context, opts store.TaskCreateOptions, work []teamboard.Work) error {
+func (s teamSide) Begin(ctx context.Context, opts store.TaskCreateOptions, done []teamboard.Work) error {
 	ws := s.record()
 	opts.CreatedBy, opts.OrgID = ws.CreatedBy, ws.OrgID
-	handed := s.byFolder(work)
+	handed := s.byFolder(done)
 	var lost []string
 	if len(handed) > 0 {
 		var err error
@@ -136,15 +137,11 @@ func (s teamSide) Begin(ctx context.Context, opts store.TaskCreateOptions, work 
 			return fmt.Errorf("go on with the work of somebody else: %w", err)
 		}
 	}
-	made, err := s.createUnstarted(ctx, opts, false)
-	if err != nil {
-		if made == nil && len(handed) > 0 {
-			s.runner.CleanupWorktrees(opts.ID, opts.Work.Worktrees, opts.Work.Branch)
-		}
+	if _, err := s.createWithWork(ctx, work.Wait, opts); err != nil {
 		return err
 	}
-	if len(work) > 0 {
-		s.tellOfHandOver(ctx, opts.ID, len(handed)-len(lost), len(work))
+	if len(done) > 0 {
+		s.tellOfHandOver(ctx, opts.ID, len(handed)-len(lost), len(done))
 	}
 	for folder, w := range handed {
 		if !slices.Contains(lost, folder) {
@@ -275,7 +272,7 @@ func (s teamSide) LetGo(ctx context.Context, t *store.Task, handedOver bool) err
 	if !handedOver && len(t.WorktreePaths) > 0 {
 		return nil
 	}
-	return s.deleteTask(ctx, t.ID, "")
+	return s.work.Discard(ctx, t.ID, "")
 }
 
 // newsOfTeam returns what others have said or done on the board of the team that concerns the

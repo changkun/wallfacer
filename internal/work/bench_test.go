@@ -127,7 +127,7 @@ func newServer(t testing.TB, workspaces int) []*bench {
 			open[i] = b.tasks
 		}
 		return open
-	}, new(sync.Mutex))
+	})
 	for i := range all {
 		files, err := store.NewFilesystemBackend(t.TempDir())
 		must(t, err)
