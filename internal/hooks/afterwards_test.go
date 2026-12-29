@@ -67,13 +67,13 @@ func TestExec_WithoutItsVariables(t *testing.T) {
 func TestTidy_AfterTheWorkHasLanded(t *testing.T) {
 	full := filepath.Join(t.TempDir(), "a.env")
 	got, err := hooks.Hooks{
-		hooks.Landed:   {{Run: "a", Variables: " " + full + " "}, {Ask: "b", Changes: true, Variables: full}},
+		hooks.Landed:   {{Run: "a", Variables: " " + full + " "}, {Ask: "b", Changes: true, Minutes: 5, Variables: full}},
 		hooks.Released: {{Run: "a", Variables: "~/a.env"}},
 	}.Tidy()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first, second := got[hooks.Landed][0], got[hooks.Landed][1]; first.Variables != full || second.Variables != "" || second.Changes {
+	if first, second := got[hooks.Landed][0], got[hooks.Landed][1]; first.Variables != full || second.Variables != "" || second.Changes || second.Minutes != 0 {
 		t.Errorf("%+v and %+v", first, second)
 	}
 	if got[hooks.Released][0].Variables != "~/a.env" {

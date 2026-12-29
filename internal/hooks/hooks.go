@@ -241,7 +241,9 @@ func (h Hooks) Tidy() (Hooks, error) {
 			if err != nil {
 				return nil, &NotTaken{moment, at + 1, err}
 			}
-			hook.Changes = hook.Changes && !moment.IsAfter() // a task may in any case
+			if moment.IsAfter() && hook.Kind() == Instruction {
+				hook.Changes, hook.Minutes = false, 0 // it is a task, which has its own
+			}
 			tidy[moment] = append(tidy[moment], hook)
 		}
 	}
