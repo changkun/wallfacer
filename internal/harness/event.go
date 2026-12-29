@@ -213,11 +213,12 @@ func (o *Output) count(e Event) {
 }
 
 // Words returns what the agent said after its last step, in all of its texts, which is what the
-// console shows as its answer. When there is nothing, it is the result, or all that the agent
-// said in a run without one.
+// console shows as its answer. When there is nothing, or the result says something else, it is
+// the result, and all that the agent said in a run without one.
 func (o *Output) Words() string {
-	if last := o.Said[len(o.Said)-o.closing:]; len(last) > 0 {
-		return strings.Join(last, "\n\n")
+	last := strings.Join(o.Said[len(o.Said)-o.closing:], "\n\n")
+	if last != "" && strings.Contains(last, strings.TrimSpace(o.Answer)) {
+		return last
 	}
 	return cmp.Or(o.Answer, strings.Join(o.Said, "\n\n"))
 }

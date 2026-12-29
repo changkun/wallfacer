@@ -257,6 +257,7 @@ func TestWords(t *testing.T) {
 		want  string
 	}{
 		"two texts at the end":  {[]string{text("I look."), step, text("Two things."), text("Yes?"), `{"type":"result"}`}, "Two things.\n\nYes?"},
+		"another result":        {[]string{text("I write it down."), `{"type":"result","result":"Done."}`}, "Done."},
 		"a step at the end":     {[]string{text("I look."), text("It is there."), step, `{"type":"result"}`}, "It is there."},
 		"cut off in a step":     {[]string{text("I look."), step, text("I look again."), step}, "I look.\n\nI look again."},
 		"cut off in the answer": {[]string{text("I look."), step, text("Two things.")}, "Two things."},
