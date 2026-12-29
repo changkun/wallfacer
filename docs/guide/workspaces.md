@@ -36,7 +36,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **Start command** | The commands that a [preview](preview.md) of a task runs. |
-| **Hooks** | Commands that must pass before a finished task is merged. See [Hooks](#hooks). |
+| **Hooks** | Commands that run in every task, such as the installation of packages or your tests. See [Hooks](#hooks). |
 | **Shipping** | How a finished task is merged and released. See [Shipping](shipping.md#setup). |
 | **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. While none is on, those of all your teams are offered. It is there once [Linear is connected](configuration.md#linear). |
 | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good. The files in its folders stay as they are. |
@@ -45,30 +45,55 @@ A workspace marked **No folder** has tasks of an earlier version of Wallfacer, w
 
 ## Hooks
 
-A hook is a command that Wallfacer runs at a certain moment of every task, such as `make check` or `npm test`. The hooks under **Before merging** run when a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all of them have passed.
+A hook is a command that Wallfacer runs at a certain moment of every task.
 
-Press **+** to add one, and a hook to change or delete it. Only the command is needed. **More options** has the rest:
+| Moment | When it runs | Example |
+|---|---|---|
+| **After checkout** | In each new [working copy](#the-working-copy-of-a-task), before the agent starts | `npm ci` |
+| **Before merging** | When a finished task is about to be merged, on its work together with everything that was merged before it. The work is merged when all hooks have passed. | `make check` |
+
+Press **+** to add one, and a hook to change or delete it. A hook in grey is a suggestion from the files of your repository, such as a lock file. Press it to add it. Only the command is needed. **More options** has the rest:
 
 | Field | What it does |
 |---|---|
 | **Name** | What the hook is called in the settings, instead of its command. |
 | **Working directory** | A folder in the repository in which the command runs, such as `frontend`. |
 | **Windows command** | The command on Windows, if it is a different one there. |
-| **Time limit** | After this time the command is stopped. |
+| **Rerun if changed** | Files, separated by commas. The hook runs again when one of them has changed. This is only for **After checkout**. |
+| **Time limit** | After this time the command is stopped. The default is 15 minutes after checkout and 30 minutes before merging. |
 
-They run one after the other. If one fails, the agent of the task gets the end of its output and goes on working, and after three attempts the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once.
+The hooks of a moment run one after the other.
 
 If the workspace has several folders, choose one under **Repository** to give it hooks of its own. They replace those of the workspace, and **Reset** removes them again.
 
-A hook starts in the working copy of the task and gets no input. What it changes in the files is not merged. These variables tell it more:
+### After checkout
+
+A working copy has the files that git keeps, and nothing that git ignores, such as installed packages. A hook after checkout adds what your project needs. It runs once in each working copy, and again
+
+- when one of its files under **Rerun if changed** has changed, for example because the agent added a package,
+- when the working copy had to be created again.
+
+A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. At most two tasks run such hooks at the same time.
+
+If one fails before the agent has started, the task fails with "A hook failed" and the output. Correct the hook and press **Retry**. Later in a task, the agent gets the end of the output and repairs it. If the program is missing, or its time is over, the task fails also later. Its work stays.
+
+What a hook changes in files that git keeps is undone, because it would be part of the work. The history of the task names these files. Only when a preview runs the hooks, the changes stay, because you or the agent may be working in the files at that time. New files stay, unless git ignores them, and become part of the work.
+
+### Before merging
+
+If a hook fails, the agent of the task gets the end of its output and goes on working, and after three attempts the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once. What a hook changes in the files is not merged.
+
+### What a hook gets
+
+A hook starts in the working copy of the task and gets no input. These variables tell it more:
 
 | Variable | Value |
 |---|---|
-| `WALLFACER_MOMENT` | `landing` |
+| `WALLFACER_MOMENT` | `made` after checkout, or `landing` before merging |
 | `WALLFACER_TASK` | The ID of the task |
 | `WALLFACER_FOLDER` | Your folder of the repository, which the command should not change |
-| `WALLFACER_COMMIT` | The last commit of the work |
-| `WALLFACER_BASE` | The commit that the work was put on, so `git diff $WALLFACER_BASE` shows it |
+| `WALLFACER_BASE` | The commit that the work begins at, so `git diff $WALLFACER_BASE` shows it |
+| `WALLFACER_COMMIT` | Before merging, the last commit of the work |
 
 ## Branches
 
