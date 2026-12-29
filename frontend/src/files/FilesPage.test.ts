@@ -8,7 +8,7 @@ import { fileLink } from '../lib/links';
 import { routes } from '../router';
 import Topbar from '../shell/Topbar.vue';
 import { notText } from '../../tests/files';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, windowIs, WithHeaders, wordsOf, type Answers } from '../../tests/page';
+import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, windowIs, WithHeaders, wordsOf, type Answers } from '../../tests/page';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import { useToastStore } from '../ui/toast';
 import FilesPage from './FilesPage.vue';
@@ -19,20 +19,21 @@ Object.assign((window as unknown as { happyDOM: { settings: object } }).happyDOM
 
 let pinia: ReturnType<typeof stores>;
 let pages: PageFile[] | Refusal;
-const NAMES = ['app/src/cart.ts', 'app/src/cart.test.ts', 'app/README.md', 'lib/cart/index.ts', 'app/artifacts/deck.html'];
+/** What the server answers for the page that a file of a repository is, after its address. */
+let ofFile: Partial<PageFile> | Refusal;
+const NAMES = ['app/src/cart.ts', 'app/src/cart.test.ts', 'app/README.md', 'lib/cart/index.ts', 'app/docs/deck.html'];
 const page = (path: string, more: Partial<PageFile> = {}): PageFile => ({ folder: '/kept/one/pages', path, part: false, url: `/page/TICKET/${path}`, size: 2048, modified: '2026-01-02T10:00:00Z', ...more });
-/** One that is a file of a repository. */
-const inApp = (path: string, more: Partial<PageFile> = {}) => page(path, { folder: '/w/app', path: `artifacts/${path}`, ...more });
 /** What is on disk: a folder holds what its names say, a file its own path. */
 const inFolder = (folder: string) => {
-  const here = [...NAMES, 'app/artifacts/map.svg', 'app/artifacts/style.css'].map((n) => `/w/${n}`).filter((p) => p.startsWith(`${folder}/`)).map((p) => p.slice(folder.length + 1).split('/'));
+  const here = [...NAMES, 'app/docs/map.svg', 'app/docs/style.css'].map((n) => `/w/${n}`).filter((p) => p.startsWith(`${folder}/`)).map((p) => p.slice(folder.length + 1).split('/'));
   return [...new Map(here.map(([name, ...rest]) => [name, rest.length ? 'dir' : 'file']))].map(([name, type]) => ({ name, type, modified: '' }));
 };
 
 beforeEach(() => {
   pinia = stores();
   openWorkspace('one', ['/w/app', '/w/lib']);
-  pages = [page('Release plan.html'), inApp('deck.html'), inApp('report/index.html'), inApp('report/days.html', { part: true }), inApp('map.svg'), inApp('photo.png')];
+  pages = [page('Release plan.html'), page('report/index.html'), page('report/days.html', { part: true }), page('map.svg'), page('photo.png')];
+  ofFile = {};
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -44,6 +45,11 @@ function open<Call extends string>(address = '/files', more?: Answers<Call>) {
     'GET /comments': { threads: [] },
     'GET /git/status': [],
     'GET /explorer/tree': (_: never, url: URL) => inFolder(url.searchParams.get('path')!),
+    'GET /explorer/page': (_: never, url: URL) => {
+      const [folder, path] = ['workspace', 'path'].map((name) => url.searchParams.get(name)!);
+      if (path.includes('gone')) return new Refusal(404, 'This file does not exist any more.', 'file_not_found');
+      return ofFile instanceof Refusal ? ofFile : page(path.slice(folder.length + 1), { folder, url: `/page/OTHER/${path.split('/').pop()}`, ...ofFile });
+    },
     'GET /explorer/file': (_: never, url: URL) => {
       const path = url.searchParams.get('path')!;
       if (path.includes('gone')) return new Refusal(404, 'This file does not exist any more.', 'file_not_found');
@@ -61,6 +67,7 @@ const question = () => document.querySelector('[role="alertdialog"], [role="dial
 const says = () => wordsOf(document.body);
 const tab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('title');
 const current = () => document.querySelector('[role="treeitem"][aria-selected="true"]')?.getAttribute('title');
+const changedOnDisk = async (folder: string) => { FakeStream.of('/explorer/stream').send('refresh', { paths: [folder] }); await settle(); };
 const found = () => [...document.querySelectorAll('[aria-label="Search results"] button')].map((b) => b.getAttribute('title'));
 const list = () => document.querySelector<HTMLElement>('section[aria-labelledby="files-pages"]')!;
 const listed = () => [...list().querySelectorAll('button[title]')].map((row) => row.getAttribute('title'));
@@ -87,9 +94,9 @@ describe('a file in Markdown', () => {
 
   it('leads to the files that it names, and shows its pictures', async () => {
     const made = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:one');
-    const { server } = await open('/files?file=/w/app/README.md', holds('![Logo](artifacts/photo.png)\n\n[The code](src/cart.ts) [up](#cart)\n'));
+    const { server } = await open('/files?file=/w/app/README.md', holds('![Logo](docs/photo.png)\n\n[The code](src/cart.ts) [up](#cart)\n'));
     await vi.waitFor(() => expect(read().querySelector('img')!.getAttribute('src')).toBe('blob:one'));
-    expect(server.calls.filter((c) => c.call === 'GET /explorer/file').map((c) => c.query.path)).toEqual(['/w/app/README.md', '/w/app/artifacts/photo.png']);
+    expect(server.calls.filter((c) => c.call === 'GET /explorer/file').map((c) => c.query.path)).toEqual(['/w/app/README.md', '/w/app/docs/photo.png']);
     await press('The code');
     expect(tab()).toBe('/w/app/src/cart.ts');
     made.mockRestore();
@@ -204,7 +211,7 @@ async function inMenu(what: string) {
 describe('the pages of the workspace', () => {
   it('are listed above the files by what people call them, and open as pages', async () => {
     await open();
-    expect(listed()).toEqual(['Release plan', 'deck', 'report']);
+    expect(listed()).toEqual(['Release plan', 'report', 'map.svg', 'photo.png']);
     await press(/^Release plan/);
     expect(tab()).toBe('/kept/one/pages/Release plan.html');
     expect(frame()!.getAttribute('src')).toBe('/page/TICKET/Release plan.html');
@@ -214,21 +221,6 @@ describe('the pages of the workspace', () => {
     await inMenu('Download');
     expect(followed).toEqual([['/page/TICKET/Release plan.html', '_blank', ''], ['/page/TICKET/Release plan.html', '', 'Release plan.html']]);
     expect(alerts()).toEqual([]);
-  });
-
-  it('are named with their repository when there are several', async () => {
-    await open();
-    expect(wordsOf(control(/^deck/))).toContain('app');
-    expect(wordsOf(control(/^Release plan/))).not.toContain('pages');
-    openWorkspace('one', ['/w/app']);
-    await settle();
-    expect(wordsOf(control(/^deck/))).not.toContain('app');
-  });
-
-  it('can be pictures that are kept, and not every picture of a repository', async () => {
-    pages = [page('map.svg'), inApp('photo.png')];
-    await open();
-    expect(listed()).toEqual(['map.svg']);
   });
 
   it('are found by their name beside the files', async () => {
@@ -263,7 +255,7 @@ describe('the pages of the workspace', () => {
   it('run without the key of the server and without the rights of the console', async () => {
     window.__WALLFACER__ = { serverApiKey: 'k3', version: '' };
     try {
-      await open('/files?file=artifacts/deck.html');
+      await open('/files?file=docs/deck.html');
       expect(document.documentElement.outerHTML).not.toContain('k3');
       expect(frame()!.getAttribute('sandbox')!.split(' ')).toContain('allow-scripts');
       expect(frame()!.getAttribute('sandbox')).not.toContain('allow-same-origin');
@@ -273,12 +265,12 @@ describe('the pages of the workspace', () => {
   });
 
   it('show their source', async () => {
-    const { server } = await open('/files?file=artifacts/deck.html', { 'PUT /explorer/file': new WithHeaders({ status: 'ok', size: 1 }, { ETag: '"2"' }) });
+    const { server } = await open('/files?file=/kept/one/pages/Release plan.html', { 'PUT /explorer/file': new WithHeaders({ status: 'ok', size: 1 }, { ETag: '"2"' }) });
     expect(document.querySelector('.cm-editor')).toBeNull();
     expect(says()).not.toContain('Save');
     await press('Source');
     expect(frame()).toBeNull();
-    expect(editor().state.sliceDoc()).toContain('/w/app/artifacts/deck.html');
+    expect(editor().state.sliceDoc()).toContain('/kept/one/pages/Release plan.html');
     editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
     await press('Page');
     // The control that was pressed is still under the pointer.
@@ -290,7 +282,7 @@ describe('the pages of the workspace', () => {
   });
 
   it('are deleted when they are kept, which is asked first, and close', async () => {
-    const { server } = await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': () => { pages = [inApp('deck.html')]; return null; } });
+    const { server } = await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': () => { pages = [page('map.svg')]; return null; } });
     await show(ConfirmDialog, { pinia });
     const deleted = () => server.calls.filter((c) => c.call === 'DELETE /pages').map((c) => c.query);
     await press('Source');
@@ -298,25 +290,18 @@ describe('the pages of the workspace', () => {
     await inMenu('Delete');
     expect(wordsOf(question()!)).toContain('“Release plan” will be permanently deleted.');
     await press('Cancel', question()!);
-    expect([deleted(), listed()]).toEqual([[], ['Release plan', 'deck', 'report']]);
+    expect([deleted(), listed()]).toEqual([[], ['Release plan', 'report', 'map.svg', 'photo.png']]);
     await inMenu('Delete');
     await press('Delete', question()!);
     expect(deleted()).toEqual([{ path: 'Release plan.html' }]);
-    expect([question(), tab(), listed()]).toEqual([null, undefined, ['deck']]);
-    await press(/^deck/);
-    await press(/^More for/);
-    expect(menu()!.textContent).toContain('Download');
-    expect(menu()!.textContent).not.toContain('Delete');
+    expect([question(), tab(), listed()]).toEqual([null, undefined, ['map.svg']]);
   });
 
-  it('take comments at their source when they are files of a repository', async () => {
-    const comments = () => document.querySelectorAll('.cm-comments button').length;
-    await open('/files?file=artifacts/deck.html&line=1');
-    expect(comments()).toBeGreaterThan(0);
-    await press(/^Release plan/);
+  it('take no comments at their source', async () => {
+    await open('/files?file=/kept/one/pages/Release plan.html');
     await press('Source');
     expect(editor().state.sliceDoc()).toContain('Release plan.html');
-    expect(comments()).toBe(0);
+    expect(document.querySelectorAll('.cm-comments button')).toHaveLength(0);
   });
 
   it('stay when they could not be deleted', async () => {
@@ -330,13 +315,16 @@ describe('the pages of the workspace', () => {
 
   it('are shown also when they are too long for the editor', async () => {
     const tooLong = new Refusal(413, 'This file is larger than 2 MB.', 'file_too_large');
-    await open('/files?file=artifacts/deck.html&line=2', { 'GET /explorer/file': tooLong });
-    expect(frame()!.title).toBe('deck');
-    expect(says()).not.toMatch(/cannot be shown|Source/);
+    const { router } = await open('/files?file=/kept/one/pages/Release plan.html&line=2', { 'GET /explorer/file': tooLong });
+    expect(frame()!.title).toBe('Release plan');
+    expect(says()).not.toMatch(/could not be opened|Source/);
+    await router.push('/files?file=docs/deck.html&line=2');
+    await settle();
+    expect(frame()!.title).toBe('docs/deck');
   });
 
   it('are not the files that they are made of', async () => {
-    await open('/files?file=artifacts/style.css');
+    await open('/files?file=docs/style.css');
     expect(frame()).toBeNull();
     expect(editor().state.sliceDoc()).toContain('style.css');
   });
@@ -350,15 +338,15 @@ describe('the pages of the workspace', () => {
   });
 
   it('are at their source for a line of it', async () => {
-    await open('/files?file=artifacts/deck.html&line=2');
+    await open('/files?file=docs/deck.html&line=2');
     expect([frame(), line()]).toEqual([null, 2]);
   });
 
   it('can be pictures, which have a source only when they are text', async () => {
-    const { router } = await open('/files?file=artifacts/photo.png');
+    const { router } = await open('/files?file=/kept/one/pages/photo.png');
     expect(frame()!.title).toBe('photo.png');
     expect(says()).not.toMatch(/binary file|Source/);
-    await router.push('/files?file=artifacts/map.svg');
+    await router.push('/files?file=/kept/one/pages/map.svg');
     await settle();
     expect(control('Picture').getAttribute('aria-pressed')).toBe('true');
     await press('Source');
@@ -383,11 +371,11 @@ describe('the pages of the workspace', () => {
   });
 
   it('stay as they are when their file changes, and offer the new version', async () => {
-    await open('/files?file=artifacts/deck.html');
+    await open('/files?file=/kept/one/pages/Release plan.html');
     const before = frame();
-    pages = [page('new.html'), inApp('deck.html', { modified: '2026-01-02T11:00:00Z' })];
+    pages = [page('new.html'), page('Release plan.html', { modified: '2026-01-02T11:00:00Z' })];
     await later();
-    expect(listed()).toEqual(['new', 'deck']);
+    expect(listed()).toEqual(['new', 'Release plan']);
     expect(frame()).toBe(before);
     await press('Reload');
     expect(frame()).not.toBe(before);
@@ -395,7 +383,7 @@ describe('the pages of the workspace', () => {
   });
 
   it('stay when the list cannot be loaded again', async () => {
-    await open('/files?file=artifacts/deck.html');
+    await open('/files?file=/kept/one/pages/Release plan.html');
     const before = frame();
     pages = new Refusal(500, 'The disk is gone.');
     await later();
@@ -413,7 +401,7 @@ describe('the pages of the workspace', () => {
   });
 
   it('say that the file of a link is not there', async () => {
-    await open('/files?file=artifacts/gone.html');
+    await open('/files?file=docs/gone.html');
     expect(frame()).toBeNull();
     expect(alerts()[0]).toContain('The file could not be opened.');
   });
@@ -424,6 +412,58 @@ describe('the pages of the workspace', () => {
     expect(useChatWindowStore().open).toBe(true);
     expect(useChatWindowStore().begun?.text).toBe('Make a web page that shows ');
   });
+});
+
+describe('a web page of a repository', () => {
+  const at = (version: string) => () => new Response('<h1>Deck</h1>', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: version } });
+
+  it('is seen as a page wherever it is, and is a file like any other', async () => {
+    await open('/files?file=docs/deck.html');
+    expect(frame()!.getAttribute('src')).toBe('/page/OTHER/deck.html');
+    expect(listed()).not.toContain('docs/deck');
+    await press(/^More for/);
+    expect(menu()!.textContent).toContain('Download');
+    expect(menu()!.textContent).not.toContain('Delete');
+    await key(document.activeElement!, 'Escape');
+    await press('Source');
+    expect(frame()).toBeNull();
+    expect(editor().state.sliceDoc()).toContain('/w/app/docs/deck.html');
+    expect(document.querySelectorAll('.cm-comments button').length).toBeGreaterThan(0);
+  });
+
+  it('stays as it is when its file changes, and offers the new version', async () => {
+    let version = '"1"';
+    await open('/files?file=docs/deck.html', { 'GET /explorer/file': () => at(version)() });
+    const before = frame();
+    version = '"2"';
+    ofFile = { modified: '2026-01-02T11:00:00Z' };
+    await changedOnDisk('/w/app/docs');
+    expect(frame()).toBe(before);
+    await press('Reload');
+    expect(frame()).not.toBe(before);
+  });
+
+  it('has its source when it could not be loaded, and loads with a press', async () => {
+    ofFile = new Refusal(500, 'The disk is gone.');
+    await open('/files?file=docs/deck.html');
+    expect(alerts()[0]).toContain('The page could not be loaded. The disk is gone.');
+    expect(() => control('Source')).not.toThrow();
+    ofFile = {};
+    await press('Retry');
+    expect(frame()!.title).toBe('docs/deck');
+  });
+});
+
+it('shows a drawing of a repository as the picture that it is, with what is written now', async () => {
+  const drawn: Blob[] = [];
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { drawn.push(blob as Blob); return 'blob:map'; });
+  await open('/files?file=docs/map.svg');
+  expect(document.querySelector<HTMLImageElement>('figure img')!.alt).toBe('map.svg');
+  await press('Source');
+  editor().dispatch({ changes: { from: 0, insert: '<svg/>' } });
+  await press('Picture');
+  expect(drawn.at(-1)!.type).toBe('image/svg+xml');
+  expect(await drawn.at(-1)!.text()).toMatch(/^<svg\/>one/);
 });
 
 describe('the key of the page', () => {
@@ -442,7 +482,7 @@ describe('a narrow window', () => {
   it('shows the list or the file, and leads back to the list', async () => {
     const { router } = await open();
     expect(listFirst()).toBe(true);
-    await press(/^deck/);
+    await press(/^Release plan/);
     expect(listFirst()).toBe(false);
     await press('All files');
     expect(listFirst()).toBe(true);
@@ -452,7 +492,7 @@ describe('a narrow window', () => {
   });
 
   it('has the choice between a page and its source in a menu', async () => {
-    await open('/files?file=artifacts/deck.html');
+    await open('/files?file=docs/deck.html');
     expect(() => control('Source')).toThrow();
     await inMenu('Source');
     expect(frame()).toBeNull();

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The pages of the workspace above its files, the one that changed last first.
+// The pages that are kept for the workspace above its files, the one that changed last first.
 import { computed, ref } from 'vue';
 import type { PageFile } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
@@ -37,7 +37,6 @@ const begin = () => chat.begin({ text: 'Make a web page that shows ' });
         :title="pages.nameOf(page)" @click="show(page)"
       >
         <AppIcon name="artifacts" :size="14" /><span class="pages__name">{{ pages.nameOf(page) }}</span>
-        <span v-if="pages.repositoryOf(page)" class="pages__in">{{ pages.repositoryOf(page) }}</span>
         <time :title="dateTime(page.modified, now)">{{ ago(page.modified, now) }}</time>
       </button>
       <button v-if="rest > 0" type="button" class="btn quiet" @click="all = !all">{{ all ? 'Less' : 'More' }}</button>
@@ -98,20 +97,10 @@ h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pages__in {
-  flex: 0 1 auto;
-  max-width: 40%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pages__in,
-time {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-}
 time {
   flex: none;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 @media (pointer: coarse) {
   .pages__row {

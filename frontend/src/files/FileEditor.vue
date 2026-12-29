@@ -17,6 +17,7 @@ import { barIsTight } from '../ui/bar';
 import BarMenu from '../ui/BarMenu.vue';
 import InBar from '../ui/InBar.vue';
 import LoadingLines from '../ui/LoadingLines.vue';
+import LoadState from '../ui/LoadState.vue';
 import { hint } from '../ui/shortcuts';
 import DiffFileView from '../task/open/DiffFileView.vue';
 import CodeEditor from './CodeEditor.vue';
@@ -26,7 +27,8 @@ import { useFileTreeStore } from './fileTree';
 import { useCommentsHere } from './commentsHere';
 import MarkdownFile from './MarkdownFile.vue';
 import PageMenu from './PageMenu.vue';
-import { usePagesStore } from './pages';
+import { usePageOf } from './pageOf';
+import { isWebPage, usePagesStore } from './pages';
 import PageView from './PageView.vue';
 import PictureView from './PictureView.vue';
 
@@ -47,23 +49,26 @@ const said = computed(() => {
 });
 
 const pages = usePagesStore();
-const page = computed(() => pages.at(props.path));
+const { page, coming } = usePageOf(() => tab.value);
 const isKept = computed(() => !!page.value && pages.isKept(page.value));
 const isMarkdown = computed(() => /\.(md|markdown)$/i.test(props.path));
+/** A picture that is text, with the changes that are not saved yet. */
+const drawn = computed(() => (!page.value && tab.value?.state === 'text' && /\.svg$/i.test(props.path) ? new Blob([tab.value.text], { type: 'image/svg+xml' }) : null));
 /** What is not saved yet was written in the source. */
 const look = ref<'page' | 'source'>(edited.value ? 'source' : 'page');
-const LOOKS = computed(() => [{ value: 'page', label: isMarkdown.value ? 'Preview' : page.value && pages.isWebPage(page.value) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
-const hasLooks = computed(() => tab.value?.state === 'text' && (!!page.value || isMarkdown.value));
+const LOOKS = computed(() => [{ value: 'page', label: isMarkdown.value ? 'Preview' : isWebPage(props.path) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
+const hasLooks = computed(() => tab.value?.state === 'text' && (!!page.value || !!coming.value || !!drawn.value || isMarkdown.value));
 /** Where the bar has no room for the choice beside the menu, it is in it. */
 const looks = computed<MenuItem[]>(() => (barIsTight.value && hasLooks.value ? LOOKS.value.map(({ value, label }) => ({ id: value, label, checked: look.value === value })) : []));
 const show = (id: string) => { look.value = id === 'page' ? 'page' : 'source'; };
 // A page can be too long for the editor, and a picture has no text.
 const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
-const asRead = computed(() => isMarkdown.value && tab.value?.state === 'text' && look.value === 'page');
+/** Whether its text is seen as what it stands for. */
+const asRead = computed(() => hasLooks.value && look.value === 'page');
 watch(() => tab.value?.state, () => { if (isMarkdown.value && tab.value?.state === 'text' && !tab.value.text) look.value = 'source'; }, { immediate: true });
 // A line is only in the source.
 watch(() => tabs.wanted, (wanted) => { if (wanted?.path === props.path) look.value = wanted.line ? 'source' : look.value; }, { immediate: true });
-watch(() => tab.value?.savedAt, () => { if (page.value) void pages.list.reload(); });
+watch(() => tab.value?.savedAt, () => { if (isKept.value) void pages.list.reload(); });
 
 const comparing = ref(false);
 const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tree.placeOf(tab.value.workspace, props.path), tab.value.text, tab.value.disk.text) : null));
@@ -88,7 +93,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <span class="file-editor__said" :class="barIsTight ? 'file-editor__said--heard' : 'topbar__yields'" role="status" :title="said">{{ said }}</span>
       <!-- It comes and goes, so it stands before what stays. -->
       <button
-        v-if="tab.state === 'text' && (!(asPage || asRead) || edited)" type="button" class="btn ghost" :disabled="!edited || tab.saving || !!tab.disk"
+        v-if="tab.state === 'text' && (!asRead || edited)" type="button" class="btn ghost" :disabled="!edited || tab.saving || !!tab.disk"
         :title="`Save (${hint('save')})`" @click="tabs.save(path)"
       >Save</button>
       <AppSegments v-if="hasLooks && !barIsTight" v-model="look" label="View" :options="LOOKS" />
@@ -115,6 +120,8 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
     </div>
 
     <PageView v-if="asPage" :key="pages.pathOf(page!)" :of="page!" />
+    <div v-else-if="asRead && coming" class="file-editor__coming"><LoadState :of="coming" failed="The page could not be loaded." :lines="8" /></div>
+    <PictureView v-else-if="asRead && drawn" :of="drawn" :name="name" />
     <MarkdownFile v-else-if="asRead" :text="tab.text" :folder="tab.workspace" :path="path" @open="tabs.openFile(tab.workspace, $event)" />
     <CodeEditor
       v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value"
@@ -220,7 +227,8 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
   color: var(--ink-3);
   text-align: center;
 }
-.file-editor__loading {
+.file-editor__loading,
+.file-editor__coming {
   padding: 14px 20px;
 }
 .file-editor__none > p {

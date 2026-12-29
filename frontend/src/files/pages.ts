@@ -1,17 +1,18 @@
-// The pages of the open workspace: slides, reports, charts and pictures that agents made for a
-// person to look at. The server keeps them, and gives each an address, at which it runs without
-// any rights of the console. Those in the folder artifacts/ of a repository are here as well.
+// The pages that the server keeps for the open workspace: slides, reports, charts and pictures
+// that agents made for a person to look at. Each has an address, at which it runs without any
+// rights of the console.
 import { defineStore } from 'pinia';
 import { computed, markRaw, watch } from 'vue';
 import type { PageFile } from '../api/types';
-import { basename, folderNames, inFolder, pathIn, type Place } from '../lib/paths';
+import { basename, inFolder, pathIn, type Place } from '../lib/paths';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
 
 /** What a person calls a page, from its place in the folder of the pages. */
 export const pageName = (place: string) => place.replace(/([\\/]index)?\.html?$/i, '');
-const isWebPage = (page: PageFile) => /\.html?$/i.test(page.path);
+/** The server shows no hidden file as a page. */
+export const isWebPage = (path: string) => /(^|[\\/])[^.\\/][^\\/]*\.html?$/i.test(path);
 
 export const usePagesStore = defineStore('pages', () => {
   const workspace = useOpenWorkspaceStore();
@@ -22,20 +23,15 @@ export const usePagesStore = defineStore('pages', () => {
 
   /** Whether the server keeps it. Any other is a file of a repository. */
   const isKept = (page: PageFile) => page.folder === workspace.pagesFolder;
-  // A repository can have a folder of this name for something else, with hundreds of pictures.
-  const pages = computed(() => (list.data.value ?? []).filter((page) => !page.part && (isKept(page) || isWebPage(page))));
+  const pages = computed(() => (list.data.value ?? []).filter((page) => !page.part));
 
   const pathOf = (page: PageFile) => pathIn(page.folder, page.path);
-  /** What a browser can show of the file at a path, or undefined. */
+  /** The one that is kept at a path, or a part of one, or undefined. */
   const at = (path: string) => list.data.value?.find((page) => pathOf(page) === path);
+  const nameOf = (page: PageFile) => pageName(page.path);
 
-  const repositories = computed(() => folderNames(workspace.folders));
-  const nameOf = (page: PageFile) => pageName(isKept(page) ? page.path : page.path.replace(/^artifacts\//, ''));
-  /** The repository that it is in, where that is a question. */
-  const repositoryOf = (page: PageFile) => (workspace.folders.length > 1 ? repositories.value.get(page.folder) ?? '' : '');
-
-  /** The names of those that the server keeps, as the search has those of files. */
-  const names = computed(() => pages.value.filter(isKept).map((page) => `${basename(page.folder)}/${page.path}`));
+  /** Their names as the search has those of files. */
+  const names = computed(() => pages.value.map((page) => `${basename(page.folder)}/${page.path}`));
 
   /** The page that an agent means by a name: its file in the folder where the server keeps it, or the whole path. */
   function called(name: string): Place | null {
@@ -56,7 +52,7 @@ export const usePagesStore = defineStore('pages', () => {
   }
 
   // Its parts are refs, which the store would take out.
-  return { list: markRaw(list), pages, names, isKept, isWebPage, pathOf, at, called, refresh, nameOf, repositoryOf };
+  return { list: markRaw(list), pages, names, isKept, pathOf, at, called, refresh, nameOf };
 });
 
 const SHOWN = /\.(?:html?|svg|png|jpe?g|gif|webp|avif)\b/gi;
