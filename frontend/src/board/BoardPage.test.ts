@@ -74,7 +74,7 @@ describe('the board', () => {
         coming: [work('w', { pull: pull(7, { ready: true }) }), work('w', { repository: 'web', pull: pull(9, { conflict: true }) })],
       }),
     });
-    useBoardStore().change({ shown: ['notes'] });
+    useBoardStore().change({ cards: 'large' });
     await board([{ id: 'w', status: 'waiting', branch_name: 'task/w' }, { id: 'v', status: 'waiting', branch_name: 'task/v' }]);
     expect(server.calls.map((c) => c.call).filter((c) => /behind|shipping/.test(c)).sort()).toEqual(['GET /shipping', 'GET /tasks/behind']);
     expect(column('Waiting').textContent).toContain('2 commits behind');
@@ -112,7 +112,8 @@ describe('the board', () => {
     await board([{ id: 'a', status: 'done', tags: ['ui'] }, { id: 'b', status: 'done' }]);
     useBoardStore().filter = '#ui';
     await settle();
-    await press('Archive shown');
+    await press('Finished tasks');
+    await press(/^Archive/, document.querySelector('[role="menu"]')!);
     expect(server.sent('POST /tasks/archive-done')).toEqual([{ ids: ['a'] }]);
     await press('Undo');
     expect(server.sent('POST /tasks/unarchive')).toEqual([{ ids: ['a'] }]);
@@ -279,11 +280,13 @@ describe('a workspace without a task', () => {
     expect(useUiStore().newTask).toBe(true);
   });
 
-  it('has its one column when the tasks are not in groups', async () => {
+  it('has one place for the first task in a list, and no heads over nothing', async () => {
     serve({});
-    useBoardStore().change({ group: 'none' });
+    useBoardStore().change({ layout: 'list' });
     await board([]);
-    expect(columns()).toEqual(['Tasks']);
+    expect(says()).toContain('No tasks yet');
+    await press('New task');
+    expect(useUiStore().newTask).toBe(true);
   });
 });
 

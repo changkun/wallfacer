@@ -20,17 +20,20 @@ import type { Parts } from './parts';
 const board = useBoardStore();
 const ui = useUiStore();
 const parts: Parts = { grouping: useGrouping(), dropping: useDropping(), factsOf: useBranchFacts(), placed: () => {} };
-const { rows } = parts.grouping;
+const { layout, group } = parts.grouping;
 const oneColumn = useMedia(ONE_COLUMN);
 
 const nothingShown = computed(() => board.filtered && Object.values(board.columns).every((c) => !c.shown.length));
-/** Four empty columns say on a computer what a board is; a phone would have a page of nothing. */
-const isEmpty = computed(() => oneColumn.value && !board.cards.length && !board.view.empty && board.view.finished === 'all');
+/**
+ * Four empty columns say on a computer what a board is; a phone and a list would have a page of
+ * nothing. The heads of the states lead to the finished tasks that are hidden.
+ */
+const isEmpty = computed(() => (oneColumn.value || layout.value === 'list') && !board.cards.length && (group.value !== 'status' || !board.hidden));
 </script>
 
 <template>
   <div v-if="isEmpty" class="board-empty">
-    <EmptyPage line="No tasks yet"><button type="button" class="btn" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true">New</button></EmptyPage>
+    <EmptyPage :line="board.hidden ? 'No open tasks' : 'No tasks yet'"><button type="button" class="btn" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true">New</button></EmptyPage>
     <ArchivedTasks class="board-empty__archive" />
   </div>
   <template v-else>
@@ -38,9 +41,9 @@ const isEmpty = computed(() => oneColumn.value && !board.cards.length && !board.
       {{ board.filter.trim() ? `No tasks match “${board.filter.trim()}”.` : 'No matching tasks.' }}
       <button type="button" class="btn quiet" aria-label="Clear filter" @click="board.showAll()">Clear</button>
     </p>
-    <BoardList v-if="board.view.layout === 'list'" :parts="parts" />
-    <BoardColumns v-else-if="rows === 'none' || oneColumn" :parts="parts" />
-    <BoardLanes v-else :parts="parts" />
+    <BoardList v-if="layout === 'list'" :parts="parts" />
+    <BoardLanes v-else-if="layout === 'lanes'" :parts="parts" />
+    <BoardColumns v-else :parts="parts" />
   </template>
 </template>
 

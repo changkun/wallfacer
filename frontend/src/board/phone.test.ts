@@ -35,14 +35,14 @@ describe('the board on a phone', () => {
     expect((brought.mock.contexts[0] as HTMLElement).getAttribute('aria-label')).toBe('Waiting');
   });
 
-  it('has the rows of a board as parts of the column in view', async () => {
-    useBoardStore().change({ group: 'status', rows: 'tag' });
+  it('has one arrangement, whatever was chosen in a wide window', async () => {
+    useBoardStore().change({ layout: 'lanes', lanes: 'tag', group: 'tag' });
     useTaskStore().replace([{ id: 'a', tags: ['web'] }, { id: 'b', tags: ['cli'] }, { id: 'c', status: 'waiting', tags: ['web'] }].map((t) => aTask({ title: t.id, ...t } as Partial<Task>)));
     await show(Page, { pinia, at: '/board' });
     expect([...names().children].map((b) => b.textContent)).toEqual(['Backlog2', 'In progress0', 'Waiting1', 'Done0']);
-    const parts = (column: string) => [...document.querySelectorAll(`section[aria-label="${column}"] section`)].map((s) => [s.getAttribute('aria-label'), s.querySelectorAll('.task-card').length]);
-    expect(parts('Backlog')).toEqual([['cli', 1], ['web', 1]]);
-    expect(parts('Waiting')).toEqual([['web', 1]]);
+    useBoardStore().change({ layout: 'list' });
+    await settle();
+    expect([...names().children]).toHaveLength(4);
   });
 
   it('marks the name of the column to which a finger went', async () => {
@@ -63,7 +63,7 @@ describe('the board on a phone', () => {
     await press('New task', atFoot()[0]);
     expect(useUiStore().newTask).toBe(true);
     await press('More actions');
-    expect(inMenu()).toEqual(['Trash', 'Display', 'Automation: on', 'Terminal']);
+    expect(inMenu()).toEqual(['Trash', 'Automation: on', 'Terminal']);
     await press('Trash');
     expect(useUiStore().showTrash).toBe(true);
   });
@@ -85,11 +85,5 @@ describe('the board on a phone', () => {
     await press('More actions');
     await press('Automation: on');
     expect([...document.querySelectorAll('[role=switch]')].map((s) => s.textContent!.trim())).toContain('Merge');
-    await settle();
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await nextTick();
-    await press('More actions');
-    await press('Display');
-    expect(control('Finished')).toBeTruthy();
   });
 });

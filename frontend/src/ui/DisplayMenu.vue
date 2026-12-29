@@ -1,4 +1,4 @@
-<script setup lang="ts" generic="V extends View">
+<script setup lang="ts" generic="V extends View & { shown: string[] }">
 // The button with which a person decides how a page shows what it has, see lib/display. The
 // page says what there is to choose from; what it does not name is not offered.
 import { toggled, type Choice, type Layout, type Line, type View } from '../lib/display';

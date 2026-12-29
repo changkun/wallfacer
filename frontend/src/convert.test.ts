@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openWorkspace, stores } from '../tests/page';
+import { useBoardStore } from './board/board';
+import { STANDARD } from './board/view';
 import { readKept } from './chat/kept';
 import { convertKept } from './convert';
 import { getStored, setStored } from './lib/storage';
@@ -44,6 +46,32 @@ describe('what an earlier version has kept in the browser', () => {
     convertKept();
     expect(JSON.parse(getStored('wallfacer-display:plan') ?? 'null')).toEqual(after);
     expect(Object.keys(before).map(getStored)).toEqual(Object.keys(before).map(() => null));
+  });
+
+  it.each([
+    [{ rows: 'person', order: 'cost', empty: true }, { layout: 'lanes', lanes: 'person', order: 'cost' }],
+    [{ group: 'tag', rows: 'status', shown: ['tags', 'text'] }, { layout: 'lanes', group: 'tag', lanes: 'tag', cards: 'large' }],
+    [{ group: 'project', rows: 'model' }, { layout: 'lanes', group: 'project', lanes: 'model' }],
+    [{ layout: 'list', rows: 'project', finished: 'week' }, { layout: 'list', finished: 'week' }],
+    [{ rows: 'none', shown: ['tags'] }, {}],
+  ])('has the rows of the board, which are lanes now: %j', async (before, after) => {
+    setStored('wallfacer-display:board', JSON.stringify(before));
+    convertKept();
+    stores();
+    expect(useBoardStore().view).toEqual({ ...STANDARD, ...after });
+    // What is chosen after that is kept without what has no place any more.
+    useBoardStore().change({ order: 'impact' });
+    expect(JSON.parse(getStored('wallfacer-display:board')!)).toEqual({ ...after, order: 'impact' });
+  });
+
+  it('has a board whose choices cannot be read as they are', () => {
+    for (const kept of ['{', 'null', '7', '{"rows":["project"],"shown":7}', '{"rows":"size"}']) {
+      localStorage.clear();
+      setStored('wallfacer-display:board', kept);
+      expect(convertKept).not.toThrow();
+      stores();
+      expect(useBoardStore().view.layout).toBe('columns');
+    }
   });
 
   it('has what was not saved of the only drawing, which is the first one now', () => {

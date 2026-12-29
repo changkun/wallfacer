@@ -8,13 +8,14 @@ import { DOCK_LAYOUT_KEY } from './terminal/types';
 
 /** Names the form of what is kept. */
 const FORMAT_KEY = 'wallfacer-format';
-const FORMAT = '3';
+const FORMAT = '4';
 
 const CHAT = 'wallfacer-chat:';
 const PANEL_HEIGHT = 'wallfacer-panel-height';
 const PLAN_LAYOUT = 'wallfacer-plan-view';
 const PLAN_FILTER = 'wallfacer-spec-filter';
 const PLAN = 'wallfacer-display:plan';
+const BOARD = 'wallfacer-display:board';
 const DRAFT = 'wallfacer-whiteboard-draft:';
 
 /** Messages waited in the browser before the server had them; `at` is when one was sent. */
@@ -61,11 +62,30 @@ function joinChoicesOfPlan() {
   removeStored(PLAN_FILTER);
 }
 
+/**
+ * The board had rows across its columns, which are its lanes now. Their columns are the states, so
+ * where the states were the rows, the lanes are what the columns were. Of the parts of a card that
+ * could be chosen, the text makes a card a large one.
+ */
+function arrangeBoard() {
+  let kept: { layout?: unknown; group?: unknown; rows?: unknown; shown?: unknown };
+  try { kept = Object(JSON.parse(getStored(BOARD) ?? '{}')); } catch { return; }
+  const { rows, shown, ...others } = kept;
+  const lanes = rows === 'status' ? others.group : rows;
+  const chosen = {
+    ...others,
+    ...(others.layout !== 'list' && ['project', 'person', 'tag', 'model'].some((by) => by === lanes) && { layout: 'lanes', lanes }),
+    ...(Array.isArray(shown) && shown.includes('text') && { cards: 'large' }),
+  };
+  if (rows || shown) setStored(BOARD, JSON.stringify(chosen));
+}
+
 export function convertKept() {
   if (getStored(FORMAT_KEY) === FORMAT) return;
   for (const key of storedKeys(CHAT)) takeBackWaiting(key.slice(CHAT.length));
   takeOverHeight();
   joinChoicesOfPlan();
+  arrangeBoard();
   nameDrafts();
   setStored(FORMAT_KEY, FORMAT);
 }

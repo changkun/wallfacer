@@ -6,15 +6,20 @@ export interface View {
   layout: string;
   group: string;
   order: string;
-  /** What is shown of each thing. */
-  shown: string[];
 }
+
+/** Every value that each choice of a view can have. */
+export type Values<V> = { [K in keyof V]: readonly V[K][] };
 
 export interface Choice<V extends string = string> {
   value: V;
   label: string;
   hint?: string;
 }
+
+/** Choices from a table of their names, in its order. */
+export const choicesIn = <V extends string>(names: Record<V, string>): Choice<V>[] => (Object.entries(names) as [V, string][]).map(([value, label]) => ({ value, label }));
+export const valuesIn = <V extends string>(names: Record<V, string>) => Object.keys(names) as V[];
 
 /** What a page looks like in an arrangement: its things as their states, where they would be. */
 export type Picture =
