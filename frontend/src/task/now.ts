@@ -28,8 +28,8 @@ export function needsPerson(task: Task): boolean {
   return task.status === 'failed' || (task.status === 'waiting' && !task.asked?.length && !waitsForHost(task));
 }
 /** Why it does, as its card says it. Where nothing speaks against the result, there is one to look at. */
-export const reasonOf = (task: Task, now: number): Note =>
-  notesOf(task, { now, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
+export const reasonOf = (task: Task, now: number, turnsAlone: number): Note =>
+  notesOf(task, { now, dependencies: [], turnsAlone }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
 const oldestFirst = (a: Task, b: Task) => a.updated_at.localeCompare(b.updated_at);
 
 // A page can come before the one it replaces has gone, so they are counted.
