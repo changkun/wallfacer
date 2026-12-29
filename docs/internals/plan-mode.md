@@ -9,7 +9,7 @@ A **spec** is a Markdown file in the folder `specs/` of a repository. The files 
 | `internal/spec` | Reads and changes specs. It knows nothing of HTTP or tasks |
 | `internal/agentsession` | Runs the chat agent and stores the chats |
 | `internal/handler` | `specs*.go`, `agentsession*.go` and `planning_undo.go` connect both to the board and the API |
-| `internal/pkg/gitcommit` | Commits and reverts exactly the files it is given, so that the user's other changes stay as they are |
+| `internal/pkg/gitcommit` | Commits and reverts exactly the files or the edit it is given, so that the user's other changes stay as they are |
 | `internal/pkg/mdlink` | Changes where the links of a Markdown text lead |
 
 ## A Spec
@@ -87,6 +87,10 @@ One step is outside this table. When a task is done and no drift tester is set u
 
 `File` in `file.go` is the way to change a spec. `spec.Find` returns one, and each of its methods makes one change and one commit. If the commit fails, the change stays in the file and the failure is logged. `POST …/specs/transition` maps its actions to these methods.
 
+What a method does is a `Change` (`change.go`): functions of the text of specs, and new paths for files that move. No other code writes the status of a spec that is there. The change compares the status before and after, and puts the new one into the row of the spec in `specs/README.md` (`restateRows`), which the check of the specs compares. A cell that says more than the name of a status stays, and a roadmap without a table with a column Status is not written.
+
+A change is made three times: to the files in the folder, to the last commit and to what is staged. The commit is the second of these. So it holds what the action did, and what the user has edited in the same files stays edited or staged (`gitcommit.Edit`). A spec that is in no commit yet, or has no header there, is changed in the folder alone. During a merge or a cherry-pick there is no commit.
+
 ## Dispatch
 
 Dispatching makes tasks out of specs. A leaf has to be validated and without a task. A validated parent stands for all leaves below it, and these may be drafts.
@@ -127,9 +131,9 @@ The console can also ask for complete specs that are out of date without a task.
 
 `File.Archive` moves a spec and everything below it to `specs/.archive/` in one commit. It is refused while a task of one of them is open. `Unarchive` looks for that commit. It moves back what the commit archived and is still in the archive, and reads the status and the date that each spec had from the commit before. It does not revert the commit: that would have a conflict as soon as one of its files changed, and only the draft of one spec could come back. If the commit is not found, the spec comes back as a draft.
 
-Both change the links that the move would break, in the same commit (`links`): those in the Markdown files below `specs/` that lead to a moved file, and those that stand in one. A link that led nowhere before stays as it is, and so does what is in code. `depends_on` is not changed, because it names a spec by the path that it keeps. Links from outside `specs/` are not changed either. A row of `specs/README.md` that says the old status says the new one (`restateRows`), which the check of the specs compares for a spec that is not archived.
+Both change the links that the move would break, in the same commit (`links`): those in the Markdown files below `specs/` that lead to a moved file, and those that stand in one. A link that led nowhere before stays as it is, and so does what is in code. `depends_on` is not changed, because it names a spec by the path that it keeps. Links from outside `specs/` are not changed either.
 
-Both commit the files that they write as they are on disk, with edits to them that the user has not committed. An undo in the chat does revert a commit, and keeps such edits. If they do not fit on top of it, the revert stays, the edits are kept in git's stash, and the answer is 409 with this information.
+An undo in the chat reverts a commit, and keeps edits that the user has not committed. If they do not fit on top of it, the revert stays, the edits are kept in git's stash, and the answer is 409 with this information.
 
 The archive is a place to wait, not the place where ideas are kept. `/condense` (`commands_templates/condense.tmpl`) has the agent of a chat write them into `specs/ideas.md` and delete the files, and the ready text `/condense` of a task has the same done by a routine. The server has no part in it, for three reasons: which idea is worth keeping is a judgment and a person should see it, a round of a chat is a commit that can be undone already, and git has the full text. So a condensed spec is not in the tree any more, and `depends_on` must not name it.
 
