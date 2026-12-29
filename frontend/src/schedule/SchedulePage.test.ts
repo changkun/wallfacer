@@ -308,6 +308,19 @@ test('nothing is offered to happen at an event that is over, except when it take
   expect(control('Brief')).toBeTruthy();
 });
 
+test('many people and a long text are folded, so nothing scrolls inside of the window', async () => {
+  const people = Array.from({ length: 9 }, (_, i) => ({ name: `Guest ${i + 1}` }));
+  await open([anEvent({ people, text: `${'Dial in. '.repeat(100)}The last words.` })]);
+  await press(/Review/);
+  const part = (name: string) => details().querySelector<HTMLElement>(`section[aria-label="${name}"]`)!;
+  expect(part('People').querySelectorAll('li')).toHaveLength(6);
+  await press('More', part('People'));
+  expect(part('People').querySelectorAll('li')).toHaveLength(9);
+  expect(wordsOf(part('Description'))).not.toContain('The last words.');
+  await press('More', part('Description'));
+  expect(wordsOf(part('Description'))).toMatch(/The last words\. ?Less$/);
+});
+
 test('an event is a sheet at the foot of a phone, with the ways into it first and one place to scroll', async () => {
   windowIs(390);
   const call = 'https://meet.example/x';

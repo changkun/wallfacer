@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What is in an open event: the way into its call and to its note, what agents do before,
 // during and after it, and then where it is, who comes and what is written there.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import type { Calendar, PlannedEvent } from '../api/types';
 import { ANSWER, TASK_STATUS } from '../lib/labels';
@@ -26,6 +26,20 @@ const isAddress = (text = '') => /^https?:\/\/\S+$/.test(text);
 
 // Nothing can happen any more at one that is over, unless it takes place again.
 const comes = computed(() => !!props.event.occurrence || Date.parse(props.event.end) > props.now);
+
+// An invitation can have a hundred people, and a page about how to dial in.
+const FEW = 6;
+const SHORT = 400;
+const everybody = ref(false);
+const wholeText = ref(false);
+const people = computed(() => {
+  const all = props.event.people ?? [];
+  return everybody.value ? all : all.slice(0, FEW);
+});
+const text = computed(() => {
+  const all = props.event.text ?? '';
+  return wholeText.value || all.length <= SHORT ? all : `${all.slice(0, SHORT).trimEnd()}…`;
+});
 
 const tasks = useTaskStore();
 const task = computed(() => startedAt(props.event, tasks.tasks));
@@ -58,14 +72,18 @@ const noting = useAction(async () => router.push(noteLink((await noteOf(props.ev
     <section v-if="event.people?.length" aria-label="People">
       <h3 class="event__label">People</h3>
       <ul class="event__people">
-        <li v-for="p in event.people" :key="p.email ?? p.name" :class="{ out: p.answer === 'declined' }">
+        <li v-for="p in people" :key="p.email ?? p.name" :class="{ out: p.answer === 'declined' }">
           <PersonMark :name="p.name || p.email || ''" :size="18" />
           <span>{{ p.name || p.email }}{{ p.me ? ' (you)' : '' }}</span>
           <span v-if="p.answer" class="event__answer">{{ ANSWER[p.answer] }}</span>
         </li>
       </ul>
+      <button v-if="event.people.length > FEW" type="button" class="btn quiet at-edge event__more" @click="everybody = !everybody">{{ everybody ? 'Less' : 'More' }}</button>
     </section>
-    <p v-if="event.text" class="event__text">{{ event.text }}</p>
+    <section v-if="event.text" aria-label="Description">
+      <p class="event__text">{{ text }}</p>
+      <button v-if="event.text.length > SHORT" type="button" class="btn quiet at-edge event__more" @click="wholeText = !wholeText">{{ wholeText ? 'Less' : 'More' }}</button>
+    </section>
     <EventElsewhere :event="event" :calendar="calendar" />
   </div>
 </template>
@@ -148,6 +166,9 @@ const noting = useAction(async () => router.push(noteLink((await noteOf(props.ev
   margin-left: auto;
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.event__more {
+  margin-top: 4px;
 }
 .event__text {
   margin: 0;
