@@ -1,20 +1,21 @@
 <script setup lang="ts">
 // The mark of something that people name: a workspace, a project, an agent, a workflow, a note.
-// The color follows the name; what it shows is an icon, or the first letter.
+// The color follows the name, unless its owner has another reason for one; what it shows is an
+// icon, or the first letter.
 import { computed } from 'vue';
 import { hueOf } from '../lib/hue';
 import AppIcon from './AppIcon.vue';
 import type { IconName } from './icons';
 
-const props = withDefaults(defineProps<{ name: string; icon?: IconName; size?: number }>(), { icon: undefined, size: 18 });
+const props = withDefaults(defineProps<{ name: string; icon?: IconName; size?: number; hue?: string }>(), { icon: undefined, size: 18, hue: undefined });
 const initial = computed(() => [...props.name.trim()][0]?.toUpperCase());
 </script>
 
 <template>
   <span
-    class="mark-tile" :class="{ 'mark-tile--large': size > 22 }" :style="{ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.58)}px`, background: hueOf(name) }"
+    class="mark-tile" :class="size > 40 ? 'mark-tile--largest' : size > 22 ? 'mark-tile--large' : ''" :style="{ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.54)}px`, background: hue ?? hueOf(name) }"
     aria-hidden="true"
-  ><AppIcon v-if="icon" :name="icon" :size="Math.round(size * 0.58)" /><template v-else>{{ initial }}</template></span>
+  ><AppIcon v-if="icon" :name="icon" :size="Math.round(size * 0.54)" /><template v-else>{{ initial }}</template></span>
 </template>
 
 <style scoped>
@@ -30,5 +31,8 @@ const initial = computed(() => [...props.name.trim()][0]?.toUpperCase());
 }
 .mark-tile--large {
   border-radius: var(--r-sm);
+}
+.mark-tile--largest {
+  border-radius: var(--r-lg);
 }
 </style>
