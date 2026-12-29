@@ -18,8 +18,8 @@ dispatched_task_id: null
 ## Overview
 
 What holds for the whole installation and what holds for one workspace, with a page for each
-subject. A page is a
-column of cards whose rows pair a name and a sentence with one control.
+subject. A page is
+one column of 720px with groups of rows, and a row pairs a name with one control.
 
 ## Page
 
@@ -40,7 +40,7 @@ away meanwhile, so text that was typed is still there.
 The address names the open page (`?tab=`). Beside the list, one without a page opens the first,
 and so does an unknown name. `harness` and `sandbox`, earlier names of Models, still open it.
 `github`, `linear` and `calendars` lead to their rows on Connections, and `storage`, `backup` and
-`about` to their cards on This computer. Each name in the list is a link, so the way
+`about` to their groups on This computer. Each name in the list is a link, so the way
 back in the browser leads to the page before. A page that was opened stays alive while another
 is looked at, so text that was typed is still there. Analytics is the exception: nothing is
 typed there, and its numbers are counted again at each look.
@@ -64,14 +64,19 @@ not beside the page, it stands under the name of the page. Each change is saved 
 `workspace/saving.ts` is the one way, and a page has no button that ends it. **Delete
 workspace…** is the last thing on General.
 
-### Cards
+### Groups
 
-`SettingsCard.vue` is the card: a title with an optional icon and state, the
-rows, and an optional foot. Rows are the shared `.row`: name, sentence, and the
-control at the right edge.
+`SettingsCard.vue` is a group: a title with an optional icon and state, the
+rows, and an optional foot, all on the page itself without a frame
+([Classes](tokens-and-primitives.md#classes)). Rows are the shared `.row`: the name, a sentence only
+where a person could choose wrongly without it, and the control at the right edge. A choice is words
+with an arrow (`small` of `AppSelect.vue` and `ModelField.vue`); a frame means that something is
+written there.
 
 `OpenRow.vue` is a row with more behind it than one control: one line that is pressed anywhere,
-and below it, inside the same card, what it opens.
+and below it what it opens, which begins under the name. It says how it stands only when that
+matters: connected, something goes on, or something is wrong. That nothing is connected, installed
+or tested yet is seen by the missing word, and what to do about it is behind the row.
 
 ## Saving
 
@@ -123,14 +128,15 @@ with unsaved text, and closing with unsaved text each ask first.
 
 ## Models
 
-The first card has the default model. While none is chosen it has no logo, since "First
-connected account" is no model. The second card has a row for each account (`AccountRow.vue`, an
-`OpenRow`): its logo, its name, what the agents get in with, and its state in one word. A press
+The first group has the default model and where keys are kept. While no model is chosen it has no
+logo, since "First connected account" is no model. The second has a row for each account
+(`AccountRow.vue`, an `OpenRow`): its logo, its name, what the agents get in with, and its state in
+one word when it has one (`accountState.ts`). A press
 opens the rest below it, described by a table in `accountFields.ts`: the last test and why it
 failed, the sign-in, and the fields. Text that is typed and not saved stays when the row is
 closed, and its state is "Not saved". A stored key is never sent back: the field is empty and
 names the masked key as its placeholder. Test runs with what is typed, and shows its result in
-the foot. The last card says where keys are kept.
+the foot.
 [A person chooses a model](../models-not-programs.md) has the reasons.
 
 ## General
@@ -141,8 +147,8 @@ a chat message. Its address is still `appearance`.
 
 ## Notifications
 
-Where notifications go, and about what. The pictures of the rows are grey, and a state is the
-dot and word that the connections have. Slack is an `OpenRow` like these.
+Where notifications go, and about what. Only the places have a picture. Slack is an `OpenRow` like
+the connections.
 
 ## Recording
 
@@ -150,9 +156,9 @@ Who transcribes. The language is there once somebody does.
 
 ## Connections
 
-One card with an `OpenRow` for GitHub, Linear and the calendars: whose account it is and how it
+One group with an `OpenRow` for GitHub, Linear and the calendars: whose account it is and how it
 stands in one line, and behind it what can be done. When a connection cannot be read, the row
-is "Not loaded" and not "Not connected".
+is "Not loaded", since no word means that nothing is connected.
 
 What works without an app of one's own comes first, and the form for an own app is the last
 row, closed. For the calendars that is Apple Calendar and an iCal address; Google is offered
@@ -165,7 +171,7 @@ Calendar, so its row has **Reconnect** and it is not offered a second time.
 
 ## This computer
 
-Three cards. **Storage** is one number and one button: what the working copies of all tasks take,
+Three groups. **Storage** is one number and one button: what the working copies of all tasks take,
 and **Free space** for all that nothing uses. Files that nobody has used for 7 days go by
 themselves, so there is no list to work through. The button asks first, because what git ignores
 is lost.
@@ -187,8 +193,10 @@ page in a browser.
 
 ## Decisions
 
-- Rows have no icon, and neither have the names of the pages. The name already says what an
-  icon would.
+- Rows have no icon, and neither have the names of the pages, except for the logo of a service and
+  the place that a notification goes to. The name already says what an icon would.
+- Groups were cards, with lines between their rows and frames around their lists to choose from: a
+  frame in a frame in a frame. Nothing was found faster by them, and space says the same.
 - Names of environment variables are in the guide and not on the page.
 - A model name with a space is refused, because no provider has one.
 - The language of the console is not a setting, since its text is in English
