@@ -32,7 +32,7 @@ const refused = ref<FoundHook[]>([]);
 const hooks = computed(() => (workspace.state ? missingIn(workspace.state.workspace, found.data.value?.hooks ?? []) : []).filter((h) => !refused.value.includes(h)));
 const whereOf = ({ folder, hook }: FoundHook) => placeOf({ folder, within: hook.within ?? '' });
 /** Where one hook runs is clear beside a program that starts in the same place. */
-const placed = computed(() => hooks.value.length > 1 || programs.value.some((p) => placeOf(p) !== whereOf(hooks.value[0])));
+const placed = computed(() => hooks.value.length > 1 || hooks.value.some((h) => programs.value.some((p) => placeOf(p) !== whereOf(h))));
 
 const changing = ref(false);
 const takeAll = (list: AppProgram[]) => props.take(list, hooks.value);
@@ -41,7 +41,8 @@ const taking = useAction(() => takeAll(programs.value), { failed: 'The app was n
 
 <template>
   <LoadState :of="found" :lines="3" failed="The start command could not be suggested." :is-empty="(got) => !got.programs.length && !changing">
-    <section class="offer" :class="{ 'offer--card': !changing }" aria-label="Suggestion">
+    <section class="offer" :class="changing ? 'offer--form' : 'offer--card'" aria-label="Suggestion">
+      <p v-if="!changing" class="offer__none">Suggested</p>
       <div v-if="hooks.length" class="offer__row">
         <span class="offer__name">{{ HOOK_MOMENT[CHECKOUT] }}</span>
         <ul>
@@ -84,6 +85,13 @@ const taking = useAction(() => takeAll(programs.value), { failed: 'The app was n
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
 }
+/* In line with the fields below. */
+.offer--form .offer__row {
+  padding: 0 14px;
+}
+.offer--form :is(.offer__name, li) {
+  min-height: 26px;
+}
 .offer__row {
   display: grid;
   grid-template-columns: 116px minmax(0, 1fr);
@@ -91,6 +99,8 @@ const taking = useAction(() => takeAll(programs.value), { failed: 'The app was n
   line-height: 1.6;
 }
 .offer__name {
+  display: flex;
+  align-items: center;
   color: var(--ink-2);
 }
 .offer__row ul {

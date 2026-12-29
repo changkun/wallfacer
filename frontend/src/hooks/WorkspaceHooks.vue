@@ -77,12 +77,12 @@ const resetting = useAction(async (moment: HookMoment) => {
           <button
             v-for="(hook, at) in row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name }" :title="hook.run"
             :aria-expanded="open?.moment === row.moment && open.at === at" @click="toggle($event, row.moment, at)"
-          >{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">{{ hook.within }}</span></button>
+          >{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></button>
           <span v-if="row.own && !row.list.length" class="hooks-row__none">None</span>
           <button
             v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn dashed hook-offer" :title="`Suggested by ${offer.file}`"
-            :aria-label="`Add ${offer.hook.run} ${offer.hook.within ?? ''}`.trim()" :disabled="taking.busy()" @click="taking.run(offer)"
-          ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">{{ offer.hook.within }}</span></span></button>
+            :aria-label="`Add ${offer.hook.run}${offer.hook.within ? ` in ${offer.hook.within}` : ''}`" :disabled="taking.busy()" @click="taking.run(offer)"
+          ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">in {{ offer.hook.within }}</span></span></button>
           <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row.moment)">Reset</button>
         </div>
         <button type="button" class="icon-btn sm" aria-label="Add hook" title="Add hook" :aria-expanded="open?.moment === row.moment && open.at === row.list.length" @click="toggle($event, row.moment, row.list.length)"><AppIcon name="add" :size="14" /></button>
@@ -139,6 +139,7 @@ const resetting = useAction(async (moment: HookMoment) => {
 }
 .hook__place {
   color: var(--ink-3);
+  font-family: var(--font-sans);
 }
 .hook-offer {
   max-width: 100%;
@@ -158,6 +159,9 @@ const resetting = useAction(async (moment: HookMoment) => {
   color: var(--ink-3);
 }
 @media (max-width: 480px) {
+  .hooks-row__list {
+    max-width: calc(100% - 140px);
+  }
   .hooks-row__list--set {
     flex: 1 1 100%;
     order: 1;

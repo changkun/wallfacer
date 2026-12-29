@@ -32,7 +32,7 @@ onMounted(() => command.value?.focus());
   <form class="hook-form" :aria-label="hook ? 'Edit hook' : 'New hook'" @submit.prevent="closeAfter(saving.run())">
     <label>
       <span>Command</span>
-      <input ref="command" v-model="draft.run" class="field mono" type="text" placeholder="make check, npm test, …" autocomplete="off" spellcheck="false">
+      <input ref="command" v-model="draft.run" class="field mono" type="text" placeholder="npm ci, make check, …" autocomplete="off" spellcheck="false">
     </label>
     <template v-if="all">
       <label>

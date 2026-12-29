@@ -228,11 +228,17 @@ const opens = (change) => async (page) => {
 const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
-/** The workspace has two repositories, and what runs before work is merged. */
+const INSTALL = { run: 'npm ci', within: 'frontend', again: ['frontend/package-lock.json'] };
+/** The repository has a lock file, which the project of the demo has not. */
+const suggests = (page) => page.route('**/hooks/proposals', async (route) => {
+  const state = await (await route.fetch({ url: route.request().url().replace('/hooks/proposals', '') })).json();
+  await route.fulfill({ json: { hooks: [{ moment: 'made', folder: state.workspace.folders[0], hook: INSTALL, file: INSTALL.again[0] }] } });
+});
+/** The workspace has two repositories, and what runs in a new working copy and before work is merged. */
 const hooked = (own) => async (page) => {
   const change = (workspace) => {
     const [folder] = workspace.folders;
-    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { made: own ? [] : [INSTALL], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
   };
   await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
   await page.route('**/api/workspaces', async (route) => {
@@ -487,8 +493,8 @@ export const SCENES = {
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
   'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => page.getByText('GET /api/week').first().waitFor()) },
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
-  'task-preview-offer': { at: task(TASK.csv, 'preview'), before: unsaid, open: (page) => page.getByRole('region', { name: 'Suggested start command' }).waitFor() },
-  'task-preview-form': { at: task(TASK.csv, 'preview'), before: unsaid, open: steps(press('Edit…'), press('Add program')) },
+  'task-preview-offer': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: (page) => page.getByRole('region', { name: 'Suggestion' }).waitFor() },
+  'task-preview-form': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: steps(press('Edit…'), press('Add program')) },
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-verification': { at: task(TASK.signIn, 'verification') },
@@ -715,7 +721,8 @@ export const SCENES = {
   'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
-  'workspace-hooks-own': { at: '/board', before: hooked(true), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
+  'workspace-hooks-checkout': { at: '/board', before: hooked(false), open: steps(settingsOf, press(/^npm ci/)) },
+  'workspace-hooks-own': { at: '/board', before: steps(hooked(true), suggests), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),

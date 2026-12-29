@@ -49,7 +49,7 @@ const toasts = () => useToastStore().toasts.map((t) => t.message);
 it('takes what the repository says with one press, and starts it', async () => {
   const check: FoundHook = { moment: 'landing', folder: '/srv/app', hook: { run: 'make check' }, file: 'Makefile' };
   const server = await open([], suggests([web], install(), check));
-  expect(rows()).toEqual(['After checkout npm ci', 'Start command in app/frontend from frontend/package.json npm run dev']);
+  expect(rows()).toEqual(['After checkout npm ci', 'Start command npm run dev in app/frontend from frontend/package.json']);
   await press('Start');
   expect(server.calls.filter((c) => !c.call.startsWith('GET')).map((c) => [c.call, c.body])).toEqual([
     ['PUT /api/workspaces/one', { programs: [web], hooks: { made: [install().hook] } }], ['POST /previews/t1', { prepare: false }],
@@ -104,7 +104,7 @@ it('starts nothing when the programs were not saved, and shows which one is wron
 
 it('says what would run, and starts it by a press only', async () => {
   const server = await open([web, api]);
-  expect(commands()).toEqual(['web in app/frontend npm run dev', 'api in app with .env make dev']);
+  expect(commands()).toEqual(['web npm run dev in app/frontend', 'api make dev in app with .env']);
   expect(server.sent('POST /previews/t1')).toEqual([]);
   await press('Start');
   expect(server.sent('POST /previews/t1')).toEqual([{ prepare: false }]);
@@ -224,7 +224,7 @@ it('compares with the folder of the person', async () => {
   await settle();
   await press('Without changes');
   expect(says()).toContain('Runs in your own folder');
-  expect(commands()).toEqual(['in app/frontend npm run dev']);
+  expect(commands()).toEqual(['npm run dev in app/frontend']);
   await press('Start');
   expect(server.sent('POST /previews/folder')).toEqual([{ prepare: false }]);
   usePreviews().all.push({ of: FOLDER, started_at: started, programs: [at({ address: 'http://localhost:4300/' })] });
@@ -262,5 +262,5 @@ it('changes how the app starts, in a folder of several', async () => {
   await press('Save');
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ programs: [{ ...web, folder: '/srv/site', within: 'public' }] }]);
   expect(server.sent('POST /previews/t1')).toEqual([]);
-  expect(commands()).toEqual(['in site/public npm run dev']);
+  expect(commands()).toEqual(['npm run dev in site/public']);
 });
