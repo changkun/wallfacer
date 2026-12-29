@@ -5,6 +5,7 @@ import type { TaskEvent, TaskRecord } from '../../api/types';
 import { EVIDENCE } from '../../lib/labels';
 import LoadState from '../../ui/LoadState.vue';
 import CheckList from './CheckList.vue';
+import { useHookChecks } from './hookChecks';
 import OpenSection from './OpenSection.vue';
 import { useRequirementChecks } from './requirementChecks';
 import { useReviewCheck } from './reviewCheck';
@@ -13,7 +14,7 @@ import { useTestCheck } from './testCheck';
 const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();
 
 const task = () => props.task;
-const sources = [useRequirementChecks(task), useTestCheck(task, () => props.events), useReviewCheck(task)];
+const sources = [useRequirementChecks(task), useHookChecks(task), useTestCheck(task, () => props.events), useReviewCheck(task)];
 
 /** Nothing can be checked yet, so there are the requirements alone. */
 const ahead = computed(() => props.task.status === 'backlog');

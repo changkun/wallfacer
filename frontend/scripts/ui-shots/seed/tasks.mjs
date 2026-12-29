@@ -4,6 +4,7 @@
 // the task then waited for its user. A turn that is `beside` began with the one
 // before it. `files` came with its prompt: the name of each and what is in it.
 // `evidence` is what its agent shows for each requirement; a picture is a file in evidence/.
+// `hooks` are what the workspace has run on its work, a command or an agent that answers.
 //
 // A step is a kind and its parts: ['say', text], ['read', file], ['search', text,
 // folder], ['run', command, what it is for], ['edit', file, old, new],
@@ -77,6 +78,11 @@ const TODAY = [
       { given: 2, says: 'The hours equal those of `tally week`.', by: 'output', run: 'go run . export', after: 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00' },
       { says: 'A spreadsheet opens the file with its columns apart.', by: 'none', why: 'No spreadsheet is installed here.' },
     ],
+    hooks: [
+      { name: 'go vet ./...', outcome: 'passed', prints: '' },
+      { name: 'make test', outcome: 'passed', prints: 'go test ./...\nok  \ttally/internal/api\t0.214s\nok  \ttally/internal/cli\t0.088s\nok  \ttally/internal/report\t0.031s\n' },
+      { name: 'Every command is documented', outcome: 'failed', answers: '`tally export` is in the help of the program, but not in [docs/commands.md](docs/commands.md), which lists all the others.\n\nFAIL' },
+    ],
     turns: [
       {
         minutes: 21, cost: 1.12, pause: 5, answer: text('csv-answer'),
@@ -101,7 +107,7 @@ const TODAY = [
     review: {
       rounds: [text('csv-review-1'), text('csv-review-2'), text('csv-review-3')], end: 'max-turn', attacks: 2, byStatus: { unresolved: 1, withdrawn: 1 }, tokens: 38_400, cost: 0.42,
       task: { review_outcome: 'attacks', review_unresolved: 1, review_headline: 'The name of a project that begins with `=` runs as a formula when the file is opened in a spreadsheet.' },
-      says: 'The review found 1 problem. Message the agent, or accept the work as it is.',
+      says: 'The review found 1 problem.',
     },
   },
   {
@@ -139,7 +145,7 @@ const TODAY = [
     review: {
       rounds: [text('running-review-1')], end: 'cost-cap', attacks: 1, byStatus: { open: 1 }, tokens: 50_300, cost: 0.55,
       task: { review_outcome: 'unfinished', review_reason: 'The token limit for reviews was reached before the reviewers were done.' },
-      says: 'Review: not finished. The token limit for reviews was reached before the reviewers were done.',
+      says: 'The review was not finished. The token limit for reviews was reached before the reviewers were done.',
     },
   },
   {

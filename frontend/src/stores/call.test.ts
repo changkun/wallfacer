@@ -54,7 +54,7 @@ describe('call', () => {
       // @ts-expect-error a switch is no text
       call('PUT /automation', { body: { autotest: 'on' } }),
       // @ts-expect-error this route reads no body
-      call('POST /tasks/{id}/stop', { id: 'a', body: {} }),
+      call('POST /tasks/{id}/sync', { id: 'a', body: {} }),
       // @ts-expect-error the switches are no state of a workspace, which v0.8.0 took them for
       call('PUT /automation', { body: { autotest: true } }).then((now) => now.workspace),
     ];

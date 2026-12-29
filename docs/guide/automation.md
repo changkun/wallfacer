@@ -48,6 +48,8 @@ A waiting task is [merged](board.md#merging) when it passed its test, or its rev
 
 A task with a [requirement](board.md#checks) that is **Not checked** waits for you as well, also when its test passed. Its card has "1 not checked". Accept the work yourself, or have the agent check the rest.
 
+So does a task with a [hook](workspaces.md#when-the-agent-is-done) that has not passed when its agent was done. It is not tested or reviewed by itself either.
+
 #### Files that a person always looks at
 
 Some changes should never be merged without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.

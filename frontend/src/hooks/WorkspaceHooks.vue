@@ -12,7 +12,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { useResource } from '../ui/resource';
 import HookForm from './HookForm.vue';
-import { labelOf, listOf, missingIn, ownList, withFound, withList, withoutList, type HooksPatch } from './hooks';
+import { isInstruction, labelOf, listOf, missingIn, ownList, withFound, withList, withoutList, type HooksPatch } from './hooks';
 
 const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ asks: boolean; save: (patch: HooksPatch) => Promise<unknown> }>();
 
@@ -75,7 +75,7 @@ const resetting = useAction(async (moment: HookMoment) => {
         <span class="row-title hooks-row__name">{{ HOOK_MOMENT[row.moment] }}</span>
         <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own }">
           <button
-            v-for="(hook, at) in row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name }" :title="hook.run"
+            v-for="(hook, at) in row.list" :key="at" type="button" class="hook" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
             :aria-expanded="open?.moment === row.moment && open.at === at" @click="toggle($event, row.moment, at)"
           >{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></button>
           <span v-if="row.own && !row.list.length" class="hooks-row__none">None</span>

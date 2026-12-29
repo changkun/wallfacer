@@ -29,7 +29,7 @@ data/<data-key>/
     ├── oversight.json         # summary of what the agent did
     ├── oversight-test.json    # the same for the test agent
     ├── comments.json          # what was said about lines of its changes
-    ├── hooks/                 # what each hook has printed, one file for each run
+    ├── hooks/                 # what each hook has printed, one file for each run, or for each agent in it
     ├── files/                 # what a person gave with the task and with messages to it
     ├── summary.json           # written when the task is done
     └── tombstone.json         # present only when the task is deleted
@@ -74,7 +74,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
 | Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees`, `LastFetchError`, `LastFetchErrorAt` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
 | Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done. |
-| Hooks | `Hooks` | The last run of each hook in each folder, with the files that it ran on, see [The Runs](hooks.md#the-runs). |
+| Hooks | `Hooks`, `HookRounds` | The last run of each hook in each folder, with the files that it ran on, see [The Runs](hooks.md#the-runs). `HookRounds` counts how often in a row they have failed on finished work. |
 | Outside | `About`, `IssueOutcome` | `About` names the issue or the error that the task is for. `IssueOutcome` is what became of an issue that Wallfacer has to close itself, see [A Task for an Issue](shipping.md#closing-it). It belongs to the last landing and goes when the task goes on. |
 | Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
 | Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |

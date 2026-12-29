@@ -103,11 +103,13 @@ Who works when, what each agent is told, and how work is sent back or handed on 
 
 ### The End of a Run
 
-When the agents have come to an answer, what they have not [shown](#evidence) is asked for. Then the first line that fits decides:
+When the agents have come to an answer, what they have not [shown](#evidence) is asked for, and the [hooks](hooks.md#when-the-agent-is-done) for finished work run. Then the first line that fits decides:
 
 | At the end | What happens |
 |---|---|
 | an agent has sent the work back as often as it may | `waiting`, with what is wrong; accepted work does not land |
+| a hook has failed | a new run begins with what it has printed, unless it was the third time in a row: then `waiting` |
+| a hook could not run, or a person has stopped it | `waiting`; accepted work does not land |
 | messages came in the meantime | a new run begins with them, unless the task has had its [turns without a person](#messages-between-tasks) |
 | the work was accepted before, and no question of the task is open | `committing` |
 | anything else | `waiting`, and a summary is written in the background |
@@ -309,7 +311,8 @@ An agent ends with the server when the server ends in [good order](api-and-trans
 
 | State before | Situation | State after |
 |---|---|---|
-| `in_progress` | the working copies are there | `waiting`, so that a person can look at what was done and continue |
+| `in_progress` | the working copies are there, and an agent worked | `waiting`, so that a person can look at what was done and continue |
+| `in_progress` | the working copies are there, the agents had finished, and [hooks](hooks.md#the-runs) ran | `in_progress`; the hooks run again |
 | `in_progress` | a working copy is missing | `failed` with `worktree_setup` |
 | `committing` | in any case | `committing`; it lands from its first step on, in its old place |
 

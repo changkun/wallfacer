@@ -35,7 +35,7 @@ The list shows when each routine runs, when it runs next and ran last, and which
 - **Run now**, in the menu at the end of the row, makes a task at once. With an interval, the next run is then one interval later. A time of day stays as it is.
 - **Delete**, in the same menu, moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
 
-The card of a routine on the board has the switch and **Run now** too, and an interval can be changed there. Changes show in both places.
+The card of a routine on the board says when it runs next. It has the switch and **Run now** too, and an interval can be changed there. Changes show in both places.
 
 ## When it runs
 

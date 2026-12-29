@@ -156,3 +156,38 @@ it('suggests for a repository of several only once it is chosen', async () => {
   await press('Add npm ci');
   expect(saved()).toEqual([{ hooks_of: { '/srv/web': { made: [{ run: 'make deps' }, install.hook] } } }]);
 });
+
+it('takes an instruction for an agent once there is work to look at', async () => {
+  const { saved } = await settings(['/srv/api']);
+  await add('After checkout');
+  expect(() => control('Agent', row('After checkout'))).toThrow();
+  await press('Cancel');
+
+  await add('When the agent is done');
+  await fill(field('Command'), 'make test');
+  await press('Agent');
+  expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
+  await fill(field('Instructions'), ' Simplify it.\nThe tests stay. ');
+  await press('More options');
+  expect(() => field('Working directory')).toThrow();
+  await press('Read and write');
+  await press('Save');
+  const simplify = { ask: 'Simplify it.\nThe tests stay.', changes: true };
+  expect(saved()).toEqual([{ hooks: { done: [simplify] } }]);
+  expect(hooks('When the agent is done')).toEqual(['Simplify it.']);
+
+  await press('Simplify it.');
+  expect(control('Read and write').getAttribute('aria-pressed')).toBe('true');
+  await press('Command');
+  await fill(field('Command'), 'make test');
+  await press('Save');
+  expect(saved().at(-1)).toEqual({ hooks: { done: [{ run: 'make test' }] } });
+});
+
+it('lets an agent only read before a merge', async () => {
+  const { saved } = await settings(['/srv/api'], { landing: [{ ask: 'Look for secrets.', name: 'Secrets' }] });
+  await press('Secrets');
+  expect(() => control('Read and write')).toThrow();
+  await press('Delete');
+  expect(saved()).toEqual([{ hooks: { landing: [] } }]);
+});

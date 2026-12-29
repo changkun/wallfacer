@@ -1,6 +1,6 @@
 # Board
 
-The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own, so an agent never touches your checkout or the base branch before you accept the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
+The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own, so an agent never touches your checkout or the base branch before you merge the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
 
 ![The four columns of the board](images/board.png)
 
@@ -28,7 +28,7 @@ The marks are the same everywhere in Wallfacer. On the board a card has none whe
 
 The header of **In progress** names how many tasks may run at the same time. The number is set for all workspaces under Settings › Execution and can differ for each workspace; see [Workspaces](workspaces.md).
 
-A column with nothing in it is a narrow strip. A press opens it, and a card can be dropped on it.
+A press on the name of a column folds it into a narrow strip, and another opens it again. A card can be dropped on the strip too. Your browser keeps which columns are folded.
 
 Point at the number in the header of a column to see what its tasks have cost.
 
@@ -129,7 +129,7 @@ You can also write to the agent of a task, whether it works, waits, has failed o
 
 Press **Merge** on a task that waits, and its work goes into its branch: the one that was checked out in your folder when the task started. Tasks for the same repository are merged one after the other, in the order in which you pressed it. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
-How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which are commands that must pass first, such as `make check`. They run on the work together with everything that was merged before it.
+How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which must pass first, such as the command `make check`. They run on the work together with everything that was merged before it.
 
 Work that waits to be merged is not lost and does not fail. If it cannot be merged, the others go on, and:
 
@@ -207,7 +207,7 @@ A task in the backlog has only **Overview** and **Activity**.
 
 ### Checks
 
-**Checks**, in the overview, has a line for everything that was checked: each requirement, the test and the review. What came of it is at the end of the line. Press a line to see what there is for it.
+**Checks**, in the overview, has a line for everything that was checked: each requirement, each [hook](workspaces.md#hooks), the test and the review. What came of it is at the end of the line. Press a line to see what there is for it.
 
 An agent that has changed files shows how it checked each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
 
@@ -219,9 +219,11 @@ An agent that has changed files shows how it checked each requirement: those tha
 | **Not checked** | Nothing. The reason is below the line if the agent has given one |
 | **Before the last change** | The agent has changed files since, and has not checked it again |
 
-These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
+These lines have a grey mark, because they come from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
+
+A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
 
 ### Writing to the agent
 
@@ -297,7 +299,7 @@ An `@` at the start of the filter takes you to the search too.
 | **Rows** | Divides the columns once more, across, for example into a row for each project. |
 | **Order** | **Manual**, the newest first, the last changed first, by cost, or by impact: the highest `impact:` tag first. |
 | **Finished tasks** | All, those of the past week, or none. |
-| **Empty columns** | Gives a column with nothing in it its whole width. |
+| **Empty groups**, in a list | Shows the groups with nothing in them too. |
 | **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the time, the cost, the spec and the text. A card says one thing about its task, which is what matters most; **All notes** shows the others too. |
 
 A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.

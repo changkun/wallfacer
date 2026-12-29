@@ -86,7 +86,7 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 			return s.UpdateTaskTestRun(ctx, id, false, "fail")
 		}},
 		"a hook failed":         {status: store.TaskStatusWaiting, why: "“make test” failed. Have the agent fix it, or accept the work", becomes: hookEnds(hooks.Failed)},
-		"a hook cannot run":     {status: store.TaskStatusWaiting, why: "“make test” did not finish. Run it again, or review the work yourself", becomes: hookEnds(hooks.Impossible)},
+		"a hook cannot run":     {status: store.TaskStatusWaiting, why: "“make test” could not run. Run it again, or review the work yourself", becomes: hookEnds(hooks.Impossible)},
 		"the hooks have passed": {status: store.TaskStatusWaiting, why: "Waiting for you. Read the agent's answer", becomes: hookEnds(hooks.Passed)},
 		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was stopped. Send it a message to continue", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)

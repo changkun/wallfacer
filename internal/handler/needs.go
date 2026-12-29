@@ -238,7 +238,7 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	case held && hook.Outcome == hooks.Failed:
 		return stop{why: "“" + hook.Name + "” failed", do: "Have the agent fix it, or accept the work"}
 	case held:
-		return stop{why: "“" + hook.Name + "” did not finish", do: "Run it again, or review the work yourself"}
+		return stop{why: "“" + hook.Name + "” could not run", do: "Run it again, or review the work yourself"}
 	case ready && b.lacksReview(t, true):
 		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
 	case ready && t.Evidence.NotChecked > 0:

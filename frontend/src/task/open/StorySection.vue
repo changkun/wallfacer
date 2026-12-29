@@ -62,10 +62,10 @@ const shown = computed(() => {
   <details class="part" :open="open">
     <summary class="part__head" @click.prevent="emit('toggle')">
       <AppIcon class="part__opens" name="chevron-right" :size="12" />
-      <span class="part__title">{{ section.title }}</span>
+      <span class="part__title">{{ section.title }} <span v-if="section.agent" class="part__agent">{{ section.agent }}</span></span>
       <span class="part__facts">
-        <span v-if="section.cost">{{ cost(section.cost) }}</span>
-        <span v-if="section.ms && section.ms >= 1000">{{ duration(section.ms) }}</span>
+        <span class="part__cost">{{ section.cost ? cost(section.cost) : '' }}</span>
+        <span class="part__took">{{ section.ms && section.ms >= 1000 ? duration(section.ms) : '' }}</span>
         <time>{{ time }}</time>
       </span>
     </summary>
@@ -110,13 +110,29 @@ const shown = computed(() => {
   min-width: 0;
   font-weight: var(--fw-medium);
 }
+.part__agent {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+/* The numbers of all headings stand below each other. */
 .part__facts {
   display: flex;
   flex: none;
-  gap: 12px;
+  gap: 8px;
+  text-align: right;
   font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+.part__cost {
+  min-width: 44px;
+}
+.part__took {
+  min-width: 52px;
+}
+.part__facts > time {
+  min-width: 58px;
 }
 .part__body {
   padding: 0 0 10px 20px;

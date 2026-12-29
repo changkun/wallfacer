@@ -1,6 +1,6 @@
 # Hooks
 
-A hook is a command that a person has set for a moment in the life of a task. This page tells you how one is stored and run, and what follows when it does not pass. Read it before you add a moment, or run a command of a person anywhere else.
+A hook is a command, or an instruction for an agent, that a person has set for a moment in the life of a task. This page tells you how one is stored and run, and what follows when it does not pass. Read it before you add a moment, or run a command of a person anywhere else.
 
 | Package | What it does |
 |---|---|
@@ -12,6 +12,7 @@ A hook is a command that a person has set for a moment in the life of a task. Th
 | Moment | When it is there | Code |
 |---|---|---|
 | `made` | A working copy has its files, and nothing has run in it | [Before an Agent Works](#before-an-agent-works), `made.go` |
+| `done` | The agents of a task have finished a turn, and nobody has to answer them | [When the Agent Is Done](#when-the-agent-is-done), `hooks_done.go` |
 | `landing` | Accepted work has its turn | [Before Work Lands](#before-work-lands), `landing.go` |
 
 A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` of `frontend/src/lib/labels.ts`, and one place in the runner that asks `HooksAt` for its hooks. The settings, the storage and what an agent hears go through these. The moments that are missing are described in `specs/shared/task-hooks.md`.
@@ -26,9 +27,15 @@ A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` o
 
 `hooks.Find` reads the files of the repositories for what they call for, such as the installation that fits a lock file, and `GET …/hooks/proposals` answers with it. It only proposes: a hook is set once a person has pressed it. `hooks.Look` goes through the folders for it and for the [start commands of a preview](preview.md#which-commands-run).
 
-## How a Hook Runs
+### Commands and Instructions
 
-`Hook.Exec` runs the command with `shell.Serve`, which also starts the programs of a [preview](preview.md): by `sh -c`, or `cmd` on Windows, in a process group of its own that ends as a whole. It gets no input.
+`Hook.Kind` tells the two apart: an instruction has `Ask`, a command `Run`. `Hooks.Tidy` drops what belongs to the other one, and refuses an instruction at `made`, where there is nothing yet that an agent could look at.
+
+What starts a hook, what follows from how it ends, and how a run is stored and shown is the same for both. A kind has only its own way to come to a `store.HookEnd`, which `taskRun.runDue` and `landing.go` choose. A run holds the answers of any number of agents, so another kind can ask several.
+
+## How a Command Runs
+
+`Hook.Exec` runs it with `shell.Serve`, which also starts the programs of a [preview](preview.md): by `sh -c`, or `cmd` on Windows, in a process group of its own that ends as a whole. It gets no input.
 
 - **It works in the copy of the task**, in the folder `within` if there is one.
 - **It has the environment of the user**, without the settings of Wallfacer, and with `WALLFACER_MOMENT`, `WALLFACER_TASK`, `WALLFACER_FOLDER`, `WALLFACER_BASE` and `WALLFACER_COMMIT`. `shell.Environment` makes it, for a preview too.
@@ -38,14 +45,26 @@ A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` o
 |---|---|---|
 | `passed` | it ended with 0 | it holds |
 | `failed` | it ended with another number | it does not |
-| `impossible` | there is no such program or folder (126, 127), or its time was over | nothing, so no agent is told |
+| `impossible` | there is no such program or folder (126, 127), its time was over, or an agent gave no answer | nothing, so no agent is told |
 | `stopped` | a person, or the end of the server, stopped it | nothing |
+
+## How an Instruction Runs
+
+An agent of its own follows it in a turn of the task (`instruction.follow` in `hook_agent.go`). So its steps, its cost and *Stop* are those of any agent, and it takes a place among those that may work at once. It begins without the conversation of the agent that did the work, and is given the task, the requirements, the last answer, the evidence and how to see the changes (`internal/prompts/hook.tmpl`).
+
+- **It ends with PASS or FAIL**, as a [test](task-lifecycle.md) does. Anything else but PASS is `failed`, because an unclear answer must not let work through. An agent that could not work is `impossible`.
+- **One that only reads leaves nothing behind.** Some harnesses let it write in spite of what they were told, so `asItWas.putBack` gives the copies the files and the commit that they had.
+- **One that may change files** (`Changes`, only at `done`) makes its changes a part of the work.
 
 ## The Runs
 
-`taskRecord.runHook` stores a `HookRun` on the task before the command starts, and its end after it. A task keeps the last run of each hook in each folder, at most 40. What it printed is `hooks/<run>.log` in the folder of the task, see [Data and Storage](data-and-storage.md), and `GET …/tasks/{id}/hooks/{run}/output` answers with it once the run has ended. A run that had no end when the server stopped is `stopped` after the next start.
+`Runner.keepHook` stores a `HookRun` on the task before the hook starts, and its end after it. A task keeps the last run of each hook in each folder, at most 40, and a hook keeps its place in the list when it runs again. What it printed is `hooks/<run>.log` in the folder of the task, see [Data and Storage](data-and-storage.md). A run in which agents answer has one entry in `Answers` for each, and one file.
 
-`Trees` has the files that the hook ran on, as a tree of git. **What passed on the same files is not run again** before a landing (`Task.HasPassed`): after a landing that failed at a later step, or for a commit that changes no file. `HookRun.Of` tells hooks apart by command and folder and not by name, so a new name does not run it again.
+`GET …/tasks/{id}/hooks/{run}/output` answers with it, with `?answer=` for one of several agents. While the run is under way it follows what is printed (`Runner.HookReader`).
+
+**After the server has stopped in the middle**, a run is `stopped`. Those at `done` run again for a task that waits for nothing else (`hooksRan` in `recovery.go`, `Runner.KeepHooks`): its agents have finished, so it goes on with the hooks and without a new turn.
+
+`Trees` has the files that the hook ran on, as a tree of git. **What passed on the same files is not run again**, at whatever moment it passed (`Task.HasPassed`): before a landing when nothing else came in since `done`, after a landing that failed at a later step, or for a commit that changes no file. `HookRun.Of` tells hooks apart by command and folder and not by name, so a new name does not run it again.
 
 ## Before an Agent Works
 
@@ -73,8 +92,32 @@ After a hook that did not pass:
 
 `hook` is not [retried](task-lifecycle.md#auto-retry) by itself: the same command would fail again.
 
+## When the Agent Is Done
+
+`taskRun.atDone` runs the hooks after the workflow of a task has ended with work that is finished. It leaves them out after an error, when the agent asks something or waits for another task, and when a message is there that it has not read: the work goes on then, and would be checked twice.
+
+**They run in the folders that the task has changed** (`hooksOf`): agents that may change files, then the commands of each folder, then agents that only read, so that the last ones see the files as they stay. An instruction is followed once, on all of the work, also when several folders have it.
+
+**All run, also after one has failed**, so that the agent hears everything at once. Only a hook that a person stops ends them, and the task then waits. Before the first one the hooks of `made` run again whose files the agent has changed.
+
+What a hook changes at this moment stays, as from a formatter, and the history names the files. A test or evidence from before is then no longer about the work.
+
+| What has happened | What follows |
+|---|---|
+| All have passed | The task waits, or lands if it was accepted before |
+| One has failed | The agent gets one message with all failures, and goes on (`EndHooksFailed`). The third time in a row the task waits instead, with the message unread. `Task.HookRounds` counts, and a word from the person starts it again |
+| One was impossible | The task waits. No agent hears of it |
+
+**What is known is not run again.** A hook that has passed on the same files is left out, and so is one that failed on them, unless the agent was told: it can have put right something that is not among the files.
+
+A task that waits with a hook that has not passed is for its person. The automation does not test, review or accept it (`isLeftToPerson`), and an acceptance from before the turn is given up. The person can run one again with `POST …/tasks/{id}/hooks/{run}/again`, which works on the hooks alone (`Runner.RunHooks`) and has the same consequences as after a turn.
+
+As many commands run at the same time as the settings allow for tests. Agents count among the agents.
+
 ## Before Work Lands
 
-The hooks of `landing` run one after the other in the step `check` of the [commit pipeline](git-worktrees.md#commit-pipeline), on exactly the commit that is published next. Until all have passed nothing is published, in no repository of the task. What a hook changes in the copy is dropped, because nobody has accepted it.
+**Instructions come first**, on the work as it was accepted and committed, before it stands on the newest commits (`landing_instruction.go`). An agent takes minutes, so the task steps aside in its line meanwhile (`line.yield`), and others land. What it says is about the work of the task, and the commands check what will be published.
+
+The commands of `landing` run one after the other in the step `check` of the [commit pipeline](git-worktrees.md#commit-pipeline), on exactly the commit that is published next. Until all have passed nothing is published, in no repository of the task. What a hook changes in the copy is dropped, because nobody has accepted it.
 
 After one that failed the agent of the task gets a message with the command, its folder, the end of the output and the path of the whole output in the [folder of the task](task-lifecycle.md#the-folder-of-a-task). After one that was impossible, the task waits for its person.

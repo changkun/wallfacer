@@ -428,6 +428,23 @@ func TestDone_AHookIsStopped(t *testing.T) {
 	}
 }
 
+// A person can stop the agent just when it has finished.
+func TestDone_NoHookBeginsAfterAStop(t *testing.T) {
+	t.Parallel()
+	b := whenDone(t, []hooks.Hook{{Run: "git status"}}, nil, []reply{held(edits("done", "work.txt", "new"))}, runner.NewRepo(t))
+	task := b.begin()
+	b.RunBackground(task.ID)
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 1 })
+	if err := b.store.StopTurn(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.release()
+	b.settle()
+	if got := b.task(task); got.Status != store.TaskStatusWaiting || !got.IsStopped() || len(got.Hooks) != 0 {
+		t.Errorf("the task is %s with %s", got.Status, outcomes(got))
+	}
+}
+
 // What a hook prints can be read while it runs.
 func TestDone_TheOutputOfAHookThatRuns(t *testing.T) {
 	t.Parallel()

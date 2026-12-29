@@ -33,6 +33,8 @@ All switches are off at first, are stored with the workspace, and are changed wi
 - **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit, auto-review and waiting-sync, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
 - **A remote is asked once in a pass, and holds nobody up.** `waiting-sync` fetches each repository once for all waiting tasks and notes on each of them whether that worked. A fetch ends after two minutes (`gitremote.Limit`) and when the board closes, which is no failure. So does a pass that a request has started (`startPasses`).
 
+- **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-test, auto-review and auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) have failed three times or could not run. It is still put on newer commits.
+
 ### Starting Tasks
 
 Auto-promote fills the free places in the backlog's order: first the task that the longest chain of others depends on, then the higher one, then the older one. It passes over routines, tasks whose date is in the future, tasks that depend on one whose work has not landed, and tasks that a [chat](plan-mode.md#chats-about-a-task) is changing. A timer is set for the next date, so that a scheduled task starts on time.
