@@ -80,6 +80,7 @@ type Handler struct {
 	diffCache          *diffCache
 	sizeCache          *sizeCache
 	commitsBehindCache *commitsBehindCache
+	upstreams          *upstreams
 
 	// crier shows a message to the person, also when they do not look. Nil until
 	// SetCrier.
@@ -125,6 +126,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		diffCache:          newDiffCache(),
 		sizeCache:          &sizeCache{},
 		commitsBehindCache: newCommitsBehindCache(constants.CommitsBehindCacheTTL),
+		upstreams:          newUpstreams(),
 		shipped:            shipping.NewStates(nil),
 		hearing:            make(chan struct{}, 1),
 		signIns:            programlogin.NewDesk(),

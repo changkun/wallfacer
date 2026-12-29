@@ -56,6 +56,35 @@ func TestRefs(t *testing.T) {
 	}
 }
 
+// TestFetchFollowed has a branch that follows one of a remote that is not called origin.
+func TestFetchFollowed(t *testing.T) {
+	repo, remote := withRemote(t)
+	git(t, repo, "remote", "rename", "origin", "company")
+	git(t, repo, "checkout", "-q", "-b", "topic", "--no-track")
+	if err := gitremote.FetchFollowed(t.Context(), repo); err != nil {
+		t.Errorf("a branch that follows none: %v", err)
+	}
+	git(t, repo, "push", "-q", "-u", "company", "topic")
+	other := t.TempDir()
+	git(t, other, "clone", "-q", "-b", "topic", remote, ".")
+	git(t, other, "-c", "user.name=Other", "-c", "user.email=other@example.com", "commit", "-q", "--allow-empty", "-m", "theirs")
+	git(t, other, "push", "-q", "origin", "topic")
+
+	if err := gitremote.FetchFollowed(t.Context(), repo); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, repo, "rev-list", "--count", "HEAD..@{u}"); got != "1" {
+		t.Errorf("the branch is %s commits behind, want 1", got)
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".git", "FETCH_HEAD")); err == nil {
+		t.Error("the last fetch of the person is forgotten")
+	}
+	git(t, repo, "remote", "set-url", "company", remote+"-is-gone")
+	if err := gitremote.FetchFollowed(t.Context(), repo); err == nil {
+		t.Error("no error for a remote that is not there")
+	}
+}
+
 func TestReplace(t *testing.T) {
 	repo, _ := withRemote(t)
 	const ref = "refs/of-the-program/a"

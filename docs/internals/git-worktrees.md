@@ -251,4 +251,10 @@ Tasks do not mind what happens in the folder, because their copies hang on commi
 - An unfinished rebase, merge, cherry-pick or revert is in the folder.
 - Work lands in the repository at this moment, and does not end within ten seconds. The request holds the repository as a landing does, so the two never meet.
 
+The numbers of commits to pull and push come from what git knows here (`…/git/status`, `…/git/stream`). So that they are true without a press, the remotes are asked for as long as a page has the stream open, which a page out of sight has not (`upstreams` in `git_upstreams.go`):
+
+- All pages share one list of times. One folder is fetched at a time, each every three minutes. After a failure the time doubles, up to 48 minutes.
+- `gitremote.FetchFollowed` fetches the remote that the checked-out branch follows, whatever its name and host. A branch that follows none is left alone. `FETCH_HEAD` stays that of the person's own last fetch.
+- Nobody has asked for it, so no program may ask for a password or for an unknown host (`gitrun.RunUnseen`), and a failure is only in the log. A press on **Pull** fetches again and shows the reason.
+
 A command goes on when the page that asked for it is closed. After two minutes it is asked to end (SIGTERM), so that git removes its locks, and a rebase that fails or takes too long is undone. A push has neither check.

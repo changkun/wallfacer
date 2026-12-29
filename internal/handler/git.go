@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -125,7 +126,8 @@ func (b *Board) GitStatus(w http.ResponseWriter, _ *http.Request) {
 const gitPollInterval = 5 * time.Second
 
 // GitStatusStream sends the answer of GitStatus as an event without a name, and
-// again whenever it has changed.
+// again whenever it has changed. While it is open, somebody looks at the console, and
+// the remotes of the folders are asked for new commits.
 func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	stream, ok := openStream(w, r)
 	if !ok {
@@ -143,6 +145,12 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	if err := sendChanged(); err != nil {
 		return
 	}
+
+	seen, leave := context.WithCancel(r.Context())
+	var fetching sync.WaitGroup
+	defer fetching.Wait()
+	defer leave()
+	fetching.Go(func() { b.upstreams.follow(seen, b.Folders) })
 
 	poll := time.NewTicker(gitPollInterval)
 	defer poll.Stop()
