@@ -112,7 +112,7 @@ An issue in Linear is closed by Wallfacer itself, under your name, once the work
 
 Issues with a certain label can [become tasks by themselves](automation.md#issues).
 
-An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under the title, and on a phone under **Details**. For an issue in Linear, **Details** also says that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
+An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under **Details**. For an issue in Linear, **Details** also says that it is closed, or why it stays open. In that case the issue is under the name of the task too. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
 ### Files and pictures
 
@@ -230,7 +230,9 @@ A failed task says why on its card: the working copy could not be set up or brou
 
 ## The open task
 
-A click on a card opens the task. Under its title is one line with the model, the tags, the budget and whatever else the task has, and under it the tabs, with the actions at their end. On a phone the actions are in the **⋯** menu beside the title, and the line is at the top of **Overview**. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
+A click on a card opens the task as a page beside the navigation. Under its name is one line with its state, the logo of the model, its spec, the time and the cost, and under that the tabs. The actions are at the right of the bar at the top. On a phone they are in the **⋯** menu there, and the main one is at the bottom.
+
+At the left of the bar is the way back, such as **‹ Board** or **‹ Shipping**. It leads to the page on which you opened the task, and `Esc` does the same. You find the board as you left it. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
 
 ![A task, open at its overview](images/task-detail.png)
 
@@ -249,18 +251,19 @@ The overview begins with what matters in the state of the task:
 |---|---|
 | is in the backlog | its prompt, what it is blocked by, and its requirements |
 | is being worked on | what the agent does now, and what it wrote last |
-| waits for you | the result, in the words of the agent, and what is [open](#what-is-open) |
+| waits for you | the question of the agent if it has one, the result in the words of the agent, and what is [open](#what-is-open) |
 | is done | the result, and where it went: the pull request, the commit, the release |
 | has failed | the reason, with **Resume** as the next step |
 
-Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the tokens, the folders, the branch and the dates. On a phone, they also have the project, the workflow, the issue and the tags.
+Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the model, the project, the workflow, the tags, the issue, the tokens, the folders, the branch and the dates.
 
 ### What is open
 
-While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked. Press a line with an arrow or with "…" to see the rest.
+If the agent has asked you something, its question stands first. **Reply** leads to the field for your answer. On a phone, the field is at the bottom of the window.
+
+While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a check that failed, a problem that a review found, a requirement that was not checked. Press a line with an arrow or with "…" to see the rest.
 
 - **Fix** sends this one line to the agent, which goes on with it. **Fix all** sends all of them.
-- **Reply** at a question leads to the field for your answer.
 - **Rerun** runs a check again that could not run.
 - **Retry merge** merges again after the merge was stopped. See [Merging](#merging).
 - **Resume** lets an agent go on that was paused after its [turns without you](#messages-between-tasks).

@@ -96,8 +96,9 @@ the page or the workspace. "Open folder" of the search opens it with the menu of
 `useOneThing(() => …)` (`ui/bar.ts`) with the way back from it, `{ label, to }`, or with `true`
 when it is in no list. The bar at the foot is gone then, and `PageBar` has the way back as an
 arrow at the left. An open chat, spec, file, note, commit, review, agent and workflow do so. A
-drawing and an open terminal are in no list: the menu button stands at the top there. An open
-task is a dialog over the whole window, with the arrow in the place of the cross.
+drawing and an open terminal are in no list: the menu button stands at the top there. What lies over
+its page, as an open task does, says so with `over`: the bar has the way back at every width then,
+with the name of the page below in place of its own.
 
 While the keyboard is up (`lib/keyboard.ts`) the bar moves out of the window and keeps its
 place, so nothing on the page moves.

@@ -144,7 +144,7 @@ from `routines/schedule.ts`. The steps of a spec are those of its page (`plan/st
 is seldom done with it is in the same menu (`plan/specMenu.ts`). The specs come
 from the spec store, kept up by the stream of `/api/specs/stream`; the graph is
 asked for again when one changes. The text of a spec is an
-`AppDialog`, and a task opens as `TaskDialog` over the page. A spec that is selected
+`AppDialog`, and a task opens as a page over the map ([Task Detail](task-detail.md#a-page-over-a-page)). A spec that is selected
 has the focus, so the chat button of the bar opens the chat about it.
 
 ### Whiteboard
