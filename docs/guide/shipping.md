@@ -6,21 +6,24 @@ This page explains how a finished task gets into your branch, through a pull req
 
 **Shipping** in the navigation shows what is finished and not released yet.
 
-1. **What waits for you** is at the top: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Each has its button beside it. Nothing is there when nothing waits.
-2. **What you can release** is next, counted in tasks, for example "9 tasks to release", with the button **Release…**. The tooltip of the number has the commits.
-3. **The work itself** is below, in tabs.
+1. **Waiting** is at the top: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Each has its button at the end of its row. The part is not there when nothing waits for you.
+2. **What you can release** is next, counted in tasks, for example "9 tasks to release", with the button **Release…** and the commits below it. The tooltip of the number says how many commits there are. If your project makes no releases, the part has all commits.
+3. **What is out** is below, in **Releases**.
 
 ![The Shipping page with what waits for you, the number of tasks to release and the commits below](images/shipping.png)
 
-With several repositories, press one to see it. The page opens with one that fails, or else with one that has something to release.
+With several repositories, their names stand in a line. Press one to see it. The page opens with one that fails, or else with one that has something to release.
 
-| Tab | What it has |
+Between and below these three are the parts that your project has:
+
+| Part | What it has |
 |---|---|
-| **Unreleased** | The tasks and pull requests on their way, those of others, and the commits that no release has yet. If your project makes no releases, the tab has all commits. |
-| **Releases** | The last deployment to each environment and the versions, each with a bar of its features, fixes and other kinds of commits if your messages begin with one, such as `fix:`. Press a version to see its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-release) that ran after it. |
+| **Pending** | The tasks and pull requests on their way that need nothing from you, and those of others |
+| **Deployments** | The last deployment to each environment |
+| **Releases** | The versions. Press one to see how many features, fixes and other changes it has, if your messages begin with a kind such as `fix:`, its commits, the workflows that it started, and the [hooks](workspaces.md#after-merging-and-after-release) that ran after it. |
 | **Errors** | The errors of the released app that are being repaired or are old, once you [connected a source](#in-production) |
 
-The commits of a task are one row, wherever it stands. A row says only what is missing: **Not tested** or **Not approved** (see [Who approved a change](#who-approved-a-change)). The filter above the rows shows only those.
+The commits of a task are one row, wherever it stands. A row says only what is missing: **Not tested** or **Not approved** (see [Who approved a change](#who-approved-a-change)). The filter beside a heading shows only those.
 
 A press on a commit opens what it changes. A press on a pull request that belongs to no task opens it for [your review](#reviewing-a-pull-request).
 
@@ -207,7 +210,7 @@ Wallfacer asks each source once before it keeps it. The token stays on your comp
 
 ![An error on the Shipping page, with the release and the task that it came with](images/production.png)
 
-A new error stands at the top of the page. One that somebody repairs is in the tab **Errors**, where **Sources…** also changes what is asked.
+A new error stands at the top of the page. One that somebody repairs is under **Errors** at the end of the page, where **Sources…** also changes what is asked.
 
 Each error names the release that it came with. If Wallfacer finds the line of code in your repository, it names the task that wrote this line as well: "Since v0.8.0, probably caused by …". Otherwise the opened row lists the tasks of that release.
 

@@ -68,7 +68,7 @@ heading then, and while there are no tasks either, there is neither a list nor t
 
 ## List
 
-`SpecList.vue`, from the top: the search with the status beside it, the finished specs whose code has changed, the offer
+`SpecList.vue`, from the top, every one a row of the same height and without a line between them: the search with the status beside it, the finished specs whose code has changed, the offer
 to add missing headers, the roadmaps and the specs, and below them the task prompts. Where the list is the whole page, the search
 and the status are in the bar as on every other page, and the list begins with the row Next steps. A phone
 has a field at its foot in place of the button New: a few words, which go to a new chat with the command
@@ -94,10 +94,11 @@ move, Enter opens, Space selects what can be dispatched, and Shift extends the
 selection.
 
 `OutdatedSpecs.vue` is one row that is pressed as a whole. It narrows the list to these specs,
-whatever status was chosen, and only then offers to confirm all of them. It looks by itself:
+whatever status was chosen, and only then offers to confirm all of them, at the end of the same row. It looks by itself:
 when the plan opens, when the page is seen again, and every five minutes.
 
-The list is 200 to 520 px wide and folds to a strip of 30 px.
+The list is 200 to 520 px wide and folds to a strip of 30 px. Its hairline is that of
+[every list at the side](tokens-and-primitives.md#a-list-at-the-side).
 
 ## Columns
 
@@ -133,8 +134,9 @@ down, dispatching before what should come first.
 ## Text
 
 `ReadingView.vue` shows a text of any of the three pages. From 820 px on, a
-column beside it holds the contents or the comments, and stays in view. Below
-that, the contents are behind a button of the bar (`ContentsButton.vue`), and comments open
+column beside it holds the contents or the comments, two words above it, and stays in view. The
+text is 760 px wide at most, and text and column stand in the page as one (`PageFrame`, width `text`), so that the text keeps
+its place when the column changes. Below that, the contents are behind a button of the bar (`ContentsButton.vue`), and comments open
 in the text, below the block that they are about (`BelowLine.vue`): who reads one sees its
 lines. Nothing lies over the text or the header at any width. A link to another spec opens it
 in the plan. The place where a text was left is kept with each step of the
