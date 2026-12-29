@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { enlarged } from '../ui/diagram/enlarged';
 import { aDrawing } from '../../tests/diagrams';
-import { FakeSocket, FakeStream, press, settle } from '../../tests/page';
+import { control, FakeSocket, FakeStream, press, settle } from '../../tests/page';
 import { open, words } from '../../tests/server';
 
 it('has no schedule and no shipping, and leads to neither', async () => {
@@ -14,6 +14,14 @@ it('has no schedule and no shipping, and leads to neither', async () => {
   const links = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'));
   expect(links).toContain('/');
   expect(links.filter((to) => /schedule|routines|shipping/.test(to ?? ''))).toEqual([]);
+});
+
+it('has the mark in its bar as one control, which leads to the start', async () => {
+  const { at } = await open('/account', { 'GET /api/me/identities': [], 'GET /api/me/computers': [] });
+  const mark = control('Wallfacer', document.querySelector('header')!);
+  expect(mark.querySelectorAll('button, a')).toHaveLength(0);
+  await press('Wallfacer', document.querySelector('header')!);
+  expect(at()).toBe('/o/acme'); // that of the one organization that was open last
 });
 
 it('listens to no messages for the person', async () => {

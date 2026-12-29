@@ -38,7 +38,7 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
 <template>
   <div class="server">
     <PageBar v-if="profile.me" class="server-bar" :name="organization ?? 'Wallfacer'" :to="organization ? undefined : '/'">
-      <template #before><RouterLink to="/" class="server-mark" aria-label="Wallfacer"><BrandMark :size="22" /></RouterLink></template>
+      <template #before><RouterLink to="/" class="server-mark" aria-label="Wallfacer"><BrandMark in-link :size="22" /></RouterLink></template>
       <PersonMenu />
     </PageBar>
     <OfflineBar />

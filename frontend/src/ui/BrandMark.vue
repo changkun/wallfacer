@@ -1,19 +1,20 @@
 <script setup lang="ts">
 // The mark of the product, as it is drawn in brand.svg. Pressed, the ball rolls out of its
-// door and back, once. No working screen shows it.
+// door and back, once. In a link, which is pressed as a whole, it is no button of its own.
 import { ref } from 'vue';
 import drawing from './brand.svg?raw';
 
-withDefaults(defineProps<{ /** Its width. */ size?: number }>(), { size: 16 });
+withDefaults(defineProps<{ /** Its width. */ size?: number; inLink?: boolean }>(), { size: 16 });
 
 const rolls = ref(false);
 </script>
 
 <template>
   <!-- eslint-disable vue/no-v-html -- the markup is the drawing beside this file -->
-  <button
-    type="button" class="mark" :class="{ 'mark--rolls': rolls }" :style="{ width: `${size}px` }"
-    aria-label="Play logo animation" @click="rolls = true" @animationend="rolls = false" v-html="drawing"
+  <component
+    :is="inLink ? 'span' : 'button'" v-bind="inLink ? {} : { type: 'button', 'aria-label': 'Play logo animation' }"
+    class="mark" :class="{ 'mark--rolls': rolls }" :style="{ width: `${size}px` }"
+    @click="rolls = true" @animationend="rolls = false" v-html="drawing"
   />
   <!-- eslint-enable vue/no-v-html -->
 </template>
