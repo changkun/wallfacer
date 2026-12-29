@@ -26,7 +26,7 @@ const answers = (...outcomes: HookOutcome[]) => outcomes.map((outcome, i) => ({ 
 const step = (started: string, over: Partial<StepRun> = {}): StepRun => ({ agent: 'impl', turn: 1, started, outcome: 'done', ...over });
 
 const AGAIN = 'POST /tasks/t1/hooks/r1/again';
-async function open(run: HookRun, votes: ReviewVote[] | Refusal = [], over: Partial<TaskRecord> = {}, more?: Answers<string>) {
+async function open<Call extends string = never>(run: HookRun, votes: ReviewVote[] | Refusal = [], over: Partial<TaskRecord> = {}, more?: Answers<Call>) {
   const store = useTaskStore();
   store.put(aTask({ id: 't1', status: 'waiting', hooks: [run], ...over }));
   const verdict: WorkVerdict | Refusal = votes instanceof Refusal ? votes : { outcome: run.outcome ?? 'failed', votes };

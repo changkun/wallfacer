@@ -257,7 +257,7 @@ describe('a task on this computer', () => {
     const { router } = await open(...both({ status: 'waiting', session_id: 's' }, { left: true }, { owner: 'bo', carried: '' }), { ...about, 'GET /team/tasks/t-mine': aDetail(aBoardTask('mine', { id: 't-mine', owner: 'bo' })) }, '/board?task=mine');
     expect(titles('Waiting')).toEqual(['mine', 'mine']);
     expect(wordsOf(card('mine'))).toContain('Taken over by Bo');
-    expect([...dialog().querySelectorAll('.side__actions button')].map(wordsOf)).toEqual(['Delete']);
+    expect([...dialog().querySelectorAll('[aria-label="Actions"] button')].map(wordsOf)).toEqual(['Delete']);
     expect(wordsOf(dialog())).toContain('Bo took over this task. Your work stays here until you delete it.');
     await press('Open on the team board');
     expect(router.currentRoute.value.query).toEqual({ team: 't-mine' });

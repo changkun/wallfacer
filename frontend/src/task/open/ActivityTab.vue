@@ -71,9 +71,9 @@ const found = computed(() => (asked.value ? linesOf(steps.value, { fold: false }
 const tools = computed((): MenuItem<Tool>[] => {
   const isSteps = view.value === 'steps';
   const items: (MenuItem<Tool> | false)[] = [
-    isSteps && steps.value.length > 5 && { id: 'filter', label: 'Filter', icon: 'search' },
+    isSteps && steps.value.length > 5 && { id: 'filter', label: 'Filter', icon: 'filter' },
     isSteps && sections.value > 1 && !asked.value && { id: 'fold', label: all.value ? 'Collapse' : 'Expand', icon: 'chevron-down' },
-    { id: 'raw', label: 'Raw', icon: 'text', checked: view.value === 'raw' },
+    { id: 'raw', label: 'Raw', icon: 'code', checked: view.value === 'raw' },
     { id: 'log', label: 'Download log', icon: 'download' },
   ];
   return items.filter((item) => !!item);

@@ -160,7 +160,7 @@ describe('the notes on a card', () => {
 });
 
 describe('beside the state of the open task', () => {
-  const beside = (over: Partial<Task>, around: Partial<Around> = {}) => besideState(notesOf(aTask(over), { now, dependencies: [], ...around })).map((n) => n.text);
+  const beside = (over: Partial<Task>, around: Partial<Around> = {}) => besideState(notesOf(aTask(over), { now, dependencies: [], ...around }), aTask(over).status).map((n) => n.text);
 
   it('stands when it begins, what goes on, and what needs the person', () => {
     expect(beside({ scheduled_at: '2026-12-25T15:20:00Z' }, on('open'))).toEqual(['Blocked', 'Starts in 3h 20m']);
