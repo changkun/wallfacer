@@ -41,6 +41,19 @@ test('a routine shows its name, its workflow, and when it runs', async () => {
   expect(row('An ordinary task')).toBeUndefined();
 });
 
+test('routines are in the order of their names, and stay there when one is paused', async () => {
+  const { tasks } = await open([
+    aRoutine({ id: 'r2', title: 'Weekly report', created_at: '2026-01-01T00:00:00Z' }),
+    aRoutine({ created_at: '2026-01-02T00:00:00Z' }),
+    aRoutine({ id: 'r3', title: '', prompt: 'audit the dependencies', created_at: '2026-01-03T00:00:00Z' }),
+  ]);
+  const names = () => [...document.querySelectorAll('.routines > li')].map((li) => ['audit the dependencies', 'Weekly cleanup', 'Weekly report'].find((n) => li.textContent!.includes(n)));
+  expect(names()).toEqual(['audit the dependencies', 'Weekly cleanup', 'Weekly report']);
+  tasks.put(aRoutine({ created_at: '2026-01-02T00:00:00Z', routine_enabled: false, updated_at: '2026-02-01T00:00:00Z' }));
+  await settle();
+  expect(names()).toEqual(['audit the dependencies', 'Weekly cleanup', 'Weekly report']);
+});
+
 test('the list follows a routine that is changed or added elsewhere', async () => {
   const { tasks } = await open([]);
   expect(document.body.textContent).toContain('No routines yet');
