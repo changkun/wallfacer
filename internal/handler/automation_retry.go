@@ -85,4 +85,5 @@ func (b *Board) tryAutoRetry(ctx context.Context, s *store.Store, task store.Tas
 		store.NewStateChangeData(store.TaskStatusFailed, store.TaskStatusBacklog, store.TriggerAutoRetry, map[string]string{
 			"failure_category": string(task.FailureCategory),
 		}))
+	b.cascadeUnarchiveThreadsForTask(task.ID.String())
 }

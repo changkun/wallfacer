@@ -94,9 +94,9 @@ func (b *Board) taskOfChat(threadID string) (uuid.UUID, bool) {
 
 // cancelTasksOfRound cancels the tasks that an undone round had sent to the
 // board. The round is in the history as undone, so one that fails is only logged.
-func (h *Handler) cancelTasksOfRound(ctx context.Context, s *store.Store, tasks []uuid.UUID) {
+func (b *Board) cancelTasksOfRound(ctx context.Context, s *store.Store, tasks []uuid.UUID) {
 	for _, id := range tasks {
-		if err := h.cancelLinkedTask(ctx, s, id.String()); err != nil {
+		if err := b.cancelLinkedTask(ctx, s, id.String()); err != nil {
 			slog.Warn("undo: cancel the task of an undone dispatch", "task", id, "err", err)
 		}
 	}

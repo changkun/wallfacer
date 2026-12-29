@@ -103,7 +103,7 @@ func (b *Board) replyToFailedTests(ctx context.Context, s *store.Store, tasks []
 		b.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
 			"result": "Automation sent the agent what the test said.",
 		})
-		b.runner.RunBackground(id)
+		b.wake(id)
 		b.incAutoimplementAction("auto_promoter", "resumed_failed_test")
 		b.breakers["auto-promote"].recordSuccess()
 		started++

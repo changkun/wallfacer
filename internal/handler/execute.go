@@ -94,17 +94,14 @@ var cancellableStatuses = map[store.TaskStatus]bool{
 // errNotCancellable refuses to cancel a task that is over or being committed.
 var errNotCancellable = errors.New("the task is not in a status that can be cancelled")
 
-// applyCancel cancels a task and what belongs to it: its threads, and the live
-// tasks of a routine or the routine whose last live task this was.
+// applyCancel cancels a task and what belongs to it: the live tasks of a routine or
+// the routine whose last live task this was.
 func (b *Board) applyCancel(ctx context.Context, s *store.Store, id uuid.UUID) error {
 	before, err := b.cancelTaskInternal(ctx, s, id)
 	if err != nil {
 		return err
 	}
 	task := *before
-	if task.Status == store.TaskStatusBacklog || task.Status == store.TaskStatusWaiting {
-		b.cascadeArchiveThreadsForTask(task.ID.String())
-	}
 
 	// If this is a routine card, cascade Cancel to any still-live spawned
 	// instances so orphaned backlog/in_progress/waiting children don't
@@ -199,20 +196,21 @@ func (b *Board) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, can
 // cancelTaskInternal cancels the task and answers how it was before. The new
 // status is stored first, because a run that is between two turns has no agent
 // to stop and looks there before it starts the next. The working copy goes when
-// no agent uses it any more.
-func (h *Handler) cancelTaskInternal(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Task, error) {
+// no agent uses it any more. The chats about the task are put away.
+func (b *Board) cancelTaskInternal(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Task, error) {
 	task, err := markCancelled(ctx, s, id)
 	if err != nil {
 		return nil, err
 	}
-	h.runner.StopAgents(id)
+	b.runner.StopAgents(id)
 	if task.Status == store.TaskStatusWaiting {
-		h.closeFeedbackWaitingSpan(ctx, s, id)
+		b.closeFeedbackWaitingSpan(ctx, s, id)
 	}
-	h.insertEventOrLog(ctx, s, id, store.EventTypeStateChange,
+	b.insertEventOrLog(ctx, s, id, store.EventTypeStateChange,
 		store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
+	b.cascadeArchiveThreadsForTask(id.String())
 	if len(task.WorktreePaths) > 0 {
-		h.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
+		b.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
 	}
 	return task, nil
 }

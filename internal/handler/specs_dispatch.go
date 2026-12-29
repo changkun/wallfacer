@@ -189,7 +189,7 @@ func (b *Board) undispatchSpecs(w http.ResponseWriter, r *http.Request, folders 
 
 // undispatchSpec cancels the task of one spec and takes it out of the spec,
 // without a commit. It returns the file and the id of the task.
-func (h *Handler) undispatchSpec(ctx context.Context, s *store.Store, folders []string, path string) (spec.File, string, *refusal) {
+func (b *Board) undispatchSpec(ctx context.Context, s *store.Store, folders []string, path string) (spec.File, string, *refusal) {
 	f, found := spec.Find(folders, path)
 	if !found {
 		return f, "", &refusal{failure: failSpecNotFound}
@@ -202,7 +202,7 @@ func (h *Handler) undispatchSpec(ctx context.Context, s *store.Store, folders []
 		return f, "", &refusal{failure: failSpecNotDispatched}
 	}
 	id := *parsed.DispatchedTaskID
-	if err := h.cancelLinkedTask(ctx, s, id); errors.Is(err, errTaskHidden) {
+	if err := b.cancelLinkedTask(ctx, s, id); errors.Is(err, errTaskHidden) {
 		return f, "", &refusal{failure: failTaskNotFound}
 	} else if errors.Is(err, errNotCancellable) {
 		return f, "", &refusal{failure: failSpecTaskCommitting, cause: err}
@@ -221,7 +221,7 @@ var errTaskHidden = errors.New("the task belongs to somebody else")
 // cancelLinkedTask cancels the task that a spec names, with the agent that works
 // on it. Nothing is left to do for a task that is finished or gone. It fails with
 // errTaskHidden for one that the caller may not see.
-func (h *Handler) cancelLinkedTask(ctx context.Context, s *store.Store, link string) error {
+func (b *Board) cancelLinkedTask(ctx context.Context, s *store.Store, link string) error {
 	id, err := uuid.Parse(link)
 	if err != nil {
 		return nil //nolint:nilerr // not a link to any task
@@ -236,7 +236,7 @@ func (h *Handler) cancelLinkedTask(ctx context.Context, s *store.Store, link str
 	if task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled {
 		return nil
 	}
-	if _, err := h.cancelTaskInternal(ctx, s, id); err != nil {
+	if _, err := b.cancelTaskInternal(ctx, s, id); err != nil {
 		return fmt.Errorf("cancel task %s: %w", id, err)
 	}
 	return nil

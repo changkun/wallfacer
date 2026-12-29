@@ -193,7 +193,7 @@ The first message that names a subject binds the chat to it: to specs or to one 
 
 The agent puts a new prompt between a line `<task-prompt>` and a line `</task-prompt>`. `SplitTaskPrompt` takes the last such block and stores it on the task. A reply without one is an answer, and the prompt stays. This rule is appended to the template and is not a part of it, so that it holds also for a replaced template. Each new prompt is a round with an event `prompt_round`, and undo brings back the one before. There is no commit, because the prompt is in the store.
 
-While such a turn runs, the task is locked: it cannot be started or edited. When the task leaves the backlog or waiting, its chats are archived. When it returns, they come back, except those that the user archived.
+While such a turn runs, the task is locked: it cannot be started or edited. When the task starts or is cancelled, and when it goes into the archive or the trash, its chats are archived. They come back when it returns to the backlog or from there, and when it goes on with a message, except those that the user archived.
 
 ## Where It Is in the Console
 

@@ -321,8 +321,8 @@ func (b *Board) startFromBacklog(ctx context.Context, s *store.Store, task *stor
 }
 
 // recordMove does what every change of status needs once it is stored. task is
-// as it was before. The chats about it are archived when its prompt can no longer
-// be changed, which it can in the backlog and while it waits.
+// as it was before. The chats about it are put away when its agent starts, and come
+// back with it to the backlog, where its prompt can be changed again.
 func (b *Board) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus, trigger store.Trigger) {
 	if task.Status == store.TaskStatusWaiting {
 		b.closeFeedbackWaitingSpan(ctx, s, task.ID)
@@ -330,7 +330,9 @@ func (b *Board) recordMove(ctx context.Context, s *store.Store, task *store.Task
 	b.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(task.Status, to, trigger, nil))
 	b.diffCache.invalidate(task.ID)
-	if to != store.TaskStatusBacklog && (task.Status == store.TaskStatusBacklog || task.Status == store.TaskStatusWaiting) {
+	if to == store.TaskStatusBacklog {
+		b.cascadeUnarchiveThreadsForTask(task.ID.String())
+	} else {
 		b.cascadeArchiveThreadsForTask(task.ID.String())
 	}
 }

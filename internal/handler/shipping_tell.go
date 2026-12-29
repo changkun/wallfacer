@@ -147,8 +147,7 @@ func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, 
 		return t.Status == store.TaskStatusWaiting
 	})
 	if works {
-		b.diffCache.invalidate(id)
-		b.runner.RunBackground(id)
+		b.wake(id)
 	}
 	return works, err
 }
