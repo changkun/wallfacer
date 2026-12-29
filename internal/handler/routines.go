@@ -113,8 +113,8 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 // routineTimesRequest is when a routine should run, in a request: every so many
 // minutes, or at a time of day.
 type routineTimesRequest struct {
-	IntervalMinutes *int            `json:"interval_minutes"`
-	Daily           *schedule.Daily `json:"daily"`
+	IntervalMinutes *int            `json:"interval_minutes,omitzero"`
+	Daily           *schedule.Daily `json:"daily,omitzero"`
 }
 
 // check returns why the times cannot be taken, and nil when they can or when the
@@ -221,14 +221,14 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		taskSettings
 		routineTimesRequest
-		Title     string      `json:"title"`
+		Title     string      `json:"title,omitzero"`
 		Prompt    string      `json:"prompt"`
-		Files     []uuid.UUID `json:"files"`
-		Criteria  string      `json:"criteria"`
-		SpawnFlow string      `json:"spawn_flow"`
-		Enabled   *bool       `json:"enabled"`
-		Tags      []string    `json:"tags"`
-		Project   string      `json:"project"`
+		Files     []uuid.UUID `json:"files,omitzero"`
+		Criteria  string      `json:"criteria,omitzero"`
+		SpawnFlow string      `json:"spawn_flow,omitzero"`
+		Enabled   *bool       `json:"enabled,omitzero"`
+		Tags      []string    `json:"tags,omitzero"`
+		Project   string      `json:"project,omitzero"`
 	}](w, r)
 	if !ok {
 		return

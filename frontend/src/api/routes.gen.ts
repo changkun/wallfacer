@@ -259,7 +259,7 @@ export interface Routes {
       shipping_of?: Record<string, Shipping>;
       recorded?: boolean | null;
       /** all of them */
-      look_at: Paths;
+      look_at?: Paths;
       /** all of them */
       linear_teams?: string[];
       /** all of them */
@@ -441,14 +441,14 @@ export interface Routes {
       custom_fail_patterns?: string[];
       interval_minutes?: number | null;
       daily?: Daily | null;
-      title: string;
+      title?: string;
       prompt: string;
       files?: string[];
-      criteria: string;
-      spawn_flow: string;
+      criteria?: string;
+      spawn_flow?: string;
       enabled?: boolean | null;
       tags?: string[];
-      project: string;
+      project?: string;
     };
     answer: Routine;
   };
@@ -1284,20 +1284,20 @@ export interface Routes {
   'POST /tasks': {
     body: {
       /** empty: one is made from the prompt */
-      title: string;
+      title?: string;
       prompt: string;
       /** those that wait */
       files?: string[];
-      criteria: string;
+      criteria?: string;
       mount_worktrees?: boolean;
-      kind: TaskKind;
-      flow: string;
+      kind?: TaskKind;
+      flow?: string;
       tags?: string[];
       scheduled_at?: string | null;
       /** IDs of tasks */
       depends_on?: string[];
       /** empty for the first one */
-      project: string;
+      project?: string;
       /** takes the place of the one before */
       budget?: Budget | null;
       model?: string | null;
@@ -1397,7 +1397,7 @@ export interface Routes {
       files?: string[] | null;
       criteria?: string | null;
       /** the text that the new one was written for, which has to be there still */
-      was: TaskText;
+      was?: TaskText;
       fresh_start?: boolean | null;
       mount_worktrees?: boolean | null;
       flow?: string | null;
@@ -1418,7 +1418,7 @@ export interface Routes {
   /** Soft-delete a task (tombstone); data retained within retention window. */
   'DELETE /tasks/{id}': {
     body?: {
-      reason: string;
+      reason?: string;
     };
     answer: null;
   };
@@ -1498,7 +1498,7 @@ export interface Routes {
   /** Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along. */
   'POST /tasks/{id}/done': {
     body?: {
-      message: string;
+      message?: string;
       /** as an earlier answer or ListTasksToLookAt had them */
       looked_at?: LookFile[];
       /** Anyway are the reasons to land although a rule is against it. */
@@ -1525,7 +1525,7 @@ export interface Routes {
   /** Trigger the test agent for a task. */
   'POST /tasks/{id}/test': {
     body?: {
-      criteria: string;
+      criteria?: string;
     };
     answer: StatusAnswer;
   };
@@ -1556,8 +1556,8 @@ export interface Routes {
   /** Create (or return the existing) GitHub pull request for the task's branch; repo and base derived from the workspace. */
   'POST /tasks/{id}/pr': {
     body?: {
-      title: string;
-      body: string;
+      title?: string;
+      body?: string;
       draft?: boolean;
     };
     answer: TaskPull;

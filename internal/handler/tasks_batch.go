@@ -29,10 +29,10 @@ type batchTaskInput struct {
 	taskSettings
 
 	// Ref is a name for the task within the batch, for others to depend on.
-	Ref string `json:"ref"`
+	Ref string `json:"ref,omitzero"`
 	// DependsOnRefs holds references of the batch and IDs of existing tasks.
-	DependsOnRefs  []string `json:"depends_on_refs"`
-	SpecSourcePath string   `json:"spec_source_path"`
+	DependsOnRefs  []string `json:"depends_on_refs,omitzero"`
+	SpecSourcePath string   `json:"spec_source_path,omitzero"`
 }
 
 // batchCreateRequest is the JSON body of POST …/tasks/batch.

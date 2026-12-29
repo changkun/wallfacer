@@ -21,8 +21,8 @@ var ErrEditTask = errors.New("the task is not in the backlog")
 
 // TaskText is what a task asks for in words. A part that is nil is not told.
 type TaskText struct {
-	Prompt   *string `json:"prompt"`
-	Criteria *string `json:"criteria"`
+	Prompt   *string `json:"prompt,omitzero"`
+	Criteria *string `json:"criteria,omitzero"`
 }
 
 // TextChangedError refuses a text that was written for another one than the task has by now.

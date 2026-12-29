@@ -65,7 +65,7 @@ type taskChange struct {
 	Prompt         *string           `json:"prompt"`
 	Files          *[]uuid.UUID      `json:"files"` // all that the task is to have
 	Criteria       *string           `json:"criteria"`
-	Was            store.TaskText    `json:"was"` // the text that the new one was written for, which has to be there still
+	Was            store.TaskText    `json:"was,omitzero"` // the text that the new one was written for, which has to be there still
 	FreshStart     *bool             `json:"fresh_start"`
 	MountWorktrees *bool             `json:"mount_worktrees"`
 	Flow           *string           `json:"flow"`

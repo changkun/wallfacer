@@ -305,9 +305,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
 		Recorded    *bool                          `json:"recorded"`
-		LookAt      look.Paths                     `json:"look_at"`      // all of them
-		LinearTeams []string                       `json:"linear_teams"` // all of them
-		Programs    []preview.Program              `json:"programs"`     // all of them
+		LookAt      look.Paths                     `json:"look_at,omitzero"` // all of them
+		LinearTeams []string                       `json:"linear_teams"`     // all of them
+		Programs    []preview.Program              `json:"programs"`         // all of them
 		NotesHidden *bool                          `json:"notes_hidden"`
 		Workflow    *string                        `json:"workflow"`
 		// Organization is empty for the person alone.

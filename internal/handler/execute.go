@@ -321,7 +321,7 @@ func (b *Board) applyArchive(ctx context.Context, s *store.Store, task store.Tas
 func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	// Body is optional — empty body is accepted; present body is decoded strictly.
 	req, ok := decodeOptionalBody[struct {
-		Criteria string `json:"criteria"`
+		Criteria string `json:"criteria,omitzero"`
 	}](w, r)
 	if !ok {
 		return

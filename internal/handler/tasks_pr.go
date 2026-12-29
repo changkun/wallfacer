@@ -153,8 +153,8 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 	body, ok := decodeOptionalBody[struct {
-		Title string `json:"title"`
-		Body  string `json:"body"`
+		Title string `json:"title,omitzero"`
+		Body  string `json:"body,omitzero"`
 		Draft bool   `json:"draft"`
 	}](w, r)
 	if !ok {

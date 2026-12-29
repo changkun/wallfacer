@@ -51,27 +51,27 @@ var (
 // is created, alone or in a batch, while it waits in the backlog, and in a
 // routine for the tasks it makes. One that a request leaves out is nil.
 type taskSettings struct {
-	Budget             *store.Budget                         `json:"budget"` // takes the place of the one before
-	Model              *string                               `json:"model"`
-	Sandbox            *harness.ID                           `json:"sandbox"`
-	SandboxByActivity  *map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity"`
-	CustomPassPatterns []string                              `json:"custom_pass_patterns"`
-	CustomFailPatterns []string                              `json:"custom_fail_patterns"`
+	Budget             *store.Budget                         `json:"budget,omitzero"` // takes the place of the one before
+	Model              *string                               `json:"model,omitzero"`
+	Sandbox            *harness.ID                           `json:"sandbox,omitzero"`
+	SandboxByActivity  *map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitzero"`
+	CustomPassPatterns []string                              `json:"custom_pass_patterns,omitzero"`
+	CustomFailPatterns []string                              `json:"custom_fail_patterns,omitzero"`
 }
 
 // taskText is what a new task is about: the part of a request to create one
 // that taskSettings does not have.
 type taskText struct {
 	Prompt         string         `json:"prompt"`
-	Files          []uuid.UUID    `json:"files"` // those that wait
-	Criteria       string         `json:"criteria"`
-	MountWorktrees bool           `json:"mount_worktrees"`
-	Kind           store.TaskKind `json:"kind"`
-	Flow           string         `json:"flow"`
-	Tags           []string       `json:"tags"`
-	ScheduledAt    *time.Time     `json:"scheduled_at"`
-	DependsOn      []string       `json:"depends_on"` // IDs of tasks
-	Project        string         `json:"project"`    // empty for the first one
+	Files          []uuid.UUID    `json:"files,omitzero"` // those that wait
+	Criteria       string         `json:"criteria,omitzero"`
+	MountWorktrees bool           `json:"mount_worktrees,omitzero"`
+	Kind           store.TaskKind `json:"kind,omitzero"`
+	Flow           string         `json:"flow,omitzero"`
+	Tags           []string       `json:"tags,omitzero"`
+	ScheduledAt    *time.Time     `json:"scheduled_at,omitzero"`
+	DependsOn      []string       `json:"depends_on,omitzero"` // IDs of tasks
+	Project        string         `json:"project,omitzero"`    // empty for the first one
 }
 
 // checkText returns why no task can be made of the text, or nil.

@@ -16,6 +16,7 @@ type ID string
 
 // Tier-A harness identifiers.
 const (
+	Unset    ID = "" // the one that the model has
 	Claude   ID = "claude"
 	Codex    ID = "codex"
 	Cursor   ID = "cursor"

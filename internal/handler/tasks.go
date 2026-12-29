@@ -100,11 +100,11 @@ func filterByFailureCategory(tasks []store.Task, cat store.FailureCategory) []st
 // task already it answers with that one.
 func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Title string `json:"title"` // empty: one is made from the prompt
+		Title string `json:"title,omitzero"` // empty: one is made from the prompt
 		taskText
 		taskSettings
-		About    *store.About      `json:"about"`     // what the task is for, or null
-		FromChat *store.ChatOrigin `json:"from_chat"` // where it was proposed, or null
+		About    *store.About      `json:"about,omitzero"`     // what the task is for, or null
+		FromChat *store.ChatOrigin `json:"from_chat,omitzero"` // where it was proposed, or null
 	}](w, r)
 	if !ok {
 		return
@@ -163,7 +163,7 @@ var (
 // agent is stopped, and its working copy does not go into the trash.
 func (b *Board) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	req, ok := decodeOptionalBody[struct {
-		Reason string `json:"reason"`
+		Reason string `json:"reason,omitzero"`
 	}](w, r)
 	if !ok {
 		return

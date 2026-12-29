@@ -321,29 +321,29 @@ export interface BatchCreateResponse {
 export interface BatchTaskInput {
   prompt: string;
   /** those that wait */
-  files: string[];
-  criteria: string;
-  mount_worktrees: boolean;
-  kind: TaskKind;
-  flow: string;
-  tags: string[];
-  scheduled_at: string | null;
+  files?: string[];
+  criteria?: string;
+  mount_worktrees?: boolean;
+  kind?: TaskKind;
+  flow?: string;
+  tags?: string[];
+  scheduled_at?: string;
   /** IDs of tasks */
-  depends_on: string[];
+  depends_on?: string[];
   /** empty for the first one */
-  project: string;
+  project?: string;
   /** takes the place of the one before */
-  budget: Budget | null;
-  model: string | null;
-  sandbox: HarnessID | null;
-  sandbox_by_activity: Record<string, HarnessID> | null;
-  custom_pass_patterns: string[];
-  custom_fail_patterns: string[];
+  budget?: Budget;
+  model?: string;
+  sandbox?: HarnessID;
+  sandbox_by_activity?: Record<string, HarnessID>;
+  custom_pass_patterns?: string[];
+  custom_fail_patterns?: string[];
   /** Ref is a name for the task within the batch, for others to depend on. */
-  ref: string;
+  ref?: string;
   /** DependsOnRefs holds references of the batch and IDs of existing tasks. */
-  depends_on_refs: string[];
-  spec_source_path: string;
+  depends_on_refs?: string[];
+  spec_source_path?: string;
 }
 
 /** binaryFile takes the place of the content of a file that is no text. */
@@ -1513,7 +1513,7 @@ export type GraphNodeKind = 'spec' | 'task';
  * ID identifies a harness implementation. String values match the
  * existing sandbox.Type values for forward compatibility.
  */
-export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
+export type HarnessID = '' | 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
 
 /** healthResponse is the JSON shape returned by GET /api/debug/health. */
 export interface HealthResponse {
@@ -4480,8 +4480,8 @@ export interface TaskSummary {
 
 /** TaskText is what a task asks for in words. A part that is nil is not told. */
 export interface TaskText {
-  prompt: string | null;
-  criteria: string | null;
+  prompt?: string;
+  criteria?: string;
 }
 
 /** taskThroughput aggregates task completion metrics across all done/failed tasks. */
