@@ -33,7 +33,7 @@ describe('the pages', () => {
   it('are in a group with the name of the workspace, and those without anything on them are not there', async () => {
     const { router } = await settings('workspace', {}, '');
     expect(pagesOf('app')).toEqual(['General', 'Hooks', 'Shipping', 'Analytics']);
-    expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'Connections', 'This computer']);
+    expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'System']);
     await press('Shipping');
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=shipping');
     expect([heading(), openPage()]).toEqual(['Shipping', ['app', 'Shipping']]);
@@ -62,7 +62,7 @@ describe('the pages', () => {
     openWorkspace('');
     useWorkspacesStore().workspaces = [];
     const { router } = await settings('workspace', {}, '');
-    expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'Connections', 'This computer']);
+    expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'System']);
     expect(document.querySelector('main')!.textContent).toContain('No workspace open');
     await router.push('/settings?tab=analytics');
     expect(document.querySelector('main')!.textContent).toContain('No workspace open');
