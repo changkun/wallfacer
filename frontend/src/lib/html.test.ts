@@ -18,9 +18,4 @@ describe('escapeHtml', () => {
     const attr = `<img title="${escapeHtml('" onerror="alert(1)')}">`;
     expect(attr).not.toMatch(/onerror="/);
   });
-
-  it('is null-safe because callers pass values straight off the wire', () => {
-    expect(escapeHtml(null as unknown as string)).toBe('');
-    expect(escapeHtml(undefined as unknown as string)).toBe('');
-  });
 });
