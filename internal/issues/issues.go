@@ -24,6 +24,13 @@ type Tracker interface {
 	At(address string) (ref Ref, ok bool)
 	// Read returns what people have written in an issue, open or not.
 	Read(ctx context.Context, ref Ref) (Text, error)
+	// HasLabel reports whether issues of one of the sources can have a label with this name.
+	// Capital and small letters are the same.
+	HasLabel(ctx context.Context, label string, sources ...string) (bool, error)
+	// Labelled returns the open issues of a source that have a label, like Open.
+	Labelled(ctx context.Context, source, label string) ([]Issue, error)
+	// ReadLabelled returns what Read does, with who has set a label on the issue.
+	ReadLabelled(ctx context.Context, ref Ref, label string) (Asked, error)
 }
 
 // A Closer is a tracker that has to be told that the work on an issue is done. One that
@@ -67,7 +74,9 @@ type Issue struct {
 	Title     string
 	URL       string // of its page
 	Author    string
-	Mine      bool // the person who asks is to do it
+	Mine      bool  // the person who asks is to do it
+	Assigned  bool  // somebody is
+	Formerly  []Ref // what it was called before it was moved
 	UpdatedAt time.Time
 }
 
@@ -89,4 +98,8 @@ type Post struct {
 	// Known reports that the author belongs to the repository. Everybody can write in the
 	// issues of a public one.
 	Known bool
+	// At is when it was written, or changed last.
+	At time.Time
+	// Outsider reports that the author has no part in what is decided there.
+	Outsider bool
 }

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -49,11 +50,11 @@ func (c *Connection) Teams(ctx context.Context) ([]Team, error) {
 
 // A team is asked for beside its issues, because a team that is not there has none and that
 // is no error to Linear.
-const openQuery = `query($team: String!) {
+const openQuery = `query($team: String!, $filter: IssueFilter!) {
 	teams(filter: {key: {eq: $team}}) { nodes { key } }
-	issues(first: 100, orderBy: updatedAt, filter: {team: {key: {eq: $team}}, state: {type: {nin: ["completed", "canceled", "duplicate"]}}}) {
+	issues(first: 100, orderBy: updatedAt, filter: $filter) {
 		nodes {
-			identifier title url updatedAt
+			identifier previousIdentifiers title url updatedAt
 			creator { displayName } externalUserCreator { displayName } botActor { name }
 			assignee { isMe }
 		}
@@ -90,6 +91,15 @@ func (a author) name() string {
 
 // Open returns the 100 open issues of a team that changed last, the newest change first.
 func (c *Connection) Open(ctx context.Context, team string) ([]issues.Issue, error) {
+	return c.list(ctx, team, nil)
+}
+
+// list returns the open issues of a team for which more conditions hold.
+func (c *Connection) list(ctx context.Context, team string, more map[string]any) ([]issues.Issue, error) {
+	filter := map[string]any{
+		"team": map[string]any{"key": map[string]any{"eq": team}}, "state": map[string]any{"type": map[string]any{"nin": closed}},
+	}
+	maps.Copy(filter, more)
 	var answer struct {
 		Teams struct {
 			Nodes []Team `json:"nodes"`
@@ -97,6 +107,7 @@ func (c *Connection) Open(ctx context.Context, team string) ([]issues.Issue, err
 		Issues struct {
 			Nodes []struct {
 				Identifier string    `json:"identifier"`
+				Formerly   []string  `json:"previousIdentifiers"` // in other teams
 				Title      string    `json:"title"`
 				URL        string    `json:"url"`
 				UpdatedAt  time.Time `json:"updatedAt"`
@@ -107,7 +118,7 @@ func (c *Connection) Open(ctx context.Context, team string) ([]issues.Issue, err
 			} `json:"nodes"`
 		} `json:"issues"`
 	}
-	err := c.ask(ctx, openQuery, map[string]any{"team": team}, &answer)
+	err := c.ask(ctx, openQuery, map[string]any{"team": team, "filter": filter}, &answer)
 	if err == nil && len(answer.Teams.Nodes) == 0 {
 		err = issues.ErrNotFound
 	}
@@ -118,10 +129,19 @@ func (c *Connection) Open(ctx context.Context, team string) ([]issues.Issue, err
 	for _, n := range answer.Issues.Nodes {
 		found = append(found, issues.Issue{
 			Source: team, ID: n.Identifier, Title: n.Title, URL: n.URL, Author: n.name(), UpdatedAt: n.UpdatedAt,
-			Mine: n.Assignee != nil && n.Assignee.IsMe,
+			Mine: n.Assignee != nil && n.Assignee.IsMe, Assigned: n.Assignee != nil, Formerly: namedAll(n.Formerly),
 		})
 	}
 	return found, nil
+}
+
+func namedAll(names []string) (refs []issues.Ref) {
+	for _, name := range names {
+		if ref, ok := Named(name); ok {
+			refs = append(refs, ref)
+		}
+	}
+	return refs
 }
 
 const (
@@ -131,7 +151,7 @@ const (
 	issue(id: $id) {
 		identifier title url description team { key }
 		creator { displayName } externalUserCreator { displayName } botActor { name }
-		comments(first: 250) { nodes { body createdAt user { displayName } externalUser { displayName } botActor { name } } }
+		comments(first: 250) { nodes { body createdAt editedAt user { displayName } externalUser { displayName } botActor { name } } }
 	}
 }`
 	newest = 20
@@ -140,7 +160,17 @@ const (
 type comment struct {
 	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"createdAt"`
+	// EditedAt is when the author has changed it last, or nil.
+	EditedAt *time.Time `json:"editedAt"`
 	author
+}
+
+func (c comment) post() issues.Post {
+	at := c.CreatedAt
+	if c.EditedAt != nil {
+		at = *c.EditedAt
+	}
+	return issues.Post{Author: c.name(), Text: c.Body, At: at, Outsider: c.User == nil}
 }
 
 // Read returns what is written in an issue, which can be a closed one. An issue that is in
@@ -175,7 +205,7 @@ func (c *Connection) Read(ctx context.Context, ref issues.Ref) (issues.Text, err
 		Posts: []issues.Post{{Author: n.name(), Text: n.Description}}, Earlier: earlier,
 	}
 	for _, said := range comments[earlier:] {
-		text.Posts = append(text.Posts, issues.Post{Author: said.name(), Text: said.Body})
+		text.Posts = append(text.Posts, said.post())
 	}
 	return text, nil
 }
