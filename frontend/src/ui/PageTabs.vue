@@ -4,6 +4,7 @@
 // are in the bar beside its name. One alone is no choice and is not drawn.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useSize } from '../lib/useSize';
 import InBar from './InBar.vue';
 import { vMarker } from './motion';
 
@@ -30,7 +31,9 @@ function bringIntoSight() {
   if (tab && bar) list.value!.scrollLeft += tab.left + tab.width / 2 - (bar.left + bar.width / 2);
 }
 onMounted(bringIntoSight);
-watch(open, bringIntoSight, { flush: 'post' });
+// The bar measures itself after that, and gives the tabs less room when it is tight.
+const size = useSize(list);
+watch([open, () => size.width], bringIntoSight, { flush: 'post' });
 
 const STEPS: Record<string, (i: number, n: number) => number> = {
   ArrowRight: (i, n) => (i + 1) % n,
