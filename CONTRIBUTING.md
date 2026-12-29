@@ -54,6 +54,11 @@ register follows the reader:
   startup failures. Exact and complete: object, operation, observed value,
   expected value, and the underlying error.
 
+Copy on a screen uses the words that other software uses for the same thing:
+"Start command: not set" with the button "Add", not "How the app starts: not
+said yet" with "Say it now". Before you rewrite a sentence there, try to delete
+it: a title needs a help text only where a person could choose wrongly without.
+
 An error has one code, one fixed user sentence in `message`, and one
 developer detail in a separate field shown only on request. The canonical
 statement, worked examples, and the review checklist are in the registers

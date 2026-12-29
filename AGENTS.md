@@ -115,3 +115,9 @@ screen needs and it lacks is added there, not beside the screen.
 - Every sentence is written for one reader: a user, a contributor or a developer
   who looks for a fault. [CONTRIBUTING.md](CONTRIBUTING.md#writing) says what
   each of them needs.
+- **A screen uses the words of other software.** A setting, a state or a button
+  is called what Linear, GitHub, Slack, VS Code or macOS call it: "Start
+  command", "Not set", "Add", "Reconnect". Settings and states do not speak:
+  never "say", "said", "told" or "the one of".
+- **Delete before you rewrite.** A help text stays only where a person could
+  choose wrongly without it.
