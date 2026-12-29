@@ -26,7 +26,7 @@ times. The parts are divided by the question that a person has:
 | The question | The place |
 |---|---|
 | Where does it stand, and does it need me? | the line above the title |
-| What is it: model, budget, tags, issue? | the line under the title; on a phone the first line of **Overview**, so that only the title and the tabs stand above the content |
+| What is it: model, budget, tags, issue? | the line under the title, which goes on in a second one where the window is narrow. On a phone it is the first line of **Overview**, so that only the title and the tabs stand above the content, and has what helps to decide: the model, the spec, the time and the cost, and an issue only where it could not be closed. The project, the workflow, the issue and the tags are among the details there |
 | What came out, what is open, what is proven, what was asked? | **Overview** |
 | What has happened? | **Activity** |
 | What has changed? | **Changes**, and **Preview** where the app can run |
