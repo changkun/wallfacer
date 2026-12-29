@@ -12,24 +12,6 @@ import (
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
-// testSpecArchived mirrors spectest.Validated but with status=archived so
-// the spec-system-prompt selector can distinguish active from
-// archived specs without pulling in the spec-transition flow.
-const testSpecArchived = `---
-title: Archived Spec
-status: archived
-depends_on: []
-affects: []
-effort: small
-created: 2026-01-01
-updated: 2026-01-01
-author: test
-dispatched_task_id: null
----
-
-# Archived Spec
-`
-
 // TestSelectSpecSystemPrompt_MixedWorkspaces ensures a single
 // non-archived spec in any mounted workspace flips the selector from
 // empty to non-empty. The check is per-call, not cached.
