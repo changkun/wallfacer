@@ -75,6 +75,7 @@ const looked = ref(false);
   display: none;
 }
 summary.step__line {
+  min-height: max(26px, var(--touch));
   cursor: pointer;
 }
 summary.step__line:hover {
@@ -100,6 +101,7 @@ summary.step__line:hover {
   flex: 0 1 auto;
 }
 .step__file {
+  min-height: var(--touch);
   padding: 0;
   border: none;
   background: none;

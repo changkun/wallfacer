@@ -70,7 +70,7 @@ async function onKeydown(e: KeyboardEvent) {
     @start="dragged = cards[$event.oldIndex]" @end="dragged = undefined" @change="onChange" @keydown="onKeydown"
   >
     <template #item="{ element }">
-      <TeamCard v-if="element.team" :board="team.board!" :task="element.team" :row="row" :in-column="byStatus" :shows="board.shows" />
+      <TeamCard v-if="element.team" :board="team.board!" :task="element.team" :row="row" :in-column="byStatus" :tells="board.tells" :tells-tag="board.tellsTag" />
       <RoutineCard v-else-if="element.task.kind === 'routine'" :task="element.task" :row="row" :in-column="byStatus" />
       <TaskCard v-else :task="element.task" :row="row" :in-column="byStatus" v-bind="parts.factsOf(element.id)" />
     </template>
@@ -88,5 +88,13 @@ async function onKeydown(e: KeyboardEvent) {
 }
 .board-cards__ghost {
   opacity: 0.45;
+}
+/* The titles begin below each other, also of what has no ▷. */
+@media (max-width: 768px) {
+  .board-cards--rows:has(.task-card__step--icon) :deep(.task-card__steps:not(:has(> .task-card__step--icon))) {
+    display: inline-flex;
+    width: calc(var(--touch) - 8px);
+    visibility: hidden;
+  }
 }
 </style>

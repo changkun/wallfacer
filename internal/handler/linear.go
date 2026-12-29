@@ -21,9 +21,9 @@ var (
 	failLinearUnavailable = newFailure(http.StatusBadGateway, "linear_unavailable",
 		"Linear is not responding. Try again in a few minutes.")
 	failLinearNotConnected = newFailure(http.StatusUnauthorized, "linear_not_connected",
-		"Linear is not connected. Connect it in Settings › Linear.")
+		"Linear is not connected. Connect it in Settings › Connections.")
 	failLinearEnded = newFailure(http.StatusUnauthorized, "linear_connection_ended",
-		"Linear rejected the saved API key. Enter a new one in Settings › Linear.")
+		"Linear rejected the saved API key. Enter a new one in Settings › Connections.")
 	failLinearRateLimit = newFailure(http.StatusTooManyRequests, "linear_rate_limit",
 		"Linear's request limit is reached. Try again later.")
 	failLinearForbidden = newFailure(http.StatusForbidden, "linear_forbidden",

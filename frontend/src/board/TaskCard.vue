@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // One task on the board, as a card or as a line of a list. A line has room for only some of the
 // notes, so nothing in them can be pressed there: what is cut off would still get the focus. The
-// menu and the open task have the same.
+// menu and the open task have the same. A phone has no menu on a card: it would lie below the round
+// button at the foot, and the open task has all of it.
 import { RouterLink } from 'vue-router';
 import { plural } from '../lib/format';
 import { taskLink } from '../lib/links';
@@ -15,16 +16,16 @@ import LogoMark from '../ui/LogoMark.vue';
 import MarkedText from '../ui/MarkedText.vue';
 import MarkTile from '../ui/MarkTile.vue';
 import CardFrame from './CardFrame.vue';
-import { isLong } from './step';
 import { useTaskCard, type TaskCardProps } from './taskCard';
 
 const props = defineProps<TaskCardProps>();
-const { board, actions, name, naming, notes, late, reporter, app, live, model, excerpt, tags, origin, project, spec, size, age, spent, exceeded, main, menu, onKeydown, fresh } = useTaskCard(props);
+const { board, actions, name, naming, facts, late, reporter, app, live, model, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh } = useTaskCard(props);
 </script>
 
 <template>
   <CardFrame
-    :to="taskLink(task.id)" :name="name" :status="task.status" :row="row" :in-column="inColumn" :live="live" :notes="notes" :age="age" :class="{ 'task-card--fresh': fresh }"
+    :to="taskLink(task.id)" :name="name" :status="task.status" :row="row" :in-column="inColumn" :live="live" :notes="facts.notes" :dated="dated" :waited="waited"
+    :wraps="board.large && !row" :class="{ 'task-card--fresh': fresh }"
     :data-task="task.id" :data-keeps-focus="task.id" @keydown="onKeydown"
   >
     <span v-if="naming" class="task-card__naming"><AppIcon name="spinner" :size="12" /> Generating title…</span>
@@ -32,7 +33,7 @@ const { board, actions, name, naming, notes, late, reporter, app, live, model, e
     <template #corner>
       <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
       <AppMenu
-        v-if="menu.length" :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)"
+        v-if="menu.length && !board.onPhone" :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)"
         @select="actions.run(task, $event)"
       />
     </template>
@@ -44,9 +45,14 @@ const { board, actions, name, naming, notes, late, reporter, app, live, model, e
       </NoteLine>
     </template>
     <template v-if="excerpt" #text>
-      <p class="task-card__excerpt" :class="{ 'task-card__excerpt--err': task.status === 'failed' }"><MarkedText :text="excerpt.slice(0, 400)" :words="board.asked.words" /></p>
+      <p class="task-card__excerpt" :class="{ 'task-card__excerpt--err': facts.words?.failed }"><MarkedText :text="excerpt.slice(0, 400)" :words="board.asked.words" /></p>
     </template>
     <template #facts>
+      <span v-if="facts.proven" class="task-card__proven" :class="{ 'task-card__proven--open': facts.proven.shown < facts.proven.of }" title="Requirements checked"><AppIcon name="check" :size="12" /> {{ facts.proven.shown }} of {{ facts.proven.of }}</span>
+      <span
+        v-if="facts.budget" class="task-card__budget" :class="{ 'task-card__budget--over': facts.budget.share === 1 }" role="progressbar" aria-label="Budget"
+        aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(facts.budget.share * 100)" :title="`Budget: ${facts.budget.text}`"
+      ><span :style="{ width: `${facts.budget.share * 100}%` }" /></span>
       <component
         :is="origin.url ? 'a' : 'span'" v-if="origin" class="task-card__origin" :href="origin.url || undefined" :target="origin.url ? '_blank' : undefined"
         :rel="origin.url ? 'noopener' : undefined" :title="origin.title"
@@ -59,12 +65,12 @@ const { board, actions, name, naming, notes, late, reporter, app, live, model, e
       <span v-if="spec" class="task-card__named" title="Spec"><AppIcon name="plan" :size="12" /> {{ spec }}</span>
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="spent">{{ spent }}</span>
-      <span v-for="p in exceeded" :key="p.of" class="task-card__over" title="Over budget">{{ p.text }}</span>
+      <span v-if="facts.landed" class="task-card__landed" :title="facts.landed.title"><AppIcon v-if="facts.landed.branch" name="branch" :size="12" /> <span>{{ facts.landed.text }}</span></span>
     </template>
-    <template v-if="size" #size><ChangeSize :added="size.added" :removed="size.removed" :files="size.files" :short="!row" /></template>
+    <template v-if="facts.size" #size><ChangeSize :added="facts.size.added" :removed="facts.size.removed" :files="facts.size.files" :short="!row" /></template>
     <template v-if="main" #steps>
       <button
-        type="button" class="btn reach task-card__step" :class="main.id === 'start' ? 'quiet task-card__step--icon' : ['ghost', { 'task-card__step--long': isLong(main.label) }]"
+        type="button" class="btn reach task-card__step" :class="main.id === 'start' ? 'quiet task-card__step--icon' : 'ghost'"
         :title="main.id === 'start' ? main.label : main.title" :aria-label="main.label" :disabled="actions.busy(task)" @click="actions.run(task, main.id)"
       ><AppIcon v-if="main.id === 'start'" :name="main.icon" :size="14" /><template v-else>{{ main.label }}</template></button>
     </template>

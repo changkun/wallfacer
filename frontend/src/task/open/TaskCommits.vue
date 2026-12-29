@@ -37,7 +37,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
             </summary>
             <div class="commit__files">
               <p v-if="c.patch_truncated" class="commit__quiet">Diff shortened because of its size.</p>
-              <DiffFileView v-for="f in parseDiff(c.patch)" :key="f.path" :file="f" />
+              <DiffFileView v-for="f in parseDiff(c.patch)" :key="f.path" :file="f" several />
             </div>
           </details>
         </div>

@@ -21,19 +21,19 @@ var (
 	failGitHubNotSetUp = newFailure(http.StatusServiceUnavailable, "github_not_set_up",
 		"GitHub is not connected.")
 	failGitHubNotConnected = newFailure(http.StatusUnauthorized, "github_not_connected",
-		"GitHub is not connected. Connect it in Settings › GitHub.")
+		"GitHub is not connected. Connect it in Settings › Connections.")
 	failGitHubConnection = newFailure(http.StatusUnauthorized, "github_connection_ended",
-		"The GitHub connection has expired. Reconnect it in Settings › GitHub.")
+		"The GitHub connection has expired. Reconnect it in Settings › Connections.")
 	failGitHubRateLimit = newFailure(http.StatusTooManyRequests, "github_rate_limit",
 		"GitHub's request limit is reached. Try again later.")
 	failGitHubForbidden = newFailure(http.StatusForbidden, "github_forbidden",
-		"Wallfacer has no access to do this in the repository. Add the repository in Settings › GitHub, or ask its owner.")
+		"Wallfacer has no access to do this in the repository. Add the repository in Settings › Connections, or ask its owner.")
 	failGitHubNotFound = newFailure(http.StatusNotFound, "github_not_found",
-		"The repository was not found on GitHub, or Wallfacer has no access to it. Add it in Settings › GitHub.")
+		"The repository was not found on GitHub, or Wallfacer has no access to it. Add it in Settings › Connections.")
 	failGitHubRefused = newFailure(http.StatusConflict, "github_refused",
 		"GitHub rejected the request. A pull request needs a pushed branch with new commits.")
 	failGitHubNoApp = newFailure(http.StatusConflict, "github_no_app",
-		"No GitHub App is set up. Enter its client ID in Settings › GitHub.")
+		"No GitHub App is set up. Enter its client ID in Settings › Connections.")
 	failGitHubAppRefused = newFailure(http.StatusConflict, "github_app_refused",
 		"GitHub rejected this app. Check its client ID, and that device flow is enabled in its settings on GitHub.")
 	failGitHubNotRead = newFailure(http.StatusInternalServerError, "github_connection_not_read",

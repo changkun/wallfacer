@@ -14,14 +14,36 @@ describe('the changes of a task', () => {
     const [a] = parseDiff(file('a.ts', '@@ -3,3 +3,4 @@ function x\n same\n-old\n+new\n+more\n end\n'));
     expect([a.path, a.adds, a.dels, a.change]).toEqual(['a.ts', 2, 1, 'changed']);
     expect(lines(file('a.ts', '@@ -3,3 +3,4 @@ function x\n same\n-old\n+new\n+more\n end\n'))).toEqual([
-      'hunk - - @@ -3,3 +3,4 @@ function x', 'ctx 3 3 same', 'del 4 - old', 'add - 4 new', 'add - 5 more', 'ctx 5 6 end',
+      'cut - - x', 'ctx 3 3 same', 'del 4 - old', 'add - 4 new', 'add - 5 more', 'ctx 5 6 end',
     ]);
   });
 
   it('take a line of code for a line of code, whatever it looks like', () => {
     expect(lines(file('q.sql', '@@ -1,2 +1,4 @@\n--- a comment\n+++ counter\n+=== x ===\n+@@ -1 +1 @@\n x\n'))).toEqual([
-      'hunk - - @@ -1,2 +1,4 @@', 'del 1 - -- a comment', 'add - 1 ++ counter', 'add - 2 === x ===', 'add - 3 @@ -1 +1 @@', 'ctx 2 4 x',
+      'cut - - ', 'del 1 - -- a comment', 'add - 1 ++ counter', 'add - 2 === x ===', 'add - 3 @@ -1 +1 @@', 'ctx 2 4 x',
     ]);
+  });
+
+  it.each([
+    ['a.go', 'func (s *Server) report(w http.ResponseWriter, r *http.Request) {', 'report'],
+    ['a.go', 'type Page struct {', 'Page'],
+    ['a.go', 'import (', ''],
+    ['a.ts', 'export async function load<T>(id: string) {', 'load'],
+    ['a.ts', 'export const useNow = (every = 1000) => {', 'useNow'],
+    ['a.vue', "const files = ref<string[]>([]);", ''],
+    ['a.test.ts', "describe('a class of its own', () => {", ''],
+    ['a.py', 'class Report(Base):', 'Report'],
+    ['a.py', '    async def total(self):', 'total'],
+    ['a.rb', 'def self.total', 'self.total'],
+    ['a.rs', 'impl<T> Page<T> {', 'Page'],
+    ['a.rs', 'pub(crate) fn total(&self) -> u32 {', 'total'],
+    ['a.c', 'static int page_total(struct page *p)', 'page_total'],
+    ['a.cpp', 'void Page::total() const', 'Page::total'],
+    ['a.sh', 'main() {', 'main'],
+    ['a.css', 'body {', ''],
+    ['a.md', 'Type names are set in the head.', ''],
+  ])('name the function after a cut: %s, %s', (path, head, name) => {
+    expect(parseDiff(file(path, `@@ -40,1 +40,1 @@ ${head}\n-a\n+b\n`))[0]!.lines[0]).toMatchObject({ kind: 'cut', text: name });
   });
 
   it('belong to the repository named before them', () => {

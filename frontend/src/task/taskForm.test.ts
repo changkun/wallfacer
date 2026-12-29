@@ -30,7 +30,7 @@ describe('making', () => {
   it('a task that may start later sends the moment', async () => {
     const at = '2026-12-31T09:30';
     expect((await sent(form({ begin: 'at', at }))).body.scheduled_at).toBe(new Date(at).toISOString());
-    expect((await sent(form({ begin: 'manual', at }))).body).not.toHaveProperty('scheduled_at');
+    expect((await sent(form({ begin: 'later', at }))).body).not.toHaveProperty('scheduled_at');
   });
 
   it('several tasks gives each paragraph the same settings', async () => {
@@ -78,7 +78,7 @@ describe('changing', () => {
 
   it('can take a setting away again', () => {
     const before = formOf({ ...task, budget: { minutes: 60 } });
-    const now: TaskForm = { ...before, begin: 'manual', minutes: '', model: 'opus', harness: '', tags: [], dependsOn: [] };
+    const now: TaskForm = { ...before, begin: 'later', minutes: '', model: 'opus', harness: '', tags: [], dependsOn: [] };
     expect(changesOf(before, now)).toEqual({ scheduled_at: null, budget: {}, model: 'opus', sandbox: '', tags: [], depends_on: [] });
   });
 });

@@ -2,7 +2,7 @@
 
 The meetings of your calendars can stand on the [schedule](schedule.md), beside your own events and the work of the agents, and you can be reminded of them. Wallfacer changes nothing in your calendars by itself. In some of them you can [add and change events](#changing-events-in-a-calendar) from the schedule.
 
-Open **Settings** and choose **Calendars**. There are three ways to connect one:
+Open **Settings** › **Connections** and press **Calendars**. There are three ways to connect one:
 
 | Way | What you get | What it needs | Changing events |
 |---|---|---|---|
@@ -14,7 +14,7 @@ On a Mac the first one is the easiest. Elsewhere the address is less work than t
 
 ## The calendar of a Mac
 
-Press **Connect**. macOS asks in a window of its own whether the calendars may be read. Allow full access: macOS has no permission that is only for reading. Wallfacer changes an event only when you do so on the schedule.
+Press **Connect** beside **Apple Calendar**. macOS asks in a window of its own whether the calendars may be read. Allow full access: macOS has no permission that is only for reading. Wallfacer changes an event only when you do so on the schedule.
 
 macOS names the program in which Wallfacer was started, for example Terminal, and gives the permission to that program. If you start Wallfacer in another one later, macOS can ask again.
 
@@ -49,8 +49,8 @@ Wallfacer has no app of its own at Google yet, so this way needs one of yours. I
 3. Open **Google Auth platform**, enter a name for the app, and choose **External** as its audience if Google asks. Under **Audience**, add your own address to the **Test users**.
 4. Under **Data Access**, press **Add or remove scopes** and add the rights that the app may ask for: `calendar.calendarlist.readonly` and `calendar.events.readonly` for reading, and `calendar.events.owned` if you also want to change events.
 5. Under **Clients**, create a client of the type **Desktop app**.
-6. Enter its client ID and its client secret in Wallfacer under **Google app**, and press **Save**.
-7. Press **Connect** beside **Google**, then **Open**, and check both rights that Google asks for. Use a browser on the computer on which Wallfacer runs.
+6. Enter its client ID and its client secret in Wallfacer under **Own app**, and press **Save**.
+7. Press **Connect** beside **Google**, which is there from then on, then **Open**, and check both rights that Google asks for. Use a browser on the computer on which Wallfacer runs.
 
 **While the app is in testing, Google ends each connection after 7 days**, and you have to connect again. Publish the app under **Audience** to keep the connections. Google then warns that it has not checked the app. It is your own, so you can go on.
 
@@ -59,7 +59,7 @@ Wallfacer has no app of its own at Google yet, so this way needs one of yours. I
 You can put new events into your calendars from the schedule, and change or delete those that are there. See [Schedule](schedule.md#changing-and-deleting) for how it is done.
 
 - **On a Mac** this works in every calendar that Apple's Calendar lets you change.
-- **With a Google account** Wallfacer can only read at first. The account then has a row **Read-only** in the settings. Press **Allow changes…**, open Google and check all rights there. Google asks for the ones for reading again, because the new connection takes the place of the old one. If you say no, the calendars are read as before. An app that you made before this was possible needs the right `calendar.events.owned` under **Data Access** first.
+- **With a Google account** Wallfacer can only read at first. Choose **Allow changes…** in the menu of the account, open Google and check all rights there. Google asks for the ones for reading again, because the new connection takes the place of the old one. If you say no, the calendars are read as before. An app that you made before this was possible needs the right `calendar.events.owned` under **Data Access** first.
 - **An address** only gives out a calendar. Nothing can be changed through it.
 
 Some events cannot be changed here, and say why:
@@ -70,15 +70,15 @@ Some events cannot be changed here, and say why:
 
 ## Choosing what you see
 
-An account with several calendars has a switch for each. A calendar that is off is not read and not shown. The menu beside the account renames or removes it. Removing it deletes what was read from this computer; in the calendar itself nothing changes. When a Google account is removed, Wallfacer also gives back its rights at Google.
+An account with several calendars has a switch for each. A calendar that is off is not read and not shown. The menu beside the account syncs, renames or removes it. Removing it deletes what was read from this computer; in the calendar itself nothing changes. When a Google account is removed, Wallfacer also gives back its rights at Google.
 
 Not shown are events that were cancelled and events that you declined. An event that is in two calendars is shown once.
 
 ## How current it is
 
-Calendars are read every five minutes while the schedule is open or something is planned for one of their events within a day, and once an hour otherwise. **Sync** reads them at once. A calendar that you change on the schedule is read again right away. Wallfacer knows the events from yesterday until 60 days ahead.
+Calendars are read every five minutes while the schedule is open or something is planned for one of their events within a day, and once an hour otherwise. **Sync** in the menu of an account reads them at once. A calendar that you change on the schedule is read again right away. Wallfacer knows the events from yesterday until 60 days ahead.
 
-When a calendar cannot be read, the schedule and the settings say why, and the events that were read last stay.
+When a calendar cannot be read, the schedule and the settings say why, and the events that were read last stay. Apple Calendar then has a button **Reconnect**; an account at Google is connected once more.
 
 ## See also
 

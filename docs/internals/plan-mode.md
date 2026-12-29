@@ -171,7 +171,7 @@ An undo in the chat reverts a commit, and keeps edits that the user has not comm
 The archive is a place to wait, not the place where ideas are kept. `/condense` (`commands_templates/condense.tmpl`) has the agent of a chat write them into `specs/ideas.md` and delete the files, and the ready text `/condense` of a task has the same done by a routine. The server has no part in it, for three reasons: which idea is worth keeping is a judgment and a person should see it, a round of a chat is a commit that can be undone already, and git has the full text. So a condensed spec is not in the tree any more, and `depends_on` must not name it.
 
 - **30 days** are left between archiving and condensing, because `Unarchive` restores a spec exactly only as long as its file is there.
-- **`specs/ideas.md` has the status `vague`**: it is a list of ideas without a design. As a document without a header it would be offered one.
+- **`specs/ideas.md` has the status `vague`**: it is a list of ideas without a design. As a document without a header it would be offered one. An agent is told of the file at its real place, and only when it is there (`Place.Ideas`).
 - **A round that deletes archived specs makes no other spec stale** (`spreadStale`). It changes live specs only where they named the deleted ones.
 
 ## Comments on a Spec
@@ -188,7 +188,7 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
 1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`, or it is [carried out without an agent](#commands-without-an-agent).
-3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person, the folders of a workspace that has several, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
+3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person and where the [drawings](data-and-storage.md#drawings) are, the folders of a workspace that has several, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
 4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with all instructions and the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 

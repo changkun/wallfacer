@@ -4,6 +4,7 @@ import { h, nextTick, ref } from 'vue';
 import { attach, serveChats } from '../../tests/chat';
 import { Board, Drag, shape, Transfer, type Drawn } from '../../tests/excalidraw';
 import { settingsWith } from '../../tests/models';
+import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, windowIs, WithHeaders, wordsOf } from '../../tests/page';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
@@ -18,17 +19,17 @@ vi.mock('react-dom/client', async () => (await import('../../tests/excalidraw'))
 vi.mock('@excalidraw/excalidraw/index.css', () => ({}));
 vi.mock('@excalidraw/excalidraw', async () => (await import('../../tests/excalidraw')).excalidraw);
 
-interface Kept { id: string; name: string; changed?: string; text: string }
+interface Kept { id: string; name: string; changed?: string; beside?: string; text: string }
 let pinia: ReturnType<typeof stores>;
 let router: Awaited<ReturnType<typeof show>>['router'];
 let kept: Kept[];
-let server: Pick<ReturnType<typeof serve>, 'sent' | 'answers'>;
+let server: Pick<ReturnType<typeof serve>, 'sent' | 'answers' | 'calls'>;
 
 /** A drawing, as the server holds it. */
 const has = (id: string, name: string, ...elements: Drawn[]): Kept => ({ id, name, changed: '2026-01-05T09:00:00Z', text: elements.length ? JSON.stringify({ type: 'excalidraw', elements }) : '' });
 const missing = new Refusal(404, 'This drawing is not there any more.', 'drawing_not_found');
 /** What the lists and the answers say of a drawing: all but what is drawn. */
-const named = ({ id, name, changed }: Kept) => ({ id, name, changed });
+const named = ({ id, name, changed, beside }: Kept) => ({ id, name, changed, beside });
 const asked = (url: URL) => kept.find((d) => d.id === url.pathname.split('/').at(-1));
 
 const answers = {
@@ -73,10 +74,11 @@ afterEach(async () => {
   await quiet();
 });
 
+const Page = withFoot(WhiteboardPage);
 const quiet = async () => { for (let i = 0; i < 8; i++) await settle(); };
 async function start(at = '/whiteboard') {
   shown.value = true;
-  ({ router } = await show({ render: () => [h(Topbar), shown.value ? h(WhiteboardPage) : null, useChatWindowStore().open ? h(ChatWindow) : null, h(ConfirmDialog), h(Toaster)] }, { pinia, at }));
+  ({ router } = await show({ render: () => [h(Topbar), shown.value ? h(Page) : null, useChatWindowStore().open ? h(ChatWindow) : null, h(ConfirmDialog), h(Toaster)] }, { pinia, at }));
   await quiet();
   await vi.waitFor(() => { if (!Board.last || document.querySelector('.whiteboard__loading')) throw new Error('not ready'); });
   return Board.last;
@@ -198,11 +200,11 @@ describe('the shapes', () => {
   const panel = () => document.querySelector<HTMLElement>('[aria-label="Shapes"][class]')!;
   const names = () => [...panel().querySelectorAll('li > button:first-child')].map((el) => wordsOf(el));
   const heads = () => [...panel().querySelectorAll('h2')].map((el) => wordsOf(el));
+  const openShapes = async () => { await more('Billing'); await press('Shapes', document.querySelector('[role="menu"]')!); await quiet(); };
   async function openPanel() {
     const board = await start('/whiteboard?drawing=a');
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1000, height: 600 } as DOMRect);
-    await press('Shapes');
-    await quiet();
+    await openShapes();
     return board;
   }
 
@@ -284,12 +286,157 @@ describe('the shapes', () => {
   });
 });
 
-it('has the shapes in the menu of the drawing on a phone', async () => {
-  windowIs(390);
-  await start();
-  await press('More actions');
-  await press('Shapes', document.querySelector('[role="menu"]')!);
-  expect(document.querySelector('[aria-label="Shapes"]')).not.toBeNull();
+describe('the menu', () => {
+  const menu = () => document.querySelector('[role="menu"]')!;
+  const inMenu = async (what: string) => { await more('Sign-in'); await press(what, menu()); };
+
+  it('has what the menu of Excalidraw has', async () => {
+    const board = await start();
+    await inMenu('Find');
+    await inMenu('Save picture');
+    expect(board.opened).toEqual(['search', 'imageExport']);
+    await inMenu('Background');
+    expect((field('White') as HTMLInputElement).checked).toBe(false); // the board of the test has a color of its own
+    field('Yellow').dispatchEvent(new Event('change'));
+    await settle();
+    expect([board.color, (field('Yellow') as HTMLInputElement).checked]).toEqual(['#fffce8', true]);
+  });
+
+  it('clears the drawing when the person is sure, and that can be undone', async () => {
+    const board = await start();
+    await inMenu('Clear');
+    expect(board.ids()).toEqual(['box', 'word']);
+    await press('Clear', document.querySelector('[role="alertdialog"]')!);
+    expect([board.ids(), board.undoable]).toEqual([[], true]);
+  });
+});
+
+describe('a phone', () => {
+  let chat: ReturnType<typeof serveChats>;
+  beforeEach(() => {
+    windowIs(390);
+    chat = serveChats([], answers);
+    server = chat;
+    useConfigStore().server = settingsWith();
+  });
+  const menu = () => document.querySelector('[role="menu"]')!;
+
+  it('shows the whole drawing, and has its tools after Edit', async () => {
+    const board = await start();
+    expect(board.props.viewModeEnabled).toBe(true);
+    expect(board.fits).toBeGreaterThan(0);
+    await press('Edit');
+    expect(board.props.viewModeEnabled).toBe(false);
+    expect(fieldAtFoot()).toBeNull(); // the tools are there
+    const before = board.fits;
+    await press('Done');
+    expect([board.props.viewModeEnabled, board.fits > before]).toEqual([true, true]);
+  });
+
+  it('gets the tools with the shapes', async () => {
+    const board = await start();
+    await press('More actions');
+    await press('Shapes', menu());
+    expect(document.querySelector('[aria-label="Shapes"]')).not.toBeNull();
+    expect(board.props.viewModeEnabled).toBe(false);
+  });
+
+  it('has an agent change the drawing, and shows what it drew', async () => {
+    const board = await start();
+    await fill(fieldAtFoot()!, 'Put a queue between them');
+    await press('Send', atFoot()[0]);
+    await quiet();
+    expect(chat.posted()).toMatchObject([{ message: 'Change the drawing “Sign-in”: Put a queue between them', files: ['Sign-in.png', 'Sign-in.md'] }]);
+    kept[0].text = JSON.stringify({ type: 'excalidraw', elements: [shape('box', 0, { type: 'rectangle', width: 300 }), shape('queue')] });
+    server.answers({ 'GET /whiteboards/{id}': () => new Response(kept[0].text, { headers: { ETag: '"2"' } }) });
+    const before = board.fits;
+    await chat.finish();
+    await quiet();
+    expect(board.ids()).toEqual(['box', 'queue']);
+    expect(board.shapes.find((s) => s.id === 'box')!.width).toBe(300); // though the agent has counted its version anew
+    expect([board.undoable, board.fits > before]).toEqual([true, true]);
+    expect(server.sent('PUT /whiteboards/b')).toEqual([]);
+  });
+
+  it('puts the drawing back when its file was damaged', async () => {
+    const board = await start();
+    await fill(fieldAtFoot()!, 'Put a queue between them');
+    await press('Send', atFoot()[0]);
+    await quiet();
+    server.answers({ 'GET /whiteboards/{id}': () => new Response('{"elements": [', { headers: { ETag: '"2"' } }) });
+    await chat.finish();
+    await quiet();
+    expect(board.ids()).toEqual(['box', 'word']);
+    await vi.waitFor(() => { expect(server.sent('PUT /whiteboards/b')).toMatchObject([{ elements: [{ id: 'box' }, { id: 'word' }] }]); }, 3000);
+  });
+
+  describe('while a person draws in the same drawing', () => {
+    const notice = 'Your changes to “Sign-in” are in “Sign-in 2”.';
+    const theirs = JSON.stringify({ type: 'excalidraw', elements: [shape('box', 2, { width: 300 }), shape('queue')] });
+    /** The agent has written the drawing, and the person drawn since it began. */
+    async function both() {
+      const board = await start();
+      await fill(fieldAtFoot()!, 'Put a queue between them');
+      await press('Send', atFoot()[0]);
+      await quiet();
+      server.answers({ 'GET /whiteboards/{id}': () => new Response(theirs, { headers: { ETag: '"2"' } }) });
+      return board;
+    }
+
+    it('has the drawing of the agent, and beside it that of the person', async () => {
+      const board = await both();
+      board.draw('mine');
+      server.answers({ 'POST /whiteboards/{id}/beside': () => {
+        kept.push({ ...has('c', 'Sign-in 2'), beside: 'b' });
+        return named(kept.at(-1)!);
+      } });
+      await chat.finish();
+      await quiet();
+      expect(server.sent('POST /whiteboards/b/beside')).toMatchObject([{ elements: [{ id: 'box', width: 100 }, { id: 'word' }, { id: 'mine' }] }]);
+      expect(board.ids()).toEqual(['box', 'queue']);
+      expect(server.sent('PUT /whiteboards/b')).toEqual([]);
+      expect(server.calls.find((c) => c.call.endsWith('/beside'))!.headers['If-Match']).toBe('"1"');
+      expect(document.body.textContent!.split(notice).length).toBe(2);
+      await press('Open');
+      expect(opened()).toBe('c');
+    });
+
+    it('says where the server has put that of the person, unless the chat is there to say it', async () => {
+      await both();
+      for (const [open, id] of [[true, 'c'], [false, 'd']] as const) {
+        useChatWindowStore().open = open;
+        kept.push({ ...has(id, `Sign-in ${id}`), beside: 'b' });
+        if (id === 'd') {
+          await fill(fieldAtFoot()!, 'And one more');
+          await press('Send', atFoot()[0]);
+          await quiet();
+          useChatWindowStore().open = open;
+        }
+        await chat.finish();
+        await quiet();
+        expect(document.body.textContent!.includes(`Your changes to “Sign-in” are in “Sign-in ${id}”.`)).toBe(!open);
+      }
+    });
+  });
+
+  it('has an agent begin an empty one', async () => {
+    await start('/whiteboard?drawing=a');
+    expect(document.body.textContent).toContain('Nothing drawn yet.');
+    expect(fieldAtFoot()!.getAttribute('aria-label')).toBe('Describe a drawing');
+    expect((control('Spec', atFoot()[0]) as HTMLButtonElement).disabled).toBe(true);
+    await fill(fieldAtFoot()!, 'The parts of a shop');
+    await press('Send', atFoot()[0]);
+    await quiet();
+    expect(chat.posted()).toMatchObject([{ message: 'Draw this in the drawing “Billing”: The parts of a shop' }]);
+  });
+
+  it('has a spec and tasks beside the line to an agent', async () => {
+    await start();
+    await press('Tasks', atFoot()[0]);
+    await quiet();
+    expect(useChatWindowStore().open).toBe(true);
+    expect(textIn(field('Message'))).toBe('Propose tasks to build what is in the drawing “Sign-in”. ');
+  });
 });
 
 describe('an agent', () => {
@@ -353,9 +500,7 @@ describe('an agent', () => {
 
   it('writes a spec of it, with a message that the person sends', async () => {
     await start();
-    await more();
-    expect(items()[0]).toBe('Create spec');
-    await press(/^Create spec/);
+    await press('Spec');
     await quiet();
     expect(useChatWindowStore().open).toBe(true);
     expect(textIn(field('Message'))).toBe('Write a spec for what is in the drawing “Sign-in”. ');
@@ -368,8 +513,7 @@ describe('an agent', () => {
     board.draw('other', { type: 'text', text: 'This too' });
     board.select('box');
     await nextTick();
-    await more();
-    await press('Propose tasks');
+    await press('Tasks');
     await quiet();
     expect(textIn(field('Message'))).toBe('Propose tasks to build what is in the drawing “Sign-in”. ');
     expect(wordsOf(attached()!)).toBe('Sign-in');
@@ -418,10 +562,7 @@ describe('an agent', () => {
 
   it('is not asked about an empty drawing', async () => {
     await start('/whiteboard?drawing=a');
-    await more();
-    expect(items()[0]).toBe('Create spec Draw something first');
-    await press(/^Create spec/);
-    expect(useChatWindowStore().open).toBe(false);
+    expect((control('Spec') as HTMLButtonElement).disabled).toBe(true);
     await press('Chat');
     expect(attached()).toBeNull();
     expect(control('Attach files')).toBeTruthy(); // nothing else can be attached

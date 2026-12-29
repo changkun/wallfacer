@@ -40,8 +40,11 @@ export function draftsOf(address: string): { names: string[]; drafts: Draft[] } 
   return { names, drafts };
 }
 
-export function dropDrafts(address: string, names: string[] = []) {
+/** Drops the draft of this window and others by their names. */
+export const dropDrafts = (address: string, names: string[] = []) => { dropNamed([mine(address), ...names]); };
+
+export function dropNamed(names: string[]) {
   try {
-    for (const name of [mine(address), ...names]) localStorage.removeItem(name);
+    for (const name of names) localStorage.removeItem(name);
   } catch { /* As above. */ }
 }

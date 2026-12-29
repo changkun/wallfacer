@@ -151,7 +151,6 @@ describe('writing a message', () => {
   it('names a page that Wallfacer keeps, so that every agent finds it', async () => {
     serveChats([aChat('a')], { 'GET /pages': { pages: [
       { folder: '/kept/one/pages', path: 'Release plan.html', part: false, url: '', size: 1, modified: '' },
-      { folder: '/srv/app', path: 'artifacts/plan.html', part: false, url: '', size: 1, modified: '' },
     ] } });
     await page();
     await write('make @pla');
@@ -185,7 +184,7 @@ describe('writing a message', () => {
     expect(document.body.textContent).toContain('What should be built?');
     expect(question().style.visibility).toBe('hidden');
     expect(document.activeElement).toBe(box());
-    for (const name of ['Explain this project', 'Command']) expect(() => control(name)).toThrow();
+    for (const name of ['Explain project', 'Command']) expect(() => control(name)).toThrow();
     await drop(box(), { files: [aFile('a.txt')] });
     await key(box(), 'Enter');
     expect(server.posted()).toEqual([]);
@@ -232,14 +231,14 @@ describe('writing a message', () => {
     const server = serveChats([]);
     await page();
     await write('and one more');
-    expect(() => control('Explain this project')).toThrow();
+    expect(() => control('Explain project')).toThrow();
     await write('');
-    await press('Explain this project');
+    await press('Explain project');
     expect(server.posted()).toMatchObject([{ message: '/explain' }]);
     // The command is called what the button said, in the chat and in the list.
-    expect(log()).toContain('Explain this project');
+    expect(log()).toContain('Explain project');
     expect(log()).not.toContain('/explain');
-    expect(document.querySelector('nav')!.textContent).toContain('Explain this project');
+    expect(document.querySelector('nav')!.textContent).toContain('Explain project');
   });
 
   it('is begun in the ways that fit the spec that it is about', async () => {
@@ -248,11 +247,11 @@ describe('writing a message', () => {
       'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })),
       'GET /agent/starts': (_: unknown, url: URL) => {
         asked.push(url.searchParams.get('spec') ?? '');
-        return [{ command: { name: 'review', label: 'Review my changes', needs_text: false }, files: 3 }];
+        return [{ command: { name: 'review', label: 'Review changes', needs_text: false }, files: 3 }];
       },
     });
     await page();
-    expect(control(/^Review my changes/).textContent).toContain('3 files');
+    expect(control(/^Review changes/).textContent).toContain('3 files');
     await attach('Token rotation');
     expect(asked).toEqual(['', 'specs/x.md']);
   });
@@ -262,7 +261,7 @@ describe('writing a message', () => {
     serveChats([]);
     await page();
     expect(control('Connect').getAttribute('href')).toBe('/settings?tab=models');
-    expect(() => control('Explain this project')).toThrow();
+    expect(() => control('Explain project')).toThrow();
   });
 
   it('sends a command that is written in full with one Enter', async () => {
@@ -328,6 +327,7 @@ describe('what a message is about', () => {
     await press('Send');
     expect(server.posted()[1]).toMatchObject({ message: '/break-down', focused_spec: 'specs/x.md' });
     expect(log()).toContain('Context: Token rotation');
+    expect([...document.querySelectorAll('[role="log"] a')].filter((a) => a.textContent === 'Token rotation').map((a) => a.getAttribute('href'))).toEqual(['/plan?spec=specs/x.md']);
   });
 });
 

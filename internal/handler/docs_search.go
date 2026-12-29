@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/pkg/headline"
+	"latere.ai/x/wallfacer/internal/pkg/wordplace"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
@@ -71,12 +72,12 @@ func (d *Docs) search(query string) []docSearchHit {
 	return hits[:min(docSearchLimit, len(hits))]
 }
 
-// indexFold finds the first place where text holds query, ignoring case, and
+// indexFold finds the first place where query is found in text, ignoring case, and
 // returns its byte range in text. A letter and its lowercase form can differ in
 // length, so a place found in lowercased text is not one in text.
 func indexFold(text, query string) (start, end int, ok bool) {
 	for start := range text {
-		if n, ok := prefixFold(text[start:], query); ok {
+		if n, ok := prefixFold(text[start:], query); ok && wordplace.Counts(text, start, query) {
 			return start, start + n, true
 		}
 	}

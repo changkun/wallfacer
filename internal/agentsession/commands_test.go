@@ -13,14 +13,15 @@ import (
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
-// TestCommandRegistry_Commands checks that every command has the words a person reads of it.
+// TestCommandRegistry_Commands checks that every command has the words a person reads of it,
+// and that the one on its button is short.
 func TestCommandRegistry_Commands(t *testing.T) {
 	r := NewCommandRegistry()
 	cmds := r.Commands()
 
 	for _, c := range cmds {
-		if c.Label == "" {
-			t.Errorf("command %q has no label", c.Name)
+		if words := len(strings.Fields(c.Label)); words < 1 || words > 2 {
+			t.Errorf("command %q has the label %q, want one or two words", c.Name, c.Label)
 		}
 		if c.Description == "" {
 			t.Errorf("command %q has empty description", c.Name)

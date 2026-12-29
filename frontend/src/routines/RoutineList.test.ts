@@ -185,6 +185,7 @@ test('a new routine is written at the foot of a phone', async () => {
   const { server } = await open([]);
   windowIs(390);
   await press('New routine');
+  expect(document.querySelector('[role="dialog"]')!.classList.contains('is-sheet')).toBe(true);
   expect(fieldAtFoot()).toBe(field('Prompt'));
   await fill(field('Prompt'), 'Look for three ideas.');
   await press('Add routine', atFoot()[0]);

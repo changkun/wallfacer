@@ -23,6 +23,12 @@ describe('matchesTaskFilter', () => {
     expect(matchesTaskFilter(t, 'nope')).toBe(false);
   });
 
+  it('a text of up to three letters begins a word', () => {
+    expect(matchesTaskFilter(t, 'lo')).toBe(true);
+    expect(matchesTaskFilter(t, 'hi')).toBe(true);     // after the colon of a tag
+    expect(matchesTaskFilter(t, 'me')).toBe(false);    // in "timeout"
+  });
+
   it('multiple text tokens are AND-ed', () => {
     expect(matchesTaskFilter(t, 'login timeout')).toBe(true);
     expect(matchesTaskFilter(t, 'login missing')).toBe(false); // one token fails

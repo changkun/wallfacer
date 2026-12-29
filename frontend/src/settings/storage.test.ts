@@ -1,70 +1,53 @@
 import { expect, it } from 'vitest';
-import type { Storage, StoredCopy } from '../api/types';
+import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
-import { aWorkspace, control, openWorkspace, press, Refusal, serve, show, stores, type Answers } from '../../tests/page';
-import StorageTab from './StorageTab.vue';
+import { control, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
+import type { Storage } from '../api/types';
+import SettingsPage from './SettingsPage.vue';
 
 const GB = 1024 ** 3;
-const copy = (task: string, more: Partial<StoredCopy> = {}): StoredCopy => ({
-  task, title: task, status: 'waiting', workspace: 'w1', name: 'shop', used_at: new Date(Date.now() - 3 * 86_400_000).toISOString(), bytes: GB, here: true, ...more,
-});
-const text = () => document.body.textContent!.replace(/\s+/g, ' ');
+const card = () => textsIn(document.querySelector('section[aria-label="Storage"]')!);
+const toasts = () => useToastStore().toasts.map((t) => t.message);
 
 async function open<Call extends string>(first: Storage, answers?: Answers<Call>) {
   const state = { is: first };
   const server = serve({ 'GET /api/storage': () => state.is }, answers);
-  const pinia = stores();
-  openWorkspace('w1', ['/w/shop']);
-  const page = await show(StorageTab, { pinia });
-  return { ...page, server, state };
+  await show(SettingsPage, { pinia: stores(), at: '/settings?tab=storage' });
+  return { server, state };
 }
 
-it('lists what each task takes, and frees it', async () => {
-  const { state, server } = await open({ copies: [copy('Export', { bytes: 2 * GB }), copy('Import', { here: false, bytes: 1024 })], others: 3 * GB }, {
-    'DELETE /api/storage/Export': () => { state.is = { copies: [copy('Export', { here: false, bytes: 2048 })], others: 0 }; return { status: 'ok' }; },
+it('has one total and frees it all, once the person has read what is lost', async () => {
+  const { state, server } = await open({ bytes: 5 * GB, tasks: 3 }, {
+    'DELETE /api/storage': () => { state.is = { bytes: GB, tasks: 0 }; return { freed: 2, kept: 1 }; },
   });
-  expect(text()).toContain('Working copies5 GB');
-  expect(text()).toContain('Exportshop · last used 3d ago');
-  expect(text()).toContain('Importshop · last used 3d ago · files deleted');
-  expect(text()).toContain('Other workspaces3 GB');
-  expect(document.querySelectorAll('.btn')).toHaveLength(1);
-  expect(control('Free space: Export').title).toBe('Deletes the files, keeps the changes');
-  await press('Free space: Export');
-  expect(server.sent('DELETE /api/storage/Export')).toHaveLength(1);
-  expect(text()).not.toContain('Free space');
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Files deleted. They are restored when the task continues.']);
+  expect(card()).toBe('Storage Working copies Files are deleted after 7 days without use. Changes are kept. 5 GB Free space');
+
+  await press('Free space');
+  expect(useDialogStore().active?.message).toMatch(/Changes are kept.*Files that Git ignores.*are not\./);
+  useDialogStore().dismiss();
+  await settle();
+  expect(server.sent('DELETE /api/storage')).toHaveLength(0);
+
+  await press('Free space');
+  useDialogStore().accept();
+  await expect.poll(card).toContain('1 GB');
+  expect(server.sent('DELETE /api/storage')).toHaveLength(1);
+  expect(toasts()).toEqual(['Files of 2 tasks deleted, 1 skipped']);
+  expect(control('Free space').hasAttribute('disabled'), 'nothing is left to free').toBe(true);
 });
 
-it('offers nothing for a task at work, and says why another one keeps its files', async () => {
-  await open({ copies: [copy('Export', { status: 'in_progress' }), copy('Import')], others: 0 }, {
-    'DELETE /api/storage/Import': new Refusal(409, 'An agent, a review or a preview works with the files of this task now.', 'task_files_in_use'),
-  });
-  expect(document.querySelector('[aria-label="Free space: Export"]')).toBeNull();
-  await press('Free space: Import');
-  expect(useToastStore().toasts.map((t) => t.message).join()).toContain('works with the files of this task now');
+it('tells why nothing was freed', async () => {
+  await open({ bytes: GB, tasks: 1 }, { 'DELETE /api/storage': new Refusal(500, 'Not all files could be deleted. See the server log.', 'storage_not_freed') });
+  await press('Free space');
+  useDialogStore().accept();
+  await expect.poll(toasts).toEqual(['Freeing space failed. Not all files could be deleted. See the server log.']);
+  expect(card()).toContain('1 GB');
 });
 
-it('opens a task, also one of another workspace', async () => {
-  const { router, server } = await open({ copies: [copy('Export'), copy('Index', { workspace: 'w2', name: 'docs' })], others: 0 }, {
-    'POST /api/workspaces/w2/open': aWorkspace('w2', ['/w/docs']),
-    'GET /tasks': [],
-  });
-  await press('Export');
-  expect(router.currentRoute.value.query.task).toBe('Export');
-  expect(server.sent('POST /api/workspaces/w2/open')).toHaveLength(0);
-  await press('Index');
-  expect(server.sent('POST /api/workspaces/w2/open')).toHaveLength(1);
-  expect(router.currentRoute.value.query.task).toBe('Index');
-});
-
-it('shows the largest at first', async () => {
-  await open({ copies: Array.from({ length: 25 }, (_, i) => copy(`Task ${i + 1}`)), others: 0 });
-  expect(text()).not.toContain('Task 21');
-  await press('All 25');
-  expect(text()).toContain('Task 25');
-});
-
-it('says that there is nothing', async () => {
-  await open({ copies: [], others: 0 });
-  expect(text()).toContain('No working copies.');
+it('counts again when the person comes back to the page', async () => {
+  const { state } = await open({ bytes: GB, tasks: 0 });
+  await press('Appearance');
+  state.is = { bytes: 2 * GB, tasks: 1 };
+  await press('This computer');
+  await expect.poll(card).toContain('2 GB');
 });

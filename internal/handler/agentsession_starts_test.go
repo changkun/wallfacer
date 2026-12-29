@@ -136,7 +136,7 @@ func TestChat_CommandAlone(t *testing.T) {
 			t.Errorf("the agent is not told of %q: %q", part, prompt)
 		}
 	}
-	if name := f.session.Sessions().List(false)[0].Name; name != "Explain this project" {
+	if name := f.session.Sessions().List(false)[0].Name; name != "Explain project" {
 		t.Errorf("the chat is called %q", name)
 	}
 }

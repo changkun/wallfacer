@@ -1,11 +1,11 @@
 // What a card of the board says about its task, and what can be done from it. The card and
 // the line of a list draw the same.
 //
-// A card adds to its column and does not repeat it: the notes say what the column does not,
-// the button is the next step, and everything else that can be done is in the menu.
+// What it says is decided in facts.ts. The button is the next step, and everything else that can
+// be done is in the menu.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Task } from '../api/types';
-import { ago, cost, dateTime, duration, instant } from '../lib/format';
+import { cost, dateTime, instant, roughly, wholeMinutes } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
 import { useWay } from '../landing/way';
 import { plainText } from '../lib/plainText';
@@ -19,23 +19,23 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import { mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
-import { usedOf } from '../task/budget';
+import { useTaskActions, type TaskAction } from '../task/actions';
 import { taskName, useDependencies } from '../task/dependencies';
 import { nameOf, titleOf } from '../team/board';
 import { teamNotes } from '../team/here';
 import { useTeamStore } from '../team/team';
 import { originName, placesOf } from '../task/issues';
-import { notesOf, underState, type Note } from '../task/notes';
+import { notesOf, type Note } from '../task/notes';
 import { takenBackBy } from '../task/takeBack';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
 import { COLUMN_OF, SINCE } from './columns';
-import type { Facts } from './branchFacts';
+import type { BranchFacts } from './branchFacts';
+import { factsOf } from './facts';
 import { cardTags } from './tagBadge';
 
-export interface TaskCardProps extends Facts {
+export interface TaskCardProps extends BranchFacts {
   task: Task;
   /** One line of a list, and not a card. */
   row?: boolean;
@@ -57,7 +57,6 @@ export function useTaskCard(props: TaskCardProps) {
   const now = useNow();
   const way = useWay();
   const config = useConfigStore();
-  const { shows } = board;
 
   const name = computed(() => taskName(props.task));
   const naming = computed(() => !props.task.title && !!props.task.title_generating);
@@ -66,21 +65,18 @@ export function useTaskCard(props: TaskCardProps) {
   watch(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : []), (ids) => {
     for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown, and starting asks again. */ });
   }, { immediate: true });
+  const takenBack = computed(() => takenBackBy(props.task, tasks.takingBack));
   const all = steady<Note[]>(() => [
     ...teamNotes(props.task, team, now.value),
     ...(props.task.status === 'committing' ? [standing(props.task)] : []),
     // In the line, its place there is what holds it up.
     ...notesOf(props.task, {
-      now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
+      now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBack.value,
       pull: props.task.status === 'committing' ? undefined : props.pull, look: props.look, turnsAlone: workspace.state?.workspace.turns_alone,
       implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
     }),
   ]);
-  // One of them is read, four are not: the first is why the task needs somebody, and the open task has the others.
-  const every = computed(() => shows('notes'));
-  const notes = computed(() => underState(all.value, props.task.status).slice(0, every.value ? undefined : 1));
-  // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.
-  const late = computed(() => (!every.value && notes.value.length || waitsForHost(props.task) ? 0 : props.behind ?? 0));
+  const facts = steady(() => factsOf(props.task, { notes: all.value, size: props.size, takenBack: !!takenBack.value, large: board.large }));
 
   /** Who wrote it, when that is somebody else. */
   const reporter = computed(() => {
@@ -89,18 +85,18 @@ export function useTaskCard(props: TaskCardProps) {
     return view && wrote && wrote !== view.you ? { name: nameOf(view, wrote), title: `Created by ${titleOf(view, wrote)}` } : null;
   });
 
-  const running = computed(() => previews.of(props.task.id));
-  const app = computed(() => (running.value && (every.value || !(notes.value.length || late.value)) ? leastOf(running.value) : undefined));
+  // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.
+  const late = computed(() => (board.large && !waitsForHost(props.task) ? props.behind ?? 0 : 0));
 
-  /** What its agent does now, and for how long the task has been at it. */
-  const live = computed(() => {
-    const { status, steps, hooks, is_test_run, started_at, updated_at } = props.task;
-    if (status !== 'in_progress') return '';
-    const step = hooks?.findLast((r) => !r.outcome) ?? steps?.findLast((s) => !s.outcome);
-    const from = instant(started_at ?? updated_at);
-    return [step?.name || (is_test_run ? 'Testing' : 'Implementing'), duration(Math.max(0, now.value - from))].join(' · ');
+  const running = computed(() => previews.of(props.task.id));
+  const app = computed(() => (running.value && (board.large || !facts.value.notes.length) ? leastOf(running.value) : undefined));
+
+  /** What is done now and for how long, in whole minutes, so that the card is drawn only once in each. */
+  const live = steady(() => {
+    const { doing } = facts.value;
+    return doing ? `${doing.text} · ${wholeMinutes(Math.max(0, now.value - instant(doing.since)))}` : '';
   });
-  const model = steady(() => (shows('model') ? modelMark(config.server, props.task) : undefined));
+  const model = steady(() => (board.tells('model') ? modelMark(config.server, props.task) : undefined));
 
   const text = computed(() => {
     const { status, result, prompt, title } = props.task;
@@ -109,31 +105,30 @@ export function useTaskCard(props: TaskCardProps) {
     // Without a title, the first line stands in its place.
     return plainText(title ? prompt : prompt.trim().split('\n').slice(1).join('\n'));
   });
-  /** Also where the filter has found something in it that the title does not have. */
-  const excerpt = computed(() => (shows('text') || board.asked.words.some((w) => !name.value.toLowerCase().includes(w.toLowerCase())) ? text.value : ''));
-  const tags = computed(() => (!shows('tags') ? [] : cardTags(props.task.tags ?? [], board.view.order === 'impact' && props.task.status === 'backlog')));
+  /** The filter has found something that the title does not have. */
+  const foundBelow = computed(() => board.asked.words.some((w) => !name.value.toLowerCase().includes(w.toLowerCase())));
+  const excerpt = computed(() => (board.large || foundBelow.value ? text.value : facts.value.words?.text ?? ''));
+  const tags = computed(() => cardTags(props.task.tags ?? [], board.view.order === 'impact' && props.task.status === 'backlog').filter((t) => board.tellsTag(t.rawTag, props.task.tags ?? [])));
 
   /** The issue or the error that it is for. */
   const origin = computed(() => props.task.about && { ...props.task.about, name: originName(props.task.about, placesOf(workspace.state)) });
-  const project = computed(() => (shows('project') ? projects.nameBeside(props.task.project) : ''));
-  const spec = computed(() => (shows('spec') ? props.task.spec_source_path?.split('/').at(-1)?.replace(/\.md$/, '') ?? '' : ''));
+  const project = computed(() => (board.tells('project') ? projects.nameBeside(props.task.project) : ''));
+  const spec = computed(() => (board.large ? props.task.spec_source_path?.split('/').at(-1)?.replace(/\.md$/, '') ?? '' : ''));
 
   const since = computed(() => {
     const { status, created_at, updated_at, started_at } = props.task;
     const column = COLUMN_OF[status];
     return { at: column === 'backlog' ? created_at : column === 'progress' ? started_at ?? updated_at : updated_at, what: SINCE[column] };
   });
-  // A task at work says for how long, and not since when.
-  const age = steady(() => (shows('time') && !live.value ? { text: ago(since.value.at, now.value), title: `${since.value.what} ${dateTime(since.value.at)}` } : null));
-  const size = computed(() => (shows('size') ? props.size : undefined));
+  const dated = computed(() => `${since.value.what} ${dateTime(since.value.at)}`);
+  /** For how long the task has waited for the person. */
+  const waited = steady(() => (facts.value.waits ? roughly(now.value - instant(since.value.at)) : ''));
 
-  const spent = computed(() => (shows('cost') && !exceeded.value.some((p) => p.of === 'cost') && props.task.usage.cost_usd ? cost(props.task.usage.cost_usd) : ''));
-  // A budget is on the card once it is used up. The open task shows it from the beginning.
-  const exceeded = computed(() => (['in_progress', 'waiting', 'failed'].includes(props.task.status) ? usedOf(props.task).filter((p) => p.over) : []));
+  const spent = computed(() => (board.large && props.task.usage.cost_usd ? cost(props.task.usage.cost_usd) : ''));
 
   const main = computed(() => {
-    const id = mainActionFor(props.task);
-    return id && { id, ...actions.named(props.task, id) };
+    const { step } = facts.value;
+    return step && { id: step, ...actions.named(props.task, step) };
   });
   const offered = steady(() => actions.offered(props.task));
   // A task that is over needs no next step; running it again is in the menu.
@@ -161,5 +156,5 @@ export function useTaskCard(props: TaskCardProps) {
   });
   onBeforeUnmount(() => clearTimeout(calm));
 
-  return { board, actions, name, naming, notes, late, reporter, app, live, model, excerpt, tags, origin, project, spec, size, age, spent, exceeded, main, menu, onKeydown, fresh };
+  return { board, actions, name, naming, facts, late, reporter, app, live, model, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh };
 }

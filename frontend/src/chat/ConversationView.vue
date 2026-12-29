@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// One chat: what was said in it, what waits, and the field for the next
-// message. The Chat page and the window show it. The
-// messages scroll beneath the field; a chat in which nothing was said begins with
-// a question and the field below it.
+// One chat: what was said in it, what waits, and the field for the next message. The Chat page
+// and the window show it. The messages scroll beneath the field. A chat in which nothing was said
+// begins on the page with the work that needs the person, and else with a question and the field
+// below it.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { filesOf, unsent } from '../attachments/files';
@@ -20,6 +20,8 @@ import { useFollowedEnd } from '../ui/followedEnd';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useGlide } from '../ui/motion';
+import { useSpecLink } from '../plan/useSpecLink';
+import { useTaskStore } from '../stores/tasks';
 import { useWorkNow } from '../task/now';
 import WorkNow from '../task/WorkNow.vue';
 import { useAbout, useSpecNames } from './about';
@@ -42,15 +44,17 @@ const props = withDefaults(defineProps<{
   visible?: boolean;
   /** What an empty chat asks. */
   start?: string;
-  /** Whether the tasks that need the person and those at work are below the field of an empty chat. */
+  /** Whether an empty chat begins with the tasks that need the person and those at work. */
   home?: boolean;
 }>(), { visible: true });
+const emit = defineEmits<{ sent: [] }>();
 
 const chats = useChatStore();
 const prefs = useChatPrefs();
 const commands = useCommands();
 const about = useAbout(() => props.chat);
 const { nameOf } = useSpecNames();
+const specLink = useSpecLink();
 const now = useNow();
 const route = useRoute();
 
@@ -70,7 +74,10 @@ const newSpec = computed(() => isNewSpec(chats.kept(props.chat).text));
 const writing = computed(() => !!chats.kept(props.chat).text || chats.kept(props.chat).files.length > 0);
 
 const { needs, atWork } = useWorkNow();
-const hasWork = computed(() => props.home && (needs.value.length > 0 || atWork.value.length > 0));
+const tasks = useTaskStore();
+const beginsWithWork = computed(() => empty.value && props.home && (needs.value.length > 0 || atWork.value.length > 0));
+/** The field is at the foot below the work, and in the middle without any. Until that is known it is not seen, so that it does not move. */
+const asksForWork = computed(() => empty.value && props.home && !tasks.loaded && !tasks.error && !tasks.tasks.length);
 
 const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e.turn && proposes(e.turn.answer)));
 
@@ -95,7 +102,12 @@ onBeforeUnmount(() => sizes?.disconnect());
 
 // The field goes from the middle to the foot with the first message. On a phone it is there already.
 const phone = useMedia(PHONE);
-useGlide(scroller, 'field', () => String(empty.value));
+const inTheMiddle = computed(() => empty.value && !beginsWithWork.value);
+useGlide(scroller, 'field', () => String(inTheMiddle.value));
+function sent() {
+  emit('sent');
+  void follow();
+}
 
 // --- Changes -------------------------------------------------------------------
 
@@ -118,9 +130,10 @@ defineExpose({ focus: () => composer.value?.focus() });
 </script>
 
 <template>
-  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }">
+  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--middle': inTheMiddle, 'talk--unknown': asksForWork }">
+    <WorkNow v-if="beginsWithWork" class="talk__line talk__work" />
     <!-- A new spec has its own question, in the field. This one leaves its room. -->
-    <h2 v-if="empty && start" class="talk__line talk__title" :style="{ visibility: newSpec ? 'hidden' : undefined }">{{ start }}</h2>
+    <h2 v-else-if="empty && start" class="talk__line talk__title" :style="{ visibility: newSpec ? 'hidden' : undefined }">{{ start }}</h2>
     <div v-show="!empty" class="talk__log" tabindex="0" role="log" aria-label="Messages">
       <div ref="content" class="talk__line talk__content">
         <LoadState :of="talk.history" failed="The messages could not be loaded.">
@@ -129,7 +142,7 @@ defineExpose({ focus: () => composer.value?.focus() });
               {{ entry.text }} <RouterLink v-if="entry.tasks.length" class="link" :to="newTasks(entry.tasks).to">{{ newTasks(entry.tasks).label }}</RouterLink>
             </p>
             <div v-else-if="entry.who === 'person'" class="talk__said">
-              <span v-if="entry.spec && !isNewSpec(entry.text)" class="talk__about">Context: {{ nameOf(entry.spec) }}</span>
+              <span v-if="entry.spec && !isNewSpec(entry.text)" class="talk__about">Context: <RouterLink class="link" :to="specLink(entry.spec)">{{ nameOf(entry.spec) }}</RouterLink></span>
               <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="commands.said(entry.text)" />
               <FileList class="talk__files" label="Attachments" :files="filesOf(chatFiles(chat), entry.files)" />
             </div>
@@ -151,16 +164,15 @@ defineExpose({ focus: () => composer.value?.focus() });
       </div>
     </div>
     <AtFoot v-slot="{ there }">
-      <div ref="foot" :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'frost frost--foot': !empty }">
+      <div ref="foot" :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'frost frost--foot': !inTheMiddle }">
         <div class="talk__line talk__write">
           <WaitingList :chat="chat" @edit="composer?.focus()" />
-          <ChatComposer ref="composer" :chat="chat" @sent="follow" />
+          <ChatComposer ref="composer" :chat="chat" @sent="sent" />
         </div>
       </div>
     </AtFoot>
-    <WorkNow v-if="empty && hasWork" class="talk__line talk__start" />
     <ChatStart
-      v-else-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value" :writing="writing"
+      v-if="inTheMiddle && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value" :writing="writing"
       @begin="(text) => composer?.start(text)" @send="(text) => composer?.say(text)"
     />
   </div>
@@ -227,12 +239,20 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk__foot--there > .talk__write {
   padding: 0;
 }
+.talk--unknown > * {
+  opacity: 0;
+}
+/* What is in its rows stands in line with the field, and their ground reaches beyond it. */
+.talk__work {
+  flex: 1 0 auto;
+  padding: 24px calc(var(--side) - 10px);
+}
 /* In an empty chat the field stands a little above the middle. */
-.talk--empty::before {
+.talk--middle::before {
   content: "";
   flex: 1 1 0;
 }
-.talk--empty::after {
+.talk--middle::after {
   content: "";
   flex: 1.4 1 0;
 }
@@ -240,8 +260,12 @@ defineExpose({ focus: () => composer.value?.focus() });
   justify-content: flex-end;
 }
 .talk__title,
+.talk__work,
 .talk__start {
   animation: fade var(--dur-in) var(--ease-fluid);
+}
+.talk__start {
+  padding: 0 calc(var(--side) - 6px);
 }
 .talk__title {
   padding: 24px calc(var(--side) + 2px) 18px;

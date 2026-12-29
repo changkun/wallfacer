@@ -299,6 +299,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		workspaces:   b.Folders(),
 		places:       b.readySpecPlaces(ctx),
 		pages:        b.pages(),
+		drawings:     b.drawings().CopyFor(message.Thread),
 		usageKey:     b.key,
 		lands: func(ctx context.Context, folder string) shipchoice.Land {
 			return b.landsFromHere(ctx, folder, b.record().ShippingFor(folder).Land)
@@ -451,7 +452,9 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 func (h *Handler) instructionsOf(ctx context.Context, t *agentTurn) agentsession.Instructions {
 	about := aboutTask(ctx, h.runner.Prompts(), t.store, t.pinnedTask)
 	if t.pinnedTask == "" {
-		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.places), agentsession.Instruction{About: "pages", Text: t.pages.Tell()})
+		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.places),
+			agentsession.Instruction{About: "pages", Text: t.pages.Tell()},
+			agentsession.Instruction{About: "drawings", Text: t.drawings.Tell()})
 	}
 	return append(about,
 		agentsession.AboutFolders(t.workspaces),

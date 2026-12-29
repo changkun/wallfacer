@@ -176,8 +176,8 @@ func TestCloseIssues_RefusedForGood(t *testing.T) {
 		says  string
 	}{
 		"a key that only reads":  {field: "issueUpdate", how: lineartest.Forbidden, says: "The Linear API key needs read and write access."},
-		"a key that has ended":   {how: lineartest.WrongKey, says: "Linear rejected the saved API key. Enter a new one in Settings › Linear."},
-		"no key":                 {alone: true, says: "Linear is not connected. Connect it in Settings › Linear."},
+		"a key that has ended":   {how: lineartest.WrongKey, says: "Linear rejected the saved API key. Enter a new one in Settings › Connections."},
+		"no key":                 {alone: true, says: "Linear is not connected. Connect it in Settings › Connections."},
 		"a change that is wrong": {field: "issueUpdate", how: lineartest.Refusal{Status: 200, Type: "invalid input", Code: "INPUT_ERROR"}, says: "Linear rejected the request."},
 	} {
 		t.Run(name, func(t *testing.T) {
