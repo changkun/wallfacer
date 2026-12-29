@@ -18,9 +18,9 @@ defineProps<{ /** Only the mark. */ folded?: boolean }>();
 .brand-home {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: max(28px, var(--touch));
-  padding: 0 8px;
+  gap: var(--gap-inline);
+  min-height: var(--h-control);
+  padding: 0 var(--row-reach);
   border-radius: var(--r-sm);
   color: var(--ink);
   font-weight: var(--fw-medium);

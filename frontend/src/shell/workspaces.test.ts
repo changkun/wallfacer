@@ -57,7 +57,7 @@ describe('the list of workspaces', () => {
     serve({ 'GET /api/workspaces': { workspaces: [mine, club, empty] }, 'GET /api/organizations': joined([anOrganization(), chess()]) });
     await menu();
     const search = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
-    const groups = () => [...document.querySelectorAll('.workspace-panel [role="group"]')].map((g) => [g.getAttribute('aria-label'), ...[...g.querySelectorAll('.workspace-label')].map(wordsOf)]);
+    const groups = () => [...document.querySelectorAll('.workspace-panel [role="group"]')].map((g) => [g.getAttribute('aria-label'), ...[...g.querySelectorAll('.list-row__name')].map(wordsOf)]);
     expect(groups()).toEqual([['Chess club', 'site'], ['Only you', 'app', 'old']]);
     // The arrows go the same way.
     await key(search, 'ArrowDown');

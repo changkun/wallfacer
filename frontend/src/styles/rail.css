@@ -1,7 +1,8 @@
 /* --- Rail ---
-   The rail lies on the deep ground, which alone tells it from the page. Its rows are
-   32px high, a plain icon and a name in medium weight and the second grey; the page
-   that is open has a fill and the full ink.
+   The rail lies on the deep ground, which alone tells it from the page. Everything in it is
+   a row of one height with one line for the marks and one for the words: the workspace, the
+   search, the pages, what runs and the menu at the foot. The page that is open has a fill
+   and the full ink.
    See specs/shared/console-redesign/shell.md. */
 .app-rail {
   position: relative;
@@ -63,17 +64,16 @@
 .nav-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--gap-inline);
   width: 100%;
   min-height: var(--h-control);
-  padding: 0 10px;
+  padding: 0 var(--row-reach);
   border: none;
   border-radius: var(--r-sm);
   background: transparent;
   color: var(--ink-2);
   font: inherit;
   font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -89,6 +89,7 @@
 .nav-btn.active {
   background: none;
   color: var(--ink);
+  font-weight: var(--fw-medium);
 }
 .nav-ico {
   display: flex;
@@ -108,7 +109,7 @@
 }
 .nav-key {
   flex: none;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .app-rail--fold .nav-btn {
