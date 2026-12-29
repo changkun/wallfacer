@@ -7,21 +7,23 @@ import { call } from '../../stores/call';
 import { useAction } from '../../ui/action';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import LoadState from '../../ui/LoadState.vue';
-import { questionOf } from '../notes';
+import { useTaskActions } from '../actions';
 import CheckList from './CheckList.vue';
 import { isOpen, toFix, type Check, type Standing } from './checks';
 import { useHookChecks } from './hookChecks';
 import OpenSection from './OpenSection.vue';
-import { askedIn } from './question';
 import { useRequirementChecks } from './requirementChecks';
 import RunAgain from './RunAgain.vue';
+import { useToSettle } from './toSettle';
 
 const props = defineProps<{ task: TaskRecord }>();
 /** The person answers the question of the agent. */
 const emit = defineEmits<{ reply: [] }>();
 
-const task = () => props.task;
-const sources = [useRequirementChecks(task), useHookChecks(task)];
+const now = () => props.task;
+const sources = [useRequirementChecks(now), useHookChecks(now)];
+const toSettle = useToSettle(now);
+const actions = useTaskActions();
 
 /** Nothing can be checked yet, so there are the requirements alone. */
 const ahead = computed(() => props.task.status === 'backlog');
@@ -30,14 +32,8 @@ const title = computed(() => (ahead.value ? 'Requirements' : waiting.value ? 'Op
 
 const ORDER: Standing[] = ['failed', 'unclear', 'running'];
 const all = computed(() => sources.flatMap((s) => s.checks.value));
-const open = computed((): Check[] => {
-  if (ahead.value) return all.value;
-  const name = questionOf(props.task);
-  return [
-    ...(name ? [{ key: 'question', name, text: askedIn(props.task.result)?.question, standing: 'unclear' as const, word: '', asks: true }] : []),
-    ...all.value.filter(isOpen).sort((a, b) => ORDER.indexOf(a.standing!) - ORDER.indexOf(b.standing!)),
-  ];
-});
+const open = computed((): Check[] => (ahead.value ? all.value
+  : [...toSettle.value, ...all.value.filter(isOpen).sort((a, b) => ORDER.indexOf(a.standing!) - ORDER.indexOf(b.standing!))]));
 
 const COUNTED: Partial<Record<Standing, string>> = { passed: 'passed', shown: 'proven' };
 const list = markRaw(CheckList);
@@ -76,6 +72,7 @@ const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) 
     <CheckList v-else-if="open.length" :checks="open" :label="title" :plain="ahead">
       <template #step="{ check }">
         <button v-if="check.asks" type="button" class="btn quiet lead" @click="emit('reply')">Reply</button>
+        <button v-else-if="check.step" type="button" class="btn quiet lead" :title="check.step.title" :disabled="actions.busy(task)" @click="actions.run(task, check.step.id)">{{ check.step.label }}</button>
         <button v-else-if="waiting && check.fix" type="button" class="btn quiet lead" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
         <RunAgain v-else-if="check.again" class="lead" :again="check.again" />
       </template>

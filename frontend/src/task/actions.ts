@@ -28,6 +28,7 @@ import type { MenuItem } from '../ui/AppMenu.vue';
 import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
 import { isCutOff, isRefused, isStopping, leavesOpen } from './notes';
+import { pause } from './messages';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
@@ -73,6 +74,9 @@ export const ACCEPT: Record<Way, Named> = {
   pull: { label: 'Create pull request', icon: 'pull' },
   update: { label: 'Update pull request', icon: 'pull' },
 };
+
+/** What it is called once the way to the branch was stopped. */
+const AGAIN: Record<Way, string> = { merge: 'Retry merge', pull: 'Retry', update: 'Retry' };
 
 type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'hooks' | 'asked' | 'routine_enabled' | 'evidence' | 'result'>;
 
@@ -159,6 +163,11 @@ export function useTaskActions() {
 
   /** What an action is called for a task. */
   const named = (task: Parameters<typeof way>[0], what: TaskAction): Named => (what === 'done' ? ACCEPT[way(task)] : TASK_ACTIONS[what]);
+
+  const acceptAgain = (task: Parameters<typeof way>[0]) => ({ label: AGAIN[way(task)], title: ACCEPT[way(task)].title ?? ACCEPT[way(task)].label });
+
+  /** Why its agent does not go on by itself, by the limit of the workspace, or nothing. */
+  const pauseOf = (task: Parameters<typeof pause>[0]) => pause(task, workspace.state?.workspace.turns_alone ?? 0);
 
   /** Whether a rule has the work land otherwise than the workspace has chosen, and has exceptions. */
   const landsByRule = (task: State) => {
@@ -308,5 +317,5 @@ export function useTaskActions() {
     return (what === 'archive' || what === 'delete' ? away : here).run(task, what, { ...said, ...more });
   }
 
-  return { run, busy, offered, named, otherReviews, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
+  return { run, busy, offered, named, acceptAgain, pauseOf, otherReviews, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
 }

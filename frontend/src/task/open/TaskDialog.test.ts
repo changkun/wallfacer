@@ -64,7 +64,7 @@ describe('the open task', () => {
     await open({ landing: { accepted_at: '', stop } });
     expect(says()).toContain('Push rejected');
     expect(says()).toContain(stop.text);
-    expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
+    expect(says()).toContain(stop.detail);
   });
 
   it('names its branch once it is at the host, where git finds it', async () => {
@@ -593,8 +593,9 @@ describe('messages of other tasks', () => {
 
   it('wait for the person after some turns', async () => {
     await open({ inbox: [question], alone: 5 }, {}, 'overview');
-    expect(unread()).toContain('Paused after 5 turns. Sent with your next message.');
-    expect(document.querySelector('.open-task__notes')!.textContent).toBe('Paused after 5 turns');
+    expect(unread()).toContain('Sent with your next message.');
+    expect(says().split('Paused after 5 turns')).toHaveLength(2);
+    expect(control('Resume', document.querySelector('[aria-label="Open"]')!)).toBeTruthy();
   });
 
   it('say whom the task waits for', async () => {

@@ -4,6 +4,7 @@
 import type { Component, ComputedRef } from 'vue';
 import type { LogoName } from '../../ui/logos';
 import type { Resource } from '../../ui/resource';
+import type { TaskAction } from '../actions';
 
 /**
  * How a check stands. `passed` and `failed` are for what Wallfacer has run itself; what an agent
@@ -35,12 +36,16 @@ export interface Check {
   picture?: string;
   /** What a press on the line opens below it. Without it the line does not open. */
   opens?: { is: Component; props: Record<string, unknown> };
+  /** What stands below the line without a press, because the person needs it to decide. */
+  below?: { is: Component; props: Record<string, unknown> };
   /** What is wrong, in words that the agent is sent to put it right. */
   fix?: string;
   /** Checks it again, where the agent can do nothing about it. */
   again?: () => Promise<unknown>;
   /** It is a question to the person. */
   asks?: boolean;
+  /** What can be done with the task that settles it, by the name that it has here. */
+  step?: { id: TaskAction; label: string; title?: string };
 }
 
 export interface CheckSource {
