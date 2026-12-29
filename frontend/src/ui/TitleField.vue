@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// The name of what is written in a window, above its text and without a frame. While it is
-// empty it shows what takes its place.
-defineProps<{ label: string; placeholder?: string }>();
+// The name of what is written in a window, above its text and without a frame.
+defineProps<{ label: string }>();
 const title = defineModel<string>({ required: true });
 </script>
 
 <template>
-  <input v-model="title" type="text" class="title-field" :aria-label="label" :placeholder="placeholder || label" autocomplete="off">
+  <input v-model="title" type="text" class="title-field" :aria-label="label" :placeholder="label" autocomplete="off">
 </template>
 
 <style scoped>
