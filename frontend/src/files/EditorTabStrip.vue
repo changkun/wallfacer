@@ -50,7 +50,7 @@ async function onKey(e: KeyboardEvent, id: string) {
         <span v-if="tabs.isDirty(tab.path)" class="editor-tab__said">, not saved</span>
       </button>
       <button
-        type="button" class="editor-tab__close" tabindex="-1" :aria-label="`Close ${tabs.labelFor(tab)}`"
+        type="button" class="reach editor-tab__close" tabindex="-1" :aria-label="`Close ${tabs.labelFor(tab)}`"
         :title="tabs.isDirty(tab.path) ? 'Close (not saved)' : 'Close'" @click="tabs.close(tab.path)"
       ><span class="editor-tab__dot" /><AppIcon name="close" :size="12" /></button>
     </div>
@@ -75,8 +75,8 @@ async function onKey(e: KeyboardEvent, id: string) {
   display: flex;
   align-items: center;
   max-width: min(220px, 100%);
-  height: 28px;
-  padding-right: 4px;
+  height: max(28px, var(--touch));
+  padding-right: max(4px, var(--touch) / 2 - 9px);
   border-radius: var(--r-sm);
   color: var(--ink-3);
   transition: color var(--dur-hover), background var(--dur-hover);

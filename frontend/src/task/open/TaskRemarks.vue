@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import type { Task } from '../../api/types';
 import { call } from '../../stores/call';
+import { PHONE, useMedia } from '../../lib/useSize';
 import { here } from '../../stores/openWorkspace';
 import { takesMessages } from '../messages';
 import { passedOn, useFresh, type Said } from '../remarks';
@@ -27,9 +28,11 @@ const nameOf = (r: { person?: string; name?: string }) => (r.person ? r.name || 
 const said = computed<Said[]>(() => remarks.value.map((r) => ({ id: r.id, name: nameOf(r), text: r.text, sent: r.sent, fresh: fresh.value.has(r.id) })));
 const ofOthers = computed(() => new Set(remarks.value.filter((r) => r.person).map((r) => r.id)));
 
+// The foot of a phone has the field for the agent, until somebody asks for this one.
+const phone = useMedia(PHONE);
 const words = computed(() => (props.task.shared
   ? { label: 'Message to the team', placeholder: 'Message the team', readers: 'Visible to everyone on this board, not to the agent.', opener: 'Message the team' }
-  : { label: 'Reply to the team', placeholder: 'Reply', readers: 'Visible to your organization, not to the agent.' }));
+  : { label: 'Reply to the team', placeholder: 'Reply', readers: 'Visible to your organization, not to the agent.', opener: phone.value ? 'Reply' : undefined }));
 
 const replies = useReplyStore();
 function pass(s: Said) {

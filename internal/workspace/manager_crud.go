@@ -282,14 +282,12 @@ func (m *Manager) NoteOpened(id string) error {
 type Switches struct {
 	Autoimplement *bool
 	Autosubmit    *bool
-	Autosync      *bool
 	Repair        *bool
-	Revise        *bool
 }
 
 // Switches returns the stored switches of the workspace.
 func (w Workspace) Switches() Switches {
-	return Switches{w.Autoimplement, w.Autosubmit, w.Autosync, w.Repair, w.Revise}
+	return Switches{w.Autoimplement, w.Autosubmit, w.Repair}
 }
 
 // SetSwitches stores the switches that are set in s for a workspace.
@@ -297,9 +295,7 @@ func (m *Manager) SetSwitches(id string, s Switches) error {
 	_, err := m.change(id, func(ws *Workspace) error {
 		ws.Autoimplement = cmp.Or(s.Autoimplement, ws.Autoimplement)
 		ws.Autosubmit = cmp.Or(s.Autosubmit, ws.Autosubmit)
-		ws.Autosync = cmp.Or(s.Autosync, ws.Autosync)
 		ws.Repair = cmp.Or(s.Repair, ws.Repair)
-		ws.Revise = cmp.Or(s.Revise, ws.Revise)
 		return nil
 	})
 	return err

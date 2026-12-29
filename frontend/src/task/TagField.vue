@@ -50,7 +50,7 @@ function onKeydown(e: KeyboardEvent) {
     <div class="tag-field">
       <span v-for="tag in tags" :key="tag" class="chip">
         <span class="chip__text">{{ tag }}</span>
-        <button type="button" class="chip__remove" :aria-label="`Remove tag ${tag}`" @click="tags = tags.filter((t) => t !== tag)"><AppIcon name="close" :size="11" /></button>
+        <button type="button" class="reach chip__remove" :aria-label="`Remove tag ${tag}`" @click="tags = tags.filter((t) => t !== tag)"><AppIcon name="close" :size="11" /></button>
       </span>
       <input v-model="text" type="text" class="tag-field__input" aria-label="Add tag" placeholder="Add tag" autocomplete="off" @input="onInput" @keydown="onKeydown">
     </div>

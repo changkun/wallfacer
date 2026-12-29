@@ -87,7 +87,7 @@ func newToposPinnedTask(t *testing.T, s *store.Store, prompt string) *store.Task
 func saveTurn(t *testing.T, s *store.Store, task *store.Task) {
 	t.Helper()
 	did := store.TurnOutput{Events: []byte(`{"kind":"assistant","text":"Starting work"}` + "\n")}
-	if err := s.SaveTurnOutput(t.Context(), task.ID, 1, did); err != nil {
+	if err := s.SaveTurnOutput(task.ID, 1, did); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -155,50 +155,7 @@ func readBytes(t *testing.T, path string) []byte {
 	return data
 }
 
-// TestRunTestRun_ToposPinnedTask asserts a test run of a topos-pinned task
-// reaches a verdict: the harness that did the work tests it, like every other.
-func TestRunTestRun_ToposPinnedTask(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	s, r := setupRunnerWithCmd(t, []string{repo}, fakeCmdScript(t, "", 1)) // a program would fail
-	envFile, _ := scriptedModel(t, "**PASS**\n"+`{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Ran the tests","summary":"All passed"}]}`)
-	r.envFile = envFile
-	ctx := context.Background()
-	task := newToposPinnedTask(t, s, "verify the health endpoint")
-
-	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-
-	r.Test(task.ID, "verify the implementation")
-	r.backgroundWg.Wait()
-
-	after, err := s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if after.Status != store.TaskStatusWaiting {
-		t.Fatalf("status = %q, want waiting after a test run", after.Status)
-	}
-	if after.LastTestResult != "pass" {
-		t.Errorf("last_test_result = %q, want pass", after.LastTestResult)
-	}
-	oversight, err := s.GetTestOversight(task.ID)
-	if err != nil {
-		t.Fatalf("GetTestOversight: %v", err)
-	}
-	if oversight.Status != store.OversightStatusReady {
-		t.Fatalf("test oversight status = %q (error: %s), want ready", oversight.Status, oversight.Error)
-	}
-	if len(oversight.Phases) != 1 || oversight.Phases[0].Title != "Ran the tests" {
-		t.Errorf("test oversight phases = %+v, want the in-process model's single phase", oversight.Phases)
-	}
-}
-
-// TestGenerateOversight_ToposPinnedTask asserts both oversight variants produce
+// TestGenerateOversight_ToposPinnedTask asserts the oversight is
 // a summary for a topos-pinned task that has turn output: the role runs
 // in-process and the phases are the ones the model returned.
 func TestGenerateOversight_ToposPinnedTask(t *testing.T) {
@@ -222,15 +179,4 @@ func TestGenerateOversight_ToposPinnedTask(t *testing.T) {
 		t.Errorf("oversight phases = %+v, want the in-process model's single phase", oversight.Phases)
 	}
 
-	r.GenerateTestOversight(task.ID, 0)
-	testOversight, err := s.GetTestOversight(task.ID)
-	if err != nil {
-		t.Fatalf("GetTestOversight: %v", err)
-	}
-	if testOversight.Status != store.OversightStatusReady {
-		t.Fatalf("test oversight status = %q (error: %s), want ready", testOversight.Status, testOversight.Error)
-	}
-	if len(testOversight.Phases) != 1 || testOversight.Phases[0].Title != "Explored codebase" {
-		t.Errorf("test oversight phases = %+v, want the in-process model's single phase", testOversight.Phases)
-	}
 }

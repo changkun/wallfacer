@@ -207,20 +207,6 @@ func TestTaskChange_RunsAgain(t *testing.T) {
 	}
 }
 
-// A move starts no agent for a task that waits, also not for one that is still marked as being
-// tested: nobody would work on it.
-func TestTaskChange_StoppedTestNeedsAnAction(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
-	must(t, a.s.UpdateTaskTestRun(t.Context(), id, true, ""))
-	started := a.r.started()
-	wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusConflict, `"code":"task_start_needs_action"`)
-	if a.r.started() != started || a.status(t, id) != store.TaskStatusWaiting {
-		t.Errorf("status = %s with %d more agents, want it to wait", a.status(t, id), a.r.started()-started)
-	}
-}
-
 // The time a task waits for its user is over when the user retries it.
 func TestTaskChange_RetryEndsTheWaiting(t *testing.T) {
 	t.Parallel()

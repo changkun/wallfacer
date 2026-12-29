@@ -4,7 +4,9 @@
 import { nextTick, onMounted, ref } from 'vue';
 import { fileSource } from '../chat/mentions';
 import { useAction } from '../ui/action';
+import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import SendButton from '../ui/SendButton.vue';
 
 const props = withDefaults(defineProps<{
   label: string;
@@ -43,15 +45,17 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <form class="comment-form" @submit.prevent="submit" @keydown="onKeydown">
-    <MarkdownField ref="field" v-model="text" :rows="2" small :sources="[fileSource]" :label="label" :placeholder="placeholder ?? label">
-      <span class="comment-form__gap" />
-      <slot />
-      <button v-if="undo" type="button" class="btn quiet" @click="emit('undo')">{{ undo }}</button>
-      <button type="submit" class="btn sm" :disabled="!text.trim() || action.busy()">{{ verb }}</button>
-    </MarkdownField>
-    <p v-if="action.error.value" role="alert">{{ action.error.value }}</p>
-  </form>
+  <AtFoot v-slot="{ there }" :about="label" :leave="undo" @leave="emit('undo')">
+    <form class="comment-form" @submit.prevent="submit" @keydown="onKeydown">
+      <MarkdownField ref="field" v-model="text" :rows="2" small :sources="[fileSource]" :label="label" :placeholder="placeholder ?? label">
+        <span class="comment-form__gap" />
+        <slot />
+        <button v-if="undo && !there" type="button" class="btn quiet" @click="emit('undo')">{{ undo }}</button>
+        <SendButton type="submit" :label="verb" :disabled="!text.trim()" :busy="action.busy()" />
+      </MarkdownField>
+      <p v-if="action.error.value" role="alert">{{ action.error.value }}</p>
+    </form>
+  </AtFoot>
 </template>
 
 <style scoped>

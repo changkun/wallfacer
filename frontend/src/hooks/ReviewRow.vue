@@ -25,8 +25,8 @@ const methods = computed(() => [{ value: OFF, label: 'Off' }, ...REVIEWS.map(({ 
 
 /** What a debate may use at most. Without a number it is what is usual, which the field shows. */
 const LIMITS = [
-  { id: 'rounds', label: 'Rounds', max: 20, usual: count(1) },
-  { id: 'tokens', label: 'Token limit', max: undefined, usual: count(50_000) },
+  { id: 'rounds', label: 'Rounds', usual: count(1) },
+  { id: 'tokens', label: 'Token limit', usual: count(50_000) },
 ] as const;
 
 const saving = useAction((hook?: Hook) => props.save(hook), { failed: 'The review was not saved.', inline: true });
@@ -67,7 +67,7 @@ async function remove(at: number) {
       </div>
       <template v-if="hook.review === 'debate'">
         <NumberSetting
-          v-for="l in LIMITS" :key="l.id" class="review-row__option" :label="l.label" :value="hook[l.id]" :min="1" :max="l.max" :fallback="l.usual"
+          v-for="l in LIMITS" :key="l.id" class="review-row__option" :label="l.label" :value="hook[l.id]" :min="1" :fallback="l.usual"
           :save="(n) => save(changed({ [l.id]: n }))" :clear="() => save(changed({ [l.id]: 0 }))"
         />
       </template>

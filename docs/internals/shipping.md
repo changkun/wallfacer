@@ -53,11 +53,11 @@ A task stores for each repository the commits before and at the end of its work 
 
 ## What the Watcher Does
 
-`lookAtHost` in `internal/handler/automation_host.go` looks every two minutes at each repository that has work in a pull request, or for which `repair` or `revise` is on.
+`lookAtHost` in `internal/handler/automation_host.go` looks every two minutes at each repository that has work in a pull request, or for which `repair` is on.
 
 1. **It follows pull requests**, whatever the switches say, because the work in them was accepted. One that was merged or closed puts its task back into the line, and the landing that follows asks the host itself what became of it. The watcher only wakes it.
 2. **It merges** those that merge themselves, see below.
-3. **It writes to the agents**, as far as the two switches allow. See [What the Host Says](automation.md#what-the-host-says).
+3. **It writes to the agents**, when `repair` is on. See [What the Host Says](automation.md#what-the-host-says).
 
 The lock `telling` of the board is held for each repository meanwhile, and by the routes behind **Fix it**, **Send to agent** and **Continue in a task**. Two of them therefore never make two tasks for the same thing.
 

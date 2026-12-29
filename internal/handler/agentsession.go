@@ -18,8 +18,6 @@ var (
 		"This chat does not exist or was deleted.")
 	failChatBusy = newFailure(http.StatusConflict, "chat_busy",
 		"The agent is still replying. Wait for it or stop it, then try again.")
-	failAgentElsewhere = newFailure(http.StatusConflict, "chat_agent_elsewhere",
-		"The agent is working for someone else and was not stopped. Try again when it is done.")
 	failChatNotRunning = newFailure(http.StatusConflict, "chat_not_running",
 		"The agent is not replying in this chat.")
 	failChatUnreadable = newFailure(http.StatusInternalServerError, "chat_unreadable",
@@ -56,16 +54,6 @@ func (b *Board) chatsNotOpened(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-//ts:export AgentSessionStatus
-type sessionStatusResponse struct {
-	Running bool `json:"running"`
-}
-
-//ts:export AgentSessionStopped
-type sessionStoppedResponse struct {
-	Stopped bool `json:"stopped"`
-}
-
 // chatOutcome is what a request did.
 //
 //ts:export ChatOutcome
@@ -82,37 +70,6 @@ const (
 //ts:export ChatAcknowledgement
 type chatOutcomeResponse struct {
 	Status chatOutcome `json:"status"`
-}
-
-// GetAgentSessionStatus reports whether the agent session is running.
-func (b *Board) GetAgentSessionStatus(w http.ResponseWriter, _ *http.Request) {
-	reply.JSON(w, http.StatusOK, sessionStatusResponse{Running: b.agentSession.IsRunning()})
-}
-
-// StartAgentSession starts the agent session, which the first message does as
-// well. The answer is 202, or 200 when it was running already.
-func (b *Board) StartAgentSession(w http.ResponseWriter, r *http.Request) {
-	if len(b.Folders()) == 0 {
-		fail(w, r, failNoWorkspace, nil)
-		return
-	}
-	status := http.StatusAccepted
-	if b.agentSession.IsRunning() {
-		status = http.StatusOK
-	}
-	b.agentSession.Start()
-	reply.JSON(w, status, sessionStatusResponse{Running: true})
-}
-
-// StopAgentSession stops the agent session and the reply it is writing, unless
-// the caller may not see the chat of that reply.
-func (b *Board) StopAgentSession(w http.ResponseWriter, r *http.Request) {
-	if b.chatHidden(r, b.agentSession.BusyThreadID()) {
-		fail(w, r, failAgentElsewhere, nil)
-		return
-	}
-	b.agentSession.Stop()
-	reply.JSON(w, http.StatusOK, sessionStoppedResponse{Stopped: true})
 }
 
 // GetAgentMessages returns the messages of a chat, oldest first, or none for a

@@ -160,7 +160,7 @@ The commits, the commits before them and the diffs of folders without git are st
 
 ## Sync
 
-`POST …/tasks/{id}/sync`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), brings the commits of the target branch into the working copies of a task that waits or has failed. Nothing is merged. [Automation](automation.md) does the same for waiting tasks when auto-sync is on.
+`POST …/tasks/{id}/sync`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), brings the commits of the target branch into the working copies of a task that waits or has failed. Nothing is merged.
 
 The task is in progress for that time. `SyncWorktrees` uses the parts of a landing: for each repository it finds the [base](#the-base) and rebases the task branch onto it. Uncommitted changes in the working copy are in a commit of their own meanwhile, so that they move along. If the remote cannot be fetched, the sync goes on with the commits on this computer.
 

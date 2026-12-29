@@ -4,9 +4,13 @@
 package flow
 
 import (
+	"cmp"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -37,6 +41,11 @@ type diskStep struct {
 }
 
 var userFlows = yamldir.Kind[Flow]{Label: "flows", Parse: parseFlow, Reserved: IsBuiltin}
+
+// Dir returns the folder with a person's own workflows, for the one with their settings.
+func Dir(config string) string {
+	return cmp.Or(strings.TrimSpace(os.Getenv("WALLFACER_FLOWS_DIR")), filepath.Join(config, "flows"))
+}
 
 func parseFlow(body []byte) (string, Flow, error) {
 	var d diskFlow

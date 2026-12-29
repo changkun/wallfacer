@@ -15,17 +15,25 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
+// mine is an agent that the person has made, which a task can run alone.
+func (a *api) mine(t *testing.T) {
+	t.Helper()
+	a.r.definitions = t.TempDir()
+	wantReply(t, a.do(http.MethodPost, "/api/agents", `{"slug":"mine","title":"Mine","prompt_tmpl":"Do it."}`), http.StatusCreated, "")
+}
+
 // A task that names no workflow gets that of the workspace, whoever makes it, and keeps it when
 // the workspace gets another one.
 func TestWorkflowOfAWorkspace(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	own := "/api/workspaces/" + a.ws
+	a.mine(t)
 	wantReply(t, a.do(http.MethodPut, own, `{"workflow":"nobody-made-it"}`), http.StatusUnprocessableEntity, "task_flow_unknown")
-	wantReply(t, a.do(http.MethodPut, own, `{"workflow":"implement-and-check"}`), http.StatusOK, `"workflow":"implement-and-check"`)
+	wantReply(t, a.do(http.MethodPut, own, `{"workflow":"agent/mine"}`), http.StatusOK, `"workflow":"agent/mine"`)
 
 	wantReply(t, a.do(http.MethodPost, "/tasks", `{"prompt":"by a person"}`), http.StatusCreated, "")
-	wantReply(t, a.do(http.MethodPost, "/tasks", `{"prompt":"with one agent","flow":"agent/test"}`), http.StatusCreated, "")
+	wantReply(t, a.do(http.MethodPost, "/tasks", `{"prompt":"with one agent","flow":"agent/impl"}`), http.StatusCreated, "")
 	wantReply(t, a.do(http.MethodPost, "/tasks/batch", `{"tasks":[{"prompt":"one of a batch"}]}`), http.StatusCreated, "")
 	a.happens(t, calendar.Step{Action: calendar.StartTask, Event: calendar.Event{ID: "e", Title: "Lunch", Start: time.Now()}, Plan: calendar.Plan{Task: "by the schedule"}})
 	made := a.do(http.MethodPost, "/routines", `{"prompt":"by a routine","interval_minutes":60}`)
@@ -38,8 +46,8 @@ func TestWorkflowOfAWorkspace(t *testing.T) {
 	wantReply(t, a.do(http.MethodPost, "/tasks", `{"prompt":"later"}`), http.StatusCreated, "")
 
 	want := map[string]string{
-		"by a person": "implement-and-check", "with one agent": "agent/test", "one of a batch": "implement-and-check",
-		"by the schedule": "implement-and-check", "by a routine": "implement-and-check", "later": "",
+		"by a person": "agent/mine", "with one agent": "agent/impl", "one of a batch": "agent/mine",
+		"by the schedule": "agent/mine", "by a routine": "agent/mine", "later": "",
 	}
 	waittest.For(t, waitLimit, func() bool { return len(a.s.ListTasks(t.Context(), true)) == len(want)+1 })
 	for _, task := range a.s.ListTasks(t.Context(), true) {
@@ -77,12 +85,13 @@ func TestWorkflowOfAWorkspace_Gone(t *testing.T) {
 func TestTaskEdit_Workflow(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
+	a.mine(t)
 	planned := a.seed(t, store.TaskStatusBacklog, "")
 	wantReply(t, a.patch(planned, `{"flow":"agent/title"}`), http.StatusUnprocessableEntity, "task_flow_unknown")
-	wantReply(t, a.patch(planned, `{"flow":"implement-and-check"}`), http.StatusOK, `"flow_id":"implement-and-check"`)
+	wantReply(t, a.patch(planned, `{"flow":"agent/mine"}`), http.StatusOK, `"flow_id":"agent/mine"`)
 	wantReply(t, a.patch(planned, `{"flow":""}`), http.StatusOK, "")
 	if task := a.task(t, planned); task.FlowID != "" {
 		t.Errorf("the task runs %q", task.FlowID)
 	}
-	wantReply(t, a.patch(a.seed(t, store.TaskStatusWaiting, "s"), `{"flow":"implement-and-check"}`), http.StatusConflict, "task_not_in_backlog")
+	wantReply(t, a.patch(a.seed(t, store.TaskStatusWaiting, "s"), `{"flow":"agent/mine"}`), http.StatusConflict, "task_not_in_backlog")
 }

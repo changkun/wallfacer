@@ -5,20 +5,25 @@ import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const AUTOMATION = [
-  { id: 'autoimplement', label: 'Start tasks from the backlog', watcher: 'auto-promote' },
+  { id: 'autoimplement', label: 'Start tasks', watcher: 'auto-promote' },
   { id: 'autosubmit', label: 'Merge finished work', watcher: 'auto-submit' },
-  { id: 'autosync', label: 'Sync waiting tasks with the base branch', watcher: 'auto-sync' },
-  { id: 'repair', label: 'Send failed GitHub checks to the agent', watcher: 'host' },
-  { id: 'revise', label: 'Send GitHub reviews to the agent', watcher: 'host' },
+  { id: 'repair', label: 'Fix failed checks', watcher: 'host' },
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];
+
+/** Those that can do something in the open workspace, which the server knows. */
+export function useRows() {
+  const workspace = useOpenWorkspaceStore();
+  return computed(() => AUTOMATION.filter(({ id }) => workspace.state?.automation_rows.includes(id)));
+}
 
 /** Which of them are on in the open workspace, and not held back by a rule. */
 export function useAutomation() {
   const workspace = useOpenWorkspaceStore();
   const rules = useRulesStore();
+  const rows = useRows();
   return computed<Record<Automation, boolean>>(() => {
-    const on = (id: Automation) => !!workspace.state?.automation[id] && !rules.against(id);
+    const on = (id: Automation) => !!workspace.state?.automation[id] && !rules.against(id) && rows.value.some((row) => row.id === id);
     return Object.fromEntries(AUTOMATION.map(({ id }) => [id, on(id)])) as Record<Automation, boolean>;
   });
 }

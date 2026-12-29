@@ -4,75 +4,13 @@
 package handler_test
 
 import (
-	"context"
-	"errors"
-	"fmt"
 	"net/http"
-	"os"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
-	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
-
-// The test agent starts in a session of its own and is told what was asked,
-// what was reported and what changed.
-func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
-	t.Parallel()
-	repo := newRepo(t)
-	wt := addWorktree(t, repo, "task/a")
-	base := testrepo.Tip(t, repo, "HEAD")
-	commitFile(t, wt, "parser.go", "package parser\n")
-
-	a := newAPI(t)
-	id := a.seedWith(t, store.TaskStatusBacklog, "sess-1", repo, wt)
-	wantReply(t, a.patch(id, `{"criteria":"numbers are read"}`), http.StatusOK, "")
-	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
-	prompt := func(body string) string {
-		t.Helper()
-		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
-		wantReply(t, a.post(id, "/test", body), http.StatusOK, "testing")
-		run, ok := a.r.run(id)
-		if !ok || run.session != "" {
-			t.Fatalf("run = %+v (%v), want one in a new session", run, ok)
-		}
-		return run.prompt
-	}
-
-	got := prompt("")
-	for _, want := range []string{"add a parser", "parser added", "numbers are read", "git diff --stat " + base} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the prompt lacks %q", want)
-		}
-	}
-	if strings.Contains(got, "package parser") {
-		t.Error("the prompt has the change itself")
-	}
-	got = prompt(`{"criteria":"signs are read"}`)
-	if !strings.Contains(got, "signs are read") || strings.Contains(got, "numbers are read") {
-		t.Error("criteria of the request do not replace those of the task")
-	}
-
-	// With several repositories each has commands of its own.
-	other := newRepo(t)
-	otherWT := addWorktree(t, other, "task/b")
-	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: wt, other: otherWT}, "task/a"))
-	got = prompt("")
-	for _, dir := range []string{wt, otherWT} {
-		if !strings.Contains(got, fmt.Sprintf("git -C %q diff", dir)) {
-			t.Errorf("the prompt does not say how the changes in %s are seen", dir)
-		}
-	}
-	if !a.hasEvent(t, id, store.EventTypeSystem, "Test started") {
-		t.Error("the start of the test run is not recorded")
-	}
-}
 
 func TestTaskAction_SyncStartsOnce(t *testing.T) {
 	t.Parallel()
@@ -122,100 +60,5 @@ func TestTaskAction_CancelStopsOnlyItsOwnRoutine(t *testing.T) {
 	wantReply(t, a.patch(runOf(live), cancel), http.StatusOK, `"status":"cancelled"`)
 	if a.task(t, live).RoutineEnabled || !a.hasEvent(t, live, store.EventTypeSystem, auto) {
 		t.Error("the routine still runs after its last run was cancelled")
-	}
-}
-
-// oneRoundReview limits a review to a single round of one critic, which the
-// test answers itself, so that no agent is needed to defend the work.
-func oneRoundReview(t *testing.T, a *api, critic func(ctx context.Context, cwd string) (string, error)) {
-	t.Helper()
-	must(t, os.WriteFile(a.env, []byte("WALLFACER_REVIEW_FORKS=1\nWALLFACER_REVIEW_ROUNDS=1\n"), 0o600))
-	a.r.ReviewFn = func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
-		text, err := critic(ctx, turn.Dir)
-		return runner.ReviewAnswer{Text: text, InputTokens: 100, OutputTokens: 20, CostUSD: 0.5}, err
-	}
-}
-
-// criticPrompt lets see read the prompt of each critic round before it runs.
-func criticPrompt(see func(prompt string), next criticRound) criticRound {
-	return func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
-		see(turn.Prompt)
-		return next(ctx, turn)
-	}
-}
-
-type criticRound = func(context.Context, runner.ReviewTurn) (runner.ReviewAnswer, error)
-
-const (
-	noAttacks = "# Critic 1 - round 1 attacks\n\naspect: safety\n"
-	oneAttack = noAttacks + "\n## c1-1 [parser.go:3]\n\nclaim: The parser reads past the end of its input.\n\n" +
-		"expected violation: An empty input causes a panic.\n\nreproduction:\n```\ngo test -run Empty\n```\n"
-)
-
-func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
-	t.Parallel()
-	adversarialtest.NeedEngine(t)
-	cases := []struct {
-		name, answer string
-		unresolved   int
-		event        string
-	}{
-		{"nothing found", noAttacks, 0, "The review found no problems."},
-		{"attack stands", oneAttack, 1, "The review found 1 problem."},
-	}
-	repo := newRepo(t)
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			a := newAPI(t)
-			wt := addWorktree(t, repo, "task/"+strings.ReplaceAll(tc.name, " ", "-"))
-			oneRoundReview(t, a, func(_ context.Context, cwd string) (string, error) {
-				if cwd == wt {
-					t.Error("the critic works in the task's own worktree")
-				}
-				return tc.answer, nil
-			})
-			id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
-			wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
-			a.settle(t)
-
-			task := a.task(t, id)
-			if task.ReviewUnresolved == nil || *task.ReviewUnresolved != tc.unresolved {
-				t.Fatalf("unresolved = %v, want %d", task.ReviewUnresolved, tc.unresolved)
-			}
-			if !a.hasEvent(t, id, store.EventTypeSystem, tc.event) {
-				t.Errorf("no event with %q", tc.event)
-			}
-			if usage := task.UsageBreakdown[store.SandboxActivityReview]; usage.CostUSD != 0.5 || usage.InputTokens != 100 || usage.OutputTokens != 20 {
-				t.Errorf("usage of the review = %+v, want what the critic spent", usage)
-			}
-			wantReply(t, a.get(id, "/review/transcript"), http.StatusOK, `"running":false`)
-		})
-	}
-}
-
-// A review that fails leaves no verdict and can be asked for again, and
-// a second one is refused while the first still runs.
-func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
-	t.Parallel()
-	adversarialtest.NeedEngine(t)
-	repo := newRepo(t)
-	a := newAPI(t)
-	answer := make(chan error)
-	oneRoundReview(t, a, func(context.Context, string) (string, error) { return "", <-answer })
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
-
-	wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
-	wantReply(t, a.post(id, "/review", ""), http.StatusConflict, "already running")
-	select {
-	case answer <- errors.New("no credits"):
-	case <-time.After(waitLimit):
-		t.Fatal("the critic was not asked")
-	}
-	a.settle(t)
-	if got := a.task(t, id); got.ReviewUnresolved != nil || got.Status != store.TaskStatusWaiting {
-		t.Errorf("unresolved = %v in %s, want no verdict and a waiting task", got.ReviewUnresolved, got.Status)
-	}
-	if !a.hasEvent(t, id, store.EventTypeSystem, "The review was not finished") || !a.hasEvent(t, id, store.EventTypeSystem, "no credits") {
-		t.Error("the failure is not recorded with its cause")
 	}
 }

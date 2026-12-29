@@ -48,7 +48,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
   <section class="card" :aria-label="nameOf(step)">
     <header class="card-head step__head">
       <h2>{{ nameOf(step) }}</h2>
-      <RouterLink v-if="agent" class="link" :to="agentLink(slug)">Open agent</RouterLink>
+      <RouterLink v-if="agent" class="reach link" :to="agentLink(slug)">Open agent</RouterLink>
       <span v-if="!builtin" class="step__tools">
         <template v-if="inOrder">
           <button type="button" class="icon-btn sm" aria-label="Move earlier" title="Move earlier" :disabled="!canMove(-1)" @click="move(-1)"><AppIcon name="back" :size="13" /></button>

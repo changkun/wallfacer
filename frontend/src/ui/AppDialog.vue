@@ -5,10 +5,15 @@
 // Escape, the close button and a press on the backdrop all go through
 // beforeClose. A dialog that holds text the person typed gives one, and asks
 // before the text is lost.
+//
+// A full one is a page on a phone, with the way back at the left.
 import { computed, ref, useId } from 'vue';
 import AppIcon from './AppIcon.vue';
+import { useFootPlace } from './foot';
+import FootPlace from './FootPlace.vue';
 import { dialogUnder, isReplaced, useLayer } from './layers';
 import { vFade } from './motion';
+import { useMedia } from '../lib/useSize';
 
 const props = withDefaults(defineProps<{
   open: boolean;
@@ -24,8 +29,11 @@ const props = withDefaults(defineProps<{
 }>(), { size: 'small' });
 const emit = defineEmits<{ close: [] }>();
 
+const { foot, room } = useFootPlace();
 const panel = ref<HTMLElement | null>(null);
 const titleId = useId();
+const small = useMedia('(max-width: 720px)');
+const isPage = computed(() => props.size === 'full' && small.value);
 
 async function close() {
   if (props.beforeClose && !(await props.beforeClose())) return;
@@ -44,21 +52,23 @@ defineExpose({ close });
     <!-- mousedown, not click: a text selection that ends on the backdrop is no wish to leave. -->
     <div v-if="open" v-fade class="app-dialog modal-overlay" :class="{ 'is-replaced': replaced, 'is-second': second }" @mousedown.self="close">
       <div
-        ref="panel" class="dialog" :class="`app-dialog--${size}`"
+        ref="panel" class="dialog" :class="`app-dialog--${size}`" :style="room"
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"
       >
         <header class="dialog-head">
+          <button v-if="isPage" type="button" class="icon-btn app-dialog__back" aria-label="Back" title="Back" @click="close"><AppIcon name="back" /></button>
           <div class="dialog-head__main">
             <slot name="above-title" />
             <h2 :id="titleId" class="dialog-title" :title="title">{{ title }}</h2>
             <p v-if="description" class="dialog-sub">{{ description }}</p>
           </div>
           <slot name="head-actions" />
-          <button type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
+          <button v-if="!isPage" type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
         </header>
         <slot name="tabs" />
         <div class="dialog-body" :class="{ 'app-dialog__flush': flush }"><slot /></div>
         <footer v-if="$slots.foot" class="dialog-foot"><slot name="foot" /></footer>
+        <FootPlace :of="foot" />
       </div>
     </div>
   </Teleport>
@@ -114,6 +124,15 @@ defineExpose({ close });
     height: 100dvh;
     max-height: none;
     border-radius: 0;
+  }
+  .dialog-head .app-dialog__back {
+    margin: -9px -6px 0 -12px;
+  }
+}
+@media (max-width: 860px) {
+  .app-dialog .dialog-foot,
+  .app-dialog .dialog-body:not(.app-dialog__flush, :has(+ .dialog-foot)) {
+    padding-bottom: calc(16px + var(--foot-room));
   }
 }
 </style>

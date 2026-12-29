@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 )
 
@@ -26,7 +27,7 @@ type check struct {
 // accountsAnswer has every test of an account end like this from now on.
 func (a *api) accountsAnswer(answer string, err error) {
 	a.r.CheckAccountFn = func(context.Context, account.ID, string, string) (runner.AccountCheck, error) {
-		verdict := map[bool]string{true: "pass", false: "fail"}[answer == "PASS"]
+		verdict := map[bool]hooks.Outcome{true: hooks.Passed, false: hooks.Failed}[answer == "PASS"]
 		return runner.AccountCheck{Answer: answer, Verdict: verdict}, err
 	}
 }

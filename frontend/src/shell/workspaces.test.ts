@@ -319,7 +319,7 @@ describe('the settings of a workspace', () => {
 
   it('are what another window has made of them, and what is being typed stays', async () => {
     const both = { components: { WorkspaceMenu, WorkspaceDialog }, template: '<WorkspaceMenu :collapsed="false" /><WorkspaceDialog />' };
-    serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] } });
+    serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] }, 'GET /hooks': { files: [] } });
     await show(both, { pinia });
     useUiStore().editWorkspaceId = 'one';
     await settle();

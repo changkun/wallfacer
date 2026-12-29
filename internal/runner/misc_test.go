@@ -201,54 +201,6 @@ func TestGenerateTitleNDJSONOutput(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// parseTestVerdict
-// ---------------------------------------------------------------------------
-
-// TestParseTestVerdict checks what counts as a verdict: the last line that ends
-// with one, as the test prompt asks for it, and nothing else.
-func TestParseTestVerdict(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct{ name, in, want string }{
-		{"as asked for", "All five checks hold.\n\n**PASS**", "pass"},
-		{"as asked for, failed", "The lint step is missing.\n\n**FAIL**\n", "fail"},
-		{"at the end of a sentence", "The implementation is complete. **PASS**.", "pass"},
-		{"after a label", "Summary of checks.\nVerdict: FAILED!", "fail"},
-		{"in small letters with a sign", "result: **passed** \u2705\r\n", "pass"},
-		{"with details below", "**FAIL**\n" + strings.Repeat("log line\n", 40), "fail"},
-		{"the last one counts", "Expected answer is **PASS**, but tests break. **FAIL**", "fail"},
-		{"after a quoted log", "FAIL\nThat was before the fix.\n**PASS**", "pass"},
-		{"part of a word", "The login page has a BYPASS", ""},
-		{"negated", "This does NOT PASS", ""},
-		{"in the middle of a line", "**PASS** is what I would say if it built", ""},
-		{"only good news", "All 10 tests passed. The code meets all requirements.", ""},
-		{"a log of go test", "--- PASS: TestFoo (0.00s)\nok  example.com/foo  0.003s", ""},
-		{"nothing", "", ""},
-	} {
-		if got := parseTestVerdict(tc.in, nil, nil); got != tc.want {
-			t.Errorf("%s: verdict of %q = %q, want %q", tc.name, tc.in, got, tc.want)
-		}
-	}
-}
-
-// TestParseTestVerdictCustomPatterns checks that the patterns of the user
-// decide before the verdict line, those for a failure first.
-func TestParseTestVerdictCustomPatterns(t *testing.T) {
-	t.Parallel()
-	pass, fail := []string{"[broken", "BUILD OK"}, []string{"[broken", "BOOM"}
-	for in, want := range map[string]string{
-		"BUILD OK\n**FAIL**":        "pass",
-		"BOOM\n**PASS**":            "fail",
-		"BUILD OK, and then BOOM":   "fail",
-		"nothing of that\n**PASS**": "pass",
-		"nothing at all":            "",
-	} {
-		if got := parseTestVerdict(in, pass, fail); got != want {
-			t.Errorf("verdict of %q = %q, want %q", in, got, want)
-		}
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Runner accessors
 // ---------------------------------------------------------------------------
 

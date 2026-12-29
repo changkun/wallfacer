@@ -71,6 +71,17 @@ func hookEnds(how hooks.Outcome) func(ctx context.Context, s *store.Store, id uu
 	}
 }
 
+// reviewEnds has agents review the finished work of a task.
+func reviewEnds(how hooks.Outcome) func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+	return func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		task, err := s.GetTask(ctx, id)
+		if err != nil {
+			return err
+		}
+		return endReview(ctx, s, task, how)
+	}
+}
+
 func TestNeeds_WhyATaskWaits(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
@@ -78,25 +89,18 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 		becomes func(ctx context.Context, s *store.Store, id uuid.UUID) error
 		why     string // and what to do; empty when the person is told nothing
 	}{
-		"waits":  {status: store.TaskStatusWaiting, why: "Waiting for you. Read the agent's answer"},
-		"failed": {status: store.TaskStatusFailed, why: "The task failed. See why, then retry it"},
-		"runs":   {status: store.TaskStatusInProgress},
-		"done":   {status: store.TaskStatusDone},
-		"test did not pass": {status: store.TaskStatusWaiting, why: "The test did not pass. Have the agent fix it, or merge the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskTestRun(ctx, id, false, "fail")
-		}},
+		"waits":                 {status: store.TaskStatusWaiting, why: "Waiting for you. Read the agent's answer"},
+		"failed":                {status: store.TaskStatusFailed, why: "The task failed. See why, then retry it"},
+		"runs":                  {status: store.TaskStatusInProgress},
+		"done":                  {status: store.TaskStatusDone},
 		"a hook failed":         {status: store.TaskStatusWaiting, why: "“make test” failed. Have the agent fix it, or accept the work", becomes: hookEnds(hooks.Failed)},
 		"a hook cannot run":     {status: store.TaskStatusWaiting, why: "“make test” could not run. Run it again, or review the work yourself", becomes: hookEnds(hooks.Impossible)},
 		"the hooks have passed": {status: store.TaskStatusWaiting, why: "Waiting for you. Read the agent's answer", becomes: hookEnds(hooks.Passed)},
 		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was stopped. Send it a message to continue", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)
 		}},
-		"review found faults": {status: store.TaskStatusWaiting, why: "The review found problems. Have the agent fix them, or merge the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskReview(ctx, &store.Task{ID: id}, 2, "", "")
-		}},
-		"review ended early": {status: store.TaskStatusWaiting, why: "The review did not finish. Review it again, or review the work yourself", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskReviewUnfinished(ctx, &store.Task{ID: id}, "", "")
-		}},
+		"review found faults":   {status: store.TaskStatusWaiting, why: "“Review” failed. Have the agent fix it, or accept the work", becomes: reviewEnds(hooks.Failed)},
+		"review was impossible": {status: store.TaskStatusWaiting, why: "“Review” could not run. Run it again, or review the work yourself", becomes: reviewEnds(hooks.Impossible)},
 		"did not land": {status: store.TaskStatusCommitting, why: "The remote does not take it.", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.StopLanding(ctx, id, store.LandingStop{Problem: store.ProblemRefused, Text: "The remote does not take it."})
 		}},

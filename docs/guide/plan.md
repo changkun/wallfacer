@@ -15,7 +15,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, each is behind a button above the text. The one for comments is there once there are some.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
-In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
+In a window narrower than 900 pixels, the list and the open page take turns: the arrow at the top left leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
 In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the group that has most open specs, in the folder of the workspace where that is. The first one goes to the group `default`. [Where specs are](#where-specs-are) says where the files are.
 
@@ -164,7 +164,7 @@ For each leaf, the server creates a task with the title of the spec and its text
 What happens when a dispatched task finishes depends on the drift tester gate:
 
 - **Default** (`WALLFACER_DRIFT_TESTER` unset): the spec's status is written to `complete` directly when its task reaches `done`.
-- **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. Everything lands in a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Mark as complete**.
+- **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. All of it is a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Mark as complete**.
 
 Work that was done without a task has nothing that completes its spec. Send `/wrapup` in the chat. An agent checks that all of it is there, writes the section **Outcome**, and then the spec becomes `complete`. When something is missing, the agent says what, and the spec stays as it is. For a spec that is complete already, `/wrapup` only writes the outcome. While its task is open, or a spec under it is not complete, it is refused.
 

@@ -246,32 +246,6 @@ func TestRun_InProcess(t *testing.T) {
 	}
 }
 
-// TestTest_OfTwo checks that the work of two agents is tested by the agent for tests. They do
-// not do their work once more.
-func TestTest_OfTwo(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	s, r := inProcess(t, fakeCmdScript(t, `{"type":"result","result":"All checks passed. **PASS**","session_id":"test"}`, 0), repo)
-	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "first > one.txt", FlowID: "pair"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := errors.Join(
-		s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress),
-		s.UpdateTaskTestRun(t.Context(), task.ID, true, ""),
-	); err != nil {
-		t.Fatal(err)
-	}
-	r.Test(task.ID, "Check the work.")
-	got, err := s.GetTask(t.Context(), task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status != store.TaskStatusWaiting || got.LastTestResult != "pass" || len(got.Steps) != 1 || got.Steps[0].Agent != "test" || got.Steps[0].Outcome != store.StepPassed {
-		t.Errorf("status %s, test %q, steps %+v, want a test of its own that passed", got.Status, got.LastTestResult, got.Steps)
-	}
-}
-
 // TestRun_NothingToRunOn covers tasks whose agent cannot start: one in the server without a
 // model credential, for one agent and for two, and one whose program is not on this
 // computer. No agent runs: the task fails with a sentence that says what to do, the error

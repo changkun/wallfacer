@@ -114,8 +114,8 @@ func (b *Book) Allow(f *File) error {
 		return fmt.Errorf("%w: %s", ErrFault, f.Fault)
 	}
 	return b.answer(f.Folder, func(has answered) answered {
-		others := slices.DeleteFunc(slices.Clone(has.Allowed), func(sum string) bool { return sum == f.Sum })
-		allowed := append(others, f.Sum)
+		allowed := slices.DeleteFunc(slices.Clone(has.Allowed), func(sum string) bool { return sum == f.Sum })
+		allowed = append(allowed, f.Sum)
 		return answered{Allowed: allowed[max(0, len(allowed)-mostAllowed):], Last: string(f.content)}
 	})
 }

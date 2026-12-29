@@ -112,28 +112,27 @@ func settingsURL(w http.ResponseWriter, r *http.Request, field string, address *
 //
 //ts:export EnvConfig
 type envConfigResponse struct {
-	SecretStore       string            `json:"secret_store"`
-	OAuthToken        string            `json:"oauth_token"` // masked
-	APIKey            string            `json:"api_key"`     // masked
-	BaseURL           string            `json:"base_url"`
-	OpenAIAPIKey      string            `json:"openai_api_key"` // masked
-	OpenAIBaseURL     string            `json:"openai_base_url"`
-	CursorAPIKey      string            `json:"cursor_api_key"` // masked
-	Model             string            `json:"model"`          // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
-	ReviewModel       string            `json:"review_model"`   // for reviews; empty: the default model
-	SmallModel        string            `json:"small_model"`    // for titles, summaries and commit messages; empty: see ServerSettings
-	MaxParallelTasks  int               `json:"max_parallel_tasks"`
-	MaxChecks         int               `json:"max_checks"`
-	MaxAgents         int               `json:"max_agents"`
-	AgentNice         int               `json:"agent_nice"`
-	OversightInterval int               `json:"oversight_interval"`
-	KeepAwake         bool              `json:"keep_awake"`        // whether the computer is kept awake now
-	LookForUpdates    bool              `json:"look_for_updates"`  // whether wallfacer looks for a newer release of itself
-	NotifyWaiting     bool              `json:"notify_waiting"`    // tells the person when a task waits for them
-	NotifyFailing     bool              `json:"notify_failing"`    // and when a branch fails
-	NotifyProduction  bool              `json:"notify_production"` // and when something is wrong in production
-	NotifyDay         envconfig.Morning `json:"notify_day"`        // and of their day, at this time
-	ShowsNotices      bool              `json:"shows_notices"`     // whether the computer shows what no browser does
+	SecretStore      string            `json:"secret_store"`
+	OAuthToken       string            `json:"oauth_token"` // masked
+	APIKey           string            `json:"api_key"`     // masked
+	BaseURL          string            `json:"base_url"`
+	OpenAIAPIKey     string            `json:"openai_api_key"` // masked
+	OpenAIBaseURL    string            `json:"openai_base_url"`
+	CursorAPIKey     string            `json:"cursor_api_key"` // masked
+	Model            string            `json:"model"`          // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
+	ReviewModel      string            `json:"review_model"`   // for reviews; empty: the default model
+	SmallModel       string            `json:"small_model"`    // for titles, summaries and commit messages; empty: see ServerSettings
+	MaxParallelTasks int               `json:"max_parallel_tasks"`
+	MaxChecks        int               `json:"max_checks"`
+	MaxAgents        int               `json:"max_agents"`
+	AgentNice        int               `json:"agent_nice"`
+	KeepAwake        bool              `json:"keep_awake"`        // whether the computer is kept awake now
+	LookForUpdates   bool              `json:"look_for_updates"`  // whether wallfacer looks for a newer release of itself
+	NotifyWaiting    bool              `json:"notify_waiting"`    // tells the person when a task waits for them
+	NotifyFailing    bool              `json:"notify_failing"`    // and when a branch fails
+	NotifyProduction bool              `json:"notify_production"` // and when something is wrong in production
+	NotifyDay        envconfig.Morning `json:"notify_day"`        // and of their day, at this time
+	ShowsNotices     bool              `json:"shows_notices"`     // whether the computer shows what no browser does
 }
 
 // GetEnvConfig returns the current env configuration with tokens masked.
@@ -158,26 +157,25 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	reply.JSON(w, http.StatusOK, envConfigResponse{
 		SecretStore: cfg.SecretStore, OAuthToken: envconfig.MaskToken(cfg.OAuthToken),
-		APIKey:            envconfig.MaskToken(cfg.APIKey),
-		BaseURL:           cfg.BaseURL,
-		OpenAIAPIKey:      envconfig.MaskToken(cfg.OpenAIAPIKey),
-		OpenAIBaseURL:     cfg.OpenAIBaseURL,
-		CursorAPIKey:      envconfig.MaskToken(cfg.CursorAPIKey),
-		Model:             cfg.Model,
-		ReviewModel:       cfg.ReviewModel,
-		SmallModel:        cfg.SmallModel,
-		MaxParallelTasks:  maxParallel,
-		MaxChecks:         maxChecks,
-		MaxAgents:         cfg.MaxAgents,
-		AgentNice:         agentNice,
-		OversightInterval: cfg.OversightInterval,
-		KeepAwake:         h.host.Awake(),
-		LookForUpdates:    cfg.LookForUpdates,
-		NotifyWaiting:     cfg.NotifyWaiting,
-		NotifyFailing:     cfg.NotifyFailing,
-		NotifyProduction:  cfg.NotifyProduction,
-		NotifyDay:         cfg.NotifyDay,
-		ShowsNotices:      h.host.ShowsNotices(),
+		APIKey:           envconfig.MaskToken(cfg.APIKey),
+		BaseURL:          cfg.BaseURL,
+		OpenAIAPIKey:     envconfig.MaskToken(cfg.OpenAIAPIKey),
+		OpenAIBaseURL:    cfg.OpenAIBaseURL,
+		CursorAPIKey:     envconfig.MaskToken(cfg.CursorAPIKey),
+		Model:            cfg.Model,
+		ReviewModel:      cfg.ReviewModel,
+		SmallModel:       cfg.SmallModel,
+		MaxParallelTasks: maxParallel,
+		MaxChecks:        maxChecks,
+		MaxAgents:        cfg.MaxAgents,
+		AgentNice:        agentNice,
+		KeepAwake:        h.host.Awake(),
+		LookForUpdates:   cfg.LookForUpdates,
+		NotifyWaiting:    cfg.NotifyWaiting,
+		NotifyFailing:    cfg.NotifyFailing,
+		NotifyProduction: cfg.NotifyProduction,
+		NotifyDay:        cfg.NotifyDay,
+		ShowsNotices:     h.host.ShowsNotices(),
 	})
 }
 
@@ -192,29 +190,28 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 // removed by its name in "remove".
 func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		SecretStore       *string            `json:"secret_store"`
-		OAuthToken        *string            `json:"oauth_token"`
-		APIKey            *string            `json:"api_key"`
-		BaseURL           *string            `json:"base_url"`
-		OpenAIAPIKey      *string            `json:"openai_api_key"`
-		OpenAIBaseURL     *string            `json:"openai_base_url"`
-		CursorAPIKey      *string            `json:"cursor_api_key"`
-		Model             *string            `json:"model"`
-		ReviewModel       *string            `json:"review_model"`
-		SmallModel        *string            `json:"small_model"`
-		MaxParallelTasks  *float64           `json:"max_parallel_tasks"`
-		MaxChecks         *float64           `json:"max_checks"`
-		MaxAgents         *float64           `json:"max_agents"`
-		AgentNice         *float64           `json:"agent_nice"`
-		OversightInterval *float64           `json:"oversight_interval"`
-		TerminalEnabled   *bool              `json:"terminal_enabled"`
-		KeepAwake         *bool              `json:"keep_awake"`
-		LookForUpdates    *bool              `json:"look_for_updates"`
-		NotifyWaiting     *bool              `json:"notify_waiting"`
-		NotifyFailing     *bool              `json:"notify_failing"`
-		NotifyProduction  *bool              `json:"notify_production"`
-		NotifyDay         *envconfig.Morning `json:"notify_day"`
-		Remove            []string           `json:"remove"`
+		SecretStore      *string            `json:"secret_store"`
+		OAuthToken       *string            `json:"oauth_token"`
+		APIKey           *string            `json:"api_key"`
+		BaseURL          *string            `json:"base_url"`
+		OpenAIAPIKey     *string            `json:"openai_api_key"`
+		OpenAIBaseURL    *string            `json:"openai_base_url"`
+		CursorAPIKey     *string            `json:"cursor_api_key"`
+		Model            *string            `json:"model"`
+		ReviewModel      *string            `json:"review_model"`
+		SmallModel       *string            `json:"small_model"`
+		MaxParallelTasks *float64           `json:"max_parallel_tasks"`
+		MaxChecks        *float64           `json:"max_checks"`
+		MaxAgents        *float64           `json:"max_agents"`
+		AgentNice        *float64           `json:"agent_nice"`
+		TerminalEnabled  *bool              `json:"terminal_enabled"`
+		KeepAwake        *bool              `json:"keep_awake"`
+		LookForUpdates   *bool              `json:"look_for_updates"`
+		NotifyWaiting    *bool              `json:"notify_waiting"`
+		NotifyFailing    *bool              `json:"notify_failing"`
+		NotifyProduction *bool              `json:"notify_production"`
+		NotifyDay        *envconfig.Morning `json:"notify_day"`
+		Remove           []string           `json:"remove"`
 	}](w, r)
 	if !ok {
 		return
@@ -254,7 +251,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		{"max_agents", req.MaxAgents, 0, noMaximum, &updates.MaxAgents}, // 0 means no limit
 		// -1 leaves the priority of agents alone, 0 means the default one.
 		{"agent_nice", req.AgentNice, -1, 19, &updates.AgentNice},
-		{"oversight_interval", req.OversightInterval, 0, 120, &updates.OversightInterval}, // minutes; 0 turns it off
 	} {
 		if !n.store() {
 			failWith(w, r, failSettingsNumber, nil, n.limits())

@@ -17,11 +17,9 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// repairsItself reports whether an agent is told by itself that checks have failed.
+// repairsItself reports whether agents are told by themselves what the host says: that checks
+// have failed, and what reviewers have written.
 func (b *Board) repairsItself() bool { return b.repairs.Load() && b.lets("repair") }
-
-// revisesItself reports whether an agent is told by itself what reviewers have written.
-func (b *Board) revisesItself() bool { return b.revises.Load() && b.lets("revise") }
 
 // startHostWatcher looks at regular intervals at what the hosts of the repositories
 // say about the work of the tasks.
@@ -31,28 +29,27 @@ func (b *Board) startHostWatcher(ctx context.Context) {
 
 // lookAtHost follows the work that is in pull requests, whatever the switches say:
 // it was accepted. It tells the person when a branch begins to fail, if they want to
-// know. As far as the switches allow it, it also does by itself what a person
-// does with "Fix it" and "Send to the agent". It leaves to the person what others
+// know. With the switch for it, it also does by itself what a person does with
+// "Fix it" and "Send to the agent". It leaves to the person what others
 // have caused or written: a branch that fails without a task as a possible reason,
 // and the reviews of strangers, whose text could tell the agent to do anything.
 func (b *Board) lookAtHost(ctx context.Context) {
 	if b.github == nil {
 		return
 	}
-	tells := !b.breakers["host"].isOpen()
-	repairs, revises := tells && b.repairsItself(), tells && b.revisesItself()
+	repairs := b.repairsItself() && !b.breakers["host"].isOpen()
 	follows := b.followsFailures()
 	for _, folder := range b.Folders() {
-		if !repairs && !revises && !follows && !hasOpenPull(b.store.ListTasks(ctx, false), folder) {
+		if !repairs && !follows && !hasOpenPull(b.store.ListTasks(ctx, false), folder) {
 			continue
 		}
 		if remote := b.remoteOf(folder); remote != nil {
-			b.lookAtRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(ctx, folder)}, folder, repairs, revises)
+			b.lookAtRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(ctx, folder)}, folder, repairs)
 		}
 	}
 }
 
-func (b *Board) lookAtRepository(ctx context.Context, place shipping.Place, folder string, repairs, revises bool) {
+func (b *Board) lookAtRepository(ctx context.Context, place shipping.Place, folder string, repairs bool) {
 	b.telling.Lock()
 	defer b.telling.Unlock()
 	tasks := b.store.ListTasks(ctx, true)
@@ -64,24 +61,24 @@ func (b *Board) lookAtRepository(ctx context.Context, place shipping.Place, fold
 	mine := slices.DeleteFunc(slices.Clone(tasks), func(t store.Task) bool { return t.HasLeft() })
 	b.followPulls(ctx, []shipping.Source{broken.source}, mine)
 	b.mergePulls(ctx, place, broken.source, mine)
-	if fails && repairs {
+	if !repairs {
+		return
+	}
+	if fails {
 		b.repairByItself(ctx, broken, tasks)
 	}
 	for _, pull := range broken.source.Known.State.Pulls {
 		if task, ok := taskOf(mine, folder, pull); ok {
-			_, refused := b.tellOf(ctx, place, newsAllowed(pull, repairs, revises), task, store.FromWallfacer)
+			_, refused := b.tellOf(ctx, place, withoutStrangers(pull), task, store.FromWallfacer)
 			b.afterTelling(ctx, task.ID, refused)
 		}
 	}
 }
 
-// newsAllowed returns the pull request without what the agent is not told by
-// itself.
-func newsAllowed(p github.Pull, repairs, revises bool) github.Pull {
-	if !repairs {
-		p.Checks, p.Conflict = github.Checks{}, false
-	}
-	p.Reviews = slices.DeleteFunc(slices.Clone(p.Reviews), func(r github.ReviewMark) bool { return !revises || !r.Known })
+// withoutStrangers returns the pull request without the reviews of people who may not write
+// to the repository.
+func withoutStrangers(p github.Pull) github.Pull {
+	p.Reviews = slices.DeleteFunc(slices.Clone(p.Reviews), func(r github.ReviewMark) bool { return !r.Known })
 	return p
 }
 

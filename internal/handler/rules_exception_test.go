@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -30,6 +31,7 @@ func TestExceptions_WhereThereAreNone(t *testing.T) {
 	a := newAPI(t, repo).follows(t, repo)
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/x"))
 	a.says(t, rules.Rules{Review: rules.ByAgent, Firm: []rules.Rule{rules.RuleReview}})
+	a.reviewed(t, id, hooks.Impossible)
 	wantReply(t, a.post(id, "/done", ""), http.StatusConflict, `"excusable":false`)
 	wantRule(t, a.post(id, "/done", saying(t, rules.RuleReview, "one word")), "rule_firm", rules.RuleReview)
 	a.says(t, rules.Rules{Review: rules.ByAgent})
@@ -41,7 +43,7 @@ func TestExceptions_WhereThereAreNone(t *testing.T) {
 	}
 }
 
-// TestExceptions_WorkLands that no agent has looked at, and by the way that the workspace has
+// TestExceptions_WorkLands that no agent could look at, and by the way that the workspace has
 // chosen, when its person says why. The automation makes no exception.
 func TestExceptions_WorkLands(t *testing.T) {
 	t.Parallel()
@@ -49,7 +51,7 @@ func TestExceptions_WorkLands(t *testing.T) {
 	a := newAPI(t, repo).follows(t, repo)
 	a.says(t, rules.Rules{Land: rules.ByPull, Review: rules.ByAgent})
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/x"))
-	must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, "pass"))
+	a.reviewed(t, id, hooks.Impossible)
 	a.switchOn(t, "autosubmit")
 
 	rec := a.post(id, "/done", saying(t, rules.RuleLand, "the site is down"))

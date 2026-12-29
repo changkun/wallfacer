@@ -52,11 +52,11 @@ describe('call', () => {
       // @ts-expect-error a body is needed
       call('PUT /automation'),
       // @ts-expect-error a switch is no text
-      call('PUT /automation', { body: { autosync: 'on' } }),
+      call('PUT /automation', { body: { autosubmit: 'on' } }),
       // @ts-expect-error this route reads no body
       call('POST /tasks/{id}/sync', { id: 'a', body: {} }),
       // @ts-expect-error the switches are no state of a workspace, which v0.8.0 took them for
-      call('PUT /automation', { body: { autosync: true } }).then((now) => now.workspace),
+      call('PUT /automation', { body: { autosubmit: true } }).then((now) => now.workspace),
     ];
     expect(wrong).toBeTypeOf('function');
   });

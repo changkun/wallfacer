@@ -43,11 +43,10 @@ type StatsResponse struct {
 
 // AgentSessionGroupStat is what the chats of one workspace have cost.
 type AgentSessionGroupStat struct {
-	Label      string       `json:"label"`
-	Paths      []string     `json:"paths"`
-	Usage      UsageStat    `json:"usage"`
-	RoundCount int          `json:"round_count"`
-	Timeline   []RoundPoint `json:"timeline"`
+	Label    string       `json:"label"`
+	Paths    []string     `json:"paths"`
+	Usage    UsageStat    `json:"usage"`
+	Timeline []RoundPoint `json:"timeline"`
 }
 
 // RoundPoint is a single point on the chat cost sparkline of a workspace.
@@ -125,11 +124,10 @@ func (h *Handler) chatSpending(r *http.Request, since time.Time) (map[string]Age
 
 func spendingOfRounds(ws workspace.Workspace, rounds []store.TurnUsageRecord) AgentSessionGroupStat {
 	stat := AgentSessionGroupStat{
-		Label:      cmp.Or(ws.Name, folderNames(ws.Folders)),
-		Paths:      ws.Folders,
-		RoundCount: len(rounds),
-		Usage:      UsageStat{Count: len(rounds)},
-		Timeline:   make([]RoundPoint, 0, len(rounds)),
+		Label:    cmp.Or(ws.Name, folderNames(ws.Folders)),
+		Paths:    ws.Folders,
+		Usage:    UsageStat{Count: len(rounds)},
+		Timeline: make([]RoundPoint, 0, len(rounds)),
 	}
 	for _, round := range rounds {
 		stat.Usage.CostUSD += round.CostUSD

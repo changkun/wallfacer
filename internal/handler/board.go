@@ -51,11 +51,7 @@ type Board struct {
 	startsHeld    atomic.Pointer[startsHeld] // see [Board.holdsNewWork]
 	autoimplement atomic.Bool
 	autosubmit    atomic.Bool
-	autosync      atomic.Bool
-	// repairs and revises are the switches for what the host says: checks that
-	// fail, and reviews.
-	repairs atomic.Bool
-	revises atomic.Bool
+	repairs       atomic.Bool // the switch for what the host says: checks that fail, and reviews
 
 	// breakers holds per-watcher circuit breakers. Keyed by watcher name
 	// (e.g. "auto-promote"). These are transient and auto-heal; they do not
@@ -116,7 +112,6 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 			"auto-promote": newWatcherBreaker(rests),
 			"auto-retry":   newWatcherBreaker(rests),
 			"auto-submit":  newWatcherBreaker(rests),
-			"auto-sync":    newWatcherBreaker(rests),
 			"host":         newWatcherBreaker(rests),
 		},
 		failures: map[string]string{},
@@ -197,7 +192,6 @@ func (b *Board) automate() {
 		b.startHookWatcher(ctx)
 		b.StartAutoRetrier(ctx)
 		b.StartRoutineEngine(ctx)
-		b.StartWaitingSyncWatcher(ctx)
 		b.StartAutoSubmitter(ctx)
 		b.startHostWatcher(ctx)
 		b.startIssueWatcher(ctx)
@@ -214,7 +208,7 @@ func (b *Board) automate() {
 // counts too while the person wants to know whether the branch fails, or its issue is still
 // to be closed. Work in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
-	if b.AutoimplementEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.repairsItself() || b.revisesItself() {
+	if b.AutoimplementEnabled() || b.AutosubmitEnabled() || b.repairsItself() {
 		return true
 	}
 	// It would be opened again at the next look.
@@ -250,9 +244,7 @@ func (b *Board) restoreSwitches() {
 	stored := b.record().Switches()
 	b.autoimplement.Store(value(stored.Autoimplement))
 	b.autosubmit.Store(value(stored.Autosubmit))
-	b.autosync.Store(value(stored.Autosync))
 	b.repairs.Store(value(stored.Repair))
-	b.revises.Store(value(stored.Revise))
 }
 
 // record returns what is stored about the workspace, and an empty record when it
@@ -271,8 +263,7 @@ func (b *Board) record() workspace.Workspace {
 // actOf has what Wallfacer does by itself while a switch is on, by its name in
 // AutomationSwitches.
 var actOf = map[string]rules.Act{
-	"autoimplement": rules.Start, "repair": rules.Start, "revise": rules.Start,
-	"autosync":   rules.Judge,
+	"autoimplement": rules.Start, "repair": rules.Start,
 	"autosubmit": rules.Accept,
 }
 
@@ -290,9 +281,3 @@ func (b *Board) AutosubmitEnabled() bool { return b.autosubmit.Load() && b.lets(
 
 // SetAutosubmit enables or disables auto-submit mode.
 func (b *Board) SetAutosubmit(enabled bool) { b.autosubmit.Store(enabled) }
-
-// AutosyncEnabled reports whether waiting work is kept up to date by itself.
-func (b *Board) AutosyncEnabled() bool { return b.autosync.Load() && b.lets("autosync") }
-
-// SetAutosync enables or disables auto-sync (catch up) mode.
-func (b *Board) SetAutosync(enabled bool) { b.autosync.Store(enabled) }

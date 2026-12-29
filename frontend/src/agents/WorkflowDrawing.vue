@@ -91,7 +91,7 @@ function about(agent: string): string {
     <template v-if="offered">
       <span v-for="gap in drawing.gaps" :key="gap.at" class="drawing__gap" :style="middle(gap)">
         <AppMenu
-          :items="choices" icon="add" :label="choices.length ? 'Add agent' : 'All agents are already in the workflow'" align="start" button-class="drawing__add"
+          :items="choices" icon="add" :label="choices.length ? 'Add agent' : 'All agents are already in the workflow'" align="start" button-class="reach drawing__add"
           :disabled="!choices.length" @select="emit('add', $event, gap.at)"
         />
       </span>

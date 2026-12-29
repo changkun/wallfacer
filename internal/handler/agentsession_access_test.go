@@ -42,7 +42,6 @@ func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 		fn                         http.HandlerFunc
 		method, target, body, want string
 	}{
-		{h.StopAgentSession, http.MethodDelete, "/api/agent", "", `"chat_agent_elsewhere"`},
 		{h.SendAgentMessage, http.MethodPost, "/api/agent/messages", send, `"waits"`},
 		{h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "", `"busy_thread_id":""`},
 	} {
@@ -57,8 +56,5 @@ func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 
 	if got := askAs("alice", h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "").Body.String(); !strings.Contains(got, `"busy_thread_id":"`+hidden.ID) {
 		t.Errorf("the owner is not told which chat is busy: %s", got)
-	}
-	if got := askAs("alice", h.StopAgentSession, http.MethodDelete, "/api/agent", "").Body.String(); !strings.Contains(got, `"stopped":true`) {
-		t.Errorf("the owner cannot stop the agent: %s", got)
 	}
 }

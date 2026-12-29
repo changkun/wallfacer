@@ -36,6 +36,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
@@ -225,11 +226,6 @@ func (r *stubRunner) GenerateTitleBackground(id uuid.UUID, prompt string) {
 		r.onTitle(id)
 	}
 	r.MockRunner.GenerateTitleBackground(id, prompt)
-}
-
-func (r *stubRunner) TestBackground(id uuid.UUID, prompt string) {
-	r.record(id, agentRun{prompt: prompt})
-	r.MockRunner.TestBackground(id, prompt)
 }
 
 func (r *stubRunner) record(id uuid.UUID, run agentRun) {
@@ -569,15 +565,15 @@ func (a *api) hasEvent(t *testing.T, id uuid.UUID, typ store.EventType, text str
 	return false
 }
 
-// failTests has the work of a waiting task fail its test, times in a row.
-func (a *api) failTests(t *testing.T, id uuid.UUID, report string, times int) {
+// reviewed has agents review the work of a waiting task, and come to an outcome.
+func (a *api) reviewed(t *testing.T, id uuid.UUID, how hooks.Outcome) {
 	t.Helper()
-	for range times {
-		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
-		if next, err := a.s.EndTest(t.Context(), id, "fail", report); err != nil || next != store.TaskStatusWaiting {
-			t.Fatalf("the test ended with %q, %v", next, err)
-		}
-	}
+	must(t, endReview(t.Context(), a.s, a.task(t, id), how))
+}
+
+func endReview(ctx context.Context, s *store.Store, task *store.Task, how hooks.Outcome) error {
+	run, err := s.BeginHook(ctx, task.ID, store.HookRun{Name: "Review", Kind: hooks.Review, Moment: hooks.Landing, Of: string(hooks.Review), Method: hooks.OneReviewer})
+	return errors.Join(err, s.EndHook(ctx, task.ID, run, store.HookEnd{Outcome: how, Answers: []store.HookAnswer{{Turn: task.Turns, Outcome: how}}}))
 }
 
 func must(t *testing.T, err error) {

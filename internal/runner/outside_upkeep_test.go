@@ -163,17 +163,9 @@ func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	lose(t, wt)
 	away, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	remove(t, wt)
-	if err := b.store.UpdateTaskTestRun(t.Context(), stopped.ID, true, ""); err != nil {
-		t.Fatal(err)
-	}
 	b.RecoverOrphanedTasks(context.Background(), b.store)
 	if got := b.task(committing).Status; got != store.TaskStatusCommitting {
 		t.Errorf("a task that was landing is %s, want it in its place", got)
-	}
-	// The test ended without a verdict. While it counts as running, no other
-	// one starts and nothing is submitted.
-	if got := b.task(stopped); got.IsTestRun || got.LastTestResult != "" {
-		t.Errorf("still testing %v, verdict %q, want neither", got.IsTestRun, got.LastTestResult)
 	}
 	for _, tc := range []struct {
 		task   *store.Task
@@ -208,7 +200,7 @@ func TestEdge_BoardShowsTheWorkspace(t *testing.T) {
 		return task
 	}
 	self, sibling, _ := add("repo-a", "self"), add("repo-a", strings.Repeat("long ", 1000)), add("repo-b", "elsewhere")
-	m, err := b.GenerateBoardManifest("", self.ID, true)
+	m, err := b.BoardOf(self.ID)
 	if err != nil || len(m.Tasks) != 2 {
 		t.Fatalf("board = %+v, %v, want the two tasks of the workspace", m, err)
 	}
@@ -323,7 +315,7 @@ func TestEdge_BoardOfAPersonsTask(t *testing.T) {
 		alice:  {alice, nobody},
 		nobody: {alice, bob, nobody},
 	} {
-		m, err := b.GenerateBoardManifest("", uuid.MustParse(self), true)
+		m, err := b.BoardOf(uuid.MustParse(self))
 		if err != nil {
 			t.Fatal(err)
 		}

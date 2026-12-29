@@ -4,18 +4,14 @@
 package handler_test
 
 import (
-	"context"
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -41,79 +37,26 @@ var allChanges = []string{
 	"+committed line", "+edited line", "-to be deleted", "+untracked line", "+line in a file with another name",
 }
 
-// checkTester runs what the prompt of a test names and checks that it shows the changes of a
-// changedWorktree. A new file is named there, and the agent reads it.
-func checkTester(t *testing.T, prompt, worktree string) {
-	t.Helper()
-	shown := ""
-	for _, command := range regexp.MustCompile("`git ([^`]+)`").FindAllStringSubmatch(prompt, -1) {
-		shown += git(t, worktree, strings.Fields(strings.ReplaceAll(command[1], " -- <file>", ""))...) + "\n"
-	}
-	for _, want := range []string{"+committed line", "+edited line", "-to be deleted", "?? new.txt"} {
-		if !strings.Contains(shown, want) {
-			t.Errorf("the tester does not see %q in\n%s", want, shown)
-		}
-	}
-	if strings.Contains(shown, "moves on") {
-		t.Errorf("the tester sees a change of the default branch in\n%s", shown)
-	}
-}
-
-// Whoever looks at the work of a task sees the same: what it changed since it
-// began, committed or not, and nothing that others did meanwhile.
-func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
+// The diff of a task is what it changed since it began, committed or not, and nothing that others
+// did meanwhile.
+func TestTaskDiff_IsTheWholeWork(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	wt := changedWorktree(t, repo)
 	status := git(t, wt, "status", "--porcelain")
 	a := newAPI(t, repo)
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
-	check := func(reader, diff string) {
-		t.Helper()
-		for _, want := range allChanges {
-			if !strings.Contains(diff, want) {
-				t.Errorf("%s does not see %q", reader, want)
-			}
-		}
-		if strings.Contains(diff, "moves on") {
-			t.Errorf("%s sees a change of the default branch", reader)
-		}
-	}
-
 	rec := a.get(id, "/diff")
 	wantReply(t, rec, http.StatusOK, "")
-	check("the diff view", decode[struct{ Diff string }](t, rec).Diff)
-
-	t.Run("critic", func(t *testing.T) {
-		adversarialtest.NeedEngine(t)
-		oneRoundReview(t, a, func(_ context.Context, cwd string) (string, error) {
-			for name, want := range map[string]string{
-				"committed.txt": "committed line\n", "file.txt": "edited line\n", "new.txt": "untracked line\n",
-			} {
-				if got, err := os.ReadFile(filepath.Join(cwd, name)); err != nil || string(got) != want {
-					t.Errorf("the critic's %s = %q, %v, want %q", name, got, err, want)
-				}
-			}
-			if _, err := os.Stat(filepath.Join(cwd, "gone.txt")); !os.IsNotExist(err) {
-				t.Error("the critic still has the deleted file")
-			}
-			return noAttacks, nil
-		})
-		var asked atomic.Bool
-		a.r.ReviewFn = criticPrompt(func(prompt string) {
-			asked.Store(true)
-			check("the critic", prompt)
-		}, a.r.ReviewFn)
-		wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
-		a.settle(t)
-		if !asked.Load() {
-			t.Error("the critic was not asked")
+	diff := decode[struct{ Diff string }](t, rec).Diff
+	for _, want := range allChanges {
+		if !strings.Contains(diff, want) {
+			t.Errorf("the diff does not show %q", want)
 		}
-	})
-
-	wantReply(t, a.post(id, "/test", ""), http.StatusOK, "testing")
-	run, _ := a.r.run(id)
-	checkTester(t, run.prompt, wt)
+	}
+	if strings.Contains(diff, "moves on") {
+		t.Error("the diff shows a change of the default branch")
+	}
 
 	if got := git(t, wt, "status", "--porcelain"); got != status {
 		t.Errorf("looking at the work changed it:\n%s\nwant\n%s", got, status)
@@ -155,22 +98,7 @@ func TestTaskDiff_NamesFilesTheSameWithAnyGitSettings(t *testing.T) {
 	names("while the files are away", a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, putAway(t, repo)), "committed.txt", "new.txt")
 }
 
-// The automatic test sees the same as one that a person starts.
-func TestTaskDiff_AutomaticTestSeesUncommittedWork(t *testing.T) {
-	t.Parallel()
-	repo := newRepo(t)
-	a := newAPI(t, repo)
-	wt := changedWorktree(t, repo)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
-	a.switchOn(t, "autotest")
-	run, ok := a.r.run(id)
-	if !ok {
-		t.Fatal("no test agent started")
-	}
-	checkTester(t, run.prompt, wt)
-}
-
-// A diff that cannot be made is not an empty one: nothing is judged by it.
+// A diff that cannot be made is not an empty one.
 func TestTaskDiff_FailureIsNotAnEmptyDiff(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
@@ -181,16 +109,6 @@ func TestTaskDiff_FailureIsNotAnEmptyDiff(t *testing.T) {
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
 
 	wantReply(t, a.get(id, "/diff"), http.StatusInternalServerError, `"code":"task_diff_failed"`)
-	wantReply(t, a.post(id, "/test", ""), http.StatusInternalServerError, `"code":"task_diff_failed"`)
-	if got := a.status(t, id); got != store.TaskStatusWaiting {
-		t.Errorf("status = %s, want the task still waiting", got)
-	}
-	oneRoundReview(t, a, func(context.Context, string) (string, error) { return noAttacks, nil })
-	wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
-	a.settle(t)
-	if got := a.task(t, id).ReviewUnresolved; got != nil {
-		t.Errorf("the review found %d attacks in work it could not read", *got)
-	}
 }
 
 // The changes of a task stay readable while it is merged: between the merge

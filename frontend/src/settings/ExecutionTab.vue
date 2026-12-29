@@ -23,11 +23,10 @@ const whose = computed(() => (workspaces.workspaces.length > 1 ? `Workspace ${wo
 const ui = useUiStore();
 const { env, save } = useEnv();
 
-interface NumberRow { id: keyof EnvConfig; label: string; min: number; max?: number; zero?: string }
+interface NumberRow { id: keyof EnvConfig; label: string; min: number }
 const LIMITS: NumberRow[] = [
   { id: 'max_parallel_tasks', label: 'Parallel tasks per workspace', min: 1 },
   { id: 'max_checks', label: 'Parallel checks per workspace', min: 1 },
-  { id: 'oversight_interval', label: 'Minutes between summaries', min: 0, max: 120, zero: 'Only at the end' },
 ];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
 const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });

@@ -95,9 +95,6 @@ func TestEdge_QuestionAndAnswer(t *testing.T) {
 			renamed.Files = map[string]string{"work.txt": "renamed"}
 			b.follow(among(rule{Match: "", Replies: []reply{renamed}}))
 			b.run(other)
-			if _, err := b.store.EndTest(t.Context(), b.again(other), "pass", ""); err != nil {
-				t.Fatal(err)
-			}
 
 			opts.Prompt = "call Find"
 			asking := b.addTask(store.TaskStatusInProgress, opts)
@@ -124,8 +121,8 @@ func TestEdge_QuestionAndAnswer(t *testing.T) {
 			if asked := b.launchedWith("Is it Find now?"); len(asked) == 0 || !strings.Contains(asked[0], shortID(asking)) || !strings.Contains(asked[0], "waits for your answer") {
 				t.Errorf("the other task was told %q", asked)
 			}
-			if text(answered.Result) != "renamed it" || answered.LastTestResult != "pass" || answered.Turns != 2 || answered.Status != store.TaskStatusWaiting {
-				t.Errorf("status %s, result %q, test %q after %d turns, want what it was before the question", answered.Status, text(answered.Result), answered.LastTestResult, answered.Turns)
+			if text(answered.Result) != "renamed it" || answered.Turns != 2 || answered.Status != store.TaskStatusWaiting {
+				t.Errorf("status %s, result %q after %d turns, want what it was before the question", answered.Status, text(answered.Result), answered.Turns)
 			}
 			first := b.launchedWith("call Find")[0]
 			if !strings.Contains(first, "outbox/") || !strings.Contains(first, b.taskDir(asking)) {
@@ -138,7 +135,7 @@ func TestEdge_QuestionAndAnswer(t *testing.T) {
 	}
 }
 
-// again puts a task that waits back into progress, for a test that is over.
+// again puts a task that waits back into progress.
 func (b *bench) again(task *store.Task) (id [16]byte) {
 	b.t.Helper()
 	if err := b.store.UpdateTaskStatus(context.Background(), task.ID, store.TaskStatusInProgress); err != nil {
@@ -148,7 +145,7 @@ func (b *bench) again(task *store.Task) (id [16]byte) {
 }
 
 // TestEdge_AnAnswerThatChangesFiles checks a turn about a question that changes the
-// work: nobody has tested or read that yet.
+// work: nobody has read that yet.
 func TestEdge_AnAnswerThatChangesFiles(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, nil)
@@ -163,16 +160,13 @@ func TestEdge_AnAnswerThatChangesFiles(t *testing.T) {
 		rule{Match: "rename Get", Replies: []reply{says("renamed it")}},
 	))
 	b.run(other)
-	if _, err := b.store.EndTest(t.Context(), b.again(other), "pass", ""); err != nil {
-		t.Fatal(err)
-	}
 	if err := b.store.UpdateTaskStatus(t.Context(), asking.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
 	b.run(asking)
 	b.carry()
-	if got := b.task(other); text(got.Result) != "No, but it is now." || got.LastTestResult != "" {
-		t.Errorf("result %q, test %q, want the new answer and no verdict", text(got.Result), got.LastTestResult)
+	if got := b.task(other); text(got.Result) != "No, but it is now." {
+		t.Errorf("result %q, want the new answer", text(got.Result))
 	}
 }
 
@@ -525,7 +519,7 @@ func TestEdge_TheBoardOfSeveralFolders(t *testing.T) {
 	if siblings := readFile(filepath.Join(b.taskDir(task), "sibling_worktrees.json")); !strings.Contains(siblings, shortID(other)) {
 		t.Errorf("the list of worktrees is %s", siblings)
 	}
-	m, err := b.GenerateBoardManifest("", task.ID, true)
+	m, err := b.BoardOf(task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

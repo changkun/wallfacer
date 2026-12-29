@@ -8,10 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -143,4 +145,47 @@ func TestRunHookAgain_OnlyOnWorkThatWaits(t *testing.T) {
 		t.Errorf("the task is %s with %d runs, %v", task.Status, len(a.r.RunBackgroundCalls), err)
 	}
 	wantReply(t, a.post(id, done, ""), http.StatusConflict, `"code":"task_not_waiting"`)
+}
+
+// A person has waiting work reviewed by the method that they choose, and by the same one again
+// from its row.
+func TestReviewTask(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
+	wantReply(t, a.post(id, "/hooks", `{"review":"debate"}`), http.StatusOK, `"running"`)
+	if got := a.status(t, id); got != store.TaskStatusInProgress {
+		t.Errorf("the task is %s while it is reviewed", got)
+	}
+	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+	run, err := a.s.BeginHook(t.Context(), id, store.HookRun{Name: "Review", Kind: hooks.Review, Moment: hooks.Landing, Method: hooks.Consensus})
+	must(t, err)
+	wantReply(t, a.post(id, "/hooks/"+run+"/again", ""), http.StatusOK, `"running"`)
+	if want := []hooks.Method{hooks.Debate, hooks.Consensus}; !slices.Equal(a.r.Reviews, want) {
+		t.Errorf("the work was reviewed by %v, want %v", a.r.Reviews, want)
+	}
+}
+
+func TestGetVerdict(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
+	begin := func() string {
+		t.Helper()
+		run, err := a.s.BeginHook(t.Context(), id, store.HookRun{Name: "Review", Kind: hooks.Review, Moment: hooks.Landing, Method: hooks.OneReviewer})
+		must(t, err)
+		return run
+	}
+	run := begin()
+	wantReply(t, a.get(id, "/hooks/"+run+"/verdict"), http.StatusNotFound, `"code":"hook_output_not_found"`)
+	found := review.Verdict{Outcome: hooks.Failed, Votes: []review.Vote{{Outcome: hooks.Failed, Faults: []review.Fault{{File: "parse.go", Line: 12, Says: "An empty line panics"}}}}}
+	must(t, a.s.EndHook(t.Context(), id, run, store.HookEnd{Outcome: hooks.Failed, Verdict: &found}))
+	rec := a.get(id, "/hooks/"+run+"/verdict")
+	wantReply(t, rec, http.StatusOK, "An empty line panics")
+	if got := decode[review.Verdict](t, rec); !reflect.DeepEqual(got, found) {
+		t.Errorf("the review has found %+v, want %+v", got, found)
+	}
+	// It goes with its run.
+	begin()
+	wantReply(t, a.get(id, "/hooks/"+run+"/verdict"), http.StatusNotFound, `"code":"hook_output_not_found"`)
 }

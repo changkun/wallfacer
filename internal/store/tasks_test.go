@@ -925,7 +925,6 @@ func TestTaskWriters_UnknownID(t *testing.T) {
 		"UpdateTaskBaseCommitHashes": func() error { return s.UpdateTaskBaseCommitHashes(bg(), id, nil) },
 		"UpdateTaskSnapshotDiffs":    func() error { return s.UpdateTaskSnapshotDiffs(bg(), id, nil) },
 		"UpdateTaskEnvironment":      func() error { return s.UpdateTaskEnvironment(bg(), id, ExecutionEnvironment{}) },
-		"RecordFetchFailure":         func() error { return s.RecordFetchFailure(bg(), id, "err") },
 	} {
 		if err := write(); !errors.Is(err, ErrTaskNotFound) {
 			t.Errorf("%s: %v, want ErrTaskNotFound", name, err)

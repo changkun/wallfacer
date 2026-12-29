@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -175,24 +176,18 @@ func TestEdge_WithoutABudget(t *testing.T) {
 	}
 }
 
-// TestEdge_ATestKnowsNoBudget checks that an agent which judges the work is not told of the
-// budget, and that its time counts.
-func TestEdge_ATestKnowsNoBudget(t *testing.T) {
+// TestReview_KnowsNoBudget checks that an agent which judges the work is not told of the budget,
+// and that its time counts.
+func TestReview_KnowsNoBudget(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(says("done"), says("**PASS**")))
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(says("done"), says(passes)))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Budget: store.Budget{Minutes: 45}}))
-	if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""); err != nil {
-		t.Fatal(err)
+	reviewed := b.review(task, hooks.OneReviewer)
+	if told := b.told(1); !strings.Contains(told, reviewPrompt) || strings.Contains(told, "budget") {
+		t.Errorf("the reviewer is told %q", told)
 	}
-	if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	tested := b.test(task, "test it")
-	if told := b.told(1); strings.Contains(told, "budget") {
-		t.Errorf("the test is told %q", told)
-	}
-	if tested.Worked() <= task.Worked() {
-		t.Errorf("the time went from %s to %s in a test, want more", task.Worked(), tested.Worked())
+	if reviewed.Worked() <= task.Worked() {
+		t.Errorf("the time went from %s to %s in a review, want more", task.Worked(), reviewed.Worked())
 	}
 }
 

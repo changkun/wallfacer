@@ -1,5 +1,5 @@
 <script lang="ts">
-export interface Lost {
+interface Lost {
   id: string;
   /** Empty where the page says it. */
   path: string;

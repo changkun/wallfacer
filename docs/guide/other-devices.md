@@ -1,6 +1,6 @@
 # Devices
 
-Open your board on a phone or on another computer: look at what the agents do, answer them, accept work, and write new tasks. Wallfacer runs on your computer as before, and nothing goes through a server of anybody else.
+Open your board on a phone or on another computer: look at what the agents do, answer them, merge their work, and write new tasks. Wallfacer runs on your computer as before, and nothing goes through a server of anybody else.
 
 ## Connect one
 
@@ -12,6 +12,14 @@ On a device without a camera, open the address that is shown beside the code, an
 A code is good for one device and for ten minutes. The browser of the device remembers that it is connected, so connect the browser that you want to use. The same address in another browser of the device, or in a private window, asks for a code again.
 
 **A connected device can do all that you can do on the computer**, which includes starting agents and opening a terminal. Connect your own devices only. For other people there is the [board of a team](team.md).
+
+## On a phone
+
+The bar at the foot of the window leads to **Chat**, **Board**, **Plan** and **Shipping**. The number at **Board** counts the tasks that wait for you or have failed. **More** opens the navigation with all other pages, the workspace, the search and the settings.
+
+The bar is away while you read or write one thing, such as a chat, a task, a spec, a file or a note. The arrow at the top left leads back. **…** at the top right has what else can be done on the page, and opens the terminal.
+
+The board shows one column at a time. Press the name of another one above it, or swipe.
 
 ## Connection
 

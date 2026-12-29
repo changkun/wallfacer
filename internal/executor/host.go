@@ -240,33 +240,16 @@ func (b *HostBackend) buildChildEnv(ctx context.Context, spec Spec, bin string) 
 	return setEnv(env, "WALLFACER_AGENT", string(spec.Harness)), nil
 }
 
-// List returns info about the host processes currently tracked by the
-// backend. Their Image is always "host".
+// List returns the agents that run.
 func (b *HostBackend) List(_ context.Context) ([]Process, error) {
 	b.procMu.Lock()
 	defer b.procMu.Unlock()
 
 	out := make([]Process, 0, len(b.procs))
 	for name, h := range b.procs {
-		out = append(out, Process{
-			ID:     shortName(name),
-			Name:   name,
-			TaskID: h.taskID,
-			Image:  "host",
-			State:  "running",
-			Status: fmt.Sprintf("Host PID %d", h.cmd.Process.Pid),
-		})
+		out = append(out, Process{Name: name, TaskID: h.taskID})
 	}
 	return out, nil
-}
-
-// shortName returns a short identifier for display; mirrors the short-ID
-// convention used elsewhere.
-func shortName(name string) string {
-	if len(name) <= 12 {
-		return name
-	}
-	return name[len(name)-12:]
 }
 
 // setEnv returns env with key=value, replacing any existing entry.

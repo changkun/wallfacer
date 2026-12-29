@@ -248,7 +248,7 @@ the way back has to be as short.
    [message](../shared/messages-between-tasks.md) with the name of the check, the end of
    its log and the commits. If they come from several, or from a person, "Fix it" starts
    a task with the same text.
-3. **Whether by itself.** A switch of the workspace, *Failed checks go to the agent*,
+3. **Whether by itself.** A switch of the workspace, *Fix failed checks*,
    covers pull requests and `main`. It is off until somebody turns it on. While it is off
    a person presses "Fix it". A failure that no task can have caused is left to the
    person also while it is on, and so is a second try after a repair that did not help.

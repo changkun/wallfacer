@@ -11,7 +11,6 @@ import (
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -24,7 +23,7 @@ func TestSaveTurnOutput_StdoutOnly(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	stdout := []byte(`{"hello":"world"}`)
-	if err := s.SaveTurnOutput(bg(), task.ID, 1, TurnOutput{Stdout: stdout}); err != nil {
+	if err := s.SaveTurnOutput(task.ID, 1, TurnOutput{Stdout: stdout}); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -49,7 +48,7 @@ func TestSaveTurnOutput_WithStderr(t *testing.T) {
 	s, _ := newTestFileStore(t, dir)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
-	if err := s.SaveTurnOutput(bg(), task.ID, 2, TurnOutput{Stdout: []byte("stdout"), Stderr: []byte("error output")}); err != nil {
+	if err := s.SaveTurnOutput(task.ID, 2, TurnOutput{Stdout: []byte("stdout"), Stderr: []byte("error output")}); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -102,7 +101,7 @@ func TestSaveTurnOutput_Truncation(t *testing.T) {
 		t.Fatalf("expected %d bytes of NDJSON, got %d", numLines*lineSize, len(stdout))
 	}
 
-	if err := s.SaveTurnOutput(bg(), task.ID, turn, TurnOutput{Stdout: stdout}); err != nil {
+	if err := s.SaveTurnOutput(task.ID, turn, TurnOutput{Stdout: stdout}); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -155,16 +154,6 @@ func TestSaveTurnOutput_Truncation(t *testing.T) {
 	if sentinel.TotalBytes != len(stdout) {
 		t.Errorf("sentinel total_bytes = %d, want %d", sentinel.TotalBytes, len(stdout))
 	}
-
-	// --- TruncatedTurns must record the turn ---
-	updated, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	found := slices.Contains(updated.TruncatedTurns, turn)
-	if !found {
-		t.Errorf("TruncatedTurns = %v, want to contain turn %d", updated.TruncatedTurns, turn)
-	}
 }
 
 func TestSaveTurnOutput_NoTruncationUnderLimit(t *testing.T) {
@@ -175,7 +164,7 @@ func TestSaveTurnOutput_NoTruncationUnderLimit(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	stdout := []byte(`{"type":"result","value":"small"}` + "\n")
 
-	if err := s.SaveTurnOutput(bg(), task.ID, 1, TurnOutput{Stdout: stdout}); err != nil {
+	if err := s.SaveTurnOutput(task.ID, 1, TurnOutput{Stdout: stdout}); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -183,11 +172,6 @@ func TestSaveTurnOutput_NoTruncationUnderLimit(t *testing.T) {
 	data, _ := os.ReadFile(outPath)
 	if string(data) != string(stdout) {
 		t.Errorf("data was unexpectedly modified: got %q, want %q", data, stdout)
-	}
-
-	task2, _ := s.GetTask(bg(), task.ID)
-	if len(task2.TruncatedTurns) != 0 {
-		t.Errorf("TruncatedTurns should be empty, got %v", task2.TruncatedTurns)
 	}
 }
 
@@ -200,7 +184,7 @@ func TestSaveTurnOutput_UnlimitedWhenZero(t *testing.T) {
 	// Build 2 KB of data.
 	big := bytes.Repeat([]byte(`{"x":1}`+"\n"), 300)
 
-	if err := s.SaveTurnOutput(bg(), task.ID, 1, TurnOutput{Stdout: big}); err != nil {
+	if err := s.SaveTurnOutput(task.ID, 1, TurnOutput{Stdout: big}); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -223,12 +207,12 @@ func TestSaveTurnOutput_StderrTruncation(t *testing.T) {
 			largeStderr[i] = 'e'
 		}
 	}
-	if err := s.SaveTurnOutput(bg(), task.ID, 1, TurnOutput{Stdout: []byte("ok"), Stderr: largeStderr}); err != nil {
+	if err := s.SaveTurnOutput(task.ID, 1, TurnOutput{Stdout: []byte("ok"), Stderr: largeStderr}); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if len(got.TruncatedTurns) == 0 {
-		t.Error("expected TruncatedTurns from stderr truncation")
+	kept, err := s.ReadBlob(task.ID, turnKey(1, turnErrors))
+	if err != nil || bytes.HasPrefix(kept, largeStderr) || !bytes.Contains(kept, []byte(truncationNotice)) {
+		t.Errorf("kept %q (%v), want a cut end with a notice", kept, err)
 	}
 }
 

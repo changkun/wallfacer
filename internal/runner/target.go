@@ -89,7 +89,7 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 		return "", err
 	}
 	if len(all) == 0 {
-		return "", fmt.Errorf("%s has no branch %s any more", repo, branch)
+		return "", &gitbranch.Gone{Repo: repo, Branch: branch}
 	}
 	return beginningOf(ctx, worktree, start, all)
 }

@@ -153,6 +153,9 @@ func TestByVote_IsStopped(t *testing.T) {
 func TestLine(t *testing.T) {
 	for answer, want := range map[string]hooks.Outcome{
 		"PASS": hooks.Passed, "Result: **PASS**": hooks.Passed, "All is well. Passed": hooks.Passed, "**FAIL**\n": hooks.Failed, "PASS\n\nno: FAILED": hooks.Failed,
+		"The work is complete. **PASS**.": hooks.Passed, "Verdict: FAILED!": hooks.Failed, "result: **passed** \u2705\r\n": hooks.Passed,
+		"**FAIL**\n" + strings.Repeat("log line\n", 40): hooks.Failed, "It says **PASS**, but it is broken. **FAIL**": hooks.Failed,
+		"**PASS** is what I would say if it built": "", "All 10 tests passed. All is well.": "",
 		"not PASS": "", "BYPASS": "", "--- PASS: TestX": "", "": "",
 	} {
 		if got, said := review.Line(answer); got != want || said != (want != "") {

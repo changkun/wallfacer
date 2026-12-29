@@ -97,3 +97,6 @@ func landWork(t *testing.T, s *store.Store, r *Runner, id uuid.UUID, want store.
 	}
 	return task
 }
+
+// CollectWorktrees collects the worktrees once, as the watcher does at each interval.
+func (r *Runner) CollectWorktrees() { r.collectAllWorktrees(r.shutdownCtx) }

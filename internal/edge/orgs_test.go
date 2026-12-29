@@ -5,7 +5,6 @@ package edge
 
 import (
 	"cmp"
-	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,9 +17,7 @@ import (
 
 	"latere.ai/x/pkg/authkit/oidc"
 
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/oteltest"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // signInService is a sign-in service that knows one person. It accepts only the
@@ -122,73 +119,12 @@ func (b *browser) signedIn() bool {
 	return err == nil
 }
 
-func (b *browser) getOrgs() *httptest.ResponseRecorder {
-	return b.send(b.routes.AuthOrgs, b.request(http.MethodGet, "/api/auth/orgs", ""))
+func (b *browser) whoAmI() *httptest.ResponseRecorder {
+	return b.send(b.routes.AuthMe, b.request(http.MethodGet, "/api/me", ""))
 }
 
 func (b *browser) switchOrg(orgID string) *httptest.ResponseRecorder {
 	return b.send(b.routes.SwitchOrg, b.request(http.MethodPost, "/api/me/switch-org", `{"org_id":"`+orgID+`"}`))
-}
-
-// TestAuthOrgs_SingleOrgReturns200 confirms a user with one org gets
-// a 200 with a one-entry list (not 204). The frontend renders a
-// static label in this case so the user sees which org their token
-// is scoped to — visible confirmation that /api/auth/orgs is wired
-// even for the common single-org case.
-func TestAuthOrgs_SingleOrgReturns200(t *testing.T) {
-	t.Parallel()
-	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc","slug":"alice","owner":true}]`})
-
-	wantResponse(t, b.getOrgs(), http.StatusOK, `{"orgs":[{"id":"org-a","name":"Alice Inc","slug":"alice"}],"current_id":""}`)
-}
-
-// TestAuthOrgs_NothingToShowReturns204 covers a person without organizations and
-// a list that the sign-in service does not give.
-func TestAuthOrgs_NothingToShowReturns204(t *testing.T) {
-	t.Parallel()
-	for name, service := range map[string]*signInService{
-		"no organizations":  {orgs: `[]`},
-		"the service fails": {status: http.StatusInternalServerError, orgs: "down"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			wantResponse(t, signedInBrowser(t, &accountRoutes{}, service).getOrgs(), http.StatusNoContent, "")
-		})
-	}
-}
-
-// TestAuthOrgs_MultiOrgReturns200 covers the happy path: more than one
-// org produces a 200 with the full list + current_id from claims.
-func TestAuthOrgs_MultiOrgReturns200(t *testing.T) {
-	t.Parallel()
-	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"},{"id":"org-b","name":"Bob Corp"}]`})
-
-	req := b.request(http.MethodGet, "/api/auth/orgs", "")
-	w := b.send(b.routes.AuthOrgs, req.WithContext(auth.WithIdentity(req.Context(), &auth.Identity{Sub: "u1", OrgID: "org-b"})))
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
-	}
-	var got orgsResponse
-	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(got.Orgs) != 2 {
-		t.Fatalf("orgs len = %d, want 2", len(got.Orgs))
-	}
-	if got.CurrentID != "org-b" {
-		t.Errorf("current_id = %q, want org-b", got.CurrentID)
-	}
-}
-
-// TestAuthOrgs_NoSessionReturns204 covers the unauthenticated branch:
-// no session cookie means no access token to forward, so we match
-// /api/me's 204-for-anonymous behavior.
-func TestAuthOrgs_NoSessionReturns204(t *testing.T) {
-	t.Parallel()
-	b := openBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
-
-	wantResponse(t, b.getOrgs(), http.StatusNoContent, "")
 }
 
 // TestOrgs_WithASessionThatRanOut covers a person who comes back after the access
@@ -201,7 +137,7 @@ func TestOrgs_WithASessionThatRanOut(t *testing.T) {
 	ranOut := &oidc.Session{AccessToken: "old", RefreshToken: "refresh", Expiry: time.Now().Add(-time.Hour)}
 
 	b.keep(ranOut)
-	wantResponse(t, b.getOrgs(), http.StatusOK, `"id":"org-a"`)
+	wantResponse(t, b.whoAmI(), http.StatusOK, `"id":"org-a"`)
 	b.keep(ranOut)
 	wantResponse(t, b.switchOrg("org-a"), http.StatusOK, `{"redirect":"/login?org_id=org-a"}`)
 	if b.signedIn() {
@@ -210,20 +146,6 @@ func TestOrgs_WithASessionThatRanOut(t *testing.T) {
 
 	b.keep(&oidc.Session{AccessToken: "old", RefreshToken: "revoked", Expiry: time.Now().Add(-time.Hour)})
 	wantResponse(t, b.switchOrg("org-a"), http.StatusUnauthorized, `"code":"sign_in_required"`)
-}
-
-// TestAuthOrgs_LocalModeReturns204 covers the local-mode path: no auth
-// client configured at all.
-func TestAuthOrgs_LocalModeReturns204(t *testing.T) {
-	t.Parallel()
-	a := &accountRoutes{}
-	req := httptest.NewRequest(http.MethodGet, "/api/auth/orgs", nil)
-	w := httptest.NewRecorder()
-	a.AuthOrgs(w, req)
-
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("status = %d, want 204", w.Code)
-	}
 }
 
 // TestSwitchOrg_NonMemberReturns403 closes the attack/mistake

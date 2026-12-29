@@ -1,7 +1,8 @@
 // The list of the notes, and the ways to make one.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { alerts, control, field, fill, gone, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers, type Said } from '../../tests/page';
+import { alerts, control, field, fill, gone, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
+import { fieldAtFoot, withFoot } from '../../tests/foot';
 import type { Entry } from './server';
 import { aNote, anEntry, NotesWithQuestions } from '../../tests/notes';
 
@@ -132,4 +133,18 @@ it('keeps the transcript when the server refuses it, and asks before it is lost'
   await press('Close');
   await press('Discard');
   expect(dialog()).toBeNull();
+});
+
+it('has the field for a new one at the foot of a phone', async () => {
+  windowIs(390);
+  const server = serve({ 'GET /notes': { notes: [anEntry()] }, 'POST /notes': aNote() });
+  await show(withFoot(NotesWithQuestions), { pinia, at: '/notes' });
+  expect(fieldAtFoot()).toBe(field('New note'));
+  await press('Add');
+  await press('Transcript…');
+  expect(dialog().textContent).toContain('New note from transcript');
+  await press('Close');
+  await fill(field('New note'), 'Ship it on Friday.');
+  await press('Save');
+  expect(server.sent('POST /notes')).toEqual([{ text: 'Ship it on Friday.' }]);
 });

@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -35,10 +34,6 @@ var oneShots = []struct {
 	{"drift", true, func(b *bench) (string, error) {
 		v, err := b.AssessDrift(context.Background(), "", request, []string{"a.go"}, []string{"a.go", "b.go"}, "+x")
 		return v.Summary, err
-	}},
-	{"review", false, func(b *bench) (string, error) {
-		res, err := b.Review(context.Background(), runner.ReviewTurn{On: harness.Claude, Prompt: request, Dir: b.dir, Deadline: time.Minute})
-		return res.Text, err
 	}},
 	{"account check", false, func(b *bench) (string, error) {
 		res, err := b.CheckAccount(context.Background(), account.Claude, b.cfg.EnvFile, request)
@@ -188,37 +183,6 @@ func TestEdge_DriftOfAnyLength(t *testing.T) {
 				t.Error("the spec is not in the prompt")
 			}
 		})
-	}
-}
-
-// TestEdge_ReviewTurn checks where a critic and the author of the work are asked, that the
-// author is a copy of the session that did it and changes nothing, and that what they used
-// reaches the caller.
-func TestEdge_ReviewTurn(t *testing.T) {
-	t.Parallel()
-	b := newBench(t, nil, always(says("fine"), says("fine")))
-	for _, turn := range []runner.ReviewTurn{
-		{On: harness.Claude, Prompt: "p", Dir: b.dir},
-		{On: harness.Claude, Prompt: "p", Dir: b.dir, Reads: true, Session: "sess-1", Model: "sonnet"},
-	} {
-		res, err := b.Review(context.Background(), turn)
-		if err != nil || res != (runner.ReviewAnswer{Text: "fine", InputTokens: 7, OutputTokens: 3, CostUSD: 0.5}) {
-			t.Errorf("answer = %+v, %v, want the text with its usage", res, err)
-		}
-	}
-	critic, author := b.launches()[0], b.launches()[1]
-	for _, l := range []launch{critic, author} {
-		if got, _ := filepath.EvalSymlinks(l.Dir); !sameFile(got, b.dir) {
-			t.Errorf("ran in %q, want %q", got, b.dir)
-		}
-	}
-	// To name a tool alone would take it away, and the whole session would be paid for again.
-	const aside = "--model sonnet --resume sess-1 --fork-session --disallowedTools Edit(//**),Bash(**)"
-	if got := strings.Join(author.Args, " "); !strings.Contains(got, aside) {
-		t.Errorf("the author was started with %q, want %q in it", got, aside)
-	}
-	if got := strings.Join(critic.Args, " "); strings.Contains(got, "--resume") || strings.Contains(got, "--disallowedTools") {
-		t.Errorf("the critic was started with %q, want all tools in its own session", got)
 	}
 }
 

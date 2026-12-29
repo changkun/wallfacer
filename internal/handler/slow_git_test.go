@@ -82,7 +82,7 @@ func askedSlowly(t *testing.T, path string) (a *api, id uuid.UUID, asks *sync.Wa
 // While git answers a request about one task, every other request goes on, also one about the
 // same task, which counts.
 func TestSlowGit_HoldsUpNoOtherRequest(t *testing.T) {
-	for path, refused := range map[string]string{"/test": "task_changed", "/sync": "task_not_stopped", "/done": "task_changed"} {
+	for path, refused := range map[string]string{"/sync": "task_not_stopped", "/done": "task_changed"} {
 		t.Run(path, func(t *testing.T) {
 			a, id, asks, answer := askedSlowly(t, path)
 			other := a.seed(t, store.TaskStatusWaiting, "sess-2")
@@ -128,7 +128,7 @@ func TestSlowGit_OfCommentsHoldsUpNoOtherTask(t *testing.T) {
 // What git said is about the task as it was. When it has changed since and waits all the same,
 // the person looks at it again.
 func TestSlowGit_SaysNothingAboutATaskThatChanged(t *testing.T) {
-	for _, path := range []string{"/test", "/sync", "/done"} {
+	for _, path := range []string{"/sync", "/done"} {
 		t.Run(path, func(t *testing.T) {
 			a, id, _, answer := askedSlowly(t, path)
 			must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
@@ -157,22 +157,6 @@ func decidesSlowly(t *testing.T, a *api, g *slowGit, automation, word string) (g
 	}
 }
 
-// Work that has changed while git was asked about it is not tested by what it was.
-func TestAutomation_TestsNoWorkThatChangedMeanwhile(t *testing.T) {
-	g, a, repo := newSlowGit(t), newAPI(t), newRepo(t)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
-	goesOn := decidesSlowly(t, a, g, "autotest", "")
-	must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
-	goesOn()
-	if _, tested := a.r.run(id); tested {
-		t.Fatal("the work was tested by what it was before")
-	}
-	a.switchOn(t, "autotest")
-	if run, _ := a.r.run(id); !strings.Contains(run.prompt, "other work") {
-		t.Error("the next pass does not test the work as it is")
-	}
-}
-
 // Work that has changed while git was asked about it is not accepted for what it was.
 func TestAutomation_SubmitsNoWorkThatChangedMeanwhile(t *testing.T) {
 	g, a, repo := newSlowGit(t), newAPI(t), newRepo(t)
@@ -186,25 +170,5 @@ func TestAutomation_SubmitsNoWorkThatChangedMeanwhile(t *testing.T) {
 	a.switchOn(t, "autosubmit")
 	if got := a.status(t, id); got != store.TaskStatusCommitting {
 		t.Errorf("after the next pass the task is %s", got)
-	}
-}
-
-// What git said about the state of a worktree does not hold for one that its agent has
-// worked in since then: a rebase would abort what the agent has not finished.
-func TestAutomation_SyncsNoWorkThatChangedMeanwhile(t *testing.T) {
-	g, a := newSlowGit(t), newAPI(t)
-	repo, _ := newClone(t)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
-	commitFile(t, repo, "new.txt", "new\n")
-	git(t, repo, "push", "-q", "origin", "main")
-	goesOn := decidesSlowly(t, a, g, "autosync", "rev-list")
-	must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
-	goesOn()
-	if a.r.wasSynced(id) {
-		t.Fatal("the task was synced")
-	}
-	a.switchOn(t, "autosync")
-	if !a.r.wasSynced(id) {
-		t.Error("the task was not synced in the next pass")
 	}
 }

@@ -458,7 +458,6 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.StopReason = nil
 	t.Steps, t.Hooks = nil, nil
 	t.Turns = 0
-	t.TruncatedTurns = nil
 	t.CommitHashes = nil
 	t.BaseCommitHashes = nil
 	// What people said is still to be read; the rest was about the work that is

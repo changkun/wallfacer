@@ -9,7 +9,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -160,48 +159,4 @@ func buildSnippet(src string, idx, matchLen int) string {
 		end++
 	}
 	return html.EscapeString(prefix + src[start:end] + suffix)
-}
-
-// MarkTurnTruncated appends turn to the task's TruncatedTurns list, recording
-// that the output file for that turn was truncated by the server-side size
-// budget. It is called by SaveTurnOutput when truncation occurs.
-func (s *Store) MarkTurnTruncated(_ context.Context, taskID uuid.UUID, turn int) error {
-	return s.mutateTask(taskID, func(t *Task) error {
-		t.TruncatedTurns = append(t.TruncatedTurns, turn)
-		return nil
-	})
-}
-
-// RecordFetchFailure sets LastFetchError and LastFetchErrorAt on a task to
-// record the most recent git fetch failure. While a recent fetch failure is
-// recorded the task is excluded from CommitsBehind checks and auto-submission
-// until ClearFetchFailure is called or the failure timestamp becomes stale.
-func (s *Store) RecordFetchFailure(_ context.Context, id uuid.UUID, msg string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		now := time.Now()
-		t.LastFetchError = msg
-		t.LastFetchErrorAt = &now
-		return nil
-	})
-}
-
-// ClearFetchFailure clears a previously recorded fetch failure. Called after
-// a successful git fetch so that CommitsBehind checks and auto-submission can
-// proceed normally. It is a no-op (does not write to disk) when no failure
-// is currently recorded.
-func (s *Store) ClearFetchFailure(_ context.Context, id uuid.UUID) error {
-	// Fast-path read lock: skip the write if no failure is recorded.
-	// This avoids unnecessary disk writes on every successful fetch.
-	s.mu.RLock()
-	t, ok := s.tasks[id]
-	if !ok || (t.LastFetchError == "" && t.LastFetchErrorAt == nil) {
-		s.mu.RUnlock()
-		return nil
-	}
-	s.mu.RUnlock()
-	return s.mutateTask(id, func(t *Task) error {
-		t.LastFetchError = ""
-		t.LastFetchErrorAt = nil
-		return nil
-	})
 }

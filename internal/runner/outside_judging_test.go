@@ -106,57 +106,6 @@ func TestEdge_WhatDidNotPassIsTold(t *testing.T) {
 	}
 }
 
-// TestEdge_ImplementAndCheck checks the workflow of the program with a test in it: the tester
-// begins anew each time, and what it finds is the test of the task.
-func TestEdge_ImplementAndCheck(t *testing.T) {
-	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, among(
-		rule{Match: testPrompt, Replies: []reply{says("It does not build.\n**FAIL**"), says("It works.\n**PASS**")}},
-		rule{Match: "do the work", Replies: []reply{says("did it")}},
-		rule{Match: "It does not build", Replies: []reply{says("repaired it")}},
-	))
-	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{FlowID: "implement-and-check"}))
-	if task.Status != store.TaskStatusWaiting || task.LastTestResult != "pass" || text(task.Result) != "It works.\n**PASS**" {
-		t.Errorf("status %s, test %q, result %q", task.Status, task.LastTestResult, text(task.Result))
-	}
-	if got := b.worked(task); got != "impl done, test not_passed, impl done < test, test passed" {
-		t.Errorf("worked: %s", got)
-	}
-	tests := b.launchedWith(testPrompt)
-	for i, told := range tests {
-		if strings.Contains(told, "--resume") || !strings.Contains(told, []string{"did it", "repaired it"}[i]) {
-			t.Errorf("test %d was told %q", i+1, told)
-		}
-	}
-}
-
-// TestEdge_AVerdictIsAboutTheFiles checks that a test in the workflow counts as long as no
-// later agent changes the work.
-func TestEdge_AVerdictIsAboutTheFiles(t *testing.T) {
-	t.Parallel()
-	for name, tc := range map[string]struct {
-		files   map[string]string
-		verdict string
-	}{
-		"only read": {nil, "pass"},
-		"changed":   {map[string]string{"new.txt": "later\n"}, ""},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			later := says("looked at it")
-			later.Files = tc.files
-			b := newBench(t, []string{runner.NewRepo(t)}, among(
-				rule{Match: testPrompt, Replies: []reply{says("PASS")}},
-				rule{Match: checker, Replies: []reply{later}},
-				rule{Match: writer, Replies: []reply{says("wrote it")}},
-			), crewOf(t, "  - agent_slug: writer\n  - agent_slug: test\n  - agent_slug: checker\n"))
-			if task := b.run(b.addCrewTask(store.TaskCreateOptions{})); task.LastTestResult != tc.verdict {
-				t.Errorf("test %q, want %q", task.LastTestResult, tc.verdict)
-			}
-		})
-	}
-}
-
 // TestEdge_WorkIsHandedOn checks agents that hand work to each other: the first one decides
 // who works, gets the answers in its conversation, and says what the work has come to.
 func TestEdge_WorkIsHandedOn(t *testing.T) {

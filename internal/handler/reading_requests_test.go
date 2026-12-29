@@ -5,9 +5,6 @@ package handler_test
 
 import (
 	"net/http"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -19,17 +16,9 @@ import (
 func TestReadRequest_UnknownTask(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for _, suffix := range []string{"/diff", "/spans", "/commits", "/oversight", "/review/transcript", "/board"} {
+	for _, suffix := range []string{"/diff", "/spans", "/commits", "/oversight", "/hooks/x/verdict"} {
 		wantReply(t, a.get(uuid.New(), suffix), http.StatusNotFound, `"code":"task_not_found"`)
 	}
-}
-
-// A task that was never reviewed has an empty transcript.
-func TestReadRequest_TranscriptWithoutReview(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	rec := a.get(a.seed(t, store.TaskStatusWaiting, "s"), "/review/transcript")
-	wantReply(t, rec, http.StatusOK, `{"session_id":"","running":false,"forks":[]}`)
 }
 
 // A page of events answers only the kinds asked for, and an empty page is an
@@ -66,54 +55,6 @@ func TestReadRequest_WhatTheHistoryDoesNotKnow(t *testing.T) {
 		wantReply(t, a.get(id, "/events?"+query), http.StatusBadRequest, `"code":"task_history_query_invalid"`)
 		wantReply(t, a.get(id, "/events?"+query), http.StatusBadRequest, `"field":"`+field+`"`)
 	}
-	wantReply(t, a.get(id, "/outputs/turn-0009.json"), http.StatusNotFound, `"code":"task_output_not_found"`)
-	wantReply(t, a.get(id, "/outputs/..%2f..%2ftask.json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
-	wantReply(t, a.get(id, "/outputs/a..json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
-}
-
-// The transcript keeps what can be read, and never leaves the folder of the
-// review.
-func TestReadRequest_TranscriptWithDamagedLines(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	wt := filepath.Join(dir, "work")
-	session := filepath.Join(dir, ".review", "sessions", "s-1")
-	must(t, os.MkdirAll(wt, 0o700))
-	must(t, os.MkdirAll(session, 0o700))
-	write := func(path, content string) { must(t, os.WriteFile(path, []byte(content), 0o600)) }
-	write(filepath.Join(dir, ".review", "sessions", "notes.txt"), "not a session")
-	write(filepath.Join(dir, "secret.txt"), "outside the review")
-	write(filepath.Join(session, "ok.md"), "an attack")
-	write(filepath.Join(session, "end.json"), "{")
-	lines := []string{"", "not json"}
-	for _, path := range []string{"ok.md", "../../../secret.txt", filepath.Join(dir, "secret.txt"), "gone.md", ""} {
-		lines = append(lines, toJSON(t, map[string]any{"fork": 1, "round": 1, "role": "critic", "path": path}))
-	}
-	write(filepath.Join(session, "transcript.jsonl"), strings.Join(lines, "\n"))
-
-	a := newAPI(t)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", dir, wt)
-	rec := a.get(id, "/review/transcript")
-	wantReply(t, rec, http.StatusOK, `"session_id":"s-1"`)
-	got := decode[struct {
-		Forks []struct {
-			Rounds []struct {
-				Body string `json:"body"`
-			} `json:"rounds"`
-		} `json:"forks"`
-		Outcome *struct{} `json:"outcome"`
-	}](t, rec)
-	if len(got.Forks) != 1 || len(got.Forks[0].Rounds) != 5 || got.Forks[0].Rounds[0].Body != "an attack" {
-		t.Fatalf("forks = %+v, want one with five rounds", got.Forks)
-	}
-	for i, r := range got.Forks[0].Rounds[1:] {
-		if r.Body != "" {
-			t.Errorf("round %d shows %q", i+2, r.Body)
-		}
-	}
-	if got.Outcome != nil {
-		t.Error("a damaged result is shown as a result")
-	}
 }
 
 // Session usage outside the asked days is left out.
@@ -126,13 +67,15 @@ func TestReadRequest_StatsForTheLastDays(t *testing.T) {
 	}
 	type stats struct {
 		Sessions map[string]struct {
-			Rounds int `json:"round_count"`
+			Usage struct {
+				Count int `json:"count"`
+			} `json:"usage"`
 		} `json:"agent_sessions"`
 	}
 	for query, want := range map[string]int{"": 2, "?days=7": 1} {
 		rec := a.do(http.MethodGet, "/stats"+query, "")
 		wantReply(t, rec, http.StatusOK, "")
-		if got := decode[stats](t, rec).Sessions[key].Rounds; got != want {
+		if got := decode[stats](t, rec).Sessions[key].Usage.Count; got != want {
 			t.Errorf("stats%s count %d rounds, want %d", query, got, want)
 		}
 	}

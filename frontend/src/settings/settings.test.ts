@@ -14,10 +14,9 @@ import SettingsPage from './SettingsPage.vue';
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
   model: '', review_model: '', small_model: '', max_parallel_tasks: 7, max_checks: 2, max_agents: 0, agent_nice: 10,
-  oversight_interval: 0,
   keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };
-const CONFIG = { autoimplement: false, autosubmit: false, autosync: false, workspaces: [], models: [] };
+const CONFIG = { autoimplement: false, autosubmit: false, workspaces: [], models: [] };
 
 /** A server that keeps the settings it is sent. */
 async function open<Call extends string>(at = '/settings', answers?: Answers<Call>) {
@@ -47,7 +46,7 @@ it('shows an error and no values when the settings cannot be loaded', async () =
   expect(alerts()[0]).toContain('The settings could not be loaded. The settings file cannot be read.');
   expect(document.querySelector('input')).toBeNull();
   // The switches do not come from that file.
-  expect(control('Start tasks from the backlog')).toBeTruthy();
+  expect(control('Start tasks')).toBeTruthy();
   down = false;
   await press('Try again');
   expect(field('Parallel tasks').value).toBe('7');
@@ -63,14 +62,12 @@ it('saves a number by itself when the person leaves the field', async () => {
   expect(saved()).toHaveLength(1);
 });
 
-it('has the name of a setting and its value in a row, and what a 0 means while it is there', async () => {
-  await open('/settings', { 'GET /api/env': () => ({ ...ENV, oversight_interval: 5 }) });
+it('has the name of a setting and its value in a row', async () => {
+  await open('/settings', { 'GET /api/env': () => ENV });
   const row = (name: string) => textsIn(field(name).closest('.row')!);
-  expect(['Parallel tasks', 'Parallel checks', 'Minutes between'].map(row)).toEqual([
-    'Parallel tasks per workspace', 'Parallel checks per workspace', 'Minutes between summaries',
+  expect(['Parallel tasks', 'Parallel checks'].map(row)).toEqual([
+    'Parallel tasks per workspace', 'Parallel checks per workspace',
   ]);
-  await fill(field('Minutes between'), '0');
-  expect(row('Minutes between')).toBe('Minutes between summaries Saved Only at the end');
 });
 
 it('keeps the computer awake or not, and says why it cannot', async () => {
@@ -92,8 +89,7 @@ it('leaves the switch off where the computer cannot be kept awake', async () => 
 });
 
 it.each([
-  ['Minutes between summaries', '500', 'Not saved. Enter a whole number from 0 to 120.'],
-  ['Minutes between summaries', '-1', 'Not saved. Enter a whole number from 0 to 120.'],
+  ['Parallel checks', '-1', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '0', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
   ['Parallel tasks', '', 'Not saved. Enter a whole number of 1 or more.'],
@@ -104,7 +100,7 @@ it.each([
   expect(field(label).value).toBe(typed);
   expect(saved()).toEqual([]);
   // The stored number takes the message away.
-  await fill(field(label), label.startsWith('Parallel') ? '7' : '0');
+  await fill(field(label), label === 'Parallel tasks' ? '7' : '2');
   expect(alerts()).toEqual([]);
 });
 

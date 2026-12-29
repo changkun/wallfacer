@@ -5,7 +5,11 @@ import { watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { WHITEBOARD } from '../lib/links';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useOneThing } from '../ui/bar';
 import WorkspaceDrawings from './WorkspaceDrawings.vue';
+
+// Excalidraw has its own tools at the foot of a phone.
+useOneThing(() => true);
 
 const workspace = useOpenWorkspaceStore();
 const router = useRouter();

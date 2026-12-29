@@ -2,7 +2,7 @@
 # e2e-auth-flow.sh — drive the whole sign-in by redirect interactively.
 #
 # Walks through: wallfacer /login → auth /authorize → email OTP →
-# /callback → wallfacer session → /api/me → /api/auth/orgs.
+# /callback → wallfacer session → /api/me with the organizations.
 # Asserts every hop along the way.
 #
 # Prereq: a wallfacer that runs on this machine, because /login is open to no
@@ -166,21 +166,10 @@ case "$status" in
     info "sub:   $(printf '%s' "$body" | jq -r '.sub')"
     info "email: $(printf '%s' "$body" | jq -r '.email')"
     info "name:  $(printf '%s' "$body" | jq -r '.name // "(empty)"')"
+    info "organizations: $(printf '%s' "$body" | jq -r '[.orgs[].name] | join(", ")')"
+    info "acts for:      $(printf '%s' "$body" | jq -r 'if .org_id == "" then "(the personal account)" else .org_id end')"
     ;;
   *) bad "want 200, got $status";;
-esac
-
-step "9. /api/auth/orgs (the real test)"
-jcb body status "$WF_URL/api/auth/orgs"
-case "$status" in
-  200)
-    count="$(printf '%s' "$body" | jq '.orgs | length')"
-    ok "200 OK — $count org(s)"
-    info "names: $(printf '%s' "$body" | jq -r '[.orgs[].name] | join(", ")')"
-    info "current_id: $(printf '%s' "$body" | jq -r '.current_id // "(none)"')"
-    ;;
-  204) info "204 — no memberships for this account (expected for a brand-new user)";;
-  *) bad "want 200|204, got $status — body: $body";;
 esac
 
 step "Summary"

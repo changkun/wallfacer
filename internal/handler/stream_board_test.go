@@ -287,17 +287,17 @@ func TestTaskStream_TellsOfTheWorkspace(t *testing.T) {
 			}
 		}
 	}
-	next(`"id":"`+a.ws+`"`, `"autoimplement":false`, `"autotest":false`, `"parallel_limit":1`, `"linear":false`)
+	next(`"id":"`+a.ws+`"`, `"autoimplement":false`, `"autosubmit":false`, `"parallel_limit":1`, `"linear":false`)
 	put := func(path, body string) {
 		t.Helper()
 		if rec := a.do(http.MethodPut, path, body); rec.Code >= http.StatusBadRequest {
 			t.Fatalf("PUT %s: %d %s", path, rec.Code, rec.Body)
 		}
 	}
-	put("/automation", `{"autoimplement":true,"autotest":true}`)
-	next(`"autoimplement":true`, `"autotest":true`)
+	put("/automation", `{"autoimplement":true,"autosubmit":true}`)
+	next(`"autoimplement":true`, `"autosubmit":true`)
 	a.h.StopImplementing(t.Context(), task)
-	next(`"autoimplement":false`, `"autotest":true`)
+	next(`"autoimplement":false`, `"autosubmit":true`)
 	put("/api/env", `{"max_parallel_tasks":7}`)
 	next(`"parallel_limit":7`)
 	put("/api/workspaces/"+a.ws, `{"max_parallel":2,"workflow":"agent/impl"}`)
@@ -326,7 +326,7 @@ func TestTaskStream_TellsOfTheWorkspaceOnce(t *testing.T) {
 		a := newAPI(t)
 		page := a.connect(t, "", "")
 		page.tells(t)
-		wantReply(t, a.do(http.MethodPut, "/automation", `{"autotest":false}`), http.StatusOK, "")
+		wantReply(t, a.do(http.MethodPut, "/automation", `{"autosubmit":false}`), http.StatusOK, "")
 		synctest.Wait()
 		select {
 		case again := <-page.workspace:

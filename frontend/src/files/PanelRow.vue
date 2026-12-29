@@ -14,6 +14,7 @@ defineProps<{ name: string; facts: string; /** Said when the pointer rests on th
 .panel-row {
   display: block;
   width: 100%;
+  min-height: var(--touch);
   padding: 5px 8px;
   border: none;
   border-radius: var(--r-sm);

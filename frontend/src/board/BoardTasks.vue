@@ -2,6 +2,7 @@
 // The tasks of the workspace, and those of the team whose board it shows, in the layout that
 // the person has chosen.
 import { computed } from 'vue';
+import { useMedia } from '../lib/useSize';
 import { useUiStore } from '../stores/ui';
 import EmptyPage from '../ui/EmptyPage.vue';
 import { hint } from '../ui/shortcuts';
@@ -11,6 +12,7 @@ import BoardColumns from './BoardColumns.vue';
 import BoardLanes from './BoardLanes.vue';
 import BoardList from './BoardList.vue';
 import { useDropping } from './dropping';
+import { ONE_COLUMN } from './folding';
 import { useBranchFacts } from './facts';
 import { useGrouping } from './grouping';
 import type { Parts } from './parts';
@@ -19,6 +21,7 @@ const board = useBoardStore();
 const ui = useUiStore();
 const parts: Parts = { grouping: useGrouping(), dropping: useDropping(), factsOf: useBranchFacts(), placed: () => {} };
 const { rows } = parts.grouping;
+const oneColumn = useMedia(ONE_COLUMN);
 
 const nothingShown = computed(() => board.filtered && Object.values(board.columns).every((c) => !c.shown.length));
 const isEmpty = computed(() => !board.cards.length && !board.view.empty && board.view.finished === 'all');
@@ -35,7 +38,7 @@ const isEmpty = computed(() => !board.cards.length && !board.view.empty && board
       <button type="button" class="btn quiet" @click="board.showAll()">Clear filter</button>
     </p>
     <BoardList v-if="board.view.layout === 'list'" :parts="parts" />
-    <BoardColumns v-else-if="rows === 'none'" :parts="parts" />
+    <BoardColumns v-else-if="rows === 'none' || oneColumn" :parts="parts" />
     <BoardLanes v-else :parts="parts" />
   </template>
 </template>
@@ -48,7 +51,7 @@ const isEmpty = computed(() => !board.cards.length && !board.view.empty && board
   align-items: center;
   gap: 40px;
   min-height: 0;
-  padding: 12vh var(--sp-5) var(--sp-5);
+  padding: 12vh var(--sp-5) calc(var(--sp-5) + var(--foot-room));
   overflow-y: auto;
 }
 .board-empty__archive {

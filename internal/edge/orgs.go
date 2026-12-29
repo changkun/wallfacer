@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// The organizations of the signed-in person: GET /api/auth/orgs lists them, and
-// POST /api/me/switch-org changes the one they act for.
+// The organization the signed-in person acts for: GET /api/me lists those they
+// are in, and POST /api/me/switch-org changes it.
 //
 // A session is for one organization, so a change leads through the sign-in
 // again. The console asks for a code first (see AuthDeviceStart), which works on
@@ -23,7 +23,6 @@ import (
 
 	"latere.ai/x/pkg/authkit/oidc"
 
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
 )
@@ -38,47 +37,6 @@ var (
 	failNotInOrg = failure.New(http.StatusForbidden, "organization_not_member",
 		"You are not a member of this organization. Ask an administrator for an invitation.")
 )
-
-// orgEntry is an organization of the signed-in user.
-//
-//ts:export Organization
-type orgEntry struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Slug string `json:"slug,omitempty"`
-}
-
-// orgsResponse lists the organizations and names the one in use.
-//
-//ts:export OrganizationList
-type orgsResponse struct {
-	Orgs      []orgEntry `json:"orgs"`
-	CurrentID string     `json:"current_id"`
-}
-
-// AuthOrgs lists the organizations of the signed-in person. It answers 204 when
-// there is nothing to show: nobody is signed in, they are in no organization, or
-// the sign-in service did not give the list, which the provider has logged.
-func (a *accountRoutes) AuthOrgs(w http.ResponseWriter, r *http.Request) {
-	if a.provider == nil {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	me, _ := a.accountWithOrgs(w, r)
-	if me == nil || len(me.Orgs) == 0 {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	orgs := make([]orgEntry, len(me.Orgs))
-	for i, o := range me.Orgs {
-		orgs[i] = orgEntry{ID: o.ID, Name: o.Name, Slug: o.Slug}
-	}
-	answer := orgsResponse{Orgs: orgs}
-	if who, ok := auth.PrincipalFromContext(r.Context()); ok {
-		answer.CurrentID = who.OrgID
-	}
-	reply.JSON(w, http.StatusOK, answer)
-}
 
 // accountWithOrgs is BuildMe of the provider for a request that cannot be
 // answered without the organizations, and so does not wait for them forever.

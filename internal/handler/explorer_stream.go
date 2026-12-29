@@ -39,7 +39,6 @@ type foldersChangedEvent struct {
 	Paths []string `json:"paths"`
 }
 
-//ts:export FileChanged
 type fileChangedEvent struct {
 	Path string `json:"path"`
 }

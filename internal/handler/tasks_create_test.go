@@ -14,16 +14,15 @@ import (
 )
 
 const completeTask = `"prompt":"build it","criteria":"it runs","model":"opus",
-	"sandbox":"claude","sandbox_by_activity":{"testing":"claude"},"budget":{"minutes":90,"cost_usd":2.5,"tokens":1000},
-	"custom_pass_patterns":["ok$"],"custom_fail_patterns":["bad$"],"flow":"implement","tags":["x"]`
+	"sandbox":"claude","sandbox_by_activity":{"title":"claude"},"budget":{"minutes":90,"cost_usd":2.5,"tokens":1000},
+	"flow":"implement","tags":["x"]`
 
 func wantCompleteTask(t *testing.T, got *store.Task, dependsOn string) {
 	t.Helper()
 	if got.Prompt != "build it" || got.Criteria != "it runs" || got.ModelOverride == nil ||
 		*got.ModelOverride != "opus" || got.Sandbox != harness.Claude ||
-		got.SandboxByActivity[store.SandboxActivityTesting] != harness.Claude ||
+		got.SandboxByActivity[store.SandboxActivityTitle] != harness.Claude ||
 		got.Budget != (store.Budget{Minutes: 90, CostUSD: 2.5, Tokens: 1000}) || got.FlowID != "implement" ||
-		!slices.Equal(got.CustomPassPatterns, []string{"ok$"}) || !slices.Equal(got.CustomFailPatterns, []string{"bad$"}) ||
 		!slices.Equal(got.Tags, []string{"x"}) || !slices.Equal(got.DependsOn, []string{dependsOn}) {
 		t.Errorf("created %+v, want everything that was asked for", got)
 	}
@@ -65,7 +64,6 @@ func TestTaskRequest_EverySettingIsChecked(t *testing.T) {
 		"negative tokens":      {`"budget":{"tokens":-1}`, http.StatusUnprocessableEntity, "task_setting_out_of_range"},
 		"unknown agent":        {`"sandbox":"none"`, http.StatusUnprocessableEntity, "task_harness_unknown"},
 		"unknown activity":     {`"sandbox_by_activity":{"cooking":"claude"}`, http.StatusUnprocessableEntity, "task_harness_unknown"},
-		"unreadable pattern":   {`"custom_fail_patterns":["("]`, http.StatusBadRequest, "task_pattern_invalid"},
 		"dependency no id":     {`"depends_on":["first"]`, http.StatusBadRequest, "task_dependency_invalid"},
 		"dependency is gone":   {`"depends_on":["6f1c7b0e-3b1f-4f0c-9f0e-0c8f6f1f2a3b"]`, http.StatusUnprocessableEntity, "task_dependency_unknown"},
 		"not a setting at all": {`"colour":"red"`, http.StatusBadRequest, ""},

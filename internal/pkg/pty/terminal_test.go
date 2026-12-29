@@ -169,8 +169,10 @@ func TestAProgramReadsAndWritesItsTerminal(t *testing.T) {
 	s.shows(t, "heard GOOD MORNING")
 	typeLine(t, term, "folder")
 	s.shows(t, "folder 001")
-	if code := term.ExitCode(); code != -1 {
-		t.Errorf("exit code %d while the program runs", code)
+	select {
+	case <-term.Done():
+		t.Error("the program has ended")
+	default:
 	}
 }
 
@@ -192,9 +194,6 @@ func TestTheOutputEndsWithTheProgram(t *testing.T) {
 	s.shows(t, "begun")
 	typeLine(t, term, "end")
 	testwait.Closed(t, term.Done())
-	if code := term.ExitCode(); code != 7 {
-		t.Errorf("exit code %d, want 7", code)
-	}
 	testwait.Closed(t, s.ended)
 	s.shows(t, "last words")
 	if !errors.Is(s.err, io.EOF) {
