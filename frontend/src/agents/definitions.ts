@@ -1,6 +1,6 @@
 // The agents and the workflows that there are, and what one that a task names is called.
-import { api } from '../api/client';
 import type { Agent, Flow } from '../api/types';
+import { call } from '../stores/call';
 import { useResource } from '../ui/resource';
 
 /** The workflow of a task for which nothing is chosen. */
@@ -15,10 +15,8 @@ export const aloneIn = (workflow: string) => (workflow.startsWith(ALONE) ? workf
 export interface Definitions { agents: Agent[]; flows: Flow[] }
 
 export const useDefinitions = () => useResource(async (signal): Promise<Definitions> => {
-  const [agents, flows] = await Promise.all([
-    api<Agent[] | null>('GET', '/api/agents', undefined, signal), api<Flow[] | null>('GET', '/api/flows', undefined, signal),
-  ]);
-  return { agents: agents ?? [], flows: flows ?? [] };
+  const [agents, flows] = await Promise.all([call('GET /api/agents', { signal }), call('GET /api/flows', { signal })]);
+  return { agents, flows };
 });
 
 /** What a workflow is called, or its short name when it is gone. */

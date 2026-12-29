@@ -2,12 +2,13 @@
 // The page of an agent of the person's own, or of a new one: what it is told, what it does
 // with files, and its model. Mounted for one agent at a time.
 import { computed, ref } from 'vue';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
 import type { Agent, Flow } from '../api/types';
 import { workflowLink } from '../lib/links';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
 import { useUnsaved } from '../settings/unsaved';
+import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppMenu from '../ui/AppMenu.vue';
@@ -50,7 +51,7 @@ const model = computed({
 const saving = useAction(async () => {
   const to = slug || shortNameFor(form.value.title, props.taken, 'agent');
   const body = bodyOf(form.value, to, props.agent);
-  await (slug ? api('PUT', `/api/agents/${slug}`, body) : api('POST', '/api/agents', body));
+  await (slug ? call('PUT /api/agents/{slug}', { slug, body }) : call('POST /api/agents', { body }));
   before.value = JSON.stringify(form.value);
   emit('saved', to);
 }, { failed: 'The agent was not saved.', inline: true });
@@ -60,7 +61,7 @@ const listed = (names: string[]) => new Intl.ListFormat('en').format(names.map((
 /** The page can be older than the workflows, so a refusal names those that use the agent now. */
 async function deleteIt() {
   try {
-    await api('DELETE', `/api/agents/${slug}`);
+    await call('DELETE /api/agents/{slug}', { slug });
   } catch (e) {
     const users = e instanceof ApiError && e.code === 'agent_in_use' && Array.isArray(e.details.flows) ? e.details.flows.map(String) : [];
     throw users.length ? new Error(`It is used by ${listed(users)}. Take it out there first.`) : e;

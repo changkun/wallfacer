@@ -2,10 +2,10 @@
 // Makes an agent: the person says what it should be good at, and an agent writes the first
 // draft of it. Or they fill in the form themselves.
 import { ref, shallowRef } from 'vue';
-import { api, ApiError } from '../api/client';
-import type { AgentDraft, AnswerProblem } from '../api/types.gen';
+import { ApiError } from '../api/client';
+import type { AnswerProblem } from '../api/types.gen';
 import { ANSWER_PROBLEM } from '../lib/labels';
-import { inWorkspace } from '../stores/openWorkspace';
+import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -20,7 +20,7 @@ const start = shallowRef<AgentForm | null>(null);
 
 const writing = useAction(async () => {
   try {
-    start.value = drafted(await api<AgentDraft>('POST', inWorkspace('/agents/draft'), { purpose: purpose.value.trim() }));
+    start.value = drafted(await call('POST /agents/draft', { body: { purpose: purpose.value.trim() } }));
   } catch (e) {
     const why = e instanceof ApiError && ANSWER_PROBLEM[e.details.problem as AnswerProblem];
     throw why ? new Error(why) : e;

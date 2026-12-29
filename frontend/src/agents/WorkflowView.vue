@@ -3,11 +3,11 @@
 // agents did in a run. Mounted for one workflow at a time.
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '../api/client';
-import type { Agent, Flow, TurnUsageRecord } from '../api/types';
+import type { Agent } from '../api/types';
 import { useNow } from '../lib/useNow';
 import { useUnsaved } from '../settings/unsaved';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
@@ -78,13 +78,13 @@ const problem = computed(() => problemOf(draft.value));
 const saving = useAction(async () => {
   const to = slug || shortNameFor(draft.value.name, props.taken, 'workflow');
   const body = bodyOf(draft.value, to);
-  await (slug ? api<Flow>('PUT', `/api/flows/${slug}`, body) : api<Flow>('POST', '/api/flows', body));
+  await (slug ? call('PUT /api/flows/{slug}', { slug, body }) : call('POST /api/flows', { body }));
   before.value = text(draft.value);
   emit('saved', to);
 }, { failed: 'The workflow was not saved.', inline: true });
 useUnsaved(() => changed.value, 'What you changed in this workflow is lost.');
 
-const deleting = useAction(() => api('DELETE', `/api/flows/${slug}`), { failed: 'The workflow was not deleted.' });
+const deleting = useAction(() => call('DELETE /api/flows/{slug}', { slug }), { failed: 'The workflow was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
     title: 'Delete this workflow?', message: `“${props.start.name}” is deleted for good. In tasks and routines that use it, one agent does the work from then on.`,
@@ -112,7 +112,7 @@ const trying = ref(false);
 const shown = computed(() => (typeof route.query.run === 'string' ? route.query.run : ''));
 const run = computed(() => (shown.value ? tasks.find(shown.value) : undefined));
 const usage = useResource(
-  async (signal) => (shown.value ? await api<TurnUsageRecord[] | null>('GET', inWorkspace(`/tasks/${shown.value}/turn-usage`), undefined, signal) ?? [] : []),
+  async (signal) => (shown.value ? call('GET /tasks/{id}/turn-usage', { id: shown.value, signal }) : []),
   { reloadOn: [() => `${shown.value} ${run.value?.turns}`] },
 );
 const states = computed(() => (run.value ? statesOf(run.value, usage.data.value ?? [], now.value) : undefined));

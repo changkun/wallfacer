@@ -2,8 +2,8 @@
 // The page of one agent, or of a copy of it that is not saved yet. The list of agents leaves
 // out what they are told, so it is loaded here.
 import { computed } from 'vue';
-import { api } from '../api/client';
-import type { Agent, Flow } from '../api/types';
+import type { Flow } from '../api/types';
+import { call } from '../stores/call';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
@@ -14,7 +14,7 @@ import BuiltinAgent from './BuiltinAgent.vue';
 const props = defineProps<{ slug: string; name: string; copy?: boolean; taken: ReadonlySet<string>; flows: Flow[] }>();
 const emit = defineEmits<{ saved: [slug: string]; copy: []; deleted: [] }>();
 
-const agent = useResource((signal) => api<Agent>('GET', `/api/agents/${props.slug}`, undefined, signal));
+const agent = useResource((signal) => call('GET /api/agents/{slug}', { slug: props.slug, signal }));
 const usedBy = computed(() => props.flows.filter((f) => f.steps.some((s) => s.agent_slug === props.slug)));
 </script>
 

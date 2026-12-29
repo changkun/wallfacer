@@ -2,9 +2,8 @@
 // The workflows and the agents, and the one that the address names.
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '../api/client';
-import type { DefinitionProblem } from '../api/types';
 import { AGENTS, agentLink, agentsIn, newLink, workflowLink } from '../lib/links';
+import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -22,7 +21,7 @@ const router = useRouter();
 const workspace = useOpenWorkspaceStore();
 
 const all = useDefinitions();
-const problems = useResource(async (signal) => await api<DefinitionProblem[] | null>('GET', '/api/definitions/problems', undefined, signal) ?? []);
+const problems = useResource((signal) => call('GET /api/definitions/problems', { signal }));
 const reload = () => Promise.all([all.reload(), problems.reload()]);
 
 const agents = computed(() => all.data.value?.agents ?? []);

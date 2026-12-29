@@ -2,6 +2,7 @@
 // agents that work at the same time. The server calls it a flow and lists its
 // steps, each with the others it runs next to.
 import type { Agent, Flow, FlowStep } from '../api/types';
+import type { BodyOf } from '../stores/call';
 
 /**
  * How the agents share the work: in a fixed order, handed out by the first
@@ -90,7 +91,7 @@ export function bodyOf(draft: Workflow, slug: string) {
       back_to: before(step, step.backTo), at_most: before(step, step.backTo) ? step.atMost : 0,
       run_in_parallel_with: stage.filter((other) => other !== step).map((other) => other.agent),
     }))),
-  };
+  } satisfies BodyOf<'PUT /api/flows/{slug}'>;
 }
 
 /** Why it cannot be saved, or ''. */

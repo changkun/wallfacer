@@ -1,6 +1,7 @@
 // An agent as the form holds it, and the request that saves it.
 import type { Agent } from '../api/types';
 import type { AgentDraft } from '../api/types.gen';
+import type { BodyOf } from '../stores/call';
 
 /** What an agent does with the files of a task. */
 export type Files = 'change' | 'read' | 'none';
@@ -45,5 +46,5 @@ export function bodyOf(form: AgentForm, slug: string, from?: Agent) {
     slug, title: form.title.trim(), description: form.description.trim(), model: form.model, harness: form.harness,
     prompt_tmpl: form.prompt, prompt_template_name: from && !from.builtin ? from.prompt_template_name ?? '' : '',
     multiturn: from?.multiturn ?? false, capabilities,
-  };
+  } satisfies BodyOf<'PUT /api/agents/{slug}'>;
 }

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 // Has a workflow or an agent work on something at once. It becomes a task like any other.
 import { ref } from 'vue';
-import { api } from '../api/client';
 import type { Task } from '../api/types';
 import { fileSource } from '../chat/mentions';
-import { useProjectsStore } from '../projects/projects';
-import { inWorkspace } from '../stores/openWorkspace';
+import { inProject, useProjectsStore } from '../projects/projects';
+import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useTaskActions } from '../task/actions';
 import { useAction } from '../ui/action';
@@ -24,7 +23,7 @@ const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 
 let made: Task;
 const making = useAction(async () => {
-  made = await api<Task>('POST', inWorkspace('/tasks'), { prompt: text.value.trim(), flow: props.workflow, ...projects.forNew && { project: projects.forNew } });
+  made = await call('POST /tasks', { body: { prompt: text.value.trim(), flow: props.workflow, ...inProject(projects.forNew) } });
   tasks.put(made);
 }, { failed: 'Nothing was started.', inline: true });
 async function start() {
