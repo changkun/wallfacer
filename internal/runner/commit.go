@@ -14,13 +14,13 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -160,10 +160,9 @@ func commits(n int) string {
 
 // stagedChange is a worktree whose changes are staged and wait for a commit.
 type stagedChange struct {
-	repo      string
-	worktree  string
-	diffStat  string
-	recentLog string
+	repo     string
+	worktree string
+	diffStat string
 }
 
 // commitRefused is a commit that git does not make, such as when a hook of the
@@ -207,7 +206,7 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 
 	if msg == "" {
 		var err error
-		stats, logs := describeChanges(staged)
+		stats, logs := describeChanges(ctx, staged)
 		if msg, err = r.generateCommitMessage(ctx, task, stats, logs); err != nil {
 			return err
 		}
@@ -246,26 +245,29 @@ func checkWorktree(ctx context.Context, repo, worktree string) error {
 // stageWorktree stages everything in worktree. It returns nil when there is
 // nothing to commit.
 func stageWorktree(ctx context.Context, repo, worktree string) (*stagedChange, error) {
-	if out, err := cmdexec.Git(worktree, "add", "-A").WithContext(ctx).Combined(); err != nil {
-		return nil, gitFailure("git add", repo, err, out)
-	}
-	changed, err := gitutil.HasChanges(ctx, worktree)
+	changed, err := gitchanges.Any(ctx, worktree) // first, because most work is committed by its agent
 	if err != nil {
 		return nil, gitFailure("git status", repo, err, "")
 	}
 	if !changed {
 		return nil, nil
 	}
-	c := &stagedChange{repo: repo, worktree: worktree}
-	// Both only describe the change to the agent that writes the message.
-	c.diffStat, _ = cmdexec.Git(worktree, "diff", "--cached", "--stat").WithContext(ctx).Output()
-	c.recentLog, _ = cmdexec.Git(worktree, "log", "--format=%s", "-5").WithContext(ctx).Output()
-	return c, nil
+	if out, err := cmdexec.Git(worktree, "add", "-A").WithContext(ctx).Combined(); err != nil {
+		return nil, gitFailure("git add", repo, err, out)
+	}
+	stat, err := cmdexec.Git(worktree, "diff", "--cached", "--stat").WithContext(ctx).Output()
+	if err != nil {
+		return nil, gitFailure("git diff", repo, err, "")
+	}
+	if stat == "" { // such as other ends of the lines, which are not in a commit
+		return nil, nil
+	}
+	return &stagedChange{repo: repo, worktree: worktree, diffStat: stat}, nil
 }
 
 // describeChanges joins the diff stats and the recent subjects of all changes,
 // each under its repository when there are several.
-func describeChanges(changes []stagedChange) (stats, logs string) {
+func describeChanges(ctx context.Context, changes []stagedChange) (stats, logs string) {
 	var s, l strings.Builder
 	for _, c := range changes {
 		if len(changes) > 1 {
@@ -273,8 +275,9 @@ func describeChanges(changes []stagedChange) (stats, logs string) {
 			l.WriteString("Repository: " + c.repo + "\n")
 		}
 		s.WriteString(c.diffStat + "\n")
-		if c.recentLog != "" {
-			l.WriteString(c.recentLog + "\n")
+		// It only shows the agent how the messages look here.
+		if recent, _ := cmdexec.Git(c.worktree, "log", "--format=%s", "-5").WithContext(ctx).Output(); recent != "" {
+			l.WriteString(recent + "\n")
 		}
 	}
 	return s.String(), l.String()
