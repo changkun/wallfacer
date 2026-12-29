@@ -23,13 +23,13 @@ async function open<Call extends string>(state: State, answers?: Answers<Call>) 
   const server = await openShipping(aPage(), together({ 'GET /production': () => says.state }, answers));
   return { ...server, says };
 }
-/** What stands in a part of the page, by its heading or its label. */
+/** What stands in a part of the page, by its name. */
 function on(part: string): string {
-  const found = [...document.querySelectorAll('section, [aria-label]')].find((el) => (el.getAttribute('aria-label') ?? el.querySelector('h3')?.textContent) === part);
+  const found = [...document.querySelectorAll('section, [aria-label]')].find((el) => el.getAttribute('aria-label') === part);
   if (!found) throw new Error(`there is no ${part}`);
   return wordsOf(found);
 }
-const production = () => press(/^In production/);
+const production = () => press('Errors');
 /** The names of the buttons that can be seen, without those that open a line. */
 const buttons = () => [...document.querySelectorAll('button')].map(wordsOf);
 const FAULT = '/production/sources/s1/errors/71';
@@ -59,7 +59,7 @@ test('says what becomes of the repair', async () => {
   // Only the one that came back needs the person.
   expect(on('Needs you')).toContain('one');
   await production();
-  expect(on('In production')).toContain('1 new error · 4 errors in repair');
+  expect(on('Errors')).toContain('1 new error above');
   const facts = ['one', 'two', 'three', 'four', 'five'].map((title) => wordsOf(control(new RegExp(`^Details of ${title}:`))));
   expect(facts).toEqual([
     'Happened again after the repair in v0.8.1', '“Total can be missing” is for it', 'Repaired, not released yet', 'Repaired in v0.8.1, released 3h ago', 'Gone since v0.8.1',
@@ -88,7 +88,7 @@ test('an error that somebody works on cannot be put aside', async () => {
   await open(at({ errors: [anError({ repair: { task: { id: 't2', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] }));
   await production();
   await press('Details of TypeError: total is undefined: “Total” is for it');
-  expect(on('In production')).toContain('Its repair is Total');
+  expect(on('Errors')).toContain('Repaired in Total');
   expect(buttons()).not.toContain('Not now');
 });
 
@@ -114,7 +114,7 @@ test('a task that repairs an error is read before an agent gets it', async () =>
     about: { kind: 'error', source: 's1', id: '71', title: 'TypeError: total is undefined', url: 'https://acme.sentry.example/71' },
   }]);
   await production();
-  expect(on('In production')).toContain('“Total” is for it');
+  expect(on('Errors')).toContain('“Total” is for it');
 });
 
 test('what was changed in the task is not lost without a question', async () => {
@@ -136,8 +136,8 @@ test('an error can be put aside, and is among the older ones', async () => {
   expect(document.body.textContent).not.toContain('TypeError');
   await production();
   await press('1 older');
-  expect(on('In production')).toContain('TypeError: total is undefined');
-  expect(on('In production')).toContain('Put aside');
+  expect(on('Errors')).toContain('TypeError: total is undefined');
+  expect(on('Errors')).toContain('Put aside');
 });
 
 test('an address that is down comes before everything else', async () => {
@@ -150,23 +150,20 @@ test('an address that is down comes before everything else', async () => {
   expect(text).toContain('it may be down since v0.8.0');
   expect(control('Take back')).toBeTruthy();
   expect(control('Fix it')).toBeTruthy();
-  expect(on('In production')).not.toContain('answers.');
 });
 
 test('says that all is well, and which source does not answer', async () => {
   await open(at({ sources: [{ source: address, known_at: minutesAgo(1), said: '' }, { source: sentry, known_at: minutesAgo(120), problem: 'refused', said: '' }] }));
-  // Without an error, the line says how the sources answer.
-  expect(on('In production')).toBe('In production1 source without an answer');
   await production();
-  expect(on('In production')).toContain('tally.example answers.');
-  expect(on('In production')).toContain('Sentry, acme: The key is not accepted any more. What is here is from 2h ago.');
+  expect(on('Errors')).toContain('tally.example answers.');
+  expect(on('Errors')).toContain('Sentry, acme: The key is not accepted any more. The list is from 2h ago.');
 });
 
 test('does not say that an address answers when nobody knows', async () => {
   await open(at({ sources: [{ source: address, known_at: minutesAgo(9), problem: 'no_answer', said: '' }] }));
   await production();
-  expect(on('In production')).toContain('tally.example:');
-  expect(on('In production')).not.toContain('tally.example answers.');
+  expect(on('Errors')).toContain('tally.example:');
+  expect(on('Errors')).not.toContain('tally.example answers.');
 });
 
 test('the errors of one workspace are not shown in another', async () => {
@@ -185,7 +182,8 @@ test('the errors of one workspace are not shown in another', async () => {
 test('a source is connected from the page', async () => {
   let answer: Said<'POST /production/sources'> = new Refusal(502, 'The key was refused.');
   const server = await open({ sources: [], errors: [], older: [] }, { 'POST /production/sources': () => answer });
-  await press('Show errors of the released app…');
+  await press('Setup');
+  await press('Set up…');
   await press('Sentry');
   await fill(field('Organization'), ' acme ');
   await fill(field('Key'), 'secret');
@@ -201,7 +199,8 @@ test('a source is connected from the page', async () => {
 
 test('a command that fails says what it printed', async () => {
   await open({ sources: [], errors: [], older: [] }, { 'POST /production/sources': new Refusal(502, 'The command failed.', 'production_command_failed', { said: 'no such host' }) });
-  await press('Show errors of the released app…');
+  await press('Setup');
+  await press('Set up…');
   await press('Command');
   await fill(field('Command'), './errors.sh');
   await press('Connect');
@@ -218,7 +217,7 @@ test('a source is removed after a question', async () => {
   server.says.state = { sources: [], errors: [], older: [] };
   await press('Remove');
   expect(server.sent('DELETE /production/sources/c1')).toHaveLength(1);
-  expect(control('Show errors of the released app…')).toBeTruthy();
+  expect(() => control('Errors')).toThrow(); // it is connected in the tab Setup again
 });
 
 test('a new error is on the page without a press', async () => {

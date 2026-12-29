@@ -278,7 +278,7 @@ describe('what a component may set by itself', () => {
       'ProgramForm.vue .field.mono',
       'ProgramOutput.vue .output pre',
       'ReleaseDialog.vue .release__error pre',
-      'ShippingSentence.vue .sentence__command',
+      'ShipFlow.vue .flow__command',
       'StepDetail.vue .detail pre',
       'StepDetail.vue .detail__line',
       'StepRow.vue .step__line > code',
@@ -306,7 +306,7 @@ describe('what a component may set by itself', () => {
     expect(rules.filter(({ does }) => /font-weight:\s*([5-9]\d\d|bold)|font:\s*([5-9]\d\d|bold)\b/.test(does)).map(({ at }) => at)).toEqual([]);
   });
 
-  it('only the title of a page or a dialog is strong, and what is set as prose', () => {
+  it('only the title of a page or a dialog is strong, a number in its place, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
       'CodeToEnter.vue .code-to-enter',
@@ -318,6 +318,7 @@ describe('what a component may set by itself', () => {
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
+      'StandingHead.vue .standing__figure',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',
@@ -348,6 +349,7 @@ describe('what a component may set by itself', () => {
   it('no control is a capsule: only switches and bars that measure something are round', () => {
     expect(where('--r-pill')).toEqual([
       'AppSwitch.vue .app-switch__track',
+      'KindBar.vue .kind-bar > span',
       'TimelineTab.vue .timeline__axis',
       'TimelineTab.vue .timeline__axis > i',
     ]);

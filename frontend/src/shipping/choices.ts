@@ -1,36 +1,42 @@
-// How a workspace ships, in words, and what its repositories propose for it.
+// The steps between finished work and its release, what can be chosen for each, and what the
+// repositories of a workspace suggest.
 import type { Workspace } from '../api/types';
 import type { Shipping, ShippingLand, ShippingProposal, ShippingReason, ShippingWhen } from '../api/types.gen';
+import type { IconName } from '../ui/icons';
 
 export type Proposal = ShippingProposal;
 
-/** What follows "Work lands". */
+/** What follows "Work lands", where a rule of an organization is told of. */
 export const LANDS: Record<ShippingLand, string> = {
   here: 'on this computer', push: 'by a push', pull: 'by a pull request', pull_auto: 'by a pull request that merges itself',
 };
-export const RELEASES: Record<ShippingWhen, string> = {
-  none: 'Nothing is released', landing: 'Each landing is released', tag: 'A tag is a release',
+
+export interface Choice { icon: IconName; name: string; does: string }
+
+export const MERGE: Record<ShippingLand, Choice> = {
+  here: { icon: 'branch', name: 'On this computer', does: 'Into the branch here. Nothing is pushed.' },
+  push: { icon: 'up', name: 'Push', does: 'Into the branch, which is then pushed.' },
+  pull: { icon: 'pull', name: 'Pull request', does: 'Opens one, which you merge.' },
+  pull_auto: { icon: 'automation', name: 'Auto-merge', does: 'Opens a pull request. GitHub merges it when it may.' },
 };
-const FOUND: Record<ShippingReason, string> = {
-  pull_only: 'the branch takes pull requests only', queue: 'the branch has a merge queue',
-  tags: 'a version tag starts a workflow', deploys: 'most commits are deployed', organization: 'your organization ships like this',
+export const RELEASE: Record<ShippingWhen, Choice> = {
+  none: { icon: 'minus', name: 'Not from here', does: 'Wallfacer releases nothing.' },
+  tag: { icon: 'tag', name: 'Version tag', does: 'You choose a version, and its tag is pushed.' },
+  landing: { icon: 'shipping', name: 'Every merge', does: 'Each merge goes out by itself.' },
 };
 
-const all = <T extends string>(names: Record<T, string>) => (Object.keys(names) as T[]).map((value) => ({ value, label: names[value] }));
-export const LAND_OPTIONS = all(LANDS);
-export const RELEASE_OPTIONS = all(RELEASES);
+const FOUND: Record<Exclude<ShippingReason, 'organization'>, string> = {
+  pull_only: 'takes pull requests only', queue: 'has a merge queue', tags: 'is released by version tags', deploys: 'is deployed with every merge',
+};
 
-/** "The branch takes pull requests only, and a version tag starts a workflow." */
-export function found(reasons: ShippingReason[]): string {
-  const text = reasons.map((r) => FOUND[r]).join(', and ');
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+/** "This repository is released by version tags (v0.8.0)." */
+export function found({ names, reasons }: Pick<Offer, 'names' | 'reasons'>, tag: string | undefined, several: boolean): string {
+  if (reasons.includes('organization')) return 'Your organization suggests this setup.';
+  const says = reasons.flatMap((r) => (r === 'organization' ? [] : [`${FOUND[r]}${r === 'tags' && tag ? ` (${tag})` : ''}`]));
+  return `${names.join() || (several ? 'Each repository' : 'This repository')} ${says.join(' and ')}.`;
 }
 
-/** What the choices say, as one reads them. */
-export function sentence(s: Shipping): string {
-  const by = s.release === 'tag' && s.command ? `, made by ${s.command}` : '';
-  return `Work lands ${LANDS[s.land]}${s.check ? ` after ${s.check}` : ''}. ${RELEASES[s.release]}${by}.`;
-}
+export type Patch = { shipping: Shipping } | { shipping_of: Record<string, Shipping> };
 
 export interface Offer {
   /** The repositories it is for, or none when it is for the whole workspace. */
@@ -38,16 +44,16 @@ export interface Offer {
   reasons: ShippingReason[];
   shipping: Shipping;
   /** What is saved when the person takes it. */
-  patch: { shipping: Shipping } | { shipping_of: Record<string, Shipping> };
+  patch: Patch;
 }
 
-export const same = (a: Shipping, b: Shipping) => sentence(a) === sentence(b);
-export const forAll = (reasons: ShippingReason[], shipping: Shipping): Offer => ({ names: [], reasons, shipping, patch: { shipping } });
+export const same = (a: Shipping, b: Shipping) => a.land === b.land && a.check === b.check && a.release === b.release && a.command === b.command;
+const forAll = (reasons: ShippingReason[], shipping: Shipping): Offer => ({ names: [], reasons, shipping, patch: { shipping } });
 
 /**
- * What to ask the person: one thing when all repositories say the same, else one for each.
+ * What to offer the person: one thing when all repositories say the same, else one for each.
  * What the organization proposes comes first, and what a repository proposes as well is not
- * asked twice.
+ * offered twice.
  */
 export function offersOf(proposals: Proposal[], workspace: Workspace): Offer[] {
   const whole = proposals.filter((p) => !p.folder);

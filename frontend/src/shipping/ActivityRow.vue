@@ -1,34 +1,48 @@
 <script setup lang="ts">
-// One change of the record: what it is, who accepted it and since which release
-// users have it. Its page has the rest.
+// One change of the activity: who accepted it, or wrote it where that is not known, what had
+// looked at it, and when it came. Its page has the rest.
 import { computed } from 'vue';
 import { ago, dateTime } from '../lib/format';
 import { commitLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
-import { changeFact, type Change } from './record';
+import AppIcon from '../ui/AppIcon.vue';
+import { signsOf, whoOf, type Change } from './record';
 import ShippingRow from './ShippingRow.vue';
 
 const props = defineProps<{ change: Change; folder: string; /** The page of the repository on the host, or ''. */ url: string }>();
 
 const now = useNow();
-const fact = computed(() => changeFact(props.change));
+const who = computed(() => whoOf(props.change));
+const signs = computed(() => signsOf(props.change));
 </script>
 
 <template>
-  <ShippingRow
-    :dot="fact.dot" :name="change.title" :to="commitLink(folder, change.commit)"
-    :mark="change.pull ? `#${change.pull}` : change.commit.slice(0, 8)" :mark-href="change.pull && url ? `${url}/pull/${change.pull}` : undefined"
-    :fact="fact.text" :hint="dateTime(change.at, now)"
-  >
-    <span class="record-row__when" :title="dateTime(change.at, now)">{{ change.release || 'Not released' }} · {{ ago(change.at, now) }}</span>
+  <ShippingRow :name="change.title" :to="commitLink(folder, change.commit)" :fact="who.text" :person="who.person" :mark="ago(change.at, now)" :hint="dateTime(change.at, now)">
+    <template v-if="signs.length || change.pull" #default><span class="activity-row">
+      <a v-if="change.pull && url" :href="`${url}/pull/${change.pull}`" target="_blank" rel="noopener" :aria-label="`#${change.pull} on GitHub`">#{{ change.pull }}</a>
+      <span v-else-if="change.pull">#{{ change.pull }}</span>
+      <span v-for="sign in signs" :key="sign.name" class="activity-row__sign" role="img" :aria-label="sign.name" :title="sign.name" :style="{ color: sign.hue }"><AppIcon :name="sign.icon" :size="15" /></span>
+    </span></template>
   </ShippingRow>
 </template>
 
 <style scoped>
-.record-row__when {
+.activity-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+}
+.activity-row a {
+  color: inherit;
+  text-decoration: none;
+}
+.activity-row a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.activity-row__sign {
+  display: flex;
 }
 </style>

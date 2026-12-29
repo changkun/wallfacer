@@ -1,42 +1,50 @@
 // What the record of a repository says in words.
 import type { RecordChange, RecordEntry, RecordOnly } from '../api/types.gen';
-import { people, type Fact } from './facts';
+import type { IconName } from '../ui/icons';
+import { people } from './facts';
 
 export type Change = RecordChange;
 export type Entry = RecordEntry;
 
 const AUTOMATION = 'automation';
+const NOBODY = 'no person';
 
 export const ONLY: { value: RecordOnly | ''; label: string }[] = [
   { value: '', label: 'All changes' },
   { value: 'automation', label: 'Accepted without a person' },
   { value: 'untested', label: 'Not tested' },
   { value: 'except', label: 'With an exception' },
-  { value: 'unsaid', label: 'Without a record' },
+  { value: 'unsaid', label: 'Not recorded' },
 ];
 
 export const NONE_FOUND: Record<RecordOnly | '', string> = {
   '': 'Nothing is on the branch yet.',
-  automation: 'A person has accepted every change that has a record.',
-  untested: 'Every change that has a record was tested.',
-  except: 'No rule was left aside.',
+  automation: 'A person accepted every recorded change.',
+  untested: 'Every recorded change was tested.',
+  except: 'There were no exceptions.',
   unsaid: 'Every change has a record.',
 };
 
 /** Who accepted the work, or '' when it is not said. */
-export const acceptedBy = (entry: Entry) => (entry.by === AUTOMATION ? 'no person' : entry.by);
+const acceptedBy = (entry: Entry) => (entry.by === AUTOMATION ? NOBODY : entry.by);
 
-/** The one line about a change: who accepted it, and what had looked at it. */
-export function changeFact(change: Change): Fact {
-  const { entries } = change;
+/** Who stands behind a change: whoever accepted it, or its author where that is not recorded. */
+export function whoOf({ entries, author }: Change): { person: string; text: string } {
   const by = [...new Set(entries.map(acceptedBy).filter(Boolean))];
-  if (!entries.length || !by.length) return { dot: 'none', text: `Not said · committed by ${change.author}` };
-  const every = (has: (e: Entry) => string) => entries.every((e) => has(e));
-  const parts = [
-    `Accepted by ${people(by)}`, every((e) => e.tested) && 'tested', every((e) => e.reviewed) && 'reviewed',
-    entries.some((e) => e.except.length) && 'with an exception',
-  ].filter(Boolean);
-  return { dot: entries.some((e) => e.except.length) ? 'warn' : 'ok', text: parts.join(' · ') };
+  if (!by.length) return { person: author, text: '' };
+  return { person: by[0] === NOBODY ? author : by[0]!, text: `Accepted by ${people(by)}` };
+}
+
+export interface Sign { icon: IconName; name: string; hue: string }
+
+/** What had looked at a change before it came onto the branch. */
+export function signsOf({ entries }: Change): Sign[] {
+  const every = (has: (e: Entry) => string) => entries.length > 0 && entries.every((e) => has(e));
+  return [
+    ...(every((e) => e.tested) ? [{ icon: 'test', name: 'Tested', hue: 'var(--ok)' } as const] : []),
+    ...(every((e) => e.reviewed) ? [{ icon: 'review', name: 'Reviewed', hue: 'var(--ok)' } as const] : []),
+    ...(entries.some((e) => e.except.length) ? [{ icon: 'warning', name: 'With an exception', hue: 'var(--warn)' } as const] : []),
+  ];
 }
 
 /** What an entry says, each with its name. */

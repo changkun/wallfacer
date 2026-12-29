@@ -16,16 +16,16 @@ defineEmits<{ changed: [] }>();
 const fact = computed(() => factOf(props.work, props.repository.branch));
 const pull = computed(() => props.work.pull);
 const to = computed(() => (props.work.task ? taskLink(props.work.task.id) : pull.value ? reviewLink(props.repository.folder, pull.value.number) : undefined));
-const text = computed(() => [props.several && props.repository.name, !props.work.task && pull.value?.author, fact.value.text].filter(Boolean).join(' · '));
+const text = computed(() => [props.several && props.repository.name, fact.value.text].filter(Boolean).join(' · '));
 </script>
 
 <template>
   <ShippingRow
     :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="to"
-    :mark="pull ? `#${pull.number}` : ''" :mark-href="pull?.url" :fact="text" :more="moreOf(pull)"
+    :mark="pull ? `#${pull.number}` : ''" :mark-href="pull?.url" :fact="text" :person="pull?.author" :more="moreOf(pull)"
   >
-    <RouterLink v-if="to && pull?.waits_for_me" class="btn quiet" :to="to">Review</RouterLink>
-    <AgentButton v-else-if="work.task && pull?.tell" to="tell" class="quiet" :of="{ folder: repository.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
+    <RouterLink v-if="to && pull?.waits_for_me" class="btn quiet lead" :to="to">Review</RouterLink>
+    <AgentButton v-else-if="work.task && pull?.tell" to="tell" class="quiet lead" :of="{ folder: repository.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
     <AgentButton v-else-if="pull?.continue" to="continue" class="quiet" :of="{ folder: repository.folder, number: pull.number }" title="An agent does what the checks and the reviews ask for" @told="$emit('changed')">Continue in a task</AgentButton>
     <MergeButton v-else-if="pull && mergeable(pull)" :pull="pull" :folder="repository.folder" :branch="repository.branch" @merged="$emit('changed')" />
     <UpdateButton v-else-if="work.task && pull?.update && fact.behind" :task="work.task" :branch="repository.branch" @updated="$emit('changed')" />

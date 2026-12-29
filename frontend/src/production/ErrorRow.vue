@@ -37,7 +37,7 @@ const puttingAside = useAction(async () => {
     :dot="fact.dot" :state="fact.text" :name="note.fault.title" :mark="note.fault.count ? `${count(note.fault.count)}×` : undefined"
     :fact="fact.text" :hint="dateTime(note.fault.last, now)" more="Details"
   >
-    <button v-if="waits || old" type="button" class="btn" :class="{ quiet: old }" @click="repairing = true">Fix it</button>
+    <button v-if="waits || old" type="button" class="btn quiet" :class="{ lead: !old }" @click="repairing = true">Fix it</button>
     <template #below>
       <div class="error-row">
         <p>{{ often }}</p>
@@ -47,7 +47,7 @@ const puttingAside = useAction(async () => {
           {{ note.likely ? 'Written in' : 'The release has' }}
           <template v-for="(task, i) in note.tasks" :key="task.id">{{ i ? ', ' : '' }}<RouterLink :to="taskLink(task.id)">{{ task.title }}</RouterLink></template>
         </p>
-        <p v-if="note.repair">Its repair is <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
+        <p v-if="note.repair">Repaired in <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
         <div class="error-row__actions">
           <a v-if="note.fault.url" class="btn quiet" :href="note.fault.url" target="_blank" rel="noopener">Open its page</a>
           <TakeBackButton v-if="culprit" :id="culprit.id" @done="$emit('changed')" />

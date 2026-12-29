@@ -9,8 +9,8 @@ import AnswerField from './AnswerField.vue';
 import CommitChecks from './CommitChecks.vue';
 import MergeButton from './MergeButton.vue';
 import PullReviews from './PullReviews.vue';
-import StateDot from './StateDot.vue';
-import { PROBLEM, mergeable } from './facts';
+import StateGlyph from '../ui/StateGlyph.vue';
+import { GLYPH_OF, PROBLEM, mergeable } from './facts';
 import UpdateButton from './UpdateButton.vue';
 import { linesOf, needsUpdate, type Way } from './way';
 
@@ -31,7 +31,7 @@ const problem = computed(() => {
   <div class="way">
     <ol class="way__stages">
       <li v-for="line in lines" :key="line.key" class="way__stage" :class="{ 'way__stage--ahead': line.ahead }">
-        <StateDot :dot="line.dot" />
+        <StateGlyph :size="14" :glyph="GLYPH_OF[line.dot]" label="" />
         <span>{{ line.name }}</span>
         <a v-if="line.href" class="way__fact way__link" :href="line.href" target="_blank" rel="noopener">{{ line.text }}</a>
         <button v-else-if="line.below" type="button" class="way__fact way__more" :aria-label="`${line.name}: ${line.text}`" :aria-expanded="open === line.key" @click="open = open === line.key ? '' : line.key">

@@ -14,9 +14,9 @@ const fact = computed(() => deployedFact(props.deployment));
 
 <template>
   <ShippingRow
-    :dot="fact.dot" :state="fact.text" :name="deployment.environment" :href="deployment.url || undefined"
+    :dot="fact.dot" :name="deployment.environment" :href="deployment.url || undefined"
     :mark="deployment.commit.slice(0, 8)" :fact="`${fact.text} · ${ago(deployment.at, now)}`" :hint="dateTime(deployment.at, now)"
   >
-    <a v-if="deployment.waits && deployment.url" class="btn quiet" :href="deployment.url" target="_blank" rel="noopener">Approve</a>
+    <a v-if="deployment.waits && deployment.url" class="btn quiet lead" :href="deployment.url" target="_blank" rel="noopener">Approve</a>
   </ShippingRow>
 </template>

@@ -1,5 +1,5 @@
 // What the shipping page shows, for the tests about it.
-import type { ShippingPull } from '../src/api/types.gen';
+import type { ShippingChange, ShippingPull } from '../src/api/types.gen';
 import type { Coming, Page, Repository } from '../src/shipping/facts';
 import ShippingPage from '../src/shipping/ShippingPage.vue';
 import { useTaskStore } from '../src/stores/tasks';
@@ -16,15 +16,16 @@ export const aPull = (over: Partial<Pull> = {}): Pull => ({
   reviews: 0, tell: false, update: false, continue: false, ...over,
 });
 export const work = (title: string, over: Partial<Coming> = {}): Coming => ({ repository: 'tally', task: { id: title, title }, place: 0, pull: null, ...over });
+export const aChange = (title: string, n: number, over: Partial<ShippingChange> = {}): ShippingChange => ({ task: null, title, commit: commit(n), at: minutesAgo(10), author: 'Anna Berg', commits: 1, kind: '', ...over });
 export const aRepository = (over: Partial<Repository> = {}): Repository => ({
   folder: '/code/tally', name: 'tally', branch: 'main', url: 'https://github.example/octo/tally', known_at: minutesAgo(1), checks: 'passed', failure: null,
   waiting: [
-    { task: { id: 't1', title: 'New logo' }, title: 'New logo', commit: commit(3), at: minutesAgo(5), checks: 'running' },
-    { task: null, title: 'fix a typo', commit: commit(2), at: minutesAgo(180), checks: 'passed' },
-    { task: { id: 't2', title: 'Smaller menus' }, title: 'Smaller menus', commit: commit(1), at: minutesAgo(200), checks: 'passed' },
+    aChange('New logo', 3, { task: { id: 't1', title: 'New logo' }, at: minutesAgo(5), checks: 'running' }),
+    aChange('fix a typo', 2, { at: minutesAgo(180), checks: 'passed' }),
+    aChange('Smaller menus', 1, { task: { id: 't2', title: 'Smaller menus' }, commits: 4, at: minutesAgo(200), checks: 'passed' }),
   ],
-  waiting_tasks: 2, waiting_total: 6, by_tag: true, releasing: false, next: ['v0.7.1', 'v0.8.0', 'v1.0.0'], releasable: commit(2), deployed: [],
-  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '' }], command: '', ...over,
+  waiting_tasks: 2, waiting_total: 6, course: { bars: [], kinds: [] }, by_tag: true, releasing: false, next: ['v0.7.1', 'v0.8.0', 'v1.0.0'], releasable: commit(2), deployed: [],
+  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '', commits: 40, kinds: [] }], command: '', ...over,
 });
 export const aPage = (over: Partial<Page> = {}): Page => ({ repositories: [aRepository()], coming: [], others: [], others_total: 0, ...over });
 
@@ -32,10 +33,10 @@ export const aPage = (over: Partial<Page> = {}): Page => ({ repositories: [aRepo
 const Shown = { components: { ShippingPage, ConfirmDialog }, template: '<ShippingPage /><ConfirmDialog />' };
 
 /** Shows the page over a server that answers with page, and with answers to the rest. */
-export async function openShipping<Call extends string>(page: Answer<'GET /shipping'>, answers?: Answers<Call>) {
+export async function openShipping<Call extends string>(page: Answer<'GET /shipping'>, answers?: Answers<Call>, at = '/shipping') {
   const pinia = stores();
   const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /production': { sources: [], errors: [], older: [] }, 'GET /shipping/runs': { runs: [] } }, answers);
   useTaskStore().replace([]);
-  const { router } = await show(Shown, { pinia, at: '/shipping' });
+  const { router } = await show(Shown, { pinia, at });
   return { ...server, router };
 }

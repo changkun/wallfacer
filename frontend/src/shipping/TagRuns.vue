@@ -3,8 +3,8 @@
 import type { WorkflowRun } from '../api/types.gen';
 import { ago } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import StateDot from './StateDot.vue';
-import { CHECK } from './facts';
+import StateGlyph from '../ui/StateGlyph.vue';
+import { CHECK, GLYPH_OF } from './facts';
 
 defineProps<{ runs: WorkflowRun[] }>();
 const now = useNow();
@@ -13,7 +13,7 @@ const now = useNow();
 <template>
   <ul class="runs">
     <li v-for="run in runs" :key="run.url">
-      <StateDot :dot="CHECK[run.state].dot" :label="CHECK[run.state].text" />
+      <StateGlyph :size="14" :glyph="GLYPH_OF[CHECK[run.state].dot]" :label="CHECK[run.state].text" />
       <a :href="run.url" target="_blank" rel="noopener">{{ run.name }}</a>
       <span>{{ CHECK[run.state].text }} · started {{ ago(run.at, now) }}</span>
     </li>

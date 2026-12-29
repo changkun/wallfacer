@@ -14,7 +14,7 @@ const taking = useAction(async () => {
   const task = await tasks.load(props.id);
   if (!task) throw new Error('This task was deleted.');
   if (await actions.run(task, 'take-back')) emit('done');
-}, { failed: 'The work was not taken back.' });
+}, { failed: 'The task was not taken back.' });
 </script>
 
 <template>

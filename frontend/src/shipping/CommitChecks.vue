@@ -10,8 +10,8 @@ import { useAction } from '../ui/action';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import CheckLog from './CheckLog.vue';
-import StateDot from './StateDot.vue';
-import { CHECK } from './facts';
+import StateGlyph from '../ui/StateGlyph.vue';
+import { CHECK, GLYPH_OF } from './facts';
 
 const props = defineProps<{ folder: string; commit: string; /** The number of its pull request, for which GitHub says what is required. */ pull?: number }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -43,7 +43,7 @@ const took = (check: Check) => (check.started_at ? elapsed(check.started_at, che
     <template #default="{ value }">
       <ul class="checks">
         <li v-for="check in value.checks" :key="`${check.id} ${check.name}`" class="check">
-          <StateDot class="check__dot" :dot="CHECK[check.state].dot" :label="CHECK[check.state].text" />
+          <StateGlyph class="check__dot" :size="14" :glyph="GLYPH_OF[CHECK[check.state].dot]" :label="CHECK[check.state].text" />
           <a v-if="check.url" class="check__name" :href="check.url" target="_blank" rel="noopener">{{ check.name }}</a>
           <span v-else class="check__name">{{ check.name }}</span>
           <span class="check__text">{{ [took(check), check.required && 'required', check.text].filter(Boolean).join(' · ') }}</span>

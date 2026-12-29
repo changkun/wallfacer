@@ -9,8 +9,8 @@ import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useResource } from '../ui/resource';
 import AnswerField from './AnswerField.vue';
-import StateDot from './StateDot.vue';
-import type { Dot } from './facts';
+import StateGlyph from '../ui/StateGlyph.vue';
+import { GLYPH_OF, type Dot } from './facts';
 
 const props = defineProps<{ folder: string; number: number; /** What the agent said after it was sent the reviews: a text to begin an answer with. */ answer?: string }>();
 
@@ -35,7 +35,7 @@ const answering = ref('');
         <li v-for="review in newest" :key="review.id">
           <div class="said">
             <header class="said__head">
-              <StateDot :dot="says(review).dot" />
+              <StateGlyph :size="14" :glyph="GLYPH_OF[says(review).dot]" label="" />
               <span class="said__who"><b>{{ review.author }}</b> {{ says(review).text }}</span>
               <a class="said__about" :href="review.url || undefined" target="_blank" rel="noopener" :title="dateTime(review.at, now)">{{ ago(review.at, now) }}</a>
               <span v-if="told(review)" class="said__about">The agent has it</span>

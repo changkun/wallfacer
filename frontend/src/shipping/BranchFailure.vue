@@ -30,11 +30,11 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
         <template v-if="failure.others"> or a commit without a task</template>
       </template>
     </p>
-    <p v-if="failure.repair">It is repaired in <RouterLink :to="taskLink(failure.repair.id)">{{ failure.repair.title }}</RouterLink></p>
+    <p v-if="failure.repair">Repaired in <RouterLink :to="taskLink(failure.repair.id)">{{ failure.repair.title }}</RouterLink></p>
     <template #actions>
       <button type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">Checks</button>
       <TakeBackButton v-if="!failure.repair && failure.tasks.length === 1 && !failure.others" :id="failure.tasks[0]!.id" @done="$emit('changed')" />
-      <AgentButton v-if="!failure.repair" to="repair" class="sm" :of="{ folder }" @told="$emit('changed')">Fix it</AgentButton>
+      <AgentButton v-if="!failure.repair" to="repair" class="quiet lead" :of="{ folder }" @told="$emit('changed')">Fix it</AgentButton>
     </template>
     <template v-if="open" #below><CommitChecks :folder="folder" :commit="failure.commit" @changed="$emit('changed')" /></template>
   </BrokenRow>

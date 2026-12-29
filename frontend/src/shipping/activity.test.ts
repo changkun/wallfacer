@@ -13,15 +13,17 @@ const answer = (changes: Change[], next = '') => ({ changes, next });
 const RECORD = 'GET /shipping/record';
 /** What is asked: which repository, which of its changes, and from which on. */
 const asks = (folder = '/code/tally', only = '', from = '') => [folder, only, from].join(' ');
-const rows = () => [...document.querySelectorAll('section[aria-label="Record"] li')].map((li) => [...li.querySelectorAll('.ship-row__text > *, .ship-row__mark, .ship-row__action')].map(wordsOf).filter(Boolean).join(' | '));
+const groups = () => [...document.querySelectorAll('.activity__group')].map((g) => [
+  g.querySelector('h2')?.textContent, ...[...g.querySelectorAll('li')].map((li) => [
+    ...[...li.querySelectorAll('.ship-row__text > *')].map(wordsOf), ...[...li.querySelectorAll('[role="img"]')].map((s) => s.getAttribute('aria-label')), ...[...li.querySelectorAll('.activity-row')].map(wordsOf), li.querySelector('.ship-row__end [title]')!.getAttribute('title'),
+  ].filter(Boolean).join(' | ')),
+]);
+const titles = () => [...document.querySelectorAll('.activity__group .ship-row__name')].map(wordsOf);
 
-async function open<Call extends string>(record: Record<string, RecordPage | Refusal>, page = aPage(), answers?: Answers<Call>) {
-  const server = await openShipping(page, together({ [RECORD]: (_: unknown, { searchParams: q }: URL) => record[asks(q.get('folder')!, q.get('only')!, q.get('from')!)] }, answers));
-  await press(/^Record/);
-  return server;
-}
+const open = <Call extends string>(record: Record<string, RecordPage | Refusal>, page = aPage(), answers?: Answers<Call>) =>
+  openShipping(page, together({ [RECORD]: (_: unknown, { searchParams: q }: URL) => record[asks(q.get('folder')!, q.get('only')!, q.get('from')!)] }, answers), '/shipping?tab=activity');
 
-test('each change says who accepted it, what had looked at it and since when users have it', async () => {
+test('each change has who accepted it and what had looked at it, under the release that has it', async () => {
   await open({
     [asks()]: answer([
       change('by hand', { entries: [], release: '' }),
@@ -29,10 +31,9 @@ test('each change says who accepted it, what had looked at it and since when use
       change('months', { commits: 2, entries: [entry({ tested: 'by an agent, `make check`', reviewed: 'by agents, 2 findings', looked_at: 'a.sql', except: ['landed by a push (the site was down)'] })] }),
     ]),
   });
-  expect(rows()).toEqual([
-    'by hand | Not said · committed by Kim Lee | 77777777 | Not released · 3d ago',
-    'two at once | Accepted by no person · tested | #9 | v0.7.0 · 3d ago',
-    'months | Accepted by Anna Berg · tested · reviewed · with an exception | 66666666 | v0.7.0 · 3d ago',
+  expect(groups()).toEqual([
+    ['Not released', 'by hand | Kim Lee'],
+    [expect.stringMatching(/^v0\.7\.0Oct 2/), 'two at once | Accepted by no person | Tested | #9 | Kim Lee', 'months | Accepted by Anna Berg | Tested | Reviewed | With an exception | Anna Berg'],
   ]);
   expect(control('#9 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/9');
   expect(control('months').getAttribute('href')).toBe(`/shipping/commit?folder=/code/tally&commit=${commit(6)}`);
@@ -46,27 +47,26 @@ test('a person looks for what nobody has accepted, in one of the repositories, a
     [asks('/code/web', 'automation', commit(4))]: answer([change('long ago', { entries: [entry({ by: 'automation' })] })]),
     [asks('/code/web', 'unsaid')]: answer([]),
   }, aPage({ repositories: [aRepository(), aRepository({ folder: '/code/web', name: 'web' })] }));
-  expect(rows()[0]).toContain('months');
-  await press('Repository');
-  await press('web');
-  expect(rows()[0]).toContain('a page');
+  expect(titles()).toEqual(['months']);
+  await press(/^web/);
+  expect(titles()).toEqual(['a page']);
   await press('Changes');
   await press('Accepted without a person');
-  expect(rows()).toHaveLength(1);
-  await press('Show older ones');
-  expect(rows().map((r) => r.split(' | ')[0])).toEqual(['by itself', 'long ago']);
-  expect(() => control('Show older ones')).toThrow();
+  expect(titles()).toEqual(['by itself']);
+  await press('Show more');
+  expect(titles()).toEqual(['by itself', 'long ago']);
+  expect(() => control('Show more')).toThrow();
   await press('Changes');
-  await press('Without a record');
+  await press('Not recorded');
   expect(document.body.textContent).toContain('Every change has a record.');
   expect(server.calls.filter((c) => c.call === RECORD)).toHaveLength(5);
 });
 
-test('commits say who accepted the work from the press of a button on', async () => {
+test('commits name who accepted them from the press of a button on', async () => {
   const server = await open({ [asks()]: answer([]) }, aPage(), { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace, 'GET /': aWorkspace('one', ['/srv/app']) });
   expect(document.body.textContent).toContain('Nothing is on the branch yet.');
-  await press('Have them say it');
+  await press('Turn on');
   await settle();
   expect(server.sent('PUT /api/workspaces/one')).toEqual([{ recorded: true }]);
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['From now on, commits say who accepted the work']);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['From now on, commits name who accepted the changes']);
 });

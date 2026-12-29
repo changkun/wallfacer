@@ -12,7 +12,7 @@ import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import type { Repository } from './facts';
-import { included, isTag, notesOf, releasable } from './release';
+import { commitsIn, included, isTag, notesOf, releasable } from './release';
 
 const props = defineProps<{ repository: Repository }>();
 const emit = defineEmits<{ close: []; released: [] }>();
@@ -67,7 +67,7 @@ async function release() {
         <span class="release__label">What happens</span>
         <p class="release__text">
           <code>{{ repository.command.replaceAll('{version}', version || '{version}') }}</code> runs in <code>{{ repository.folder }}</code>.
-          It releases {{ plural(work.length, 'change') }}.
+          It releases {{ plural(commitsIn(repository, commit), 'commit') }}.
         </p>
       </div>
       <div v-else class="release__field">

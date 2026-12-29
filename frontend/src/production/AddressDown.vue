@@ -22,11 +22,11 @@ const culprit = computed(() => culpritOf(props.note));
 <template>
   <BrokenRow :title="`${nameOf(source)} is down since ${since}`" :label="`${nameOf(source)} is down`">
     <p>{{ note.fault.title }}<template v-if="note.since"> · it may be down {{ originOf(note) }}</template></p>
-    <p v-if="note.repair">Its repair is <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
+    <p v-if="note.repair">Repaired in <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
     <template #actions>
       <a class="btn quiet" :href="source.address" target="_blank" rel="noopener">Open it</a>
       <TakeBackButton v-if="culprit" :id="culprit.id" @done="emit('changed')" />
-      <button v-if="waitsForMe(note)" type="button" class="btn sm" @click="repairing = true">Fix it</button>
+      <button v-if="waitsForMe(note)" type="button" class="btn quiet lead" @click="repairing = true">Fix it</button>
     </template>
   </BrokenRow>
   <RepairDialog v-if="repairing" :note="note" @close="repairing = false" @added="repairing = false; emit('changed')" />

@@ -1,4 +1,4 @@
-// How an organization ships: an owner proposes it, and the others read it.
+// How the members of an organization merge and release: an owner suggests it, and the others read it.
 import { expect, it } from 'vitest';
 import type { OrganizationShipping } from '../api/types';
 import { alerts, field, fill, press, Refusal, textIn } from '../../tests/page';
@@ -20,41 +20,43 @@ async function shipping(org: 'acme' | 'chess', first: OrganizationShipping['ship
   return () => server.sent(`PUT /api/o/${org}/shipping`);
 }
 
-it('is proposed by an owner with a press, and not while it is written', async () => {
+it('is suggested by an owner with a press, and not while it is written', async () => {
   const sent = await shipping('acme', null);
-  expect(words()).toContain('Not proposed');
-  await fill(field('Command that has to pass first'), 'make check');
+  expect(words()).toContain('Not suggested');
+  await press(/^Check/);
+  await fill(field('Command that has to pass before a merge'), 'make check');
   expect(sent()).toEqual([]);
-  await press('Propose it');
+  await press('Suggest it');
   expect(sent()).toEqual([{ shipping: byPull }]);
-  expect(document.querySelector('.card-foot')!.textContent).toBe('ProposedStop proposing it');
+  expect(document.querySelector('.card-foot')!.textContent).toBe('Suggested to membersStop suggesting it');
 
-  await fill(field('Command that has to pass first'), 'make test');
-  expect(words()).toContain('Changed, not proposed yet');
-  await press('Stop proposing it');
+  await fill(field('Command that has to pass before a merge'), 'make test');
+  expect(words()).toContain('Changed, not suggested yet');
+  await press('Stop suggesting it');
   expect(sent().at(-1)).toEqual({ shipping: null });
   // What was written is not lost with it.
-  expect(textIn(field('Command that has to pass first'))).toBe('make test');
-  await press('Propose it');
+  expect(textIn(field('Command that has to pass before a merge'))).toBe('make test');
+  await press('Suggest it');
   expect(sent().at(-1)).toEqual({ shipping: { ...byPull, check: 'make test' } });
 });
 
-it('says why a proposal was not taken, and keeps what was written', async () => {
+it('says why a suggestion was not taken, and keeps what was written', async () => {
   await shipping('acme', byPull, true);
-  await fill(field('Command that has to pass first'), 'make test');
-  await press('Propose it');
+  await press(/^Check/);
+  await fill(field('Command that has to pass before a merge'), 'make test');
+  await press('Suggest it');
   expect(alerts().join()).toContain('The command for a release needs {version} where the version goes.');
-  expect(textIn(field('Command that has to pass first'))).toBe('make test');
-  expect(words()).toContain('Changed, not proposed yet');
+  expect(textIn(field('Command that has to pass before a merge'))).toBe('make test');
+  expect(words()).toContain('Changed, not suggested yet');
 });
 
 it('is read by a member, who cannot change it', async () => {
   await shipping('chess', byPull);
-  expect(words()).toContain('Work lands by a pull request after make check. Nothing is released.');
+  expect([...document.querySelectorAll('.flow__value')].map((v) => v.textContent)).toEqual(['make check', 'Pull request', 'Not from here']);
   expect(document.querySelector('.card input, .card button')).toBeNull();
 });
 
-it('says that nobody has proposed anything', async () => {
+it('says that nobody has suggested anything', async () => {
   await shipping('chess', null);
-  expect(words()).toContain('No owner has said how work ships in Chess club.');
+  expect(words()).toContain('Chess club suggests no setup.');
 });

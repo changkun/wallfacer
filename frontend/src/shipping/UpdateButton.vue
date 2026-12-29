@@ -16,5 +16,5 @@ async function update() {
 </script>
 
 <template>
-  <button type="button" class="btn quiet" :title="`Merge what is new on ${branch} into the pull request`" :disabled="updating.busy()" @click="update">Update</button>
+  <button type="button" class="btn quiet lead" :title="`Merge what is new on ${branch} into the pull request`" :disabled="updating.busy()" @click="update">Update</button>
 </template>

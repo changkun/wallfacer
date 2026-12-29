@@ -28,5 +28,5 @@ async function merge() {
 </script>
 
 <template>
-  <button type="button" class="btn quiet" :title="WAYS[pull.merge].does" :disabled="merging.busy()" @click="merge">{{ LABEL[pull.merge] }}</button>
+  <button type="button" class="btn quiet lead" :title="WAYS[pull.merge].does" :disabled="merging.busy()" @click="merge">{{ LABEL[pull.merge] }}</button>
 </template>

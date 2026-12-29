@@ -2,14 +2,15 @@
 // how far it is. The first that is true counts, so the order is the message.
 import type { CheckCounts, CheckState, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
 import { duration, nth, plural } from '../lib/format';
-import { LANDING_STEP } from '../lib/labels';
+import { LANDING_STEP, type Glyph } from '../lib/labels';
 
 export type Page = ShippingPage;
 export type Repository = ShippingRepository;
 export type Coming = ShippingComing;
 
-/** The dot in front of a row. "none" is an empty ring: nothing has happened yet. */
+/** The state in front of a row. "none" is a ring of dots: nothing has happened yet. */
 export type Dot = 'ok' | 'err' | 'run' | 'warn' | 'none';
+export const GLYPH_OF: Record<Dot, Glyph> = { ok: 'done', err: 'failed', run: 'run', warn: 'wait', none: 'todo' };
 export interface Fact { dot: Dot; text: string; /** An update is what it needs next. */ behind?: true }
 
 export const CHECK: Record<CheckState, Fact> = {
@@ -23,9 +24,9 @@ export const PROBLEM: Record<ShippingProblem, string> = {
   not_connected: 'Connect GitHub to see checks and pull requests.',
   connection_ended: 'GitHub ended the connection. Connect again to see checks and pull requests.',
   no_access: 'The connection to GitHub has no access to this repository.',
-  limited: 'GitHub takes no more questions for a while. This is what it said last.',
-  no_answer: 'GitHub does not answer. This is what it said last.',
-  not_read: 'Git could not read a repository, so this is not all of it.',
+  limited: 'GitHub takes no more questions for a while. This is its last answer.',
+  no_answer: 'GitHub does not answer. This is its last answer.',
+  not_read: 'Git could not read this repository.',
 };
 
 const all = (c: CheckCounts) => c.passed + c.failed + c.running + c.no_result;
@@ -101,15 +102,4 @@ export function branchFact(repository: Repository): Fact | undefined {
   if (!repository.checks) return undefined;
   if (repository.checks === 'running') return { dot: 'run', text: `The checks of ${repository.branch} run` };
   return repository.checks === 'passed' ? { dot: 'ok', text: `${repository.branch} passes` } : { dot: 'none', text: `The checks of ${repository.branch} have no result` };
-}
-
-/** "3 tasks and 2 commits since v0.7.0" */
-export function waitingText(repository: Repository): string {
-  const tasks = repository.waiting_tasks;
-  const commits = repository.waiting.length - tasks;
-  const what = [tasks && plural(tasks, 'task'), commits && plural(commits, tasks ? 'other commit' : 'commit')].filter(Boolean).join(' and ');
-  // Of a long history only the newest commits are read.
-  const more = repository.waiting_total > 0 && repository.waiting.length === 0 ? plural(repository.waiting_total, 'commit') : what;
-  const last = repository.releases[0]?.tag;
-  return last ? `${more} since ${last}` : more;
 }

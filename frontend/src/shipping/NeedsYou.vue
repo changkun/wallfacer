@@ -1,35 +1,65 @@
 <script setup lang="ts">
-// What waits for the person: a branch or an app that is broken, errors of the released
-// app that nobody repairs, and work that goes on after a press.
+// What waits for the person, the worst first: an app or a branch that is broken, errors of the
+// released app that nobody repairs, and pull requests and deployments that go on after a press.
 import { computed } from 'vue';
 import AddressDown from '../production/AddressDown.vue';
 import ErrorRow from '../production/ErrorRow.vue';
-import { downOf, waitsForMe, type State } from '../production/production';
+import type { State } from '../production/production';
 import BranchFailure from './BranchFailure.vue';
 import ComingRow from './ComingRow.vue';
 import DeploymentRow from './DeploymentRow.vue';
 import type { Page } from './facts';
-import { approvals, sorted } from './needs';
-import ShippingSection from './ShippingSection.vue';
+import { needsOf } from './needs';
 
 const props = defineProps<{ page: Page; /** Nothing while no source is connected. */ production?: State }>();
 defineEmits<{ changed: []; errorsChanged: [] }>();
 
 const several = computed(() => props.page.repositories.length > 1);
-const works = computed(() => sorted(props.page).needing);
-const deployments = computed(() => approvals(props.page));
-const down = computed(() => (props.production ? downOf(props.production) : []));
-const errors = computed(() => (props.production?.errors ?? []).filter((note) => waitsForMe(note) && !down.value.some((d) => d.note === note)));
+const needs = computed(() => needsOf(props.page, props.production));
 </script>
 
 <template>
-  <AddressDown v-for="d in down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
-  <template v-for="r in page.repositories" :key="r.folder">
-    <BranchFailure v-if="r.failure" :branch="several ? `${r.branch} of ${r.name}` : r.branch" :folder="r.folder" :failure="r.failure" @changed="$emit('changed')" />
-  </template>
-  <ShippingSection v-if="errors.length || works.length || deployments.length" title="Needs you">
-    <ErrorRow v-for="note in errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('errorsChanged')" />
-    <ComingRow v-for="{ work, repository } in works" :key="`${work.repository} ${work.pull?.number}`" :work="work" :repository="repository" :several="several" @changed="$emit('changed')" />
-    <DeploymentRow v-for="d in deployments" :key="`${d.environment} ${d.commit}`" :deployment="d" />
-  </ShippingSection>
+  <section v-if="needs.any" class="card needs" aria-label="Needs you">
+    <ul>
+      <AddressDown v-for="d in needs.down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
+      <BranchFailure
+        v-for="{ repository: r, failure } in needs.failing" :key="r.folder"
+        :branch="several ? `${r.branch} of ${r.name}` : r.branch" :folder="r.folder" :failure="failure" @changed="$emit('changed')"
+      />
+      <ErrorRow v-for="note in needs.errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('errorsChanged')" />
+      <ComingRow v-for="{ work, repository } in needs.works" :key="`${work.repository} ${work.pull?.number}`" :work="work" :repository="repository" :several="several" @changed="$emit('changed')" />
+      <DeploymentRow v-for="d in needs.deployments" :key="`${d.environment} ${d.commit}`" :deployment="d" />
+    </ul>
+  </section>
 </template>
+
+<style scoped>
+.needs {
+  margin-bottom: 26px;
+  box-shadow: var(--sh-2);
+}
+.needs ul {
+  margin: 0;
+  padding: 4px 16px;
+  list-style: none;
+}
+.needs ul > :deep(* + *) {
+  box-shadow: 0 -1px var(--rule);
+}
+.needs :deep(.ship-row) {
+  min-height: 42px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  border-radius: 0;
+}
+@media (max-width: 600px) {
+  .needs :deep(.ship-row) {
+    padding: 6px 16px;
+  }
+}
+/* What the person does first is the one button of the page. */
+.needs ul > :deep(:first-child .btn.lead) {
+  background: var(--ink);
+  color: var(--bg);
+}
+</style>

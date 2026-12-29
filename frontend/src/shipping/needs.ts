@@ -1,4 +1,5 @@
 // What waits for a press of this person, and what goes its way without one.
+import { downOf, waitsForMe, type State } from '../production/production';
 import { factOf, mergeable, type Coming, type Page, type Repository } from './facts';
 
 export interface Work { work: Coming; repository: Repository }
@@ -16,16 +17,21 @@ const worksOf = (page: Page, works: Coming[]): Work[] => works.flatMap((work) =>
   return repository ? [{ work, repository }] : [];
 });
 
-/** The work on its way to a branch, by whether it needs the person. */
-export function sorted(page: Page) {
-  const own = worksOf(page, page.coming);
-  const others = worksOf(page, page.others);
-  return {
-    needing: [...own, ...others].filter(needsPerson),
-    own: own.filter((w) => !needsPerson(w)),
-    others: others.filter((w) => !needsPerson(w)),
-  };
+/** What is on its way to the branch of one repository and needs nobody at present. */
+export function onItsWay(page: Page, folder: string) {
+  const goes = (works: Coming[]) => worksOf(page, works).filter((w) => w.repository.folder === folder && !needsPerson(w));
+  return { own: goes(page.coming), others: goes(page.others) };
 }
 
-/** The deployments that somebody has to approve. */
-export const approvals = (page: Page) => page.repositories.flatMap((r) => r.deployed.filter((d) => d.waits));
+/** Everything that waits for the person, in all repositories. */
+export function needsOf(page: Page, production: State | undefined) {
+  const down = production ? downOf(production) : [];
+  const needs = {
+    down,
+    failing: page.repositories.flatMap((repository) => (repository.failure ? [{ repository, failure: repository.failure }] : [])),
+    errors: (production?.errors ?? []).filter((note) => waitsForMe(note) && !down.some((d) => d.note === note)),
+    works: [...worksOf(page, page.coming), ...worksOf(page, page.others)].filter(needsPerson),
+    deployments: page.repositories.flatMap((r) => r.deployed.filter((d) => d.waits)),
+  };
+  return { ...needs, any: Object.values(needs).some((list) => list.length) };
+}
