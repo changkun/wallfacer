@@ -69,7 +69,8 @@
   --z-toast: 110;
 
   /* One height for buttons, fields, lists and tabs, so that whatever stands in one
-     line has one upper and one lower edge. A finger needs more than a pointer. */
+     line has one upper and one lower edge. A finger needs more than a pointer: a small
+     control is drawn lower than that, and is pressed around it too (primitives.css). */
   --h-control: 28px;
   --h-control-sm: 24px;
   --touch: 0px; /* the least height of what a finger presses, on a phone */
@@ -165,7 +166,7 @@
 @media (max-width: 860px) {
   :root {
     --h-control: 40px;
-    --h-control-sm: 40px;
+    --h-control-sm: 32px;
     --touch: 40px;
   }
 }
