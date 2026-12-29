@@ -18,6 +18,12 @@ export function parentOf(path: string): string {
  */
 export const pathIn = (folder: string, place: string) => `${folder.replace(/[\\/]+$/, '')}/${place}`;
 
+/** Where a path leads once `from`, which it is or lies in, is called `to`. It is null for any other path. */
+export function movedTo(path: string, from: string, to: string): string | null {
+  const rest = path.startsWith(from) ? path.slice(from.length) : null;
+  return rest === '' || rest?.startsWith('/') ? `${to}${rest}` : null;
+}
+
 const ARCHIVE = 'specs/.archive/';
 /** The path by which an archived spec is known, which is the one that it had before. Any other path stays. */
 export const withoutArchive = (path: string) => (path.startsWith(ARCHIVE) ? `specs/${path.slice(ARCHIVE.length)}` : path);
