@@ -91,11 +91,8 @@ func repositoryAt(folder string) string {
 	return root
 }
 
-// Awake reports whether the computer is kept from going to sleep by itself.
-func (e *Edge) Awake() bool { return e.awake.Awake() }
-
-// KeepAwake begins to do so, or stops to.
-func (e *Edge) KeepAwake(on bool) error { return e.awake.Keep(on) }
+// KeepAwake sets when the computer is kept from going to sleep by itself.
+func (e *Edge) KeepAwake(when awake.When) error { return e.awake.Keep(when) }
 
 // ShowsNotices reports whether the computer shows a notice while no page can.
 func (e *Edge) ShowsNotices() bool { return e.agenda.crier.HasSystem() }

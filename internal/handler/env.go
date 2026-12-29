@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
@@ -121,15 +122,15 @@ type envConfigResponse struct {
 	CursorAPIKey         string            `json:"cursor_api_key"` // masked
 	Model                string            `json:"model"`          // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
 	TestModel            string            `json:"test_model"`     // for tests; empty: what the task runs on
-	SmallModel           string            `json:"small_model"`    // for titles, summaries and commit messages; empty: see ServerSettings
+	SmallModel           string            `json:"small_model"`    // for titles, summaries and commit messages; empty: [harness.Computer.Small]
 	MaxParallelTasks     int               `json:"max_parallel_tasks"`
-	MaxTestParallelTasks int               `json:"max_test_parallel_tasks"`
+	MaxTestParallelTasks int               `json:"max_test_parallel_tasks,omitzero"` // absent while it is the default
 	MaxAgents            int               `json:"max_agents"`
 	AgentNice            int               `json:"agent_nice"`
 	ReviewForks          int               `json:"review_forks"`
 	ReviewRounds         int               `json:"review_rounds"`
 	ReviewCostCap        int               `json:"review_cost_cap"`
-	KeepAwake            bool              `json:"keep_awake"`        // whether the computer is kept awake now
+	KeepAwake            awake.When        `json:"keep_awake"`
 	LookForUpdates       bool              `json:"look_for_updates"`  // whether wallfacer looks for a newer release of itself
 	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
 	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
@@ -150,8 +151,8 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		maxParallel = constants.DefaultMaxConcurrentTasks
 	}
 	maxTestParallel := cfg.MaxTestParallelTasks
-	if maxTestParallel <= 0 {
-		maxTestParallel = constants.DefaultMaxTestConcurrentTasks
+	if maxTestParallel == constants.DefaultMaxTestConcurrentTasks {
+		maxTestParallel = 0
 	}
 	// Review depth: report the effective value (env override, else the minimum
 	// floor defaults). agentNice 0 reports the backend default; negative means
@@ -189,7 +190,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewForks:          reviewForks,
 		ReviewRounds:         reviewRounds,
 		ReviewCostCap:        reviewCap,
-		KeepAwake:            h.host.Awake(),
+		KeepAwake:            cfg.KeepAwake,
 		LookForUpdates:       cfg.LookForUpdates,
 		NotifyWaiting:        cfg.NotifyWaiting,
 		NotifyFailing:        cfg.NotifyFailing,
@@ -228,7 +229,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewRounds         *float64           `json:"review_rounds"`
 		ReviewCostCap        *float64           `json:"review_cost_cap"`
 		TerminalEnabled      *bool              `json:"terminal_enabled"`
-		KeepAwake            *bool              `json:"keep_awake"`
+		KeepAwake            *awake.When        `json:"keep_awake"`
 		LookForUpdates       *bool              `json:"look_for_updates"`
 		NotifyWaiting        *bool              `json:"notify_waiting"`
 		NotifyFailing        *bool              `json:"notify_failing"`
@@ -251,7 +252,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		TestModel:        trimmed(req.TestModel),
 		SmallModel:       trimmed(req.SmallModel),
 		TerminalEnabled:  envBool(req.TerminalEnabled),
-		KeepAwake:        envBool(req.KeepAwake),
+		KeepAwake:        req.KeepAwake,
 		LookForUpdates:   envBool(req.LookForUpdates),
 		NotifyWaiting:    envBool(req.NotifyWaiting),
 		NotifyFailing:    envBool(req.NotifyFailing),
@@ -270,7 +271,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, n := range []envNumber{
 		{"max_parallel_tasks", req.MaxParallelTasks, 1, noMaximum, &updates.MaxParallel},
-		{"max_test_parallel_tasks", req.MaxTestParallelTasks, 1, noMaximum, &updates.MaxTestParallel},
+		{"max_test_parallel_tasks", req.MaxTestParallelTasks, 0, noMaximum, &updates.MaxTestParallel}, // 0 means the default
 		{"max_agents", req.MaxAgents, 0, noMaximum, &updates.MaxAgents}, // 0 means no limit
 		// -1 leaves the priority of agents alone, 0 means the default one.
 		{"agent_nice", req.AgentNice, -1, 19, &updates.AgentNice},

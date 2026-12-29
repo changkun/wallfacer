@@ -195,11 +195,10 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	loop(e.backups.keeper.Run)
 	loop(away.Run) // a message can lead to where the server listens
 	// Last, because from here on somebody shuts the server down, which lets go of it.
-	if settings.KeepAwake {
-		if err := e.awake.Keep(true); err != nil {
-			logger.Main.Info("the computer may go to sleep while agents work", "reason", err)
-		}
+	if err := e.awake.Keep(settings.KeepAwake); err != nil {
+		logger.Main.Info("the computer may go to sleep by itself", "reason", err)
 	}
+	loop(func(ctx context.Context) { e.awake.Follow(ctx, r.AgentsWork) })
 	e.looker.Look(settings.LookForUpdates)
 	address := browserURL(cfg.Addr, port)
 	tasks.AnswersAt(address)

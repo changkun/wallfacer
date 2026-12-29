@@ -285,6 +285,9 @@ export interface AutomationSwitches {
   issue_label: string;
 }
 
+/** When is how long the computer is kept awake. */
+export type AwakeWhen = 'always' | 'never' | 'working';
+
 /** A Fault is why there is no backup. */
 export type BackupFault = 'denied' | 'failed' | 'full' | 'gone';
 
@@ -1130,17 +1133,17 @@ export interface EnvConfig {
   model: string;
   /** for tests; empty: what the task runs on */
   test_model: string;
-  /** for titles, summaries and commit messages; empty: see ServerSettings */
+  /** for titles, summaries and commit messages; empty: [harness.Computer.Small] */
   small_model: string;
   max_parallel_tasks: number;
-  max_test_parallel_tasks: number;
+  /** absent while it is the default */
+  max_test_parallel_tasks?: number;
   max_agents: number;
   agent_nice: number;
   review_forks: number;
   review_rounds: number;
   review_cost_cap: number;
-  /** whether the computer is kept awake now */
-  keep_awake: boolean;
+  keep_awake: AwakeWhen;
   /** whether wallfacer looks for a newer release of itself */
   look_for_updates: boolean;
   /** tells the person when a task waits for them */
@@ -3150,11 +3153,6 @@ export interface ServerSettings {
   models: AccountModels[];
   /** of an agent for which nobody has chosen one, or its account */
   model: string;
-  /**
-   * SmallModel is that for titles, summaries and commit messages when nobody has chosen one.
-   * It is absent when Model does them.
-   */
-  small_model?: string;
   /** whether reviews run on this computer; not on Windows */
   review_supported: boolean;
   terminal_enabled: boolean;

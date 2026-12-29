@@ -36,7 +36,7 @@ The board shows one column at a time. Press the name of another one above it, or
 
 Without encryption, others in the same network can read along. That is fine at home, and not in a café.
 
-Your computer has to be on, and Wallfacer has to run. It [keeps the computer awake](configuration.md#execution) by itself.
+Your computer has to be on, and Wallfacer has to run. It [keeps the computer awake](configuration.md#execution) only while an agent runs. To reach it at any time, set `WALLFACER_KEEP_AWAKE=true` in the [settings file](configuration.md#files-and-locations), or change the sleep settings of the computer.
 
 A device belongs to the address under which it was connected. After a change of the address, connect it again.
 

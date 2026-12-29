@@ -90,21 +90,6 @@ func TestModels_OfAnAddressOfOnesOwn(t *testing.T) {
 	}
 }
 
-// The console says which model does titles, summaries and commit messages when none is chosen.
-func TestModels_TheSmallOne(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	for standard, want := range map[string]string{"opus": "claude/haiku", "openai": "openai/gpt-6-luna", "cursor/gpt-5": ""} {
-		a.r.On.Default = standard
-		got := decode[struct {
-			Small string `json:"small_model"`
-		}](t, a.do(http.MethodGet, "/api/config", ""))
-		if got.Small != want {
-			t.Errorf("with %q for work, small things are done by %q, want %q", standard, got.Small, want)
-		}
-	}
-}
-
 // The settings hold a model for each kind of work.
 func TestModels_AreChosenInTheSettings(t *testing.T) {
 	t.Parallel()

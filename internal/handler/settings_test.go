@@ -23,6 +23,22 @@ type settings struct {
 	ReviewCostCap int    `json:"review_cost_cap"`
 }
 
+// The settings have the number of tests that run at once only where it is not the usual one,
+// and 0 brings that back.
+func TestSettings_AnotherNumberOfTests(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	for _, step := range []struct{ sent, stored string }{{"", ""}, {"4", "4"}, {"0", ""}, {"2", ""}} {
+		if step.sent != "" {
+			wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_test_parallel_tasks":`+step.sent+`}`), http.StatusNoContent, "")
+		}
+		got := decode[map[string]jsontext.Value](t, a.do(http.MethodGet, "/api/env", ""))["max_test_parallel_tasks"]
+		if string(got) != step.stored {
+			t.Errorf("after %q the settings have %q, want %q", step.sent, got, step.stored)
+		}
+	}
+}
+
 // A number that a setting cannot hold is refused with its range, and nothing of
 // the request is stored.
 func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
@@ -32,7 +48,7 @@ func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
 		limits    string
 	}{
 		"max_parallel_tasks":      {[]string{"1", "20"}, []string{"0", "-1", "2.7"}, `"min":1`},
-		"max_test_parallel_tasks": {[]string{"1", "3"}, []string{"0", "1.5"}, `"min":1`},
+		"max_test_parallel_tasks": {[]string{"1", "3"}, []string{"-1", "1.5"}, `"min":0`},
 		"max_agents":              {[]string{"0", "7"}, []string{"-3"}, `"min":0`},
 		"agent_nice":              {[]string{"-1", "5", "19"}, []string{"-9", "40"}, `"max":19`},
 		"review_forks":            {[]string{"1", "2"}, []string{"0"}, `"min":1`},
