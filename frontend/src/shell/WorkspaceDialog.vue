@@ -15,11 +15,11 @@ import WorkspaceHooks from '../hooks/WorkspaceHooks.vue';
 import { plural } from '../lib/format';
 import WorkspaceSpecs from '../plan/WorkspaceSpecs.vue';
 import WorkspaceAccepting from './WorkspaceAccepting.vue';
-import WorkspaceFolders from './WorkspaceFolders.vue';
-import WorkspaceLimits from './WorkspaceLimits.vue';
-import WorkspacePrograms from './WorkspacePrograms.vue';
-import WorkspaceRules from './WorkspaceRules.vue';
-import WorkspaceTeams from './WorkspaceTeams.vue';
+import WorkspaceFolders from '../settings/workspace/WorkspaceFolders.vue';
+import WorkspaceLimits from '../settings/workspace/WorkspaceLimits.vue';
+import WorkspacePrograms from '../settings/workspace/WorkspacePrograms.vue';
+import WorkspaceRules from '../settings/workspace/WorkspaceRules.vue';
+import WorkspaceTeams from '../settings/workspace/LinearTeamsTab.vue';
 import WorkspaceShipping from '../shipping/WorkspaceShipping.vue';
 import TeamSettings from '../team/TeamSettings.vue';
 

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // The folders of a workspace, to remove some and to add others.
 import { ref } from 'vue';
-import { plural } from '../lib/format';
-import AppIcon from '../ui/AppIcon.vue';
-import { shortPath } from '../lib/workspaceName';
-import FolderChooser from './FolderChooser.vue';
+import { plural } from '../../lib/format';
+import AppIcon from '../../ui/AppIcon.vue';
+import { shortPath } from '../../lib/workspaceName';
+import FolderChooser from '../../shell/FolderChooser.vue';
 
 const props = defineProps<{
   folders: string[];

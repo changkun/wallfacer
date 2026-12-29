@@ -2,14 +2,14 @@
 // The rules of the organization that hold for the open workspace, and whether GitHub keeps
 // people from doing otherwise as well. They are read here and changed at the server.
 import { computed } from 'vue';
-import type { BoardRules } from '../api/types';
-import type { RuleHolder, RuleName } from '../api/types.gen';
-import { basename } from '../lib/paths';
-import RuleList from '../rules/RuleList.vue';
-import { LANDS } from '../shipping/choices';
-import { call } from '../stores/call';
-import LoadState from '../ui/LoadState.vue';
-import { useResource } from '../ui/resource';
+import type { BoardRules } from '../../api/types';
+import type { RuleHolder, RuleName } from '../../api/types.gen';
+import { basename } from '../../lib/paths';
+import RuleList from '../../rules/RuleList.vue';
+import { LANDS } from '../../shipping/choices';
+import { call } from '../../stores/call';
+import LoadState from '../../ui/LoadState.vue';
+import { useResource } from '../../ui/resource';
 
 const props = defineProps<{ of: BoardRules }>();
 const holders = useResource(async (signal) => (await call('GET /rules/holders', { signal })).holders, { reloadOn: [() => props.of] });

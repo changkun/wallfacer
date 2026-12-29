@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // The teams in Linear whose issues a workspace offers for a task.
 import { computed } from 'vue';
-import type { Workspace } from '../api/types';
-import { plural } from '../lib/format';
-import { call } from '../stores/call';
-import AppSwitch from '../ui/AppSwitch.vue';
-import LoadState from '../ui/LoadState.vue';
-import { useResource } from '../ui/resource';
+import type { Workspace } from '../../api/types';
+import { plural } from '../../lib/format';
+import { call } from '../../stores/call';
+import AppSwitch from '../../ui/AppSwitch.vue';
+import LoadState from '../../ui/LoadState.vue';
+import { useResource } from '../../ui/resource';
 
 const props = defineProps<{ workspace: Workspace; busy: boolean }>();
 const emit = defineEmits<{ save: [patch: { linear_teams: string[] }] }>();

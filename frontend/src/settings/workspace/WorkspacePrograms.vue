@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // How the app of a workspace starts, for the previews of its tasks.
 import { ref, watch } from 'vue';
-import type { Workspace } from '../api/types';
-import type { AppProgram } from '../api/types.gen';
-import ProgramCommands from '../preview/ProgramCommands.vue';
-import ProgramForm from '../preview/ProgramForm.vue';
+import type { Workspace } from '../../api/types';
+import type { AppProgram } from '../../api/types.gen';
+import ProgramCommands from '../../preview/ProgramCommands.vue';
+import ProgramForm from '../../preview/ProgramForm.vue';
 
 const props = defineProps<{ workspace: Workspace; save: (programs: AppProgram[]) => Promise<unknown> }>();
 const changing = ref(false);

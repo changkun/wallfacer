@@ -2,11 +2,11 @@
 // How much goes on in a workspace at once and without its person. An empty field shows the number
 // that holds then, which is the one under Settings > Execution where there is one.
 import { computed } from 'vue';
-import type { Workspace } from '../api/types';
-import NumberSetting from '../settings/NumberSetting.vue';
-import { call } from '../stores/call';
-import { useWorkspacesStore } from '../stores/workspaces';
-import { useResource } from '../ui/resource';
+import type { Workspace } from '../../api/types';
+import NumberSetting from '../NumberSetting.vue';
+import { call } from '../../stores/call';
+import { useWorkspacesStore } from '../../stores/workspaces';
+import { useResource } from '../../ui/resource';
 
 const props = defineProps<{ workspace: Workspace }>();
 const workspaces = useWorkspacesStore();
