@@ -57,18 +57,16 @@ export function broughtBy(tasks: readonly Task[], routine: Pick<Task, 'id'>): { 
   return { task, words: nothing ? 'No changes' : `1 task, ${TASK_STATUS[task.status].label.toLowerCase()}` };
 }
 
-export function useRoutineActions(changed?: () => unknown) {
+export function useRoutineActions() {
   const key = (routine: Pick<Task, 'id'>) => routine.id;
   const setting = useAction(async (routine: Pick<Task, 'id'>, change: RoutineTimes | { enabled: boolean }) => {
     await call('PATCH /routines/{id}/schedule', { id: routine.id, body: change });
-    await changed?.();
   }, { failed: 'The routine was not changed.', key });
   const router = useRouter();
   const tasks = useTaskStore();
   const running = useAction(async (routine: Pick<Task, 'id'>) => {
     const before = new Set(runsOf(tasks.tasks, routine).map((t) => t.id));
     await call('POST /routines/{id}/trigger', { id: routine.id });
-    await changed?.();
     return before;
   }, {
     failed: 'The routine was not started.', done: 'Routine started.', key,

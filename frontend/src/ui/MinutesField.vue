@@ -13,14 +13,10 @@ const props = withDefaults(defineProps<{
   /** What a value that is not among the presets reads as. */
   describe?: (n: number) => string;
   block?: boolean;
-  small?: boolean;
-  disabled?: boolean;
 }>(), { describe: minutes });
 const emit = defineEmits<{
   /** Follows every key, as a form needs it. */
   'update:modelValue': [number | null];
-  /** Once the value has been chosen or typed, as something that saves at once needs it. */
-  change: [number];
 }>();
 
 const OTHER = -1;
@@ -45,30 +41,24 @@ async function choose(value: number) {
     return;
   }
   emit('update:modelValue', value);
-  emit('change', value);
 }
 
 const typed = () => {
   const n = Math.round(Number(field.value?.value));
   return n >= 1 && n <= MOST ? n : null;
 };
-function leave() {
-  const n = typed();
-  typing.value = false;
-  if (n !== null) emit('change', n);
-}
 </script>
 
 <template>
   <span v-if="typing" class="minutes-field">
     <input
       ref="field" class="field" type="number" min="1" :max="MOST" step="1" :value="modelValue ?? ''" :aria-label="`${label}, in minutes`"
-      @input="emit('update:modelValue', typed())" @blur="leave" @keydown.enter.prevent="leave" @keydown.escape.prevent.stop="typing = false"
+      @input="emit('update:modelValue', typed())" @blur="typing = false" @keydown.enter.prevent="typing = false" @keydown.escape.prevent.stop="typing = false"
     >
     minutes
   </span>
   <AppSelect
-    v-else :model-value="modelValue ?? 0" :options="options" :aria-label="label" :block="block" :small="small" :disabled="disabled"
+    v-else :model-value="modelValue ?? 0" :options="options" :aria-label="label" :block="block"
     placeholder="Choose…" @update:model-value="choose"
   />
 </template>
