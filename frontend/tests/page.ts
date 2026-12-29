@@ -8,8 +8,10 @@ import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia';
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router';
 import type { WorkspaceState } from '../src/api/types';
 import type { AutomationSwitches } from '../src/api/types.gen';
+import MentionChip from '../src/chat/MentionChip.vue';
 import { useConnection } from '../src/lib/connection';
 import { inWorkspace, useOpenWorkspaceStore } from '../src/stores/openWorkspace';
+import { CHIP } from '../src/ui/named';
 import { addressOf, Refusal, together, WithHeaders, type Answers, type Asked } from './answers';
 
 /**
@@ -213,6 +215,7 @@ export async function show(component: Component, options: { pinia: ReturnType<ty
   app.use(options.pinia);
   app.use(router);
   app.use(createHead());
+  app.provide(CHIP, MentionChip); // as App.vue does
   app.mount(host);
   apps.push(app);
   await settle();

@@ -18,6 +18,7 @@ import AtFoot from '../ui/AtFoot.vue';
 import { barIsTight, useBarCommands } from '../ui/bar';
 import InBar from '../ui/InBar.vue';
 import { bringIntoView } from '../ui/motion';
+import { useChips } from '../ui/named';
 import BelowLine from './BelowLine.vue';
 import CommentMargin from './CommentMargin.vue';
 import ContentsButton from './ContentsButton.vue';
@@ -57,6 +58,7 @@ const size = useSize(host);
 const phone = useMedia(PHONE);
 
 const html = computed(() => (props.path ? renderDocument(withoutTitle(props.text), { sourceLines: true }) : renderMarkdown(props.text)));
+useChips(body, () => html.value);
 const { headings, current, go } = useHeadings(body, () => html.value);
 const hasContents = computed(() => headings.value.length > 1);
 useKeptScroll(body);

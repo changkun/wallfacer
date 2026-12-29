@@ -9,6 +9,7 @@ import { useSpecFile } from '../useSpecFile';
 import type { Spec } from '../../stores/specs';
 import AppDialog from '../../ui/AppDialog.vue';
 import LoadState from '../../ui/LoadState.vue';
+import { useChips } from '../../ui/named';
 
 const props = defineProps<{ spec: Spec }>();
 const emit = defineEmits<{ close: []; discuss: []; plan: [] }>();
@@ -16,7 +17,10 @@ const emit = defineEmits<{ close: []; discuss: []; plan: [] }>();
 const text = useSpecFile(props.spec.workspace, props.spec.path);
 const body = computed(() => withoutTitle(specText(text.data.value ?? '').body));
 
+const html = computed(() => renderDocument(body.value));
+
 const host = ref<HTMLElement | null>(null);
+useChips(host, () => html.value);
 watch(body, async () => {
   await nextTick();
   void enhanceMermaid(host.value);
@@ -27,7 +31,7 @@ watch(body, async () => {
   <AppDialog open :title="nameOf(spec)" :description="spec.path" size="wide" @close="emit('close')">
     <LoadState :of="text" failed="The spec could not be loaded." :is-empty="() => !body.trim()">
       <!-- eslint-disable-next-line vue/no-v-html -->
-      <div ref="host" class="prose-content spec-text" v-html="renderDocument(body)" />
+      <div ref="host" class="prose-content spec-text" v-html="html" />
       <template #empty><p class="spec-none">No text yet.</p></template>
     </LoadState>
     <template #foot>

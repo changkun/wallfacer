@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // What a person or an agent has written, as it reads: Markdown with its
-// diagrams drawn. Its HTML is shown as text; see lib/markdown.ts.
+// diagrams and the chips of what it names drawn. Its HTML is shown as text; see lib/markdown.ts.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from './diagram/diagrams';
 import { markWide } from './goesOn';
+import { useChips } from './named';
 import type { Place } from '../lib/paths';
 
 const props = defineProps<{
@@ -17,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [place: Place] }>();
 const host = ref<HTMLElement | null>(null);
 const html = computed(() => renderMarkdown(props.text, { lines: props.typed, isPlace: (text) => !!props.find?.(text) }));
+useChips(host, () => html.value);
 
 function onClick(e: MouseEvent) {
   const named = (e.target as Element).closest<HTMLElement>('[data-place]')?.dataset.place;
