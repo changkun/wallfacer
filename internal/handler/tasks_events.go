@@ -39,7 +39,7 @@ func (b *Board) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	reply.JSON(w, http.StatusOK, records)
 }
 
-// eventsPageResponse is the JSON envelope returned when pagination params are present.
+// eventsPageResponse is a part of the history of a task, or all of it.
 //
 //ts:export TaskEventsPage
 type eventsPageResponse struct {
@@ -78,21 +78,19 @@ var validEventTypes = map[string]store.EventType{
 //   - types  – comma-separated event types to include (default: all types)
 func (b *Board) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	q := r.URL.Query()
-	isPaged := q.Has("after") || q.Has("limit") || q.Has("types")
-
 	s := b.store
 
-	if !isPaged {
-		// Backward-compatible: return the full list as a plain JSON array.
+	if !q.Has("after") && !q.Has("limit") && !q.Has("types") {
 		events, err := s.GetEvents(r.Context(), id)
 		if err != nil {
 			fail(w, r, failTaskHistory, err)
 			return
 		}
-		if events == nil {
-			events = []store.TaskEvent{}
+		all := eventsPageResponse{Events: events, TotalFiltered: len(events)}
+		if len(events) > 0 {
+			all.NextAfter = events[len(events)-1].ID
 		}
-		reply.JSON(w, http.StatusOK, events)
+		reply.JSON(w, http.StatusOK, all)
 		return
 	}
 
@@ -146,12 +144,8 @@ func (b *Board) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 		return
 	}
 
-	events := page.Events
-	if events == nil {
-		events = []store.TaskEvent{}
-	}
 	reply.JSON(w, http.StatusOK, eventsPageResponse{
-		Events:        events,
+		Events:        page.Events,
 		NextAfter:     page.NextAfter,
 		HasMore:       page.HasMore,
 		TotalFiltered: page.TotalFiltered,

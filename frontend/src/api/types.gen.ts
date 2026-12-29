@@ -4337,7 +4337,7 @@ export interface TaskEvent {
   actor_type?: string;
 }
 
-/** eventsPageResponse is the JSON envelope returned when pagination params are present. */
+/** eventsPageResponse is a part of the history of a task, or all of it. */
 export interface TaskEventsPage {
   events: TaskEvent[];
   next_after: number;

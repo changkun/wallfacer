@@ -252,8 +252,7 @@ func TestCancelTask(t *testing.T) {
 	t.Fatalf("task %s not found after cancel", taskID)
 }
 
-// TestGetTaskEvents verifies that GET …/tasks/{id}/events returns a JSON
-// array containing at least one state_change event.
+// TestGetTaskEvents verifies that GET …/tasks/{id}/events has at least one state_change event.
 func TestGetTaskEvents(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 	taskID := mustCreateTask(t, srv.URL)
@@ -270,19 +269,18 @@ func TestGetTaskEvents(t *testing.T) {
 		t.Fatalf("GET events: status %d, body: %s", evResp.StatusCode, b)
 	}
 
-	var events []store.TaskEvent
-	if err := json.UnmarshalRead(evResp.Body, &events, jsonopt.Read); err != nil {
+	var history struct {
+		Events []store.TaskEvent `json:"events"`
+	}
+	if err := json.UnmarshalRead(evResp.Body, &history, jsonopt.Read); err != nil {
 		t.Fatalf("decode events: %v", err)
 	}
-	if len(events) == 0 {
-		t.Fatal("expected at least one event, got 0")
-	}
-	for _, ev := range events {
+	for _, ev := range history.Events {
 		if ev.EventType == store.EventTypeStateChange {
 			return
 		}
 	}
-	t.Fatalf("no state_change event found; events: %v", events)
+	t.Fatalf("no state_change event found; events: %v", history.Events)
 }
 
 // TestEnvRoundtrip verifies that PUT /api/env updates a field and GET /api/env

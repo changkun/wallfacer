@@ -137,3 +137,30 @@ func TestReadRequest_StatsForTheLastDays(t *testing.T) {
 		}
 	}
 }
+
+type historyPage struct {
+	Events []store.TaskEvent `json:"events"`
+	Next   int64             `json:"next_after"`
+	Total  int               `json:"total_filtered"`
+}
+
+// Without a query the answer has the whole history, and where to go on from.
+func TestTaskHistory_All(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "")
+	read := func() historyPage {
+		t.Helper()
+		rec := a.get(id, "/events")
+		wantReply(t, rec, http.StatusOK, `"has_more":false`)
+		return decode[historyPage](t, rec)
+	}
+	before := read()
+	for i := range 1001 { // a page has 1000 at most
+		must(t, a.s.InsertEvent(t.Context(), id, store.EventTypeOutput, i))
+	}
+	all := read()
+	if n := len(before.Events) + 1001; len(all.Events) != n || all.Total != n || all.Next != all.Events[n-1].ID {
+		t.Errorf("of %d entries there are %d, %d are counted, and it goes on after %d", n, len(all.Events), all.Total, all.Next)
+	}
+}

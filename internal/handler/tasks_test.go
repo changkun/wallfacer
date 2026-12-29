@@ -145,56 +145,6 @@ func TestDeleteTask_NotFound(t *testing.T) {
 
 // --- GetEvents: the whole list, and pages of it ---
 
-// TestGetEvents_Empty verifies that no events returns an empty array.
-func TestGetEvents_Empty(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/events", nil)
-	w := httptest.NewRecorder()
-	h.GetEvents(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	var events []store.TaskEvent
-	_ = json.UnmarshalRead(w.Body, &events, jsonopt.Read)
-
-	// Events may include the initial state_change from CreateTask in the handler.
-	// We just verify the response is valid JSON.
-	if events == nil {
-		t.Error("expected non-nil events slice")
-	}
-}
-
-// TestGetEvents_BackwardCompatNoParams verifies that calling without params returns
-// a plain JSON array (not a paged envelope), preserving backward compatibility.
-func TestGetEvents_BackwardCompatNoParams(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeOutput, "hello")
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/events", nil)
-	w := httptest.NewRecorder()
-	h.GetEvents(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	// Must decode as a plain array, not an object.
-	var events []store.TaskEvent
-	if err := json.UnmarshalRead(w.Body, &events, jsonopt.Read); err != nil {
-		t.Fatalf("expected plain JSON array: %v", err)
-	}
-	if len(events) == 0 {
-		t.Error("expected at least one event")
-	}
-}
-
 // TestGetEvents_PagedEnvelopeWithLimitParam verifies that providing limit= returns
 // the paginated envelope shape.
 func TestGetEvents_PagedEnvelopeWithLimitParam(t *testing.T) {

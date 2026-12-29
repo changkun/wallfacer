@@ -153,7 +153,6 @@ import type {
   TaskAbout,
   TaskCommit,
   TaskDiff,
-  TaskEvent,
   TaskEventsPage,
   TaskKind,
   TaskPage,
@@ -1425,7 +1424,7 @@ export interface Routes {
   };
   /** Task event timeline (state changes, outputs, messages, errors). */
   'GET /tasks/{id}/events': {
-    answer: TaskEvent[] | TaskEventsPage;
+    answer: TaskEventsPage;
   };
   /** Write to a task. One that waits or has failed goes on with the message (resumed), and any other that is not over reads it with its next turn (waits). */
   'POST /tasks/{id}/feedback': {
