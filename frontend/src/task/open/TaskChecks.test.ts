@@ -38,10 +38,10 @@ const shown = () => [...document.querySelectorAll('details[open] > :not(summary)
 
 test('what has no proof is a line, and what the agent has shown is one that opens and is never called passed', async () => {
   await open({ requirements: [PICTURE, TEST, OUTPUT, NONE] });
-  expect(rows()).toEqual(['One line for each week Outdated', 'It works with a bank account There is no test account. Not checked', '2 proven']);
+  expect(rows()).toEqual(['One line for each week Outdated', 'It works with a bank account There is no test account. Not checked', '2 requirements checked']);
   // Its parts are read out as words of their own.
   expect(wordsOf(document.querySelectorAll('.check__says')[1])).toBe('It works with a bank account There is no test account. Not checked');
-  await press('2 proven');
+  await press('2 requirements checked');
   expect(rows().slice(-2)).toEqual(['The theme stays after a reload Screenshot', 'export keeps names with commas Test']);
   expect(wordsOf(document.body)).not.toMatch(/passed/i);
 });
@@ -49,7 +49,7 @@ test('what has no proof is a line, and what the agent has shown is one that open
 test('a press on a line opens what was shown', async () => {
   await open({ requirements: [PICTURE, TEST, NONE] });
   expect(shown()).toEqual([]);
-  await press('2 proven');
+  await press('2 requirements checked');
   await press(/^export keeps names/);
   expect(shown().at(-1)).toBe('go test ./csv Before --- FAIL: TestCommas After ok csv');
   await press(/^The theme stays/);
@@ -115,14 +115,14 @@ test('what needs the person comes first, and what has passed is one line that op
   const hooks = [aRun('make lint', 'passed'), aRun('make slow'), aRun('mypy', 'impossible'), aRun('make docs', 'passed'), aRun('make test', 'failed')];
   const { store } = await open({ requirements: [PICTURE, NONE] }, { hooks });
   expect(rows()).toEqual([
-    'make test Failed', 'It works with a bank account There is no test account. Not checked', 'mypy Error', 'make slow Running', '2 passed, 1 proven',
+    'make test Failed', 'It works with a bank account There is no test account. Not checked', 'mypy Error', 'make slow Running', '2 checks passed, 1 requirement checked',
   ]);
-  await press(/^2 passed/);
+  await press(/^2 checks passed/);
   expect(rows().slice(-3)).toEqual(['make lint Passed', 'make docs Passed', 'The theme stays after a reload Screenshot']);
   // It stays open when there is one more.
   store.put(aTask({ id: 't1', status: 'waiting', hooks: hooks.map((h) => (h.name === 'make slow' ? aRun('make slow', 'passed') : h)) }));
   await settle();
-  expect(rows().slice(-5, -1)).toEqual(['3 passed, 1 proven', 'make lint Passed', 'make slow Passed', 'make docs Passed']);
+  expect(rows().slice(-5, -1)).toEqual(['3 checks passed, 1 requirement checked', 'make lint Passed', 'make slow Passed', 'make docs Passed']);
 });
 
 test('one that has passed alone has its name', async () => {

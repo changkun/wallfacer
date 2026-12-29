@@ -43,15 +43,15 @@ test('each run is a line with how it has ended, those that are alike in the orde
     run('make test', { outcome: 'failed' }), run('make lint'), run('golangci-lint', { outcome: 'impossible' }), under('make slow'),
   ]);
   expect(rows()).toEqual([
-    'npm run gen Failed', 'make test Failed', 'golangci-lint Error', 'make slow Running', '1 passed, 1 stopped',
+    'npm run gen Failed', 'make test Failed', 'golangci-lint Error', 'make slow Running', '1 check passed, 1 stopped',
   ]);
 });
 
 test('a line names its repository when there are several, and its moment when the same ran at two', async () => {
   openWorkspace('one', ['/srv/app', '/srv/web']);
   await open([run('make test'), run('make test', { folder: '/srv/web' }), run('make test', { id: 'landed', moment: 'landing' }), run('Look for leaks', { kind: 'instruction', folder: '' })]);
-  expect(rows()).toEqual(['4 passed']);
-  await press('4 passed');
+  expect(rows()).toEqual(['4 checks passed']);
+  await press('4 checks passed');
   expect(rows().slice(1)).toEqual(['app make test Agent done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before merging Passed']);
 });
 
@@ -99,7 +99,7 @@ test('it can run again once the task waits, and what is open follows', async () 
 
 test('what cannot run again has no button, and one that was refused says why', async () => {
   await open([run('make test'), run('make check', { moment: 'landing' })], {}, { 'GET /tasks/{id}/hooks/{run}/output': new Response(''), [AGAIN]: new Refusal(409, 'The task is not waiting.') });
-  await press('2 passed');
+  await press('2 checks passed');
   await press(/^make check/);
   await expect.poll(() => shown().at(-1)).toBe('No output.');
   expect(() => control('Rerun')).toThrow();

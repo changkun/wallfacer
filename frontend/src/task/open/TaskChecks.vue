@@ -4,6 +4,7 @@
 import { computed, markRaw } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { call } from '../../stores/call';
+import { plural } from '../../lib/format';
 import { useAction } from '../../ui/action';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -33,20 +34,21 @@ const all = computed(() => sources.flatMap((s) => s.checks.value));
 const open = computed((): Check[] => (ahead.value ? all.value
   : [...toSettle.value, ...all.value.filter(isOpen).sort((a, b) => ORDER.indexOf(a.standing!) - ORDER.indexOf(b.standing!))]));
 
-const COUNTED: Partial<Record<Standing, string>> = { passed: 'passed', shown: 'proven' };
+const COUNTED: Partial<Record<Standing, (n: number) => string>> = { passed: (n) => `${plural(n, 'check')} passed`, shown: (n) => `${plural(n, 'requirement')} checked` };
 const list = markRaw(CheckList);
-/** What needs nobody: what has passed, what the agent has proven, and what is not looked at now. */
+/** What needs nobody: what has passed, what the agent has checked, and what is not looked at now. */
 const rest = computed((): Check[] => {
   if (ahead.value) return [];
   const left = all.value.filter((c) => !isOpen(c)).sort((a, b) => Number(b.standing === 'passed') - Number(a.standing === 'passed'));
   // One alone says more by its name, in the same room. Its word says how it stands.
   if (left.length < 2) return left.map((c) => ({ ...c, standing: undefined }));
-  const count = new Map<string, number>();
+  const kinds = new Map<string, number>();
   for (const { standing, word } of left) {
-    const what = COUNTED[standing!] ?? word.toLowerCase();
-    count.set(what, (count.get(what) ?? 0) + 1);
+    const kind = standing && standing in COUNTED ? standing : word.toLowerCase();
+    kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
   }
-  return [{ key: 'rest', name: [...count].map(([what, n]) => `${n} ${what}`).join(', '), word: '', opens: { is: list, props: { checks: left, label: 'Checks' } } }];
+  const name = [...kinds].map(([kind, n]) => COUNTED[kind as Standing]?.(n) ?? `${n} ${kind}`).join(', ');
+  return [{ key: 'rest', name, word: '', opens: { is: list, props: { checks: left, label: 'Checks' } } }];
 });
 
 const failed = computed(() => sources.filter((s) => s.failed && s.of?.error.value));

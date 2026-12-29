@@ -42,7 +42,7 @@ Below its title a card has what you need to know in its state:
 |---|---|
 | **Backlog** | What the task is blocked by, or when it starts. |
 | **In progress** | What the agent does now and for how long. A thin bar is there if the task has a budget, and shows how much of it is used. |
-| **Waiting** | The question of the agent, or the last sentence of its answer. If something has failed, that is there instead. "2 of 3" means that two of three [requirements](#checks) are checked. The time is how long the task has waited for you. |
+| **Waiting** | The question of the agent, or one sentence of its answer: the last one, or the first one where it ends with a list. If something has failed, that is there instead. "2 of 3" means that two of three [requirements](#checks) are checked. The time is how long the task has waited for you. |
 | **Done** | The size of the change, and the branch it was merged into. |
 
 The model, the project, a tag or the person is there only if it differs between your tasks. Point at the title to see when the task was created or changed. **View** has [larger cards](#showing-the-board-your-way) with more on them.
@@ -268,7 +268,7 @@ While a task waits, **Open** lists what is left, one line each: a merge that was
 
 ### Checks
 
-What is not open is one line, such as "5 passed, 2 proven". It opens to a line for each requirement, each [hook](workspaces.md#hooks), and the review. Press one of them to see what there is for it.
+What is not open is one line, such as "5 checks passed, 2 requirements checked". It opens to a line for each requirement, each [hook](workspaces.md#hooks), and the review. Press one of them to see what there is for it.
 
 An agent that has changed files shows how it checked each requirement: those that you have written, those under the heading "Acceptance" of the spec, and what the agent has found in the text of the task and your messages.
 
@@ -280,7 +280,7 @@ An agent that has changed files shows how it checked each requirement: those tha
 | **Not checked** | Nothing. The reason is beside it if the agent has given one |
 | **Outdated** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
-What the agent shows counts as proven and not as passed, because Wallfacer has not run it. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task shows how many are checked, such as "1 of 3", or "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merge) never merges such a task. You can merge it all the same, or write to the agent what it should check.
+What the agent shows counts as checked and not as passed, because Wallfacer has not run it. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task shows how many are checked, such as "1 of 3", or "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merge) never merges such a task. You can merge it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
