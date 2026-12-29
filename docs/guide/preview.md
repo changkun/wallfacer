@@ -16,7 +16,7 @@ Open a task that has worked and choose **Preview**. The first time in a workspac
 | `manage.py`, `bin/rails` | the server of Django or of Rails |
 | `index.html` | a small server for the files |
 
-**Start** saves the suggestion and starts the app. **Edit…** lets you change it first. The start command applies to all tasks of the workspace. You can change it later in the [workspace settings](workspaces.md#changing-one) under **Start command**.
+**Start** saves the suggestion and starts the app. **Edit…** lets you change it first. The start command applies to all tasks of the workspace. You can change it later in the [workspace settings](workspaces.md#changing-one), on the page **Hooks**.
 
 The app runs from the working copy, with everything that the agent has changed. Wallfacer starts it only when you press a button. It runs with your rights on your computer, as the tests of the task do.
 

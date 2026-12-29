@@ -24,25 +24,27 @@ For several goals in the same folders, one workspace with several [projects](pro
 
 ## Changing one
 
-The gear beside a workspace in the menu opens its settings. Every change is saved at once.
+The settings of a workspace are pages of **Settings**, in a group with its name. The gear beside a workspace in the menu opens them, also for one that you do not have open. Every change is saved at once.
 
-| Setting | What it does |
-|---|---|
-| **Name** | What the workspace is called. |
-| **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
-| **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
-| **Parallel tests** | The same for tests. |
-| **Turns without you before a pause** | How many times in a row tasks can message each other without you. Then the task waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
-| **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
-| **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
-| **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
-| **Start command** | The commands that a [preview](preview.md) of a task runs. |
-| **Hooks** | Commands that must pass before a finished task is merged. See [Hooks](#hooks). |
-| **Shipping** | How a finished task is merged and released. See [Shipping](shipping.md#setup). |
-| **Linear teams** | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. It is there once [Linear is connected](configuration.md#linear). |
-| **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
+| Page | Setting | What it does |
+|---|---|---|
+| **General** | **Name** | What the workspace is called. |
+| | **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
+| | **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
+| | **Parallel tests** | The same for tests. |
+| | **Turns without you before a pause** | How many times in a row tasks can message each other without you. Then the task waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
+| | **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
+| | **Folders** | **+** adds a folder, with the folder window or by its path. **×** removes one. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
+| | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
+| **Hooks** | | Commands that must pass before a finished task is merged. See [Hooks](#hooks). |
+| | **Start command** | The commands that a [preview](preview.md) of a task runs. |
+| **Shipping** | | How a finished task is merged and released. See [Shipping](shipping.md#setup). |
+| | **Review** | The [files that a person must review](automation.md#files-that-a-person-always-looks-at), and whether [commits record who approved them](shipping.md#who-accepted-a-change). |
+| **Team** | | To which organization the workspace belongs, sharing the board with it, what the board is called there, and the [rules](rules.md) that hold. The page is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
+| **Linear teams** | | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. The page is there once [Linear is connected](configuration.md#linear). |
+| **Analytics** | | What the workspace [has spent](oversight.md#the-workspace). The page is there for the workspace that you have open. |
 
-A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Open its settings and add the folder to use it again.
+A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Select it in the menu and add the folder to use it again.
 
 ## Hooks
 

@@ -10,7 +10,7 @@ affects:
   - internal/harness/
   - frontend/src/board/
   - frontend/src/task/
-  - frontend/src/shell/WorkspaceDialog.vue
+  - frontend/src/settings/workspace/WorkspaceLimits.vue
   - internal/workspace/
   - docs/
 effort: large
