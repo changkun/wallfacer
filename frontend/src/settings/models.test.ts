@@ -198,7 +198,7 @@ it('saves the place of the keys at once, and keeps the stored one when that fail
   await press('System keyring');
   expect(saved()).toEqual([{ secret_store: 'keyring' }]);
   expect(alerts()).toEqual(['The setting was not saved. Unlock the keyring.']);
-  expect(text(card('Keys'))).toContain('Settings file');
+  expect(text(card('Accounts')).match(/Keys.*/)![0]).toBe('KeysSettings fileThe setting was not saved. Unlock the keyring.');
 });
 
 it('asks before the page is left with something unsaved', async () => {
