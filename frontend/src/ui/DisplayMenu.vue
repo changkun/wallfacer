@@ -96,6 +96,7 @@ const set = <K extends keyof View<G, O, P>>(key: K, value: View<G, O, P>[K]) => 
   width: 300px;
   max-width: calc(100vw - 16px);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   border: 1px solid var(--rule);
   border-radius: var(--r-xl);
   background: var(--bg-card);
