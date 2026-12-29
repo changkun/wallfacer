@@ -369,23 +369,8 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 
-	// Serve from cache when available.
 	if entry, ok := b.diffCache.get(id, task.UpdatedAt); ok {
-		cacheControl := "no-cache"
-		if entry.immutable {
-			cacheControl = "immutable"
-		}
-		w.Header().Set("ETag", `"`+entry.etag+`"`)
-		w.Header().Set("Cache-Control", cacheControl)
-		if r.Header.Get("If-None-Match") == `"`+entry.etag+`"` {
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		if _, err := w.Write(entry.payload); err != nil {
-			logger.Handler.Debug("diff response write failed", "task", id, "error", err)
-		}
+		entry.answer(w, r)
 		return
 	}
 
@@ -411,44 +396,16 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		}
 	}
 
-	// Serialize, cache, and write the response.
-	payload, err := json.Marshal(taskDiff{Diff: combined.String(), BehindCounts: behindCounts}, jsonopt.Answer)
-	if err != nil {
-		fail(w, r, failInternal, err)
-		return
+	diff := taskDiff{Diff: combined.String(), BehindCounts: behindCounts}
+	entry := diffCacheEntry{
+		diff: diff, etag: diffETag(diff), taskAt: task.UpdatedAt,
+		immutable: task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled || task.Archived,
 	}
-
-	etag := diffETag(payload)
-	immutable := (task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled) || task.Archived
-	// Don't cache diff results for in_progress tasks: their worktrees are
-	// actively being modified (sync, execution) so the computed diff/behind
-	// counts are ephemeral and would become stale when the operation finishes.
+	// The worktrees of a task that works, or is being synced, change all the time.
 	if task.Status != store.TaskStatusInProgress {
-		entry := diffCacheEntry{
-			payload:   payload,
-			etag:      etag,
-			immutable: immutable,
-			taskAt:    task.UpdatedAt,
-		}
 		b.diffCache.set(id, entry)
 	}
-
-	// Terminal tasks are immutable — browsers can cache forever. Active
-	// tasks use no-cache so the browser always revalidates via ETag; the
-	// server's in-memory diffCache handles repeat-request efficiency.
-	// Using max-age for active tasks would let the browser serve stale
-	// behind_counts after sync completes.
-	cacheControl := "no-cache"
-	if immutable {
-		cacheControl = "immutable"
-	}
-	w.Header().Set("ETag", `"`+etag+`"`)
-	w.Header().Set("Cache-Control", cacheControl)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	if _, err := w.Write(payload); err != nil {
-		logger.Handler.Debug("diff response write failed", "task", id, "error", err)
-	}
+	entry.answer(w, r)
 }
 
 // GitBranches returns the list of local branches for a workspace.

@@ -6,19 +6,22 @@ package handler
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cache"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/reply"
 )
 
-// diffCacheEntry holds a pre-serialized diff response with cache metadata.
+// diffCacheEntry is the diff of a task with what a browser is told to keep it by.
 type diffCacheEntry struct {
-	payload   []byte // pre-serialized JSON response
-	etag      string // hex of sha256(payload)[:16]
-	immutable bool   // true for done/cancelled/archived tasks
+	diff      taskDiff
+	etag      string
+	immutable bool // true for done/cancelled/archived tasks
 	// taskAt is when the task had last changed. Once an agent has gone on with
 	// it, the task is a later one, and the entry is of no use any more.
 	taskAt time.Time
@@ -70,8 +73,26 @@ func (d *diffCache) invalidate(id uuid.UUID) {
 	d.c.Invalidate(id)
 }
 
-// diffETag computes a short ETag string for a diff payload.
-func diffETag(payload []byte) string {
-	h := sha256.Sum256(payload)
-	return hex.EncodeToString(h[:])[:16]
+// diffETag returns a short name for what a diff says.
+func diffETag(d taskDiff) string {
+	h := sha256.New()
+	_, _ = fmt.Fprint(h, d.Diff, d.BehindCounts) // a hash takes everything, and fmt sorts a map
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+// answer sends the diff, or only that the browser has it already. A browser keeps that of a
+// task that has ended for good. That of any other one it asks for each time: a sync changes
+// how far the task is behind.
+func (e diffCacheEntry) answer(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("ETag", `"`+e.etag+`"`)
+	if e.immutable {
+		w.Header().Set("Cache-Control", "immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	if r.Header.Get("If-None-Match") == `"`+e.etag+`"` {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	reply.JSON(w, http.StatusOK, e.diff)
 }

@@ -30,7 +30,7 @@ func TestDiffCacheImmutableNeverExpires(t *testing.T) {
 	}
 	id := uuid.New()
 	c.set(id, diffCacheEntry{
-		payload:   []byte(`"immutable"`),
+		diff:      taskDiff{Diff: "immutable"},
 		etag:      "etag1",
 		immutable: true,
 	})
@@ -50,8 +50,8 @@ func TestDiffCacheInvalidateIsolation(t *testing.T) {
 	id1 := uuid.New()
 	id2 := uuid.New()
 
-	c.set(id1, diffCacheEntry{payload: []byte(`"a"`), etag: "e1", immutable: true})
-	c.set(id2, diffCacheEntry{payload: []byte(`"b"`), etag: "e2", immutable: true})
+	c.set(id1, diffCacheEntry{diff: taskDiff{Diff: "a"}, etag: "e1", immutable: true})
+	c.set(id2, diffCacheEntry{diff: taskDiff{Diff: "b"}, etag: "e2", immutable: true})
 
 	c.invalidate(id1)
 
@@ -64,13 +64,13 @@ func TestDiffCacheInvalidateIsolation(t *testing.T) {
 }
 
 // TestDiffETag verifies that diffETag is deterministic, produces 16-char output,
-// and yields different tags for different payloads.
+// and yields different tags for different diffs.
 func TestDiffETag(t *testing.T) {
 	t.Parallel()
-	payload := []byte(`{"diff":"test payload"}`)
+	diff := taskDiff{Diff: "test", BehindCounts: map[string]int{"a": 1, "b": 2}}
 
-	tag1 := diffETag(payload)
-	tag2 := diffETag(payload)
+	tag1 := diffETag(diff)
+	tag2 := diffETag(diff)
 	if tag1 != tag2 {
 		t.Errorf("diffETag is not deterministic: %q != %q", tag1, tag2)
 	}
@@ -79,10 +79,10 @@ func TestDiffETag(t *testing.T) {
 		t.Errorf("expected 16-char ETag, got %d chars: %q", len(tag1), tag1)
 	}
 
-	other := []byte(`{"diff":"different payload"}`)
+	other := taskDiff{Diff: "test", BehindCounts: map[string]int{"a": 2, "b": 1}}
 	tag3 := diffETag(other)
 	if tag1 == tag3 {
-		t.Errorf("different payloads produced the same ETag: %q", tag1)
+		t.Errorf("different diffs produced the same ETag: %q", tag1)
 	}
 }
 
@@ -96,7 +96,7 @@ func TestDiffCacheLRUEviction(t *testing.T) {
 	for i := range ids {
 		ids[i] = uuid.New()
 		c.set(ids[i], diffCacheEntry{
-			payload:   []byte(`"data"`),
+			diff:      taskDiff{Diff: "data"},
 			etag:      "e",
 			immutable: true,
 		})
@@ -118,15 +118,15 @@ func TestDiffCacheLRUResetOnDuplicateSet(t *testing.T) {
 	c := newDiffCache()
 	id := uuid.New()
 
-	c.set(id, diffCacheEntry{immutable: true, payload: []byte(`"v1"`), etag: "e1"})
-	c.set(id, diffCacheEntry{immutable: true, payload: []byte(`"v2"`), etag: "e2"})
+	c.set(id, diffCacheEntry{immutable: true, diff: taskDiff{Diff: "v1"}, etag: "e1"})
+	c.set(id, diffCacheEntry{immutable: true, diff: taskDiff{Diff: "v2"}, etag: "e2"})
 
 	entry, ok := c.get(id, time.Time{})
 	if !ok {
 		t.Fatal("entry should be retrievable")
 	}
-	if string(entry.payload) != `"v2"` {
-		t.Errorf("expected latest payload %q, got %q", `"v2"`, entry.payload)
+	if entry.diff.Diff != "v2" {
+		t.Errorf("expected the latest diff, got %q", entry.diff.Diff)
 	}
 }
 
@@ -145,7 +145,7 @@ func TestDiffCacheConcurrentAccess(_ *testing.T) {
 			defer wg.Done()
 			if i%2 == 0 {
 				c.set(id, diffCacheEntry{
-					payload:   []byte(`"concurrent"`),
+					diff:      taskDiff{Diff: "concurrent"},
 					etag:      "ce",
 					immutable: false,
 				})

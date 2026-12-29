@@ -1543,7 +1543,7 @@ export interface Routes {
   };
   /** Git diff of task worktrees versus the default branch. */
   'GET /tasks/{id}/diff': {
-    answer: TaskDiff | string;
+    answer: TaskDiff;
   };
   /** How far the work of a task has come in each repository, from its pull request to its release. */
   'GET /tasks/{id}/shipping': {

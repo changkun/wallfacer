@@ -667,14 +667,17 @@ func TestDiffCacheSkipsInProgress(t *testing.T) {
 		t.Error("diff result for in_progress task should not be cached")
 	}
 
-	// A second request with If-None-Match should get 200 (not 304) since
-	// there is no cached entry.
+	// What the agent has changed since then is in the next answer, although the browser names
+	// the one that it has.
+	if err := os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("hello again\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	req2 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
 	req2.Header.Set("If-None-Match", etag1)
 	w2 := httptest.NewRecorder()
 	h.TaskDiff(w2, req2, task.ID)
-	if w2.Code != http.StatusOK {
-		t.Errorf("second call: expected 200 (no cache), got %d", w2.Code)
+	if w2.Code != http.StatusOK || !strings.Contains(w2.Body.String(), "hello again") {
+		t.Errorf("second call: got %d with %s", w2.Code, w2.Body)
 	}
 }
 
