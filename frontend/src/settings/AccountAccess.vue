@@ -53,11 +53,11 @@ const wrong = computed(() => {
       </template>
     </span>
     <span class="row-end">
-      <button v-if="testable" type="button" class="btn quiet access__test" :class="{ 'at-end': !signingIn || !is || elsewhere }" :aria-label="`Test ${name}`" :disabled="testing.busy()" @click="testing.run()">Test</button>
+      <button v-if="testable" type="button" class="btn quiet access__test" :aria-label="`Test ${name}`" :disabled="testing.busy()" @click="testing.run()">Test</button>
       <template v-if="signingIn && is && !elsewhere">
-        <button v-if="waiting" type="button" class="btn quiet at-end" :disabled="signingIn.cancelling.busy()" aria-label="Cancel sign-in" @click="signingIn.cancelling.run()">Cancel</button>
+        <button v-if="waiting" type="button" class="btn quiet" :disabled="signingIn.cancelling.busy()" aria-label="Cancel sign-in" @click="signingIn.cancelling.run()">Cancel</button>
         <button
-          v-else type="button" class="btn" :class="nobody ? 'sm' : 'quiet at-end'" :disabled="signingIn.starting.busy() || testing.busy()"
+          v-else type="button" class="btn" :class="nobody ? 'sm' : 'quiet'" :disabled="signingIn.starting.busy() || testing.busy()"
           :aria-label="is.signed_in ? `Reconnect ${name}` : `Sign in with ${name}`" @click="signingIn.starting.run()"
         >{{ is.signed_in ? 'Reconnect' : 'Sign in' }}</button>
       </template>

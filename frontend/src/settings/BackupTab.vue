@@ -44,7 +44,7 @@ async function choose(folder: string) {
           <span v-if="!now.folder" class="row-end">Not set</span>
           <span v-else class="row-end backup-value">
             <span class="path-line" :title="now.folder">{{ shortPath(now.folder) }}</span>
-            <button type="button" class="btn quiet at-end" :aria-expanded="changing" @click="changing = !changing">{{ changing ? 'Cancel' : 'Change…' }}</button>
+            <button type="button" class="btn quiet" :aria-expanded="changing" @click="changing = !changing">{{ changing ? 'Cancel' : 'Change…' }}</button>
           </span>
         </div>
         <div v-if="!now.folder || changing" class="row backup-folder">
