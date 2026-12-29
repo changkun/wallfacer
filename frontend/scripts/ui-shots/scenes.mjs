@@ -513,7 +513,7 @@ export const SCENES = {
   'production-sources': { at: '/shipping?tab=errors', before: allIsWell, open: press('Sources…') },
   'production-connect': { at: '/shipping?tab=setup', open: steps(press('Set up…'), press('Sentry')) },
 
-  chat: { at: '/chat?view=chat' },
+  chat: { at: '/chat', open: press(/^How the sign-in waits/) },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
   'plan-diagram': { at: '/plan?spec=specs/core/sync.md', open: press('Enlarge the diagram') },
   'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
@@ -527,7 +527,7 @@ export const SCENES = {
   'plan-dispatched': { at: '/plan?spec=specs/reports/csv-export.md' },
   'plan-comments': { at: `/plan?spec=${SPEC}`, before: withComments, open: openMark },
   'chat-new': { at: '/chat', open: press('New chat') },
-  'chat-steps': { at: '/chat?view=chat', open: (page) => page.locator('summary').first().click() },
+  'chat-steps': { at: '/chat', open: steps(press(/^How the sign-in waits/), (page) => page.locator('summary').first().click()) },
   'chat-tasks': { at: '/chat', open: steps(press('What to do next'), (page) => page.getByText('Refuse an entry that ends').click()) },
   'chat-failed': { at: '/chat', open: press('Links in the docs') },
   'chat-running': { at: '/chat', before: answering, open: press(/^Columns of the export/) },
