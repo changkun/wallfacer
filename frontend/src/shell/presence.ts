@@ -21,7 +21,7 @@ export interface PresenceEntry {
   kind: 'task' | 'chat';
 }
 
-type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'steps' | 'hooks' | 'started_at' | 'updated_at' | 'sandbox' | 'model_override' | 'environment'>;
+type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'steps' | 'hooks' | 'started_at' | 'updated_at' | 'sandbox' | 'model_override' | 'environment' | 'inbox' | 'targets'>;
 
 const moreThanRuns = (word: string) => (word === GLYPH.run ? undefined : word);
 

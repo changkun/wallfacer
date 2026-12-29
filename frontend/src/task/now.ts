@@ -8,17 +8,22 @@ import { instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
-import { notesOf, questionOf, type Note } from './notes';
+import { conflict, notesOf, questionOf, resolvesConflict, type Note } from './notes';
 
-type Working = Pick<Task, 'status' | 'hooks' | 'steps' | 'started_at' | 'updated_at'>;
+type Working = Pick<Task, 'status' | 'hooks' | 'steps' | 'started_at' | 'updated_at' | 'inbox' | 'targets'>;
+
+/** The agent that does the work itself, which has no name of its own in what a task does. */
+const WORKS = 'impl';
 
 /** What is done for a task that is at work, and since when: the hook that runs, or else the step of its agent. */
-export function doingNow({ status, hooks, steps, started_at, updated_at }: Working): { text: string; since: string } {
+export function doingNow(task: Working): { text: string; since: string } {
+  const { status, hooks, steps, started_at, updated_at } = task;
   const { label } = TASK_STATUS[status];
   if (status === 'committing') return { text: label, since: updated_at };
   const hook = hooks?.findLast((r) => !r.outcome && !r.queued);
   const step = steps?.findLast((s) => !s.outcome);
-  const text = isReviewing({ hooks }) ? 'Reviewing' : hook?.name || step?.name || label;
+  const work = resolvesConflict(task) ? conflict(task).text : label;
+  const text = isReviewing({ hooks }) ? 'Reviewing' : hook?.name || (step?.agent !== WORKS && step?.name) || work;
   return { text, since: [(hook ?? step)?.started, started_at].find((at) => !Number.isNaN(instant(at))) ?? updated_at };
 }
 

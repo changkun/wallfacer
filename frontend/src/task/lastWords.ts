@@ -8,7 +8,7 @@ export interface LastWords {
 }
 
 const HEADING = /^#{1,6}\s/;
-const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
+const LIST = /^\s*(?:[-*+•✓✔]|\d+[.)])\s/;
 /** What an agent that checks work writes at the end for Wallfacer. */
 const VERDICT = /^(?:PASS|FAIL)$/;
 const ASKS = /[?？][)»]*$/;
@@ -26,13 +26,18 @@ const sentencesOf = (markdown: string) => [...segmenter.segment(plainText(hide(m
 
 /** "Done!", "Task complete!" */
 const CHEER = /^\P{L}*[\p{L}'’]+(?:\s[\p{L}'’]+){0,2}\s?!$/u;
-/** The first sentence that says something: a cheer and what introduces a list do not. */
-const beginning = (blocks: readonly string[]) => blocks.filter((b) => !HEADING.test(b)).flatMap((b) => sentencesOf(b).map(unhide)).find((s) => !/[:：]$/.test(s) && !CHEER.test(s) && (s.includes(' ') || s.length > 12));
+const COLON = /\s*[:：]$/;
+/** "Changes made:", "It now:" */
+const introduces = (sentence: string) => COLON.test(sentence) && sentence.split(' ').length < 6;
+/** The first sentence that says something, outside of lists. */
+const beginning = (blocks: readonly string[]) => blocks.filter((b) => !HEADING.test(b))
+  .flatMap((b) => sentencesOf(b.split('\n').filter((line) => !LIST.test(line)).join('\n')))
+  .find((s) => !introduces(s) && !ASKS.test(s) && !CHEER.test(unhide(s)) && (s.includes(' ') || s.length > 12))?.replace(COLON, '.');
 
 /**
  * The last question of an answer, when it ends with one, also when the choices are listed after
- * it. Without one, its last sentence. The last entry of a list says little without the others, so
- * an answer that ends with a list is told by the sentence with which it begins.
+ * it. Without one, the sentence with which it begins: agents write there what they have done, and
+ * at the end that their tests pass.
  */
 export function lastWords(answer: string | null | undefined): LastWords | null {
   const blocks = (answer ?? '').replace(/```[\s\S]*?(?:```|$)/g, '').split(/\n\s*\n/).map((b) => b.trim()).filter((b) => b && !VERDICT.test(plainText(b)));
@@ -42,6 +47,6 @@ export function lastWords(answer: string | null | undefined): LastWords | null {
   const end = isList(last) ? blocks.findLast((b) => !isList(b)) ?? last : last;
   const question = [last, end].map((b) => sentencesOf(b).findLast((s) => ASKS.test(s))).find(Boolean);
   if (question) return { text: unhide(question), asks: true };
-  const text = isList(last) ? beginning(blocks.filter((b) => !isList(b))) ?? sentencesOf(last.split('\n').at(-1)!).at(-1) : sentencesOf(last).at(-1);
+  const text = beginning(blocks) ?? sentencesOf(last.split('\n').at(-1)!).at(-1);
   return text ? { text: unhide(text), asks: false } : null;
 }

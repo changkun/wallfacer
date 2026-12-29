@@ -216,6 +216,14 @@ describe('a card says what matters in its state', () => {
     expect(below(host)).toBe('Running · 1h');
   });
 
+  it('in progress: a step by its name, unless it is the work itself, and a conflict once', async () => {
+    const does = async (agent: string, name: string, more = {}) => below((await card({ status: 'in_progress', started_at: hoursAgo(1), steps: [{ agent, name, turn: 1 }], ...more }, inColumn)).host);
+    expect(await does('impl', 'Implementation')).toBe('Running · 1h');
+    expect(await does('scout', 'Look for leaks')).toBe('Look for leaks · 1h');
+    const inbox = [{ id: 'm1', from: { kind: 'wallfacer' as const }, text: 'It does not fit.', about: 'conflict', turn: 2, at: hoursAgo(1) }];
+    expect(await does('impl', 'Implementation', { inbox })).toBe('Resolving conflict · 1h');
+  });
+
   it('waiting: the question of its agent, and since when, without a button that ends it', async () => {
     const { host } = await card({ status: 'waiting', session_id: 's', updated_at: hoursAgo(3), result: 'There are two ways. Shall I keep the old file?\n\n- Yes\n- No' }, inColumn);
     expect(below(host)).toBe('Shall I keep the old file? 3h');
@@ -223,8 +231,8 @@ describe('a card says what matters in its state', () => {
     expect(control('Merge')).toBeTruthy();
   });
 
-  it('waiting: the last sentence of its agent, how much is proven, and the merge', async () => {
-    const { host } = await card({ status: 'waiting', updated_at: hoursAgo(30), result: 'I have changed `week.ts`. **The total is right now.**', evidence: { shown: 3 } }, inColumn);
+  it('waiting: what its agent has done, how much is proven, and the merge', async () => {
+    const { host } = await card({ status: 'waiting', updated_at: hoursAgo(30), result: '**The total is right now.** All 12 tests pass.', evidence: { shown: 3 } }, inColumn);
     expect(below(host)).toBe('The total is right now. 3 of 3 1d Merge');
   });
 

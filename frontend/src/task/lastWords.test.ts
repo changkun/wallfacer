@@ -10,8 +10,11 @@ it('is the question of an answer, wherever its choices stand', () => {
   expect(said('用一个文件还是数据库？')).toBe('? 用一个文件还是数据库？');
 });
 
-it('is the last sentence of one that asks nothing now', () => {
-  expect(said('What does `slow_down` mean? It adds five seconds.', 'Added `docs/backup.md` with four steps. I followed them **once** with a file of my own.')).toBe('I followed them once with a file of my own.');
+it('is what was done where nothing is asked now', () => {
+  expect(said('Added `docs/backup.md` with four steps. I followed them **once** with a file of my own.')).toBe('Added docs/backup.md with four steps.');
+  expect(said('Done! I made a `requirements.txt` with `unidecode`. People can now clone the repository — all 24 tests pass.')).toBe('I made a requirements.txt with unidecode.');
+  expect(said('Done! I made `setup.py`. It has:', '- **name**: "slug"', '**Checked:**\n✓ `pip install -e .` works\n✓ All tests pass')).toBe('I made setup.py.');
+  expect(said('✅ Done! I removed three comments that repeated what the code does:\n- `# lower case`\n- `# no spaces`', 'The others stay.')).toBe('I removed three comments that repeated what the code does.');
   expect(said('## Done', '- Read tabs\n- The tests pass')).toBe('The tests pass');
   expect(said('Done! I changed `slug.py`, so that commas go. The function now:', '1. Removes commas\n2. Joins spaces', 'All cases pass:\n- Commas\n- Spaces')).toBe('I changed slug.py, so that commas go.');
   expect(said("**Task complete!** I've updated `slug()`, so that dashes go.", 'It now:', '- Strips\n- Collapses')).toBe("I've updated slug(), so that dashes go.");

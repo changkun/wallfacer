@@ -157,9 +157,9 @@ const toAllow = ({ held_hooks: held }: Task): Note | null => (held ? { text: 'Ho
 export const isStopping = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'in_progress' && task.failure_category === 'stopped';
 
 /** Whether its agent works because its changes did not fit what others have merged. */
-const resolvesConflict = (task: Pick<Task, 'inbox'>): boolean => !!task.inbox?.some((m) => m.about === 'conflict');
+export const resolvesConflict = (task: Pick<Task, 'inbox'>): boolean => !!task.inbox?.some((m) => m.about === 'conflict');
 
-function conflict({ targets }: Task): Note {
+export function conflict({ targets }: Pick<Task, 'targets'>): Note {
   const branches = [...new Set(Object.values(targets ?? {}))];
   return { text: 'Resolving conflict', tone: 'run', title: branches.length ? `With ${listed(branches)}` : undefined };
 }
