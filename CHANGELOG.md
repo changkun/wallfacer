@@ -53,30 +53,110 @@ Before you update:
   update.
 - Scripts that use the API: see "API".
 
-### Signing in to Claude and OpenAI
+### Teams
 
-- **A sign-in lasts, and the settings show it.** **Sign in** for Claude and
-  OpenAI now start Claude Code and Codex, which keep the sign-in and renew it. Until now
-  Wallfacer signed in itself, with a token that ended within hours. If you have signed in this
-  way before, sign in once more. The old token of Claude counts before a sign-in from the
-  terminal until you do, or until you press **Remove**. That of OpenAI is gone after the first
-  start, also when your keys are in the keyring of the computer.
+- **Several people share one board.** The agents of each member run on their own computer with
+  their own accounts. Join your organization in **Settings › Organizations**, and press
+  **Share…** on the page **Team** of a workspace. See
+  [Team](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md).
 
-- **Each account is one row that says whether it works**: Connected, Not working, Not tested or
-  Not connected, and what is used, such as who is signed in. A press opens the rest: the reason
-  when it does not work, **Sign in**, **Test** and the fields for a key. A new sign-in and a
-  new key are tested by themselves.
+- **A task has an author and an assignee.** Leave it to whoever takes it, ask a member, or keep
+  it. **Assign…** hands it over with its files, its commits, its pull request and its messages.
 
-- **Remove** takes a saved token or key away. A saved API key counts before your sign-in, so
-  remove it to use the sign-in.
+- **The server stores what the others have to read**: open tasks with their files and messages,
+  projects, notes that you share, and comments on specs with the answers of agents. Code,
+  changes and everything else that agents write stay on your computer.
 
-- **A key that was exported in the terminal no longer counts before your sign-in.** Until now runs
-  were paid with it, or failed with "Invalid API key" when it was not valid. To go on with this
-  key, enter it in the settings.
+- **Only people who can read all repositories of a board see it**, and only those who can read
+  a repository get the comments on its specs. In v0.8.0 every member of the organization saw
+  the tasks of a shown workspace.
 
-- **The API key of OpenAI and an address of your own reach Codex.** They did not before.
+- **Wallfacer checks this with your git credentials once an hour.** For that it puts a small
+  reference `refs/wallfacer/access/…` into each repository. To share a board you have to be
+  able to push there.
 
-- The list of the models of OpenAI is that of today.
+- **You get a notification** when somebody asks you to take a task, writes about one of yours
+  or finishes one that you wrote. When somebody changes the text of a task of yours, the
+  automation waits until you have read it.
+
+- **A project has a lead, and a board an owner.** They can take a task from somebody and close
+  a project. Everything else is open to all who see the board.
+
+- **A computer can join several organizations**, also at different servers. Each workspace
+  belongs to one of them or only to you. Until now, joining a second one ended the first.
+
+- **A workspace that you already show stays shown** until you share it or press **Hide**. No
+  other one can be shown.
+
+- **`wallfacer auth logout --server <address>` leaves the organizations at that server**, and
+  `logout` alone leaves all. `--server` took no address before.
+
+### Rules for a team
+
+- **An owner can set what the organization requires** of work in its repositories: how it is
+  merged, who reviews it, what the automation may do, which models may read the code, and who
+  makes releases. See
+  [Rules](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md).
+
+- **A person can bypass a rule and give the reason.** This is possible for merging, the review
+  by an agent and releases. The reason goes into the commit or the tag, and an owner can switch
+  it off.
+
+- **Owners see what each member spends in a month** on work in these repositories, and members
+  see their own. An owner can switch this off.
+
+- **A computer with v0.8.0 or older does not follow the rules.** **Computers**, on the page of
+  the organization, shows which do.
+
+### Models and accounts
+
+- **You choose a model, and Wallfacer finds the program that runs it.** Tasks, chats and agents
+  have one field for it. The list has the newest models of your accounts, and you can enter any
+  other by its name.
+
+- **One account is enough, whichever it is.** Claude Code had to be installed before. Reviews,
+  steps and costs work with every account, and `wallfacer doctor` lists what is missing for
+  each account.
+
+- **Settings › Models takes the place of Harness.** It has a model for work, one for tests and
+  one for titles, and a row for each account with **Sign in**, **Test** and the fields for a
+  key.
+
+- **Titles, summaries and commit messages cost much less.** They run on the small model of your
+  account, unless you choose another one.
+
+- **A sign-in lasts.** **Sign in** starts Claude Code or Codex, which keep it and renew it.
+  Until now it ended within hours.
+
+- **A key from the environment of the terminal no longer counts before your sign-in.** Runs
+  were paid with it until now. To go on with it, save it in the settings; **Remove** takes a
+  saved key away.
+
+- **The API key and the API base URL of OpenAI reach Codex.** They did not before.
+
+- **A change of the model keeps the conversation**, in a task and in a chat.
+
+- **The harness Topos is no longer offered.** A task or an agent that has it keeps it. As the
+  default in the settings it becomes Claude.
+
+- **`CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` are only in `~/.wallfacer/.env`.** They
+  still set the default model of an account.
+
+### Budgets in place of limits
+
+- **No task is stopped because of its time, cost or tokens.** Until now a run had 60 minutes,
+  and one that was cut left half a change. **Raise the limit** is gone.
+
+- **A task can have a budget** in minutes and US dollars. The agent knows it and brings its
+  work to an end when little is left. A limit that you had set is kept as the budget, except
+  for the 60 minutes.
+
+- **To keep costs down**, set a limit at the provider of your model, or have fewer agents work
+  at the same time. Only a review still stops by itself, after `WALLFACER_REVIEW_COST_CAP`
+  tokens.
+
+- **An agent that prints nothing for two hours is stopped**, because it hangs. The task then
+  waits, and you continue it with **Resume**.
 
 ### One Wallfacer for each folder
 
@@ -401,75 +481,6 @@ Before you update:
 - **An answer in a chat is over when the agent has ended.** In a new chat it went on for some
   seconds more, until the chat had its title.
 
-### Models
-
-- You choose a model, and Wallfacer finds the program on your computer that runs it.
-  Tasks, chats and agents have one field for it, in place of a harness and a model. The
-  list has the models of your accounts, and any other can be entered by its name.
-
-- **Settings** has the page **Models** in place of **Harness**: a model for work, one for tests
-  and one for small things such as titles, and a row for each account. The row says what is
-  missing before the account can be used, and opens to the command that installs it. Your
-  earlier settings become the new ones; see "The first start after this update".
-
-- One account is enough, whichever it is. Claude Code had to be installed even if you
-  used another one. `wallfacer doctor` lists the accounts, and what is missing for each.
-
-- **A model is chosen from a short list**, with the logo of its company. Older versions and other
-  providers are one press further.
-
-- **Titles, summaries and commit messages cost a fraction of what they did.** They run on the
-  small model of your account, unless you choose another one. An agent reads long logs and changes
-  from files, where it was sent all of them.
-
-- **The summary of a long task leaves out no command.**
-
-- A program that you install or sign in to while Wallfacer runs can be used at once. An
-  API key of OpenAI counts without a test first.
-
-- A review works with every account. Work that was not done by Claude could not be
-  reviewed. The agent that did the work now reads what the critics say, which it was not
-  told, and a fault that it admits stays open until it is repaired.
-
-- The steps, the use of tokens, the errors and the summary of a task work with every
-  account. For OpenAI, tokens from the cache were counted twice. When an agent has lost
-  its session, the task goes on in a new one; with some accounts it failed.
-
-- A task that waits goes on with the same model when you change the settings meanwhile,
-  so that its agent still knows what it did. When you change the model of a chat, the new
-  one is told what was said.
-
-- In a chat about the text of a task, the agent gets no tools that edit files, whichever
-  account it uses. Until now this was so only with Claude.
-
-- A chat uses the model of the settings, as a task does. With Claude it used the one of Claude
-  Code, whatever you had set. With other accounts, a chat showed no steps, forgot what was
-  said and did not count its cost.
-
-- `CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` still say which model stands for an account
-  when none is chosen, but only in `~/.wallfacer/.env`: they have no field in the settings.
-
-### Budgets in place of limits
-
-- **No task is stopped any more because of its time, cost or tokens.** A task had 60 minutes
-  for a run unless you set another time, and a run that was cut left half a change. An agent
-  now works until it is done or you stop it.
-
-- **If you relied on a limit, nothing stops the spending now**, except that of a review, which
-  ends after `WALLFACER_REVIEW_COST_CAP` tokens. What you had set as the limit of a
-  task or a routine is kept as its budget, except for the 60 minutes. To keep costs down,
-  look at the cost on the board and in **Settings › Analytics**, and set a limit at the provider of your
-  model. How many agents work at the same time can still be limited in the settings.
-
-- **A task can have a budget** of minutes and US dollars, under **More options**. The agent knows
-  it, can look at any time how much is used, and brings its work to an end when little is
-  left. The open task shows what is used, and the card says so once it is all.
-
-- An agent that has printed nothing for two hours is stopped, because it hangs. Its task
-  waits and says "The agent did not respond", and **Resume** lets it go on.
-
-- A task that had stopped at a limit goes on with **Resume**. **Raise the limit** is gone.
-
 ### Projects
 
 - **A workspace can have projects**, one for each goal. The board, the plan, the chat and the
@@ -609,134 +620,6 @@ Before you update:
 - **A person looks at the changes in files that you name**, such as `migrations/`, under
   **Review** in **Settings › Shipping**. The automation does not merge work that changes one of
   them, and you see these changes before you merge it.
-
-### One board for a team
-
-- **A team can work on one board.** Everybody writes tasks on it, takes them, and sees who
-  does what. The agents of each member run on their own computer, with their own accounts.
-  Join your organization in **Settings › Organizations**, and press **Share…** under
-  **Team** in the settings of a workspace that belongs to it. A board that you do not share
-  stays yours alone, on your computer. The new page
-  [Team](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md) of the guide
-  has the details.
-
-- A task has somebody who wrote it and somebody who does it. Leave it to whoever takes it,
-  ask a member, who can decline, or keep it. **Assign…** gives a task to somebody else
-  with the commits, the pull request and what the team has said about it.
-
-- The text of the open tasks on a shared board, their files, what the team says about them,
-  and the notes that you share are stored on the server of your team, because the others
-  could not read them otherwise. Code, changes and what agents say stay on your computer.
-  The question before you share says so.
-
-- A board is there only for members who can read all of its repositories. To check this,
-  Wallfacer puts a small reference into each of them, `refs/wallfacer/access/…`, so whoever
-  shares a board has to be able to push there. The others are not told that the board
-  exists.
-
-- **The files and pictures of a task go with it**, and the agent of whoever takes the task gets
-  them. A board can have 1 GB of files.
-
-- **The projects of a shared board are the same for all.** A project in which somebody has open
-  work cannot be closed by anybody.
-
-- **A note can be shared**: choose **Share** in its menu. Everybody on the board can
-  then read it and write in it, and their agents are told of it. Its recording and transcript
-  stay with you. A note that you do not share is on your computer alone.
-
-- You are told when somebody asks you to take a task, writes about one of yours, or has
-  finished one that you wrote. When somebody changes the text of a task of yours, the
-  automation waits until you have read it.
-
-- Sharing takes the place of **Show it to …**. A workspace that you show stays shown until
-  you share it or press **Stop showing it**.
-
-### Who sees what in a team
-
-- On a server, others see a workspace that you show them only if they can read all of
-  its repositories, for example at GitHub. Until now, every member of the organization saw
-  the titles, the pull requests and the messages of its tasks. The owners of the
-  organization are no exception.
-
-- Comments on specs go to those who can read the repository. A folder with the address of
-  the repository was enough until now. To check this, Wallfacer puts a small reference into
-  the repository with the first comment, `refs/wallfacer/access/comments`, if the person who
-  writes it can push there. Who cannot push writes comments as before.
-  [Who gets a comment](https://github.com/changkun/wallfacer/blob/main/docs/guide/plan.md#who-gets-a-comment)
-  has the details.
-
-- To know this, Wallfacer asks the hosts of your repositories with your git credentials,
-  when it connects to a server and once an hour. If a host refuses, the line under a spec
-  says so.
-
-- **Update the server and the computers of all members.** An updated server sends no
-  comments to a computer with v0.8.0 or older, and takes none from it. The person at that
-  computer sees only their own work there, and the others do not see it.
-
-- If a folder of a workspace has no address at a host, nobody else sees the workspace,
-  because nobody can be asked who may read it.
-
-### Who can do what in a team
-
-- **A project has a lead**: whoever makes it, until they leave it to somebody else in its form. Only
-  the lead and the owner of the board change its name and its goal and close it.
-
-- **The lead can also** take a task of the project from somebody, withdraw one, and end that a
-  note in it is shared, as the owner of the board can.
-
-- When the owner of a board has left, anybody can take it over. It can be renamed and taken
-  down after that.
-
-- The guide says who can do what in [one table](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md#who-can-do-what).
-
-### Several organizations
-
-- **A computer can join several organizations**, also at different servers, and you work for all of
-  them at the same time. Until now, joining a second one ended the first.
-
-- **Each workspace belongs to one organization, or only to you.** **Owner**, under **Team** in the
-  settings of a workspace, says to which. What you have stays with the first one that you
-  join. With two or more, Wallfacer asks when you open a new folder, and the menu of
-  workspaces has a group for each.
-
-- **A server is told only of the workspaces of its organization.** It does not learn the
-  repositories of another one, or of a workspace that is only yours.
-
-- **Settings › Organizations** joins an organization and leaves one, without a terminal. It says
-  what is wrong when one is not connected.
-
-- When a computer leaves an organization, its workspaces stay, and are only yours until it
-  joins again. The section [Several
-  organizations](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md#several-organizations)
-  of the guide has the details.
-
-- `wallfacer auth logout --server <address>` leaves the organizations at that server. Without
-  the address, `logout` leaves all of them. Until now, `--server` took no address.
-
-### Rules for a team
-
-- **An owner can say what the organization requires** of the work in its repositories: how
-  it is merged, who looks at it before, what agents may do without a person, whose models may
-  read the code, and who makes releases. The rules are on the page of the organization on
-  your server, and hold on the computers of all members, also without a connection. The new
-  page [Rules](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md) of the
-  guide has the details.
-
-- The rules are about repositories. They hold on every board with one of them, shared or
-  not, and on no other.
-
-- When the rule on how work is merged, on the review by an agent or on releases is in the way, a
-  person can **do it anyway** and say why. The reason goes into the commit, or into the tag of
-  a release. An owner can switch this off for each of the three.
-
-- In the settings of a workspace, the rules on pull requests, on approval by another person and
-  on releases say whether GitHub holds them as well, or only Wallfacer.
-
-- A computer with v0.8.0 or older does not follow the rules. **Computers**, on the page of the
-  organization, shows which computers do.
-
-- Owners see what each member spends in a month on work in these repositories, and members
-  see their own. An owner can switch this off.
 
 ### A plainer console
 
