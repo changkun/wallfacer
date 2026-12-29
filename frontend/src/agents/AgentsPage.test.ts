@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, connection, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Agent, Flow, FlowStep } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -186,6 +186,18 @@ test('the icon of an agent is chosen in its form', async () => {
 test('a list that could not be loaded is not called empty', async () => {
   await open('/agents', { 'GET /api/agents': new Refusal(500, 'The disk is full.') });
   expect(alerts()[0]).toContain('The agents and workflows could not be loaded. The disk is full.');
+});
+
+test('that the files could not be checked is told only beside the list', async () => {
+  let list: unknown = new Refusal(500, 'The disk is full.');
+  await open('/agents', { 'GET /api/definitions/problems': new Refusal(500, 'It broke.'), 'GET /api/agents': () => list });
+  expect(alerts()).toEqual([expect.stringContaining('The disk is full.')]);
+  list = AGENTS;
+  await press('Try again');
+  expect(alerts()).toEqual([expect.stringContaining('The agent files could not be checked. It broke.')]);
+  await connection('away');
+  expect(alerts()).toEqual([]);
+  await connection('back');
 });
 
 test('files that could not be used are named with the reason', async () => {

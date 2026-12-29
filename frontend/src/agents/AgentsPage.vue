@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { AGENTS, agentLink, agentsIn, newLink, workflowLink } from '../lib/links';
+import { useConnection } from '../lib/connection';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import LoadState from '../ui/LoadState.vue';
@@ -23,6 +24,7 @@ const route = useRoute();
 const router = useRouter();
 const workspace = useOpenWorkspaceStore();
 
+const connection = useConnection();
 const all = useDefinitions();
 const problems = useResource((signal) => call('GET /api/definitions/problems', { signal }));
 const reload = () => Promise.all([all.reload(), problems.reload()]);
@@ -57,7 +59,8 @@ async function deleted() {
 <template>
   <div class="agents">
     <InBar v-if="asked.what" place="beside"><RouterLink class="btn quiet" :to="AGENTS" aria-label="All agents and workflows"><AppIcon name="chevron-left" :size="14" /> All</RouterLink></InBar>
-    <div v-if="problems.error.value" class="agents__problems"><LoadState :of="problems" failed="The agent and workflow files could not be checked." /></div>
+    <!-- A check that failed is worth a word only beside the list that it is about. -->
+    <div v-if="problems.error.value && all.data.value && !connection.offline" class="agents__problems"><LoadState :of="problems" failed="The agent files could not be checked." /></div>
     <DefinitionProblems v-else-if="problems.data.value?.length" class="agents__problems" :problems="problems.data.value" :busy="all.loading.value || problems.loading.value" @again="reload" />
 
     <div v-if="!all.data.value" class="agents__problems"><LoadState :of="all" failed="The agents and workflows could not be loaded." :lines="8" /></div>
