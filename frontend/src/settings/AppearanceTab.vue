@@ -45,8 +45,8 @@ const SEND_WITH = [
 .palettes {
   display: block;
   margin: 0;
-  padding-block: 9px 12px;
-  border-width: 1px 0 0;
+  padding-block: 5px 12px;
+  border-width: 0;
 }
 .palettes__legend {
   /* A legend is drawn on the border of its fieldset unless it floats. */
@@ -55,33 +55,32 @@ const SEND_WITH = [
   flex-direction: column;
   gap: 3px;
   width: 100%;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   padding: 0;
 }
 .palettes__list {
   clear: both;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 4px;
+  /* The pictures begin on the edge of the words above. */
+  margin-inline: -6px;
 }
 .palette {
   position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 42px;
-  padding: 0 12px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: var(--r-md);
   font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
   cursor: pointer;
 }
 .palette:hover {
-  border-color: var(--rule-2);
+  background: var(--bg-hover);
 }
 .palette.on {
-  border-color: var(--ink-4);
   background: var(--bg-active);
 }
 .palette:focus-within:has(:focus-visible) {

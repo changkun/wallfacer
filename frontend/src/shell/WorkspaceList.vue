@@ -142,58 +142,54 @@ function activity(of: string): string {
   <div :id="id" ref="list" class="workspace-rows" role="listbox" aria-label="Workspaces" @mousedown.prevent>
     <div class="workspace-scroll">
       <div
-        v-if="rows[0] === PATH" :id="`${id}-${PATH}`" class="workspace-pick" role="option" :aria-selected="row === PATH"
+        v-if="rows[0] === PATH" :id="`${id}-${PATH}`" class="list-row workspace-pick" role="option" :aria-selected="row === PATH"
         :aria-disabled="busy('path') || undefined" :title="text" @click="run(PATH)" @mousemove="selected = PATH"
       >
-        <AppIcon name="folder" :size="14" /><span>Open{{ ' ' }}</span><span class="workspace-text path-line">{{ text }}</span>
+        <AppIcon name="folder" /><span>Open{{ ' ' }}</span><span class="list-row__beside path-line">{{ text }}</span>
       </div>
       <div v-for="g in groups" :key="g.id" role="group" :aria-label="g.name">
-        <div class="eyebrow workspace-group">{{ g.name }}</div>
+        <div class="eyebrow menu-rows__name">{{ g.name }}</div>
         <div v-for="w in g.workspaces" :key="w.id" class="workspace-row">
           <div
-            :id="`${id}-${w.id}`" class="workspace-pick" role="option" :aria-selected="row === w.id" :aria-current="workspaces.isActive(w.id) || undefined"
+            :id="`${id}-${w.id}`" class="list-row workspace-pick" role="option" :aria-selected="row === w.id" :aria-current="workspaces.isActive(w.id) || undefined"
             :title="[workspaces.partsOf(w.id).label, ...w.folders].join('\n')" @click="run(w.id)" @mousemove="selected = w.id"
           >
             <MarkTile :name="workspaces.partsOf(w.id).label" />
-            <span class="workspace-text">
-              <span class="workspace-label">{{ workspaces.partsOf(w.id).label }}</span>
-              <span v-if="workspaces.partsOf(w.id).place" class="workspace-quiet path-line">{{ workspaces.partsOf(w.id).place }}</span>
-            </span>
-            <span class="workspace-note">{{ w.folders.length ? activity(w.id) : 'No folder' }}</span>
-            <span v-if="w.team_board" class="workspace-shared" role="img" aria-label="Team board" title="Team board"><AppIcon name="team" :size="13" /></span>
-            <AppIcon v-if="workspaces.isActive(w.id)" class="workspace-check" name="check" :size="14" />
+            <span class="list-row__name">{{ workspaces.partsOf(w.id).label }}</span>
+            <span v-if="workspaces.partsOf(w.id).place" class="list-row__beside path-line">{{ workspaces.partsOf(w.id).place }}</span>
+            <span class="list-row__end workspace-note">{{ w.folders.length ? activity(w.id) : 'No folder' }}</span>
+            <span v-if="w.team_board" class="workspace-shared" role="img" aria-label="Team board" title="Team board"><AppIcon name="team" /></span>
+            <AppIcon v-if="workspaces.isActive(w.id)" class="workspace-check" name="check" />
           </div>
           <RouterLink
-            class="icon-btn sm" title="Workspace settings" :to="settingsOf(w.id)"
+            class="icon-btn sm workspace-settings" title="Workspace settings" :to="settingsOf(w.id)"
             :aria-label="`Settings of ${workspaces.nameOf(w.id)}`" @click="emit('close')"
           ><AppIcon name="settings" :size="14" /></RouterLink>
         </div>
       </div>
       <div v-if="boards.length" role="group" aria-label="Team boards">
-        <div class="eyebrow workspace-group">Team boards</div>
+        <div class="eyebrow menu-rows__name">Team boards</div>
         <div
-          v-for="b in boards" :id="`${id}-${b.id}`" :key="b.id" class="workspace-pick" role="option" :aria-selected="row === b.id" :title="b.repositories.join('\n')"
+          v-for="b in boards" :id="`${id}-${b.id}`" :key="b.id" class="list-row workspace-pick" role="option" :aria-selected="row === b.id" :title="b.repositories.join('\n')"
           @click="run(b.id)" @mousemove="selected = b.id"
         >
           <MarkTile :name="b.name" />
-          <span class="workspace-text">
-            <span class="workspace-label">{{ b.name }}</span>
-            <span class="workspace-quiet">{{ whereIs(b) }}</span>
-          </span>
-          <span v-if="b.missing.length" class="workspace-note">{{ b.missing.length === 1 ? 'No folder' : 'No folders' }}</span>
+          <span class="list-row__name">{{ b.name }}</span>
+          <span class="list-row__beside">{{ whereIs(b) }}</span>
+          <span v-if="b.missing.length" class="list-row__end workspace-note">{{ b.missing.length === 1 ? 'No folder' : 'No folders' }}</span>
         </div>
       </div>
       <p v-if="!found.length && !boards.length && text && rows[0] !== PATH" class="workspace-none">No matching workspaces.</p>
     </div>
     <div v-if="rows.includes(PROJECT) || rows.includes(CHOOSE)" class="workspace-line" />
     <div
-      v-if="rows.includes(PROJECT)" :id="`${id}-${PROJECT}`" class="workspace-pick workspace-choose" role="option" :aria-selected="row === PROJECT"
+      v-if="rows.includes(PROJECT)" :id="`${id}-${PROJECT}`" class="list-row workspace-choose" role="option" :aria-selected="row === PROJECT"
       @click="run(PROJECT)" @mousemove="selected = PROJECT"
-    ><AppIcon name="add" :size="14" /><span class="workspace-text">New project…</span></div>
+    ><AppIcon name="add" /><span class="list-row__name">New project…</span></div>
     <div
-      v-if="rows.includes(CHOOSE)" :id="`${id}-${CHOOSE}`" class="workspace-pick workspace-choose" role="option" :aria-selected="row === CHOOSE"
+      v-if="rows.includes(CHOOSE)" :id="`${id}-${CHOOSE}`" class="list-row workspace-choose" role="option" :aria-selected="row === CHOOSE"
       :aria-disabled="busy('window') || undefined" @click="run(CHOOSE)" @mousemove="selected = CHOOSE"
-    ><AppIcon name="add" :size="14" /><span class="workspace-text">Open folder…</span></div>
+    ><AppIcon name="add" /><span class="list-row__name">Open folder…</span></div>
   </div>
 </template>
 
@@ -211,53 +207,32 @@ function activity(of: string): string {
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
-.workspace-group {
-  padding: 6px 8px 4px;
-}
+/* The settings of a workspace lie in the row under the pointer; a finger has none, and sees them all. */
 .workspace-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
 }
-.workspace-pick {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-  min-height: max(32px, var(--touch));
-  padding: 4px 8px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
+.workspace-row > .workspace-pick {
+  padding-right: 40px;
 }
-.workspace-pick[aria-selected='true'] {
-  background: var(--bg-active);
+.workspace-settings {
+  position: absolute;
+  right: 4px;
 }
-.workspace-pick > svg {
-  color: var(--ink-3);
+@media (hover: hover) {
+  .workspace-row:not(:hover, :focus-within) > .workspace-pick {
+    padding-right: var(--row-reach);
+  }
+  .workspace-row:not(:hover, :focus-within) > .workspace-settings {
+    opacity: 0;
+  }
 }
 .workspace-pick > .workspace-check {
   color: var(--ink);
 }
-.workspace-text {
-  flex: 1;
-  min-width: 0;
-}
-.workspace-text > span {
-  display: block;
-}
-.workspace-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.workspace-quiet {
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
 .workspace-note {
-  flex: none;
-  font-size: var(--fs-10);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .workspace-shared {
@@ -268,17 +243,20 @@ function activity(of: string): string {
 .workspace-line {
   flex: none;
   height: 1px;
-  margin: 6px -6px;
+  margin: 5px -5px;
   background: var(--rule);
 }
 .workspace-choose {
   flex: none;
 }
+/* As wide as the marks above it. */
+.workspace-choose > svg {
+  margin: 0 1px;
+}
 .workspace-problem,
 .workspace-none {
   margin: 0;
-  padding: 6px 8px;
-  font-size: var(--fs-sm);
+  padding: 6px var(--row-reach);
 }
 .workspace-problem {
   color: var(--err-ink);

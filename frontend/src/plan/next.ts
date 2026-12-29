@@ -1,9 +1,9 @@
 // What comes next for a spec: the one step that is offered first, and why.
 // Whether it can be dispatched is what the server says.
 import type { TaskRecord } from '../api/types';
+import { quoted } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import type { Spec } from '../stores/specs';
-import { listed } from './dispatch';
 
 export type Step = 'validate' | 'dispatch' | 'reopen' | 'dismiss' | 'open-task' | 'complete' | 'unlink' | 'add-header';
 
@@ -38,7 +38,7 @@ export function nextFor(spec: Spec, { task, waitsFor }: Around): Next | null {
   }
   if (linked) return task === null ? { step: 'unlink', reason: 'Its task was deleted.' } : { step: 'open-task', reason: task && `Task: ${TASK_STATUS[task.status].label.toLowerCase()}` };
   if (!spec.dispatchable) return null;
-  return { step: 'dispatch', reason: waitsFor.length ? `Depends on ${listed(waitsFor)}, not complete and not dispatched.` : undefined };
+  return { step: 'dispatch', reason: waitsFor.length ? `Depends on ${quoted(waitsFor)}, not complete and not dispatched.` : undefined };
 }
 
 /** How soon a step brings the work to its end, for those that a person can take now. */

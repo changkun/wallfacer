@@ -139,7 +139,7 @@ function keepFocus(e: MouseEvent) {
   /* From the edge of the panel to the text in all of its parts. A selected row
      reaches beyond the text by its own padding. */
   --palette-inset: 16px;
-  --palette-reach: 8px;
+  --palette-reach: var(--row-reach);
   position: fixed;
   inset: 0;
   z-index: var(--z-layer);
@@ -172,7 +172,7 @@ function keepFocus(e: MouseEvent) {
   outline: none;
   background: none;
   color: var(--ink);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
 }
 .palette-field::placeholder {
   color: var(--ink-3);

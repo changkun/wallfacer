@@ -142,15 +142,16 @@ such as tests, where its program lets it. That is no wall, and the guide says so
 heading. The bar names the page Agents and has the way back. A page takes the place of the dialog of an agent, because trying one needs
 room and a dialog opens no dialog.
 
-**The overview** begins with the workflow that takes new tasks, drawn as a relay with names: Task,
-each agent, You (`Relay.vue`). Beside each agent stands the task that it has now, and beside *You*
-the one that waits for the person. It is a line from left to right where every place has 150px, and
-a list otherwise. The other workflows are rows with their marks in a line (`RelayLine.vue`), and
-under them are the agents of the person. A row says how the last
-run ended, and when; marks alone say nothing on a phone, which has no tooltips. The runs of an agent are counted by one function, alone and in workflows
+**The overview** is two lists in one column, the workflows and the agents of the person. A workflow
+is a row with its name and the names of its agents in the order in which they work, in one grey line
+(`RelayLine.vue`), with a comma between two that work at the same time. The one that
+takes new tasks is the first, and has "Default" beside its name. Below it is what is on its way
+(`AtWork.vue`): the task that each agent has now, and the one that waits for the person, with the
+name of who has it at the end. Nothing on its way takes no room. A row says how the last
+run ended, and when. The runs of an agent are counted by one function, alone and in workflows
 (`usage.ts`). The templates are on the page of a new agent.
 
-`legsOf` in `workflow.ts` turns the steps into the legs of the relay for all of these. A leg can be
+`legsOf` in `workflow.ts` turns the steps into the legs of the line, the list and the drawing. A leg can be
 `handedOut`: its agents get parts of the work from the one before, as with the order Delegated. A
 step whose parts an agent makes up during the run
 ([Workflows That Agents Make](workflows-by-agents.md)) is such a leg.
@@ -159,7 +160,8 @@ step whose parts an agent makes up during the run
 
 - The steps are a list from top to bottom, between the task and the person (`WorkflowSteps.vue`).
   Agents that work at the same time share a row, and a way back is a line in grey: "Back to
-  Implementation, at most 3 times".
+  Implementation, at most 3 times". **Order** stands at the end of the heading "Steps", with **Limit**
+  beside it where agents hand work on.
 - Where there is room, a drawing above is the picture of the list. An agent that works, has ended,
   failed or sent work back says so in its box, with its turns, time and cost. Nothing on it can be
   pressed. A phone has the list only, and there the rows say how the agents did.

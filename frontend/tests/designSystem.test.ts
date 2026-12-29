@@ -116,7 +116,7 @@ describe('only bars are glass', () => {
       'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue',
       'FootPlace.vue', // the foot of a phone
       'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
-      'TaskDialog.vue', // the field for the message, over the end of each tab
+      'TaskPage.vue', // the tabs, and the field for the message over the end of each
     ]);
   });
 
@@ -309,14 +309,14 @@ describe('what a component may set by itself', () => {
     expect(lower).toEqual([]);
   });
 
-  it('a row, a head and a foot of a card fit around what a finger presses in 46px, with their line', () => {
+  it('a row and a foot fit around what a finger presses in 46px, with their line', () => {
     const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const height = (selector: string) => {
       const does = new RegExp(`\\n\\${selector} \\{([^}]*)\\}`).exec(css)![1];
       const [, top, , bottom] = /padding: (\d+)px (\d+)px(?: (\d+)px)?;/.exec(does)!;
       return 40 + Number(top) + Number(bottom ?? top) + (/border-(top|bottom): 1px/.test(does) ? 1 : 0);
     };
-    expect(['.row', '.card-head', '.card-foot'].map(height)).toEqual([46, 46, 46]);
+    expect(['.row', '.card-foot'].map(height)).toEqual([46, 46]);
     // Nothing gives a row more of its own for the control that is in it.
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
@@ -324,18 +324,20 @@ describe('what a component may set by itself', () => {
   it('a row to press that is no button is as high as a finger on a phone', () => {
     const pressed = [
       ['steps/StepRow', 'summary.step__line'], ['steps/StepRow', '.step__file'], ['steps/StepChain', 'summary'], ['chat/AnswerView', '.answer__work > summary'],
-      ['shell/AccountMenu', '.account-row'], ['shell/BranchMenu', '.branch-item'], ['shell/WorkspaceList', '.workspace-pick'],
+      ['preview/RunningApp', '.running__address'], ['task/open/RelatedTasks', 'li'], ['task/open/TaskDetails', 'dd :deep(a)'],
     ];
     const low = pressed.filter(([file, on]) =>
-      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /min-height: [^;]*var\(--touch\)/.test(r.does)));
+      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding|--row): [^;]*var\(--touch\)/.test(r.does)));
     expect(low).toEqual([]);
+    // The rows of lists and menus have one look, with the height of a control.
+    expect(blocksOf(read('src/styles/primitives.css')).find((r) => r.on === '.list-row')!.does).toContain('min-height: var(--h-control)');
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
-  it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 40px high', () => {
+  it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 44px high', () => {
     const phone = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media \(max-width: 860px\) \{([\s\S]*?\n)\}/g)].map((m) => m[1]!).join('\n');
     const tokens = Object.assign({}, ...blocks(phone(tokensCss)).map((b) => b.tokens)) as Record<string, string>;
-    expect([tokens['--h-control-sm'], tokens['--h-button'], tokens['--touch']]).toEqual(['30px', '36px', '40px']);
+    expect([tokens['--h-control-sm'], tokens['--h-button'], tokens['--touch']]).toEqual(['34px', '38px', '44px']);
 
     const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const small = ':is(.btn, .tab, .seg-btn)::after';
@@ -367,6 +369,20 @@ describe('what a component may set by itself', () => {
         .map(({ on }) => `${file.split('/').at(-1)} ${on}`);
     });
     expect(own).toEqual(['WorkspaceBranches.vue .branches--folded .btn.branch-offer']); // a mark over its word, in the folded rail
+  });
+
+  // What hides its overflow cuts off the part of a "g" that is below a line as high as the letters.
+  it('a line grows with the letters of a phone', () => {
+    const [wide, phone] = read('src/styles/tokens.css').split('@media (max-width: 860px) {') as [string, string];
+    const sizeOf = (css: string, name: string) => Number(new RegExp(`${name}: (\\d+)px`).exec(css)![1]);
+    for (const css of [wide, phone]) expect(sizeOf(css, '--head-line')).toBeGreaterThanOrEqual(1.2 * sizeOf(css, '--fs-lg'));
+    const looks = blocksOf(read('src/styles/primitives.css'));
+    for (const on of ['.btn', '.field']) expect(looks.some((r) => r.on === on && r.does.includes('line-height: calc(var(--fs-base) + 4px)'))).toBe(true);
+  });
+
+  it('the number at a page of the folded sidebar ends with its entry, however long it is', () => {
+    const number = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .page-sign--count')?.does;
+    expect(number).toMatch(/right: 0;\s*left: auto;/);
   });
 
   // What a finger presses is higher than the line, and would lie over the line above.
@@ -405,6 +421,7 @@ describe('what a component may set by itself', () => {
     expect(grounds).toEqual([
       [':is(.btn, .icon-btn):disabled', 'none !important'],
       [':is(.btn:not(.ghost, .quiet, .dashed, .danger), .icon-btn.solid):disabled', 'var(--ink-off) !important'],
+      [':is(.prompt-box, .prompt-box__bar) > .btn:disabled', 'none !important'],
     ]);
   });
 
@@ -434,7 +451,7 @@ describe('what a component may set by itself', () => {
       'StoryLine.vue .happened__printed',
       'TaskPrompt.vue .prompt__raw',
       'WorkLine.vue code',
-      'WorkspaceHooks.vue .hook.mono, .hook-offer',
+      'WorkspaceHooks.vue .hook.mono, .btn.quiet.hook-offer',
       'base.css code, pre, samp',
       'markdown-field.css .md-code',
       'markdown-field.css .md-field .cm-line.md-block',
@@ -455,19 +472,24 @@ describe('what a component may set by itself', () => {
     expect(rules.filter(({ does }) => /font-weight:\s*([5-9]\d\d|bold)|font:\s*([5-9]\d\d|bold)\b/.test(does)).map(({ at }) => at)).toEqual([]);
   });
 
+  it('a text with tables shows at which edge one goes on', () => {
+    const texts = walk(resolve(root, 'src'), '.vue').map(rel).filter((f) => /prose-content[^>]*v-html/.test(read(f)));
+    expect(texts.length).toBeGreaterThan(3);
+    expect(texts.filter((f) => !read(f).includes('useWideTables('))).toEqual([]);
+  });
+
   it('only the title of a page or a dialog is strong, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
       'CodeToEnter.vue .code-to-enter',
       'ConnectPage.vue h1',
-      'ConversationView.vue .talk__title',
       'FirstRunPage.vue .first-run h1',
       'NameFields.vue .name-fields .name-fields__name',
       'NarrowPage.vue h1',
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
-      'StandingHead.vue .standing',
+      'TaskPage.vue h1',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',
@@ -489,8 +511,8 @@ describe('what a component may set by itself', () => {
   });
 
   // With a width of nothing the bar stayed in the line of the text and under it, so Save of a new note could not be pressed.
-  it('the bar of a field at the foot has a width of its own, which puts it below the text', () => {
-    expect(rules.find(({ at }) => at === 'foot-field.css .md-field--writing > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
+  it('the bar of a narrow field has a width of its own, which puts it below the text', () => {
+    expect(rules.find(({ at }) => at === 'field-shape.css .md-field--stacked:not(.md-field--bare) > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
   });
 
   it('a sheet is not cut at its round corners, where a browser would lose the fade of the field at its foot', () => {
@@ -501,9 +523,8 @@ describe('what a component may set by itself', () => {
     expect(rules.find(({ at }) => at === 'WeekView.vue .week__title--one')!.does).toMatch(/text-overflow: ellipsis;\s+white-space: nowrap;/);
   });
 
-  it('two lines of the options of a task leave each other the room of a finger, and its schedule has rows for one', () => {
-    const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
-    expect(onPhone).toMatch(/\.option-line \{\s*row-gap: calc\(var\(--touch\) - var\(--h-control-sm\)\);/);
+  it('what is set for a task has rows for a finger, and so has its schedule', () => {
+    expect(rules.find(({ at }) => at === 'sheet.css .option')!.does).toContain('min-height: var(--h-control);');
     expect(rules.find(({ at }) => at === 'ScheduleField.vue .schedule-field__ways > button')!.does).toContain('var(--touch)');
   });
 
@@ -525,7 +546,6 @@ describe('what a component may set by itself', () => {
   it('no control is a capsule: only switches and bars that measure something are round', () => {
     expect(where('--r-pill')).toEqual([
       'AppSwitch.vue .app-switch__track',
-      'KindBar.vue .kind-bar > span',
       'TaskTimeline.vue .timeline__axis',
       'TaskTimeline.vue .timeline__axis > i',
     ]);

@@ -53,6 +53,7 @@ async function onKey(e: KeyboardEvent, id: string) {
 
 <style scoped>
 .editor-tabs {
+  flex: 1; /* the width of a tab is a part of it */
   display: flex;
   align-items: center;
   gap: 2px;
@@ -114,6 +115,7 @@ async function onKey(e: KeyboardEvent, id: string) {
   text-overflow: ellipsis;
 }
 .editor-tab__label--preview {
+  padding-right: 2px; /* the last letter leans over its room */
   font-style: italic;
 }
 .editor-tab__dot {

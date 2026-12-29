@@ -1,21 +1,25 @@
 /* --- Topbar ---
-   One 46px row at the top of the main card, over the page that scrolls beneath
+   One row at the top of the page, over the page that scrolls beneath
    it: the name of the page, what is open in it, its tools, and what is at hand
    everywhere. It is never two rows: what is open gives way first, and in a tight
-   bar the controls are icons without their words. */
+   bar the controls are icons without their words. --side is where a list at the side of
+   the page ends (side-list.css): the name of the page stands above that, and what is open
+   and the ground of the bar begin beside it. */
 .topbar {
   height: var(--h-topbar);
   flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 0 16px;
+  padding: 0 14px 0 20px;
   position: relative;
-  border-radius: calc(var(--r-xl) - 1px) calc(var(--r-xl) - 1px) 0 0;
-  border-bottom: 1px solid var(--rule);
+}
+.topbar.frost::before {
+  clip-path: inset(0 0 var(--reach) var(--side));
 }
 .topbar__name {
   flex: none;
+  min-width: calc(var(--side) - 12px);
   margin: 0;
   color: var(--ink);
   font-size: var(--fs-base);
@@ -34,6 +38,16 @@
 .topbar__name > a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* The name of what lies over the page, once its own heading is out of sight. */
+.topbar__open {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: fade var(--dur-in);
 }
 .topbar__beside,
 .topbar__tools {
@@ -67,11 +81,6 @@
   align-items: center;
   gap: 4px;
 }
-/* A hairline after what belongs to the page. */
-.topbar:has(> :is(.topbar__beside, .topbar__tools):not(:empty)) > .topbar__always {
-  padding-left: 9px;
-  border-left: 1px solid var(--rule);
-}
 /* Controls in the bar have one height. */
 .topbar .btn:not(.sm) {
   height: var(--h-button);
@@ -100,9 +109,8 @@
 
 @media (max-width: 860px) {
   .topbar {
-    padding: 0 4px 0 14px;
+    padding: 0 4px 0 16px;
     gap: 6px;
-    border-radius: 0;
   }
 }
 /* A command that needs the person is in the menu, which has its dot. */
@@ -166,6 +174,7 @@
   display: none;
 }
 /* What is open names the page as well, and needs the room. */
+.topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__over > span,
 .topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__name:not(:focus-within) {
   position: absolute;
   width: 1px;

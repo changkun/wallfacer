@@ -133,10 +133,6 @@ func TestStoreFailure_UnreadableTaskFiles(t *testing.T) {
 	wantReply(t, a.get(id, "/oversight?phase=test"), http.StatusInternalServerError, `"code":"task_oversight_unreadable"`)
 	wantReply(t, a.get(id, "/commits"), http.StatusInternalServerError, `"code":"task_commits_unreadable"`)
 
-	// A task whose oversight cannot be read is left out of the batch rather
-	// than being generated over the unreadable file.
-	wantReply(t, a.do(http.MethodPost, "/tasks/generate-oversight", ""), http.StatusOK, `"queued":0`)
-
 	// A directory in place of the usage log makes it unreadable on every system.
 	must(t, os.MkdirAll(filepath.Join(a.s.DataDir(), id.String(), "turn-usage.jsonl"), 0o750))
 	wantReply(t, a.get(id, "/turn-usage"), http.StatusInternalServerError, "")

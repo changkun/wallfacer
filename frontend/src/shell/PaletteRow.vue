@@ -23,14 +23,12 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 </script>
 
 <template>
-  <div class="palette-row" role="row" :aria-selected="selected" @click="emit('run', row)">
+  <div class="list-row palette-row" role="row" :aria-selected="selected" @click="emit('run', row)">
     <span class="palette-icon"><StateGlyph v-if="row.state" :glyph="row.state" :away="row.away" /><AppIcon v-else :name="row.icon" /></span>
     <div class="palette-text" role="gridcell" :title="whole">
-      <div class="palette-line">
-        <span class="palette-title"><MarkedText :text="row.title" :words="words" /></span>
-        <span v-if="row.context" class="palette-context"><span class="palette-dot">&nbsp;· </span>{{ row.context }}</span>
-      </div>
-      <div v-if="row.snippet" class="palette-snippet" :title="row.snippet"><MarkedText :text="row.snippet" :words="words" /></div>
+      <span class="palette-title"><MarkedText :text="row.title" :words="words" /></span>
+      <span v-if="row.context" class="palette-context">{{ row.context }}</span>
+      <span v-if="row.snippet" class="palette-snippet" :title="row.snippet"><MarkedText :text="row.snippet" :words="words" /></span>
     </div>
     <span v-if="row.keys" class="palette-keys" aria-hidden="true"><kbd v-for="k in row.keys" :key="k" class="key">{{ k }}</kbd></span>
     <div v-if="row.more?.length && !bare" class="palette-tools" role="gridcell">
@@ -44,52 +42,37 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 
 <style scoped>
 .palette-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: max(32px, var(--touch));
-  padding: 5px var(--palette-reach);
-  border-radius: var(--r-sm);
   cursor: pointer;
-}
-.palette-row[aria-selected='true'] {
-  background: var(--bg-active);
 }
 .palette-icon {
   display: inline-flex;
   flex: none;
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 .palette-text {
   flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 0 var(--gap-inline);
   min-width: 0;
 }
-.palette-line {
-  display: flex;
-  font-size: var(--fs-base);
-  line-height: 18px;
-}
+/* A text gives way to the name and to what is known of the thing, a long path to the name. */
 .palette-title,
 .palette-context,
 .palette-snippet {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.palette-title {
-  min-width: 0;
-}
-/* The state of a long name stays in sight; a long path gives way to the name. */
 .palette-context {
-  flex: none;
-  max-width: 50%;
+  flex-shrink: 4;
   color: var(--ink-3);
-  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 .palette-snippet {
-  font-size: var(--fs-sm);
-  line-height: 16px;
+  flex: 1 1 0;
   color: var(--ink-3);
 }
 .palette-row[aria-selected='true'] :is(.palette-context, .palette-snippet) {
@@ -104,7 +87,6 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   display: none;
   flex: none;
   align-items: center;
-  gap: 6px;
 }
 .palette-row[aria-selected='true'] .palette-tools {
   display: flex;
@@ -120,22 +102,23 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
     display: flex;
   }
 }
+/* On a phone the name has a line to itself. */
 @media (max-width: 860px) {
+  .palette-row {
+    padding-block: 4px;
+  }
   .palette-keys {
     display: none;
   }
-}
-/* On a phone the name has the line to itself. */
-@media (max-width: 480px) {
-  .palette-line {
-    flex-direction: column;
+  .palette-text {
+    flex-wrap: wrap;
   }
-  .palette-context {
-    max-width: none;
-    line-height: 16px;
+  .palette-title {
+    flex-basis: 100%;
   }
-  .palette-dot {
-    display: none;
+  .palette-context,
+  .palette-snippet {
+    font-size: var(--fs-sm);
   }
 }
 </style>

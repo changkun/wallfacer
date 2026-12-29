@@ -3,7 +3,7 @@
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import type { Production, ProductionError, ProductionSource } from '../api/types.gen';
-import { ago, capital, plural, shortAddress } from '../lib/format';
+import { ago, capital, listed, plural, shortAddress } from '../lib/format';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -89,5 +89,5 @@ export function allIsWell(state: State): string {
   const down = downOf(state).map((d) => d.source);
   const answering = state.sources.filter((s) => s.source.kind === 'address' && s.known_at && !s.problem && !down.includes(s.source)).map((s) => nameOf(s.source));
   const others = state.sources.some((s) => s.source.kind !== 'address' && s.known_at);
-  return [answering.length && `${answering.join(' and ')} ${answering.length > 1 ? 'are' : 'is'} up.`, others && 'No new errors.'].filter(Boolean).join(' ');
+  return [answering.length && `${listed(answering)} ${answering.length > 1 ? 'are' : 'is'} up.`, others && 'No new errors.'].filter(Boolean).join(' ');
 }

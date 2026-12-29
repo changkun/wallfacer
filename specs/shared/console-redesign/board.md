@@ -136,14 +136,12 @@ There is one button. When the task starts is one of its options: Later, Now, Dat
 button is called after it, Start or Add, and the last choice between Later and Now is kept in the
 browser.
 
-The text is the window: it has no label and no frame. On a phone it is written
-[at the foot](shell.md#the-bar-at-the-foot-of-a-phone) with its options right above, that of a
-new task, of one that is edited and of one that repairs an error. The rest is one line
-(`OptionLine.vue`) of controls that show their value. One that nobody has changed is grey, a changed one is ink. Tags, Blocked by, Requirements and
-Budget are not there until somebody adds them from **+** or the task has them, and leave
-when they are closed empty (`options.ts`). Requirements are text, so they are a small
-field between the prompt and the line, and it leaves only by its cross: a field that goes
-when the person presses elsewhere would move the button that they press.
+The text is the window: it has no label and no frame ([why](agents-move-the-work.md#a-new-task)).
+What is set is a row under it (`OptionRows.vue`), and what is not set is in **+**. Tags, Blocked by,
+Budget, Workflow and the issue leave when they are closed empty (`options.ts`). The workflow has no
+row while it is the one that the workspace has for new tasks. Requirements are text, so their row is
+a field, and it stays while the window is open: one that goes when the person presses elsewhere
+would move the button that they press.
 
 The form on the board of a team (`team/TeamTaskFields.vue`) is made of the same parts.
 

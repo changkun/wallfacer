@@ -395,21 +395,29 @@ func landings(work []Work) []record.Landing {
 	return list
 }
 
-// named gives changes the task that made each, and its title. A task of another computer is
-// known by the record in its commit only. What no task has made says what it does without the
-// word for its kind.
+// ChangeTitle is what a change is called on every page: as the task that made it, which is nil
+// where none is known, or as its record names it. What no task has made says what it does without
+// the word for its kind.
+func ChangeTitle(c record.Change, task *TaskName) string {
+	if task != nil {
+		return task.Title
+	}
+	// A task of another computer is known by the record in its commit only.
+	if len(c.Entries) == 1 && c.Entries[0].Title != "" {
+		return release.Sentence(c.Entries[0].Title)
+	}
+	return release.Sentence(c.Title)
+}
+
+// named gives changes the task that made each, and its title.
 func named(came []record.Change, work []Work, checked []github.Commit) []Change {
 	list := make([]Change, 0, len(came))
 	for _, c := range came {
 		change := Change{Change: c, Checks: checksOf(checked, c.CameWith)}
 		if i := slices.IndexFunc(work, func(w Work) bool { return w.Tip == c.Commit }); i >= 0 {
-			change.Task, change.Title = &work[i].Task, work[i].Task.Title
-		} else {
-			if len(c.Entries) == 1 && c.Entries[0].Title != "" {
-				change.Title = c.Entries[0].Title
-			}
-			change.Title = release.Sentence(change.Title)
+			change.Task = &work[i].Task
 		}
+		change.Title = ChangeTitle(c, change.Task)
 		list = append(list, change)
 	}
 	return list

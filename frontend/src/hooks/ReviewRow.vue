@@ -45,17 +45,17 @@ async function remove(at: number) {
   <div class="row review-row" role="group" aria-label="Review">
     <span class="row-title review-row__name">Review</span>
     <button v-if="hook" type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">Options</button>
-    <AppSelect :model-value="hook?.review ?? OFF" :options="methods" aria-label="Review" @update:model-value="choose" />
+    <AppSelect small :model-value="hook?.review ?? OFF" :options="methods" aria-label="Review" @update:model-value="choose" />
     <p v-if="saving.error.value" class="review-row__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="hook && open" class="review-row__options">
       <div class="review-row__option">
         <span class="row-title">{{ hook.review === 'one' ? 'Model' : 'Reviewers' }}</span>
         <ul class="review-row__reviewers">
           <li v-for="(model, i) in reviewers" :key="i">
-            <ModelField framed :model-value="model" :label="hook.review === 'one' ? 'Model' : `Reviewer ${i + 1}`" none="Automatic" @update:model-value="setReviewers(reviewers.with(i, $event))" />
-            <button v-if="reviewers.length > LEAST[hook.review!]" type="button" class="icon-btn sm" :aria-label="`Remove reviewer ${i + 1}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
+            <ModelField small :model-value="model" :label="hook.review === 'one' ? 'Model' : `Reviewer ${i + 1}`" none="Automatic" @update:model-value="setReviewers(reviewers.with(i, $event))" />
+            <button v-if="reviewers.length > LEAST[hook.review!]" type="button" class="icon-btn sm at-end" :aria-label="`Remove reviewer ${i + 1}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
           </li>
-          <li v-if="hook.review !== 'one' && reviewers.length < MOST"><button ref="add" type="button" class="btn quiet" aria-label="Add reviewer" @click="setReviewers([...reviewers, ''])"><AppIcon name="add" :size="13" /> Add</button></li>
+          <li v-if="hook.review !== 'one' && reviewers.length < MOST"><button ref="add" type="button" class="btn quiet at-end" aria-label="Add reviewer" @click="setReviewers([...reviewers, ''])"><AppIcon name="add" :size="13" /> Add</button></li>
         </ul>
       </div>
       <div v-if="hook.review === 'consensus'" class="review-row__option">
@@ -73,10 +73,14 @@ async function remove(at: number) {
 <style scoped>
 .review-row {
   flex-wrap: wrap;
-  row-gap: 6px;
+  row-gap: 0;
 }
 .review-row__name {
   flex: 1 0 auto;
+  line-height: var(--h-control);
+}
+.review-row > :deep(.words-only) {
+  margin-right: -6px; /* its arrow ends where that of a row without options does */
 }
 .review-row__error {
   flex: 1 1 100%;
@@ -87,27 +91,27 @@ async function remove(at: number) {
 .review-row__options {
   display: grid;
   flex: 1 1 100%;
-  gap: 10px;
-  padding: 6px 0 2px 14px;
+  gap: 4px;
+  padding: 0 0 12px 14px;
 }
 .review-row__option {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: var(--h-control);
   padding: 0;
-  border: 0;
 }
 .review-row__option:has(li + li) {
   align-items: flex-start;
 }
 .review-row__option:has(li + li) > .row-title {
-  line-height: 28px;
+  line-height: var(--h-control);
 }
 .review-row__reviewers {
   display: grid;
   justify-items: end;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -118,5 +122,6 @@ async function remove(at: number) {
   align-items: center;
   gap: 4px;
   max-width: 100%;
+  min-height: var(--h-control);
 }
 </style>

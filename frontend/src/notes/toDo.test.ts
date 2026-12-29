@@ -38,7 +38,7 @@ const EVENT = { calendar: 'c', uid: 'u', title: 'Planning', start: new Date(2026
 it('has the time and the place of its event, whose name it has', async () => {
   await open({ name: 'Planning', event: EVENT });
   expect(facts()).not.toContain('Planning');
-  expect(facts()).toMatch(/Dec 21.* to .* · Room 2$/);
+  expect(facts()).toMatch(/Dec 21, .+ – .+ · Room 2$/);
   // The time of the note itself, which is the same, is not there besides.
   expect(facts().split('Dec 21')).toHaveLength(2);
 });

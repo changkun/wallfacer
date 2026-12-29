@@ -2,9 +2,9 @@
 // Where a note begins: with what somebody records, writes, or has from another program. There
 // is no note before one of these is there. What is not saved yet stays in this browser.
 //
-// Recording is the first of them, and the dark button until something is written. On a phone
-// it is the round one beside the field, which takes the whole foot while somebody writes.
-import { computed, ref } from 'vue';
+// One field has all three. Recording is the dark button in it until something is written, and
+// then it is Save. At the foot of a phone only Save is there while somebody writes.
+import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { keptDrafts } from '../lib/drafts';
 import { noteLink } from '../lib/links';
@@ -25,7 +25,6 @@ const projects = useProjectsStore();
 const { id: workspace } = useOpenWorkspaceStore();
 
 const drafts = keptDrafts('wallfacer-new-note', { text: '' }, (d) => !d.text.trim());
-const focused = ref(false);
 const text = computed({ get: () => drafts.of(workspace).text, set: (to) => drafts.keep(workspace, { text: to }) });
 const isWritten = computed(() => !!text.value.trim());
 const make = () => createNote({ ...inProject(projects.forNew), ...(isWritten.value && { text: text.value.trim() }) });
@@ -39,9 +38,6 @@ function begun(note: Note) {
   text.value = '';
   void router.push(noteLink(note.id));
 }
-function onFocusout(e: FocusEvent) {
-  focused.value = (e.currentTarget as Element).contains(e.relatedTarget as Node | null);
-}
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
   e.preventDefault();
@@ -51,52 +47,35 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <AtFoot v-slot="{ there }">
-    <section class="new-note" :class="{ 'new-note--foot': there }" aria-label="New note">
+    <section aria-label="New note">
       <p v-if="saving.error.value" class="new-note__error" role="alert">{{ saving.error.value }}</p>
-      <div v-if="!there" class="new-note__record"><RecordButton :look="isWritten ? 'beside' : 'large'" :make="make" @begun="begun" /></div>
       <MarkdownField
-        v-model="text" class="new-note__field" label="New note" placeholder="Write a note…" :rows="2" :line="!focused && !isWritten"
-        @keydown="onKeydown" @focusin="focused = true" @focusout="onFocusout"
+        v-model="text" label="New note" placeholder="Write a note…"
+        @keydown="onKeydown"
       >
         <template #rest><button type="button" class="icon-btn sm" aria-label="Transcript" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="18" /></button></template>
-        <template #default>
-          <button v-if="!there && !isWritten" type="button" class="btn quiet new-note__end" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="14" /> Transcript</button>
-          <SendButton v-if="isWritten" class="new-note__end" label="Save" :title="`Save (${hint('submit')})`" :busy="saving.busy()" @click="saving.run()" />
+        <template #default="{ resting }">
+          <button v-if="!there && !isWritten" type="button" class="btn quiet" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="14" /> Transcript</button>
+          <span v-if="!there || resting" class="new-note__record"><RecordButton :look="there ? 'icon' : isWritten ? 'quiet' : 'main'" :make="make" @begun="begun" /></span>
+          <SendButton v-if="isWritten" label="Save" :title="`Save (${hint('submit')})`" :busy="saving.busy()" @click="saving.run()" />
         </template>
       </MarkdownField>
-      <div v-if="there" class="new-note__beside"><RecordButton look="round" :make="make" @begun="begun" /></div>
     </section>
   </AtFoot>
 </template>
 
 <style scoped>
-.new-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px;
-}
 .new-note__error {
-  flex: 0 0 100%;
-  margin: 0;
+  margin: 0 0 8px;
   color: var(--err-ink);
 }
-/* On the middle of the first line of the field. */
+/* In the corner of the field, with the corners that belong there. */
 .new-note__record {
-  margin-top: 2px;
+  display: flex;
+  order: 2;
 }
-.new-note__field {
-  flex: 1 1 0;
-  min-height: 40px;
-}
-.new-note__end {
-  margin-left: auto;
-}
-.new-note--foot {
-  align-items: center;
-  gap: 10px;
-}
-.new-note--foot:not(:has(.md-field--resting)) > .new-note__beside {
-  display: none;
+.new-note__record > :deep(.btn) {
+  margin-left: 4px;
+  border-radius: var(--corner);
 }
 </style>

@@ -471,11 +471,11 @@ func (l *Landing) change(folder string, change func(*LandingIn)) {
 	l.In[folder] = in
 }
 
-// LandedCommits is what a folder has got from a task.
+// LandedCommits is what a folder has got from a task, and the task that a part is of from the part.
 type LandedCommits struct {
 	Base string // the commit that the work was put on
 	Tip  string // the last commit of the work, or empty when there was none to land
-	Diff string // the change to a folder that is no repository
+	Diff string // the change, where the folder does not have the commits
 }
 
 // LandedIn stores what a folder has got. What an earlier landing brought stays

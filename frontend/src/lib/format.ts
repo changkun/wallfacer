@@ -106,6 +106,9 @@ export function time(at: Instant, seconds = false): string {
   return Number.isNaN(ms) ? '' : clockFormat(seconds).format(ms).replaceAll('\u202f', ' ');
 }
 
+/** A full hour, as at the side of a day: "14:00", and "2 PM" where the hours have AM and PM. */
+export const hourOfDay = (at: Instant): string => time(at).replace(/:00(?= [AP]M$)/, '');
+
 /** "14:00 – 14:45", "2:00 – 2:45 PM", and one time alone where both are the same. */
 export function times(from: number, to: number): string {
   if (from === to) return time(from);
@@ -201,6 +204,14 @@ export function count(n: number | null | undefined): string {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${count(n)} ${n === 1 ? one : many}`;
 }
+
+/** "A", "A and B", "A, B and C" */
+export function listed(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** "“A”, “B” and “C”", for titles that somebody wrote. */
+export const quoted = (names: string[]) => listed(names.map((n) => `“${n}”`));
 
 function scaled(n: number, step: number, units: string[]): string {
   let i = 0;

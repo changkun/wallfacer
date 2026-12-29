@@ -126,30 +126,28 @@ const show = (task: string) => router.replace({ query: task === shown.value ? {}
     <template v-if="!phone && draft.stages.length" #picture>
       <div class="workflow__picture" :class="{ 'workflow__picture--changes': !builtin }"><WorkflowDrawing :stages="draft.stages" :how="draft.how" :agents="bySlug" :states="states" /></div>
     </template>
-    <div v-if="!builtin" class="workflow__how">
-      <div class="workflow__of"><span>Order</span> <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" /></div>
-      <label v-if="draft.how === 'mesh'" class="workflow__of" title="Handoffs before an answer"><span>Limit</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
-    </div>
-    <WorkflowSteps v-model="draft.stages" :how="draft.how" :agents="bySlug" :builtin="builtin" :states="phone ? states : undefined" />
+    <section class="group" aria-label="Steps">
+      <header class="group-head">
+        <h2>Steps</h2>
+        <template v-if="!builtin">
+          <label v-if="draft.how === 'mesh'" class="workflow__limit" title="Handoffs before an answer"><span>Limit</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
+          <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" title="Order" small />
+        </template>
+      </header>
+      <WorkflowSteps v-model="draft.stages" :how="draft.how" :agents="bySlug" :builtin="builtin" :states="phone ? states : undefined" />
+    </section>
     <template v-if="slug" #runs><TaskRuns :runs="runsOf(tasks.tasks, slug)" :shown="phone ? undefined : shown" @show="show" /></template>
   </DefinitionPage>
 </template>
 
 <style scoped>
-.workflow__how {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-  margin-bottom: 14px;
-  font-size: var(--fs-base);
-}
-.workflow__of {
+.workflow__limit {
   display: flex;
   align-items: center;
   gap: 8px;
+  color: var(--ink-2);
 }
-.workflow__of > .field {
+.workflow__limit > .field {
   width: 64px;
 }
 /* The list below stays where it is while an agent is put beside another or can send work back. */

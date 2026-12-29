@@ -300,6 +300,27 @@ it('the key of the files leads to them, and into their list', async () => {
   expect(useFileTreeStore().wanted).toBe(true);
 });
 
+it('the key of a new task leads to the board, and leaves a task open that is there', async () => {
+  serve({ 'GET /tasks': [] });
+  const { router } = await show(AppLayout, { pinia, at: '/shipping' });
+  const press = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true })); await settle(); };
+  await press();
+  expect(router.currentRoute.value.path).toBe('/board');
+  await router.push('/board?task=t1');
+  await press();
+  expect(router.currentRoute.value.query.task).toBe('t1');
+});
+
+it('the key of Plan leads there, and from there to the board', async () => {
+  serve({ 'GET /tasks': [] });
+  const { router } = await show(AppLayout, { pinia, at: '/shipping' });
+  const press = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true })); await settle(); };
+  await press();
+  expect(router.currentRoute.value.path).toBe('/plan');
+  await press();
+  expect(router.currentRoute.value.path).toBe('/board');
+});
+
 it('the page is busy and covered while another workspace is opened', async () => {
   const opened = later<WorkspaceState>();
   serve({ 'POST /api/workspaces/two/open': () => opened.answer, 'GET /tasks': [] });

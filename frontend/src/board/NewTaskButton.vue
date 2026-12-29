@@ -7,5 +7,5 @@ defineEmits<{ press: [] }>();
 </script>
 
 <template>
-  <button type="button" class="btn dashed block" aria-label="New task" :title="title" @click="$emit('press')"><AppIcon name="add" :size="14" /> New</button>
+  <button type="button" class="btn quiet block" aria-label="New task" :title="title" @click="$emit('press')"><AppIcon name="add" :size="14" /> New</button>
 </template>

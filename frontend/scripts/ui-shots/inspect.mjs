@@ -51,8 +51,9 @@ export function inspect({ foreign }) {
     return [r, g, b, a / 255];
   };
 
-  // A dialog takes all presses, so only what is on top of the page counts.
-  const dialogs = [...document.querySelectorAll('[aria-modal="true"]')].filter(visible);
+  // A dialog takes all presses, so only what is on top of the page counts. The parts of a
+  // foreign editor call themselves dialogs also where they are beside its text.
+  const dialogs = [...document.querySelectorAll('[aria-modal="true"]')].filter((el) => visible(el) && outside(el));
   const top = dialogs.at(-1) ?? document.body;
   const all = [...top.querySelectorAll('*')].filter((el) => visible(el) && outside(el));
 
@@ -149,14 +150,22 @@ export function inspect({ foreign }) {
     for (const el of around.querySelectorAll('*')) {
       if (button.contains(el) || el.contains(button) || !visible(el) || !shown(el)) continue;
       const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-      if (!own && !isDrawn(el)) continue;
+      const drawn = isDrawn(el) && !el.matches('.btn.quiet:not(.lead)'); // one of words has a ground only while it has the focus
+      if (!own && !drawn && !el.matches('svg')) continue;
       const range = document.createRange(); range.selectNodeContents(el);
-      const r = isDrawn(el) ? el.getBoundingClientRect() : range.getBoundingClientRect();
+      const r = own && !drawn ? range.getBoundingClientRect() : el.getBoundingClientRect();
       if (r.bottom <= box.top + 2 ? box.top - r.bottom < 60 : r.top >= box.bottom - 2 && r.top - box.bottom < 60) edges.push(r);
     }
+    const at = (side, x) => edges.some((r) => Math.abs(r[side] - x) <= 1);
+    // One that stands right at one side can end at the other where some word happens to end.
+    if (at('left', words.left) || at('right', words.right)) continue;
+    // What opens a group stands as the heads of the other groups do.
+    if (button.matches('[aria-expanded]') && all.some((e) => e.matches('header svg') && shown(e) && Math.abs(e.getBoundingClientRect().left - words.left) <= 1)) continue;
+    // One of several beside each other stands on no edge but at the end of their line.
+    const beside = [...button.parentElement.children].filter((e) => e !== button && visible(e)).map((e) => e.getBoundingClientRect()).filter((r) => r.top < box.bottom && r.bottom > box.top);
+    const isLast = { left: !beside.some((r) => r.right <= box.left + 1), right: !beside.some((r) => r.left >= box.right - 1) };
     for (const side of ['left', 'right']) {
-      const at = (x) => edges.some((r) => Math.abs(r[side] - x) <= 1);
-      if (at(box[side]) && !at(words[side])) say(`the words of a button do not stand on the ${side} edge of what is around them`, button, `(${Math.abs(box[side] - words[side]).toFixed(0)}px)`);
+      if (isLast[side] && at(side, box[side])) say(`the words of a button do not stand on the ${side} edge of what is around them`, button, `(${Math.abs(box[side] - words[side]).toFixed(0)}px)`);
     }
   }
 
@@ -169,7 +178,9 @@ export function inspect({ foreign }) {
     while (next && !next.textContent.trim()) next = next.nextSibling;
     if (!next || (next.nodeType === Node.ELEMENT_NODE && !visible(next))) continue;
     const range = document.createRange(); range.selectNodeContents(next);
-    const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0 && r.height < 30);
+    // The lines that a text of two lines leaves out are there, below its end.
+    const end = next.nodeType === Node.ELEMENT_NODE && style(next).overflowY !== 'visible' ? next.getBoundingClientRect().bottom : Infinity;
+    const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0 && r.height < 30 && r.top < end - 2);
     const [line] = lines;
     if (!line || line.left < box.right - 1 || line.left > box.right + 14) continue;
     const middle = (from, to) => (box.top + box.bottom) / 2 - (from + to) / 2;
@@ -235,6 +246,7 @@ export function inspect({ foreign }) {
 
   // 4. A pull beyond the end moves only the pane under the pointer.
   if (style(document.documentElement).overflowY !== 'hidden') found.push('the window itself can be scrolled');
+  if (document.documentElement.scrollHeight > window.innerHeight + 1) found.push(`the page is ${document.documentElement.scrollHeight - window.innerHeight}px longer than the window, and nothing scrolls it`);
   const scrolls = (el) => /auto|scroll/.test(style(el).overflowY);
   for (const el of [...document.body.querySelectorAll('*')].filter((e) => visible(e) && outside(e) && scrolls(e))) {
     if (![...parents(el)].some(scrolls) && style(el).overscrollBehaviorY !== 'contain') say('a pane passes its elastic scrolling on', el);
@@ -267,15 +279,17 @@ export function inspect({ foreign }) {
 
   // 7. An icon beside words stands on their line, and not on one of its own above them.
   for (const icon of all.filter((el) => el.matches('svg.app-icon'))) {
-    const around = icon.parentElement;
+    let around = icon.parentElement;
+    while (/^inline(-block)?$/.test(style(around).display)) around = around.parentElement;
     if (/flex|grid/.test(style(around).display)) continue;
-    const words = [...around.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-    if (!words.length) continue;
+    if (!shown(icon) || ![...around.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) continue;
+    // It can follow the last word as well as stand before the first.
+    const words = document.createTreeWalker(around, NodeFilter.SHOW_TEXT, (n) => (/[^\s\u2060]/.test(n.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
     const range = document.createRange();
-    range.selectNodeContents(words[0]);
-    const line = range.getClientRects()[0];
+    const lines = [];
+    while (words.nextNode()) { range.selectNodeContents(words.currentNode); lines.push(...range.getClientRects()); }
     const box = icon.getBoundingClientRect();
-    if (line && (box.bottom <= line.top + 1 || box.top >= line.bottom - 1)) say('an icon is on another line than its words', around);
+    if (lines.every((line) => box.bottom <= line.top + 1 || box.top >= line.bottom - 1)) say('an icon is on another line than its words', around);
   }
 
   // 8. The bar names the page, and no heading below says it again; the small word over a group of a
@@ -305,7 +319,7 @@ export function inspect({ foreign }) {
     const row = el.closest(`li, .release__line, .pick, [data-task]${covers ? ', .row' : ''}`);
     return !!row && row.getBoundingClientRect().height >= 39.5 && (covers || style(row).cursor === 'pointer');
   };
-  const LIES_OVER = '.frost, .chat-window, [role=menu], [role=listbox], [role=dialog]';
+  const LIES_OVER = '.frost, .pane-edge, .chat-window, .search-list, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
     for (const el of all.filter((e) => e.matches(CONTROL) && style(e).pointerEvents !== 'none' && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);
@@ -345,6 +359,34 @@ export function inspect({ foreign }) {
       const box = el.getBoundingClientRect();
       const up = [...parents(el)].filter(scrolls).reduce((sum, p) => sum + p.scrollHeight - p.clientHeight - p.scrollTop, 0);
       if (box.bottom - up > edge + 1 && !lost(el, box)) say('the end of a page stays under the bar at the foot', el, `(${Math.round(box.bottom - up - edge)}px)`);
+    }
+  }
+
+  // 11. Few sizes. What matters less is paler, not smaller, so a page has the size of its text, that
+  //     of its small print and that of its title. A document has its own, and a mark is no text.
+  const DOCUMENT = '.prose-content, .cm-editor, .xterm, .diff-lines, .problem__code, .week, svg, canvas, .chart, .avatar, .mark-tile, .page-sign, .page-tile, kbd, .topbar, .app-rail, .bottom-bar, pre, code';
+  const sizes = new Map();
+  for (const el of all) {
+    if (el.closest(DOCUMENT) || !shown(el)) continue;
+    const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.data.trim()).join('');
+    if (!text) continue;
+    const size = Math.round(parseFloat(style(el).fontSize) * 10) / 10;
+    sizes.set(size, sizes.get(size) ?? el);
+  }
+  if (sizes.size > 4) found.push(`a page has ${sizes.size} sizes of text: ${[...sizes].sort(([a], [b]) => a - b).map(([size, el]) => `${size}px ${describe(el)}`).join(', ')}`);
+
+  // 12. What is typed on a sheet is in a field with a frame, so that it is seen where to type, and
+  //     nothing in or below it has a second one. On a phone nothing at all is below it: a thumb
+  //     reaches it there, and the keyboard is under it.
+  const sheet = document.querySelector('.sheet-write')?.closest('[role=dialog]');
+  if (sheet && top.contains(sheet)) {
+    const FIELD = '.sheet-write .prompt-box';
+    const framed = (el) => ['Top', 'Right', 'Bottom', 'Left'].every((side) => parseFloat(style(el)[`border${side}Width`]) > 0 && rgba(style(el)[`border${side}Color`])[3] > 0.05);
+    if (!all.some((e) => e.matches(FIELD) && framed(e))) say('it is not seen where to type on a sheet', sheet);
+    for (const el of all.filter((e) => !e.matches(FIELD) && e.matches('input:not([type=checkbox], [type=radio]), textarea, [role=textbox], [role=combobox], .field, .prompt-box, .select-button') && framed(e))) say('a value on a sheet has a frame', el);
+    const lowest = Math.max(...all.filter((e) => e.matches(FIELD)).map((e) => e.getBoundingClientRect().bottom));
+    if (matchMedia('(max-width: 720px)').matches) {
+      for (const el of all.filter((e) => e.matches(CONTROL) && sheet.contains(e) && !e.closest(FIELD) && shown(e)?.top >= lowest)) say('it is below the field of a sheet', el);
     }
   }
 

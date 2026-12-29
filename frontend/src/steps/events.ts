@@ -2,7 +2,7 @@
 // server tells it in the same form for every agent; the chat and the open task
 // show it.
 
-import type { AgentEvent, AgentToolCall } from '../api/types';
+import type { AgentEvent, AgentToolCall, AgentUsage } from '../api/types';
 import { plural } from '../lib/format';
 import { basename } from '../lib/paths';
 import { plainText } from '../lib/plainText';
@@ -111,6 +111,8 @@ export interface EventReader {
   rows(): ActivityRow[];
   answer(): string;
   now(): Now;
+  /** How many tokens the agent has read and written, as far as its program has told. */
+  used(): number;
 }
 
 function parse(line: string): AgentEvent | null {
@@ -121,6 +123,8 @@ function parse(line: string): AgentEvent | null {
     return null;
   }
 }
+
+const tokensOf = (u: AgentUsage) => (u.input_tokens ?? 0) + (u.cache_read_tokens ?? 0) + (u.cache_creation_tokens ?? 0) + (u.output_tokens ?? 0);
 
 /** Before an agent has said that it runs. */
 export const NOT_BEGUN: Now = { what: 'Starting the agent' };
@@ -137,6 +141,9 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
   let rest = '';
   let state: 'new' | 'works' | 'over' = 'new';
   let last: number | undefined;
+  /** Of the run that goes on, and of those before it in the same output. */
+  let used = 0;
+  let usedBefore = 0;
   /** Since when it thinks, writes or ends, whichever it is. */
   let since: number | undefined;
 
@@ -186,12 +193,17 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
   }
 
   function read(event: AgentEvent) {
+    // Each event about the use has all of the run so far, and the end of a run has the final sum.
+    if (event.usage) used = tokensOf(event.usage) || used;
+    if (event.kind === 'used') return;
     const text = withCommentNames(event.text ?? '');
     if (event.kind !== 'thinking') endThought(event.at);
     switch (event.kind) {
       case 'system_init':
         said = answer();
         result = '';
+        usedBefore += used;
+        used = 0;
         endAll(event.at);
         tools.clear(); // the next turn may count its tools from the start again
         if (rows.length || said) add({ kind: 'turn', label: `Turn ${rows.filter((r) => r.kind === 'turn').length + 2}` });
@@ -260,5 +272,6 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     rows: () => rows,
     answer,
     now,
+    used: () => usedBefore + used,
   };
 }

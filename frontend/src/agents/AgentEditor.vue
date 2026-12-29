@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { ApiError } from '../api/client';
 import type { Agent, Flow } from '../api/types';
+import { listed, quoted } from '../lib/format';
 import { workflowLink } from '../lib/links';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel, readsAnyway } from '../models/models';
@@ -61,14 +62,13 @@ const model = computed({
 });
 const readers = computed(() => (form.value.files === 'none' ? readsAnyway(config.server, model.value) : []));
 
-const listed = (names: string[]) => new Intl.ListFormat('en').format(names.map((n) => `“${n}”`));
 /** The page can be older than the workflows, so a refusal names those that use the agent now. */
 async function deleteIt() {
   try {
     await call('DELETE /api/agents/{slug}', { slug });
   } catch (e) {
     const users = e instanceof ApiError && e.code === 'agent_in_use' && Array.isArray(e.details.flows) ? e.details.flows.map(String) : [];
-    throw users.length ? new Error(`It is used by ${listed(users)}. Remove it there first.`) : e;
+    throw users.length ? new Error(`It is used by ${quoted(users)}. Remove it there first.`) : e;
   }
 }
 const deleting = useAction(deleteIt, { failed: 'The agent was not deleted.' });
@@ -94,59 +94,41 @@ const menu = computed(() => [
     </NameFields></template>
     <template v-if="slug" #actions><BarMenu :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" /></template>
 
-    <div class="agent">
-      <section>
-        <h2>Instructions</h2>
-        <MarkdownField v-model="form.prompt" :rows="5" label="Instructions" placeholder="You are a security reviewer. Look for unchecked input…" />
-      </section>
-      <div class="agent__choices">
-        <section>
-          <h2>Files</h2>
-          <AppSegments v-model="form.files" :options="FILES" label="Files" />
-          <p v-if="readers.length" class="agent__reads">{{ new Intl.ListFormat('en').format(readers) }} can still read files</p>
-        </section>
-        <section>
-          <h2>Model</h2>
-          <ModelField framed v-model="model" label="Model" :none="NO_MODEL" />
-        </section>
+    <section aria-label="Instructions">
+      <h2 class="agent__told">Instructions</h2>
+      <MarkdownField v-model="form.prompt" :rows="5" label="Instructions" placeholder="You are a security reviewer. Look for unchecked input…" />
+    </section>
+    <div class="group agent__settings"><div class="rows">
+      <div class="row">
+        <span class="row-main">
+          <span class="row-title">Files</span>
+          <span v-if="readers.length" class="row-help">{{ listed(readers) }} can still read files</span>
+        </span>
+        <AppSegments v-model="form.files" class="row-end" :options="FILES" label="Files" />
       </div>
-      <section v-if="usedBy?.length">
-        <h2>Workflows</h2>
-        <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
-      </section>
-    </div>
+      <div class="row">
+        <span class="row-main"><span class="row-title">Model</span></span>
+        <span class="row-end"><ModelField small v-model="model" label="Model" :none="NO_MODEL" /></span>
+      </div>
+      <div v-if="usedBy?.length" class="row">
+        <span class="row-main"><span class="row-title">Workflows</span></span>
+        <span class="agent__used"><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></span>
+      </div>
+    </div></div>
     <template v-if="slug" #runs><TaskRuns :runs="runsOfAgent(tasks.tasks, slug)" /></template>
   </DefinitionPage>
 </template>
 
 <style scoped>
-.agent {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.agent h2 {
-  margin: 0 0 6px;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
-}
-.agent p {
-  margin: 0;
+.agent__told {
+  margin: 0 0 8px;
   font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
 }
-.agent .agent__reads {
-  margin-top: 6px;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
+.agent__settings {
+  margin-top: 16px;
 }
-.agent__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px 32px;
-}
-.agent__choices > section:last-child {
-  flex: 1 1 220px;
-  max-width: 320px;
+.agent__used {
+  text-align: right;
 }
 </style>

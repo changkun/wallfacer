@@ -11,6 +11,7 @@ import DeploymentRow from './DeploymentRow.vue';
 import type { Page } from './facts';
 import FailedRelease from './FailedRelease.vue';
 import { needsOf } from './needs';
+import ShippingSection from './ShippingSection.vue';
 
 const props = defineProps<{ page: Page; /** Nothing while no source is connected. */ production?: State }>();
 defineEmits<{ changed: []; errorsChanged: [] }>();
@@ -20,49 +21,15 @@ const needs = computed(() => needsOf(props.page, props.production));
 </script>
 
 <template>
-  <section v-if="needs.count" class="card needs" aria-label="Waiting">
-    <ul>
-      <AddressDown v-for="d in needs.down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
-      <BranchFailure
-        v-for="{ repository: r, failure } in needs.failing" :key="r.folder"
-        :branch="several ? `${r.branch} of ${r.name}` : r.branch" :folder="r.folder" :failure="failure" @changed="$emit('changed')"
-      />
-      <FailedRelease v-for="{ repository: r, failed } in needs.unreleased" :key="`${r.folder} release`" :failed="failed" :folder="r.folder" :of="several ? r.name : undefined" />
-      <ErrorRow v-for="note in needs.errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('errorsChanged')" />
-      <ComingRow v-for="{ work, repository } in needs.works" :key="`${work.repository} ${work.pull?.number}`" :work="work" :repository="repository" :several="several" @changed="$emit('changed')" />
-      <DeploymentRow v-for="d in needs.deployments" :key="`${d.environment} ${d.commit}`" :deployment="d" />
-    </ul>
-  </section>
+  <ShippingSection v-if="needs.count" title="Waiting">
+    <AddressDown v-for="d in needs.down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
+    <BranchFailure
+      v-for="{ repository: r, failure } in needs.failing" :key="r.folder"
+      :branch="several ? `${r.branch} of ${r.name}` : r.branch" :folder="r.folder" :failure="failure" @changed="$emit('changed')"
+    />
+    <FailedRelease v-for="{ repository: r, failed } in needs.unreleased" :key="`${r.folder} release`" :failed="failed" :folder="r.folder" :of="several ? r.name : undefined" />
+    <ErrorRow v-for="note in needs.errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('errorsChanged')" />
+    <ComingRow v-for="{ work, repository } in needs.works" :key="`${work.repository} ${work.pull?.number}`" :work="work" :repository="repository" :several="several" @changed="$emit('changed')" />
+    <DeploymentRow v-for="{ folder, deployment: d } in needs.deployments" :key="`${folder} ${d.environment} ${d.commit}`" :folder="folder" :deployment="d" />
+  </ShippingSection>
 </template>
-
-<style scoped>
-/* Its frame stands outside of the edge that its text has with the rest of the page. */
-.needs {
-  --side: 16px;
-  margin: 0 calc(-1 * var(--side)) 26px;
-  box-shadow: var(--sh-2);
-}
-.needs ul {
-  margin: 0;
-  padding: 4px var(--side);
-  list-style: none;
-}
-.needs ul > :deep(* + *) {
-  box-shadow: 0 -1px var(--rule);
-}
-.needs :deep(.ship-row) {
-  margin: 0 calc(-1 * var(--side));
-  padding: 2px var(--side);
-  border-radius: 0;
-}
-@media (max-width: 720px) {
-  .needs {
-    --side: 10px;
-  }
-}
-/* What the person does first is the one button of the page. */
-.needs ul > :deep(:first-child .btn.lead) {
-  background: var(--ink);
-  color: var(--bg);
-}
-</style>

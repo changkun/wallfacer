@@ -44,14 +44,14 @@ const used = (s: Spending) => `${tokens(s.tokens)} tokens${s.usd && s.unpriced ?
     </template>
     <LoadState :of="spending" failed="The spending could not be loaded.">
       <div v-for="m in spent" :key="m.id" class="row">
-        <div class="row-main">
+        <div class="row-main in-line">
           <span class="row-title">{{ m.name }}</span>
           <span class="row-help">{{ used(m.of) }}</span>
         </div>
         <span class="row-end amount">{{ amount(m.of) }}</span>
       </div>
       <div v-if="spent.length > 1" class="row">
-        <div class="row-main">
+        <div class="row-main in-line">
           <span class="row-title">Total</span>
           <span class="row-help">{{ used(all) }}</span>
         </div>

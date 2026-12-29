@@ -24,7 +24,7 @@ The choice stays when you come back, for each workspace. A link to a task or a c
 
 ## Moving something
 
-An open task, spec, chat or note shows its project. Choose another one there, and it moves. A spec takes the specs below it along, and a task its chat. The project of a routine is in its form.
+An open spec, chat or note shows its project, and an open task has it under **Details**. Choose another one there, and it moves. A spec takes the specs below it along, and a task its chat. The project of a routine is in its form.
 
 Work that has begun goes on after a move.
 

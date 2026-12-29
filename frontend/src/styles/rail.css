@@ -1,7 +1,8 @@
 /* --- Rail ---
-   The console rail lies on the deep ground with no border; the main card beside
-   it has the hairline. Its rows are 28px high, a plain icon and a name in medium
-   weight and the second grey; the page that is open has a fill and the full ink.
+   The rail lies on the deep ground, which alone tells it from the page. Everything in it is
+   a row of one height with one line for the marks and one for the words: the workspace, the
+   search, the pages, what runs and the menu at the foot. The page that is open has a fill
+   and the full ink.
    See specs/shared/console-redesign/shell.md. */
 .app-rail {
   position: relative;
@@ -58,22 +59,21 @@
 .rail-group {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .nav-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap-inline);
   width: 100%;
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: var(--h-control);
+  padding: 0 var(--row-reach);
   border: none;
   border-radius: var(--r-sm);
   background: transparent;
   color: var(--ink-2);
   font: inherit;
   font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -89,6 +89,7 @@
 .nav-btn.active {
   background: none;
   color: var(--ink);
+  font-weight: var(--fw-medium);
 }
 .nav-ico {
   display: flex;
@@ -108,7 +109,7 @@
 }
 .nav-key {
   flex: none;
-  font-size: var(--fs-10);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .app-rail--fold .nav-btn {
@@ -120,6 +121,11 @@
   position: absolute;
   top: 1px;
   left: calc(50% + 4px);
+}
+/* A number grows to the left. Beyond the edge of the entry it would let the pages scroll sideways. */
+.app-rail--fold .page-sign--count {
+  right: 0;
+  left: auto;
 }
 /* what runs: it stays in sight above the account, and scrolls when much runs at once */
 .app-rail > .running {

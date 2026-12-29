@@ -113,7 +113,7 @@ const groups = computed(() => [
   display: block;
   overflow: hidden;
   color: var(--ink);
-  line-height: 18px;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

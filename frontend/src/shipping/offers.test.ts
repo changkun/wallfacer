@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Shipping, ShippingProposal } from '../api/types.gen';
-import { aWorkspace, control, field, fill, openWorkspace, press, serve, settle, stores, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { aWorkspace, control, field, fill, openWorkspace, press, serve, settle, stores, wordsOf, type Answers } from '../../tests/page';
 import { choose } from '../../tests/projects';
 import { showSettings } from '../../tests/settings';
 import { aPage, aRepository, commit, openShipping as open } from '../../tests/shipping';
@@ -21,7 +21,7 @@ async function openSettings<Call extends string>(answers: Answers<Call>, folders
   await showSettings(pinia, 'shipping', 'one');
   return server;
 }
-const heading = () => textsIn(document.querySelector('h1')!);
+const heading = () => wordsOf(document.querySelector('section[aria-label="Commits"] h2')!);
 const FIRST = { proposals: [proposal('app')], undecided: true };
 
 test('the first time, what was found is one row below the heading, and a press takes it', async () => {
@@ -83,7 +83,7 @@ const unset = (over: Parameters<typeof aRepository>[0] = {}) => aPage({ reposito
 
 test('where nothing was found and nothing is chosen, a press begins the setup', async () => {
   const server = await open(unset(), { 'GET /shipping/proposals': { proposals: [], undecided: true }, 'PUT /api/workspaces/one': SAVED });
-  expect([heading(), wordsOf(document.querySelector('.standing__about')!)]).toEqual(['No releases yet', '2 tasks on main']);
+  expect(heading()).toBe('Commits');
   await press('Set up…');
   expect(() => control('Set up…')).toThrow();
   await choose('Release', /^Tag/);
@@ -93,7 +93,7 @@ test('where nothing was found and nothing is chosen, a press begins the setup', 
 
 test('once a person has chosen, a repository without releases has its commits only', async () => {
   await open(unset(), { 'GET /shipping/proposals': { proposals: [] } });
-  expect(document.querySelector('.standing')).toBeNull();
+  expect(heading()).toBe('Commits');
   expect(() => control('Set up…')).toThrow();
   expect(control('New logo')).toBeTruthy();
 });

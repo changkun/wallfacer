@@ -29,6 +29,8 @@ export interface Turn {
   answer: string;
   failure: Failure | null;
   usage: Usage | null;
+  /** How many tokens it has used so far. */
+  used: number;
   /** The model that the agent was started with, and the one that wrote the last words. */
   startedWith: string;
   model: string;
@@ -38,7 +40,7 @@ export interface Turn {
   complete: boolean;
 }
 
-export const nothingYet = (): Turn => ({ steps: [], answer: '', failure: null, usage: null, startedWith: '', model: '', now: NOT_BEGUN, complete: false });
+export const nothingYet = (): Turn => ({ steps: [], answer: '', failure: null, usage: null, used: 0, startedWith: '', model: '', now: NOT_BEGUN, complete: false });
 
 const OPEN = '<task-prompt>';
 const CLOSE = '</task-prompt>';
@@ -109,6 +111,7 @@ export function createTurnReader(): TurnReader {
       answer: withoutPromptMarks(events.answer()),
       failure, usage, startedWith, model, complete,
       now: events.now(),
+      used: events.used(),
     }),
   };
 }

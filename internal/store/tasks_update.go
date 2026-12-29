@@ -95,7 +95,7 @@ func (s *Store) setStatus(id uuid.UUID, fn func(t *Task) error) error {
 	if err != nil {
 		return err
 	}
-	if t.Status == TaskStatusDone {
+	if t.Status == TaskStatusDone && !t.IsPart() { // the task has one for its parts too
 		s.buildAndSaveSummary(*t)
 		if s.OnDone != nil {
 			go s.OnDone(deepCloneTask(t))
@@ -163,8 +163,8 @@ func (s *Store) buildAndSaveSummary(task Task) {
 		DurationSeconds:          duration,
 		ExecutionDurationSeconds: execDuration,
 		TotalTurns:               task.Turns,
-		TotalCostUSD:             task.Usage.CostUSD,
-		ByActivity:               task.UsageBreakdown,
+		TotalCostUSD:             task.Spent().CostUSD,
+		ByActivity:               s.spentByActivity(&task),
 		PhaseCount:               phaseCount,
 		FailureCategory:          task.FailureCategory,
 	}
@@ -176,18 +176,17 @@ func (s *Store) buildAndSaveSummary(task Task) {
 
 // UpdateTaskTitleGenerating publishes whether a title agent is running.
 func (s *Store) UpdateTaskTitleGenerating(_ context.Context, id uuid.UUID, generating bool) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.TitleGenerating = generating
-		return nil
-	})
+	return s.annotate(id, func(t *Task) { t.TitleGenerating = generating })
 }
 
 // UpdateTaskTitle sets a task's display title.
 func (s *Store) UpdateTaskTitle(_ context.Context, id uuid.UUID, title string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.Title = title
-		return nil
-	})
+	return s.annotate(id, func(t *Task) { t.Title = title })
+}
+
+// LeaveUndescribed notes that nobody could write what the task lacks, see [Task.Undescribed].
+func (s *Store) LeaveUndescribed(_ context.Context, id uuid.UUID) error {
+	return s.annotate(id, func(t *Task) { t.Undescribed = true })
 }
 
 // UpdateTaskTurns updates only the turn counter for a task, leaving all other
@@ -225,7 +224,7 @@ func (s *Store) UpdateTaskSession(_ context.Context, id uuid.UUID, sessionID str
 // and records the contribution under the named sub-agent in UsageBreakdown.
 // agent should be one of the SandboxActivity constants.
 func (s *Store) AccumulateSubAgentUsage(_ context.Context, id uuid.UUID, agent SandboxActivity, delta TaskUsage) error {
-	return s.mutateTask(id, func(t *Task) error {
+	return s.annotate(id, func(t *Task) {
 		t.Usage.Add(delta)
 		if t.UsageBreakdown == nil {
 			t.UsageBreakdown = make(map[SandboxActivity]TaskUsage)
@@ -233,7 +232,6 @@ func (s *Store) AccumulateSubAgentUsage(_ context.Context, id uuid.UUID, agent S
 		prev := t.UsageBreakdown[agent]
 		prev.Add(delta)
 		t.UsageBreakdown[agent] = prev
-		return nil
 	})
 }
 
@@ -252,7 +250,7 @@ func (s *Store) MoveTask(_ context.Context, id uuid.UUID, after *uuid.UUID) erro
 
 	var backlog []Task
 	for taskID := range s.tasksByStatus[TaskStatusBacklog] {
-		if t := s.tasks[taskID]; t != nil && !t.Archived {
+		if t := s.tasks[taskID]; t != nil && !t.Archived && !t.IsPart() {
 			backlog = append(backlog, deepCloneTask(t))
 		}
 	}
@@ -374,8 +372,13 @@ func (s *Store) UpdateTaskEnvironment(_ context.Context, id uuid.UUID, env Execu
 
 // ResetTaskForRetry puts a task that ended back in the backlog because a person
 // asked for it, and grants it a new round of automatic retries. freshStart
-// makes the next run begin without the session and the worktree of the last.
-func (s *Store) ResetTaskForRetry(_ context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
+// makes the next run begin without the session, the worktree and the parts of the last.
+func (s *Store) ResetTaskForRetry(ctx context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
+	if freshStart {
+		if err := s.DropParts(ctx, id); err != nil {
+			return err
+		}
+	}
 	err := s.startOver(id, func(t *Task) error {
 		t.startOver(newPrompt, freshStart)
 		t.AutoRetryCount = 0
@@ -458,13 +461,24 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.Steps, t.Hooks = nil, nil
 	t.Turns = 0
 	t.CommitHashes = nil
-	t.BaseCommitHashes = nil
+	if !t.IsPart() || freshStart { // the work of a part stays on the commit of its lead
+		t.BaseCommitHashes = nil
+	}
+	if t.IsPart() {
+		t.Part.Returns = 0
+	}
 	// What people said is still to be read; the rest was about the work that is
-	// given up.
+	// given up. What has become of the parts is told again.
+	for _, m := range t.Inbox {
+		if m.About == AboutParts {
+			t.untell(m)
+		}
+	}
 	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })
 	t.Asked = nil
 	t.HookRounds, t.Alone = 0, 0
 	if freshStart {
+		t.Plan = nil
 		t.Evidence, t.Unchanged = evidence.Count{}, false
 		t.Conversations = nil
 		t.WorktreePaths = nil
@@ -476,10 +490,18 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 
 // SetTaskArchived sets the archived flag on a task.
 func (s *Store) SetTaskArchived(_ context.Context, id uuid.UUID, archived bool) error {
-	return s.mutateTask(id, func(t *Task) error {
+	if err := s.mutateTask(id, func(t *Task) error {
 		t.Archived = archived
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, part := range partsIn(s.tasks, id) { // whoever has left them out with their task needs them again
+		s.notify(part, false)
+	}
+	return nil
 }
 
 // UpdateRoutineSchedule sets the routine's fixed-interval schedule in place of the

@@ -51,7 +51,10 @@ function choose(id: string) {
 }
 .project-menu > span {
   overflow: hidden;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* The line is as high as its letters, which cuts the ends of some. */
+  line-height: 1.4;
 }
 </style>

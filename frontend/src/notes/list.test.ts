@@ -39,8 +39,8 @@ it('lists the notes by day, with what is left to do', async () => {
   expect(days()).toEqual([['Tuesday', 'Dec 22'], ['Monday', 'Dec 21']]);
   expect(rows()[0]).toContain('Recording of Dec 22, 15:30');
   expect(rows()[0]).toContain('Summarizing');
-  expect(rows()[1]).toMatch(/^Retro ?2 proposals.*Anna and 2 others · We agreed\.$/);
-  expect(control(/^Retro/).getAttribute('href')).toBe('/notes/b');
+  expect(rows()[1]).toMatch(/^\d+:00 [AP]M ?Retro ?2 proposals ?Anna and 2 others · We agreed\.$/);
+  expect(control(/Retro/).getAttribute('href')).toBe('/notes/b');
 });
 
 it('says that there are none, and never so when they could not be loaded', async () => {
@@ -93,7 +93,7 @@ it('makes a note of what is written at the top, and stays there', async () => {
 it('has one dark button: Record, and Save once something is written', async () => {
   aBrowserWithSound();
   await open({ 'GET /notes': { notes: [] } });
-  const dark = () => [...document.querySelectorAll<HTMLElement>('.btn:not(.quiet, .ghost), .solid')].map(wordsOf);
+  const dark = () => [...document.querySelectorAll<HTMLElement>('.btn:not(.quiet, .ghost), .solid')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
   expect(dark()).toEqual(['Record']);
   await fill(field('New note'), 'Ship it');
   expect(dark()).toEqual(['Save']);
@@ -157,7 +157,7 @@ it('has the ways to begin a note at the foot of a phone, with Record at its end'
   expect(fieldAtFoot()).toBe(field('New note'));
   const buttons = () => atFoot().flatMap((e) => [...e.querySelectorAll('button')]).map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
   expect(fieldAtFoot()!.closest('.md-field')!.textContent).toContain('Write a note…');
-  expect(buttons()).toEqual(['Transcript', 'Record']);
+  expect(buttons()).toEqual(['Insert', 'Transcript', 'Record']);
   await press('Transcript');
   expect(dialog().textContent).toContain('New note');
   await press('Close');

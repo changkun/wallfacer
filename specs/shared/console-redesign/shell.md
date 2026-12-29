@@ -37,8 +37,11 @@ flowchart LR
 ## Rail
 
 Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
-remembered. It lies on the ground of the window, and its rows have an icon, a name
-and no frame. The row of the open page has a fill, also when the rail is folded.
+remembered. It lies on the ground of the window. Everything in it is a row of one height without
+a frame, with one line for the marks and one for the words: the workspace, the search, the pages,
+what runs and the menu at the foot. The branch is lower and paler, because it belongs to the
+workspace above it. The row of the open page has a fill, also when the rail is folded, and is the
+only one of the pages in medium weight.
 From top to bottom:
 
 - **The workspace** (`WorkspaceMenu.vue`) with the state of the connection, and
@@ -85,7 +88,8 @@ it only. The numbers and dots are those of the rail. The top bar has no menu but
 there once.
 
 **More is a sheet that comes from there** (`MoreSheet.vue`), under the thumb that opened it. It
-has what the bar has not, and nothing twice: the workspace with its branches, what runs, the
+has what the bar has not, and nothing twice. The workspace is its title, a button that opens the
+menu of workspaces, and below are its branches, what runs, the
 other pages, a newer version, the account where the server has a sign-in, and at its foot the search. The
 pages are entries like those of the bar (`PageTile.vue`), each with one press, also Settings and
 Docs, which the rail has in a menu. While the page shows one thing and the bar is away, the
@@ -96,8 +100,9 @@ the page or the workspace. "Open folder" of the search opens it with the menu of
 `useOneThing(() => …)` (`ui/bar.ts`) with the way back from it, `{ label, to }`, or with `true`
 when it is in no list. The bar at the foot is gone then, and `PageBar` has the way back as an
 arrow at the left. An open chat, spec, file, note, commit, review, agent and workflow do so. A
-drawing and an open terminal are in no list: the menu button stands at the top there. An open
-task is a dialog over the whole window, with the arrow in the place of the cross.
+drawing and an open terminal are in no list: the menu button stands at the top there. What lies over
+its page, as an open task does, says so with `over`: the bar has the way back at every width then,
+with the name of the page below in place of its own.
 
 While the keyboard is up (`lib/keyboard.ts`) the bar moves out of the window and keeps its
 place, so nothing on the page moves.
@@ -114,17 +119,20 @@ its content where the page has it.
 
 | `as` | What | When it is away |
 |---|---|---|
-| `field` | what a person writes in: a note, a message, a comment, the text of a task | while another field was asked for later; `leave` gives it a way out |
+| `field` | what a person writes in: a note, a message, a comment | while another field was asked for later; `leave` gives it a way out |
 | `step` | the main step of what is open, such as "Merge", above the field | while somebody writes |
 | `button` | the first step of a list (`FootButton.vue`), a round button over its end | while one thing is open, and with the keyboard |
 
 The place sets `--foot-room` to its own height, so what is behind it ends above it. At rest a
-field is one line: its placeholder, **+** (`adds` of `MarkdownField`) and the microphone. It
-grows to 40% of what is seen, and has the tools behind **Aa**. `SendButton.vue` is round there. A
-text that is a page of its own, such as a note, a file or a routine, stays in the page (`stays`). `inspect.mjs` fails on a field for something new in the upper half.
+field is one line: **+**, its placeholder and the microphone
+([Text fields](text-fields.md#the-shape)). It grows to 40% of what is seen. A
+text that is a page of its own, such as a note or a file, stays in the page (`stays`). A sheet needs
+no place for its field, because it lies at the foot itself ([a new
+task](agents-move-the-work.md#a-new-task)). `inspect.mjs` fails on a field for something new in the upper half.
 
 **A search or a filter is no field in a tight bar** but an icon that opens one over the bar
-(`BarSearch.vue`).
+(`BarSearch.vue`). Where the bar has room it is a word among the other tools, without a frame, and
+gets a ground and its width while somebody searches (`SearchField.vue`).
 
 **What a finger presses is 40px high.** `--touch` is 40px below 860 px and 0 above. A row takes
 `min-height: max(28px, var(--touch))`; what must stay small to look at has the class `.reach`,
@@ -135,7 +143,8 @@ class ([Shape](tokens-and-primitives.md#shape)).
 
 It is `--h-topbar` high and frosted: the page begins at the upper edge of the card
 and scrolls beneath it. It is one line, and the only bar of a page. `ui/PageBar.vue`
-draws it, here and on the console of a server. From left to right:
+draws it, here and on the console of a server, whose frame (`server/ServerApp.vue`) is itself
+what scrolls. From left to right:
 
 | Place | What is there |
 |---|---|
@@ -169,8 +178,7 @@ or no room (`off`), the part stands where the page has it.
 
 It is the one way from a page to the chat. A page with something open that can go
 with a message calls `useSubject` (`chat/subject.ts`), and the button then opens the
-window with that attached. It is a chip below the text of the message that one press
-removes. In a window that is open already, the field offers to attach it. So no page
+window with that attached. Its name is under the field, and one press removes it. In a window that is open already, the field offers to attach it. So no page
 has a button of its own with the icon of the chat.
 
 ## Search
@@ -219,11 +227,12 @@ letters counts only where a word begins (`lib/wordPlace.ts`), for finding and fo
 of a task, the path of a spec, the section of a page of the docs. A task has the
 mark of its state in place of the icon, and the state in words in the context;
 under a heading that says the state, the context says why it has it. The words of
-the text are marked in the name, and a match outside the name shows its place on a
-second line, without the marks of Markdown. The pointer and the arrows choose a row,
+the text are marked in the name, and a match outside the name shows its place in what is left of
+the line, without the marks of Markdown. So every row is one line, and the list does not
+jump between two heights. The pointer and the arrows choose a row,
 and a press anywhere on it opens it. The chosen one has a button for the menu of its
 other actions; on a phone it has none, since the opened thing has them. There the
-context stands below the name.
+context and the place of the match are a second line below the name.
 
 **Keys.** The focus stays in the field.
 

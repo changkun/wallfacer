@@ -51,7 +51,7 @@ const proposing = useAction(async (shipping: SuggestedShipping | null) => {
     </LoadState>
     <template v-if="owner && answer.data.value" #foot>
       <span class="standing">{{ !proposed ? 'Not suggested' : isNew ? 'Unsaved changes' : 'Suggested' }}</span>
-      <button v-if="proposed" type="button" class="btn quiet" :disabled="proposing.busy()" @click="proposing.run(null)">Remove</button>
+      <button v-if="proposed" type="button" :class="['btn quiet', { 'at-end': !isNew }]" :disabled="proposing.busy()" @click="proposing.run(null)">Remove</button>
       <button v-if="isNew" type="button" class="btn quiet lead" :disabled="proposing.busy()" @click="proposing.run(written)">Suggest</button>
     </template>
   </SettingsCard>

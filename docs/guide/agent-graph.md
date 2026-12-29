@@ -4,9 +4,9 @@ An **agent** has instructions, a model, and a rule for what it does with files. 
 
 ![The page Agents](images/agents.png)
 
-The workflow at the top, marked **Default**, takes your new tasks. A task goes from one agent to the next and comes to you at the end. Beside each agent stands the task that it works on now, and beside **You** the one that waits for you. A press on a task opens it.
+The workflow at the top, marked **Default**, takes your new tasks. The line beside its name has its agents in the order in which they work; at the end the task comes to you. Below it are the tasks that are on their way, each with the agent that works on it now, or **You** when it waits for you. A press on a task opens it.
 
-Below are your other workflows, and then your own agents. At the end of a row stands how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow or the agent.
+Then come your other workflows, and your own agents. At the end of a row stands how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow or the agent.
 
 ## Your first own workflow
 
@@ -18,16 +18,30 @@ Below are your other workflows, and then your own agents. At the end of a row st
 
 The page shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
-## The built-in workflow
+## The built-in workflows
 
-**Implement** is one agent that does the work and shows how it has checked it. The step is called **Implementation**, and it has nothing of its own to set up:
+**Implement** is one agent that does the work and shows how it has checked it. **Implement in parts** is one agent that can have others do parts of the work. The step is called **Implementation** in both, and it has nothing of its own to set up:
 
 - **Model** is the one of the task. If the task has none either, it is the [default model](configuration.md#models). A press on the row opens that setting.
 - **Instructions** are those in your folders: `AGENTS.md` or `CLAUDE.md`, which a press opens. The programs that run agents read them by themselves.
 
-The workflow stays as it is; **Duplicate** gives you one that you can change. **Implementation** can be a step of every workflow, and shows the same there. For an agent with a model or instructions of its own, [make one](#making-an-agent) and put it in its place.
+Both workflows stay as they are; **Duplicate** gives you one that you can change. **Implementation** can be a step of every workflow, and shows the same there. For an agent with a model or instructions of its own, [make one](#making-an-agent) and put it in its place.
 
 New tasks run **Implement**. To have other agents look at the work before it is merged, you need no other workflow: set a [review](workspaces.md#review) in the workspace. To give tasks another workflow, open it and choose **Default** in its menu. This is for the workspace that is open, and for tasks that you make from then on.
+
+### Work in parts
+
+A large task often has parts that do not depend on each other. With **Implement in parts**, the agent of the task can give them to other agents, which work at the same time. It decides itself whether to split the work and how; a small task it does alone.
+
+- Each part has an agent and a copy of the files of its own. How many work at the same time is set under [**Parallel**](workspaces.md).
+- A part that changes files is reviewed by another agent, whatever is set for the review of tasks. Then its changes are put together with those of the others. An agent whose changes do not fit resolves the conflict itself.
+- The agent of the task goes on when the parts are done, or when one of them has a question. In the end it checks the whole.
+- You write to the agent of the task, as for every other task. It can change the parts, add some or end them.
+- **Stop** stops the agents of all parts.
+
+You get one result to look at, and it is merged as one. What the parts have used counts as cost of the task.
+
+A workflow of your own can do the same: give it a single agent, and choose [**Delegated**](#agents-that-share-out-the-work).
 
 ## The steps of a workflow
 
@@ -61,9 +75,9 @@ A failure ends the run, and the task says why. With **Optional**, the next agent
 
 ### Agents that share out the work
 
-**Order** above the steps has two other ways beside **Sequence**:
+**Order**, beside the heading **Steps**, has two other ways beside **Sequence**:
 
-- **Delegated.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
+- **Delegated.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to. Without others, it can [split the work into parts](#work-in-parts).
 - **Handoffs.** Every agent can ask another one, and gets its answer. **Limit** is how often one can ask the next before an answer has come.
 
 They work one after the other, because they share one copy of the files. In one run, work is handed on at most 20 times. If you know the order beforehand, a fixed order is faster and costs less.

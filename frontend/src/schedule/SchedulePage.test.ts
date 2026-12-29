@@ -4,7 +4,7 @@ import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, s
 import { aTask, toTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
-import { addDays, dateField, startOfDay, startOfWeek, withOffset } from '../lib/days';
+import { addDays, dateField, startOfDay, startOfWeek, withOffset, zoneHere } from '../lib/days';
 import { date, time, times, weekday } from '../lib/format';
 import { readPermission } from '../lib/notifications';
 import { useTaskStore } from '../stores/tasks';
@@ -72,7 +72,8 @@ test('a task that is paused says so, by the limit of its own workspace', async (
   useWorkspacesStore().workspaces = [called('one', 'Parser'), { ...called('two', 'Website'), turns_alone: 3 }];
   const paused = aTask({ status: 'waiting', alone: 3, inbox: [toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2' }, asks: true })] });
   await open([], { 'GET /api/day': { ...NOTHING, waiting: [anItem({ title: 'In one', task: paused }), anItem({ workspace: 'two', title: 'In two', task: paused })] } satisfies Day });
-  expect(wordsOf(group('Waiting')!)).toMatch(/In one.*Ready to review · Parser.*In two.*Paused after 3 turns · Website/);
+  await press(/^Waiting/);
+  expect(wordsOf(group('Waiting')!)).toMatch(/In one ?Ready to review · Parser · 2h ago ?In two ?Paused after 3 turns · Website · 2h ago$/);
 });
 
 test('on a phone a row of the agenda has the start and the name', async () => {
@@ -99,7 +100,7 @@ test('a day of the agenda has no year, also when the next one begins', async () 
 const merged = (n: number) => Array.from({ length: n }, (_, i) => anItem({ title: `Change ${i + 1}`, text: '', path: `/board?task=l${i + 1}`, task: undefined }));
 const glyphs = (of: Element) => [...of.querySelectorAll<SVGElement>('.glyph')].map((g) => g.style.color);
 
-test('beside the agenda is what waits for the person in any workspace, with the state and the words of the board, and it opens there', async () => {
+test('above the agenda is what waits for the person in any workspace, with the state and the words of the board, and it opens there', async () => {
   useWorkspacesStore().workspaces = [called('one', 'Parser'), called('two', 'Website')];
   const { server, router } = await open([], {
     'POST /api/workspaces/two/open': aWorkspace('two', ['/srv/app']),
@@ -109,28 +110,31 @@ test('beside the agenda is what waits for the person in any workspace, with the 
       landed: merged(5),
     } satisfies Day,
   });
-  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting ?3 ?Add a search ?2h ago ?Agent error · Parser ?Fix the header ?2h ago ?Ready to review · Website ?shop.example is down ?2h ago ?No response · Parser$/);
-  expect(glyphs(group('Waiting')!)).toEqual(['var(--err)', 'var(--warn)', 'var(--warn)']);
+  expect([wordsOf(group('Waiting')!), wordsOf(group('Merged')!)]).toEqual([expect.stringMatching(/^Waiting ?3$/), expect.stringMatching(/^Merged ?5$/)]);
   expect(group('Proposals')).toBeNull();
-  expect(glyphs(group('Merged')!)).toEqual(['var(--ok)', 'var(--ok)', 'var(--ok)']);
-  await press('All');
-  expect(wordsOf(group('Merged')!)).toContain('Change 5');
+  await press(/^Waiting/);
+  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting ?3 ?Add a search ?Agent error · Parser · 2h ago ?Fix the header ?Ready to review · Website · 2h ago ?shop.example is down ?No response · Parser · 2h ago$/);
+  expect(glyphs(group('Waiting')!)).toEqual(['var(--warn)', 'var(--err)', 'var(--warn)', 'var(--warn)']);
+  await press(/^Merged/);
+  expect(glyphs(group('Merged')!)).toEqual(Array(6).fill('var(--ok)'));
   await press(/Fix the header/);
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t2');
   expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
 });
 
-test('one more than fits is there at once, as a button would take its place', async () => {
+test('what waits is put away by a second press', async () => {
   await open([], { 'GET /api/day': { ...NOTHING, landed: merged(4) } });
+  await press(/^Merged/);
   expect(wordsOf(group('Merged')!)).toContain('Change 4');
-  expect(document.body.textContent).not.toMatch(/All$/);
+  await press(/^Merged/);
+  expect(wordsOf(group('Merged')!)).toMatch(/^Merged ?4$/);
 });
 
 const DECIDE: Day = { ...NOTHING, to_decide: [anItem({ title: 'Planning', text: '2 proposals', task: undefined })] };
 test('the only workspace does not say its name', async () => {
   useWorkspacesStore().workspaces = [called('one', 'Parser')];
   await open([], { 'GET /api/day': DECIDE });
-  expect(wordsOf(group('Proposals')!)).toMatch(/^Proposals ?1 ?Planning ?2h ago ?2 proposals$/);
+  expect(wordsOf(group('Proposals')!)).toMatch(/^Planning ?2 proposals · 2h ago$/);
 });
 
 test('on a phone what waits is above the agenda with it, several of a kind in one row', async () => {
@@ -152,9 +156,9 @@ test('the week has the events alone', async () => {
   expect(group('Proposals')).toBeNull();
 });
 
-test('an event of the agenda opens beside its row, over what waits', async () => {
+test('an event of the agenda opens beside its words, and what waits stays', async () => {
   await open([anEvent(), anEvent({ uid: 'e2', id: 'e2', title: 'Dinner' })], { 'GET /api/day': DECIDE });
-  lies({ '.agenda-row': { left: 100, top: 60, width: 500, height: 40 }, '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
+  lies({ '.agenda-row__what': { left: 100, top: 60, width: 500, height: 40 }, '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
   await press(/Review/);
   expect(details().getAttribute('aria-label')).toBe('Review');
   expect([panel().left, panel().top]).toEqual(['604px', '60px']);
@@ -244,15 +248,15 @@ test('what happens at an event is switched on one by one, and its task is saved 
     'PUT /api/schedule/plan': (sent: EventPlan) => { plan = sent; return null; },
   });
   await press(/Review/);
-  await press('Brief');
-  await press('Note');
-  await press('Summary');
-  await press('Note');
-  expect(control('Note').getAttribute('aria-checked')).toBe('false');
+  await press('Write brief');
+  await press('Create note');
+  await press('Write summary');
+  await press('Create note');
+  expect(control('Create note').getAttribute('aria-checked')).toBe('false');
   expect(plan).toEqual({ calendar: 'own', uid: 'e1', workspace: 'one', prepare: true, write_up: true });
 
   const before = server.sent('PUT /api/schedule/plan').length;
-  await press('Agent');
+  await press('Start task');
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
   expect(server.sent('PUT /api/schedule/plan')).toHaveLength(before);
@@ -260,9 +264,21 @@ test('what happens at an event is switched on one by one, and its task is saved 
   expect(plan).toMatchObject({ prepare: true, task: 'Collect the open questions.' });
   expect(() => control('Save')).toThrow();
 
-  await press('Agent');
+  await press('Start task');
   expect(plan).not.toHaveProperty('task');
   expect(() => field('Prompt')).toThrow();
+});
+
+test('an event names its calendar only when there is another one', async () => {
+  const only = { calendars: CALENDARS.slice(0, 1), events: [anEvent({ place: 'Room 4' })], problems: [] } satisfies Schedule;
+  await open([], { 'GET /api/schedule': only });
+  await press(/Review/);
+  expect(wordsOf(details())).toMatch(/Room 4 ?Note/);
+});
+test('an event names its calendar beside others', async () => {
+  await open([anEvent({ calendar: 'work', place: 'Room 4' })]);
+  await press(/Review/);
+  expect(wordsOf(details())).toMatch(/Room 4 ?Work ?Note/);
 });
 
 const taskShown = () => details().querySelector<HTMLElement>('[aria-label="Task"]');
@@ -272,11 +288,11 @@ test('an event shows the task that was started at it, in place of what to start'
   const begun = anEvent({ plan, start: withOffset(Date.now() - 600_000), end: withOffset(Date.now() + 3_600_000) });
   const { router } = await open([begun, anEvent({ uid: 'e2', title: 'Other', plan: { ...plan, uid: 'e2' } })], {}, { tasks: [from(begun)] });
   await press(/Other/);
-  expect(control('Agent', details())).toBeTruthy();
+  expect(control('Start task', details())).toBeTruthy();
   expect(taskShown()).toBeNull();
   await press(/Review/);
-  expect(control('Note', details())).toBeTruthy();
-  expect(() => control('Agent', details())).toThrow();
+  expect(control('Create note', details())).toBeTruthy();
+  expect(() => control('Start task', details())).toThrow();
   expect(wordsOf(taskShown()!)).toBe('TaskRunningUpdate the numbers');
   await press(/Update the numbers/, details());
   expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
@@ -288,15 +304,15 @@ test('one of a series shows its task, and what to start at the others', async ()
   await open([event], {}, { tasks: [aTask({ id: 't1', title: 'Numbers of today', from_event: { ...event, title: 'Review' } })] });
   await press(/Review/);
   expect(wordsOf(details())).toContain('Numbers of today');
-  expect(control('Agent', details())).toBeTruthy();
+  expect(control('Start task', details())).toBeTruthy();
   await press('Event');
-  expect(() => control('Agent', details())).toThrow();
+  expect(() => control('Start task', details())).toThrow();
 });
 
 test('the text of a task is kept when it cannot be saved', async () => {
   await open([anEvent()], { 'PUT /api/schedule/plan': new Refusal(500, 'The disk is full.') });
   await press(/Review/);
-  await press('Agent');
+  await press('Start task');
   await fill(field('Prompt'), 'Collect the open questions.');
   await press('Save');
   expect(textIn(field('Prompt'))).toBe('Collect the open questions.');
@@ -309,13 +325,26 @@ test('nothing is offered to happen at an event that is over, except when it take
   await router.push(`/schedule?event=e1&at=${encodeURIComponent(over.start)}`);
   await settle();
   expect(details().getAttribute('aria-label')).toBe('Once');
-  expect(() => control('Brief')).toThrow();
+  expect(() => control('Write brief')).toThrow();
   await router.push(`/schedule?event=e2&at=${encodeURIComponent(over.start)}`);
   await settle();
-  expect(control('Brief')).toBeTruthy();
+  expect(control('Write brief')).toBeTruthy();
 });
 
-test('an event is a sheet at the foot of a phone, with the ways into it first and one place to scroll', async () => {
+test('many people and a long text are folded, so nothing scrolls inside of the window', async () => {
+  const people = Array.from({ length: 9 }, (_, i) => ({ name: `Guest ${i + 1}` }));
+  await open([anEvent({ people, text: `${'Dial in. '.repeat(100)}The last words.` })]);
+  await press(/Review/);
+  const part = (name: string) => details().querySelector<HTMLElement>(`section[aria-label="${name}"]`)!;
+  expect(part('People').querySelectorAll('li')).toHaveLength(6);
+  await press('More', part('People'));
+  expect(part('People').querySelectorAll('li')).toHaveLength(9);
+  expect(wordsOf(part('Description'))).not.toContain('The last words.');
+  await press('More', part('Description'));
+  expect(wordsOf(part('Description'))).toMatch(/The last words\. ?Less$/);
+});
+
+test('an event is a sheet at the foot of a phone, with the ways into it before what is done at it and one place to scroll', async () => {
   windowIs(390);
   const call = 'https://meet.example/x';
   await open([anEvent({ call, place: call, people: [{ name: 'Ada' }] })]);
@@ -323,7 +352,7 @@ test('an event is a sheet at the foot of a phone, with the ways into it first an
   const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(sheet.querySelector('h2')!.textContent).toBe('Review');
   expect(sheet.contains(details())).toBe(true);
-  expect(wordsOf(details())).toMatch(/^Join ?Note ?Automation ?Brief ?Before ?Note ?At start ?Agent ?At start ?Summary ?After ?Reminder/);
+  expect(wordsOf(details())).toMatch(/^Tomorrow, .+ [AP]M ?Wallfacer ?Join ?Note ?Automation ?Write brief ?Before ?Create note ?At start ?Start task ?At start ?Write summary ?After ?Reminder/);
   // The address of its call is not its place as well.
   expect(details().textContent).not.toContain(call);
   await press('Close');
@@ -331,13 +360,23 @@ test('an event is a sheet at the foot of a phone, with the ways into it first an
   expect(document.querySelector('.app-dialog:not([inert])')).toBeNull();
 });
 
-test('on a phone a new event has its reminder in short, so that all options are in one line', async () => {
+test('a new event is a sheet with a row for each of its values, on a phone too', async () => {
   windowIs(390);
   await open([]);
   await press('New event');
-  expect(wordsOf(control('Reminder'))).toBe('10 min');
-  await press('Reminder');
-  expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toContain('10 minutes before');
+  const rows = () => [...document.querySelectorAll('.option__name')].map((name) => name.textContent);
+  expect(rows()).toEqual(['Date', 'Time', 'Repeat', 'Reminder', 'Automation']);
+  // Its button is in the field.
+  expect([...document.querySelectorAll('.sheet-write button')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b as HTMLElement))).toEqual(['Insert', 'Add']);
+  await press('Insert');
+  await press('Location');
+  expect(rows()).toContain('Location');
+  expect(document.activeElement).toBe(field('Location'));
+  // A day has no time, and as many rows.
+  const before = rows().length;
+  await press('All day');
+  expect(rows()).toHaveLength(before);
+  expect(rows()).toContain('Until');
 });
 
 test('the note of an event is opened', async () => {
@@ -447,13 +486,13 @@ test('the week goes to the first day on which a new series takes place', async (
 test('a new entry is left without a question until something is written', async () => {
   await open([]);
   await press('New event');
+  await fill(field('From'), '07:30');
   await press('Task');
-  await fill(field('Time'), '07:30');
   await press('Event');
   await press('Close');
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   await press('New event');
-  await press('Add option');
+  await press('Insert');
   await press('Description');
   await fill(field('Description'), 'Bring the numbers.');
   await press('Close');
@@ -461,6 +500,11 @@ test('a new entry is left without a question until something is written', async 
   useDialogStore().dismiss();
   await settle();
   expect(textIn(field('Description'))).toBe('Bring the numbers.');
+  await fill(field('Description'), '');
+  await press('Task');
+  await fill(field('Prompt'), 'Tidy up.');
+  await press('Close');
+  expect(useDialogStore().active?.title).toBe('Discard changes?');
 });
 
 test('the end of a new event goes along with its start, and one on the next day says so', async () => {
@@ -474,7 +518,7 @@ test('the end of a new event goes along with its start, and one on the next day 
   await fill(field('From'), '16:30');
   expect(textIn(field('To'))).toBe('17:15');
   const dialog = document.querySelector('[role="dialog"]')!;
-  const nextDay = `on ${date(Date.parse('2030-03-05T00:00'))}`;
+  const nextDay = date(Date.parse('2030-03-05T00:00'));
   expect(wordsOf(dialog)).not.toContain(nextDay);
   await fill(field('To'), '16:00');
   expect(wordsOf(dialog)).toContain(nextDay);
@@ -491,8 +535,7 @@ test('the last day of a new event goes along with its first day', async () => {
   await press('New event');
   await fill(field('Title'), 'Fair');
   await fill(field('Day'), '2030-03-04');
-  field('All day').click();
-  await settle();
+  await press('All day');
   await fill(field('Last day'), '2030-03-06');
   await fill(field('Day'), '2030-04-10');
   expect(textIn(field('Last day'))).toBe('2030-04-12');
@@ -507,12 +550,12 @@ test('what happens at a new event is chosen with it', async () => {
   // Work of an agent alone is a task, and what one does at an event has another name.
   expect([...document.querySelectorAll('[role="dialog"] button')].map(wordsOf).filter((name) => name === 'Task')).toHaveLength(1);
   await press('Automation');
-  await press('Brief');
-  await press('Summary');
-  await press('Agent');
+  await press('Write brief');
+  await press('Write summary');
+  await press('Start task');
   expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
-  expect(control('Automation: Brief, Agent, Summary')).toBeTruthy();
+  expect(control('Automation: Brief, Task, Summary')).toBeTruthy();
   await press('Add');
   expect(server.sent('PUT /api/schedule/plan')).toEqual([
     { calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10, prepare: true, write_up: true, task: 'Collect the open questions.' },
@@ -524,7 +567,7 @@ test('nothing is planned for a new event that is over', async () => {
   await press('New event');
   await fill(field('Title'), 'Dentist');
   await press('Automation');
-  await press('Brief');
+  await press('Write brief');
   await fill(field('Day'), '2020-03-04');
   expect(() => control(/^Automation/)).toThrow();
   await press('Add');
@@ -538,10 +581,10 @@ test('what happens at an event is changed together with it', async () => {
   await press(/Review/);
   await press('Edit event');
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-  await press('Automation: Note, Agent', dialog);
+  await press('Automation: Note, Task', dialog);
   const panel = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Automation"]')!;
-  await press('Agent', panel);
-  await press('Brief', panel);
+  await press('Start task', panel);
+  await press('Write brief', panel);
   await press('Save', dialog);
   expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: 'own', uid: 'e1', workspace: 'one', all_day: false, remind: 5, notes: true, prepare: true }]);
 });
@@ -560,29 +603,84 @@ test('an event whose reminder was not saved is not made twice', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
-const dialogTitle = () => document.querySelector('[role="dialog"] h2')!.textContent;
-test('work that is put on the schedule is a task, and again and again a routine', async () => {
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+const dialogTitle = () => dialog().querySelector('h2')!.textContent;
+test('work is put on the schedule in the form of a new task, and what an event has already goes along', async () => {
   const { server } = await open([]);
-  for (const again of [false, true]) {
-    await press('New event');
-    await fill(field('Title'), 'Check the links');
-    await fill(field('Day'), '2030-03-04');
-    await press('Task');
-    await fill(field('Time'), '07:30');
-    await fill(field('Prompt'), 'Look for links that are dead.');
-    if (again) {
-      expect(dialogTitle()).toBe('New task');
-      await press('Repeat');
-      await press('Daily');
-      expect(dialogTitle()).toBe('New routine');
-      // It has no first day, since it runs from now on.
-      expect(() => field('First day')).toThrow();
-    }
-    await press('Add');
-  }
-  const common = { title: 'Check the links', prompt: 'Look for links that are dead.' };
-  expect(server.sent('POST /tasks')).toEqual([{ ...common, scheduled_at: withOffset(Date.parse('2030-03-04T07:30')) }]);
-  expect(server.sent('POST /routines')).toEqual([{ ...common, daily: expect.objectContaining({ at: '07:30' }) }]);
+  await press('New event');
+  await fill(field('Title'), 'Check the links');
+  await fill(field('Day'), '2030-03-04');
+  await fill(field('From'), '07:30');
+  await press('Task');
+  expect([dialogTitle(), textIn(field('Prompt'))]).toEqual(['New task', 'Check the links']);
+  await fill(field('Prompt'), 'Look for links that are dead.');
+  expect(control(/^Model/, dialog())).toBeTruthy();
+  await press('Insert');
+  await press('Requirements');
+  await fill(field('Requirements'), 'No link is dead.');
+  await press('Add');
+  expect(server.sent('POST /tasks')).toEqual([
+    { prompt: 'Look for links that are dead.', criteria: 'No link is dead.', scheduled_at: new Date('2030-03-04T07:30').toISOString() },
+  ]);
+});
+
+test('work that is done again and again is a routine, and is shown on the day of its first run', async () => {
+  const first = at(7, 7, 30);
+  const { server, router } = await open([], { 'POST /routines': { id: 'r1', routine_next_run: withOffset(first) } }, { at: '/schedule?tab=week' });
+  await press('New event');
+  await press('Task');
+  await fill(field('Prompt'), 'Look for links that are dead.');
+  await press(/^Schedule/);
+  // It is on the schedule, so it has a time.
+  expect(() => control('Later')).toThrow();
+  expect(() => control('Now')).toThrow();
+  await press('Repeat');
+  expect(dialogTitle()).toBe('New routine');
+  await fill(field('Time'), '07:30');
+  await press('Add', dialog());
+  expect(server.sent('POST /routines')).toEqual([{ prompt: 'Look for links that are dead.', daily: { at: '07:30', days: [], zone: zoneHere() } }]);
+  expect(router.currentRoute.value.query.day).toBe(dateField(first));
+});
+
+test('an event that repeats is a routine on the same days, and an event again with the time of the routine', async () => {
+  await open([]);
+  await press('New event');
+  await press('Repeat');
+  await press('Daily');
+  await press(weekday(0, 'long'));
+  await fill(field('From'), '08:00');
+  await press('Task');
+  expect(dialogTitle()).toBe('New routine');
+  await press(/^Schedule/);
+  expect([textIn(field('Time')), control(weekday(0, 'long')).getAttribute('aria-pressed')]).toEqual(['08:00', 'false']);
+  await fill(field('Time'), '11:00');
+  await press('Event');
+  expect([textIn(field('From')), textIn(field('To'))]).toEqual(['11:00', '12:00']);
+  expect(control(/^Repeat/, dialog()).textContent).not.toContain('Once');
+});
+
+test('work cannot begin in the past', async () => {
+  await open([]);
+  await press('New event');
+  await press('Task');
+  await fill(field('Prompt'), 'Tidy up.');
+  await press(/^Schedule/);
+  await fill(field('Date and time'), '2020-03-04T07:30');
+  const add = control('Add', dialog()) as HTMLButtonElement;
+  expect([add.disabled, add.title]).toEqual([true, 'Choose a time in the future.']);
+});
+
+test('on a phone work is a sheet too, which says why it was not added', async () => {
+  windowIs(390);
+  await open([], { 'POST /tasks': new Refusal(500, 'The disk is full.') });
+  await press('New event');
+  await press('Task');
+  await fill(field('Prompt'), 'Tidy up.');
+  const adds = [...document.querySelectorAll('button')].filter((b) => wordsOf(b) === 'Add');
+  expect(adds).toHaveLength(1);
+  await press('Add');
+  expect(alerts()).toContain('Not saved. The disk is full.');
+  expect(textIn(field('Prompt'))).toBe('Tidy up.');
 });
 
 test('the week shows seven days, goes to the next one, and begins an entry where it is pressed', async () => {

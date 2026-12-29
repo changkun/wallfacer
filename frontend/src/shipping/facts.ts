@@ -1,7 +1,7 @@
 // The one fact that a row of the shipping page tells: what holds the work up, or
 // how far it is. The first that is true counts, so the order is the message.
 import type { CheckCounts, CheckState, HookRun, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
-import { duration, nth, plural } from '../lib/format';
+import { duration, listed, nth, plural } from '../lib/format';
 import { HOOK_OUTCOME, LANDING_STEP, type Glyph } from '../lib/labels';
 
 export type Page = ShippingPage;
@@ -33,8 +33,7 @@ const all = (c: CheckCounts) => c.passed + c.failed + c.running + c.no_result;
 
 /** "Anna", "Anna and Bob", "Anna and 2 others" */
 export function people(names: string[]): string {
-  if (names.length < 3) return names.join(' and ');
-  return `${names[0]} and ${names.length - 1} others`;
+  return names.length < 3 ? listed(names) : `${names[0]} and ${names.length - 1} others`;
 }
 
 /** ", about 6 min", or nothing when GitHub does not say how long it takes. */

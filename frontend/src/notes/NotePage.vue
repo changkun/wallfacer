@@ -42,9 +42,9 @@ function put(now: Note) {
 .note-page {
   box-sizing: border-box;
   width: 100%;
-  max-width: 860px; /* a line of text that can be read */
+  max-width: calc(760px + 2 * 28px); /* a line of text that can be read */
   margin: 0 auto;
-  padding: 16px 28px 40px;
+  padding: 20px 28px 40px;
 }
 @media (max-width: 720px) {
   .note-page {

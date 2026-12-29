@@ -94,7 +94,7 @@ const resetting = useAction(async ({ place, moment }: Row) => {
 
 <template>
   <LoadState v-if="files.data.value === undefined" :of="files" failed="The hooks could not be loaded." :lines="3" />
-  <div v-else class="card">
+  <div v-else class="group">
     <div class="rows">
       <RepositoryHooks
         v-for="file in files.data.value" :key="file.folder" :file="file" :name="names?.get(file.folder)"
@@ -102,12 +102,12 @@ const resetting = useAction(async ({ place, moment }: Row) => {
       />
       <div v-if="workspace.folders.length > 1" class="row">
         <span class="row-main"><span class="row-title">Repository</span></span>
-        <span class="row-end"><AppSelect v-model="folder" aria-label="Repository" :options="places" /></span>
+        <span class="row-end"><AppSelect v-model="folder" small aria-label="Repository" :options="places" /></span>
       </div>
       <template v-for="row in rows" :key="row.moment">
         <div class="row hooks-row" role="group" :aria-label="HOOK_MOMENT[row.moment]">
           <span class="row-title hooks-row__name">{{ HOOK_MOMENT[row.moment] }}</span>
-          <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own || row.brought }">
+          <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own || (row.brought && row.brought !== 'asks') }">
             <span v-if="row.brought === 'asks'" class="hooks-row__none">Pending</span>
             <template v-else-if="row.brought">
               <span v-for="(hook, at) in row.list" :key="at" class="hook hook--brought" :class="{ mono: !hook.name && !isInstruction(hook) }" :title="`${HOOK_FILE}: ${hook.run || hook.ask}`"><AppIcon name="file" :size="12" />{{ labelOf(hook) }}</span>
@@ -118,12 +118,12 @@ const resetting = useAction(async ({ place, moment }: Row) => {
             ><span>{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></span></button>
             <span v-if="(row.own || row.brought) && row.brought !== 'asks' && !row.list.length" class="hooks-row__none">None</span>
             <button
-              v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn dashed hook-offer" :title="`Suggested by ${offer.file}`"
+              v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn quiet hook-offer" :title="`Suggested by ${offer.file}`"
               :aria-label="`Add ${offer.hook.run}${offer.hook.within ? ` in ${offer.hook.within}` : ''}`" :disabled="taking.busy()" @click="taking.run(offer)"
             ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">in {{ offer.hook.within }}</span></span></button>
             <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row)">Reset</button>
           </div>
-          <button type="button" class="icon-btn sm" aria-label="Add hook" title="Add hook" :aria-expanded="open?.moment === row.moment && open.at === row.list.length" @click="toggle($event, row.moment, row.list.length)"><AppIcon name="add" :size="14" /></button>
+          <button type="button" class="icon-btn sm at-end" aria-label="Add hook" title="Add hook" :aria-expanded="open?.moment === row.moment && open.at === row.list.length" @click="toggle($event, row.moment, row.list.length)"><AppIcon name="add" :size="14" /></button>
           <HookForm
             v-if="open?.moment === row.moment" :key="open.at" class="hooks-row__form" :moment="row.moment" :hook="row.list[open.at]"
             :save="(hook) => saveList(row, replaced(row, open!.at, hook))" :remove="() => saveList(row, replaced(row, open!.at))" @close="close"
@@ -145,10 +145,11 @@ const resetting = useAction(async ({ place, moment }: Row) => {
 <style scoped>
 .hooks-row {
   flex-wrap: wrap;
-  row-gap: 6px;
+  row-gap: 0;
 }
 .hooks-row__name {
   flex: 1 0 auto;
+  line-height: var(--h-control);
 }
 .hooks-row__list {
   display: flex;
@@ -165,7 +166,7 @@ const resetting = useAction(async ({ place, moment }: Row) => {
 }
 .hooks-row__form {
   flex: 1 1 100%;
-  padding-top: 6px;
+  padding: 6px 0 16px;
 }
 .hook {
   display: inline-flex;
@@ -173,36 +174,34 @@ const resetting = useAction(async ({ place, moment }: Row) => {
   gap: 5px;
   max-width: 100%;
   height: var(--h-control-sm);
-  padding: 0 calc(var(--beside) - 1px);
-  border: 1px solid var(--rule-2);
+  padding: 0 8px;
   border-radius: var(--r-sm);
-  background: var(--bg-card);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   white-space: nowrap;
   transition: background-color var(--dur-hover);
 }
 .hook.mono,
-.hook-offer {
+.btn.quiet.hook-offer {
   font-family: var(--font-mono);
-}
-.hook--brought {
-  background: none;
+  font-size: var(--fs-sm);
+  font-weight: 400;
 }
 .hook__place {
   color: var(--ink-3);
   font-family: var(--font-sans);
+  font-size: var(--fs-base);
 }
 .hook-offer {
   max-width: 100%;
   height: var(--h-control-sm);
-  padding: 0 calc(var(--beside) - 1px);
-  font-size: var(--fs-sm);
+  padding: 0 8px;
 }
 :is(.hook, .hook-offer) > span {
   overflow: hidden;
+  line-height: 1.6;
   text-overflow: ellipsis;
 }
-.hook:hover,
+button.hook:hover,
 .hook[aria-expanded='true'] {
   background: var(--bg-active);
 }
@@ -217,7 +216,8 @@ const resetting = useAction(async ({ place, moment }: Row) => {
     flex: 1 1 100%;
     order: 1;
     justify-content: flex-start;
-    max-width: 100%;
+    max-width: none;
+    margin: -4px -8px 6px;
   }
   .hooks-row__form {
     order: 2;

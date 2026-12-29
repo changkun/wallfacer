@@ -22,7 +22,7 @@ const opening = useAction(() => openFolder(props.found.folder, { look: looks.val
 </script>
 
 <template>
-  <section class="card found" :aria-label="name">
+  <section class="found" :aria-label="name">
     <MarkTile :name="name" :size="32" />
     <div class="found__what">
       <h2>{{ name }}</h2>
@@ -45,7 +45,6 @@ const opening = useAction(() => openFolder(props.found.folder, { look: looks.val
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px 12px;
-  padding: 16px;
 }
 .found h2 {
   margin: 0;
@@ -76,7 +75,7 @@ const opening = useAction(() => openFolder(props.found.folder, { look: looks.val
 }
 /* The settings say whether an agent can look, and can arrive after the page: it has its room before. */
 .found__next {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   min-height: 1.45em;
   margin: 0;
   color: var(--ink-2);
@@ -86,7 +85,8 @@ const opening = useAction(() => openFolder(props.found.folder, { look: looks.val
   color: var(--err-ink);
 }
 @media (max-width: 860px) {
-  .found > .btn {
+  .found > .btn,
+  .found > .found__next {
     grid-column: 1 / -1;
   }
 }

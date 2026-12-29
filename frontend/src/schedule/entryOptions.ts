@@ -8,4 +8,4 @@ const OF_ENTRY = {
 } as const satisfies Record<string, { label: string; icon: IconName }>;
 export type EntryOption = keyof typeof OF_ENTRY;
 
-export const useEntryOptions = (has: () => Record<EntryOption, boolean>, offered: () => boolean) => optionsOf(OF_ENTRY, () => (offered() ? has() : {}));
+export const useEntryOptions = (has: () => Record<EntryOption, boolean>) => optionsOf(OF_ENTRY, has);

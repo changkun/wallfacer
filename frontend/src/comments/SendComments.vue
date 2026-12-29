@@ -50,4 +50,11 @@ async function send() {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
+/* The name of a task is as long as it likes, and gives way. */
+.send-comments > .btn {
+  flex: none;
+}
+.send-comments > :last-child:not(.btn) {
+  min-width: 0;
+}
 </style>

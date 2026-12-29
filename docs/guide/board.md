@@ -57,18 +57,11 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 
 Write what the agent should do and press **Add**, or Cmd+Enter (Ctrl+Enter). The task is then in the backlog. When you have chosen **Now** as its schedule, the button is called **Start**, and an agent begins with the task at once.
 
-`/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. **Aa** shows the tools that format the text; see [Formatting a text](chat.md#formatting-a-text). Beside it you add [files and pictures](#files-and-pictures) and choose [an issue](#a-task-from-an-issue).
+`/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. The buttons below the text do the same: **+** has the ready texts, [files and pictures](#files-and-pictures) and [an issue](#a-task-from-an-issue), **@** the files and pages, and **Aa** shows the tools that [format the text](chat.md#formatting-a-text).
 
-When the text has several paragraphs, **Split into 3 tasks** makes a task of each. All of them are added, or none.
+When the text has several paragraphs, the switch **Split** makes a task of each. All of them are added, or none.
 
-The line under the text shows how the task will run. What you have changed is darker than the rest. Press a value to change it:
-
-| Value | What it does |
-|---|---|
-| Project | Where the task belongs, in a workspace with several [projects](projects.md). |
-| Workflow | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
-| Model | The model that the agents use. It begins with the default of the workspace. |
-| Schedule | When an agent begins with it. |
+Under the text are the model that the agents use, shown by its logo, and when an agent begins. The model is the default of the workspace until you choose another one.
 
 | Schedule | When an agent begins |
 |---|---|
@@ -79,7 +72,7 @@ The line under the text shows how the task will run. What you have changed is da
 
 Your browser keeps your last choice between **Later** and **Now** for the next task.
 
-**+** at the end of the line adds what most tasks do not need:
+**+** also adds what most tasks do not need. What is set stands under the text, a row for each; press a row to change it. On a phone the text is at the foot of the window, and all of this is above it:
 
 | Option | What it does |
 |---|---|
@@ -87,6 +80,9 @@ Your browser keeps your last choice between **Later** and **Now** for the next t
 | **Blocked by** | Tasks whose work has to be merged first. |
 | **Requirements** | What has to be true when the task is done. |
 | **Budget** | How much time and money you think the task may take. |
+| **Workflow** | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). Without one, the task has the default of the workspace. |
+
+In a workspace with several [projects](projects.md), the first row is the project to which the task belongs.
 
 **Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Checks](#checks). Reviewers go by them too. You can leave the field empty: the agent then lists what your text asks for.
 
@@ -98,13 +94,13 @@ A task is named by the first words of its text until a title has been found for 
 
 A new task can begin with an issue: of a repository on GitHub that a folder of the workspace comes from, or of a team in Linear. This needs the [connection to GitHub](configuration.md#github) or [to Linear](configuration.md#linear). With both, the issues are in one list. Where the list finds nothing, it leads to the connection that is missing.
 
-Press **Issue** below the text. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author, a number, or a name such as `ENG-123` to find one. A number or a name that is not in the list and the address of an issue work as well, also of one that is closed or in another repository or team. If the issues of one place cannot be read, the others are shown, and a line says which are missing and why. When all you have written is the address of an issue, **Import issue** puts its text in place of the address.
+Press **+** and **Issue**. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author, a number, or a name such as `ENG-123` to find one. A number or a name that is not in the list and the address of an issue work as well, also of one that is closed or in another repository or team. If the issues of one place cannot be read, the others are shown, and a line says which are missing and why. When all you have written is the address of an issue, **Import issue** puts its text in place of the address.
 
 ![The list of issues in the form of a new task](images/new-task-issues.png)
 
 The text of the issue and its newest comments are added to what you have written. Read them before you add the task: in a public repository everybody can write an issue, and in Linear a program can make one from the message of a stranger. The text goes to an agent that can change files and run commands. You can shorten the text or add to it. Pictures in an issue come as links; add one [as a file](#files-and-pictures) if the agent should see it.
 
-The issue is shown under the text. **Close issue** is on at first: the issue is closed once the work is merged. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
+The issue is shown in a row of its own. **Close** is on at first: the issue is closed once the work is merged. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
 
 For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull request, or into the last commit when the work is merged without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work goes to another branch, or when the issue belongs to a repository that is not in the workspace.
 
@@ -112,13 +108,13 @@ An issue in Linear is closed by Wallfacer itself, under your name, once the work
 
 Issues with a certain label can [become tasks by themselves](automation.md#issues).
 
-An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under the title, and on a phone under **Details**. For an issue in Linear, **Details** also says that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
+An issue for which there is a task already says **Already a task** in the list. An open task links to its issue under **Details**. For an issue in Linear, **Details** also says that it is closed, or why it stays open. In that case the issue is under the name of the task too. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
 ### Files and pictures
 
-Show the agent what you mean: a screenshot of what is wrong, a drawing, a log or a PDF. Drop files on the text, paste a picture into it, or press the paper clip below it. This works for a task, a [routine](routines.md), a [message to an agent](#writing-to-the-agent) and a message in a [chat](chat.md).
+Show the agent what you mean: a screenshot of what is wrong, a drawing, a log or a PDF. Drop files on the text, paste a picture into it, or press **+** and **Files…**. This works for a task, a [routine](routines.md), a [message to an agent](#writing-to-the-agent) and a message in a [chat](chat.md).
 
-The files are listed under the text, pictures with a small view. A press on one opens it, and the cross takes it away again. Up to 20 files go with one text, each of up to 25 MB; a folder cannot be added.
+The files are listed with the text, pictures with a small view. A press on one opens it, and the cross takes it away again. Up to 20 files go with one text, each of up to 25 MB; a folder cannot be added.
 
 The agent is told where the files are. They are kept with the task and are not in your project, so they do not get into a commit. Whoever reviews the work is told of them as well. An open task shows its files under **Overview** and those of a message with that message. They are deleted when the task is deleted for good.
 
@@ -230,7 +226,9 @@ A failed task says why on its card: the working copy could not be set up or brou
 
 ## The open task
 
-A click on a card opens the task. Under its title is one line with the model, the tags, the budget and whatever else the task has, and under it the tabs, with the actions at their end. On a phone the actions are in the **⋯** menu beside the title, and the line is at the top of **Overview**. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
+A click on a card opens the task as a page beside the navigation. Under its name is one line with its state, the logo of the model, its spec, the time and the cost, and under that the tabs. The actions are at the right of the bar at the top. On a phone they are in the **⋯** menu there, and the main one is at the bottom.
+
+At the left of the bar is the way back, such as **‹ Board** or **‹ Shipping**. It leads to the page on which you opened the task, and `Esc` does the same. You find the board as you left it. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
 
 ![A task, open at its overview](images/task-detail.png)
 
@@ -249,18 +247,19 @@ The overview begins with what matters in the state of the task:
 |---|---|
 | is in the backlog | its prompt, what it is blocked by, and its requirements |
 | is being worked on | what the agent does now, and what it wrote last |
-| waits for you | the result, in the words of the agent, and what is [open](#what-is-open) |
+| waits for you | the question of the agent if it has one, the result in the words of the agent, and what is [open](#what-is-open) |
 | is done | the result, and where it went: the pull request, the commit, the release |
 | has failed | the reason, with **Resume** as the next step |
 
-Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the tokens, the folders, the branch and the dates. On a phone, they also have the project, the workflow, the issue and the tags.
+Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the model, the project, the workflow, the tags, the issue, the tokens, the folders, the branch and the dates.
 
 ### What is open
 
-While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked. Press a line with an arrow or with "…" to see the rest.
+If the agent has asked you something, its question stands first. **Reply** leads to the field for your answer. On a phone, the field is at the bottom of the window.
+
+While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a check that failed, a problem that a review found, a requirement that was not checked. Press a line with an arrow or with "…" to see the rest.
 
 - **Fix** sends this one line to the agent, which goes on with it. **Fix all** sends all of them.
-- **Reply** at a question leads to the field for your answer.
 - **Rerun** runs a check again that could not run.
 - **Retry merge** merges again after the merge was stopped. See [Merging](#merging).
 - **Resume** lets an agent go on that was paused after its [turns without you](#messages-between-tasks).
@@ -291,7 +290,7 @@ A [review](workspaces.md#review) that passed says how it ended, with several rev
 
 ### Writing to the agent
 
-You can write to the agent at any time, unless the task is cancelled. The field is at the bottom of the open task and stays there, whichever tab you read. A text that you have begun stays in it. In **Changes** you can also write a [comment](comments.md) on a line. All comments and the message are sent together.
+You can write to the agent at any time, unless the task is cancelled. The field is at the bottom of the open task and stays there, whichever tab you read. A text that you have begun stays in it. In **Changes** you can also write a [comment](comments.md) on a line. All comments and the message are sent together. Under the field stands how many comments there are: press it to go to one of them.
 
 | The task | When the agent reads the message |
 |---|---|

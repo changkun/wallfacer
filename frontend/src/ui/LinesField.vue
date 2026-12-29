@@ -23,7 +23,8 @@ const text = computed({ get: () => entries.value.join('\n'), set: (t) => { entri
 <style scoped>
 .lines-field {
   flex-wrap: wrap;
-  padding-bottom: 10px;
+  row-gap: 4px;
+  padding-bottom: 6px;
 }
 .lines-field > .field {
   flex: 1 1 100%;

@@ -34,7 +34,7 @@ async function remove(c: Computer) {
     <LoadState :of="computers" failed="The computers could not be loaded." :is-empty="(list) => !list.length">
       <template #default="{ value }">
         <div v-for="c in value" :key="c.id" class="row">
-          <div class="row-main">
+          <div class="row-main in-line">
             <span class="row-title">{{ c.name }}</span>
             <span class="row-help">{{ c.organization }} · <span :title="dateTime(c.seen, now)">connected {{ ago(c.seen, now) }}</span></span>
           </div>

@@ -22,13 +22,12 @@ const emit = defineEmits<{ go: [id: string] }>();
 }
 .contents button {
   min-height: var(--touch);
-  padding: 3px 6px 3px calc(6px + var(--depth) * 12px);
+  padding: 4px 6px 4px calc(6px + var(--depth) * 12px);
   border: none;
   border-radius: var(--r-xs);
   background: none;
   color: var(--ink-3);
   font: inherit;
-  font-size: var(--fs-sm);
   line-height: 1.4;
   text-align: left;
   cursor: pointer;

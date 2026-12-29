@@ -108,7 +108,7 @@ watch(() => props.target, async (at) => {
 }
 .diff-file > header {
   position: sticky;
-  top: 0;
+  top: var(--above-files, 0px);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -299,6 +299,7 @@ watch(() => props.target, async (at) => {
 /* On a phone it would be a second bar below that of the page. */
 @media (max-width: 860px) {
   .diff-file > header {
+    top: 0;
     position: relative;
   }
 }

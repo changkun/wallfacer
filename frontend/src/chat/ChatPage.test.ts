@@ -46,22 +46,22 @@ describe('the list beside the chat', () => {
 
 describe('on a phone', () => {
   const page = { render: () => [h(Topbar), h(ChatPage), h(BottomBar)] };
-  const heading = () => document.querySelector('h2')?.textContent;
+  const open = () => document.querySelector('h2')?.textContent ?? (document.body.textContent!.includes('What should we work on?') && 'a new one');
   const pages = () => !!document.querySelector('nav[aria-label="Main pages"]');
   beforeEach(() => { windowIs(390); });
 
   it('begins with a new chat above the pages, whatever was open last, and has the others behind one icon', async () => {
     const { router } = await show(page, { pinia, at: '/chat' });
-    expect([!!list(), heading(), pages()]).toEqual([false, 'What should we work on?', true]);
+    expect([!!list(), open(), pages()]).toEqual([false, 'a new one', true]);
     await press('All chats');
     expect([!!list(), pages()]).toEqual([true, false]);
     await press('Docs');
-    expect([!!list(), heading(), pages()]).toEqual([false, 'Docs', false]);
+    expect([!!list(), open(), pages()]).toEqual([false, 'Docs', false]);
     await press('Chat', document.querySelector('header')!);
-    expect([!!list(), heading(), pages()]).toEqual([false, 'What should we work on?', true]);
+    expect([!!list(), open(), pages()]).toEqual([false, 'a new one', true]);
     router.back();
     await settle();
-    expect(heading()).toBe('Docs');
+    expect(open()).toBe('Docs');
   });
 
   it('goes to the chat that a first message makes', async () => {
@@ -69,7 +69,7 @@ describe('on a phone', () => {
     const { router } = await show(page, { pinia, at: '/chat' });
     await fill(field('Message'), 'Add a search');
     await press('Send');
-    await vi.waitFor(() => { expect(heading()).toBe('Add a search'); });
+    await vi.waitFor(() => { expect(open()).toBe('Add a search'); });
     expect([router.currentRoute.value.fullPath, pages()]).toEqual(['/chat?view=chat', false]);
     expect(server.asked).toEqual([{ thread: 'made0', text: 'Add a search' }]);
   });
@@ -79,7 +79,7 @@ describe('on a phone', () => {
     await press('Docs');
     await press('More actions');
     await press('Archive');
-    expect(heading()).toBe('What should we work on?');
+    expect(open()).toBe('a new one');
   });
 
   it('has no tools at a chat of the list, and in the menu of the open one also what it cost', async () => {

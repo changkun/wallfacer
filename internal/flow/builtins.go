@@ -19,10 +19,19 @@ var builtins = []Flow{
 		Description: "One agent",
 		Steps:       []Step{{AgentSlug: agents.Implementation.Slug}},
 	},
+	{
+		Slug: "implement-in-parts", Name: "Implement in parts",
+		Description: "One agent that has others do parts of the work",
+		Steps:       []Step{{AgentSlug: agents.Implementation.Slug}},
+		Dynamic:     true,
+	},
 }
 
 // ofAgent begins the name of the flow in which one agent works alone.
 const ofAgent = "agent/"
+
+// Of returns the flow in which one agent works alone.
+func Of(agent string) string { return ofAgent + agent }
 
 // AgentOf returns the agent of a flow in which one agent works alone, such as agent/review. No
 // file can define such a flow, because a short name has no slash.

@@ -7,6 +7,12 @@ import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
 import { needsPerson } from '../task/now';
 
+export interface Outcome {
+  text: string;
+  /** Whether one of the tasks waits for the person. */
+  waits: boolean;
+}
+
 function inWords(tasks: Task[]): string {
   const made = plural(tasks.length, 'task');
   const [waiting, running] = [tasks.filter(needsPerson).length, tasks.filter(isWorking).length];
@@ -18,9 +24,9 @@ function inWords(tasks: Task[]): string {
 /** By the ID of a chat, for as long as its tasks are not archived. A chat without tasks has nothing. */
 export function useOutcomes() {
   const store = useTaskStore();
-  return computed(() => {
+  return computed<Map<string, Outcome>>(() => {
     const of = new Map<string, Task[]>();
     for (const task of store.tasks) if (task.from_chat) of.set(task.from_chat.chat, [...of.get(task.from_chat.chat) ?? [], task]);
-    return new Map([...of].map(([chat, tasks]) => [chat, inWords(tasks)]));
+    return new Map([...of].map(([chat, tasks]) => [chat, { text: inWords(tasks), waits: tasks.some(needsPerson) }]));
   });
 }

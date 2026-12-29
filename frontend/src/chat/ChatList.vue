@@ -33,6 +33,9 @@ function choose(id: string) {
   emit('chosen');
 }
 
+/** A row is one line; what came of the chat is in its tooltip, and a dot says that something waits. */
+const titleOf = ({ id, updated }: ChatSession) => [chats.nameOf(id), outcomes.value.get(id)?.text, dateTime(updated, now.value)].filter(Boolean).join('\n');
+
 const renaming = ref('');
 const showArchive = ref(false);
 const archived = computed(() => newestFirst(chats.archived));
@@ -71,10 +74,12 @@ async function remove(chat: ChatSession) {
                 :rename="(to) => chats.rename(chat.id, to)" @done="renaming = ''"
               />
               <template v-else>
-                <button type="button" class="chats__name" :aria-current="(!alone && chat.id === chats.open) || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="choose(chat.id)">
-                  <span class="chats__words"><span>{{ chats.nameOf(chat.id) }}</span><small v-if="outcomes.has(chat.id)">{{ outcomes.get(chat.id) }}</small></span>
+                <button type="button" class="chats__name" :aria-current="(!alone && chat.id === chats.open) || undefined" :title="titleOf(chat)" @click="choose(chat.id)">
+                  <span class="chats__words">{{ chats.nameOf(chat.id) }}</span>
+                  <span v-if="outcomes.has(chat.id)" class="chats__hidden">{{ outcomes.get(chat.id)!.text }}</span>
                   <AppIcon v-if="chats.isAnswering(chat.id)" name="spinner" :size="13" /><span v-if="chats.isAnswering(chat.id)" class="chats__hidden">Answering</span>
-                  <span v-else-if="chats.known(chat.id)?.unread" class="chats__unread"><span class="chats__hidden">Unread</span></span>
+                  <span v-else-if="chats.known(chat.id)?.unread" class="chats__dot"><span class="chats__hidden">Unread</span></span>
+                  <span v-else-if="outcomes.get(chat.id)?.waits" class="chats__dot chats__dot--waits" />
                 </button>
                 <span v-if="!alone" class="chats__tools">
                   <button type="button" class="icon-btn sm" :aria-label="`Rename “${chats.nameOf(chat.id)}”`" title="Rename" @click="renaming = chat.id"><AppIcon name="edit" :size="13" /></button>
@@ -99,7 +104,7 @@ async function remove(chat: ChatSession) {
       </button>
       <ul v-if="showArchive">
         <li v-for="chat in archived" :key="chat.id" class="chats__row">
-          <span class="chats__name chats__name--old" :title="chats.nameOf(chat.id)"><span class="chats__words"><span>{{ chats.nameOf(chat.id) }}</span></span></span>
+          <span class="chats__name chats__name--old" :title="chats.nameOf(chat.id)"><span class="chats__words">{{ chats.nameOf(chat.id) }}</span></span>
           <button type="button" class="icon-btn sm" :aria-label="`Restore “${chats.nameOf(chat.id)}”`" title="Restore" :disabled="restoring.busy(chat.id)" @click="restoring.run(chat)"><AppIcon name="restore" :size="13" /></button>
           <button type="button" class="icon-btn sm danger" :aria-label="`Delete “${chats.nameOf(chat.id)}”`" title="Delete" :disabled="deleting.busy(chat.id)" @click="remove(chat)"><AppIcon name="trash" :size="13" /></button>
         </li>
@@ -114,10 +119,9 @@ async function remove(chat: ChatSession) {
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  background: var(--bg-sunk);
 }
 .chats__head {
-  --frost-on: var(--bg-sunk);
+  --frost-on: var(--bg);
   position: sticky;
   top: 0;
   display: flex;
@@ -126,9 +130,11 @@ async function remove(chat: ChatSession) {
   margin: 0 -8px;
   padding: 8px;
 }
+/* It stands on the edge of the names. */
 .chats__new.chats__new {
   flex: 1;
   min-width: 0;
+  padding: 0 8px;
 }
 .chats__scroll {
   flex: 1;
@@ -153,7 +159,7 @@ async function remove(chat: ChatSession) {
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: max(30px, var(--touch));
+  min-height: var(--h-control);
   padding-right: 4px;
   border-radius: var(--r-sm);
 }
@@ -188,24 +194,19 @@ async function remove(chat: ChatSession) {
 .chats__words {
   flex: 1;
   min-width: 0;
-}
-.chats__words > * {
-  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chats__words > small {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-  line-height: 16px;
-}
-.chats__unread {
+.chats__dot {
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
+}
+.chats__dot--waits {
+  background: var(--gold);
 }
 .chats__hidden {
   position: absolute;
@@ -231,6 +232,10 @@ async function remove(chat: ChatSession) {
   margin: 12px 10px;
   font-size: var(--fs-base);
   color: var(--ink-3);
+}
+/* Its arrow begins where the names of the chats do. */
+.chats__archive > .btn {
+  margin-left: calc(8px - var(--beside));
 }
 .chats__archive > ul {
   animation: rise var(--dur-in) var(--ease-fluid);

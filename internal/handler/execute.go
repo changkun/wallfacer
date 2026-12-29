@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -94,20 +93,6 @@ func (b *Board) applyCancel(ctx context.Context, s *store.Store, id uuid.UUID) e
 	return nil
 }
 
-// spawnedByRoutineID extracts the parent routine id from a task's tags,
-// returning uuid.Nil if the task is not a routine-spawned instance.
-func spawnedByRoutineID(t store.Task) uuid.UUID {
-	const prefix = "spawned-by:"
-	for _, tag := range t.Tags {
-		if after, ok := strings.CutPrefix(tag, prefix); ok {
-			if id, err := uuid.Parse(after); err == nil {
-				return id
-			}
-		}
-	}
-	return uuid.Nil
-}
-
 // cascadeDisableRoutineIfLastLiveInstance disables the parent routine card
 // when the just-cancelled instance was its last live child. "Live" here
 // means backlog, in_progress, or waiting — terminal siblings (done, failed,
@@ -117,7 +102,7 @@ func spawnedByRoutineID(t store.Task) uuid.UUID {
 // flipping RoutineEnabled so the next scheduled fire is cancelled
 // synchronously rather than waiting for the 250ms reconcile settle.
 func (b *Board) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, canceled store.Task) {
-	routineID := spawnedByRoutineID(canceled)
+	routineID := canceled.Routine()
 	if routineID == uuid.Nil {
 		return
 	}
@@ -129,7 +114,7 @@ func (b *Board) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, can
 	if !routine.RoutineEnabled || isRoutineStoppedStatus(routine.Status) {
 		return
 	}
-	wantTag := "spawned-by:" + routineID.String()
+	wantTag := store.RunTag(routineID)
 	tasks := s.ListTasks(ctx, false)
 	for _, t := range tasks {
 		if t.ID == canceled.ID || t.ID == routineID {
@@ -164,7 +149,7 @@ func (b *Board) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, can
 func (b *Board) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid.UUID) {
 	s := b.store
 	tasks := s.ListTasks(ctx, false)
-	wantTag := "spawned-by:" + routineID.String()
+	wantTag := store.RunTag(routineID)
 	for _, t := range tasks {
 		if t.ID == routineID {
 			continue

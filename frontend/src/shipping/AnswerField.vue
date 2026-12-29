@@ -23,9 +23,9 @@ async function post() {
 <template>
   <AtFoot v-slot="{ there }" :about="label" leave="Cancel" @leave="$emit('close')">
     <div class="answer" :class="{ 'answer--there': there }">
-      <MarkdownField v-model="text" small :rows="2" :label="label" :placeholder="there ? 'Reply' : label">
-        <button v-if="!there" type="button" class="btn quiet answer__cancel" @click="$emit('close')">Cancel</button>
-        <SendButton label="Post" :disabled="!text.trim()" :busy="posting.busy()" @click="post">{{ posting.busy() ? 'Posting…' : 'Post' }}</SendButton>
+      <MarkdownField v-model="text" :label="label" :placeholder="there ? 'Reply' : label">
+        <button v-if="!there" type="button" class="btn quiet" @click="$emit('close')">Cancel</button>
+        <SendButton label="Post" :disabled="!text.trim()" :busy="posting.busy()" @click="post" />
       </MarkdownField>
       <p v-if="posting.error.value" class="answer__error" role="alert">{{ posting.error.value }}</p>
     </div>
@@ -39,9 +39,6 @@ async function post() {
 }
 .answer--there {
   margin: 0;
-}
-.answer__cancel {
-  margin-left: auto;
 }
 .answer__error {
   margin: 6px 0 0;

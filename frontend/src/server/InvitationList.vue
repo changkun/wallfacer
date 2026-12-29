@@ -48,7 +48,7 @@ const withdrawing = useAction(async (i: Invitation) => {
     <LoadState :of="invitations" failed="The invitations could not be loaded." :is-empty="(list) => !list.length">
       <template #default="{ value }">
         <div v-for="i in value" :key="i.id" class="row">
-          <div class="row-main">
+          <div class="row-main in-line">
             <span class="row-title">From {{ i.by }}</span>
             <span class="row-help">{{ date(i.created) }} · Expires {{ date(i.ends) }}</span>
           </div>

@@ -8,7 +8,7 @@ const route = useRoute();
 </script>
 
 <template>
-  <div class="card nothing">
+  <div class="nothing">
     <span>{{ all ? never : none }}</span>
     <RouterLink v-if="!all" class="btn quiet" replace :to="{ query: { ...route.query, days: '0' } }">All time</RouterLink>
   </div>
@@ -18,9 +18,7 @@ const route = useRoute();
 .nothing {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px;
+  gap: 4px;
   color: var(--ink-3);
 }
 </style>

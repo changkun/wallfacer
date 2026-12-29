@@ -68,7 +68,7 @@ const words = (el: Element | null | undefined) => (el?.textContent ?? '').replac
 const name = (row: Element | null) => words(row?.querySelector('.palette-title'));
 export const rowOf = (title: string) => [...document.querySelectorAll<HTMLElement>('[role="row"]')].find((r) => name(r) === title)!;
 /** All that a row says about a thing. */
-export const says = (title: string) => words(rowOf(title).querySelector('[role="gridcell"]'));
+export const says = (title: string) => [...rowOf(title).querySelector('[role="gridcell"]')!.children].map(words).join(' · ');
 export const selected = () => name(document.querySelector('[role="row"][aria-selected="true"]'));
 /** The names of the rows under each heading, from the top. */
 export const groups = () => Object.fromEntries([...document.querySelectorAll('[role="rowgroup"]')]

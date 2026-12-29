@@ -37,7 +37,7 @@ const shown = computed(() => (all.value ? pages.pages : pages.pages.slice(0, FEW
 <style scoped>
 ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 16px 14px;
   margin: 0;
   padding: 0;
@@ -89,7 +89,6 @@ ul {
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;

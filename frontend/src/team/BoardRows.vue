@@ -3,6 +3,7 @@
 // sees it, and taking it down.
 import { computed, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
+import { listed } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
@@ -21,7 +22,7 @@ const decides = computed(() => may(view.value, 'board'));
 /** Its owner has left, and anybody can become the next one. */
 const isFree = computed(() => hasLeft(view.value, view.value.board.owner));
 const see = computed(() => view.value.people.filter((p) => p.sees));
-const repositories = computed(() => view.value.board.repositories.map(shortRepository).join(' and '));
+const repositories = computed(() => listed(view.value.board.repositories.map(shortRepository)));
 
 const name = ref('');
 watch(() => view.value.board.name, (now) => { name.value = now; }, { immediate: true });
@@ -69,7 +70,7 @@ async function takeDown() {
         v-if="decides" :model-value="view.board.owner" :options="see.map((p) => ({ value: p.id, label: titleOf(view, p.id) }))"
         aria-label="Board owner" small @update:model-value="handOn"
       />
-      <button v-else-if="isFree" type="button" class="btn ghost" :disabled="changing.busy('owner')" @click="changing.run({ owner: view.you })">Take over</button>
+      <button v-else-if="isFree" type="button" class="btn quiet" :disabled="changing.busy('owner')" @click="changing.run({ owner: view.you })">Take over</button>
       <template v-else>{{ owner }}</template>
     </span>
   </div>
@@ -84,7 +85,7 @@ async function takeDown() {
   <div v-if="decides || $slots.default" class="row">
     <span class="row-end">
       <slot />
-      <button v-if="decides" type="button" class="btn ghost danger" :disabled="taking.busy()" @click="takeDown">Delete…</button>
+      <button v-if="decides" type="button" class="btn quiet danger" :disabled="taking.busy()" @click="takeDown">Delete…</button>
     </span>
   </div>
 </template>

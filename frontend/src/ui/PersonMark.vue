@@ -32,7 +32,7 @@ watch(() => props.picture, () => { missing.value = false; });
   overflow: hidden;
   border-radius: 50%;
   color: var(--hue-fg);
-  font-size: var(--fs-9);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
 }
 img {

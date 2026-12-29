@@ -41,7 +41,4 @@ const all = computed(() => sentences(props.rules));
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }
-.rule-list > .row:first-child {
-  border-top: none;
-}
 </style>

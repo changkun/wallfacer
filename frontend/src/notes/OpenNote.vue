@@ -9,6 +9,7 @@ import { ANSWER_PROBLEM } from '../lib/labels';
 import { here } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import InBar from '../ui/InBar.vue';
 import LoadingLines from '../ui/LoadingLines.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageTabs from '../ui/PageTabs.vue';
@@ -84,12 +85,12 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
 </script>
 
 <template>
-  <header class="note__head">
-    <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
-    <button v-if="!copy && readable && !isWritten && !listening && !summarizing && !notSummarized" type="button" class="btn quiet lead" title="Add a summary and propose tasks" :disabled="writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
+  <InBar place="tools">
+    <button v-if="!copy && readable && !isWritten && !listening && !summarizing && !notSummarized" type="button" class="btn quiet lead" title="Add a summary and propose tasks" :disabled="writing.busy()" @click="writing.run()"><AppIcon class="note__mark" name="text-style" :size="14" /> Summarize</button>
     <RecordButton v-if="!copy" :note="note" :look="something ? 'quiet' : 'main'" />
     <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />
-  </header>
+  </InBar>
+  <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
   <NoteFacts :note="note" :saved="saved" @change="emit('change', $event)" />
   <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Retry</button></p>
   <p v-if="note.broken" class="note__error" role="alert">The file note.json cannot be read. Time, people and proposals are missing; the text is complete.</p>
@@ -117,15 +118,10 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
 </template>
 
 <style scoped>
-.note__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .note__title {
-  flex: 1;
-  min-width: 0;
-  margin-left: -7px;
+  width: calc(100% + 14px);
+  box-sizing: border-box;
+  margin: 0 -7px;
   padding: 2px 6px;
   border: 1px solid transparent;
   border-radius: var(--r-sm);
@@ -156,14 +152,13 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
   min-width: 0;
   margin-top: 14px;
 }
-/* The title has the whole width of a phone, and the buttons are under it. */
+/* The bar of a phone has room for its words alone. */
 @media (max-width: 720px) {
-  .note__head {
-    flex-wrap: wrap;
-    margin-bottom: 8px;
+  .note__mark {
+    display: none;
   }
-  .note__title {
-    flex: 1 0 100%;
+  .note__title + :deep(.btn.quiet:not(.lead)) {
+    margin-left: calc(-1 * var(--beside));
   }
 }
 </style>

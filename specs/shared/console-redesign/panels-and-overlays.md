@@ -36,7 +36,7 @@ describes.
 | Shape | Class | Used for |
 |---|---|---|
 | Popover, a lifted card near its button or at the top of the window | `.pop`; the menus and lists of `ui/` draw the same surface | Search, menus, lists of a select, notices |
-| Dialog, a card in the middle of the window | `.dialog` | Questions, forms, an open task |
+| Dialog, a card in the middle of the window | `.dialog` | Questions, forms |
 | Panel, a region at an edge of the page | `.dock-region` | Terminal |
 
 ## Popovers
@@ -71,7 +71,13 @@ the rest.
 |---|---|---|
 | small | 440 px | Signing in with a code, the comments of a spec on a narrow screen |
 | wide | 720 px | A new task, the trash, a workspace, the shortcuts, the prompts |
-| full | up to 1440 px | An open task |
+| full | up to 1440 px | An enlarged diagram |
+
+A dialog with `paper` is a sheet to write on, with the parts of `styles/sheet.css`: one field with
+its button in it, and a row for each value. It is as high as these and has no foot. On a phone the
+field is below the rows, stays in sight while they scroll, and stands on the keyboard while that is
+up. `--sheet-side` is the distance of all of them from the edge. [A new
+task](agents-move-the-work.md#a-new-task) says what is where.
 
 On a phone a small dialog, and a wide one with `sheet`, lies at the foot of the window and is as high
 as its content, with the page in sight above. The others take the whole window.
@@ -98,6 +104,13 @@ is a part of that one: it lies at its foot, on the same width, and what is above
 waits. The button that
 goes on has the focus, except when the action destroys something: then Cancel
 has it, and the other button is drawn in the color of danger.
+
+## A page over a page
+
+An open task is none of these. It lies over the page that it was opened on and has the place of a
+page: the navigation is in use beside it, the shortcuts go on, and Tab leads out of it. `usePageOver`
+in `ui/layers.ts` gives it the focus, has Escape leave it when no layer is open, and gives the focus
+back. In a field, Escape leaves the field first. What it is for is in [Task Detail](task-detail.md#a-page-over-a-page).
 
 ## Terminal
 

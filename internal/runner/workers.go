@@ -79,8 +79,11 @@ func (x *taskRun) talkOf(role AgentRole) store.Conversation {
 // stays on the harness that has the conversation, also when the settings have changed since,
 // until a person chooses something else for it.
 func (r *Runner) runsOn(task *store.Task, role AgentRole, talk store.Conversation) (harness.Pick, store.Conversation) {
-	computer, chosen, need := r.computerFor(task), choiceFor(r.settings(), role, task), needOf(role)
+	computer, chosen, need := r.computerFor(task), choiceFor(r.settings(), role, task), needOf(role, task)
 	named := cmp.Or(choiceOfRole(role), ownChoice(task))
+	if isSmall(bindingFor(role), task) {
+		named = chosen
+	}
 	if talk.ID != "" && talk.On != "" && talk.Chosen == named {
 		if on, err := computer.Stay(talk.On, chosen, need); err == nil {
 			return on, talk
@@ -153,7 +156,7 @@ func (x *taskRun) begin(w *worker, from, prompt, fresh string) (turn int, _ runA
 	}
 	opts := runAgentOpts{
 		Name:    "wallfacer-" + w.role.Slug + "-" + x.id.String()[:8],
-		Session: talk.ID, Fresh: x.tellOfBudget(w, fresh, true, turn),
+		Session: talk.ID, Fresh: x.tellOfBudget(fresh, true, turn),
 		On: on, Turn: turn, Worktrees: x.worktrees, Meter: x.meter, Scratch: x.scratch,
 	}
 	if bindingFor(w.role).Workspace {
@@ -162,7 +165,7 @@ func (x *taskRun) begin(w *worker, from, prompt, fresh string) (turn int, _ runA
 	logger.Runner.Info("turn", "task", x.id, "turn", turn, "agent", w.role.Slug, "session", talk.ID)
 	x.stepBegins(store.StepRun{Agent: w.role.Slug, Name: w.role.Title, Turn: turn, From: from})
 	// The summary of a task finds the time of a turn by the number in the label.
-	return turn, opts, x.tellOfBudget(w, prompt, talk.ID == "", turn), x.span("agent_turn", "agent_turn_"+strconv.Itoa(turn))
+	return turn, opts, x.tellOfBudget(prompt, talk.ID == "", turn), x.span("agent_turn", "agent_turn_"+strconv.Itoa(turn))
 }
 
 // keep stores what a turn has come to, and returns what the agent has said when it has not
@@ -260,6 +263,9 @@ func passes(answer string) bool {
 func (x *taskRun) hear(ctx context.Context, w *worker, turn int, out *agentOutput, err error) {
 	_, reported := errors.AsType[*agentError](err)
 	said, ended := out != nil && (err == nil || reported), err == nil && !cut(out)
+	if ended {
+		out.Answer = x.partPlan(out.Answer)
+	}
 	if w.changesFiles() {
 		x.takeEvidence(ctx, w, out, ended)
 	}
@@ -314,6 +320,7 @@ func (x *taskRun) connect(opts *runAgentOpts) {
 	defer x.span("board_context", "board_context_"+strconv.Itoa(x.turns))()
 	folder := x.r.folderOf(x.id)
 	opts.Env = boardEnv(folder, x.writeBoard())
+	x.r.layOutParts(x.r.recordIn(x.store, x.leadID()))
 	if x.mail != nil {
 		opts.Env["WALLFACER_TASK_DIR"] = string(folder)
 		opts.Writable = append(opts.Writable, string(folder))
@@ -328,8 +335,12 @@ func (x *taskRun) connect(opts *runAgentOpts) {
 
 // writeBoard writes the tasks of the workspace as they are now into the folder of
 // the task, and returns the worktrees that the agent may read. The agent can do
-// without, so a board that cannot be written is only logged.
+// without, so a board that cannot be written is only logged. A part has none, because its lead
+// thinks of the other tasks.
 func (x *taskRun) writeBoard() (siblings map[string]map[string]string) {
+	if x.task.IsPart() {
+		return nil
+	}
 	board, siblings, err := x.r.generateBoardContextAndMounts(x.r.homeOf(x.id), x.id, x.task.MountWorktrees)
 	if err == nil {
 		err = x.r.folderOf(x.id).writeBoard(board)
@@ -340,8 +351,12 @@ func (x *taskRun) writeBoard() (siblings map[string]map[string]string) {
 	return siblings
 }
 
-// keepCommits records the commits that the agents made up to a turn.
+// keepCommits records the commits that the agents made up to a turn. Those of a part that only
+// reads go with its copy.
 func (x *taskRun) keepCommits(turn int) error {
+	if x.onlyReads() {
+		return nil
+	}
 	return x.r.captureTaskCommits(x.ctx, x.id, turn)
 }
 

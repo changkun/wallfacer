@@ -29,7 +29,7 @@ describe('the search before anything is typed', () => {
     });
   });
 
-  it('says below the name of a state why a task has it, or for how long, and elsewhere the state in words', async () => {
+  it('says beside the name of a state why a task has it, or for how long, and elsewhere the state in words', async () => {
     const hooks = [{ id: 'h', name: 'Every command is documented', moment: 'done', outcome: 'failed', ended: '2026-09-05T10:00:00Z' }] as never;
     await openSearch({ tasks: [
       ...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6, { failure_category: 'timeout' }), task('ffffffff', 'Document it', 'waiting', 5, { hooks }),
@@ -176,12 +176,14 @@ describe('the search for a text', () => {
     expect(router.currentRoute.value.fullPath).toBe(address);
   });
 
-  it('opens the settings of the open workspace', async () => {
+  it.each([
+    ['Workspace settings', '/settings?tab=workspace'], ['System prompts', '/settings?tab=prompts'],
+  ])('opens the page %s of the settings', async (title, address) => {
     const { router } = await openSearch();
-    await fill(field(), 'workspace settings');
-    rowOf('Workspace settings').click();
+    await fill(field(), title.toLowerCase());
+    rowOf(title).click();
     await settle();
-    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace');
+    expect(router.currentRoute.value.fullPath).toBe(address);
   });
 
   it('finds pages and commands, and shows the keys that do the same', async () => {
@@ -299,7 +301,7 @@ describe('the search for a text', () => {
     expect(server.calls.filter((c) => /notes|schedule/.test(c.call)).map((c) => [c.call, c.query.q])).toEqual([['GET /notes', 'ada'], ['GET /api/schedule/search', 'ada']]);
     expect(groups()).toMatchObject({ Notes: ['Weekly planning', 'Ada and the rail', 'Rail'], Events: ['Review', 'Lunch with Ada'] });
     expect(says('Weekly planning')).toMatch(/· \w+ \d+.*Ada, Chen$/);
-    expect(says('Ada and the rail')).toMatch(/^Ada and the rail · \w+ \d+ ?It bends\.$/);
+    expect(says('Ada and the rail')).toMatch(/^Ada and the rail · \w+ \d+ · It bends\.$/);
     expect(says('Rail')).toMatch(/Nobody came\.$/); // it stands further down in the note
     expect(says('Review')).toMatch(/^Review · .*Sep 4.*Ada Lovelace ada@example.com$/);
     expect(says('Review')).not.toMatch(/Meier|Room/);
@@ -327,7 +329,7 @@ describe('the search for a text', () => {
     const broken = new Refusal(500, 'broken');
     await openSearch({ answers: { 'GET /tasks/search': broken, 'GET /notes': broken, 'GET /api/schedule/search': broken, 'GET /api/docs-search': broken } });
     await look('rail');
-    expect(alerts()).toEqual(['Could not search archived tasks, notes, events, and docs. The server did not respond.']);
+    expect(alerts()).toEqual(['Could not search archived tasks, notes, events and docs. The server did not respond.']);
   });
 
   it('shows the tags of a task found by them as the board does', async () => {

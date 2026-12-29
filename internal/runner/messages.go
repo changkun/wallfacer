@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/parts"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -23,11 +24,9 @@ const goOnPrompt = "Continue where you stopped."
 
 // promptsFor returns what the agent of a task is told in its next turn. The
 // first one is for an agent that knows the conversation. The second one is for
-// one that does not: it holds the task, what there is beside it in the workspace,
-// how its last turn ended, and what is new. The files are in folder.
-func promptsFor(task *store.Task, folder attachment.Folder, beside string, messages []store.Message) (prompt, fresh string) {
-	work, news := folder.Tell(task.Prompt, task.Files), sayMessages(messages, folder)
-	asked := slices.ContainsFunc(messages, func(m store.Message) bool { return len(m.Comments) > 0 })
+// one that does not: it holds the work, what there is beside it in the workspace,
+// what became of it before, and what is new. asked is set when that has comments of the person.
+func promptsFor(task *store.Task, work, beside, before, news string, asked bool) (prompt, fresh string) {
 	if task.Turns == 0 && task.Result == nil {
 		if asked || len(task.Comments) > 0 {
 			beside = paragraphs(beside, comments.HowToAnswerInTask)
@@ -41,11 +40,28 @@ func promptsFor(task *store.Task, folder attachment.Folder, beside string, messa
 	if asked {
 		news = paragraphs(news, comments.HowToAnswerInTask)
 	}
-	last := ""
-	if task.Result != nil && strings.TrimSpace(*task.Result) != "" {
-		last = "You have worked on this before. Your last turn ended with:\n\n" + strings.TrimSpace(*task.Result)
+	return news, paragraphs(work, beside, before, news)
+}
+
+// asksForAnswers reports whether messages have comments of the person that the agent answers.
+func asksForAnswers(messages []store.Message) bool {
+	return slices.ContainsFunc(messages, func(m store.Message) bool { return len(m.Comments) > 0 })
+}
+
+// lastAnswer returns what a task has come to so far.
+func lastAnswer(task *store.Task) string {
+	if task.Result == nil {
+		return ""
 	}
-	return news, paragraphs(work, beside, last, news)
+	return strings.TrimSpace(*task.Result)
+}
+
+// sayLastTurn tells an agent what it has come to, when its conversation is gone.
+func sayLastTurn(answer string) string {
+	if answer == "" {
+		return ""
+	}
+	return "You have worked on this before. Your last turn ended with:\n\n" + answer
 }
 
 // tellOfOthers tells an agent where it finds the other tasks and how it writes to
@@ -142,7 +158,13 @@ func senderName(s store.Sender) string {
 	case store.FromPerson:
 		return "the person you work for"
 	case store.FromTask:
-		return fmt.Sprintf("the agent of the task %q (%s)", s.Name, s.Task.String()[:8])
+		switch s.Part {
+		case "":
+			return fmt.Sprintf("the agent of the task %q (%s)", s.Name, s.Task.String()[:8])
+		case parts.NameOfLead:
+			return "the lead, which has split the task"
+		}
+		return fmt.Sprintf("the agent of your part %q", s.Part)
 	default:
 		return "Wallfacer, which runs you"
 	}

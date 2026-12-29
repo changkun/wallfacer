@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/pkg/sanitize"
+
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/material"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -70,7 +72,7 @@ func parseDriftVerdict(raw string) (spec.DriftVerdict, error) {
 	start := strings.IndexByte(s, '{')
 	end := strings.LastIndexByte(s, '}')
 	if start < 0 || end < start {
-		return spec.DriftVerdict{}, fmt.Errorf("no JSON object in drift output: %s", truncate(raw, 200))
+		return spec.DriftVerdict{}, fmt.Errorf("no JSON object in drift output: %s", sanitize.Truncate(raw, 200))
 	}
 	var v spec.DriftVerdict
 	if err := json.Unmarshal([]byte(s[start:end+1]), &v, jsonopt.Read); err != nil {

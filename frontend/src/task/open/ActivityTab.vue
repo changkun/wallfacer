@@ -162,7 +162,7 @@ async function above(more: () => void) {
         <StoryView v-model:all="all" :task="task" :story="story" :now="isWorking(task) ? now : undefined" :above="above" />
         <p v-if="writing || unwritten" class="activity__quiet activity__summary">{{ writing ? 'Writing summary…' : 'The summary could not be written.' }}</p>
       </template>
-      <WorkLine v-if="isWorking(task) && !output.error.value" class="activity__now" :now="now" :folders="folders" />
+      <WorkLine v-if="isWorking(task) && !output.error.value" :now="now" :used="output.used.value" :folders="folders" />
     </div>
   </div>
 </template>
@@ -192,11 +192,11 @@ async function above(more: () => void) {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-.activity__summary {
-  padding: 6px 6px 0 26px;
+.activity .work-line {
+  padding: 0;
 }
-.activity__now {
-  padding-left: 26px;
+.activity__summary {
+  padding-top: 6px;
 }
 .activity__error {
   display: flex;

@@ -5,9 +5,9 @@ import { computed, nextTick, ref } from 'vue';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
-import AppIcon from '../ui/AppIcon.vue';
 import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import UnderField from '../ui/markdown/UnderField.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import SendButton from '../ui/SendButton.vue';
@@ -83,13 +83,11 @@ function onKeydown(e: KeyboardEvent) {
     <button v-if="!writes" type="button" class="btn quiet lead thread__write" :title="readers" @click="write">{{ opener }}</button>
     <AtFoot v-else v-slot="{ there }" :about="readers" :leave="opener && 'Cancel'" @leave="writes = false">
       <div class="thread__field" @keydown="onKeydown">
-        <MarkdownField ref="field" v-model="text" :rows="2" :label="label" :placeholder="placeholder">
-          <SendButton class="thread__send" label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || hint('submit')" @click="sending.run()">
-            <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : 'Send' }}
-          </SendButton>
+        <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder">
+          <SendButton label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || `Send (${hint('submit')})`" @click="sending.run()" />
         </MarkdownField>
         <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>
-        <p v-else-if="!there" class="thread__readers">{{ readers }}</p>
+        <UnderField v-else-if="!there">{{ readers }}</UnderField>
       </div>
     </AtFoot>
   </div>
@@ -109,9 +107,7 @@ function onKeydown(e: KeyboardEvent) {
   align-self: flex-start;
 }
 .thread__field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  min-width: 0;
 }
 .thread__list {
   display: flex;
@@ -151,9 +147,7 @@ function onKeydown(e: KeyboardEvent) {
 .thread__who > strong {
   font-weight: var(--fw-medium);
 }
-.thread__who > time,
-.thread__readers,
-.thread__error {
+.thread__who > time {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
@@ -162,14 +156,9 @@ function onKeydown(e: KeyboardEvent) {
   font-weight: var(--fw-medium);
   color: var(--warn-ink);
 }
-.thread__send {
-  margin-left: auto;
-}
-.thread__readers,
 .thread__error {
-  margin: 0;
-}
-.thread__error {
+  margin: 6px 0 0;
   color: var(--err-ink);
+  font-size: var(--fs-sm);
 }
 </style>

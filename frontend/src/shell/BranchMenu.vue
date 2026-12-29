@@ -69,7 +69,7 @@ function onEnter(e: Event) {
     ref="button" type="button" class="branch-button" :title="`${folder}\nBranch: ${branch}`"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
-    <AppIcon name="branch" :size="12" /><span>{{ label }}</span>
+    <AppIcon name="branch" :size="14" /><span>{{ label }}</span>
     <StateDot v-if="state" :dot="state.dot" :label="state.text" />
   </button>
   <Teleport to="body">
@@ -81,25 +81,25 @@ function onEnter(e: Event) {
       <div class="branch-list">
         <LoadState :of="branches" failed="The branches could not be loaded.">
           <button
-            v-for="b in matching" :key="b" type="button" class="branch-item" :aria-current="b === branch || undefined"
+            v-for="b in matching" :key="b" type="button" class="list-row branch-item" :aria-current="b === branch || undefined"
             :disabled="change.busy()" @click="switchTo(b)"
           >
-            <AppIcon name="check" :size="14" :class="{ 'branch-unchecked': b !== branch }" /><span>{{ b }}</span>
+            <AppIcon name="check" :class="{ 'branch-unchecked': b !== branch }" /><span class="list-row__name">{{ b }}</span>
           </button>
-          <p v-if="!matching.length && !isNew">No branch of that name</p>
+          <p v-if="!matching.length && !isNew" class="list-none branch-none">No branch of that name</p>
         </LoadState>
       </div>
-      <button v-if="isNew" type="button" class="branch-item" :disabled="change.busy()" @click="onEnter">
-        <AppIcon name="add" :size="14" /><span>Create “{{ wanted }}”</span>
+      <button v-if="isNew" type="button" class="list-row branch-item" :disabled="change.busy()" @click="onEnter">
+        <AppIcon name="add" /><span class="list-row__name">Create “{{ wanted }}”</span>
       </button>
       <section v-if="line.length" class="branch-line" aria-labelledby="branch-line">
-        <h3 id="branch-line" class="eyebrow">Merging</h3>
-        <RouterLink v-for="{ task, text } in line" :key="task.id" class="branch-item" :to="taskLink(task.id)" @click="close">
-          <span>{{ taskName(task) }}</span><small>{{ text }}</small>
+        <h3 id="branch-line" class="eyebrow menu-rows__name">Merging</h3>
+        <RouterLink v-for="{ task, text } in line" :key="task.id" class="list-row branch-item" :to="taskLink(task.id)" @click="close">
+          <span class="list-row__name">{{ taskName(task) }}</span><span class="list-row__beside list-row__end">{{ text }}</span>
         </RouterLink>
       </section>
-      <button type="button" class="branch-item" :disabled="openFolder.busy()" @click="openFolder.run()">
-        <AppIcon name="folder" :size="14" /><span>Open folder</span>
+      <button type="button" class="list-row branch-item" :disabled="openFolder.busy()" @click="openFolder.run()">
+        <AppIcon name="folder" /><span class="list-row__name">Open folder</span>
       </button>
     </div>
   </Teleport>
@@ -109,16 +109,16 @@ function onEnter(e: Event) {
 .branch-button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap-inline);
   flex: 1;
   min-width: 0;
-  height: max(24px, var(--touch));
-  padding: 0 6px;
+  height: max(26px, var(--touch));
+  padding: 0 var(--row-reach);
   border: none;
   border-radius: var(--r-sm);
   background: none;
   color: var(--ink-2);
-  font: var(--fw-medium) var(--fs-sm) / 1 var(--font-sans);
+  font: var(--fs-sm) / 1 var(--font-sans);
   cursor: pointer;
 }
 .branch-button:hover {
@@ -130,8 +130,7 @@ function onEnter(e: Event) {
   margin: 0 2px;
   color: var(--ink-3);
 }
-.branch-button > span:not([role='img']),
-.branch-item > span {
+.branch-button > span:not([role='img']) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -142,8 +141,8 @@ function onEnter(e: Event) {
 .branch-panel {
   z-index: var(--z-layer);
   gap: 4px;
-  width: 280px;
-  padding: 6px;
+  width: 300px;
+  padding: 5px;
 }
 .branch-list {
   flex: 1;
@@ -151,33 +150,9 @@ function onEnter(e: Event) {
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
-.branch-list p {
-  margin: 0;
-  padding: 8px;
-  color: var(--ink-3);
-}
-.branch-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  width: 100%;
-  min-height: max(30px, var(--touch));
-  padding: 4px 8px;
-  border: none;
-  border-radius: var(--r-sm);
+/* The one that is open has the check, the ground is for the one under the pointer. */
+.branch-item[aria-current]:not(:hover, :focus-visible) {
   background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.branch-item:hover,
-.branch-item:focus-visible {
-  background: var(--bg-hover);
-}
-.branch-item > svg {
-  color: var(--ink-3);
 }
 .branch-item[aria-current] > svg {
   color: var(--ink);
@@ -190,16 +165,9 @@ function onEnter(e: Event) {
 }
 .branch-line h3 {
   margin: 0;
-  padding: 8px 8px 2px;
 }
-.branch-line .branch-item {
-  text-decoration: none;
-}
-.branch-line small {
-  flex: none;
-  margin-left: auto;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
+.branch-none {
+  padding-inline: var(--row-reach);
 }
 .branch-unchecked {
   visibility: hidden;

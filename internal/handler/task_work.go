@@ -64,6 +64,8 @@ func workRefusal(err error, status failure) *refusal {
 		return &refusal{failure: failTaskNotFound}
 	case errors.Is(err, store.ErrTaskClosed):
 		return &refusal{failure: failTaskReadsNothing}
+	case errors.Is(err, work.ErrPartsOpen):
+		return &refusal{failure: failTaskPartsOpen}
 	case errors.Is(err, work.ErrChanged):
 		return &refusal{failure: failTaskChanged}
 	default:

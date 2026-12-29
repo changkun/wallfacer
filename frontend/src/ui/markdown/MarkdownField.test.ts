@@ -36,6 +36,23 @@ function marked(): string {
 /** The lines as they are seen. */
 const lines = () => [...document.querySelectorAll('.cm-line')].map((l) => (l.textContent ?? '').replaceAll('\u200b', ''));
 
+/** A text that is a page of its own has the row of tools above it. */
+const writePage = (marked: string) => write(marked, { bare: true });
+/** Chooses what the one button of a field has. */
+async function insert(name: string) {
+  await press('Insert');
+  await press(name);
+}
+const files: Source = {
+  sign: '@', icon: 'at', name: 'Name a file', failed: 'The files could not be loaded.',
+  at: (all, caret) => { const word = /(?:^|\s)@(\w*)$/.exec(all.slice(0, caret)); return word && { query: word[1], from: caret - word[1].length - 1 }; },
+  load: async () => ['main', 'other'].map((f) => ({ insert: `@${f} `, label: f, hint: f })),
+  match: (all, query) => all.filter((s) => s.label.startsWith(query)),
+};
+
+const offers = () => [...document.querySelectorAll('[role^="menuitem"]')].map((item) => item.textContent!.trim());
+const beside = () => [...document.querySelectorAll('.md-field button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+
 async function choose(tool: string) {
   if (!/^(Text|Heading)/.test(tool)) return press(tool);
   await press('Text style');
@@ -56,7 +73,7 @@ describe('a tool of the row', () => {
     ['Quote', '|one\n\ntwo|', '> |one\n> \n> two|'],
     ['Code block', '|let a\nlet b|', '```\n|let a\nlet b|\n```'],
   ])('%s changes the text, and a second press takes it back: %s', async (tool, before, after) => {
-    await write(before);
+    await writePage(before);
     await choose(tool);
     expect(marked()).toBe(after);
     await choose(tool.startsWith('Heading') ? 'Text' : tool);
@@ -73,31 +90,31 @@ describe('a tool of the row', () => {
     ['Quote', '> one\n>\n> - two\n\n> thr|ee', '> one\n>\n> - two\n\nthr|ee'],
     ['Quote', '- one\n> tw|o', '- one\n\ntw|o'],
   ])('%s takes the place of what the line was: %s', async (tool, before, after) => {
-    await write(before);
+    await writePage(before);
     await choose(tool);
     expect(marked()).toBe(after);
   });
 
   it('marks each line of a list by itself, and not its bullet', async () => {
-    await write('|- one\n- two|');
+    await writePage('|- one\n- two|');
     await press('Bold');
     expect(textIn(text())).toBe('- **one**\n- **two**');
   });
 
   it('puts code with a backquote between two of them', async () => {
-    await write('|a ` b|');
+    await writePage('|a ` b|');
     await press('Code');
     expect(textIn(text())).toBe('`` a ` b ``');
   });
 
   it('goes on without the style at its end', async () => {
-    await write('a **word|** here');
+    await writePage('a **word|** here');
     await press('Bold');
     expect(marked()).toBe('a **word**| here');
   });
 
   it('makes a link and selects where its address goes', async () => {
-    await write('see |the page|');
+    await writePage('see |the page|');
     await press('Link');
     expect(marked()).toBe('see [the page](|url|)');
     await press('Link');
@@ -105,20 +122,20 @@ describe('a tool of the row', () => {
   });
 
   it('puts a divider under a text, and does not make a heading of it', async () => {
-    await write('abo|ve');
+    await writePage('abo|ve');
     await press('Divider');
     expect(marked()).toBe('above\n\n---\n|');
   });
 
   it('is pressed while the cursor is in what it makes', async () => {
-    await write('- a **wo|rd** here');
+    await writePage('- a **wo|rd** here');
     expect(pressed()).toEqual(['Bold', 'Bullets']);
     await select(3);
     expect(pressed()).toEqual(['Bullets']);
   });
 
   it('leaves the cursor in the text', async () => {
-    await write('a |word|');
+    await writePage('a |word|');
     await press('Bold');
     expect(document.activeElement).toBe(text());
   });
@@ -126,7 +143,7 @@ describe('a tool of the row', () => {
 
 describe('the row of tools', () => {
   it('is one stop for Tab, and the arrows move in it', async () => {
-    await write('|');
+    await writePage('|');
     const buttons = [...document.querySelectorAll<HTMLElement>('[role="toolbar"] button')];
     expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[0]]);
     buttons[0].focus();
@@ -139,78 +156,114 @@ describe('the row of tools', () => {
 
   it('stays away on a phone until somebody wants it', async () => {
     windowIs(390);
-    await write('|');
+    await writePage('|');
     expect(names()).toEqual([]);
     expect(control('Formatting').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('is put away in every field, also in the next one', async () => {
-    await write('|');
+  it('is put away in every text that is a page, also in the next one', async () => {
+    const below = () => [...text().closest('.md-field__text')!.parentElement!.querySelectorAll('button')]
+      .filter((b) => text().compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    await writePage('|');
     expect(names()).toContain('Bold');
+    expect(below()).toEqual([]);
     await press('Formatting');
     expect(names()).toEqual([]);
-    await show(MarkdownField, { pinia: stores(), props: { label: 'Another', modelValue: '' } });
+    expect(below()).toEqual([]);
+    await show(MarkdownField, { pinia: stores(), props: { label: 'Another', modelValue: '', bare: true } });
     expect(names()).toEqual([]);
     expect(localStorage.getItem('wallfacer-text-tools')).toBe('off');
     await press('Formatting');
     expect(names()).toContain('Bold');
   });
 
-  it('has what hides it beside it where the text is a page of its own, and nothing is below the text', async () => {
-    await write('|', { bare: true });
-    const below = () => [...text().closest('.md-field__text')!.parentElement!.querySelectorAll('button')]
-      .filter((b) => text().compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(names()).toContain('Bold');
-    expect(below()).toEqual([]);
-    await press('Formatting');
+  it('waits in a field until somebody chooses it, there and at the next visit', async () => {
+    await write('|');
     expect(names()).toEqual([]);
-    expect(below()).toEqual([]);
-    await press('Formatting');
+    await insert('Formatting');
+    expect(names()).toContain('Bold');
+    expect(document.activeElement).toBe(text());
+    await write('|');
+    expect(names()).toContain('Bold');
+    await insert('Formatting');
+    expect(names()).toEqual([]);
+    // A text that is a page has a choice of its own.
+    await writePage('|');
     expect(names()).toContain('Bold');
   });
 
-  it('waits in a quiet field until somebody wants it, there and at the next visit', async () => {
-    const quiet = () => show(MarkdownField, { pinia: stores(), props: { label: 'Message', modelValue: '', quiet: true } });
-    await quiet();
+  it('comes to the text that is selected, and goes with the selection', async () => {
+    await write('a |word| here');
+    expect(names()).toContain('Bold');
+    await press('Bold');
+    expect(marked()).toBe('a **|word|** here');
+    expect(pressed()).toEqual(['Bold']);
+    await select(0);
     expect(names()).toEqual([]);
-    await press('Formatting');
-    expect(names()).toContain('Bold');
-    await quiet();
-    expect(names()).toContain('Bold');
-    await press('Formatting');
-    // The other fields have a choice of their own.
-    await write('|');
+  });
+
+  it('waits until the pointer has chosen what is selected', async () => {
+    await write('a word| here');
+    text().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await select(2, 6);
+    expect(names()).toEqual([]);
+    window.dispatchEvent(new Event('pointerup'));
+    await settle();
     expect(names()).toContain('Bold');
   });
 });
 
-describe('a field that is not in use', () => {
-  const field = defineComponent(() => {
-    const line = ref(true);
-    return () => [
-      h(MarkdownField, { label: 'Text', modelValue: '', line: line.value }, () => h('button', 'Send')),
-      h('button', { onClick: () => { line.value = !line.value; } }, 'Use'),
-    ];
-  });
-  const beside = () => [...document.querySelectorAll('.md-field button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+describe('a field', () => {
+  const show1 = (pinia = stores()) => show({ render: () => h(MarkdownField, { label: 'Text', modelValue: '' }, () => h('button', 'Send')) }, { pinia });
 
-  it('is one line with what the screen puts beside it', async () => {
-    await show(field, { pinia: stores() });
-    expect(beside()).toEqual(['Send']);
-    await press('Use');
-    expect(beside()).toEqual(expect.arrayContaining(['Bold', 'Formatting', 'Send']));
+  it('has one button for all that can be added, and what the screen puts at its end', async () => {
+    await show1();
+    expect(beside()).toEqual(['Insert', 'Send']);
   });
 
-  it('shows that somebody speaks until the words are there', async () => {
+  it('has the words that somebody speaks', async () => {
     const pinia = stores();
     useDictationStore().listen = async () => ({ text: async () => 'Shorter', drop: () => {} });
-    await show(field, { pinia });
-    await press('Use');
+    await show1(pinia);
+    expect(beside()).toEqual(['Insert', 'Dictate', 'Send']);
     await press('Dictate');
-    await press('Use');
     await press('Stop dictation');
     expect(textIn(text())).toBe('Shorter');
-    expect(beside()).toEqual(['Send']);
+  });
+
+  it('has a menu with all that can be added while its buttons are beside the text', async () => {
+    await write('|', { sources: [files], adds: [{ id: 'files', label: 'Files…' }, { id: 'tags', label: 'Tags', separated: true }] });
+    expect(beside()).toEqual(['Insert']);
+    await press('Insert');
+    expect(offers()).toEqual(['Files…', 'Name a file', 'Formatting', 'Tags']);
+  });
+
+  it('has what is used while writing in a line of buttons, and only the rest in its menu', async () => {
+    const adds = [{ id: 'files', label: 'Files…' }, { id: 'tags', label: 'Tags', separated: true }];
+    const value = await write('see|', { rows: 2, sources: [files], adds });
+    expect(beside()).toEqual(['Insert', 'Formatting', 'Name a file']);
+    await press('Insert');
+    expect(offers()).toEqual(['Files…', 'Tags']);
+    await key(document.activeElement!, 'Escape');
+    await press('Name a file');
+    expect(value.value).toBe('see @');
+    await press('Formatting');
+    expect(names()).toContain('Bold');
+    await press('Formatting');
+    expect(names()).toEqual([]);
+  });
+
+  it('has no menu in which there is nothing', async () => {
+    await write('|', { rows: 2, sources: [files] });
+    expect(beside()).toEqual(['Formatting', 'Name a file']);
+  });
+
+  it('is only its text as the value of a row, whose keys work all the same', async () => {
+    await write('a |word| here', { plain: true, rows: 2, sources: [files], adds: [{ id: 'files', label: 'Files…' }] });
+    expect(beside()).toEqual([]);
+    expect(names()).toEqual([]);
+    await key(text(), 'b', { ctrlKey: true });
+    expect(marked()).toBe('a **|word|** here');
   });
 });
 
@@ -370,17 +423,11 @@ describe('another text from the screen', () => {
 });
 
 describe('what a word can become', () => {
-  const files: Source = {
-    sign: '@', icon: 'at', name: 'Name a file', failed: 'The files could not be loaded.',
-    at: (all, caret) => { const word = /(?:^|\s)@(\w*)$/.exec(all.slice(0, caret)); return word && { query: word[1], from: caret - word[1].length - 1 }; },
-    load: async () => ['main', 'other'].map((f) => ({ insert: `@${f} `, label: f, hint: f })),
-    match: (all, query) => all.filter((s) => s.label.startsWith(query)),
-  };
   const offered = () => [...document.querySelectorAll('[role="option"] b')].map((o) => o.textContent);
 
   it('is offered after the sign, and chosen with the keyboard', async () => {
     const value = await write('see| it', { sources: [files] });
-    await press('Name a file');
+    await insert('Name a file');
     expect(value.value).toBe('see @ it');
     expect(offered()).toEqual(['main', 'other']);
     await key(text(), 'ArrowDown');
@@ -392,7 +439,7 @@ describe('what a word can become', () => {
   it('goes away with Escape, which closes nothing else', async () => {
     const onKeydown = vi.fn();
     await write('|', { sources: [files], onKeydown });
-    await press('Name a file');
+    await insert('Name a file');
     await key(text(), 'Escape');
     expect(offered()).toEqual([]);
     expect(onKeydown).not.toHaveBeenCalled();
@@ -400,7 +447,7 @@ describe('what a word can become', () => {
 
   it('says what could not be loaded', async () => {
     await write('|', { sources: [{ ...files, load: async () => { throw new Error('No server.'); } }] });
-    await press('Name a file');
+    await insert('Name a file');
     expect(document.querySelector('[role="alert"]')!.textContent).toContain('The files could not be loaded.');
   });
 });
@@ -419,4 +466,13 @@ describe('a text that changes from outside', () => {
     await settle();
     expect(marked()).toBe('other|');
   });
+});
+
+it('can be taken away in the moment in which it comes', async () => {
+  const there = ref(false);
+  const TakesItAway = defineComponent({ setup() { there.value = false; return () => null; } });
+  await show(defineComponent(() => () => (there.value ? [h(MarkdownField, { label: 'Text', modelValue: '' }), h(TakesItAway)] : 'Nothing')), { pinia: stores() });
+  there.value = true;
+  await settle();
+  expect(document.body.textContent).toContain('Nothing');
 });

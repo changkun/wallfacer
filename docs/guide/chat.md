@@ -10,7 +10,7 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-A new chat begins with your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on, with what is done now. Each that waits has the reason or the question of its agent, and at the right the next step if there is one that fits, such as **Merge** or **Resume**. A press anywhere else on the row opens the task. The field below is for new work.
+A new chat is the field for your message, and below it your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on, with what is done now. Each that waits has the reason or the question of its agent, and at the right the next step if there is one that fits, such as **Merge** or **Resume**. A press anywhere else on the row opens the task. On a phone the field is at the foot and the tasks are above it.
 
 Chat opens with this when you come back more than an hour after the last message, and on a phone each time. Before that it opens the chat that you were in.
 
@@ -22,7 +22,7 @@ Without an account that is ready there is a button instead that leads to the set
 
 **New** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and, on a computer, on the row in the list, and **Clear**, which deletes all messages, is in the menu.
 
-The list is ordered by the last message. Below the name of a chat is what came of it, such as "2 tasks, 1 waiting", if tasks were made in it. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
+The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a blue dot one with an answer you have not seen, and a gold one a chat that made a task which waits for you. The tooltip of a chat says what came of it, such as "2 tasks, 1 waiting". Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
 
 Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessions/`, and are there again after a restart.
 
@@ -30,36 +30,36 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 **Enter** sends the message, **Shift+Enter** begins a new line. **Settings › General** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
-The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
+The logo under the field chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
 - `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
 - `/` at the beginning of a message offers the commands below that fit what the message is about.
-- The buttons `@` and `/` below the text do the same.
-- Drop files on the text, paste a picture, or press the paper clip and **Files…** to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
+- **+** at the left of the field has the same as **Mention** and **Command**. In a narrow window and on a phone, **@** and **Aa**, the tools for the format, are buttons beside it while you write.
+- Drop files on the text, paste a picture, or press **+** and **Files…** to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
 
 ### What goes with a message
 
-When a drawing, a file or a note is open, the chat button opens the window with it attached. Its name is below the text, and the **×** beside it takes it off again. In a window that is open already, press the paper clip and **This drawing**, **This file** or **This note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
+When a drawing, a file or a note is open, the chat button opens the window with it attached. Its name is under the field, and the **×** beside it takes it off again. In a window that is open already, press **+** and **This drawing**, **This file** or **This note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
 
-On [Plan](plan.md) the message is about the spec that is open. Its name is below the text too, and **×** takes it off.
+On [Plan](plan.md) the message is about the spec that is open. Its name is under the field too: press it to open the spec, and **×** to take it off.
 
 ### Formatting a text
 
-The field shows Markdown the way it will be read while you type: `**bold**` is bold, `- ` begins a bullet, `#` a heading, `- [ ]` a box that you can tick. Move the cursor into a formatted word to see and change its marks. The tools do the same without the marks, and each has a [key](configuration.md#while-writing).
+The field shows Markdown the way it will be read while you type: `**bold**` is bold, `- ` begins a bullet, `#` a heading, `- [ ]` a box that you can tick. Move the cursor into a formatted word to see and change its marks. The tools do the same without the marks: they appear over a text that you select, and each has a [key](configuration.md#while-writing).
 
 - **Enter** goes on with a list, and ends it on an empty item. In a chat, where Enter sends, that is **Shift+Enter**.
 - Paste an address over a selected word to make it a link.
-- **Aa** below the text brings the tools or hides them. In a chat and on a phone they are hidden at first.
+- **Aa**, or **+** and **Formatting**, keeps the tools above the text, and hides them again. An open note has them from the beginning, and **Aa** hides them there.
 
-You can also speak. The microphone below the text is there once [something is chosen that writes down what is said](configuration.md#recording). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
+You can also speak. The microphone in the field is there once [something is chosen that writes down what is said](configuration.md#recording). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
 
 The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, comments and prompts are written in the same kind of field.
 
 ## What a message is about
 
-What the message is about stands below the text. When nothing is there, it is the workspace as a whole.
+What the message is about stands under the field. When nothing is there, it is the workspace as a whole.
 
-- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press the paper clip and **Spec…**. A message that you have begun stays about the same spec, also when you open another one.
+- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press **+** and **Spec…**. A message that was about another spec than the one under the field says so above it. A message that you have begun stays about the same spec, also when you open another one.
 - **Prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
 
 A chat about the prompt of a task cannot be about a spec as well.
@@ -120,7 +120,7 @@ Wallfacer carries out `/validate`, `/status` and `/dispatch` itself, much as the
 
 ## While the agent answers
 
-The last line says what the agent is doing now and for how long. Its steps are above it: a press on a step shows its details, a press on a file name opens the file. When the answer is complete, the steps are folded into one line. **Stop** ends the answer and keeps what has arrived. You can reload the page; the answer goes on.
+The last line says what the agent is doing now, for how long, and how many tokens the answer has used so far. Its steps are above it: a press on a step shows its details, a press on a file name opens the file. When the answer is complete, the steps are folded into one line. **Stop** ends the answer and keeps what has arrived. You can reload the page; the answer goes on.
 
 The agent answers one message at a time in a workspace. A message that you send meanwhile, in the same chat or another one, waits above the field. It says what it waits for, and you can cancel it. The pencil puts it back into the field, where you can change it and send it again. The messages are answered in the order in which you sent them, each with the spec and the model it was sent with. The server keeps them: you can close the page, and after a restart of the server they are answered too. An answer that was being written when the server ended is not continued: the chat says that the reply was stopped, and you can ask again.
 

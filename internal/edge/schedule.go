@@ -65,10 +65,10 @@ func (a agenda) follow(ctx context.Context) {
 
 // undone says what did not happen at an event.
 var undone = map[calendar.Action]string{
-	calendar.Prepare:   "Its brief could not be written",
-	calendar.TakeNotes: "Its note could not be made",
-	calendar.WriteUp:   "Its note could not be written up",
-	calendar.StartTask: "Its task could not be started",
+	calendar.Prepare:   "Brief failed",
+	calendar.TakeNotes: "Note not created",
+	calendar.WriteUp:   "Summary failed",
+	calendar.StartTask: "Task not started",
 }
 
 // reminder is what the person is told about an event that begins soon.

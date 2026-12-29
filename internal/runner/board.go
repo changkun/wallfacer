@@ -17,6 +17,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/sanitize"
+
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -231,9 +233,9 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 
 		if !isSelf {
 			// Limit sibling task text fields to keep board.json compact.
-			prompt = truncate(t.Prompt, 500)
+			prompt = sanitize.Truncate(t.Prompt, 500)
 			if result != nil {
-				s := truncate(*result, 1000)
+				s := sanitize.Truncate(*result, 1000)
 				result = &s
 			}
 			// Sibling turn counts are not useful for cross-task awareness;

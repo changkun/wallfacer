@@ -27,7 +27,7 @@ it('is suggested by an owner with a press, and not while it is written', async (
   expect(sent()).toEqual([]);
   await press('Suggest');
   expect(sent()).toEqual([{ shipping: byPull }]);
-  expect(document.querySelector('.card-foot')!.textContent).toBe('SuggestedRemove');
+  expect(document.querySelector('.group-foot')!.textContent).toBe('SuggestedRemove');
 
   await fill(field('Check'), 'make test');
   expect(words()).toContain('Unsaved changes');
@@ -51,7 +51,7 @@ it('says why a suggestion was not taken, and keeps what was written', async () =
 it('is read by a member, who cannot change it', async () => {
   await shipping('chess', byPull);
   expect(words()).toContain('make check → Pull request');
-  expect(document.querySelector('.card input, .card button')).toBeNull();
+  expect(document.querySelector('.group input, .group button')).toBeNull();
 });
 
 it('says that nobody has suggested anything', async () => {

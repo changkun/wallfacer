@@ -6,6 +6,7 @@ import { ONLY_YOU, useOrganizationsStore } from '../stores/organizations';
 import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
+import AppIcon from '../ui/AppIcon.vue';
 import { useOpenFolder } from './openFolder';
 
 const ui = useUiStore();
@@ -24,23 +25,17 @@ async function give(organization: string) {
 <template>
   <AppDialog :open="!!folder" title="Owner" :description="folder ? shortPath(folder.path) : ''" @close="close">
     <p v-if="opening.error.value" class="whose__error" role="alert">{{ opening.error.value }}</p>
-    <div class="card"><div class="rows">
-      <button v-for="o in [...organizations.list, ONLY_YOU]" :key="o.id" type="button" class="row clickable whose__row" :disabled="opening.busy()" @click="give(o.id)">
-        <span class="row-title">{{ o.name }}</span>
+    <div class="list-rows">
+      <button v-for="o in [...organizations.list, ONLY_YOU]" :key="o.id" type="button" class="list-row" :disabled="opening.busy()" @click="give(o.id)">
+        <AppIcon :name="o.id ? 'team' : 'user'" />
+        <span class="list-row__name">{{ o.name }}</span>
+        <AppIcon class="list-row__end" name="chevron-right" :size="14" />
       </button>
-    </div></div>
+    </div>
   </AppDialog>
 </template>
 
 <style scoped>
-.whose__row {
-  width: 100%;
-  border-width: 1px 0 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-}
 .whose__error {
   margin: 0 0 10px;
   color: var(--err-ink);

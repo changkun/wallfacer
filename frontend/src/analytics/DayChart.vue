@@ -40,9 +40,9 @@ const tipAt = computed(() => {
 </script>
 
 <template>
-  <section class="card" :aria-label="title">
-    <div class="card-head chart-head">
-      <h2 class="chart-title">{{ title }}</h2>
+  <section class="group" :aria-label="title">
+    <div class="group-head">
+      <h2>{{ title }}</h2>
       <span v-if="chart.each > 1" class="chart-note">{{ chart.each }} days per bar</span>
     </div>
     <p v-if="empty" class="chart-none">{{ none }}</p>
@@ -66,7 +66,7 @@ const tipAt = computed(() => {
         </div>
       </div>
       <div class="chart-days" aria-hidden="true">
-        <span v-for="(b, i) in bars" :key="b.label"><template v-if="(bars.length - 1 - i) % labelled === 0">{{ b.label.split(/,| to /)[0] }}</template></span>
+        <span v-for="(b, i) in bars" :key="b.label" :class="{ 'chart-days__second': ((bars.length - 1 - i) / labelled) % 2 === 1 }"><template v-if="(bars.length - 1 - i) % labelled === 0">{{ b.label.split(/,| to /)[0] }}</template></span>
       </div>
       <table class="chart-table">
         <caption>{{ title }}</caption>
@@ -80,14 +80,6 @@ const tipAt = computed(() => {
 </template>
 
 <style scoped>
-.chart-head {
-  justify-content: space-between;
-}
-.chart-title {
-  margin: 0;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-}
 .chart-note,
 .chart-none {
   font-size: var(--fs-sm);
@@ -95,21 +87,22 @@ const tipAt = computed(() => {
 }
 .chart-none {
   margin: 0;
-  padding: 14px;
+  padding: 0 14px;
+  font-size: var(--fs-base);
 }
 .chart {
   position: relative;
   display: grid;
   grid-template: 140px auto / auto 1fr;
   gap: 6px 10px;
-  padding: 18px 24px 12px 14px;
-  font-size: var(--fs-10);
+  padding: 10px 14px 0;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
 .chart-axis {
   position: relative;
-  min-width: 44px;
+  min-width: 3.6em;
 }
 .chart-axis > span {
   position: absolute;
@@ -148,10 +141,10 @@ const tipAt = computed(() => {
   border-radius: var(--r-xs) var(--r-xs) 0 0;
   background: var(--ink-4);
 }
-.chart-day.last > .chart-bar {
+.chart-day.last > .chart-bar:not(.chart-bar--parts) {
   background: var(--accent); /* today */
 }
-.chart-bar.chart-bar--parts {
+.chart-bar--parts {
   display: flex;
   flex-direction: column-reverse;
   gap: 2px;
@@ -191,7 +184,7 @@ const tipAt = computed(() => {
 .chart-days {
   grid-column: 2;
   display: flex;
-  height: 14px;
+  height: 18px;
 }
 .chart-days > span {
   flex: 1 1 0;
@@ -199,6 +192,15 @@ const tipAt = computed(() => {
   justify-content: center;
   min-width: 0;
   white-space: nowrap;
+}
+/* The last day ends where its bar does. */
+.chart-days > :last-child {
+  justify-content: flex-end;
+}
+@media (max-width: 480px) {
+  .chart-days__second {
+    visibility: hidden;
+  }
 }
 .chart-table {
   position: absolute;

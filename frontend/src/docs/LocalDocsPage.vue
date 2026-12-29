@@ -9,6 +9,7 @@ import { call } from '../stores/call';
 import { enhanceMermaid, watchThemeReinit } from '../ui/diagram/diagrams';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
+import { useWideTables } from '../ui/goesOn';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageList from '../ui/PageList.vue';
@@ -98,6 +99,7 @@ function arrive() {
   mark();
 }
 
+useWideTables(body, () => page.data.value);
 watch([page.data, body], async ([now, el]) => {
   if (!now || !el) return;
   await nextTick();
@@ -135,7 +137,7 @@ onMounted(watchThemeReinit);
     </template>
     <template #default="{ listed }"><PageFrame :title="listed ? '' : title">
       <template v-if="contents.length && narrow && !listed" #actions>
-        <AppMenu label="Contents" button-class="btn quiet" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
+        <AppMenu label="Contents" button-class="btn quiet at-edge" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
           Contents <AppIcon name="chevron-down" :size="12" />
         </AppMenu>
       </template>

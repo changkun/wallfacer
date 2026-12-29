@@ -38,10 +38,7 @@ const found = ref<InstanceType<typeof FoundFiles> | null>(null);
 .files-list {
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
   min-height: 0;
-  padding-top: var(--under-bar);
-  background: var(--bg-sunk);
 }
 /* The list goes on under the bar at the foot, or the comments do, which stay below it. */
 .files-list > :deep(:last-child) {
@@ -51,8 +48,7 @@ const found = ref<InstanceType<typeof FoundFiles> | null>(null);
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px;
+  padding: 8px 8px 4px;
 }
 .files-list__body {
   flex: 1;

@@ -30,6 +30,14 @@ func (h held) unchanged(ctx context.Context, seen *store.Task) error {
 	return err
 }
 
+// isWhole returns [ErrPartsOpen] for a task that has parts which are not finished.
+func isWhole(t *store.Task) error {
+	if t.Parts.Open() > 0 {
+		return ErrPartsOpen
+	}
+	return nil
+}
+
 // RunHook has the work of a waiting task checked again by what was a run of its hooks: a hook
 // that ran when its agents were done, or a review.
 func (w *Work) RunHook(ctx context.Context, id uuid.UUID, run string) error {
@@ -62,6 +70,9 @@ func (w *Work) checkAgain(ctx context.Context, id uuid.UUID, find func(*store.Ta
 		}
 		if seen.Status != store.TaskStatusWaiting {
 			return &StatusError{seen.Status}
+		}
+		if err := isWhole(seen); err != nil {
+			return err
 		}
 		start, err := find(seen)
 		if err != nil {
@@ -117,6 +128,9 @@ func (w *Work) Sync(ctx context.Context, seen *store.Task, by store.Trigger, end
 		case HasChanged(seen, now):
 			return ErrChanged
 		}
+		if err := isWhole(now); err != nil { // its parts were made from its working copies as they are
+			return err
+		}
 		// The state machine knows no way from failed to in progress.
 		if err := h.w.ws.Tasks.ForceUpdateTaskStatus(ctx, seen.ID, store.TaskStatusInProgress); err != nil {
 			return err
@@ -136,6 +150,9 @@ func (w *Work) Accept(ctx context.Context, seen *store.Task, a store.Acceptance)
 		if seen.Status != store.TaskStatusWaiting {
 			return &StatusError{seen.Status}
 		}
+		if err := isWhole(seen); err != nil {
+			return err
+		}
 		return h.lands(seen, a.By, h.w.ws.Tasks.Accept(ctx, seen.ID, a))
 	})
 }
@@ -146,6 +163,9 @@ func (w *Work) HostHasDecided(ctx context.Context, id uuid.UUID, news string) er
 	return w.alone(func(h held) error {
 		task, err := h.task(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := isWhole(task); err != nil {
 			return err
 		}
 		return h.lands(task, store.TriggerSystem, h.w.ws.Tasks.HostHasDecided(ctx, id, news))

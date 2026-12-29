@@ -92,13 +92,13 @@ function leave() {
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
     <PersonMark v-if="me" class="account-person" :name="nameOf(me)" :picture="me.avatar_url" :initials="me.initials" />
-    <AppIcon v-else class="account-mark" name="settings" />
+    <AppIcon v-else class="account-mark" name="settings" :size="18" />
     <template v-if="!collapsed">
       <span class="account-title">{{ me ? title : 'Settings' }}</span>
       <span v-if="me" class="account-line">{{ line }}</span>
     </template>
     <PageSign v-if="newer" class="account-news" :sign="{ text: news }" />
-    <AppIcon v-if="!collapsed" name="chevron-up" :size="12" />
+    <AppIcon v-if="!collapsed" name="chevron-up" :size="14" />
   </button>
 
   <Teleport to="body">
@@ -107,49 +107,49 @@ function leave() {
         <span class="account-title">{{ nameOf(me) }}</span>
         <span v-if="me.email !== nameOf(me)" class="account-line">{{ me.email }}</span>
       </div>
-      <div v-if="organizations.length" class="account-part" role="group" aria-label="Organization">
-        <div class="eyebrow account-group">Organization</div>
+      <div v-if="organizations.length" class="menu-rows" role="group" aria-label="Organization">
+        <div class="eyebrow menu-rows__name">Organization</div>
         <button
-          v-for="o in organizations" :key="o.id" type="button" class="account-row" :aria-pressed="o.id === (me?.org_id ?? '')"
+          v-for="o in organizations" :key="o.id" type="button" class="list-row account-row" :aria-pressed="o.id === (me?.org_id ?? '')"
           :disabled="switching !== null" @click="switchTo(o.id)"
         >
-          <AppIcon :name="o.id ? 'folder' : 'user'" :size="14" />
-          <span class="account-title">{{ o.name || o.id }}</span>
-          <span v-if="switching === o.id" class="account-line">Opening…</span>
-          <span v-else-if="'owner' in o && o.owner" class="account-line">Owner</span>
-          <AppIcon v-if="o.id === (me?.org_id ?? '')" class="account-check" name="check" :size="14" />
+          <AppIcon :name="o.id ? 'folder' : 'user'" />
+          <span class="list-row__name">{{ o.name || o.id }}</span>
+          <span v-if="switching === o.id" class="list-row__beside list-row__end">Opening…</span>
+          <span v-else-if="'owner' in o && o.owner" class="list-row__beside list-row__end">Owner</span>
+          <AppIcon v-if="o.id === (me?.org_id ?? '')" class="list-row__end account-check" name="check" />
         </button>
       </div>
-      <div v-if="!account" class="account-part">
+      <div v-if="!account" class="menu-rows">
         <RouterLink
-          v-for="p in MENU_PAGES" :key="p.id" :to="p.to" class="account-row" :data-nav="p.id"
+          v-for="p in MENU_PAGES" :key="p.id" :to="p.to" class="list-row account-row" :data-nav="p.id"
           :aria-current="page === p.id ? 'page' : undefined" @click="close"
         >
-          <AppIcon :name="p.icon" :size="14" />
-          <span class="account-title">{{ p.label }}</span>
-          <kbd v-if="p.id === 'settings'" class="account-line">{{ hint('settings') }}</kbd>
-          <SpentLately v-else-if="p.id === 'analytics' && workspace.id" class="account-line" />
+          <AppIcon :name="p.icon" />
+          <span class="list-row__name">{{ p.label }}</span>
+          <kbd v-if="p.id === 'settings'" class="list-row__beside list-row__end">{{ hint('settings') }}</kbd>
+          <SpentLately v-else-if="p.id === 'analytics' && workspace.id" class="list-row__beside list-row__end" />
         </RouterLink>
-        <button type="button" class="account-row" @click="showShortcuts">
-          <AppIcon name="keyboard" :size="14" />
-          <span class="account-title">Shortcuts</span>
-          <kbd class="account-line">{{ hint('help') }}</kbd>
+        <button type="button" class="list-row account-row" @click="showShortcuts">
+          <AppIcon name="keyboard" />
+          <span class="list-row__name">Shortcuts</span>
+          <kbd class="list-row__beside list-row__end">{{ hint('help') }}</kbd>
         </button>
         <!-- A link marks itself as the open page unless it is told not to. That is Settings here. -->
-        <RouterLink v-if="newer" to="/settings?tab=about" class="account-row" :aria-current="undefined" @click="close">
-          <AppIcon name="download" :size="14" />
-          <span class="account-title">Update</span>
-          <span class="account-line">{{ newer }}</span>
+        <RouterLink v-if="newer" to="/settings?tab=about" class="list-row account-row" :aria-current="undefined" @click="close">
+          <AppIcon name="download" />
+          <span class="list-row__name">Update</span>
+          <span class="list-row__beside list-row__end">{{ newer }}</span>
         </RouterLink>
-        <div class="account-row account-theme">
-          <AppIcon name="contrast" :size="14" />
-          <span class="account-title">Theme</span>
-          <AppSegments label="Theme" :options="THEMES" compact :model-value="theme" @update:model-value="prefs.setTheme" />
+        <div class="list-row account-theme">
+          <AppIcon name="contrast" />
+          <span class="list-row__name">Theme</span>
+          <AppSegments class="list-row__end" label="Theme" :options="THEMES" compact :model-value="theme" @update:model-value="prefs.setTheme" />
         </div>
       </div>
-      <div v-if="signInOffered" class="account-part">
-        <button v-if="me" type="button" class="account-row" @click="leave"><AppIcon name="sign-out" :size="14" />Sign out</button>
-        <button v-else type="button" class="account-row" @click="start"><AppIcon name="user" :size="14" />Sign in</button>
+      <div v-if="signInOffered" class="menu-rows">
+        <button v-if="me" type="button" class="list-row account-row" @click="leave"><AppIcon name="sign-out" /><span class="list-row__name">Sign out</span></button>
+        <button v-else type="button" class="list-row account-row" @click="start"><AppIcon name="user" /><span class="list-row__name">Sign in</span></button>
       </div>
     </div>
   </Teleport>
@@ -161,10 +161,10 @@ function leave() {
 .account-button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap-inline);
   width: 100%;
-  min-height: max(28px, var(--touch));
-  padding: 0 8px;
+  min-height: var(--h-control);
+  padding: 0 var(--row-reach);
   border: none;
   border-radius: var(--r-sm);
   background: none;
@@ -210,8 +210,8 @@ function leave() {
   color: var(--ink);
 }
 .account-person {
-  /* The name beside it stands under the names of the pages. */
-  margin: 0 -2px;
+  /* It is 2px wider than the icons of the pages, the name stands under theirs. */
+  margin: 0 -1px;
 }
 .account-title,
 .account-line {
@@ -221,9 +221,8 @@ function leave() {
 }
 .account-head > span {
   display: block;
-  line-height: 1.35;
 }
-.account-title {
+.account-head > .account-title {
   font-weight: var(--fw-medium);
 }
 .account-line {
@@ -238,60 +237,14 @@ function leave() {
   overscroll-behavior-y: contain;
 }
 .account-head {
-  padding: 10px 14px;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--rule);
 }
-.account-part {
-  padding: 6px;
-}
-.account-head + .account-part,
-.account-part + .account-part {
-  border-top: 1px solid var(--rule);
-}
-.account-group {
-  padding: 4px 8px;
-}
-.account-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: max(34px, var(--touch));
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--ink);
-  font: var(--fw-medium) var(--fs-base) / 1.35 var(--font-sans);
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-.account-row:not(.account-theme, :disabled):hover {
-  background: var(--bg-hover);
-}
-.account-row:disabled {
-  color: var(--ink-3);
-  cursor: default;
-}
-.account-row[aria-current] {
-  background: var(--bg-active);
-}
-.account-row > svg {
-  flex: none;
-  color: var(--ink-3);
-}
-.account-row > .account-title {
-  flex: 1;
-  min-width: 0;
-}
-.account-row > .account-check {
+.list-row > .account-check {
   color: var(--ink);
 }
-.account-theme {
-  padding-right: 0;
-  cursor: default;
-}
+/* What one presses is in it, and ends where the words of the others do. */
 .account-theme .seg {
-  flex: none;
+  margin-right: -4px;
 }
 </style>

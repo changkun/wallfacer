@@ -1,0 +1,350 @@
+<script setup lang="ts">
+// An open task, as a page over the one that it was opened on: its name and its state, and all there
+// is to know about it, in tabs. What can be done with it is in the bar. Mounted for one task at a
+// time.
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import type { TaskRecord } from '../../api/types';
+import { useThreadStore } from '../../comments/threads';
+import { isReviewing } from '../../hooks/review';
+import { useWay } from '../../landing/way';
+import { ago, dateTime, duration, instant } from '../../lib/format';
+import { TASK_STATUS } from '../../lib/labels';
+import { useNow } from '../../lib/useNow';
+import { usePreviews } from '../../preview/previews';
+import { useRulesStore } from '../../rules/rules';
+import { call } from '../../stores/call';
+import { here, useOpenWorkspaceStore } from '../../stores/openWorkspace';
+import { useTaskStore } from '../../stores/tasks';
+import { teamNotes } from '../../team/here';
+import { useTeamStore } from '../../team/team';
+import AppIcon from '../../ui/AppIcon.vue';
+import AtFoot from '../../ui/AtFoot.vue';
+import { usePageHeading } from '../../ui/bar';
+import InBar from '../../ui/InBar.vue';
+import { vMarker } from '../../ui/motion';
+import { keepFresh } from '../../ui/keepFresh';
+import { useKeptEnd } from '../../ui/keptEnd';
+import { usePageOver } from '../../ui/layers';
+import { useResource } from '../../ui/resource';
+import { hasWork } from '../actions';
+import { taskName, useDependencies } from '../dependencies';
+import { takesMessages, unreadOf } from '../messages';
+import { besideState, notesOf, type Note } from '../notes';
+import { takenBackBy } from '../takeBack';
+import { agentOfTurn } from '../turns';
+import TaskNotes from '../TaskNotes.vue';
+import ActivityTab from './ActivityTab.vue';
+import ChangesTab from './ChangesTab.vue';
+import { attemptStart, presentOf, stateStart } from './events';
+import { useHistory } from './history';
+import { isOver, isWorking } from '../../lib/taskStatus';
+import OverviewTab from './OverviewTab.vue';
+import PreviewTab from './PreviewTab.vue';
+import { aboutTask, useReplyStore } from './reply';
+import ReplyForm from './ReplyForm.vue';
+import { timelineOf } from './spans';
+import { storyOf } from './story';
+import StoryView from './StoryView.vue';
+import TaskActions from './TaskActions.vue';
+import TaskFacts from './TaskFacts.vue';
+
+const props = defineProps<{
+  task: TaskRecord;
+  /** The tab that was asked for; without one it is the first. */
+  tab?: string;
+}>();
+const emit = defineEmits<{ leave: []; 'update:tab': [tab: string] }>();
+
+const tasks = useTaskStore();
+const workspace = useOpenWorkspaceStore();
+const previews = usePreviews();
+const team = useTeamStore();
+const rules = useRulesStore();
+const waitsFor = useDependencies();
+const now = useNow();
+const way = useWay();
+
+const TABS = [
+  { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
+];
+/** Tabs of earlier versions, which old links name, and where their content is now. */
+const FORMER: Record<string, string> = { verification: 'overview', events: 'activity', timeline: 'activity' };
+// A task that no agent has worked on has nothing to show on the others.
+const untouched = computed(() => props.task.kind === 'routine'
+  || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));
+// The app runs from the working copy, which is gone once the work has landed.
+const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !isOver(props.task)));
+const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'activity' : t.id !== 'preview' || runs.value)));
+const current = computed(() => (tabs.value.find((t) => t.id === (FORMER[props.tab ?? ''] ?? props.tab)) ?? tabs.value[0]).id);
+/** What is compared or tried out begins where the text does, and has the rest of the window. */
+const isWide = computed(() => current.value === 'changes' || current.value === 'preview');
+
+const page = ref<HTMLElement | null>(null);
+usePageOver(page, () => emit('leave'));
+usePageHeading(() => true);
+const head = ref<HTMLElement | null>(null);
+/** The name has gone beneath the bar, which has it then. */
+const passed = ref(false);
+function look() {
+  const name = head.value?.querySelector('h1');
+  if (page.value && name) passed.value = page.value.scrollTop > name.offsetTop + name.offsetHeight - head.value!.offsetTop;
+}
+
+const strip = ref<HTMLElement | null>(null);
+const selected = () => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]');
+// On a phone the tabs are wider than the screen.
+const showSelected = () => selected()?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+onMounted(showSelected);
+// The tab is in the address, which changes a moment after the key.
+let byKeys = false;
+watch(current, () => {
+  showSelected();
+  // The tab begins at its beginning, and the row of the tabs stays where it was pressed.
+  if (page.value && head.value) page.value.scrollTop = Math.min(page.value.scrollTop, head.value.offsetHeight);
+  if (byKeys) selected()?.focus();
+  byKeys = false;
+}, { flush: 'post' });
+function step(by: number) {
+  const at = tabs.value.findIndex((t) => t.id === current.value);
+  byKeys = true;
+  emit('update:tab', tabs.value[(at + by + tabs.value.length) % tabs.value.length].id);
+}
+
+// The field for the next message is the same one on every tab.
+const replies = useReplyStore();
+// The prompt of a task in the backlog can still be changed, so it needs no message.
+const writes = computed(() => (props.task.status !== 'backlog' && takesMessages(props.task)) || unreadOf(props.task).length > 0 || replies.of(props.task.id).at > 0);
+const form = ref<InstanceType<typeof ReplyForm> | null>(null);
+const foot = ref<HTMLElement | null>(null);
+useKeptEnd(foot, () => [page.value]);
+// What others say comes in between, so the field may only have come with it.
+async function write() {
+  await nextTick();
+  form.value?.focus();
+}
+
+const target = ref('');
+function goto(comment: string) {
+  target.value = '';
+  void nextTick(() => { target.value = comment; });
+  if (current.value !== 'changes') emit('update:tab', 'changes');
+}
+
+const working = () => isWorking(props.task);
+const at = { within: here(), id: props.task.id };
+const changed = [() => props.task.updated_at];
+const events = keepFresh(useHistory(props.task.id, changed), working);
+// The times are those of entries in the history.
+const spans = useResource(async (signal) => (await call('GET /tasks/{id}/spans', { ...at, signal })).spans, { reloadOn: [() => events.data.value?.length] });
+const usage = useResource((signal) => call('GET /tasks/{id}/turn-usage', { ...at, signal }), { reloadOn: changed });
+
+// The comments that go with the next message are said beside its field.
+const threads = useThreadStore();
+useResource(() => threads.load(aboutTask(props.task.id)), { reloadOn: changed });
+
+const history = computed(() => events.data.value ?? []);
+const present = computed(() => presentOf(history.value, props.task));
+const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.value ?? [], {
+  now: working() ? now.value : 0, working: working(), since: attemptStart(props.task), agentOf: (turn) => agentOfTurn(props.task, turn), task: props.task,
+}));
+
+const status = computed(() => TASK_STATUS[props.task.status]);
+const REVIEWING: Note = { text: 'Reviewing', tone: 'run' };
+const notes = computed(() => (props.task.deleted_at ? [] : besideState([...(isReviewing(props.task) ? [REVIEWING] : []), ...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
+  now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
+  // What pauses it has its line among what is open.
+  implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
+})], props.task.status)));
+const age = computed(() => {
+  const { task } = props;
+  if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, permanently deleted ${dateTime(task.purge_at, now.value)}` : ''}`;
+  if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
+  const since = (task.status === 'committing' && instant(task.landing?.accepted_at)) || stateStart(history.value) || instant(task.updated_at);
+  if (['done', 'failed', 'cancelled'].includes(task.status)) return ago(since, now.value);
+  return `for ${duration(Math.max(1000, Math.floor((now.value - since) / 1000) * 1000))}`;
+});
+</script>
+
+<template>
+  <InBar v-if="passed" place="beside"><span class="topbar__open" :title="taskName(task)" aria-hidden="true">{{ taskName(task) }}</span></InBar>
+  <InBar place="tools"><TaskActions :task="task" /></InBar>
+  <main ref="page" class="open-task" :aria-label="taskName(task)" tabindex="-1" @scroll.passive="look">
+    <header ref="head" class="open-task__head">
+      <h1>{{ taskName(task) }}</h1>
+      <div class="open-task__line">
+        <span class="open-task__state">
+          <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? 'Deleted' : status.label }}</span>
+          <span class="open-task__age">{{ age }}</span>
+        </span>
+        <span v-if="task.archived">Archived</span>
+        <TaskNotes v-if="notes.length" class="open-task__notes" :notes="notes" />
+        <TaskFacts :task="task" :working="timeline.working" />
+      </div>
+    </header>
+    <div class="open-task__bar frost">
+      <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
+        <button
+          v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
+          :aria-selected="t.id === current" :tabindex="t.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', t.id)"
+        >{{ t.label }}</button>
+      </div>
+    </div>
+    <div id="open-task-panel" :key="current" class="open-task__panel" :class="{ 'open-task__panel--wide': isWide }" role="tabpanel" :aria-labelledby="`open-task-${current}`">
+      <p v-if="events.error.value" class="open-task__problem" role="alert">
+        <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
+        <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Retry</button>
+      </p>
+      <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @write="write" />
+      <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />
+      <ActivityTab v-else-if="current === 'activity'" :task="task" :events="events" :usage="usage.data.value ?? []" :spans="spans" :timeline="timeline" />
+      <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
+      <PreviewTab v-else :task="task" :events="history" @write="write" />
+    </div>
+    <AtFoot v-if="writes" v-slot="{ there }">
+      <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot frost frost--foot'"><ReplyForm ref="form" class="open-task__reply" :task="task" :beside-comments="current === 'changes'" @goto="goto" /></div>
+    </AtFoot>
+  </main>
+</template>
+
+<style scoped>
+/* It has the place of the page below it, and scrolls beneath the bar as every page does. */
+.open-task {
+  --column: 760px;
+  --side: max(20px, calc((100% - var(--column)) / 2));
+  /* What the bar and the tabs cover of what scrolls beneath them. */
+  --above-files: calc(var(--under-bar, 0px) + var(--h-control) + 6px);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  outline: none;
+}
+/* The room for the bar is a margin here: what sticks is held off by a padding of the page too. */
+.open-task__head {
+  flex: none;
+  margin-top: var(--under-bar, 0px);
+  padding: 20px var(--side) 10px;
+}
+h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* One calm line: how it stands, and what helps to decide. */
+.open-task__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  line-height: 24px;
+}
+.open-task__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.open-task__age {
+  font-variant-numeric: tabular-nums;
+}
+.open-task__notes {
+  gap: 0 14px;
+  line-height: inherit;
+}
+/* The words of the tabs begin where the text does, and their grounds before it. */
+.open-task__bar {
+  position: sticky;
+  top: var(--under-bar, 0px);
+  z-index: 2;
+  flex: none;
+  padding: 0 calc(var(--side) - 10px) 6px;
+}
+.open-task__tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.open-task__tabs > .tab {
+  flex: none;
+}
+.open-task__panel {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 14px var(--side) calc(28px + var(--foot-room));
+}
+/* Code and an app begin with the text, and end where the window does. */
+.open-task__panel--wide {
+  padding-right: 20px;
+}
+.open-task__panel--wide :deep(.markdown-text > :is(p, ul, ol, blockquote)) {
+  max-width: var(--column);
+}
+/* What Tab reaches is left neither beneath the field nor beneath the tabs. */
+.open-task__panel :deep(:is(a, button, input, summary, [tabindex])) {
+  scroll-margin-block: calc(var(--above-files) + 10px) 80px;
+}
+/* The tab goes on beneath it. A long text and what waits scroll inside of it. */
+.open-task__foot {
+  --md-max: 28vh;
+  position: sticky;
+  /* A browser leaves a line free below what has a fraction of a pixel. */
+  bottom: -1px;
+  flex: none;
+  min-width: 0;
+  margin-bottom: -1px;
+  padding: 0 var(--side) 17px;
+}
+:is(.open-task__foot, .open-task__there) :deep(.queue) {
+  max-height: 116px;
+}
+.open-task__problem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--r-lg);
+  background: var(--tint-red);
+}
+.open-task__problem > svg {
+  color: var(--err-ink);
+}
+.open-task__problem > span {
+  flex: 1;
+}
+@media (max-width: 860px) {
+  .open-task__head {
+    padding-top: 12px;
+  }
+  /* What is pressed around a tab is not cut off. */
+  .open-task__tabs {
+    padding-block: 5px;
+  }
+  .open-task__bar {
+    padding-bottom: 2px;
+  }
+}
+@media (max-width: 480px) {
+  .open-task__bar {
+    padding-inline: calc(var(--side) - 8px);
+  }
+  .open-task__tabs {
+    gap: 0;
+  }
+  .open-task__tabs > .tab {
+    --between: 0px;
+    padding: 0 8px;
+  }
+}
+</style>

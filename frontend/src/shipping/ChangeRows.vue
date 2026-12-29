@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // What came onto a branch, the newest first, each as one line that opens it. A line has a word
-// only for what the change lacks, and a mark only for checks that have not passed.
+// only for what the change lacks, and a state only for checks that have not passed.
 import { computed } from 'vue';
 import type { ShippingChange } from '../api/types.gen';
 import { ago, dateTime } from '../lib/format';
 import { commitLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
-import StateGlyph from '../ui/StateGlyph.vue';
-import { CHECK, GLYPH_OF } from './facts';
+import { CHECK } from './facts';
 import { gapsOf, whoOf } from './record';
 import ShippingRow from './ShippingRow.vue';
 
@@ -21,34 +20,26 @@ const checks = (c: ShippingChange) => (c.checks === 'failed' || c.checks === 'ru
 
 <template>
   <ShippingRow
-    v-for="change in changes" :key="change.commit" :name="change.title" :to="commitLink(folder, change.commit)"
+    v-for="change in changes" :key="change.commit" icon="commit" :dot="checks(change)?.dot" :state="checks(change) && `Checks: ${checks(change)!.text.toLowerCase()}`"
+    :name="change.title" :to="commitLink(folder, change.commit)"
     :fact="gaps(change).text" :lacks="gaps(change).apart" :person="several ? whoOf(change).person : undefined" :who="whoOf(change).text"
     :mark="ago(change.at, now)" :hint="dateTime(change.at, now)"
   >
-    <template v-if="checks(change) || change.pull" #default>
-      <span class="change-row">
-        <StateGlyph v-if="checks(change)" :glyph="GLYPH_OF[checks(change)!.dot]" :label="`Checks: ${checks(change)!.text.toLowerCase()}`" />
-        <a v-if="change.pull && url" class="reach" :href="`${url}/pull/${change.pull}`" target="_blank" rel="noopener" :aria-label="`#${change.pull} on GitHub`">#{{ change.pull }}</a>
-        <span v-else-if="change.pull">#{{ change.pull }}</span>
-      </span>
+    <template v-if="change.pull" #beside>
+      <a v-if="url" class="reach change-row__pull" :href="`${url}/pull/${change.pull}`" target="_blank" rel="noopener" :aria-label="`#${change.pull} on GitHub`">#{{ change.pull }}</a>
+      <template v-else>#{{ change.pull }}</template>
     </template>
   </ShippingRow>
 </template>
 
 <style scoped>
-.change-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-}
-.change-row a {
+.change-row__pull {
   color: inherit;
   text-decoration: none;
 }
-.change-row a:hover {
+.change-row__pull:hover {
   color: var(--ink);
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 </style>

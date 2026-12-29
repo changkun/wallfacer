@@ -31,7 +31,7 @@ const earlier = computed(() => props.rows.length - shown.value.length);
     <summary>
       <AppIcon name="chevron-right" :size="14" />
       <span class="chain__many">{{ plural(rows.length, 'step') }}</span>
-      <span class="chain__tools">{{ toolsOf(rows) }}</span>
+      <span class="chain__tools" :title="toolsOf(rows)">{{ toolsOf(rows) }}</span>
       <span class="chain__end">
         <span v-if="failed" class="chain__failed">{{ failed }} failed</span>
         <span v-if="thought" title="Thinking">{{ tokens(thought) }} tokens</span>

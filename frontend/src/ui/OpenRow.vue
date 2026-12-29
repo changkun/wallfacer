@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// A row of a card with more behind it: what it is and how it stands in one line, and the rest
-// of it below once it is pressed.
+// A row of a group with more behind it: what it is and how it stands in one line, and the rest
+// of it below once it is pressed, where its name begins.
 import { ref, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
 
@@ -20,16 +20,13 @@ watch(open, (now) => { if (now) wasOpen.value = true; }, { immediate: true });
       <slot name="state" />
       <AppIcon class="open-row__mark" :name="open ? 'chevron-down' : 'chevron-right'" :size="14" />
     </div>
-    <div v-if="wasOpen" v-show="open" class="rows open-row__more"><slot /></div>
+    <div v-if="wasOpen" v-show="open" class="rows open-row__more" :class="{ 'open-row__more--marked': $slots.icon }"><slot /></div>
   </section>
 </template>
 
 <style scoped>
 .open-row__head {
   position: relative;
-}
-.open-row:first-child > .open-row__head {
-  border-top: none;
 }
 .open-row__name {
   flex: none;
@@ -48,7 +45,7 @@ watch(open, (now) => { if (now) wasOpen.value = true; }, { immediate: true });
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-.open-row__note {
+.open-row__note.row-help {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -60,6 +57,10 @@ watch(open, (now) => { if (now) wasOpen.value = true; }, { immediate: true });
   color: var(--ink-3);
 }
 .open-row__more {
-  padding-bottom: 6px;
+  padding-bottom: 12px;
+}
+/* The mark of 18px and the space after it. */
+.open-row__more--marked {
+  padding-left: calc(18px + var(--gap-inline));
 }
 </style>

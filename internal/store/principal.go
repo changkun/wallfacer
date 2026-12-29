@@ -9,10 +9,7 @@
 
 package store
 
-import (
-	"context"
-	"slices"
-)
+import "context"
 
 // Principal is the minimal identity surface the store needs to filter
 // records. A zero value (empty Sub and empty OrgID) represents an
@@ -37,7 +34,7 @@ type Principal struct {
 // caller, p == nil, is the owner of the computer and sees all tasks.
 //
 // Sort order matches ListTasks: position then creation time. The
-// includeArchived flag behaves identically to ListTasks.
+// includeArchived flag behaves identically to ListTasks, and their parts are left out too.
 func (s *Store) TasksForPrincipal(_ context.Context, p *Principal, includeArchived bool) []Task {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -53,7 +50,7 @@ func (s *Store) CountForPrincipal(p *Principal, statuses ...TaskStatus) int {
 	count := 0
 	for _, status := range statuses {
 		for id := range s.tasksByStatus[status] {
-			if t := s.tasks[id]; t != nil && !t.Archived && p.Sees(t) {
+			if t := s.tasks[id]; t != nil && !t.Archived && !t.IsPart() && p.Sees(t) {
 				count++
 			}
 		}
@@ -63,21 +60,7 @@ func (s *Store) CountForPrincipal(p *Principal, statuses ...TaskStatus) int {
 
 // tasksForPrincipal is TasksForPrincipal for a caller that holds s.mu.
 func (s *Store) tasksForPrincipal(p *Principal, includeArchived bool) []Task {
-	tasks := make([]Task, 0, len(s.tasks))
-	for _, t := range s.tasks {
-		if t == nil {
-			continue
-		}
-		if !includeArchived && t.Archived {
-			continue
-		}
-		if !p.Sees(t) {
-			continue
-		}
-		tasks = append(tasks, cloneTask(t))
-	}
-	slices.SortFunc(tasks, cmpTaskPositionCreatedAt)
-	return tasks
+	return s.listLocked(func(t *Task) bool { return (includeArchived || !t.Archived) && !t.IsPart() && p.Sees(t) })
 }
 
 // Sees reports whether t is visible to p, by the table above TasksForPrincipal.

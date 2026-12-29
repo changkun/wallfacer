@@ -67,7 +67,7 @@ function remove(i: number) {
     </fieldset>
     <p v-if="saving.error.value" class="program-form__error" role="alert">{{ saving.error.value }}</p>
     <div class="program-form__foot">
-      <button type="button" class="btn quiet" aria-label="Add program" @click="add"><AppIcon name="add" :size="14" /> Program</button>
+      <button type="button" class="btn quiet at-edge" aria-label="Add program" @click="add"><AppIcon name="add" :size="14" /> Program</button>
       <button type="button" class="btn quiet program-form__cancel" @click="emit('close')">Cancel</button>
       <button type="submit" class="btn" :disabled="saving.busy()">{{ verb }}</button>
     </div>
@@ -79,7 +79,7 @@ function remove(i: number) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-width: 620px;
+  max-width: 720px;
   font-size: var(--fs-base);
 }
 fieldset {
@@ -89,29 +89,32 @@ fieldset {
   gap: 8px;
   min-width: 0;
   margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
+  padding: 0;
+  border: 0;
 }
-fieldset.is-wrong {
+fieldset + fieldset {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+fieldset.is-wrong .field {
   border-color: var(--err);
 }
 label,
 .program-form__line {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-columns: 148px minmax(0, 1fr);
   align-items: center;
   gap: 2px 8px;
 }
 .program-form__line {
-  grid-template-columns: 116px auto minmax(80px, 1fr);
+  grid-template-columns: 148px auto minmax(80px, 1fr);
 }
 label > span,
 .program-form__line > span:first-child {
   color: var(--ink-2);
 }
 fieldset > small {
-  margin: -6px 0 0 124px;
+  margin: -6px 0 0 156px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }
@@ -122,14 +125,13 @@ fieldset > small {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
 }
-/* The first field leaves it its place. */
+/* The field beside it leaves it its place. */
 .program-form__remove {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  right: -5px;
 }
-fieldset:has(.program-form__remove) {
-  padding-right: 40px;
+fieldset:has(.program-form__remove) > label:first-of-type {
+  padding-right: 32px;
 }
 .program-form__foot {
   display: flex;

@@ -53,8 +53,8 @@ async function browse() {
       <button type="button" class="btn lg" :disabled="busy()" @click="browse"><AppIcon name="folder" :size="16" /> Open folder…</button>
       <p v-if="error" class="first-run__wrong" role="alert">{{ error }}</p>
     </div>
-    <div v-if="found || workspaces.folderWindow || other" class="first-run__other">
-      <button v-if="found || workspaces.folderWindow" type="button" class="btn quiet" :aria-expanded="other" @click="other ? (other = false) : enter()">
+    <div v-if="found || workspaces.folderWindow || other" class="first-run__other" :class="{ below: found }">
+      <button v-if="found || workspaces.folderWindow" type="button" class="btn quiet" :class="{ 'at-edge': found }" :aria-expanded="other" @click="other ? (other = false) : enter()">
         <AppIcon :name="other ? 'chevron-down' : 'chevron-right'" :size="12" /> {{ found ? 'Other folder' : 'Enter path' }}
       </button>
       <FolderChooser v-if="other" ref="chooser" :label="found ? 'Browse…' : undefined" verb="Open" :failed="failed" :use="(path) => openFolder(path)" />
@@ -96,6 +96,10 @@ async function browse() {
   flex-direction: column;
   align-items: center;
   gap: 12px;
+}
+/* What was found begins at the left, and so does the other way. */
+.first-run__other.below {
+  align-items: flex-start;
 }
 .first-run__other > .folder-chooser {
   width: 100%;

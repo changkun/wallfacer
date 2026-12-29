@@ -33,15 +33,15 @@ const workflowOf = useOwnWorkflow();
 
 <template>
   <LoadState :of="list" failed="The routines could not be loaded." :is-empty="(all) => !all.length">
-    <ul class="card rows routines">
+    <ul class="list-rows">
       <RoutineRow v-for="routine in routines" :key="routine.id" :routine="routine" :workflow="workflowOf(routine)" @open="emit('open', routine)" />
     </ul>
     <template #empty>
-      <p class="routines__none">No routines yet. A routine creates a task on a schedule.</p>
+      <p class="list-none">No routines yet. A routine creates a task on a schedule.</p>
       <section aria-label="Examples">
-        <h2 class="eyebrow routines__examples">Examples</h2>
-        <ul class="card rows routines">
-          <li v-for="example in EXAMPLES" :key="example"><button type="button" class="row clickable routines__example" @click="emit('make', example)"><AppIcon name="add" :size="14" /> {{ example }}</button></li>
+        <h2 class="routines__examples">Examples</h2>
+        <ul class="list-rows">
+          <li v-for="example in EXAMPLES" :key="example"><button type="button" class="list-row routines__example" @click="emit('make', example)"><AppIcon name="add" /> {{ example }}</button></li>
         </ul>
       </section>
     </template>
@@ -49,34 +49,28 @@ const workflowOf = useOwnWorkflow();
 </template>
 
 <style scoped>
-.routines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.routines__none {
-  margin: 0;
-  padding: 14px 0;
-  font-size: var(--fs-base);
-  color: var(--ink-3);
-}
 .routines__examples {
-  margin: 8px 0 6px;
+  margin: 20px 0 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  line-height: var(--h-control);
 }
 .routines__example {
   align-items: flex-start;
-  width: 100%;
-  padding-block: 10px;
-  line-height: 1.4;
-  text-align: left;
+  padding-block: 6px;
+  line-height: 20px;
 }
 /* On the middle of the first line. */
 .routines__example > svg {
-  flex: none;
-  margin-top: calc(0.7em - 7px);
-  color: var(--ink-3);
+  margin-top: 2px;
 }
-.routines > li:first-child > .routines__example {
-  border-top: none;
+@media (max-width: 860px) {
+  .routines__example {
+    padding-block: 10px;
+    line-height: 24px;
+  }
+  .routines__example > svg {
+    margin-top: 4px;
+  }
 }
 </style>

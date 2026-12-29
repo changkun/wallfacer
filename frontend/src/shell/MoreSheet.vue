@@ -47,12 +47,14 @@ function search() {
 
 <template>
   <AppDialog :open="open" title="More" @close="close">
-    <div class="more">
-      <div v-if="workspace.id" class="more__workspace">
-        <WorkspaceMenu :collapsed="false" />
-        <WorkspaceBranches />
+    <template #title>
+      <div class="more__head">
+        <WorkspaceMenu v-if="workspace.id" :collapsed="false" />
+        <BrandHome v-else @click="close" />
       </div>
-      <BrandHome v-else class="more__home" @click="close" />
+    </template>
+    <div class="more">
+      <WorkspaceBranches v-if="workspace.id" class="more__branches" />
       <RunningList />
       <nav class="more__pages" aria-label="Pages">
         <PageTile v-for="p in pages" :key="p.id" class="more__page" :icon="p.icon" :label="p.label" :to="p.to" :current="p.id === page" :sign="signs[p.id]" @click="close" />
@@ -75,11 +77,22 @@ function search() {
   flex-direction: column;
   gap: 14px;
 }
-/* What can be pressed begins where the text of the sheet does. */
-.more__workspace,
-.more__home,
+/* The arrow stands behind the name, and not beside the cross that closes the sheet. */
+.more__head > :deep(button) {
+  width: auto;
+  max-width: 100%;
+  line-height: 1.4;
+}
+/* Its words begin where the text of the sheet does. */
+.more__head {
+  margin: -10px 0 -10px calc(-1 * var(--row-reach));
+}
+.more__branches {
+  margin-top: -14px;
+}
+.more__branches,
 .more > .running {
-  margin-inline: -8px;
+  margin-inline: calc(-1 * var(--row-reach));
 }
 .more__pages {
   display: grid;

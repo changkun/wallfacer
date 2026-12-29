@@ -182,6 +182,8 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		}
 		if t.HeldHooks != nil {
 			held = append(held, t) // several are one question
+		} else if parts := b.heldParts(ctx, t); len(parts) > 0 {
+			held = append(held, parts...)
 		} else if stands := b.whyItNeedsPerson(ctx, &t); stands.why != "" {
 			needs[t.ID.String()] = &need{about: t.Label(), task: &t, stop: stands, from: t.UpdatedAt, path: pathOfTask(&t)}
 		}
@@ -200,6 +202,21 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		}
 	}
 	return needs
+}
+
+// heldParts returns a task once for each of its parts that waits for an answer to the hooks of a
+// repository, as if it waited itself: the person knows the task and not its parts.
+func (b *Board) heldParts(ctx context.Context, lead store.Task) (held []store.Task) {
+	if lead.Parts.Going == 0 {
+		return nil
+	}
+	for _, part := range b.store.PartsOf(ctx, lead.ID) {
+		if part.HeldHooks != nil {
+			lead.HeldHooks, lead.UpdatedAt = part.HeldHooks, part.UpdatedAt
+			held = append(held, lead)
+		}
+	}
+	return held
 }
 
 // needOfLine is that accepted work cannot land in a repository.
@@ -230,7 +247,10 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	if t.IsPaused(b.record().TurnsAlone()) {
 		return stop{why: fmt.Sprintf("The task had %d turns without you", t.Alone), do: "Send it a message to continue"}
 	}
-	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) {
+	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() {
+		return stop{}
+	}
+	if b.may(rules.Start) && (t.IsAsked(b.record().TurnsAlone()) || t.WaitsForParts()) {
 		return stop{}
 	}
 	if t.HeldHooks != nil {
@@ -242,6 +262,10 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
 	case t.IsStopped():
 		return stop{why: "You stopped the agent", do: "Send it a message to continue"}
+	case t.Parts.Open() == 1:
+		return stop{why: "A part of the task is not finished", do: "Send it a message to continue"}
+	case t.Parts.Open() > 1:
+		return stop{why: fmt.Sprintf("%d parts of the task are not finished", t.Parts.Open()), do: "Send it a message to continue"}
 	case held && hook.Outcome == hooks.Failed:
 		return stop{why: "“" + hook.Name + "” failed", do: "Have the agent fix it, or accept the work"}
 	case held:

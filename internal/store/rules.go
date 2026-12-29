@@ -55,6 +55,10 @@ func (t *Task) WantsReview(under rules.Rules) bool {
 // LacksReview reports whether the rules want agents to look at the work and they have not come to
 // an answer about it. When no person accepts it, they also have to have found nothing.
 func (t *Task) LacksReview(under rules.Rules, byPerson bool) bool {
+	if !t.WantsReview(under) {
+		return false
+	}
 	last, ran := t.Reviewed()
-	return t.WantsReview(under) && !(ran && (last.Outcome == hooks.Passed || byPerson && last.Outcome == hooks.Failed))
+	enough := last.Outcome == hooks.Passed || byPerson && last.Outcome == hooks.Failed
+	return !ran || !enough
 }

@@ -93,19 +93,22 @@ place any more is dropped.
 
 In this order, on one page:
 
-1. What the agent says it did, in its own words, at most the height of half a window; the rest
+1. The question of the agent, if it has one. It is the only part with a ground of its own, that of
+   what waits for the person.
+2. What the agent says it did, in its own words, at most the height of half a window; the rest
    opens.
-2. What is open: each failed check, each problem of a review, each requirement without proof, and
-   the question of the agent. A row has what is wrong and **Fix**, which sends it to the agent.
-3. The reply field, always at the foot.
-4. What is proven: one line, "5 passed", which opens.
-5. The prompt, closed.
+3. What is open: each failed check, each problem of a review and each requirement without proof. A
+   row has what is wrong and **Fix**, which sends it to the agent.
+4. The reply field, always at the foot.
+5. What is proven: one line, "5 passed", which opens.
+6. The prompt, closed.
 
 **Merge** is the main button when nothing is open. While something is, it stands among the quiet
-actions. On a phone the actions are in one menu beside the title, and only the main one has a
-button at the foot.
+actions. The actions are in the bar over the page. On a phone they are in its one menu, and only the
+main one has a button at the foot.
 
-Model, budget, spec and tags stand in one line under the title and not in a column of their own.
+The state, the logo of the model, the spec, the time and the cost stand in one line under the name.
+Everything else is among the details.
 
 ## Changes
 
@@ -124,20 +127,34 @@ there to look at, and the line at the foot has an agent change it. Its tools com
 
 ## A new task
 
-On a phone it is a sheet at the foot, as high as its field and its options, and the board stays
-visible above. There is one button. When the task starts is one of the options (**Later**, **Now**,
-**Date**, **Repeat**), the last choice between Later and Now is kept, and the button is called
-after it: **Add** or **Start**.
+One sheet with one field, which is that of the chat ([Text fields](text-fields.md#the-shape)): the
+text, and in its last line **+** for all that can be added, **Aa**, `@` and the button. Without a
+frame the text could not be told from words that only stand there. Under the field are the model as
+its logo and when the task starts, then a row for each thing that is set, its name at the left and
+its value on one line with the others. A row has no frame. What is not set is not there.
+
+On a phone the sheet lies at the foot, and the board stays visible above. There it is the other way
+round: what is set stands above the field, which is the lowest thing of the sheet, within reach of
+the thumb and on the keyboard. It stays there while the rest scrolls.
+
+There is one button. The last choice between **Later** and **Now** is kept, and the button is called
+after it: **Add** or **Start**. **Clear** is in the head once something is written.
+
+Edit task, New routine, Edit routine, a task on the schedule, the task that fixes an error and the
+task of a team are the same sheet. An event is one too, with its title in the place of the text and
+rows for its values. The parts are in `styles/sheet.css`: `sheet`, and in it `sheet-write` for what is
+written and `options` for the rows. `inspect.mjs` fails on a sheet whose field has no frame, whose
+rows have one, and on a phone on one that has something below the field.
 
 ## Agents and routines
 
-**Agents** begins with who has the work: the workflow for new tasks as a relay, Task → Planner →
-Implementation → You, each with its mark and the task it has now. A person sees in it where work is
-and what waits for them, without knowing what a workflow is. How a workflow is read and changed is
+**Agents** begins with who has the work: the workflow for new tasks as a line, Planner →
+Implementation → Tester, and below it the tasks that are on their way, each with who has it now. A
+person sees in it where work is and what waits for them, without knowing what a workflow is. How a workflow is read and changed is
 in [Agents and workflows](../agents-and-workflows.md#the-page).
 
 A **routine** hands over the same work again and again. Its row says what that brought last time and
-when it is due next. It is written in the window of a new task, with Repeat.
+when it is due next. It is written on the sheet of a new task, with Repeat.
 
 ## Tests
 

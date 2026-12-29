@@ -47,7 +47,7 @@ async function later() {
 
 it('connects the calendar at an address, and forgets the address', async () => {
   const { server, now } = await open(NOTHING, { 'POST /api/calendars/addresses': (): CalendarSettings => (now.is = { ...NOTHING, accounts: [WORK] }) });
-  expect(text()).toContain('Not connected');
+  expect(text()).not.toContain('Connected');
   expect((control('Connect iCal URL') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('iCal URL'), ' https://calendar.example.com/secret.ics ');
   await connect('iCal URL');
@@ -228,7 +228,7 @@ it('renames an account, and removes one after a question', async () => {
   dialog.accept();
   await settle();
   expect(server.sent('DELETE /api/calendars/accounts/a1')).toHaveLength(1);
-  expect(text()).toContain('Not connected');
+  expect(text()).not.toContain('Connected');
 });
 
 it('reads everything at once, and follows what is read already', async () => {

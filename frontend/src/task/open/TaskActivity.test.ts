@@ -8,7 +8,7 @@ import type { TaskEvent, TaskRecord } from '../../api/types';
 import type { EventType, OversightPhase, TaskOversight } from '../../api/types.gen';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
-import TaskDialog from './TaskDialog.vue';
+import TaskPage from './TaskPage.vue';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -40,7 +40,7 @@ async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers
     'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/comments': { threads: [] }, 'GET /tasks/{id}/oversight': { status: 'pending' },
     'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/events': historyOf([]),
   }, answers);
-  const { router } = await show(defineComponent(() => () => h(TaskDialog, { task: store.find('t1') as TaskRecord, tab })), { pinia });
+  const { router } = await show(defineComponent(() => () => h(TaskPage, { task: store.find('t1') as TaskRecord, tab })), { pinia });
   return { server, router, store };
 }
 const lines = (...events: object[]) => events.map((e) => `${JSON.stringify(e)}\n`).join('');
@@ -308,6 +308,17 @@ describe('the end of the steps', () => {
     await prints({ kind: 'tool_end', tool: { id: 'x', output: 'ok' } }, { kind: 'thinking', tokens: 249 });
     expect(document.querySelectorAll('.step')).toHaveLength(1);
     expect(textsIn(panel())).toMatch(/Thinking.*249 tokens/);
+  });
+
+  it('says how many tokens the task has used so far, with those of the turns before', async () => {
+    await open(going, { 'GET /tasks/t1/events': historyOf([started()]) });
+    const now = () => textsIn(document.querySelector('.work-line')!);
+    await prints({ kind: 'turn', turn: 1 }, tool('Read'), { kind: 'result', text: 'Done.', usage: { input_tokens: 9000, output_tokens: 500 } }, { kind: 'turn' }, tool('Edit'));
+    expect(now()).toContain('9.5k tokens');
+    await prints({ kind: 'used', usage: { input_tokens: 2000, cache_read_tokens: 8000 } });
+    expect(now()).toContain('19.5k tokens');
+    await prints({ kind: 'thinking', tokens: 500 });
+    expect(now()).toMatch(/Thinking.* 20k tokens/);
   });
 });
 

@@ -32,6 +32,8 @@ const TODAY = [
       { given: 3, says: 'The tests cover the three refusals and do not wait for real.', by: 'test', run: 'go test -count=20 ./internal/oauth', after: 'ok  \ttally/internal/oauth\t0.802s' },
       { given: 4, says: 'Neither the token nor the device code is printed.', by: 'output', run: 'go run . login | grep -c "$(jq -r .token ~/.tally/token.json)"', after: '0' },
     ],
+    // As an earlier version tested work, whose test is kept as a hook.
+    hooks: [{ name: 'Test', outcome: 'passed', answers: text('sign-in-test') }],
     turns: [
       {
         minutes: 26, cost: 1.86, pause: 14, answer: text('sign-in-answer-1'),

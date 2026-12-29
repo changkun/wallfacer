@@ -6,21 +6,20 @@ A routine makes the same task again and again, for example an audit of the depen
 
 ## Making a routine
 
-Open the [Schedule](schedule.md), choose the tab **Routines** and press **New**. The window is that of a [new task](board.md#writing-a-task), with **Repeat** already chosen. You can also press **New task** anywhere and choose **Repeat** there.
+Open the [Schedule](schedule.md), choose the tab **Routines** and press **New**. The window is that of a [new task](board.md#writing-a-task), with **Repeat** already chosen. You can also press **New task** anywhere and choose **Repeat** there, or add a [task on the schedule](schedule.md#adding-something) that repeats: the form is the same.
 
 The **prompt** is what every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. Every task also gets the [files](board.md#files-and-pictures) that you add. The routine and its tasks are called after the first line of the prompt, until you give the routine a name.
 
 While you have no routines, the tab shows a few examples. A press opens the window with the text of one, which you can change.
 
-The line under the prompt shows the rest. Press a value to change it:
+Beside the prompt, under it or on a phone above it, are the model and when the routine runs. Press one to change it:
 
 | Value | What it means |
 |---|---|
-| Workflow | The agents that work on the tasks; see [Agents and workflows](agent-graph.md). Without a choice, it is the default of the workspace at the time of each run. |
-| Model | The model that the agents use. |
+| Model | The model that the agents use, shown by its logo. |
 | Schedule | **Daily**, at a time, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
 
-**+** adds tags, [requirements](board.md#writing-a-task) and a [budget](board.md#writing-a-task). Every task of the routine gets them.
+**+** adds tags, [requirements](board.md#writing-a-task), a [budget](board.md#writing-a-task) and a workflow, which every task of the routine gets. The workflow is the [agents](agent-graph.md) that work on the tasks. Without a choice, it is the default of the workspace at the time of each run.
 
 A new routine is switched on. It runs every day at 9 unless you change that. With an interval, its first run is one interval after it was made.
 
@@ -28,7 +27,7 @@ The time is that of the place where you were when you chose it, and stays so whi
 
 ## Changing and pausing it
 
-The list shows for each routine what its last run brought, when it runs, and when that is the next time. "1 task, waiting" is a task that waits for you, and "No changes" one that ended without changing a file; a press on it opens the task. The workflow is named only when it is not the default of the workspace.
+The list shows for each routine when it runs and what its last run brought. The pointer on the time shows when that is the next time, as the [agenda](schedule.md) does. "1 task, waiting" is a task that waits for you, and "No changes" one that ended without changing a file; a press on it opens the task. The workflow is named only when it is not the default of the workspace.
 
 - A press on a routine opens its prompt, its name, when it runs, its budget and its last runs. A press on a run opens its task. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
 - The switch pauses it, and switches it on again.

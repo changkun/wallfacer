@@ -144,7 +144,7 @@ describe('the first page', () => {
     windowIs(width);
     const { main, chats } = await start({ started_in: found, workspaces: [app, site], answers: { 'POST /api/workspaces/{id}/open': new Refusal(500, 'The disk is full.') } });
     const words = textsIn(main);
-    expect(words).toContain('Recent app ~/app site ~/work/shop');
+    expect(words).toContain('Recent A app ~/app S site ~/work/shop');
     expect(words.indexOf(before)).toBeLessThan(words.indexOf(after));
     await press(/^site/);
     expect(chats.calls.at(-1)!.call).toBe('POST /api/workspaces/two/open');

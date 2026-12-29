@@ -38,7 +38,21 @@ type taskSummary struct {
 	Status string    `json:"status"`
 	Turns  int       `json:"turns"`
 	Usage  taskUsage `json:"usage"`
+	Parts  struct {
+		Going int       `json:"going"`
+		Usage taskUsage `json:"usage"`
+	} `json:"parts"`
 }
+
+// heading is the status below which a task stands. One is at work while others do parts of it.
+func (t taskSummary) heading() string {
+	if t.Status == "waiting" && t.Parts.Going > 0 {
+		return "in_progress"
+	}
+	return t.Status
+}
+
+func (t taskSummary) cost() float64 { return t.Usage.CostUSD + t.Parts.Usage.CostUSD }
 
 // statusColors maps a status to its colour on the board.
 var statusColors = map[string]string{
@@ -79,11 +93,11 @@ func statusLabel(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// groupByStatus groups tasks by their Status field.
+// groupByStatus groups tasks by the status below which they stand.
 func groupByStatus(tasks []taskSummary) map[string][]taskSummary {
 	groups := make(map[string][]taskSummary)
 	for _, t := range tasks {
-		groups[t.Status] = append(groups[t.Status], t)
+		groups[t.heading()] = append(groups[t.heading()], t)
 	}
 	return groups
 }
@@ -227,7 +241,7 @@ func printBoard(addr, workspace string, tasks []taskSummary) {
 				idShort,
 				display,
 				t.Turns,
-				formatCost(t.Usage.CostUSD),
+				formatCost(t.cost()),
 			)
 		}
 		fmt.Println()
@@ -235,7 +249,7 @@ func printBoard(addr, workspace string, tasks []taskSummary) {
 
 	var totalCost float64
 	for _, t := range tasks {
-		totalCost += t.Usage.CostUSD
+		totalCost += t.cost()
 	}
 	fmt.Printf("Total: %d tasks   Aggregate cost: %s\n", len(tasks), formatCost(totalCost))
 }

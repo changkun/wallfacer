@@ -2,7 +2,7 @@
    dialog. A page that is read in full sets larger sizes on top. */
 .prose-content {
   color: var(--ink);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   line-height: 1.65;
 }
 
@@ -30,7 +30,7 @@
   margin: 22px 0 8px;
 }
 .prose-content h3 {
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-strong);
   margin: 18px 0 6px;
 }
@@ -95,9 +95,8 @@
   border-radius: var(--r-xs);
 }
 .prose-content pre {
-  background: var(--tint-neutral);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  border-radius: var(--r-md);
   padding: 12px 14px;
   font-size: var(--fs-sm);
   line-height: 1.6;
@@ -125,8 +124,9 @@
   line-height: 1.55;
 }
 
-/* A table that is wider than its text scrolls in its own frame. No word of a cell is broken to
-   make it fit, whatever the text around it does. */
+/* Rows with a line between them, which begin on the edge of the text. A table that is wider than
+   its text scrolls by itself, and fades where it goes on (ui/goesOn.ts). No word of a cell is
+   broken to make it fit, whatever the text around it does. */
 .prose-content table {
   display: block;
   width: max-content;
@@ -135,23 +135,48 @@
   overscroll-behavior-x: contain;
   border-collapse: collapse;
   margin: 0 0 14px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   overflow-wrap: normal;
+}
+.prose-content table[data-goes-on] {
+  --before: 0px;
+  --after: 0px;
+  mask-image: linear-gradient(to right, transparent, black var(--before), black calc(100% - var(--after)), transparent);
+}
+.prose-content table[data-goes-on~='left'] {
+  --before: 40px;
+}
+.prose-content table[data-goes-on~='right'] {
+  --after: 40px;
 }
 .prose-content th,
 .prose-content td code {
   white-space: nowrap;
 }
-.prose-content th,
-.prose-content td {
-  border: 1px solid var(--rule);
-  padding: 6px 12px;
+.prose-content :is(th, td) {
+  padding: 7px 24px 7px 0;
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.5;
   text-align: left;
+  vertical-align: top;
+}
+.prose-content :is(th, td):last-child {
+  padding-right: 0;
+}
+.prose-content tr:last-child > td {
+  border-bottom: none;
 }
 .prose-content th {
-  background: var(--tint-neutral);
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-medium);
   color: var(--ink);
+}
+@media (max-width: 860px) {
+  .prose-content :is(th, td) {
+    padding-right: 16px;
+  }
+  .prose-content :is(th, td code) {
+    white-space: normal;
+  }
 }
 
 .prose-content a {

@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/work"
 )
 
 // How a task follows the pull requests that its work is in. Their host decides
@@ -63,7 +64,7 @@ func (b *Board) followPulls(ctx context.Context, sources []shipping.Source, task
 			if !ended {
 				continue
 			}
-			if err := b.work.HostHasDecided(ctx, t.ID, shipping.NewsOfMerge(pull.ID)); err != nil && !errors.Is(err, store.ErrNotWaiting) {
+			if err := b.work.HostHasDecided(ctx, t.ID, shipping.NewsOfMerge(pull.ID)); err != nil && !errors.Is(err, store.ErrNotWaiting) && !work.IsRefusal(err) {
 				logger.Handler.WarnContext(ctx, "a task does not know that its pull request has ended, and is told again", "task", t.ID, "error", err)
 			}
 		}

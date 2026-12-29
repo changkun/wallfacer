@@ -58,10 +58,12 @@ async function rename(from: string) {
   display: flex;
   order: 1;
 }
+/* The board has the whole window, everything else one column in its middle. */
 .cards {
   display: grid;
-  gap: 16px;
-  max-width: 800px;
+  gap: 24px;
+  width: min(720px, 100%);
+  margin: 0 auto;
 }
 /* The columns of the board scroll and the page does not, unless the window is too low
    for them. */

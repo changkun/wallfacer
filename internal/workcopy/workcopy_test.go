@@ -515,6 +515,50 @@ func TestDeliver_WorkWithoutItsBeginning(t *testing.T) {
 	same(t, "the commits", git(t, folder, "rev-list", "--count", head), git(t, c.Dir, "rev-list", "--count", "HEAD"))
 }
 
+// Forward takes the work of another copy into one, which has all of it when the other is gone and
+// git has tidied the repository of the person.
+func TestForward_ToTheWorkOfAnotherCopy(t *testing.T) {
+	folder := aFolder(t)
+	before := all(t, folder)
+	c := aCopy(t, folder, "one")
+	first := commit(t, c.Dir, "b.txt", "b\n")
+	_, err := c.Deliver(t.Context())
+	must(t, err)
+	other := workcopy.Copy{Folder: folder, Dir: filepath.Join(t.TempDir(), "two", "app")}
+	must(t, other.Make(t.Context(), "task/two", first))
+	commit(t, other.Dir, "c.txt", "c\n")
+	work, err := other.Deliver(t.Context())
+	must(t, err)
+
+	write(t, c.Dir, "c.txt", "mine")
+	if err := c.Forward(t.Context(), work); err == nil || read(t, c.Dir, "c.txt") != "mine" {
+		t.Errorf("a file that was not committed is overwritten: %v", err)
+	}
+	must(t, os.Remove(filepath.Join(c.Dir, "c.txt")))
+	hooksIn := t.TempDir()
+	must(t, os.WriteFile(filepath.Join(hooksIn, "reference-transaction"), []byte("#!/bin/sh\n! grep -q refs/heads/\n"), 0o755))
+	git(t, c.Dir, "config", "core.hooksPath", filepath.ToSlash(hooksIn))
+	if err := c.Forward(t.Context(), work); err == nil || git(t, c.Dir, "status", "--porcelain") != "" || git(t, c.Dir, "rev-parse", "HEAD") != first {
+		t.Errorf("half of the work stays when the branch cannot be moved: %v, %q", err, git(t, c.Dir, "status", "--porcelain"))
+	}
+	git(t, c.Dir, "config", "--unset", "core.hooksPath")
+	must(t, c.Forward(t.Context(), work))
+	must(t, c.Forward(t.Context(), work))
+	must(t, other.Forget(t.Context(), "task/two"))
+	must(t, workcopy.Remove(other.Dir))
+	git(t, folder, "gc", "-q", "--prune=now")
+	same(t, "the last commit", git(t, c.Dir, "rev-parse", "task/one"), work)
+	same(t, "the commits", git(t, c.Dir, "rev-list", "--count", "HEAD"), "3")
+	git(t, c.Dir, "fsck", "--connectivity-only")
+	must(t, c.Forget(t.Context(), "task/one"))
+	same(t, "the refs of the person", all(t, folder), before)
+
+	apart := commit(t, folder, "d.txt", "d\n")
+	if err := c.Forward(t.Context(), apart); err == nil || !strings.Contains(err.Error(), apart) {
+		t.Errorf("the copy goes to a commit that does not build on its own: %v", err)
+	}
+}
+
 func TestStart_MovesWithTheWork(t *testing.T) {
 	folder := aFolder(t)
 	c := aCopy(t, folder, "one")

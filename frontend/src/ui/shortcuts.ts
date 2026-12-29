@@ -4,6 +4,7 @@
 // A shortcut without ⌘ or Ctrl rests while the person types, and all of them
 // rest while a dialog or a menu is open.
 import { onBeforeUnmount, onMounted } from 'vue';
+import { isTyping } from './composing';
 import { layerOpen } from './layers';
 
 export interface Shortcut {
@@ -83,11 +84,6 @@ export function matches(id: ShortcutId, e: KeyboardEvent, mac = isMac()): boolea
 
 /** Whether a key in a form sends it. Both keys do on every system. */
 export const isSubmit = (e: KeyboardEvent) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented;
-
-export function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement
-    && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-}
 
 /** Runs the handlers while the component that calls this is mounted. */
 export function useShortcuts(handlers: Partial<Record<ShortcutId, () => void>>) {

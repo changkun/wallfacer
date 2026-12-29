@@ -146,7 +146,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		return nil
 	}
 	there := x.onto(ctx, task, repo, base)
-	if err := x.rebase(ctx, &part{folder: repo, worktree: worktree, target: target, base: base, pull: task.Pulls[repo]}); err != nil {
+	if err := x.rebase(ctx, &share{folder: repo, worktree: worktree, target: target, base: base, pull: task.Pulls[repo]}); err != nil {
 		return err
 	}
 	there()
@@ -156,7 +156,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 
 // rebase rebases a worktree. Its uncommitted changes are in a commit of their own
 // meanwhile, so that they move along or are what the conflict is about.
-func (x *syncRun) rebase(ctx context.Context, p *part) error {
+func (x *syncRun) rebase(ctx context.Context, p *share) error {
 	if err := gitbranch.Park(ctx, p.worktree); err != nil {
 		return err
 	}

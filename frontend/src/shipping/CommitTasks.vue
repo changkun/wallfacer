@@ -29,8 +29,8 @@ const gone = computed(() => props.entries.filter((e) => !props.tasks.some((t) =>
 .commit-tasks > li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: max(28px, var(--touch));
+  gap: 10px;
+  min-height: var(--h-control);
   color: var(--ink-3);
 }
 .commit-tasks > li > svg {
@@ -43,6 +43,6 @@ const gone = computed(() => props.entries.filter((e) => !props.tasks.some((t) =>
 }
 .commit-tasks a {
   color: var(--ink);
-  line-height: max(28px, var(--touch));
+  line-height: var(--h-control);
 }
 </style>

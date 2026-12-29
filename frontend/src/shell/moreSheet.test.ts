@@ -42,6 +42,14 @@ describe('the sheet behind More', () => {
     expect(sheet()).toBeNull();
   });
 
+  it('has the workspace as its title, which leads to the others', async () => {
+    await more();
+    const title = sheet()!.querySelector<HTMLElement>('h2')!;
+    expect(wordsOf(title)).toMatch(/app$/);
+    await press('Workspace: app', title);
+    expect(document.querySelector('[role="dialog"][aria-label="Workspaces"]')).not.toBeNull();
+  });
+
   it('marks the page that is open, and closes with a press on it as well', async () => {
     await more({ at: '/notes' });
     const current = sheet()!.querySelector('[aria-current="page"]')!;

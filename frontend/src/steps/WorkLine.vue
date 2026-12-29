@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The last line of the steps while an agent works: what it is at, since when, and how much it
-// has thought. It is there from the first second on, where the person looks.
+// The last line of the steps while an agent works: what it is at, since when, and how many tokens
+// were used so far. It is there from the first second on, where the person looks.
 import { computed } from 'vue';
 import { elapsed, tokens } from '../lib/format';
 import { within } from '../lib/paths';
@@ -9,13 +9,15 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import type { Now } from './events';
 
-const props = defineProps<{ now: Now; /** The folders the agent works in. */ folders: string[] }>();
+const props = defineProps<{ now: Now; /** Tokens, up to the last request to the model. */ used: number; /** The folders the agent works in. */ folders: string[] }>();
 const workspace = useOpenWorkspaceStore();
 const clock = useNow();
 const time = computed(() => {
   const { since } = props.now;
   return since && clock.value - since >= 1000 ? elapsed(since, null, clock.value) : '';
 });
+/** A thought is counted while it goes on, before the request that it is a part of has told. */
+const soFar = computed(() => props.used + (props.now.row?.tokens ?? 0));
 /** Which command or file it is exactly, where the line says it in other words. */
 const exactly = computed(() => {
   const { row } = props.now;
@@ -28,10 +30,10 @@ const exactly = computed(() => {
 <template>
   <p class="work-line">
     <AppIcon name="spinner" :size="14" />
-    <span class="work-line__what" role="status">{{ now.what }}</span>
+    <span class="work-line__what" role="status" :title="now.what">{{ now.what }}</span>
     <code v-if="exactly" :title="exactly">{{ exactly }}</code>
     <span class="work-line__end">
-      <span v-if="now.row?.tokens">{{ tokens(now.row.tokens) }} tokens</span>
+      <span v-if="soFar" title="Used so far">{{ tokens(soFar) }} tokens</span>
       <span v-if="time">{{ time }}</span>
     </span>
   </p>

@@ -14,7 +14,7 @@ defineProps<{ item: NavItem; current: boolean; folded: boolean; sign?: Sign }>()
     :to="item.to" class="nav-btn" :class="{ active: current }" :aria-current="current ? 'page' : undefined"
     :title="folded ? item.label : undefined" :aria-label="spoken(item.label, sign)" :data-nav="item.id"
   >
-    <span class="nav-ico"><AppIcon :name="item.icon" /></span>
+    <span class="nav-ico"><AppIcon :name="item.icon" :size="18" /></span>
     <span class="nav-label">{{ item.label }}</span>
     <PageSign v-if="sign" :sign="sign" />
   </RouterLink>

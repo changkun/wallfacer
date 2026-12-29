@@ -10,7 +10,7 @@ const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions allowed' }, { value: 'fir
 </script>
 
 <template>
-  <div class="row row-stacks">
+  <div class="row rule">
     <span class="row-main">
       <span class="row-title">{{ title }}</span>
       <span v-if="help" class="row-help">{{ help }}</span>
@@ -23,6 +23,13 @@ const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions allowed' }, { value: 'fir
 </template>
 
 <style scoped>
+/* The value stands in the line of the name, whatever is said below that. */
+.rule {
+  align-items: flex-start;
+}
+.rule > .row-end {
+  min-height: var(--h-control);
+}
 /* Its words begin where those over it do. */
 .exceptions {
   margin-left: -9px;

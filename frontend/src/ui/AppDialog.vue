@@ -6,6 +6,8 @@
 // beforeClose. A dialog that holds text the person typed gives one, and asks
 // before the text is lost.
 //
+// The slot title is for one that is more than words, such as a button that changes what is shown.
+//
 // On a phone a small one and a sheet lie at the foot of the window, as high as what is in them,
 // with the page in sight above. A full one is a page there, with the way back at the left.
 import { computed, ref, useId } from 'vue';
@@ -14,6 +16,7 @@ import { useFootPlace } from './foot';
 import FootPlace from './FootPlace.vue';
 import { dialogUnder, isReplaced, useLayer } from './layers';
 import { vFade } from './motion';
+import { useKeyboard } from '../lib/keyboard';
 import { useMedia } from '../lib/useSize';
 
 const props = withDefaults(defineProps<{
@@ -24,6 +27,8 @@ const props = withDefaults(defineProps<{
   size?: 'small' | 'wide' | 'full';
   /** A wide one that is a sheet on a phone, and not the whole window. */
   sheet?: boolean;
+  /** One sheet on which the person writes (styles/sheet.css). It grows downwards, and on a phone upwards, so that the field stays where it is. */
+  paper?: boolean;
   /** The content reaches the edges and scrolls by itself. */
   flush?: boolean;
   beforeClose?: () => boolean | Promise<boolean>;
@@ -36,6 +41,9 @@ const { foot, room } = useFootPlace();
 const panel = ref<HTMLElement | null>(null);
 const titleId = useId();
 const small = useMedia('(max-width: 720px)');
+/** What the keyboard of a phone covers of the sheet, whose line at the foot stands above it. */
+const { up, covers } = useKeyboard();
+const seen = computed(() => (props.paper && up.value ? { '--covered': `${covers.value}px`, '--foot-room': '0px' } : undefined));
 const isPage = computed(() => props.size === 'full' && small.value);
 
 async function close() {
@@ -53,16 +61,16 @@ defineExpose({ close });
 <template>
   <Teleport to="body">
     <!-- mousedown, not click: a text selection that ends on the backdrop is no wish to leave. -->
-    <div v-if="open" v-fade class="app-dialog modal-overlay" :class="{ 'is-replaced': replaced, 'is-second': second }" @mousedown.self="close">
+    <div v-if="open" v-fade class="app-dialog modal-overlay" :class="{ 'is-replaced': replaced, 'is-second': second }" :style="seen" @mousedown.self="close">
       <div
-        ref="panel" class="dialog" :class="[`app-dialog--${size}`, { 'is-sheet': sheet || size === 'small' }]" :style="room"
+        ref="panel" class="dialog" :class="[`app-dialog--${size}`, { 'is-sheet': sheet || size === 'small', 'is-paper': paper }]" :style="room"
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"
       >
         <header class="dialog-head">
           <div v-if="isPage" class="dialog-head__side"><button type="button" class="icon-btn" aria-label="Back" title="Back" @click="close"><AppIcon name="back" /></button></div>
           <div class="dialog-head__main">
             <slot name="above-title" />
-            <h2 :id="titleId" class="dialog-title" :title="title">{{ title }}</h2>
+            <h2 :id="titleId" class="dialog-title" :title="$slots.title ? undefined : title"><slot name="title">{{ title }}</slot></h2>
             <p v-if="description" class="dialog-sub">{{ description }}</p>
           </div>
           <div v-if="!isPage || $slots['head-actions']" class="dialog-head__side">
@@ -70,8 +78,7 @@ defineExpose({ close });
             <button v-if="!isPage" type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
           </div>
         </header>
-        <slot name="tabs" />
-        <div class="dialog-body" :class="{ 'app-dialog__flush': flush }"><slot /></div>
+        <div class="dialog-body" :class="{ 'app-dialog__flush': flush, 'app-dialog__paper': paper }"><slot /></div>
         <footer v-if="$slots.foot" class="dialog-foot"><slot name="foot" /></footer>
         <FootPlace :of="foot" />
       </div>
@@ -119,6 +126,19 @@ defineExpose({ close });
   padding: 0;
   overflow: hidden;
 }
+.app-dialog__paper {
+  --sheet-side: 20px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--sheet-side) 14px;
+}
+.app-dialog:has(> .is-paper) {
+  align-items: flex-start;
+  padding-top: 14vh;
+}
+.is-paper {
+  max-height: 80vh;
+}
 @media (max-width: 720px) {
   .app-dialog {
     padding: 0;
@@ -137,10 +157,20 @@ defineExpose({ close });
     /* A browser that cuts at round corners draws the frost at the foot without its fade, over the last line. */
     overflow: visible;
   }
+  .app-dialog:has(> .is-paper) {
+    align-items: flex-end;
+    padding: 0 0 var(--covered, 0px);
+  }
+  .app-dialog__paper {
+    padding-bottom: 0;
+  }
+  .is-paper {
+    max-height: calc(94dvh - var(--covered, 0px));
+  }
 }
 @media (max-width: 860px) {
   .app-dialog .dialog-foot,
-  .app-dialog .dialog-body:not(.app-dialog__flush, :has(+ .dialog-foot)) {
+  .app-dialog .dialog-body:not(.app-dialog__flush, .app-dialog__paper, :has(+ .dialog-foot)) {
     padding-bottom: calc(16px + var(--foot-room));
   }
 }

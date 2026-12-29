@@ -41,7 +41,7 @@ const signs = usePageSigns();
         type="button" class="icon-btn rail-fold-btn" :aria-expanded="!collapsed"
         :title="collapsed ? 'Expand navigation' : 'Collapse navigation'"
         :aria-label="collapsed ? 'Expand navigation' : 'Collapse navigation'" @click="emit('toggle')"
-      ><AppIcon name="sidebar" :size="14" /></button>
+      ><AppIcon name="sidebar" /></button>
       <WorkspaceBranches v-if="workspace.id" :folded="collapsed" />
     </div>
 
@@ -51,7 +51,7 @@ const signs = usePageSigns();
           type="button" class="nav-btn" :title="`Search and run commands (${hint('palette')})`"
           aria-label="Search and run commands" @click="ui.showPalette = true"
         >
-          <span class="nav-ico"><AppIcon name="search" /></span>
+          <span class="nav-ico"><AppIcon name="search" :size="18" /></span>
           <span class="nav-label">Search</span>
           <kbd class="nav-key">{{ hint('palette') }}</kbd>
         </button>

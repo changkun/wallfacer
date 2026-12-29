@@ -12,6 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/sanitize"
+
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/material"
@@ -26,12 +28,16 @@ func (r *Runner) GenerateOversight(taskID uuid.UUID) {
 	mu := r.oversightLock(taskID)
 	mu.Lock()
 	defer mu.Unlock()
-	r.summarize(taskID)
+	_ = r.summarize(taskID) // it stands in the summary
 }
 
+// errNothingDone is a task with turns in which nothing was done that a summary could tell.
+var errNothingDone = errors.New("no agent activity found")
+
 // summarize makes the summary of the turns. While it is being made the task says so, and an
-// attempt that failed says why. The caller holds the task's oversight lock.
-func (r *Runner) summarize(taskID uuid.UUID) {
+// attempt that failed says why, which is also returned. The caller holds the task's oversight
+// lock.
+func (r *Runner) summarize(taskID uuid.UUID) error {
 	t := r.record(taskID)
 	save := func(o store.TaskOversight) { t.check("a summary", t.store.SaveOversight(taskID, o)) }
 
@@ -40,9 +46,10 @@ func (r *Runner) summarize(taskID uuid.UUID) {
 	if err != nil {
 		logger.Runner.Warn("no summary", "task", taskID, "error", err)
 		save(store.TaskOversight{Status: store.OversightStatusFailed, Error: err.Error()})
-		return
+		return err
 	}
 	save(store.TaskOversight{Status: store.OversightStatusReady, GeneratedAt: time.Now(), Phases: phases})
+	return nil
 }
 
 func (r *Runner) summaryOf(taskID uuid.UUID) ([]store.OversightPhase, error) {
@@ -51,7 +58,7 @@ func (r *Runner) summaryOf(taskID uuid.UUID) ([]store.OversightPhase, error) {
 		return nil, fmt.Errorf("build activity log: %w", err)
 	}
 	if len(turns) == 0 {
-		return nil, errors.New("no agent activity found")
+		return nil, errNothingDone
 	}
 	phases, err := r.runOversightAgent(taskID, turns)
 	if err != nil {
@@ -77,7 +84,7 @@ type oversightResult struct {
 func parseOversight(answer string) (any, error) {
 	phases, err := parseOversightResult(answer)
 	if err != nil {
-		return nil, fmt.Errorf("parse oversight JSON: %w (raw: %s)", err, truncate(answer, 400))
+		return nil, fmt.Errorf("parse oversight JSON: %w (raw: %s)", err, sanitize.Truncate(answer, 400))
 	}
 	return phases, nil
 }

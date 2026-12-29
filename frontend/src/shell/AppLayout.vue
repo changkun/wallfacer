@@ -17,7 +17,6 @@ import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import ProjectDialog from '../projects/ProjectDialog.vue';
 import { offerDictation } from '../recording/dictation';
-import SystemPromptsManager from '../settings/SystemPromptsManager.vue';
 import TaskDialogs from '../task/TaskDialogs.vue';
 import OpenBoardDialog from '../team/OpenBoardDialog.vue';
 import DockWorkspace from '../terminal/DockWorkspace.vue';
@@ -34,6 +33,7 @@ import RecordingWarning from './RecordingWarning.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
 import Topbar from './Topbar.vue';
 import WhoseWorkspace from './WhoseWorkspace.vue';
+import { useNewTask } from './newTask';
 import { useAccount } from './useAccount';
 import { usePageLoading } from './usePageLoading';
 import { usePageTitle } from './usePageTitle';
@@ -88,7 +88,7 @@ watch(chatShown, (on) => { if (on) chatStarted.value = true; }, { immediate: tru
 
 useShortcuts({
   palette: () => { ui.showPalette = true; },
-  newTask: () => { ui.newTask = true; void router.push(BOARD); },
+  newTask: useNewTask(),
   terminal: () => { if (workspaces.activeId) dock.toggleTerminal(); },
   files: () => {
     if (workspaces.activeId) useFileTreeStore().wanted = true;
@@ -121,7 +121,6 @@ useShortcuts({
     <WhoseWorkspace />
     <ProjectDialog />
     <OpenBoardDialog />
-    <SystemPromptsManager v-model="ui.showSystemPrompts" />
     <ShortcutsDialog />
     <TaskDialogs />
     <EnlargedDiagram />
@@ -131,9 +130,8 @@ useShortcuts({
 </template>
 
 <style scoped>
-/* The rail is the desk and the content is paper on it: the shell paints the
-   deep ground, the rail sits on it with no border, and .app-main is a card
-   inset by 8px. */
+/* The rail and the page have two grounds, which alone tell them apart: no frame stands
+   around the page. */
 .app-shell {
   display: flex;
   height: 100dvh;
@@ -150,11 +148,8 @@ useShortcuts({
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  margin: 8px 8px 8px 0;
   background: var(--bg);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-xl);
-  /* The card clips its corners; the page scrolls inside its own column. What reaches out of it,
+  /* The page scrolls inside its own column. What reaches out of it,
      such as the blur of a bar, is no reason to move it. */
   overflow: clip;
 }
@@ -173,9 +168,6 @@ useShortcuts({
 @media (max-width: 860px) {
   .app-main {
     z-index: 0;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
   }
 }
 </style>

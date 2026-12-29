@@ -4,6 +4,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from './diagram/diagrams';
+import { useWideTables } from './goesOn';
 import type { Place } from '../lib/paths';
 
 const props = defineProps<{
@@ -24,6 +25,7 @@ function onClick(e: MouseEvent) {
   e.preventDefault();
   emit('open', place);
 }
+useWideTables(host, () => html.value);
 watch(html, async () => {
   await nextTick();
   void enhanceMermaid(host.value);

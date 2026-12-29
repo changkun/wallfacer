@@ -50,7 +50,7 @@ const create = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(pr
 
 <style scoped>
 .to-do {
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
 }
 .to-do__row {
   position: relative;

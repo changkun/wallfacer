@@ -54,7 +54,7 @@ async function remove(i: SignInIdentity) {
     <p v-if="problem" role="alert" class="row problem">{{ problem }}</p>
     <LoadState v-slot="{ value }" :of="loaded" failed="The sign-in methods could not be loaded.">
       <div v-for="i in value.identities" :key="i.id" class="row">
-        <div class="row-main">
+        <div class="row-main in-line">
           <span class="row-title">{{ i.service }}</span>
           <span class="row-help">{{ i.email || i.name }}</span>
         </div>

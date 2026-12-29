@@ -18,7 +18,7 @@ import (
 )
 
 // inTheWay puts into words what keeps a branch of this computer from moving.
-func (l *landing) inTheWay(p *part, err error) error {
+func (l *landing) inTheWay(p *share, err error) error {
 	if errors.Is(err, gitbranch.ErrMoved) {
 		return errMoved
 	}
