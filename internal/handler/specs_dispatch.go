@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -129,14 +130,10 @@ func (b *Board) dispatchSpecs(ctx context.Context, folders, paths []string, run 
 func (b *Board) dispatchedTasks(ctx context.Context, plan spec.DispatchPlan) []store.TaskCreateOptions {
 	options := make([]store.TaskCreateOptions, len(plan.Specs))
 	for i, p := range plan.Specs {
-		tags := []string{"spec-dispatched"}
-		if track := spec.Track(p.File.Path); track != "" {
-			tags = append(tags, track)
-		}
 		options[i] = store.TaskCreateOptions{
 			ID:               p.TaskID,
+			Title:            cmp.Or(p.Spec.Title, spec.TitleFromFilename(p.File.Path)),
 			Prompt:           p.Spec.Body,
-			Tags:             tags,
 			SpecSourcePath:   p.File.Path,
 			SpecSourceFolder: p.File.Folder,
 			Project:          b.projectAfter(b.projectOfSpec(p.File.Folder, p.File.Path)),

@@ -4,6 +4,7 @@
 package store
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"maps"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
@@ -521,14 +523,11 @@ func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
 }
 
-// Label names the task for a person: its title or, as long as it has none, the
-// first line of its prompt.
+// Label names the task for a person: its title or, as long as it has none, what its
+// prompt begins with.
 func (t *Task) Label() string {
-	if t.Title != "" {
-		return t.Title
-	}
 	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
-	return strings.TrimSpace(first)
+	return cmp.Or(t.Title, headline.Title(t.Prompt), first)
 }
 
 // Tombstone records when and why a task was soft-deleted.

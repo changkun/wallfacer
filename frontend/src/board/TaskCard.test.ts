@@ -40,7 +40,7 @@ describe('a card', () => {
   it('shows the start of the prompt under a title, and never the first line twice', async () => {
     showAlso('text');
     expect(text((await card({ prompt: 'Greet **everyone**' })).host, '.task-card__excerpt')).toEqual(['Greet everyone']);
-    const { host } = await card({ title: '', prompt: 'Greet\nand wave' });
+    const { host } = await card({ title: '', prompt: '# `Greet`\nand wave' });
     expect(text(host, '.task-card__link')).toEqual(['Greet']);
     expect(text(host, '.task-card__excerpt')).toEqual(['and wave']);
   });
