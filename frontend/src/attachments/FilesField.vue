@@ -170,7 +170,8 @@ defineExpose({
 .files-field--bare.files-field--over > :deep(.prompt-box) {
   outline-offset: 6px;
 }
-.files-field--bare .files-field__list {
+/* At the foot of a phone the text has a frame. */
+.files-field :deep(.md-field--bare .files-field__list) {
   padding: 2px 0 10px;
 }
 .files-field__error {

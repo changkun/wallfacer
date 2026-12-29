@@ -186,19 +186,23 @@ defineExpose({
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
-/* The logo stands below the mark of what can be added, and the names below the text. */
+/* The logo stands below the mark of what can be added, and the names below the text. Without the
+   logo, the names begin where it stood. */
 .composer__under {
   margin-top: -2px;
   gap: 0 8px;
 }
 .composer__model {
   flex: none;
+  margin-left: -7px;
 }
 @media (max-width: 860px) {
   .composer__under {
     margin-top: -6px;
-    padding: 0;
     gap: 0 2px;
+  }
+  .composer__model {
+    margin-left: -15px;
   }
 }
 </style>
