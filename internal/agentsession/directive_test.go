@@ -210,7 +210,7 @@ func TestScaffoldDirective_FirstScaffoldCreatesReadme(t *testing.T) {
 		t.Fatalf("read readme: %v", err)
 	}
 	body := string(readme)
-	if !strings.Contains(body, "## Local Product") {
+	if !strings.Contains(body, "## Local\n") {
 		t.Errorf("missing track heading: %s", body)
 	}
 	if !strings.Contains(body, "| [auth.md](local/auth.md) | Drafted | Rework the session token storage to meet the new compliance rule. |") {

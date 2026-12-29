@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -38,25 +39,9 @@ type Meta struct {
 	Summary string
 }
 
-// trackDisplayNames maps the directory slug used under `specs/<track>/`
-// to the human-readable heading rendered in the README. Unknown tracks
-// fall through to a title-cased variant of the directory name.
-var trackDisplayNames = map[string]string{
-	"local":       "Local Product",
-	"foundations": "Foundations",
-	"cloud":       "Cloud Platform",
-	"shared":      "Shared Design",
-	"identity":    "Identity",
-	"intent":      "Git Workflow",
-}
-
-// TrackDisplayName returns the human-readable heading for a given track
-// slug. Exposed so other packages can surface consistent labels.
-func TrackDisplayName(track string) string {
-	if name, ok := trackDisplayNames[track]; ok {
-		return name
-	}
-	return titleCase(strings.ReplaceAll(track, "_", "-"))
+// trackHeading is the heading of a new section for a track: the name of its directory in words.
+func trackHeading(track string) string {
+	return "## " + titleCase(strings.ReplaceAll(track, "_", "-"))
 }
 
 // titleCase splits on hyphens and upper-cases the first letter of each
@@ -184,7 +169,7 @@ func renderInitialReadme(track string, meta Meta) string {
 	var b strings.Builder
 	b.WriteString("# Specs\n\n")
 	b.WriteString("<!-- Auto-generated on first scaffold. Customize the prose freely — future appends only modify the track tables below. -->\n\n")
-	b.WriteString("## " + TrackDisplayName(track) + "\n\n")
+	b.WriteString(trackHeading(track) + "\n\n")
 	b.WriteString("| Spec | Status | Delivers |\n")
 	b.WriteString("|------|--------|----------|\n")
 	b.WriteString(renderRow(meta))
@@ -198,25 +183,16 @@ func renderInitialReadme(track string, meta Meta) string {
 // exactly.
 //
 // Dispatch:
-//   - If a `## <TrackDisplay>` heading exists and is followed by a
+//   - If the file has a section of the track (see [sectionOf]) with a
 //     markdown table, append a row to the end of that table.
 //   - If the heading exists but the next non-blank block is not a
 //     table, insert a fresh table immediately after the heading's
 //     description paragraph(s).
-//   - If the heading is missing entirely, append a new
-//     `## <TrackDisplay>` section to the bottom of the file.
+//   - If there is no such section, append a new one to the bottom of the
+//     file.
 func appendToReadme(content, track string, meta Meta) string {
-	display := TrackDisplayName(track)
-	heading := "## " + display
-
 	lines := strings.Split(content, "\n")
-	headingIdx := -1
-	for i, line := range lines {
-		if strings.TrimRight(line, " \t\r") == heading {
-			headingIdx = i
-			break
-		}
-	}
+	headingIdx := sectionOf(lines, track)
 
 	if headingIdx == -1 {
 		return ensureTrailingNewline(content) + "\n" +
@@ -287,12 +263,32 @@ func appendToReadme(content, track string, meta Meta) string {
 	return strings.Join(merged, "\n")
 }
 
+// sectionOf returns the line of the heading of a track's section, or -1 without one. That is the
+// section whose table has specs of the track, because a project calls its sections what it
+// likes, and before the first spec the one with the heading that a new section would have.
+func sectionOf(lines []string, track string) int {
+	row := regexp.MustCompile(`^\s*\|[^|]*\]\((?:\./)?` + regexp.QuoteMeta(track) + `/`)
+	heading, named := -1, -1
+	for i, line := range lines {
+		switch {
+		case strings.HasPrefix(line, "## "):
+			heading = i
+			if named < 0 && strings.TrimRight(line, " \t\r") == trackHeading(track) {
+				named = i
+			}
+		case heading >= 0 && row.MatchString(line):
+			return heading
+		}
+	}
+	return named
+}
+
 // renderNewTrackSection emits a full `## <Track>` heading + table
 // block with a single row for `meta`. Used when the README lacks a
 // heading for the spec's track.
 func renderNewTrackSection(track string, meta Meta) string {
 	var b strings.Builder
-	b.WriteString("## " + TrackDisplayName(track) + "\n\n")
+	b.WriteString(trackHeading(track) + "\n\n")
 	b.WriteString("| Spec | Status | Delivers |\n")
 	b.WriteString("|------|--------|----------|\n")
 	b.WriteString(renderRow(meta))

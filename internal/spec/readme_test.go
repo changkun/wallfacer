@@ -11,22 +11,6 @@ import (
 	"testing"
 )
 
-func TestTrackDisplayName(t *testing.T) {
-	cases := map[string]string{
-		"local":        "Local Product",
-		"foundations":  "Foundations",
-		"cloud":        "Cloud Platform",
-		"shared":       "Shared Design",
-		"custom-track": "Custom Track",
-		"single":       "Single",
-	}
-	for in, want := range cases {
-		if got := TrackDisplayName(in); got != want {
-			t.Errorf("TrackDisplayName(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func readReadme(t *testing.T, ws string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(ws, "specs", "README.md"))
@@ -51,7 +35,7 @@ func TestEnsureReadme_CreatesWhenMissing(t *testing.T) {
 	if !strings.Contains(got, "# Specs") {
 		t.Errorf("missing H1 title: %s", got)
 	}
-	if !strings.Contains(got, "## Local Product") {
+	if !strings.Contains(got, "## Local\n") {
 		t.Errorf("missing track heading: %s", got)
 	}
 	if !strings.Contains(got, "| [auth-refactor.md](local/auth-refactor.md) | Drafted | Rework session tokens to meet legal requirements. |") {
@@ -236,7 +220,7 @@ func TestEnsureReadme_HeadingWithoutTableGetsTable(t *testing.T) {
 	}
 	existing := `# Specs
 
-## Local Product
+## Local
 
 Desktop product specs go here.
 
@@ -257,13 +241,13 @@ Done specs.
 	if !strings.Contains(got, "| [first.md](local/first.md) | Drafted | First |") {
 		t.Errorf("row missing: %s", got)
 	}
-	// Table was inserted inside the Local Product section, not into
+	// Table was inserted inside the Local section, not into
 	// Archive.
-	localStart := strings.Index(got, "## Local Product")
+	localStart := strings.Index(got, "## Local")
 	archiveStart := strings.Index(got, "## Archive")
 	localBlock := got[localStart:archiveStart]
 	if !strings.Contains(localBlock, "| Spec | Status | Delivers |") {
-		t.Errorf("table not inserted into Local Product block:\n%s", localBlock)
+		t.Errorf("table not inserted into Local block:\n%s", localBlock)
 	}
 	if strings.Contains(got[archiveStart:], "| Spec |") {
 		t.Errorf("table leaked into Archive section: %s", got[archiveStart:])
