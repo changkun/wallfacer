@@ -58,7 +58,7 @@ test('a press on a line opens what was shown', async () => {
   await open({ requirements: [PICTURE, TEST, NONE] });
   expect(shown()).toEqual([]);
   await press(/^export keeps names/);
-  expect(shown()).toEqual(['go test ./csv Before the change --- FAIL: TestCommas Now ok csv']);
+  expect(shown()).toEqual(['go test ./csv Before --- FAIL: TestCommas After ok csv']);
   await press(/^The theme stays/);
   const picture = document.querySelector<HTMLImageElement>('details[open] a > img')!;
   expect(picture.alt).toBe(PICTURE.says);

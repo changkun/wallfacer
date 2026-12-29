@@ -36,18 +36,18 @@ async function add(start: boolean) {
     <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" at-foot @submit="add(false)">
       <template v-if="team.board" #who><WhoField v-model="task.who" :board="team.board" /></template>
       <template #error><p class="new-task__error" role="alert">{{ task.error }}</p></template>
-      <template #send><BeginButtons :names="task.names" :problem="problem" :busy="task.busy" @add="add" /></template>
+      <template #send><BeginButtons :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @add="add" /></template>
     </TaskForm>
     <TeamTaskFields v-else-if="team.board" ref="forOthers" v-model="task.forOthers" :board="team.board" at-foot @submit="add(false)">
       <template #who><WhoField v-model="task.who" :board="team.board" /></template>
       <template #error><p class="new-task__error" role="alert">{{ task.error }}</p></template>
-      <template #send><BeginButtons :names="task.names" :problem="problem" :busy="task.busy" @add="add" /></template>
+      <template #send><BeginButtons :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @add="add" /></template>
     </TeamTaskFields>
     <template v-if="phone" #head-actions><button v-if="!task.untouched" type="button" class="btn quiet" @click="clear">Clear</button></template>
     <template v-else #foot>
       <button v-if="!task.untouched" type="button" class="btn quiet at-edge" @click="clear">Clear</button>
       <p class="new-task__error" role="alert">{{ task.error }}</p>
-      <BeginButtons :names="task.names" :problem="problem" :busy="task.busy" @add="add" />
+      <BeginButtons :starts="task.starts" :routine="task.routine" :problem="problem" :busy="task.busy" @add="add" />
     </template>
   </AppDialog>
 </template>

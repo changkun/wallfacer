@@ -10,10 +10,10 @@ const open = defineModel<boolean>('open', { default: false });
 </script>
 
 <template>
-  <ValuePanel v-model:open="open" label="Budget" icon="speed" :text="budgetInWords(minutes, cost)" title="Budget: a guideline for the agent, not a hard limit">
+  <ValuePanel v-model:open="open" label="Budget" icon="speed" :text="budgetInWords(minutes, cost)" title="Budget, not a hard limit">
     <div class="budget-field">
       <label><span>Time</span><input v-model.number="minutes" type="number" class="field" min="0" step="1" inputmode="numeric" aria-label="Time, in minutes"> minutes</label>
-      <label><span>Cost</span><input v-model.number="cost" type="number" class="field" min="0" step="any" inputmode="decimal" aria-label="Cost, in US dollars"> US dollars</label>
+      <label><span>Cost</span><input v-model.number="cost" type="number" class="field" min="0" step="any" inputmode="decimal" aria-label="Cost, in US dollars"> USD</label>
     </div>
   </ValuePanel>
 </template>
