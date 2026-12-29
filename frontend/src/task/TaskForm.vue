@@ -104,14 +104,14 @@ function onKeydown(e: KeyboardEvent) {
     <AtFoot v-slot="{ there }" :stays="!atFoot">
       <slot v-if="there" name="error" />
       <FilesField
-        ref="prompt" v-model="form.prompt" v-model:files="form.files" bare quiet :at="fileAt" :rows="there ? 1 : 6" label="Prompt" placeholder="Describe the task"
+        ref="prompt" v-model="form.prompt" v-model:files="form.files" bare quiet :at="fileAt" :rows="there ? 3 : 6" label="Prompt" placeholder="Describe the task"
         :sources="[fileSource, taskTexts]" :more="there && fromIssue ? FROM_ISSUE : []" @attach="issues?.show()"
       >
         <template v-if="there && splits" #with><SplitChoice v-model="form.split" :into="splits" /></template>
-        <template #default="{ resting }">
+        <template #default>
           <IssuePicker v-if="fromIssue" ref="issues" v-model:about="form.about" v-model:prompt="form.prompt" />
           <SplitChoice v-if="!there && splits" v-model="form.split" :into="splits" class="task-form__split" />
-          <slot v-if="there && !resting" name="send" />
+          <slot v-if="there" name="send" />
         </template>
       </FilesField>
     </AtFoot>

@@ -6,7 +6,8 @@
 // beforeClose. A dialog that holds text the person typed gives one, and asks
 // before the text is lost.
 //
-// A full one is a page on a phone, with the way back at the left.
+// On a phone a small one and a sheet lie at the foot of the window, as high as what is in them,
+// with the page in sight above. A full one is a page there, with the way back at the left.
 import { computed, ref, useId } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useFootPlace } from './foot';
@@ -21,6 +22,8 @@ const props = withDefaults(defineProps<{
   /** One line under the title. */
   description?: string;
   size?: 'small' | 'wide' | 'full';
+  /** A wide one that is a sheet on a phone, and not the whole window. */
+  sheet?: boolean;
   /** The content reaches the edges and scrolls by itself. */
   flush?: boolean;
   beforeClose?: () => boolean | Promise<boolean>;
@@ -52,7 +55,7 @@ defineExpose({ close });
     <!-- mousedown, not click: a text selection that ends on the backdrop is no wish to leave. -->
     <div v-if="open" v-fade class="app-dialog modal-overlay" :class="{ 'is-replaced': replaced, 'is-second': second }" @mousedown.self="close">
       <div
-        ref="panel" class="dialog" :class="`app-dialog--${size}`" :style="room"
+        ref="panel" class="dialog" :class="[`app-dialog--${size}`, { 'is-sheet': sheet || size === 'small' }]" :style="room"
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"
       >
         <header class="dialog-head">
@@ -119,11 +122,15 @@ defineExpose({ close });
     padding: 0;
     align-items: flex-end;
   }
-  .app-dialog--wide,
-  .app-dialog--full {
+  .dialog:not(.is-sheet) {
     height: 100dvh;
     max-height: none;
     border-radius: 0;
+  }
+  .is-sheet {
+    max-width: none;
+    border-width: 1px 0 0;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
   }
   .dialog-head .app-dialog__back {
     margin: -9px -6px 0 -12px;

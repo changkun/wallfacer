@@ -75,7 +75,7 @@ function useExample() {
 
 <template>
   <AppDialog
-    open :title="routine ? 'Edit routine' : 'New routine'" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
+    open :title="routine ? 'Edit routine' : 'New routine'" size="wide" :sheet="!routine" :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
     @close="emit('close')"
   >
     <div class="routine-dialog">

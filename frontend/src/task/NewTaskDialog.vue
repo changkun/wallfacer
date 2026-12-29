@@ -32,7 +32,7 @@ async function add(start: boolean) {
 </script>
 
 <template>
-  <AppDialog :open="open" :title="task.routine ? 'New routine' : 'New task'" size="wide" :initial-focus="text" @close="emit('close')">
+  <AppDialog :open="open" :title="task.routine ? 'New routine' : 'New task'" size="wide" sheet :initial-focus="text" @close="emit('close')">
     <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" at-foot @submit="add(false)">
       <template v-if="team.board" #who><WhoField v-model="task.who" :board="team.board" /></template>
       <template #error><p class="new-task__error" role="alert">{{ task.error }}</p></template>

@@ -376,6 +376,7 @@ describe('a new task', () => {
     windowIs(390);
     const { sent } = await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: aBoardTask('new') });
     await press('New task');
+    expect(dialog().classList.contains('is-sheet')).toBe(true);
     expect(fieldAtFoot()).toBe(field('Description'));
     await fill(field('Description'), 'Read tabs');
     await press('Add task', atFoot()[0]);

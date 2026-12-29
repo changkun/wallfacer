@@ -47,6 +47,10 @@
   min-height: 0;
   padding: 8px 0;
 }
+/* What a window is there for has its lines from the beginning. */
+.md-field--tall > .md-field__text :deep(.cm-editor .cm-content) {
+  min-height: calc(var(--rows) * 1.5em + 16px);
+}
 .md-field--writing > .md-field__text {
   flex-basis: 100%;
   order: 1;

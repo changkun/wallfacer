@@ -49,8 +49,8 @@ function onKeydown(e: KeyboardEvent) {
     <TitleField v-model="text.title" label="Title" />
     <AtFoot v-slot="{ there }" :stays="!atFoot">
       <slot v-if="there" name="error" />
-      <FilesField ref="field" v-model="text.text" v-model:files="text.files" bare quiet :at="(file) => fileOn(board, file)" :keep="board.keep" :rows="there ? 1 : 6" label="Description" placeholder="Describe the task" :sources="[taskTexts]">
-        <template #default="{ resting }"><slot v-if="there && !resting" name="send" /></template>
+      <FilesField ref="field" v-model="text.text" v-model:files="text.files" bare quiet :at="(file) => fileOn(board, file)" :keep="board.keep" :rows="there ? 3 : 6" label="Description" placeholder="Describe the task" :sources="[taskTexts]">
+        <slot v-if="there" name="send" />
       </FilesField>
     </AtFoot>
     <RequirementsField v-if="options.shows('criteria')" v-model="text.criteria" v-model:open="options.open.criteria" />

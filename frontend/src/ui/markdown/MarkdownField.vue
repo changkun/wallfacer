@@ -163,7 +163,8 @@ async function onFocusout(e: FocusEvent) {
   await nextTick();
   if (!box.value?.querySelector('[aria-expanded="true"]')) focused.value = false;
 }
-const resting = computed(() => atFoot.value && !focused.value && !props.modelValue && !speaker.value?.busy);
+// A window that is there for the text does not become smaller while something else in it is used.
+const resting = computed(() => atFoot.value && !props.bare && !focused.value && !props.modelValue && !speaker.value?.busy);
 const more = computed<MenuItem[]>(() => [...props.adds, ...props.sources.map((s) => ({ id: s.sign, label: s.name, icon: s.icon }))]);
 function add(id: string) {
   const source = props.sources.find((s) => s.sign === id);
@@ -196,7 +197,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 <template>
   <div
     ref="box" class="prompt-box md-field"
-    :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': bare && !atFoot, 'md-field--foot': atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
+    :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': bare && !atFoot, 'md-field--foot': atFoot, 'md-field--tall': bare && atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
     @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout"
   >
     <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />

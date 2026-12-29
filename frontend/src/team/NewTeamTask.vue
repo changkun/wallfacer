@@ -31,7 +31,7 @@ async function add() {
 </script>
 
 <template>
-  <AppDialog :open="open" title="New task" size="wide" :initial-focus="() => fields?.element()" @close="emit('close')">
+  <AppDialog :open="open" title="New task" size="wide" sheet :initial-focus="() => fields?.element()" @close="emit('close')">
     <TeamTaskFields ref="fields" v-model="draft.text" :board="board" at-foot @submit="add">
       <template #who><WhoField v-model="draft.who" :board="board" /></template>
       <template #error><p class="new-team-task__error" role="alert">{{ adding.error.value }}</p></template>
