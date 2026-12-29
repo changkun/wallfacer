@@ -6,6 +6,8 @@
 // beforeClose. A dialog that holds text the person typed gives one, and asks
 // before the text is lost.
 //
+// The slot title is for one that is more than words, such as a button that changes what is shown.
+//
 // On a phone a small one and a sheet lie at the foot of the window, as high as what is in them,
 // with the page in sight above. A full one is a page there, with the way back at the left.
 import { computed, ref, useId } from 'vue';
@@ -62,7 +64,7 @@ defineExpose({ close });
           <div v-if="isPage" class="dialog-head__side"><button type="button" class="icon-btn" aria-label="Back" title="Back" @click="close"><AppIcon name="back" /></button></div>
           <div class="dialog-head__main">
             <slot name="above-title" />
-            <h2 :id="titleId" class="dialog-title" :title="title">{{ title }}</h2>
+            <h2 :id="titleId" class="dialog-title" :title="$slots.title ? undefined : title"><slot name="title">{{ title }}</slot></h2>
             <p v-if="description" class="dialog-sub">{{ description }}</p>
           </div>
           <div v-if="!isPage || $slots['head-actions']" class="dialog-head__side">
