@@ -416,6 +416,12 @@ const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
 // A page of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
 const openPage = press(/^The month in hours/);
+// On a phone it is in the menu.
+const showSource = async (page) => {
+  if (page.viewportSize().width > 600) return press('Source')(page);
+  await press(/^More for/)(page);
+  return page.getByRole('menuitemcheckbox', { name: 'Source' }).click();
+};
 const pageOfParts = async (page) => {
   const frame = page.frameLocator('iframe');
   await frame.getByText('Work on 19 of 22 days.').waitFor();
@@ -440,7 +446,7 @@ export const SCENES = {
   'board-by-project': { at: '/board', before: steps(inProjects(), shownAs({ group: 'project' })) },
   'board-rows': { at: '/board', before: steps(inProjects(), shownAs({ rows: 'project' })) },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
-  'board-letters': { at: '/board', before: talking, open: hasAsked },
+  'board-letters': { at: '/board', before: steps(shownAs({ shown: ['notes'] }), talking), open: hasAsked },
   files: { at: '/files' },
   'files-picture': { at: '/files?file=web/logo.png', before: asPicture },
   'files-found': { at: '/files', open: (page) => page.getByRole('textbox', { name: 'Find a file' }).fill('back') },
@@ -541,7 +547,7 @@ export const SCENES = {
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
-  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('searchbox', { name: 'Search the notes' }).fill('zebra'), settle: 900 },
+  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'Search the notes' }).fill('zebra'), settle: 900 },
   'notes-paste': { at: '/notes', open: press('Transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
@@ -573,7 +579,7 @@ export const SCENES = {
   'file-chat': { at: '/files', open: steps(openPage, press('Chat')) },
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
-  'file-page-source': { at: '/files', open: steps(openPage, press('Source')) },
+  'file-page-source': { at: '/files', open: steps(openPage, showSource) },
   'file-page-delete': { at: '/files', open: steps(openPage, press(/^More for/), item('Delete page')) },
   'file-pages-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/agents' },
