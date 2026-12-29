@@ -354,6 +354,18 @@ describe('the text of a task', () => {
     expect(textIn(field('Description'))).toBe('Do it');
   });
 
+  it('is a sheet on a phone, and saved from the field at its foot', async () => {
+    windowIs(390);
+    const { sent } = await openBoard(aView([task]), { [`GET ${AT}/app/tasks/parser`]: aDetail(task), [`PATCH ${AT}/app/tasks/parser`]: task }, at);
+    await press('Edit', dialog());
+    expect(dialog().classList.contains('is-sheet')).toBe(true);
+    const foot = dialog().querySelector('.foot-place__in')!;
+    expect(foot.contains(field('Description'))).toBe(true);
+    await fill(field('Description'), 'Read tabs');
+    await press('Save', foot);
+    expect(sent(`PATCH ${AT}/app/tasks/parser`)).toMatchObject([{ text: 'Read tabs' }]);
+  });
+
   it('shows what somebody else has written before it replaces that', async () => {
     let now = aDetail(task);
     let refuses = true;

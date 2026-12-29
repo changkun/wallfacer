@@ -3,6 +3,7 @@
 // agent does: a part of it was written by strangers.
 import { computed, ref, watch } from 'vue';
 import type { TaskAbout } from '../api/types.gen';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
@@ -19,6 +20,7 @@ import type { ErrorNote } from './production';
 const props = defineProps<{ note: ErrorNote }>();
 const emit = defineEmits<{ close: []; added: [] }>();
 const dialog = useDialogStore();
+const phone = useMedia(PHONE);
 
 const details = useResource((signal) => call('GET /production/sources/{source}/errors/{error}', { source: props.note.source, error: props.note.fault.id, signal }));
 const projects = useProjectsStore();
@@ -47,11 +49,14 @@ const mayLeave = () => !before.value || JSON.stringify(form.value) === before.va
 </script>
 
 <template>
-  <AppDialog open title="Fix error" :description="note.fault.title" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
-    <LoadState :of="details" failed="The error details could not be loaded.">
-      <TaskForm ref="fields" v-model="form" @submit="add" />
+  <AppDialog open title="Fix error" :description="note.fault.title" size="wide" sheet :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
+    <LoadState :of="details" failed="The error details could not be loaded." :lines="9">
+      <TaskForm ref="fields" v-model="form" at-foot @submit="add">
+        <template #error><p class="repair__error" role="alert">{{ adding.error.value }}</p></template>
+        <template #send><BeginButton :starts="starts" :problem="problem ?? ''" :busy="adding.busy()" @click="add" /></template>
+      </TaskForm>
     </LoadState>
-    <template #foot>
+    <template v-if="!phone" #foot>
       <p class="repair__error" role="alert">{{ adding.error.value }}</p>
       <BeginButton :starts="starts" :problem="problem ?? ''" :busy="adding.busy()" @click="add" />
     </template>
