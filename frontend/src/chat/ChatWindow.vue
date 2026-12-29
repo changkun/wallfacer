@@ -12,6 +12,7 @@ import { useWindowChat } from './about';
 import { useChatStore } from './chats';
 import ChatTitle from './ChatTitle.vue';
 import { useChatWindowStore } from './chatWindow';
+import { isNewSpec, NEW_SPEC, wordsOf } from './commands';
 import ConversationView from './ConversationView.vue';
 import { useChatPrefs } from './prefs';
 import { useSubjectStore, withSubject, type Subject } from './subject';
@@ -61,13 +62,18 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
   }
 }, { immediate: true });
 
+/** Two messages in one. The command of the second holds for both, and stands first or it would not be one. */
+function together(first: string, then: string): string {
+  const words = [wordsOf(first).trimEnd(), wordsOf(then)].filter(Boolean).join('\n\n');
+  return isNewSpec(then) ? NEW_SPEC + words : words;
+}
 // Another screen has begun a message. What the person has not sent yet stands before it.
 watch(() => chatWindow.begun, async (begun) => {
   if (!begun) return;
   chatWindow.begun = null;
   choose(NEW);
   const { text, files } = chats.kept(NEW);
-  chats.keep(NEW, { text: text.trim() ? `${text.trimEnd()}\n\n${begun.text}` : begun.text, files: [...files, ...begun.files ?? []] });
+  chats.keep(NEW, { text: together(text, begun.text), files: [...files, ...begun.files ?? []] });
   await nextTick();
   talk.value?.focus();
 }, { immediate: true, flush: 'post' });

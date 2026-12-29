@@ -23,7 +23,7 @@ export function message(role: string, content: string, over: Partial<ChatMessage
 export const specTree = (...nodes: SpecNode[]) => aTree({ '/w/app': nodes });
 
 const COMMANDS: ChatCommand[] = [
-  { name: 'create', label: 'Draft a spec', description: 'Write a new spec', usage: '/create <what>', on_spec: false, needs_text: true },
+  { name: 'create', label: 'New spec', description: 'Write a new spec', usage: '/create <what>', on_spec: false, needs_text: true },
   { name: 'break-down', label: 'Break it down', description: 'Divide the spec', usage: '/break-down', on_spec: true, needs_text: false },
   { name: 'explain', label: 'Explain this project', description: 'Explain how the project works', usage: '/explain', on_spec: false, needs_text: false },
 ];

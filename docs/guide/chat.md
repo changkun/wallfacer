@@ -10,7 +10,7 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-Below the field of a new chat are your tasks: under **Needs you** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question.
+Below the field of a new chat are your tasks: under **Needs you** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
 
 Without an account that is ready there is a button instead that leads to the settings where you connect one.
 
@@ -92,7 +92,7 @@ These work anywhere:
 | `/next [subject]` | names three things that are worth doing next |
 | `/review [what to look for]` | reviews the changes that are not committed |
 | `/begin [idea]` | begins a new project with a few questions |
-| `/create <title>` | writes a new spec |
+| `/create <what>` | writes a new spec; the field shows **New spec** for it |
 | `/condense [which specs]` | keeps the ideas of archived specs and deletes their files, see [Condensing the archive](plan.md#condensing-the-archive) |
 
 These work on the spec that the message is about:

@@ -1,19 +1,25 @@
 <script setup lang="ts">
-// What goes with the message, above the tools of the field: the spec it is about, which can
-// be changed here, and what is open on the page, attached or offered.
+// What goes with the message, above the tools of the field: that it is for a new spec, or the
+// spec it is about, which can be changed here, and what is open on the page, attached or offered.
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { useAbout } from './about';
 import { SUBJECT_ICON, useSubjectStore } from './subject';
 
-const props = defineProps<{ chat: string }>();
+const props = defineProps<{ chat: string; /** The message is for a new spec, whatever the chat is about. */ newSpec?: boolean }>();
+const emit = defineEmits<{ /** It is an ordinary message again. */ old: [] }>();
 const { spec, choices, choose } = useAbout(() => props.chat);
 const subject = useSubjectStore();
 </script>
 
 <template>
-  <div v-if="spec || subject.here" class="subject">
-    <span v-if="spec" class="subject__chip" role="group" aria-label="Attached">
+  <div v-if="newSpec || spec || subject.here" class="subject">
+    <span v-if="newSpec" class="subject__chip" role="group" aria-label="New spec">
+      <AppIcon name="plan" :size="14" />
+      <span class="subject__name">New spec</span>
+      <button type="button" class="icon-btn sm" aria-label="Remove New spec" title="Remove" @click="emit('old')"><AppIcon name="close" :size="12" /></button>
+    </span>
+    <span v-else-if="spec" class="subject__chip" role="group" aria-label="Attached">
       <AppIcon name="plan" :size="14" />
       <AppSelect small class="subject__spec" :model-value="spec" :options="choices" aria-label="Context of the message" @update:model-value="choose" />
       <button type="button" class="icon-btn sm" aria-label="Remove spec" title="Remove" @click="choose('')"><AppIcon name="close" :size="12" /></button>

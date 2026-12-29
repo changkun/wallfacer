@@ -165,30 +165,62 @@ describe('writing a message', () => {
     expect(textIn(box())).toBe('look at @app/rail.go ');
     await write('the rail');
     await press('Use a command');
+    await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
     expect(textIn(box())).toMatch(/^\/[\w-]+ the rail$/);
   });
 
-  it('is begun by a way that needs words, in an empty chat', async () => {
-    const server = serveChats([]);
-    await page();
-    await press('Draft a spec');
-    expect(textIn(box())).toBe('/create ');
+  it('is for a new spec after a press, with a label in place of the command', async () => {
+    const server = serveChats([], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })) });
+    useSpecStore().focusedSpecPath = 'specs/x.md';
+    await page('/plan');
+    await press('New spec');
+    const wanted = () => document.querySelector('[role="group"][aria-label="New spec"]');
+    expect(wanted()).not.toBeNull();
+    expect(textIn(box())).toBe('');
+    expect(document.body.textContent).toContain('What should be built?');
     expect(document.activeElement).toBe(box());
+    // Neither the other ways to begin are there, nor the spec that is open, nor the commands.
+    for (const name of ['Explain this project', 'Remove spec', 'Use a command']) expect(() => control(name)).toThrow();
+    await drop(box(), { files: [aFile('a.txt')] });
+    await key(box(), 'Enter');
     expect(server.posted()).toEqual([]);
+    expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
+
+    await press('Remove New spec');
+    expect(wanted()).toBeNull();
+    expect(document.body.textContent).toContain('Message the agent…');
+    await write('/create ');
+    expect(wanted()).not.toBeNull();
+    await write('Limits for each person');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ message: '/create Limits for each person' }]);
+    expect(server.posted()[0].focused_spec).toBeUndefined();
+    expect(log()).toContain('New spec: Limits for each person');
+    expect(document.querySelector('nav')!.textContent).toContain('New spec: Limits for each person');
   });
 
-  it('is sent by any other way with one press, and keeps what was typed', async () => {
+  it('has its label again when it was refused', async () => {
+    serveChats([aChat('a')], { 'POST /agent/messages': new Refusal(500, 'The disk is full.') });
+    await page();
+    await write('/create Limits');
+    await press('Send');
+    expect(textIn(box())).toBe('Limits');
+    expect(control('Remove New spec')).toBeTruthy();
+  });
+
+  it('is sent by any other way with one press, and by none while somebody writes', async () => {
     const server = serveChats([]);
     await page();
     await write('and one more');
+    expect(() => control('Explain this project')).toThrow();
+    await write('');
     await press('Explain this project');
     expect(server.posted()).toMatchObject([{ message: '/explain' }]);
     // The command is called what the button said, in the chat and in the list.
     expect(log()).toContain('Explain this project');
     expect(log()).not.toContain('/explain');
     expect(document.querySelector('nav')!.textContent).toContain('Explain this project');
-    expect(textIn(box())).toBe('and one more');
   });
 
   it('is begun in the ways that fit the spec that it is about', async () => {

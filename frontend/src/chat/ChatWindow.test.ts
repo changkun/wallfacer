@@ -131,11 +131,15 @@ describe('the chat window', () => {
     useChatWindowStore().begin({ text: '/create ' });
     await settle();
     expect(useChatStore().open).toBe('new');
-    expect(textIn(box())).toBe('/create ');
+    expect(control('Remove New spec')).toBeTruthy();
     await fill(box(), 'Two people edit one entry.');
     useChatWindowStore().begin({ text: 'Look at this.' });
     await settle();
     expect(textIn(box())).toBe('Two people edit one entry.\n\nLook at this.');
+    expect(() => control('Remove New spec')).toThrow();
+    useChatWindowStore().begin({ text: '/create ' });
+    await settle();
+    expect(useChatStore().kept('new').text).toBe('/create Two people edit one entry.\n\nLook at this.');
     expect(server.calls.filter((c) => c.call.startsWith('POST'))).toEqual([]);
   });
 

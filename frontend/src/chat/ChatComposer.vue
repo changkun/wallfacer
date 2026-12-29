@@ -15,7 +15,7 @@ import SubjectLine from './SubjectLine.vue';
 import { useSubjectStore, withSubject, type Subject } from './subject';
 import { useChatStore } from './chats';
 import type { Begun } from './chatWindow';
-import { useCommands } from './commands';
+import { isNewSpec, NEW_SPEC, useCommands, wordsOf } from './commands';
 import { fileSource } from './mentions';
 import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
 
@@ -32,9 +32,12 @@ const about = useAbout(() => props.chat);
 const subject = useSubjectStore();
 
 const field = ref<InstanceType<typeof FilesField> | null>(null);
+const message = computed(() => chats.kept(props.chat).text);
+const newSpec = computed(() => isNewSpec(message.value));
+/** What the person writes. That it is for a new spec is a label beside it. */
 const text = computed({
-  get: () => chats.kept(props.chat).text,
-  set: (to) => chats.keep(props.chat, { text: to }),
+  get: () => wordsOf(message.value),
+  set: (to) => chats.keep(props.chat, { text: newSpec.value ? NEW_SPEC + to : to }),
 });
 const files = computed({
   get: () => chats.kept(props.chat).files,
@@ -51,7 +54,7 @@ const commandSource: Source = {
     .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: c.description })),
   failed: 'The commands could not be loaded.',
 };
-const SOURCES = [fileSource, commandSource];
+const sources = computed(() => (newSpec.value ? [fileSource] : [fileSource, commandSource]));
 
 // --- Sending -------------------------------------------------------------------
 
@@ -69,24 +72,26 @@ async function complete(key: string, message: Begun, attached: Subject | null) {
     throw e;
   }
 }
-const sending = useAction(async (key: string, message: string, given: AttachedFile[], attached: Subject | null = null) => {
+const sending = useAction(async (key: string, said: string, given: AttachedFile[], attached: Subject | null = null) => {
   const { spec } = about;
-  const out = { ...await complete(key, { text: message, files: given }, attached), model: prefs.model, spec: spec.value };
+  const out = { ...await complete(key, { text: said, files: given }, attached), model: prefs.model, spec: isNewSpec(said) ? '' : spec.value };
   emit('sent');
   about.moved(key, await chats.send(key, out));
 }, { failed: 'The message was not sent.', inline: true, key: (key) => key });
 watch(() => props.chat, sending.clearError);
 
+/** A new spec needs words of the person, whatever goes with them. */
+const something = computed(() => !!text.value.trim() || (!newSpec.value && (files.value.length > 0 || !!subject.attached)));
 function send() {
-  const message = text.value.trim();
+  if (!something.value) return;
   const { attached } = subject;
-  if (!message && !files.value.length && !attached) return;
+  const said = message.value.trim();
   missing.value = field.value?.problem ?? '';
   if (missing.value) return;
   const given = files.value;
   chats.keep(props.chat, { text: '', files: [] });
   subject.detach();
-  void sending.run(props.chat, message, given, attached);
+  void sending.run(props.chat, said, given, attached);
 }
 const stopping = useAction((id: string) => chats.stop(id), { failed: 'The answer was not stopped.' });
 
@@ -104,25 +109,25 @@ defineExpose({
   focus: () => field.value?.focus(),
   /** Begins a message for the person to go on with. */
   start(to: string) {
-    text.value = to;
+    chats.keep(props.chat, { text: to });
     void nextTick(() => field.value?.focus());
   },
   /** Sends a message that the person has chosen and not written. What they have written stays. */
-  say: (message: string) => sending.run(props.chat, message, []),
+  say: (said: string) => sending.run(props.chat, said, []),
 });
 </script>
 
 <template>
   <div class="composer">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" placeholder="Message the agent…" :rows="1" :sources="SOURCES" @keydown="onKeydown">
-      <template #with><SubjectLine :chat="chat" /></template>
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" :placeholder="newSpec ? 'What should be built?' : 'Message the agent…'" :rows="1" :sources="sources" @keydown="onKeydown">
+      <template #with><SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" /></template>
       <AboutLine :chat="chat" />
       <ModelField v-model="prefs.model" :rules="rules.here" class="composer__model" label="Model" />
       <button
         v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
       ><AppIcon name="stop" :size="14" /></button>
-      <button type="button" class="icon-btn solid" aria-label="Send" :disabled="!(text.trim() || files.length || subject.attached) || !!field?.problem || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send"><AppIcon name="send" :size="15" /></button>
+      <button type="button" class="icon-btn solid" aria-label="Send" :disabled="!something || !!field?.problem || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send"><AppIcon name="send" :size="15" /></button>
     </FilesField>
   </div>
 </template>

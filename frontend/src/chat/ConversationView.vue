@@ -60,6 +60,8 @@ const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.tur
 const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.value.answer && !chats.waiting(props.chat).length
   && !talk.value.history.error.value && (talk.value.history.data.value !== undefined));
 
+const writing = computed(() => !!chats.kept(props.chat).text || chats.kept(props.chat).files.length > 0);
+
 const { needs, atWork } = useWorkNow();
 const hasWork = computed(() => props.home && (needs.value.length > 0 || atWork.value.length > 0));
 
@@ -146,7 +148,7 @@ defineExpose({ focus: () => composer.value?.focus() });
     </div>
     <WorkNow v-if="empty && hasWork" class="talk__line talk__start" />
     <ChatStart
-      v-else-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value"
+      v-else-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value" :writing="writing"
       @begin="(text) => composer?.start(text)" @send="(text) => composer?.say(text)"
     />
   </div>
