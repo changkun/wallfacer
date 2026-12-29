@@ -1,6 +1,6 @@
 /* --- Task search highlight --- */
 mark.search-highlight {
   background: var(--tint-amber);
-  color: inherit;
+  color: var(--ink);
   padding: 0 1px;
 }

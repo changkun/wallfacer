@@ -171,7 +171,7 @@ function decide(take: boolean) {
 }
 .problem__no {
   padding-right: 10px;
-  color: var(--ink-3);
+  color: var(--ink-2);
   text-align: right;
   font-variant-numeric: tabular-nums;
   user-select: none;
