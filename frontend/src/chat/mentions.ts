@@ -38,7 +38,7 @@ async function pages(): Promise<Suggestion[]> {
 export const fileSource: Source = {
   sign: '@',
   icon: 'at',
-  name: 'Name a file',
+  name: 'Mention a file',
   at(text, caret) {
     const word = mentionQueryAt(text, caret);
     return word && { query: word.query, from: word.atIdx };

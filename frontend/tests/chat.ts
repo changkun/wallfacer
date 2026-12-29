@@ -121,7 +121,7 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     },
     'DELETE /agent/sessions/{id}/messages/{message}': (_: unknown, url: URL) => {
       const item = url.pathname.split('/').at(-1);
-      if (!state.waiting.some((m) => m.id === item)) return new Refusal(409, 'The agent has this message already, or it was taken back.', 'chat_message_gone');
+      if (!state.waiting.some((m) => m.id === item)) return new Refusal(409, 'This message was already sent or deleted.', 'chat_message_gone');
       state.waiting = state.waiting.filter((m) => m.id !== item);
       if (!state.busy) next();
       return { status: 'taken_back' as const };

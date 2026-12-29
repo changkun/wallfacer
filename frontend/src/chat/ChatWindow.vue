@@ -78,7 +78,7 @@ const keeping = useAction(async (to: string, it: Subject) => {
   const { text, files } = await withSubject({ text: '' }, it);
   const { text: written, files: chosen } = chats.kept(to);
   chats.keep(to, { text: [written.trimEnd(), text].filter(Boolean).join('\n\n'), files: [...chosen, ...files] });
-}, { failed: 'What was attached is not with the message any more.' });
+}, { failed: 'The attachment was not added to the message.' });
 watch(() => subject.left, (it) => {
   const { text, files } = chats.kept(key.value);
   if (it && (text.trim() || files.length)) void keeping.run(key.value, it);
@@ -89,7 +89,7 @@ watch(() => subject.left, (it) => {
   <section class="chat-window" :style="style" aria-label="Chat" @keydown.esc="onEscape">
     <header class="chat-window-header frost" :class="{ movable }" @pointerdown.self="drag($event, '')">
       <ChatTitle :chat="key" switcher @choose="choose" @pointerdown.self="drag($event, '')" />
-      <button type="button" class="icon-btn sm" aria-label="Close the chat" :title="`Close the chat (${hint('chat')})`" @click="chatWindow.show(false)">
+      <button type="button" class="icon-btn sm" aria-label="Close chat" :title="`Close chat (${hint('chat')})`" @click="chatWindow.show(false)">
         <AppIcon name="close" />
       </button>
     </header>

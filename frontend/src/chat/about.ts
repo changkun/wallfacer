@@ -81,12 +81,12 @@ export interface About {
   moved: (from: string, to: string) => void;
 }
 
-const specName = (path: string) => (/(^|\/)README\.md$/.test(path) ? 'The roadmap' : 'A spec that is not in the list');
+const specName = (path: string) => (/(^|\/)README\.md$/.test(path) ? 'Roadmap' : 'Unknown spec');
 
 export function useSpecNames() {
   const specs = useSpecStore();
   // The server takes a path for the first folder that has it.
-  const names = computed(() => new Map(specs.tree.toReversed().map((n) => [n.path, n.spec.title || 'A spec without a title'])));
+  const names = computed(() => new Map(specs.tree.toReversed().map((n) => [n.path, n.spec.title || 'Untitled spec'])));
   return { names, nameOf: (path: string) => names.value.get(path) ?? specName(path) };
 }
 
@@ -118,7 +118,7 @@ export function useAbout(key: () => string): About {
   const choices = computed(() => {
     const all = [...names.value].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
     if (spec.value && !names.value.has(spec.value)) all.unshift({ value: spec.value, label: nameOf(spec.value) });
-    return [{ value: '', label: 'The whole workspace' }, ...all];
+    return [{ value: '', label: 'Whole workspace' }, ...all];
   });
   function moved(from: string, to: string) {
     const chosen = choice.chosen.get(from);
