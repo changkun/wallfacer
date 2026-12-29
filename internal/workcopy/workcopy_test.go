@@ -197,6 +197,23 @@ func TestCopy_HasTheSettingsOfTheFolder(t *testing.T) {
 	same(t, "the identity in the folder", strings.Join(workcopy.Identity(t.Context(), folder), " "), "")
 }
 
+// A task can install hooks, for example, which are then named in the configuration.
+func TestCopy_SettingsThatAreMadeInItCount(t *testing.T) {
+	folder := aFolder(t)
+	for _, name := range []string{"core.fileMode", "core.ignoreCase", "core.autocrlf"} {
+		git(t, folder, "config", name, "false")
+	}
+	c := aCopy(t, folder, "one")
+	for _, name := range []string{"core.fileMode", "core.ignoreCase", "core.autocrlf"} {
+		same(t, name+" of the folder", git(t, c.Dir, "config", name), "false")
+	}
+	for name, value := range map[string]string{"core.hooksPath": ".husky", "core.fileMode": "true", "core.autocrlf": "input", "user.name": "Agent"} {
+		git(t, c.Dir, "config", name, value)
+		must(t, c.Refresh(t.Context()))
+		same(t, name, git(t, c.Dir, "config", name), value)
+	}
+}
+
 func TestCopy_OfUnusualRepositories(t *testing.T) {
 	t.Run("a part of the history", func(t *testing.T) {
 		whole := aFolder(t)

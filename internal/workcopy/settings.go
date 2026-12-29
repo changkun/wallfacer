@@ -25,7 +25,7 @@ func (t theirs) settle(ctx context.Context, repo string) error {
 	// itself and not from one that is included. So of the person's repository neither the
 	// place of the files holds here nor how it keeps its refs. Where a partial clone gets
 	// the rest from has to be said again.
-	set := [][2]string{{"core.bare", "false"}, {"include.path", settingsFile}}
+	set := [][2]string{{"core.bare", "false"}}
 	if remote := t.config.value("extensions.partialClone"); remote != "" {
 		set = append(set, [2]string{"core.repositoryFormatVersion", "1"}, [2]string{"extensions.partialClone", remote})
 	}
@@ -34,8 +34,25 @@ func (t theirs) settle(ctx context.Context, repo string) error {
 			return err
 		}
 	}
-	return nil
+	path := filepath.Join(repo, "config")
+	own, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var file strings.Builder
+	setting{"include.path", settingsFile, true}.write(&file) // first, because of two the later counts
+	for line := range strings.Lines(string(own)) {
+		name, _, _ := strings.Cut(strings.TrimSpace(line), " = ")
+		if !slices.Contains(ofTheDisk, name) || t.config.last("core."+name).name == "" {
+			file.WriteString(line)
+		}
+	}
+	return replace(path, []byte(file.String()))
 }
+
+// ofTheDisk are settings of the section core that git writes into a new repository after a look
+// at the disk. What the person's repository says about them counts more.
+var ofTheDisk = []string{"filemode", "symlinks", "ignorecase", "precomposeunicode"}
 
 func (t theirs) writeSettings(ctx context.Context, repo string) error {
 	var file strings.Builder
