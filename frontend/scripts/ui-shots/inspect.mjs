@@ -136,6 +136,30 @@ export function inspect({ foreign }) {
     if (Math.abs(off) > 1.5) say('the words of a button are not in its middle', button, `(${off.toFixed(1)}px)`);
   }
 
+  //    A button of words alone stands on the edge of what is above and below it with its words, and
+  //    not with its own edge, which nobody sees.
+  const isDrawn = (el) => { const s = style(el); return rgba(s.backgroundColor)[3] > 0 || (parseFloat(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 0); };
+  for (const button of all.filter((e) => e.matches('.btn') && shown(e) && !isDrawn(e))) {
+    const box = button.getBoundingClientRect();
+    const inside = document.createRange(); inside.selectNodeContents(button);
+    const words = inside.getBoundingClientRect();
+    const around = button.parentElement?.parentElement;
+    if (!around || box.width > around.getBoundingClientRect().width - 40) continue;
+    const edges = [];
+    for (const el of around.querySelectorAll('*')) {
+      if (button.contains(el) || el.contains(button) || !visible(el) || !shown(el)) continue;
+      const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      if (!own && !isDrawn(el)) continue;
+      const range = document.createRange(); range.selectNodeContents(el);
+      const r = isDrawn(el) ? el.getBoundingClientRect() : range.getBoundingClientRect();
+      if (r.bottom <= box.top + 2 ? box.top - r.bottom < 60 : r.top >= box.bottom - 2 && r.top - box.bottom < 60) edges.push(r);
+    }
+    for (const side of ['left', 'right']) {
+      const at = (x) => edges.some((r) => Math.abs(r[side] - x) <= 1);
+      if (at(box[side]) && !at(words[side])) say(`the words of a button do not stand on the ${side} edge of what is around them`, button, `(${Math.abs(box[side] - words[side]).toFixed(0)}px)`);
+    }
+  }
+
   //    A small picture is on the middle of the words beside it, or of their first line.
   for (const picture of all.filter((e) => e.matches('svg, img') && shown(e) && !e.closest('.cm-editor, .excalidraw, .mermaid-diagram'))) {
     const mark = [picture, ...parents(picture)].find((e) => e.nextSibling && [...e.parentElement.childNodes].some((n) => n !== e && n.textContent.trim()));

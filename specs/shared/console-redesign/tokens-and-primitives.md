@@ -227,7 +227,7 @@ own.
 |---|---|
 | `.btn` | the ink button, which starts the work of a screen: one for each screen or dialog |
 | `.btn.ghost` | with a hairline: the other ways to go on, at the foot of a dialog or the head of a page |
-| `.btn.quiet` | words without a frame, for every control inside the content; `.lead` has the hairline and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts the words on the left edge of the text around them |
+| `.btn.quiet` | words without a frame, for every control inside the content; `.lead` has the hairline and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts its words on the left edge of the text around it and `.at-end` on the right one |
 | `.danger`, `.dashed`, `.sm`, `.lg`, `.block` | what a button destroys, its size, its state |
 | `.icon-btn` | a button with an icon only, without a border; `.solid` is the ink one |
 | `.prompt-box`, `.prompt-box__bar` | the box in which a person writes Markdown, drawn by `ui/markdown/MarkdownField.vue`: the tools, the text, and below it in the same frame what concerns it |
