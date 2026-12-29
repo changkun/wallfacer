@@ -95,6 +95,7 @@
   --bg-card: #ffffff; /* cards, fields, menus, dialogs */
   --bg-hover: rgba(20, 20, 24, 0.045);
   --bg-active: rgba(20, 20, 24, 0.075);
+  --bg-chosen: #ffffff; /* the chosen one of a few side by side: lighter than its track, which is --bg-active */
 
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
      surface of every palette, also on the fill of an open row (the design-system
@@ -206,6 +207,7 @@
   --bg-card: #292929;
   --bg-hover: rgba(255, 255, 255, 0.05);
   --bg-active: rgba(255, 255, 255, 0.08);
+  --bg-chosen: rgba(255, 255, 255, 0.12);
 
   --ink: #ededed;
   --ink-2: #bababa;

@@ -231,6 +231,22 @@ describe('text can be read on every surface of every palette', () => {
     for (const s of surfaces.filter((s) => s === '--bg' || surfaces === WINDOW)) expect(contrast(t['--ink'], t[s])).toBeGreaterThanOrEqual(10);
   });
 
+  /** `ground` with a translucent token over it. */
+  function over(t: Record<string, string>, token: string, ground: string): string {
+    const rgba = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(t[token]);
+    if (rgba) return mix('#' + rgba.slice(1, 4).map((v) => Number(v).toString(16).padStart(2, '0')).join(''), ground, Number(rgba[4]));
+    return t[token].startsWith('color-mix') ? mix(t['--ink'], ground, share(t, token)) : t[token];
+  }
+
+  it.each(palettes)('%s, on the chosen one of a few, which is lighter than its track', (_name, t) => {
+    for (const s of ['--bg', '--bg-card', '--bg-sunk']) {
+      const track = over(t, '--bg-active', t[s]);
+      const chosen = over(t, '--bg-chosen', track);
+      expect(lightness(chosen) - lightness(track), s).toBeGreaterThanOrEqual(5);
+      expect(contrast(t['--ink'], chosen), s).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   // What lies beneath a frosted bar is blurred: lines of text become a ground
   // that is a quarter to a half as dark as their letters. Only something solid,
   // such as a picture, is as dark as it is, and the names on a bar are read there
