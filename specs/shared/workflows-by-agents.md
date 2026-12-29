@@ -435,8 +435,8 @@ Export needs its own separator, so there is a part for it.
 **Phone.** The same list. A row has the name, and state and time below it. A part fills the screen, with the way back
 at the top.
 
-**Agents.** *Order* has two entries, *In sequence* and *First agent delegates*. The drawing of the second shows the
-first agent, and the others beside each other as agents for parts. *Max hand-offs* goes.
+**Agents.** *Order* has two entries, *In sequence* and *First agent delegates*. The drawing and the list of the second show the
+first agent, and the others beside each other as agents for parts (`legsOf` with `handedOut`, which is there already). *Max hand-offs* goes.
 
 ## What becomes of the old orders
 
