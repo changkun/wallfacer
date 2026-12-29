@@ -1,20 +1,19 @@
 // The drawings of the open workspace, as the server has them.
-import { api, request } from '../api/client';
-import type { Drawing, DrawingList } from '../api/types.gen';
+import { request } from '../api/client';
+import type { Drawing } from '../api/types.gen';
+import { call } from '../stores/call';
 import { inWorkspace } from '../stores/openWorkspace';
 
 export type { Drawing };
 
-/** The address of a drawing of the workspace that is open now. */
+/** The address of the file of a drawing of the workspace that is open now. */
 export const addressOf = (id: string) => inWorkspace(`/whiteboards/${encodeURIComponent(id)}`);
 
-export async function listDrawings(signal: AbortSignal): Promise<Drawing[]> {
-  return (await api<DrawingList>('GET', inWorkspace('/whiteboards'), undefined, signal)).drawings;
-}
+export const listDrawings = async (signal: AbortSignal) => (await call('GET /whiteboards', { signal })).drawings;
 /** Makes an empty one. Without a name it gets a number. */
-export const createDrawing = (name = '') => api<Drawing>('POST', inWorkspace('/whiteboards'), { name });
-export const renameDrawing = (id: string, name: string) => api<Drawing>('PATCH', addressOf(id), { name });
-export const deleteDrawing = (id: string) => api('DELETE', addressOf(id));
+export const createDrawing = (name = '') => call('POST /whiteboards', { body: { name } });
+export const renameDrawing = (id: string, name: string) => call('PATCH /whiteboards/{id}', { id, body: { name } });
+export const deleteDrawing = (id: string) => call('DELETE /whiteboards/{id}', { id });
 
 /** Makes a drawing of a file that Excalidraw has written. */
 export async function openFile(file: File): Promise<Drawing> {
