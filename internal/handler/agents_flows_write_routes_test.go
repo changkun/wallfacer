@@ -260,3 +260,16 @@ func TestRegistryRoute_StorageFailures(t *testing.T) {
 		})
 	}
 }
+
+// TestAgentIcon_StaysWithTheAgent checks that the icon a person chose is in the file of the
+// agent and comes back with it, and that one without an icon has none.
+func TestAgentIcon_StaysWithTheAgent(t *testing.T) {
+	t.Parallel()
+	h, dir := newDefinitionHandler(t)
+	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"hunter","title":"Hunter","icon":"bug"}`), http.StatusCreated, `"icon":"bug"`)
+	wantResponse(t, callRoute(t, h.ListAgents, http.MethodGet, "/", ""), http.StatusOK, `"slug":"hunter","title":"Hunter","icon":"bug"`)
+	if file, err := os.ReadFile(filepath.Join(dir, "agents", "hunter.yaml")); err != nil || !strings.Contains(string(file), "icon: bug\n") {
+		t.Errorf("the file of the agent is %q, %v", file, err)
+	}
+	wantResponse(t, callRoute(t, h.UpdateAgent, http.MethodPut, "/", `{"title":"Hunter"}`, "slug", "hunter"), http.StatusOK, `"title":"Hunter","multiturn"`)
+}

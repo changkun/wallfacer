@@ -120,6 +120,8 @@ export interface AgentDefinition {
   slug: string;
   title: string;
   description?: string;
+  /** the name of an icon of the console; none for the first letter of the title */
+  icon?: string;
   capabilities?: string[];
   multiturn: boolean;
   model?: string;

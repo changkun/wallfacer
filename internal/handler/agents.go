@@ -49,6 +49,7 @@ type AgentResponse struct {
 	Slug               string   `json:"slug"`
 	Title              string   `json:"title"`
 	Description        string   `json:"description,omitempty"`
+	Icon               string   `json:"icon,omitempty"` // the name of an icon of the console; none for the first letter of the title
 	Capabilities       []string `json:"capabilities,omitempty"`
 	Multiturn          bool     `json:"multiturn"`
 	Model              string   `json:"model,omitempty"`
@@ -64,6 +65,7 @@ func describeAgent(role agents.Role) AgentResponse {
 		Slug:               role.Slug,
 		Title:              role.Title,
 		Description:        role.Description,
+		Icon:               role.Icon,
 		Capabilities:       role.Capabilities,
 		Multiturn:          role.Multiturn,
 		Model:              role.Model,
@@ -135,6 +137,7 @@ type agentWriteRequest struct {
 	Slug               string   `json:"slug"`
 	Title              string   `json:"title"`
 	Description        string   `json:"description"`
+	Icon               string   `json:"icon"`
 	PromptTemplateName string   `json:"prompt_template_name"`
 	PromptTmpl         string   `json:"prompt_tmpl"`
 	Capabilities       []string `json:"capabilities"`
@@ -148,6 +151,7 @@ func (req agentWriteRequest) toRole() agents.Role {
 		Slug:               req.Slug,
 		Title:              req.Title,
 		Description:        req.Description,
+		Icon:               req.Icon,
 		PromptTemplateName: req.PromptTemplateName,
 		PromptTmpl:         req.PromptTmpl,
 		Capabilities:       req.Capabilities,

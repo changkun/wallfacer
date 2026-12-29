@@ -27,6 +27,11 @@ type Role struct {
 	// Description is the one-line summary the Agents tab renders.
 	Description string
 
+	// Icon is the name of the icon that stands for the agent in the
+	// console, such as "bug". Empty, and a name that the console does
+	// not know, mean the first letter of the title.
+	Icon string
+
 	// PromptTemplateName names the prompts-package API template
 	// this agent renders (e.g. "title", "refinement"). Empty when
 	// the agent consumes a prompt handed to it by the caller

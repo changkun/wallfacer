@@ -21,6 +21,7 @@ type diskAgent struct {
 	Slug               string   `yaml:"slug"`
 	Title              string   `yaml:"title"`
 	Description        string   `yaml:"description,omitempty"`
+	Icon               string   `yaml:"icon,omitempty"`
 	PromptTemplateName string   `yaml:"prompt_template_name,omitempty"`
 	PromptTmpl         string   `yaml:"prompt_tmpl,omitempty"`
 	Capabilities       []string `yaml:"capabilities,omitempty"`
@@ -44,6 +45,7 @@ func parseAgent(body []byte) (string, Role, error) {
 		Slug:               a.Slug,
 		Title:              a.Title,
 		Description:        a.Description,
+		Icon:               a.Icon,
 		PromptTemplateName: a.PromptTemplateName,
 		PromptTmpl:         a.PromptTmpl,
 		Capabilities:       a.Capabilities,
@@ -67,6 +69,7 @@ func WriteUserAgent(dir string, role Role) error {
 		Slug:               role.Slug,
 		Title:              role.Title,
 		Description:        role.Description,
+		Icon:               role.Icon,
 		PromptTemplateName: role.PromptTemplateName,
 		PromptTmpl:         role.PromptTmpl,
 		Capabilities:       role.Capabilities,

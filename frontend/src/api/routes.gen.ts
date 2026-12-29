@@ -499,6 +499,7 @@ export interface Routes {
       slug: string;
       title: string;
       description: string;
+      icon: string;
       prompt_template_name: string;
       prompt_tmpl: string;
       capabilities?: string[];
@@ -521,6 +522,7 @@ export interface Routes {
       slug: string;
       title: string;
       description: string;
+      icon: string;
       prompt_template_name: string;
       prompt_tmpl: string;
       capabilities?: string[];
