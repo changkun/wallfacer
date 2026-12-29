@@ -944,6 +944,30 @@ Before you update:
   request to test, sync or accept it is refused with a sentence; in the API this is the code
   `task_changed`.
 
+- **Automation tests, accepts and syncs a task only as it has seen it.** When the agent went on
+  meanwhile, its new work could be tested by the old changes or accepted unseen, and a merge or
+  a rebase that it had just begun could be broken off.
+
+- A task that you cancel, delete or start afresh begins again only when its working copy is gone.
+  Before, the new run could lose the copy in which it had just begun. This takes a moment while
+  an agent is still in it; the API then answers with `task_changed`.
+
+- A task whose landing met a conflict waits for you. In a workspace whose pull requests merge
+  themselves, it could go back into the line by itself, and the reason was gone.
+
+- A repair that begins by itself keeps to `WALLFACER_MAX_AGENTS` and waits while agents cannot be
+  started. The history of its task says that automation has started it.
+
+- With **Implement** on, a repair that you had asked for could be reported as not started, although
+  an agent worked on it.
+
+- Chats about a task go to the archive whenever it is cancelled, also by its spec, by an undo or
+  by its routine, and come back when it begins again.
+
+- API: tasks that start when their specs are dispatched, with `run`, keep to the limit of parallel
+  tasks. Those without a place stay in the backlog, and `errors` lists them with the code
+  `parallel_limit`.
+
 - A remote is asked once for all waiting tasks and not once for each. One that does not answer
   no longer holds up the end of Wallfacer.
 
