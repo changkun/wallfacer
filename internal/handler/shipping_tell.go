@@ -140,7 +140,7 @@ func (b *Board) repair(ctx context.Context, broken brokenBranch, by store.Sender
 func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, by store.SenderKind) (works bool, err error) {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
-	posted, err := b.post(ctx, b.store, id, store.Message{From: store.Sender{Kind: by}, Text: letter.Text, News: letter.News})
+	posted, err := b.post(ctx, b.store, id, store.Message{From: store.Sender{Kind: by}, Text: letter.Text, News: letter.News}, nil)
 	if err != nil || posted.Starts || by == store.FromPerson {
 		return posted.Starts, err
 	}

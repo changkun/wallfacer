@@ -306,12 +306,7 @@ func (b *Board) handOver(r *http.Request, p parcel, project string) *refusal {
 func (b *Board) tellTask(ctx context.Context, id uuid.UUID, about []comments.Placed) *refusal {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
-	task, err := b.store.GetTask(ctx, id)
-	if err != nil {
-		return &refusal{failure: failTaskNotFound}
-	}
-	m := store.Message{From: store.Sender{Kind: store.FromPerson}, Comments: comments.Ask(about, comments.Next(task.Comments))}
-	if _, err := b.post(ctx, b.store, id, m); err != nil {
+	if _, err := b.post(ctx, b.store, id, store.Message{From: store.Sender{Kind: store.FromPerson}}, about); err != nil {
 		return postRefusal(err)
 	}
 	return nil

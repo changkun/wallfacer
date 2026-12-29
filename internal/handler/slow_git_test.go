@@ -103,6 +103,28 @@ func TestSlowGit_HoldsUpNoOtherRequest(t *testing.T) {
 	}
 }
 
+// Git also says at which lines the comments are that a person sends.
+func TestSlowGit_OfCommentsHoldsUpNoOtherTask(t *testing.T) {
+	g := newSlowGit(t)
+	a, id, _ := changedTask(t)
+	other := a.seed(t, store.TaskStatusWaiting, "sess-2")
+	thread := a.comments(t, id, http.MethodPost, "", on{"path": "store.go", "from": 4, "to": 4, "lines": "\treturn err", "text": "Wrap it."})[0]
+	var asks sync.WaitGroup
+	t.Cleanup(func() { g.release(); asks.Wait() })
+	g.hold("")
+	quick, slow := make(chan *httptest.ResponseRecorder, 1), make(chan *httptest.ResponseRecorder, 1)
+	asks.Go(func() { slow <- a.post(id, "/feedback", `{"comments":["`+thread.ID+`"]}`) })
+	waittest.For(t, waitLimit, g.held)
+	asks.Go(func() { quick <- a.post(other, "/feedback", `{"message":"use a map"}`) })
+	waittest.For(t, waitLimit, func() bool { return len(quick) == 1 })
+	wantReply(t, <-quick, http.StatusOK, "resumed")
+	g.release()
+	wantReply(t, <-slow, http.StatusOK, "resumed")
+	if told, _ := a.r.run(id); !strings.Contains(told.prompt, "**Comment 1** on `store.go`, line 4") {
+		t.Errorf("the agent was told %q", told.prompt)
+	}
+}
+
 // What git said is about the task as it was. When it has changed since and waits all the same,
 // the person looks at it again.
 func TestSlowGit_SaysNothingAboutATaskThatChanged(t *testing.T) {

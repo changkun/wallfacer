@@ -274,7 +274,7 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskWithoutSession, nil)
 		return
 	}
-	b.say(w, r, s, id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "Continue where you stopped."})
+	b.say(w, r, s, id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "Continue where you stopped."}, nil)
 }
 
 // applyArchive flips a task's archived flag and runs the matching thread
