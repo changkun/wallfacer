@@ -39,8 +39,8 @@ async function open({ requirements = [], review = NO_REVIEW, events = [] }: With
 }
 /** The lines that are to be seen. */
 const rows = (within: ParentNode = document) => [...within.querySelectorAll('.check')].filter((r) => !r.closest('details:not([open]) > :not(summary)')).map(textsIn);
-/** The colors of the marks. */
-const marks = () => [...document.querySelectorAll<SVGElement>('.check__mark > svg')].map((m) => m.style.color);
+/** The states that the marks have a color for. */
+const marks = () => [...document.querySelectorAll('.check__mark > svg')].map((m) => Object.entries(GLYPH_COLOR).find(([, color]) => m.getAttribute('style')?.includes(color))?.[0]);
 const shown = () => [...document.querySelectorAll('details[open] > :not(summary)')].map(textsIn);
 
 test('a line for each requirement ends with what the agent shows for it, which is never called passed', async () => {
@@ -141,5 +141,5 @@ test('what was not checked asks for the eye once the work waits', async () => {
   const before = marks();
   store.put(aTask({ id: 't1', status: 'waiting' }));
   await settle();
-  expect([before, marks()]).toEqual([[GLYPH_COLOR.todo], [GLYPH_COLOR.wait]]);
+  expect([before, marks()]).toEqual([['todo'], ['wait']]);
 });

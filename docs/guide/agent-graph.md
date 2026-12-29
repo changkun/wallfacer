@@ -15,7 +15,7 @@ The card of an agent has an eye when it only reads files, and a pencil when it c
 3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Send back until it passes**.
 4. Press **Save**, then **Try**. Say what the agents should work on and press **Start**.
 
-The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you accept it.
+The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
 ## The built-in workflows
 
@@ -73,7 +73,7 @@ They work one after the other, because they share one copy of the files. In one 
 
 **Runs** below a workflow lists the tasks that it has worked on. A press puts one on the drawing: whether each agent works, is done, has passed the work or failed, with its time and cost. The arrow in the row opens the task.
 
-The page of a task shows the same drawing when several agents work on it, and **Activity** names the agent of each turn.
+When several agents work on a task, its **Activity** names the agent of each part of the work, and has the same drawing under *Timeline*.
 
 ## Making an agent
 

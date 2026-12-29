@@ -245,7 +245,7 @@ describe('a new task', () => {
     await fill(prompt(), 'Greet');
     expect(control('Start')).toBeTruthy();
     await press('Choose tasks');
-    expect(options().map((o) => o.textContent!.trim())).toEqual(['SecondIn progress', 'FirstBacklog']);
+    expect(options().map((o) => o.textContent!.trim())).toEqual(['In progressSecond', 'BacklogFirst']);
     options()[1].click();
     await settle();
     // It would be blocked at once.

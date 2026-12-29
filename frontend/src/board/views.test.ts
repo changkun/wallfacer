@@ -144,23 +144,37 @@ describe('the menu of the board', () => {
   });
 });
 
-describe('a column with nothing in it', () => {
-  it('is a narrow strip that opens with a press', async () => {
+describe('a column', () => {
+  const COLUMNS = ['Backlog', 'In progress', 'Waiting', 'Done'];
+  const isOpen = (name: string) => control(new RegExp(`^${name}`), group(name)).getAttribute('aria-expanded') === 'true';
+
+  it('keeps its width when it becomes empty, and folds only by a press', async () => {
     serve({});
     await board({}, [{ id: 'work', status: 'in_progress' }]);
-    const isStrip = (name: string) => !!group(name).querySelector('[title^="Show "]');
-    expect(['Backlog', 'In progress', 'Waiting', 'Done'].map(isStrip)).toEqual([true, false, true, true]);
-    expect(control('New task', group('Backlog'))).toBeTruthy();
-    await press(/^Waiting/, group('Waiting'));
-    expect(isStrip('Waiting')).toBe(false);
-    useBoardStore().change({ empty: true });
+    expect(COLUMNS.map(isOpen)).toEqual([true, true, true, true]);
+    useTaskStore().replace([aTask({ id: 'work', title: 'Task work', status: 'waiting' })]);
     await settle();
-    expect(['Backlog', 'Done'].map(isStrip)).toEqual([false, false]);
+    expect(COLUMNS.map(isOpen)).toEqual([true, true, true, true]);
+
+    await press(/^Waiting/, group('Waiting'));
+    await press(/^Backlog/, group('Backlog'));
+    expect(COLUMNS.map(isOpen)).toEqual([false, true, false, true]);
+    expect(ids(group('Waiting'))).toEqual([]);
+    expect(control('New task', group('Backlog'))).toBeTruthy();
+    // The browser keeps it while another view is shown.
+    for (const layout of ['list', 'board'] as const) {
+      useBoardStore().change({ layout });
+      await settle();
+    }
+    expect(COLUMNS.map(isOpen)).toEqual([false, true, false, true]);
+    await press(/^Waiting/, group('Waiting'));
+    expect(ids(group('Waiting'))).toEqual(['work']);
   });
 
-  it('still leads to the archive', async () => {
+  it('leads to the archive also when it is folded', async () => {
     serve({ 'GET /tasks/archived': { tasks: [aTask({ id: 'z', title: 'Long ago', status: 'done', archived: true })], next: '', total: 1 } });
     await board({}, [{ id: 'work', status: 'in_progress' }]);
+    await press(/^Done/, group('Done'));
     await press('Archived tasks', group('Done'));
     await settle();
     expect(group('Done').textContent).toContain('Long ago');

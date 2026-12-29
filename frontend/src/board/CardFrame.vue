@@ -62,7 +62,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
     <div class="task-card__foot">
       <div class="task-card__facts"><slot name="facts" /></div>
       <span class="task-card__size"><slot name="size" /></span>
-      <time v-if="age" class="task-card__age" :title="age.title">{{ age.text }}</time>
+      <time v-if="age || row" class="task-card__age" :title="age?.title">{{ age?.text }}</time>
       <span class="task-card__steps"><slot name="steps" /></span>
     </div>
   </article>
@@ -142,6 +142,10 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--ink-2);
+}
+/* With what is done now there may be no room for the notes, which then have a line of their own. */
+.task-card:not(.task-card--row) .task-card__state:has(.task-card__live) {
+  flex-wrap: wrap;
 }
 .task-card__mark {
   flex: none;
@@ -260,7 +264,8 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   .task-card--row .task-card__title {
     flex: 1;
   }
-  .task-card--row :is(.task-card__state > :not(.task-card__mark), .task-card__foot > :not(.task-card__steps)) {
+  /* Of how it stands only the mark is left. That of a routine is its switch. */
+  .task-card--row :is(.task-card__state > :not(svg.glyph), .task-card__foot > :not(.task-card__steps)) {
     display: none;
   }
   .task-card--row :is(.task-card__foot, .task-card__state) {

@@ -3,6 +3,7 @@
 // as they have printed it.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { aloneIn } from '../../agents/definitions';
 import { withAuthToken } from '../../api/client';
 import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
 import { count, plural } from '../../lib/format';
@@ -27,6 +28,7 @@ import StoryView from './StoryView.vue';
 import { useSummary } from './summary';
 import TaskTimeline from './TaskTimeline.vue';
 import TaskUsage from './TaskUsage.vue';
+import TaskWorkflow from './TaskWorkflow.vue';
 import { useTranscript, type View } from './transcript';
 
 const props = defineProps<{ task: TaskRecord; events: Resource<TaskEvent[]>; usage: TurnUsageRecord[]; spans: Resource<SpanResult[]>; timeline: Timeline }>();
@@ -48,6 +50,9 @@ const come = ({ data, error }: Resource<unknown>) => data.value !== undefined ||
 const ready = computed(() => !output.loading.value && come(props.events) && come(work.resource) && come(tests.resource));
 const writing = computed(() => !isWorking(props.task) && [work, tests].some((s) => s.resource.data.value?.status === 'generating'));
 const unwritten = computed(() => !work.last.value && work.resource.data.value?.status === 'failed');
+
+/** One agent alone needs no drawing. */
+const several = computed(() => !!props.task.flow_id && !aloneIn(props.task.flow_id) && !!props.task.steps?.length);
 
 /** The agents of a task work in copies of the folders. */
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
@@ -107,6 +112,7 @@ async function above(more: () => void) {
     <p v-if="output.cut.value && view !== 'timeline'" class="activity__quiet">Some steps are missing because the output was too long.</p>
 
     <template v-if="view === 'timeline'">
+      <TaskWorkflow v-if="several" :task="task" :usage="usage" />
       <TaskTimeline :of="spans" :timeline="timeline" />
       <TaskUsage :task="task" />
     </template>

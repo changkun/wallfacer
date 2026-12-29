@@ -87,7 +87,7 @@ const budget = computed(() => usedOf(props.task));
 const budgeted = (part: 'time' | 'cost') => budget.value.some((p) => p.of === part);
 
 // It is a branch of the working copy, which git finds nowhere else until it is pushed for a pull request.
-const pushed = computed(() => !!props.task.branch_name && Object.values(props.task.pulls ?? {}).some((p) => !p.merged));
+const pushed = computed(() => (Object.values(props.task.pulls ?? {}).some((p) => !p.merged) ? props.task.branch_name : undefined));
 
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
 // It matters only where another folder can have a spec at the same path.
@@ -149,7 +149,7 @@ const reporter = computed(() => {
             </dd>
           </template>
           <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
-          <template v-if="pushed"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy branch name" /></dd></template>
+          <template v-if="pushed"><dt>Branch</dt><dd class="side__copy"><span :title="pushed">{{ pushed }}</span><CopyButton :text="pushed" label="Copy branch name" /></dd></template>
           <dt>Created</dt><dd>{{ dateTime(task.created_at, now) }}</dd>
           <template v-if="reporter"><dt>Created by</dt><dd>{{ reporter }}</dd></template>
           <template v-if="task.note_id"><dt>Created from</dt><dd><NoteName :id="task.note_id" /></dd></template>

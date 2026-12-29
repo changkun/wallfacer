@@ -72,6 +72,22 @@ describe('the open task', () => {
     }
   });
 
+  it('has above the title since when it has its state, whatever else was changed since', async () => {
+    const hour = 3600_000;
+    const past = (hours: number) => new Date(Date.now() - hours * hour - 30_000).toISOString();
+    const above = async (over: Partial<TaskRecord>, from: string) => {
+      document.body.replaceChildren();
+      const moved = { ...event('state_change', { from, to: over.status }), created_at: past(3) };
+      await open({ created_at: past(9), updated_at: past(1), ...over }, { 'GET /tasks/t1/events': historyOf([moved]) });
+      return textsIn(document.querySelector('.open-task__state')!);
+    };
+    expect(await above({ status: 'waiting' }, 'in_progress')).toBe('Waiting for 3h');
+    expect(await above({ status: 'in_progress' }, 'waiting')).toBe('In progress for 3h');
+    expect(await above({ status: 'done' }, 'committing')).toBe('Done 3h ago');
+    expect(await above({ status: 'done', archived: true }, 'committing')).toBe('Done 3h ago Archived');
+    expect(await above({ status: 'backlog', turns: 0 }, '')).toBe('Backlog Created 9h ago');
+  });
+
   it('has the facts that a person needs at a glance beside the tabs, and the others one press away', async () => {
     await open({ model: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
     const names = (within: string) => [...document.querySelectorAll(`${within} dt`)].map((dt) => dt.textContent);
@@ -137,7 +153,7 @@ describe('the open task', () => {
     const { server } = await open({ status: 'committing', targets: { '/code/tally': 'main' }, landing: { accepted_at: new Date().toISOString(), in: { '/code/tally': { place: 1, held: true } } } }, {
       'GET /git/line-questions': () => ({ questions }), 'POST /git/line-questions': () => { questions = []; return {}; },
     });
-    expect(says()).toContain('Merge started just now');
+    expect(says()).toMatch(/Merging\s*for 1s/);
     expect(actions()).toEqual(['Remove from queue']);
     expect(says()).toContain('Merging into main is paused: local and remote have diverged (1 local commit, 2 remote commits).');
     await press('Rebase local commits');
@@ -255,6 +271,8 @@ describe('the open task', () => {
       { flow_id: 'crew-2', status: 'waiting', steps: [{ agent: 'writer', name: 'Writer', turn: 1, outcome: 'done' }, { agent: 'checker', name: 'Checker', turn: 2, outcome: 'not_passed' }] },
       { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps }, { slug: 'implement', name: 'Implement', steps: [{ agent_slug: 'impl' }] }], 'GET /api/agents': [] },
     );
+    await press('Activity');
+    await press('Timeline');
     const drawing = document.querySelector('[aria-label="Workflow"]')!;
     expect(drawing.textContent).toMatch(/Writer.*Done.*Checker.*Not passed/);
     // It is looked at here, and changed on its own page.
@@ -704,8 +722,8 @@ describe('beside the task', () => {
     other.put(aTask({ id: 't2', title: 'Revert “Greeting”', status: 'committing', takes_back: 't1' }));
     await open({ status: 'done', takes_back: 't0' }, { 'GET /tasks/t0': aTask({ id: 't0', title: 'Hello', status: 'done' }) });
     const list = (title: string) => wordsOf([...document.querySelectorAll('h3')].find((h) => h.textContent === title)!.closest('section')!);
-    expect(list('Reverted by')).toBe('Reverted byRevert “Greeting”Open');
-    expect(list('Reverts')).toBe('RevertsHelloDone');
+    expect(list('Reverted by')).toBe('Reverted byMergingRevert “Greeting”');
+    expect(list('Reverts')).toBe('RevertsDoneHello');
   });
 
   it('stand its facts', async () => {
