@@ -279,6 +279,10 @@ export interface AutomationSwitches {
   repair: boolean;
   /** Errors makes a task of each new error in production. */
   errors: boolean;
+  /** Issues makes a task of each issue that has the label. */
+  issues: boolean;
+  /** kept while the switch is off */
+  issue_label: string;
 }
 
 /** A Fault is why there is no backup. */

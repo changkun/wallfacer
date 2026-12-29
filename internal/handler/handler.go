@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"latere.ai/x/pkg/metrics"
@@ -66,6 +67,9 @@ type Handler struct {
 	shipped *shipping.States
 	// linear is the connection of the person to Linear. Nil until SetLinear.
 	linear *linear.Connection
+	// takingIssues is held while tasks are made of issues with a label. Two workspaces can have
+	// the same repository, and one task is enough.
+	takingIssues sync.Mutex
 	// speech is what writes down what is said. Nil until SetSpeech.
 	speech *speech.Choice
 	// hearing is held by the one note whose sound is being written down.

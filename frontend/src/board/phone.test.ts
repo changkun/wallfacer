@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import type { Task } from '../api/types';
 import { atFoot, withFoot } from '../../tests/foot';
-import { control, field, fill, openWorkspace, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { control, field, fill, openWorkspace, press, serve, settle, show, stores, switched, windowIs, wordsOf } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import { useTaskStore } from '../stores/tasks';
@@ -17,7 +17,7 @@ beforeEach(() => {
   pinia = stores();
   sessionStorage.clear();
   serve({});
-  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, review: false, repair: false, errors: false } });
+  openWorkspace('one', ['/repo'], { automation: switched('autoimplement') });
   useTaskStore().replace([{ id: 'a' }, { id: 'b' }, { id: 'c', status: 'waiting' }].map((t) => aTask({ title: t.id, ...t } as Partial<Task>)));
   windowIs(390);
 });

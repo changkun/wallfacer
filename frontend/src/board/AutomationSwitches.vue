@@ -1,23 +1,41 @@
 <script setup lang="ts">
 // What Wallfacer does by itself in the open workspace, each with its switch.
+import { ref } from 'vue';
+import type { AutomationSwitches } from '../api/types.gen';
 import { call } from '../stores/call';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAutomation, useRows, useStopped, type Automation } from './automation';
+import IssueLabel from './IssueLabel.vue';
 
 const workspace = useOpenWorkspaceStore();
 const automation = useAutomation();
 const stopped = useStopped();
 const rules = useRulesStore();
 const rows = useRows();
-const saving = useAction(async (id: Automation, on: boolean) => {
+
+async function set(body: Partial<AutomationSwitches>) {
   const before = workspace.state;
-  const now = await call('PUT /automation', { body: { [id]: on } });
+  const now = await call('PUT /automation', { body });
   // Into the state that was changed: another one that the stream has told meanwhile is as new.
   if (before) before.automation = now;
-}, { failed: 'The setting was not saved.', key: (id) => id });
+}
+const saving = useAction((id: Automation, on: boolean) => set({ [id]: on }), { failed: 'The setting was not saved.', key: (id) => id });
+
+/** Whether the switch for issues was pressed while there was no label yet. */
+const asked = ref(false);
+const labelling = useAction((label: string) => set({ issues: !!label, issue_label: label }), { failed: 'Not saved.', inline: true });
+async function label(to: string) {
+  if (await labelling.run(to)) asked.value = false;
+}
+
+function press(id: Automation, on: boolean) {
+  if (id !== 'issues' || workspace.state?.automation.issue_label) return void saving.run(id, on);
+  labelling.clearError();
+  asked.value = !asked.value;
+}
 </script>
 
 <template>
@@ -30,8 +48,15 @@ const saving = useAction(async (id: Automation, on: boolean) => {
           <p>{{ stopped.get(a.id) }}</p>
         </details>
         <span v-else-if="rules.against(a.id)" class="row-help">Off by a rule of {{ rules.against(a.id) }}</span>
+        <IssueLabel
+          v-if="a.id === 'issues' && (asked || automation.issues)" :label="workspace.state!.automation.issue_label" :asked="asked"
+          :busy="labelling.busy()" :error="labelling.error.value" @save="label"
+        />
       </span>
-      <AppSwitch :on="automation[a.id]" :label="a.label" hide-label :busy="saving.busy(a.id)" :disabled="!!rules.against(a.id)" @change="saving.run(a.id, $event)" />
+      <AppSwitch
+        :on="automation[a.id]" :label="a.label" hide-label :disabled="!!rules.against(a.id)"
+        :busy="saving.busy(a.id) || a.id === 'issues' && labelling.busy()" @change="press(a.id, $event)"
+      />
     </li>
   </ul>
 </template>
