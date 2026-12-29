@@ -44,7 +44,7 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
     </section>
     <section class="picks" aria-label="Your agents">
       <header class="picks__head">
-        <h2>Agents</h2>
+        <h2>Your agents</h2>
         <RouterLink v-if="own.length" class="btn ghost" :to="newLink('agent')"><AppIcon name="add" :size="14" /> New agent</RouterLink>
       </header>
       <ul v-if="own.length" class="picks__cards">
