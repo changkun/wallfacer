@@ -1045,16 +1045,6 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/generate-titles", Name: "GenerateMissingTitles",
-		Description: "Bulk-generate titles for tasks that lack one.",
-		Tags:        []string{"tasks"},
-	},
-	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/generate-oversight", Name: "GenerateMissingOversight",
-		Description: "Bulk-generate oversight summaries for eligible tasks.",
-		Tags:        []string{"tasks"},
-	},
-	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/archived", Name: "ListArchivedTasks",
 		Description: "A page of the archived tasks, the last one first: before, limit, q and project choose which.",
 		Tags:        []string{"tasks"},

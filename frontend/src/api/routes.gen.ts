@@ -152,7 +152,6 @@ import type {
   StatusAnswer,
   Storage,
   SuggestedShipping,
-  SummariesStarted,
   SystemPrompt,
   Task,
   TaskAbout,
@@ -178,7 +177,6 @@ import type {
   TasksUnarchived,
   TeamBoardsHere,
   TeamRules,
-  TitlesStarted,
   ToldTask,
   TouchedFile,
   TurnUsageRecord,
@@ -1366,20 +1364,6 @@ export interface Routes {
       start?: boolean;
     };
     answer: BatchCreateResponse;
-  };
-  /** Bulk-generate titles for tasks that lack one. */
-  'POST /tasks/generate-titles': {
-    body?: {
-      limit?: number | null;
-    };
-    answer: TitlesStarted;
-  };
-  /** Bulk-generate oversight summaries for eligible tasks. */
-  'POST /tasks/generate-oversight': {
-    body?: {
-      limit?: number | null;
-    };
-    answer: SummariesStarted;
   };
   /** A page of the archived tasks, the last one first: before, limit, q and project choose which. */
   'GET /tasks/archived': {

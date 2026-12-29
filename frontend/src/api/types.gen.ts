@@ -4034,14 +4034,6 @@ export interface SuggestedShipping extends Shipping {
   check: string;
 }
 
-/** summariesStarted says for which tasks a summary is being written. */
-export interface SummariesStarted {
-  queued: number;
-  task_ids: string[];
-  /** before the limit */
-  total_without_oversight: number;
-}
-
 /** systemPromptResponse is a prompt that Wallfacer gives to its agents. */
 export interface SystemPrompt {
   name: string;
@@ -4056,6 +4048,11 @@ export interface Task {
   id: string;
   title?: string;
   title_generating?: boolean;
+  /**
+   * Undescribed is set once a title or a summary that the task lacked was asked for at the
+   * opening of its workspace and did not come. It is not asked for again.
+   */
+  undescribed?: boolean;
   prompt: string;
   /** Files are those that came with the prompt. A message has its own. */
   files?: AttachedFile[];
@@ -4777,14 +4774,6 @@ export interface ThreadComment {
    * came while it was at work is not answered by it.
    */
   to?: string;
-}
-
-/** titlesStarted says for which tasks a title is being written. */
-export interface TitlesStarted {
-  queued: number;
-  task_ids: string[];
-  /** before the limit */
-  total_without_title: number;
 }
 
 /** toldTask is the task whose agent was told. */

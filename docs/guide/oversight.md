@@ -23,14 +23,14 @@ Attempts that failed before are folded at the beginning.
 
 The phases come from a summary. When an agent stops and the task waits for you, another agent reads its output and writes in a sentence or two what was done in each phase of the work. A test gets a summary of its own.
 
-- A failed task gets no summary by itself. **Generate** beside **Summaries**, under Settings › Execution, writes them for all finished, waiting and failed tasks that have none.
+- Older and failed tasks without a summary, and tasks without a title, get theirs when the workspace is opened: up to ten each time, the newest first.
 - What the summarizing agent is told can be changed under Settings › Execution › **Prompts**, *Summary*.
 
 ![An open task](images/task-detail.png)
 
 ### The steps
 
-While a task runs, the last line says what the agent does at this moment, and since when. Between the words of the agent is what it did: three or more steps in a row are one line, which opens on a press. A step opens to show the command and what it printed, the change, or the file. A thought has the number of its tokens and, if the program of the agent tells it, a summary.
+While a task runs, the last line says what the agent does at this moment, since when, and how many tokens the task has used so far. Between the words of the agent is what it did: three or more steps in a row are one line, which opens on a press. A step opens to show the command and what it printed, the change, or the file. A thought has the number of its tokens and, if the program of the agent tells it, a summary.
 
 The filter finds steps wherever they stand. **Raw** shows what the program of the agent wrote, unchanged, and the button beside it downloads that as a file. Of each turn 8 MB are kept, and the steps say where something is missing.
 
@@ -82,7 +82,6 @@ What belongs to a workspace has an address that begins with `/api/o/{org}/w/{wor
 | `GET …/tasks/{id}/events` | The history of a task; `after`, `limit` and `types` choose a part |
 | `GET …/tasks/{id}/turn-usage` | Tokens, cost, program and stop reason of every turn |
 | `GET …/tasks/summaries` | Cost, duration and turns of each finished task |
-| `POST …/tasks/generate-oversight?limit=10` | Writes missing summaries; the answer names the tasks and how many are left |
 | `GET …/stats?days=30` | The figures behind **Analytics**, but for the times |
 | `GET /metrics` | The state of the server for Prometheus, for all workspaces together |
 

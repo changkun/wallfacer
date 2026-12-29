@@ -319,54 +319,6 @@ func TestGetEvents_TotalFilteredAccountsForTypeFilter(t *testing.T) {
 	}
 }
 
-// TestGenerateMissingTitles_NoUntitled verifies response when all tasks have titles.
-func TestGenerateMissingTitles_NoUntitled(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskTitle(ctx, task.ID, "My Task Title")
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/generate-titles", nil)
-	w := httptest.NewRecorder()
-	h.GenerateMissingTitles(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if queued, ok := resp["queued"].(float64); !ok || queued != 0 {
-		t.Errorf("expected queued=0, got %v", resp["queued"])
-	}
-}
-
-// TestGenerateMissingTitles_LimitParam verifies the limit query parameter is respected.
-func TestGenerateMissingTitles_LimitParam(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	for range 5 {
-		_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task without title"})
-
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/generate-titles?limit=2", nil)
-	w := httptest.NewRecorder()
-	h.GenerateMissingTitles(w, req)
-
-	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if queued, ok := resp["queued"].(float64); !ok || queued != 2 {
-		t.Errorf("expected queued=2, got %v", resp["queued"])
-	}
-	if total, ok := resp["total_without_title"].(float64); !ok || total != 5 {
-		t.Errorf("expected total_without_title=5, got %v", resp["total_without_title"])
-	}
-}
-
 // --- PATCH depends_on tests ---
 
 // TestUpdateTask_SetDependsOn_Valid verifies setting a single valid dependency.

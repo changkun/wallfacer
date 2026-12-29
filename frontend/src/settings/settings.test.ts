@@ -122,29 +122,13 @@ it('says the range that the server names, and why another save failed', async ()
   expect(field('Parallel tasks').value).toBe('30');
 });
 
-it('says how many titles and summaries are being written, and asks for as many as chosen', async () => {
-  const { server } = await open('/settings', {
-    'POST /tasks/generate-titles': { queued: 2, total_without_title: 2, task_ids: [] },
-    'POST /tasks/generate-oversight': { queued: 5, total_without_oversight: 12, task_ids: [] },
-  });
-  await press('Generate missing titles');
-  await press('Summaries: number of tasks');
-  await press('5 tasks');
-  await press('Generate missing summaries');
-  expect(server.sent('POST /tasks/generate-titles')).toEqual([{ limit: 10 }]);
-  expect(server.sent('POST /tasks/generate-oversight')).toEqual([{ limit: 5 }]);
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual([
-    'Titles are being generated for 2 tasks.', 'Summaries are being generated for 5 of 12 tasks.',
-  ]);
-});
-
 it('has no setting of a workspace without one, and names the workspace when there are several', async () => {
   const cards = () => [...document.querySelectorAll('section.card')].map((c) => textsIn(c.querySelector('header')!));
   await open();
-  expect(cards()).toEqual(['Automation', 'Parallel', 'Agents', 'Review', 'Older tasks']);
+  expect(cards()).toEqual(['Automation', 'Parallel', 'Agents', 'Review']);
   useWorkspacesStore().workspaces = ['app', 'web'].map((id) => aWorkspace(id, [`/srv/${id}`]).workspace);
   await nextTick();
-  expect(cards()).toEqual(['Automation Workspace app', 'Parallel', 'Agents', 'Review', 'Older tasks Workspace app']);
+  expect(cards()).toEqual(['Automation Workspace app', 'Parallel', 'Agents', 'Review']);
   openWorkspace('');
   await nextTick();
   expect(cards()).toEqual(['Parallel', 'Agents', 'Review']);

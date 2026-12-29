@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 var failTaskOversight = newFailure(http.StatusInternalServerError, "task_oversight_unreadable",
@@ -39,42 +38,4 @@ func (b *Board) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 
 	reply.JSON(w, http.StatusOK, *oversight)
-}
-
-// summariesStarted says for which tasks a summary is being written.
-//
-//ts:export SummariesStarted
-type summariesStarted struct {
-	backfilled
-	Total int `json:"total_without_oversight"` // before the limit
-}
-
-// GenerateMissingOversight triggers background oversight generation for completed
-// tasks that do not yet have a ready oversight summary (status pending or failed).
-// Only tasks in a terminal state (done, waiting, failed, cancelled) with at least
-// one turn are eligible, since there must be agent activity to summarize.
-func (b *Board) GenerateMissingOversight(w http.ResponseWriter, r *http.Request) {
-	s := b.store
-	terminal := map[store.TaskStatus]bool{
-		store.TaskStatusDone:      true,
-		store.TaskStatusWaiting:   true,
-		store.TaskStatusFailed:    true,
-		store.TaskStatusCancelled: true,
-	}
-	started, total, ok := b.runBackfillBatch(w, r,
-		func(t store.Task) bool {
-			if !terminal[t.Status] || t.Turns == 0 {
-				return false
-			}
-			o, err := s.GetOversight(t.ID)
-			if err != nil {
-				return false
-			}
-			return o.Status != store.OversightStatusReady && o.Status != store.OversightStatusGenerating
-		},
-		func(t store.Task) { b.runner.GenerateOversightBackground(t.ID) },
-	)
-	if ok {
-		reply.JSON(w, http.StatusOK, summariesStarted{started, total})
-	}
 }

@@ -7,11 +7,9 @@ import AutomationSwitches from '../board/AutomationSwitches.vue';
 import { useAction } from '../ui/action';
 import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
-import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import BackfillSetting from './BackfillSetting.vue';
 import { useEnv } from './env';
 import NumberSetting from './NumberSetting.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -35,15 +33,6 @@ const REVIEW: NumberRow[] = [
 ];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
 const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
-
-async function titles(limit: number) {
-  const { queued, total_without_title: lacking } = await call('POST /tasks/generate-titles', { body: { limit } });
-  return { queued, lacking };
-}
-async function summaries(limit: number) {
-  const { queued, total_without_oversight: lacking } = await call('POST /tasks/generate-oversight', { body: { limit } });
-  return { queued, lacking };
-}
 </script>
 
 <template>
@@ -71,15 +60,6 @@ async function summaries(limit: number) {
       </SettingsCard>
     </template>
   </LoadState>
-  <SettingsCard v-if="workspace.state" title="Older tasks">
-    <template v-if="whose" #state><span class="execution__whose">{{ whose }}</span></template>
-    <BackfillSetting
-      :write="titles" many="Titles" none="Every task has a title."
-    />
-    <BackfillSetting
-      :write="summaries" many="Summaries" none="Every finished task has a summary."
-    />
-  </SettingsCard>
 </template>
 
 <style scoped>
