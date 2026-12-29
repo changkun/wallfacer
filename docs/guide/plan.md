@@ -124,7 +124,7 @@ Specs move through seven states. Only the transitions below are legal.
 |---|---|
 | `vague` | `drafted`, `archived` |
 | `drafted` | `validated`, `stale`, `archived` |
-| `validated` | `testing`, `stale` |
+| `validated` | `testing`, `stale`, `archived` |
 | `testing` | `complete`, `stale`, `archived` |
 | `complete` | `stale`, `archived` |
 | `stale` | `drafted`, `validated`, `archived` |
@@ -138,9 +138,9 @@ The page offers the steps that fit the status:
 |---|---|
 | Vague | Archive. The page says what is missing. When an agent has written the text in the chat, the spec becomes `drafted` |
 | Drafted | **Validate**, break down, archive |
-| Validated | **Dispatch**, break down |
-| Validated, with a task | **Open task**, undispatch, break down |
-| Testing | **Open task**; **Complete** when the comparison failed |
+| Validated | **Dispatch**, break down, archive |
+| Validated, with a task | **Open task**, undispatch, break down; archive when the task is finished or cancelled |
+| Testing | **Open task**; **Complete** when the comparison failed; archive |
 | Complete | **Mark stale**, to build it again; archive |
 | Stale | **Reopen** as a draft, archive |
 | Archived | Unarchive |
@@ -262,7 +262,7 @@ A Markdown file among the specs without a header is shown as a document, without
 
 ## Archive and unarchive
 
-Archiving takes a spec out of circulation without deleting it: the spec (and, cascading, all non-archived descendants) moves under `specs/.archive/` with statuses flipped, in a single commit. The cascade is rejected with a conflict error if any target still has a live dispatched task; cancel or finish the task first. The page names the specs that are archived along, and the message afterwards has an **Undo**. Links between the files in `specs/` and the status in the roadmap are changed with it. Archived specs can only be read, are left out of the list unless **Archived** is on in **Display**, and are not checked. When every spec is archived, the list stays, so that they can be brought back.
+Archiving takes a spec out of circulation without deleting it: the spec (and, cascading, all non-archived descendants) moves under `specs/.archive/` with statuses flipped, in a single commit. The cascade is rejected with a conflict error if any target still has a live dispatched task; cancel or finish the task first. The page names the specs that are archived along, and the message afterwards has an **Undo**. Links to it from other Markdown files of the repository, and the status in the roadmap, are changed in the same commit. Archived specs can only be read, are left out of the list unless **Archived** is on in **Display**, and are not checked. When every spec is archived, the list stays, so that they can be brought back.
 
 **Unarchive** brings the spec back with everything that was archived along. Each has the status that it had before, and a change that was made to its text in the archive stays. Without a commit that archived it, the spec comes back as `drafted`.
 

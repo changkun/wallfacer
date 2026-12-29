@@ -187,6 +187,8 @@ Under the name of the workspace, each git repository has a row with its branch. 
 | **Push** | Sends your commits to the remote branch. |
 | **Rebase** | Puts the commits of your branch on top of the newest main branch. It is there while the main branch has commits that yours does not have. |
 
+While you look at Wallfacer, it asks the remote of each repository for new commits every three minutes, whatever host it is on. It never asks for a password: a remote that needs one is left alone, and **Pull** says what is wrong. On a phone, a dot at **More** shows that there are commits to pull or push.
+
 A press on the branch opens the list of branches. You can switch to one, type a new name to create one, or open the folder in the file manager.
 
 You can do all of this while tasks are at work, because each has a working copy of its own. Only while a task is being merged in the same repository, you are asked to try again in a moment. A rebase that meets a conflict is undone and changes nothing.

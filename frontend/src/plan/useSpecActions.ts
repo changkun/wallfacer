@@ -1,13 +1,13 @@
 // What a person can do with the spec that is open. The server decides whether
 // it is allowed, writes the file and commits it.
-import { withNames } from '../api/client';
+import { ApiError, withNames } from '../api/client';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
 import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
-import { useAction } from '../ui/action';
+import { reason, useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
-import { listed, useDispatch } from './dispatch';
+import { aboutSpec, listed, useDispatch } from './dispatch';
 import { nameOf } from './specStatus';
 import { below } from './tree';
 
@@ -18,6 +18,8 @@ export async function transition(verb: Verb, spec: Pick<Spec, 'path' | 'workspac
   try {
     await call('POST /specs/transition', { body: { action: verb, workspace: spec.workspace, path: spec.path } });
   } catch (e) {
+    const other = e instanceof ApiError ? e.details.spec_path : undefined;
+    if (typeof other === 'string' && other !== spec.path) throw new Error(aboutSpec(other, spec.workspace, reason(e)));
     throw withNames(e, 'missing');
   }
   await useSpecStore().fetchTree();
@@ -49,7 +51,7 @@ export function useSpecActions() {
   });
   const unarchive = useAction((spec: Spec) => transition('unarchive', spec), {
     failed: 'The spec was not unarchived.',
-    done: (_result, spec) => `“${nameOf(spec)}” is a draft again.`,
+    done: (_result, spec) => `“${nameOf(spec)}” was unarchived.`,
     undo: (_result, spec) => transition('archive', spec),
   });
 

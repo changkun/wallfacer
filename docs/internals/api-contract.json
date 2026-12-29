@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 295,
+  "route_count": 296,
   "routes": [
     {
       "method": "GET",
@@ -587,7 +587,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/pages",
       "name": "ListPages",
-      "description": "The web pages and pictures of the workspace that a browser can show, the one that changed last first.",
+      "description": "The web pages and pictures that Wallfacer keeps for the workspace, the one that changed last first.",
       "tags": [
         "files"
       ]
@@ -2096,6 +2096,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerReadFile",
       "description": "Read file contents from a workspace.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/page",
+      "name": "ExplorerPage",
+      "description": "The address at which a browser shows a web page that is a file of a workspace.",
       "tags": [
         "explorer"
       ]
