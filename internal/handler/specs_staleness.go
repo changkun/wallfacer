@@ -10,6 +10,9 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
+var failSpecChanges = newFailure(http.StatusInternalServerError, "spec_changes_unread",
+	"The changes since the last update of this spec could not be read.")
+
 //ts:export SpecStaleCandidates
 type staleCandidatesResponse struct {
 	Candidates []spec.StaleCandidate `json:"candidates"`
@@ -29,6 +32,33 @@ func (b *Board) StaleCandidates(w http.ResponseWriter, r *http.Request) {
 		resp.Candidates = append(resp.Candidates, spec.StaleCandidates(r.Context(), place)...)
 	}
 	reply.JSON(w, http.StatusOK, resp)
+}
+
+//ts:export SpecChanges
+type specChanges struct {
+	Patch string `json:"patch"`
+	Cut   bool   `json:"cut,omitzero"` // the patch is longer, and its end is left out
+}
+
+// SpecChanges answers with what has changed in the files that a spec affects since the spec was
+// last updated.
+func (b *Board) SpecChanges(w http.ResponseWriter, r *http.Request) {
+	ask := r.URL.Query()
+	places, ok := b.requireSpecPlaces(w, r, ask.Get("workspace"))
+	if !ok {
+		return
+	}
+	file, found := spec.Find(places, ask.Get("path"))
+	if !found {
+		fail(w, r, failSpecNotFound, nil)
+		return
+	}
+	patch, cut, err := file.ChangesSince(r.Context())
+	if err != nil {
+		fail(w, r, failSpecChanges, err)
+		return
+	}
+	reply.JSON(w, http.StatusOK, specChanges{Patch: patch, Cut: cut})
 }
 
 // DismissAllStaleCandidates records for every stale candidate that it was looked

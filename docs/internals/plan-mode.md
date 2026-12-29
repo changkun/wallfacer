@@ -157,7 +157,7 @@ A section `## Outcome` in the spec says how it was judged. Everything is in one 
 
 A spec is stale when what it describes may have changed. `SpreadStale` marks the specs that name the changed one in `depends_on`, and those whose `affects` overlap with its own. It goes one step along the chain and leaves archived specs alone.
 
-The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today.
+The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today. What has changed in these files is the diff from the last commit before that later day to `HEAD` (`File.ChangesSince`); it is asked for one spec at a time, when a person opens it.
 
 ## Archive
 

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 )
 
 // StaleCandidate flags a complete spec whose affects files changed since the
@@ -83,6 +85,37 @@ func changedInGit(ctx context.Context, ws string) ChangedSinceFunc {
 func dayAfter(date time.Time, loc *time.Location) time.Time {
 	y, m, d := date.Date()
 	return time.Date(y, m, d+1, 0, 0, 0, 0, loc)
+}
+
+// ChangesSince returns what has changed in the files that the spec affects since it was last
+// updated, as one patch. cut is true when that is longer than anybody reads.
+func (f File) ChangesSince(ctx context.Context) (patch string, cut bool, err error) {
+	s, err := f.Read()
+	if err != nil {
+		return "", false, err
+	}
+	if len(s.Affects) == 0 {
+		return "", false, nil // without a path, git compares all files
+	}
+	threshold := dayAfter(s.Updated.Time, time.Local).Format(time.RFC3339)
+	before, err := cmdexec.Git(f.Folder, "log", "--before="+threshold, "-n", "1", "--format=%H").WithContext(ctx).Output()
+	if err != nil {
+		return "", false, fmt.Errorf("find the last commit before %s: %w", threshold, err)
+	}
+	from := strings.TrimSpace(before)
+	if from == "" {
+		if from, err = gitpatch.EmptyTree(ctx, f.Folder); err != nil {
+			return "", false, err
+		}
+	}
+	args := []string{from, "HEAD", "--"}
+	for _, p := range s.Affects {
+		args = append(args, filepath.FromSlash(p))
+	}
+	if patch, cut, err = gitpatch.Read(ctx, f.Folder, "diff", args...); err != nil {
+		return "", false, fmt.Errorf("read what has changed since %s: %w", threshold, err)
+	}
+	return patch, cut, nil
 }
 
 // StaleCandidates returns the candidates of a place, by the history of the workspace folder

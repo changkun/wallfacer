@@ -3654,6 +3654,12 @@ export interface SpanStatsResponse {
   throughput: TaskThroughput;
 }
 
+export interface SpecChanges {
+  patch: string;
+  /** the patch is longer, and its end is left out */
+  cut?: boolean;
+}
+
 /** Person is who wrote a comment, as the server that keeps the comments knows them. */
 export interface SpecCommentPerson {
   name: string;

@@ -5,8 +5,11 @@ package gitpatch
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"strings"
+
+	"latere.ai/x/pkg/cmdexec"
 )
 
 // Most is how many bytes of a change are read. Nobody reads more, and a browser that shows
@@ -23,6 +26,15 @@ func Read(ctx context.Context, dir, command string, more ...string) (patch strin
 		return "", false, err
 	}
 	return strings.ToValidUTF8(string(kept.data), "\uFFFD"), kept.cut, nil
+}
+
+// EmptyTree names what the first commits of the repository dir are compared with.
+func EmptyTree(ctx context.Context, dir string) (string, error) {
+	out, err := cmdexec.Git(dir, "hash-object", "-t", "tree", "--stdin").WithContext(ctx).Output()
+	if err != nil {
+		return "", fmt.Errorf("name the empty tree: %w", err)
+	}
+	return strings.TrimSpace(out), nil
 }
 
 // beginning keeps the first bytes and takes the rest too, so that git can end.
