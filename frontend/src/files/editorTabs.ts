@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { basename, parentOf } from '../lib/paths';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useDialogStore } from '../ui/dialog';
+import { pageName } from './pages';
 import { hasChanged, isGone, readFile, saveFile, whyNot } from './file';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -76,8 +77,9 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
 
   const isDirty = (path: string) => { const t = find(path); return !!t && edited(t); };
 
-  /** The name of the file, after its folder when another open one has the same. */
+  /** The name of the page, or of the file, after its folder when another open one has the same. */
   function labelFor(tab: FileTab): string {
+    if (tab.workspace === workspace.pagesFolder) return pageName(tab.path.slice(tab.workspace.length + 1));
     const name = basename(tab.path);
     const alone = tabs.value.every((t) => t === tab || basename(t.path) !== name);
     return alone ? name : `${basename(parentOf(tab.path))}/${name}`;

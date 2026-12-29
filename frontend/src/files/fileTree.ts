@@ -112,10 +112,9 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     for (const row of openRows.value) if (!folders || folders.includes(row.path)) void load(row.root, row.path);
   }
 
-  /** The path as a person knows it: from the name of the folder of the workspace on, and of a page only its name. */
+  /** The path as a person knows it: from the name of the folder of the workspace on. */
   function placeOf(root: string, path: string): string {
-    const below = path.slice(root.replace(/[\\/]+$/, '').length);
-    return root === workspace.pagesFolder ? below.slice(1) : `${names.value.get(root) ?? basename(root)}${below}`;
+    return `${names.value.get(root) ?? basename(root)}${path.slice(root.replace(/[\\/]+$/, '').length)}`;
   }
 
   return { rows, wanted, openFolders: computed(() => openRows.value.map((row) => row.path)), toggle, reveal, lookAgain, load, placeOf };

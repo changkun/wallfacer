@@ -186,7 +186,8 @@ describe('the pages of the workspace', () => {
     await open('/files?file=/kept/one/pages/Release plan.html');
     expect(tab()).toBe('/kept/one/pages/Release plan.html');
     expect(frame()).not.toBeNull();
-    expect(document.querySelector('.file-editor__path')!.textContent).toBe('Release plan.html');
+    expect(says()).toContain('Release plan');
+    expect(says()).not.toContain('Release plan.html');
     openWorkspace('two', ['/w/other']);
     await settle();
     expect(tab()).toBeUndefined();
@@ -223,6 +224,8 @@ describe('the pages of the workspace', () => {
     expect(editor().state.sliceDoc()).toContain('/w/app/artifacts/deck.html');
     editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
     await press('Page');
+    // The control that was pressed is still under the pointer.
+    expect(control('Save').compareDocumentPosition(control('Source'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const asked = () => server.calls.filter((c) => c.call === 'GET /pages').length;
     const before = asked();
     await press('Save');

@@ -42,6 +42,7 @@ const said = computed(() => {
 
 const pages = usePagesStore();
 const page = computed(() => pages.at(props.path));
+const isKept = computed(() => !!page.value && pages.isKept(page.value));
 const look = ref<'page' | 'source'>('page');
 const LOOKS = computed(() => [{ value: 'page', label: page.value && pages.isWebPage(page.value) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
 // A page can be too long for the editor, and a picture has no text.
@@ -55,7 +56,7 @@ const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tre
 watch(() => tab.value?.disk, (disk) => { if (!disk) comparing.value = false; });
 
 // The server takes comments on the files of repositories.
-const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk && !(page.value && pages.isKept(page.value)));
+const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk && !isKept.value);
 
 const editor = ref<InstanceType<typeof CodeEditor> | null>(null);
 watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : null), async (wanted) => {
@@ -70,16 +71,17 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
 <template>
   <section v-if="tab" class="file-editor" :aria-label="name">
     <header>
-      <span class="file-editor__path" :title="tab.path"><bdi>{{ tree.placeOf(tab.workspace, tab.path) }}</bdi></span>
+      <span class="file-editor__path" :title="tab.path"><bdi v-if="!isKept">{{ tree.placeOf(tab.workspace, tab.path) }}</bdi></span>
       <span class="file-editor__said" role="status">{{ said }}</span>
-      <template v-if="page">
-        <AppSegments v-if="tab.state === 'text'" v-model="look" compact label="How the file is shown" :options="LOOKS" />
-        <PageActions :of="page" />
-      </template>
+      <!-- It comes and goes, so it stands before what stays. -->
       <button
         v-if="tab.state === 'text' && (!asPage || edited)" type="button" class="btn sm" :disabled="!edited || tab.saving || !!tab.disk"
         :title="`Save (${hint('save')})`" @click="tabs.save(path)"
       >Save</button>
+      <template v-if="page">
+        <AppSegments v-if="tab.state === 'text'" v-model="look" compact label="How the file is shown" :options="LOOKS" />
+        <PageActions :of="page" />
+      </template>
     </header>
 
     <div v-if="tab.disk" class="file-editor__bar" role="alert">

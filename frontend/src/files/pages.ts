@@ -9,6 +9,8 @@ import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
 
+/** What a person calls a page, from its place in the folder of the pages. */
+export const pageName = (place: string) => place.replace(/([\\/]index)?\.html?$/i, '');
 const isWebPage = (page: PageFile) => /\.html?$/i.test(page.path);
 
 export const usePagesStore = defineStore('pages', () => {
@@ -28,8 +30,7 @@ export const usePagesStore = defineStore('pages', () => {
   const at = (path: string) => list.data.value?.find((page) => pathOf(page) === path);
 
   const repositories = computed(() => folderNames(workspace.folders));
-  /** What a person calls it. */
-  const nameOf = (page: PageFile) => (isKept(page) ? page.path : page.path.replace(/^artifacts\//, '')).replace(/(\/index)?\.html?$/i, '');
+  const nameOf = (page: PageFile) => pageName(isKept(page) ? page.path : page.path.replace(/^artifacts\//, ''));
   /** The repository that it is in, where that is a question. */
   const repositoryOf = (page: PageFile) => (workspace.folders.length > 1 ? repositories.value.get(page.folder) ?? '' : '');
 
